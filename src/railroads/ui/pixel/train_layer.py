@@ -38,7 +38,7 @@ from railroads.ui.pixel.projection import RGB, FloatArray, Path
 from railroads.ui.pixel.relief import MOST_LIFT
 from railroads.ui.pixel.track_art import (
     BED_HEIGHT,
-    BRIDGE_RISE,
+    FLYOVER_RISE,
     GUIDEWAY_GROOVE,
     GUIDEWAY_LIFT,
     RAIL_TOP,
@@ -158,6 +158,8 @@ class TrainLayer:
         self._bodies: dict[str, _Body] = {}
         # When each train, by name, first had the pictures of all its parts, to come into sight.
         self._appeared: dict[str, float] = {}
+        # When each look last had no picture to show from up close (_ready), to come into sight.
+        self._unready: dict[object, float] = {}
         # The pieces of maglev guideway by cell, for the railway version they were found for,
         # and their beams as drawn at each zoom.
         self._guideways_kept: tuple[int, dict[Cell, list[Track]]] = (-1, {})
@@ -168,6 +170,9 @@ class TrainLayer:
         self._decks: dict[tuple[Track, float, int], BridgeCover] = {}
         # What stands before trains and hides them.
         self._before = BeforeTrains(world)
+        # How high the ground before each part last drawn stands (_fronts), by where the part is,
+        # for as many times as the ground had been graded.
+        self._fronts_kept: tuple[int, dict[Vec2, npt.NDArray[np.float64] | None]] = (-1, {})
 
     def draw(
         self,
@@ -289,7 +294,7 @@ class TrainLayer:
         sx, sy = origin[0] + px * scale, origin[1] + py * scale
         room = (half * PIXEL_CELL_WIDTH + PART_ROOM) * scale
         size = imgui.get_io().display_size
-        lowest = size.y + (MOST_LIFT + BRIDGE_RISE) * scale
+        lowest = size.y + (MOST_LIFT + FLYOVER_RISE) * scale
         on_screen = (sx > -room) & (sx < size.x + room) & (sy > -room) & (sy < lowest + room)
         seen = np.flatnonzero(stood.out & on_screen).tolist()
         hidden = self.world.underground_all(x[seen].tolist(), y[seen].tolist())
@@ -309,6 +314,20 @@ class TrainLayer:
             stood.behind[:, seen],
             {n: noses[k] for n, k in enumerate(seen) if k in noses},
         )
+
+    def _fronts(
+        self, x: npt.NDArray[np.float64], y: npt.NDArray[np.float64]
+    ) -> list[npt.NDArray[np.float64] | None]:
+        """_fronts of these parts, those that have not moved since the last frame as they were."""
+        grades = self.world.elevation.grades
+        kept = self._fronts_kept[1] if self._fronts_kept[0] == grades else {}
+        places = list(zip(x.tolist(), y.tolist(), strict=True))
+        moved = [n for n, place in enumerate(places) if place not in kept]
+        new = _fronts(self.world, x[moved], y[moved])
+        found = {places[n]: front for n, front in zip(moved, new, strict=True)}
+        fronts = [found[place] if place in found else kept[place] for place in places]
+        self._fronts_kept = grades, dict(zip(places, fronts, strict=True))
+        return fronts
 
     def _pictures(
         self, shown: _Shown, factor: int, origin: tuple[int, int], scale: float, now: float
@@ -347,9 +366,11 @@ class TrainLayer:
         guided, rises = shown.guided.tolist(), shown.rises.tolist()
         cells = np.stack(self.world.tile_map.grid.cell_at(*shown.points)).T.tolist()
         middles = shown.middles.T.tolist()
-        fronts = _fronts(self.world, x, y)
+        fronts = self._fronts(x, y)
         pictures = []
         for k in _in_order(shown, boxes, self.world.projection.matrix):
+            if factor > 1 and not self._ready(shown.looks[k], factor, now):
+                continue
             _, top, _, bottom = boxed[k]
             clips = (shown.noses[k],) if k in shown.noses else ()
             front = fronts[k]
@@ -360,7 +381,10 @@ class TrainLayer:
                     continue
                 if hidden_below is not None:
                     clips += (((-1e9, -1e9), (1e9, hidden_below)),)
-            alpha = min(1.0, (now - self._appeared[shown.trains[k].name]) / TRAIN_FADE)
+            since = max(
+                self._appeared[shown.trains[k].name], self._unready.get(shown.looks[k], -math.inf)
+            )
+            alpha = min(1.0, (now - since) / TRAIN_FADE)
             pictures.append(
                 _Picture(
                     ref=cuts.refs[k],
@@ -560,6 +584,15 @@ class TrainLayer:
                     return False
             self._appeared[train.name] = now
         return True
+
+    def _ready(self, look: object, factor: int, now: float) -> bool:
+        """Whether a part in this look has a picture at this zoom or at another zoom drawn, as a
+        car does not at first when its load or its kind changes: it stays out of sight until then
+        and comes into it over TRAIN_FADE, never shown from the coarse sheet blown up."""
+        if self._page_or_nearest(look, factor)[0] is not None:
+            return True
+        self._unready[look] = now
+        return False
 
     def pages_ready(self, trains: Iterable[Train], camera: IsoCamera) -> bool:
         """Whether every look of these trains has its page as fine as this zoom wants, asking

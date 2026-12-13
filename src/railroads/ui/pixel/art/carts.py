@@ -3,8 +3,7 @@
 carts of the milkman, the baker and the coalman, barrows, living wagons and riders.
 
 Each stands on the middle of its whole length, horses and all, facing along u, v running to its
-right, at its true size: whoever sets it down draws it DRAWN times that, and what people push
-FOLK times."""
+right, at its true size."""
 
 import itertools
 import math

@@ -18,7 +18,6 @@ from PIL import Image
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel.art.grand_stations import urn
 from railroads.ui.pixel.art.harbour import (
-    FIGURE,
     GOLD,
     IRON,
     OAK,
@@ -622,28 +621,27 @@ def plates(s: Scene, long: float, count: int) -> None:
 def glazier(s: Scene, cap: Paint) -> None:
     """A man of the works in shirt sleeves and a long white apron, facing along u, his arms out
     in front of him."""
-    with s.placed(scale=FIGURE):
-        for side in (-0.1, 0.1):
-            step = 0.10 if side > 0 else -0.08
-            s.box((step - 0.08, step + 0.10), (side - 0.075, side + 0.075), (0.0, 0.8), IRON)
-        s.box((-0.13, 0.13), (-0.21, 0.21), (0.78, 1.42), SHIRT)
-        s.box((0.10, 0.19), (-0.21, 0.21), (0.36, 1.28), APRON)
-        for side in (-0.27, 0.27):
-            s.bar((0.0, side, 1.34), (0.34, side * 0.8, 1.06), 0.12, SHIRT)
-        s.lathe([(1.42, 0.09), (1.5, 0.13), (1.64, 0.13), (1.7, 0.08)], SKIN, SKIN, sides=8)
-        s.lathe([(1.62, 0.16), (1.68, 0.16), (1.78, 0.10)], cap, cap, sides=8)
+    for side in (-0.1, 0.1):
+        step = 0.10 if side > 0 else -0.08
+        s.box((step - 0.08, step + 0.10), (side - 0.075, side + 0.075), (0.0, 0.8), IRON)
+    s.box((-0.13, 0.13), (-0.21, 0.21), (0.78, 1.42), SHIRT)
+    s.box((0.10, 0.19), (-0.21, 0.21), (0.36, 1.28), APRON)
+    for side in (-0.27, 0.27):
+        s.bar((0.0, side, 1.34), (0.34, side * 0.8, 1.06), 0.12, SHIRT)
+    s.lathe([(1.42, 0.09), (1.5, 0.13), (1.64, 0.13), (1.7, 0.08)], SKIN, SKIN, sides=8)
+    s.lathe([(1.62, 0.16), (1.68, 0.16), (1.78, 0.10)], cap, cap, sides=8)
 
 
 def carried_mirror(s: Scene) -> None:
     """Two men carrying a gilt-framed mirror as tall as they are between them, along u, its face
     to -v."""
-    for at, turn, cap in ((-1.95, 0.0, CAPS[1]), (1.95, 180.0, CAPS[0])):
+    for at, turn, cap in ((-1.34, 0.0, CAPS[1]), (1.34, 180.0, CAPS[0])):
         with s.placed(at, 0.0, 0.0, turn):
             glazier(s, cap)
-    face, back = Wall(s, (1.5, 0.0), (-1.5, 0.0)), Wall(s, (-1.5, 0.06), (1.5, 0.06))
+    face, back = Wall(s, (1.03, 0.0), (-1.03, 0.0)), Wall(s, (-1.03, 0.04), (1.03, 0.04))
     for wall, paint in ((face, SILVER), (back, OAK)):
-        wall.patch((0.0, wall.long), (0.75, 2.85), GOLD, 0.0)
-        wall.patch((0.16, wall.long - 0.16), (0.91, 2.69), paint)
+        wall.patch((0.0, wall.long), (0.52, 1.97), GOLD, 0.0)
+        wall.patch((0.11, wall.long - 0.11), (0.63, 1.86), paint)
 
 
 def dray_load(s: Scene) -> None:

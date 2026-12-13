@@ -11,7 +11,8 @@ ground.
 It draws one pixel per art pixel over the part of the map on screen, then blows that up into a
 texture the size of the map on screen, every art pixel a crisp square, which the map shows like
 any picture under the chunks (railroads.ui.pixel.layer). A picture is drawn again only when the
-view, the cells or the bed graded for track change.
+zoom, the cells or the bed graded for track change; as the map moves, what still shows of it is
+moved along and only the strips that come into view are drawn.
 
 What lies on the ground is drawn here too, a chunk at a time as its texture is made
 (GroundShader.lay_surfaces): where woods cover each art pixel round the chunk (WOODS) and how much
@@ -33,7 +34,7 @@ the map keeps its smooth ground picture under whole chunks.
 
 import ctypes
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -49,12 +50,12 @@ from railroads.ui.pixel.gl_util import (
     FrameBuffer,
     Region,
     RenderTarget,
+    copy_moved,
     cut_to,
     gl_program,
+    gl_state_kept,
     let_go,
     new_texture,
-    restore_gl_state,
-    saved_gl_state,
     use,
 )
 from railroads.ui.pixel.ground_glsl import (
@@ -87,6 +88,15 @@ SHADE_REACH = (
     math.ceil(max(HILL_SHADE) * PIXEL_CELL_WIDTH) + 1,
     math.ceil(max(HILL_SHADE) * PIXEL_CELL_WIDTH * TILT) + 1,
 )
+
+# How many art pixels round what is blown up of the ground are worked out with it, as far as
+# BLOW_UP looks round a pixel: to the sign of a deposit, or the slope it lies on.
+MARGIN = 8
+# The rows below a view where ground lifted into it may lie.
+REACH = relief.MOST_LIFT + 2
+# The least width of the strip of art pixels worked out where the map moves; wider ones are as many
+# times twice that as it takes, so its textures are seldom made anew.
+LEAST_STRIP = 32
 
 GL_ONE = 1
 GL_SRC_ALPHA = 0x0302
@@ -199,15 +209,80 @@ class _Programs:
     dress: int
 
 
+class _Passes:
+    """What the art pixels of a view are worked out into, one after the other: the raised ground
+    (RELIEF), it lit and coloured (FRAGMENT) with what BLOW_UP details it by, the ground raised
+    (RAISE) and which of it each art pixel shows (SHOWN)."""
+
+    def __init__(self) -> None:
+        self.relief = RenderTarget(floats=True)
+        self.lit = RenderTarget(floats=True)
+        self.params = RenderTarget()
+        self.art = RenderTarget()
+        self.shown = RenderTarget(floats=True)
+
+
+class _MovedPicture:
+    """A picture of the map area on screen that is moved along as the map is: only the strips that
+    come into view are drawn (coming_into_view), all of it only where it can't be. It is moved
+    along into the target in `spare`, which it then swaps for its own: pictures that share that take
+    the room of one more between them."""
+
+    def __init__(self, spare: list[RenderTarget]) -> None:
+        self._target = RenderTarget()
+        self._spare = spare
+        self._shown: tuple[View, Screen, tuple] | None = None
+
+    def show(self, view: View, screen: Screen, look: tuple, draw: _Draw) -> int:
+        """Its texture showing `view` for `screen`, drawn anew where `look`, all else it shows,
+        changed since; `draw` draws into the part it is given of the target, or all of it, the art
+        pixels of a view."""
+        before, self._shown = self._shown, (view, screen, look)
+        if before != self._shown:
+            with gl_state_kept():
+                self._draw(before, view, screen, look, draw)
+        return self._target.texture
+
+    def _draw(
+        self,
+        before: tuple[View, Screen, tuple] | None,
+        view: View,
+        screen: Screen,
+        look: tuple,
+        draw: _Draw,
+    ) -> None:
+        strips = None
+        if before is not None and before[2] == look:
+            strips = coming_into_view(before[1], screen)
+        if before is None or strips is None:
+            self._target.fit(screen.width, screen.height)
+            draw(self._target, _widened(view), None, None)
+            return
+        x, y = (int(now - at) for now, at in zip(screen.origin, before[1].origin, strict=True))
+        [spare] = self._spare
+        spare.fit(screen.width, screen.height)
+        copy_moved(self._target, spare, x, y)
+        self._target, self._spare[0] = spare, self._target
+        for number, strip in enumerate(strips):
+            if strip is not None:
+                draw(self._target, view_under(strip, screen), strip, number)
+
+
+# Draws the art pixels of a view into a target, or only into a region of it: the strip beside what
+# still shows there (0), or the one above or below it (1).
+type _Draw = Callable[[RenderTarget, View, Region | None, int | None], None]
+
+
 @dataclass
 class TintLayer:
     """Cells tinted over the map (GroundShader.set_tints): their colours on the graphics card, with
-    what they were worked out from, and the map area last drawn tinted by them."""
+    what they were worked out from, and the map area last drawn tinted by them, flat or raised."""
 
     tints: int = 0
     version: object = None
     picture: RenderTarget | None = None
     drawn: tuple | None = None
+    raised: _MovedPicture | None = None
 
 
 class GroundShader:
@@ -215,10 +290,8 @@ class GroundShader:
     with the water and mountains round the ground, the rasters hills and mountains rise from and
     the noise table), the art pixels last drawn and the picture last blown up from them.
 
-    The ground in a view is drawn in three passes, each over the whole of it: the raised ground of
-    every art pixel (RELIEF), the ground lit and coloured with it (FRAGMENT), both reaching
-    MOST_LIFT rows and a few more below the view, where ground lifted into it lies, and last the
-    ground raised (RAISE)."""
+    The ground in a view is drawn in passes (_Passes), each over the whole of it, the first two
+    reaching MOST_LIFT rows and a few more below the view, where ground lifted into it lies."""
 
     def __init__(
         self,
@@ -230,6 +303,11 @@ class GroundShader:
     ) -> None:
         self._programs = programs
         self._projection = projection
+        (a, b), (c, d) = np.linalg.inv(projection.matrix).tolist()
+        self._plane: dict[str, tuple[str, tuple]] = {
+            "to_plane": ("m2", (a, c, b, d)),
+            "projection_origin": ("2f", tuple(map(float, projection.origin))),
+        }
         self._shape = shape
         self._light_shape = light.shape[:2]
         self._heights = heights
@@ -248,19 +326,18 @@ class GroundShader:
         self._rasters = _floats(heights.rasters)
         self._beds = 0
         self._terraces = 0
-        self._relief = RenderTarget(floats=True)
-        self._lit = RenderTarget(floats=True)
-        self._lit_params = RenderTarget()
-        self._art = RenderTarget()
-        self._view_shown = RenderTarget(floats=True)
-        self._screen = RenderTarget()
+        self._passes = _Passes()
+        # What the strips that come into view as the map moves are worked out in.
+        self._strips = (_Passes(), _Passes())
+        self._spare = [RenderTarget()]
+        self._picture = _MovedPicture(self._spare)
+        self._lens_relief = RenderTarget(floats=True)
+        self._lens_strips = (RenderTarget(floats=True), RenderTarget(floats=True))
         # The cells a lens tints, those the stations shown reach, and those whose buildings take
         # what the building looked at makes.
         self.lens = TintLayer()
         self.reach = TintLayer()
         self.consumers = TintLayer()
-        self._drawn: tuple[View, int, int] | None = None
-        self._shown: tuple[View, Screen, int, int, bool] | None = None
         self.cells_version = -1
         self.bed_version = -1
         self.set_bed(None, -1)
@@ -301,7 +378,7 @@ class GroundShader:
         try:
             programs = _Programs(*(gl_program(*sources) for sources in cls.program_sources()))
             shader = cls(programs, projection, shape, light, heights)
-            shader._relief.fit(1, 1)
+            shader._lens_relief.fit(1, 1)
             return shader
         except Exception:  # noqa: BLE001 - any GL failure means falling back to the CPU ground
             return None
@@ -409,55 +486,54 @@ class GroundShader:
         it shows (set_tints): the map point at device pixel (x, y) from its top left corner being
         (a x + b y + e, c x + d y + f) for `flat` (a, b, c, d, e, f), or, with `raised`, the
         ground raised up to it where the ground picture of that view and screen shows it."""
-        if layer.picture is None:
-            layer.picture = RenderTarget()
-        key = (size, flat, raised, layer.version, self.bed_version)
-        if layer.picture.fit(*size) or layer.drawn != key:
-            a, b, c, d, e, f = flat
-            uniforms = self._plane_uniforms() | {
-                "lifted": ("1i", (int(raised is not None),)),
-                "screen_to_plane": ("m2", (a, c, b, d)),
-                "plane_origin": ("2f", (e, f)),
-                "metres_per_pixel": ("1f", (self._heights.metres_per_pixel,)),
-                "cells_size": ("2i", (self._shape[1], self._shape[0])),
-                "tints": ("1i", (0,)),
-                "relief": ("1i", (1,)),
-            }
-            if raised is not None:
-                view, screen = raised
-                self.art(view)
+        uniforms = self._plane_uniforms() | {
+            "lifted": ("1i", (int(raised is not None),)),
+            "metres_per_pixel": ("1f", (self._heights.metres_per_pixel,)),
+            "cells_size": ("2i", (self._shape[1], self._shape[0])),
+            "tints": ("1i", (0,)),
+            "relief": ("1i", (1,)),
+        }
+        if raised is None:
+            if layer.picture is None:
+                layer.picture = RenderTarget()
+            key = (size, flat, layer.version)
+            if layer.picture.fit(*size) or layer.drawn != key:
+                a, b, c, d, e, f = flat
                 uniforms |= {
-                    "origin": ("2f", screen.origin),
-                    "scale": ("1f", (screen.scale,)),
-                    "relief_origin": ("2i", _relief_origin(view)),
+                    "screen_to_plane": ("m2", (a, c, b, d)),
+                    "plane_origin": ("2f", (e, f)),
                 }
-            inputs = (layer.tints, self._relief.texture)
-            self._run(layer.picture, self._programs.tint, uniforms, inputs)
-            layer.drawn = key
-        return layer.picture.texture
+                inputs = (layer.tints, self._lens_relief.texture)
+                self._run(layer.picture, self._programs.tint, uniforms, inputs)
+                layer.drawn = key
+            return layer.picture.texture
+        view, screen = raised
 
-    def art(self, view: View) -> int:
-        """The texture holding the ground's art pixels in `view`, one texel each, drawn again
-        only if the view, the cells or the bed for track changed since."""
-        drawn = (view, self.cells_version, self.bed_version)
-        if self._art.fit(view.width, view.height) or self._drawn != drawn:
-            self._draw_raised(view)
-            self._drawn = drawn
-        return self._art.texture
+        def tint(
+            target: RenderTarget, part: View, region: Region | None, strip: int | None
+        ) -> None:
+            ground = self._lens_relief if strip is None else self._lens_strips[strip]
+            self._raise(ground, part)
+            told = uniforms | {
+                "origin": ("2f", screen.origin),
+                "scale": ("1f", (screen.scale,)),
+                "relief_origin": ("2i", _relief_origin(part)),
+            }
+            inputs = (layer.tints, ground.texture)
+            self._run(target, self._programs.tint, told, inputs, region)
 
-    def _draw_raised(self, view: View) -> None:
-        reach = relief.MOST_LIFT + 2
-        relief_origin = _relief_origin(view)
-        across, down = view.left - relief_origin[0], view.top - relief_origin[1]
-        self._relief.fit(view.width + across + 1, view.height + reach + down + 1)
-        self._lit.fit(view.width, view.height + reach)
-        self._lit_params.fit(view.width, view.height + reach)
-        self._view_shown.fit(view.width, view.height)
-        plane = self._plane_uniforms()
-        rows, cols = self._heights.hills.shape
-        uniforms = plane | {
-            "art_origin": ("2i", relief_origin),
-            "raster_size": ("2i", (cols, rows)),
+        if layer.raised is None:
+            layer.raised = _MovedPicture(self._spare)
+        return layer.raised.show(view, screen, (layer.version, self.bed_version), tint)
+
+    def _raise(self, target: RenderTarget, view: View) -> None:
+        """Works out the raised ground of every art pixel in `view` and round it."""
+        origin = _relief_origin(view)
+        across, down = view.left - origin[0], view.top - origin[1]
+        target.fit(view.width + across + 1, view.height + REACH + down + 1)
+        uniforms = self._plane_uniforms() | {
+            "art_origin": ("2i", origin),
+            "raster_size": ("2i", self._heights.hills.shape[::-1]),
             "table": ("1i", (0,)),
             "heights": ("1i", (1,)),
             "beds": ("1i", (2,)),
@@ -465,69 +541,86 @@ class GroundShader:
             "cells_size": ("2i", (self._shape[1], self._shape[0])),
         }
         inputs = (self._table, self._rasters, self._beds, self._terraces)
-        self._run(self._relief, self._programs.relief, uniforms, inputs)
-        uniforms = self._ground_uniforms(view) | {"relief_origin": ("2i", relief_origin)}
-        self._run(
-            self._lit,
-            self._programs.ground,
-            uniforms | {"params_out": ("1i", (0,))},
-            self._inputs(),
-        )
-        self._run(
-            self._lit_params,
-            self._programs.ground,
-            uniforms | {"params_out": ("1i", (1,))},
-            self._inputs(),
-        )
+        self._run(target, self._programs.relief, uniforms, inputs)
+
+    def _draw_raised(self, view: View, passes: _Passes) -> None:
+        passes.lit.fit(view.width, view.height + REACH)
+        passes.params.fit(view.width, view.height + REACH)
+        passes.art.fit(view.width, view.height)
+        passes.shown.fit(view.width, view.height)
+        self._raise(passes.relief, view)
+        origin = ("2i", _relief_origin(view))
+        uniforms = self._ground_uniforms(view) | {"relief_origin": origin}
+        inputs = self._cells, self._light, self._table, passes.relief.texture, self._terraces
+        for target, params_out in ((passes.lit, 0), (passes.params, 1)):
+            told = uniforms | {"params_out": ("1i", (params_out,))}
+            self._run(target, self._programs.ground, told, inputs)
         uniforms = {
             "art_origin": ("2i", (view.left, view.top)),
             "ground_origin": ("2i", (view.left, view.top)),
-            "relief_origin": ("2i", relief_origin),
+            "relief_origin": origin,
             "metres_per_pixel": ("1f", (self._heights.metres_per_pixel,)),
             "ground": ("1i", (0,)),
             "relief": ("1i", (1,)),
         }
-        inputs = (self._lit.texture, self._relief.texture)
-        self._run(self._art, self._programs.raised, uniforms, inputs)
+        inputs = (passes.lit.texture, passes.relief.texture)
+        self._run(passes.art, self._programs.raised, uniforms, inputs)
         shown = uniforms | {"relief": ("1i", (0,))}
-        self._run(self._view_shown, self._programs.shown, shown, (self._relief.texture,))
+        self._run(passes.shown, self._programs.shown, shown, (passes.relief.texture,))
 
     def picture(self, view: View, screen: Screen, blend: bool = False) -> int:
         """The texture holding the ground's art pixels in `view` blown up for `screen`, each a
         crisp square, or with `blend` blended between their middles, as the ground is up close;
-        drawn again only if any of these or the cells changed since."""
-        art = self.art(view)
-        shown = (view, screen, self.cells_version, self.bed_version, blend)
-        if self._screen.fit(screen.width, screen.height) or self._shown != shown:
-            uniforms = {
-                "origin": ("2f", screen.origin),
-                "scale": ("1f", (screen.scale,)),
-                "art_origin": ("2i", (view.left, view.top)),
-                "blend": ("1i", (int(blend),)),
-                "premultiply": ("1i", (0,)),
-                "art": ("1i", (0,)),
-                "params": ("1i", (1,)),
-                "table": ("1i", (2,)),
-                "relief": ("1i", (3,)),
-                "view_shown": ("1i", (4,)),
-                "lit": ("1i", (5,)),
-                "relief_origin": ("2i", _relief_origin(view)),
-                "metres_per_pixel": ("1f", (self._heights.metres_per_pixel,)),
-                "with_params": ("1i", (1,)),
-                "slope": self._ground_uniforms(view)["slope"],
-                "metres_per_unit": ("1f", (self._heights.metres_per_unit,)),
-            } | self._plane_uniforms()
-            inputs = (
-                art,
-                self._lit_params.texture,
-                self._table,
-                self._relief.texture,
-                self._view_shown.texture,
-                self._lit.texture,
-            )
-            self._run(self._screen, self._programs.blow_up, uniforms, inputs)
-            self._shown = shown
-        return self._screen.texture
+        moved along with the map (_MovedPicture), and drawn anew where the cells changed."""
+
+        def draw(
+            target: RenderTarget, part: View, region: Region | None, strip: int | None
+        ) -> None:
+            passes = self._passes if strip is None else self._strips[strip]
+            self._blow_up(target, part, screen, blend, passes, region)
+
+        look = (self.cells_version, self.bed_version, blend)
+        return self._picture.show(view, screen, look, draw)
+
+    def _blow_up(
+        self,
+        target: RenderTarget,
+        view: View,
+        screen: Screen,
+        blend: bool,
+        passes: _Passes,
+        region: Region | None = None,
+    ) -> None:
+        """Draws the ground of `view` into `target`, the picture for `screen`, or only into `region`
+        of it."""
+        self._draw_raised(view, passes)
+        uniforms = {
+            "origin": ("2f", screen.origin),
+            "scale": ("1f", (screen.scale,)),
+            "art_origin": ("2i", (view.left, view.top)),
+            "blend": ("1i", (int(blend),)),
+            "premultiply": ("1i", (0,)),
+            "art": ("1i", (0,)),
+            "params": ("1i", (1,)),
+            "table": ("1i", (2,)),
+            "relief": ("1i", (3,)),
+            "view_shown": ("1i", (4,)),
+            "lit": ("1i", (5,)),
+            "relief_origin": ("2i", _relief_origin(view)),
+            "metres_per_pixel": ("1f", (self._heights.metres_per_pixel,)),
+            "with_params": ("1i", (1,)),
+            "slope": self._ground_uniforms(view)["slope"],
+            "metres_per_unit": ("1f", (self._heights.metres_per_unit,)),
+        } | self._plane_uniforms()
+        inputs = (
+            passes.art.texture,
+            passes.params.texture,
+            self._table,
+            passes.relief.texture,
+            passes.shown.texture,
+            passes.lit.texture,
+        )
+        self._run(target, self._programs.blow_up, uniforms, inputs, region)
 
     def blow_up_onto(
         self,
@@ -729,15 +822,8 @@ class GroundShader:
             self._heights.metres_per_pixel,
         )
 
-    def _inputs(self) -> tuple[int, ...]:
-        return self._cells, self._light, self._table, self._relief.texture, self._terraces
-
     def _plane_uniforms(self) -> dict[str, tuple[str, tuple]]:
-        (a, b), (c, d) = np.linalg.inv(self._projection.matrix)
-        return {
-            "to_plane": ("m2", (a, c, b, d)),
-            "projection_origin": ("2f", tuple(map(float, self._projection.origin))),
-        }
+        return self._plane
 
     def _ground_uniforms(self, view: View) -> dict[str, tuple[str, tuple]]:
         (m00, m01), (m10, m11) = self._projection.matrix
@@ -766,8 +852,7 @@ class GroundShader:
         """Draws `program` over the whole of `target`, or only `region` of it, reading `inputs`
         from texture units 0 on: in place of what is there, or `over` it, what it draws being
         multiplied by its alpha."""
-        saved = saved_gl_state()
-        try:
+        with gl_state_kept():
             GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target.framebuffer)
             GL.glViewport(0, 0, *target.size)
             if over:
@@ -779,10 +864,8 @@ class GroundShader:
             use(program, uniforms, inputs)
             GL.glBindVertexArray(self._vao)
             GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4)
-        finally:
             if over:
                 GL.glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-            restore_gl_state(saved)
 
 
 def _near(
@@ -811,6 +894,49 @@ def _row(values: npt.NDArray[np.float32]) -> npt.NDArray[np.float32]:
     row = np.zeros((1, max(len(values), 1), 4), dtype=np.float32)
     row[0, : len(values), : values.shape[1]] = values
     return row
+
+
+def _widened(view: View) -> View:
+    """A view with MARGIN art pixels round it."""
+    width, height = view.width + 2 * MARGIN, view.height + 2 * MARGIN
+    return View(view.left - MARGIN, view.top - MARGIN, width, height)
+
+
+def coming_into_view(before: Screen, screen: Screen) -> tuple[Region | None, Region | None] | None:
+    """The parts of a picture drawn for `before` that come into view when it is moved along for
+    `screen`: the strip beside what still shows and the one above or below it, None for one that
+    isn't there; or None instead of both where more of it comes into view than still shows, or it
+    can't be moved, being of another size or scale, or moving by a part of a pixel."""
+    if (before.width, before.height, before.scale) != (screen.width, screen.height, screen.scale):
+        return None
+    x, y = (now - then for now, then in zip(screen.origin, before.origin, strict=True))
+    width, height = screen.width, screen.height
+    if x % 1 or y % 1 or 2 * (width - abs(x)) * (height - abs(y)) < width * height:
+        return None
+    if abs(x) >= width or abs(y) >= height:
+        return None
+    x, y = int(x), int(y)
+    beside = (0 if x > 0 else width + x, 0, abs(x), height) if x else None
+    over = (max(x, 0), 0 if y > 0 else height + y, width - abs(x), abs(y)) if y else None
+    return beside, over
+
+
+def view_under(region: Region, screen: Screen) -> View:
+    """The art pixels worked out to blow up `region` of a picture for `screen`: those under it
+    with MARGIN round them, its narrower side widened to one of few lengths (LEAST_STRIP)."""
+    x, y, width, height = region
+    corner = (x - screen.origin[0], y - screen.origin[1])
+    left, top = (math.floor(at / screen.scale) for at in corner)
+    right = math.ceil((corner[0] + width) / screen.scale)
+    bottom = math.ceil((corner[1] + height) / screen.scale)
+    view = _widened(View(left, top, right - left, bottom - top))
+    if width < height:
+        return View(view.left, view.top, _strip(view.width), view.height)
+    return View(view.left, view.top, view.width, _strip(view.height))
+
+
+def _strip(width: int) -> int:
+    return LEAST_STRIP << max(math.ceil(math.log2(width / LEAST_STRIP)), 0)
 
 
 def _relief_origin(view: View) -> tuple[int, int]:

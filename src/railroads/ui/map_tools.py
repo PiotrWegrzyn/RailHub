@@ -27,6 +27,8 @@ PREVIEW_REST_S = 0.12
 # planned over several frames rather than stalling one.
 PREVIEW_STEP_S = 0.006
 _UNFINISHED = object()
+# What the station tool says anywhere but in the cell the tutorial wants the station in.
+ONLY_THERE = "Not here: this step wants the station in the marked cell."
 
 
 def _work_on[T](steps: Steps[T], seconds: float) -> T | object:
@@ -66,6 +68,10 @@ class MapTools:
                     view.open_station(station)
                 else:
                     view.open_cell(cell)
+            case Tool.STATION if (only := self._elsewhere(cell)) is not None:
+                build.say(ONLY_THERE)
+                if not view.in_sight(only):
+                    view.look_at(only)
             case Tool.STATION:
                 done = game.build_station(cell, self.station_ends(cell))
                 if self._said(done, "station"):
@@ -98,6 +104,11 @@ class MapTools:
                 view.buildings_changed(done.changed)
                 build.track_from = cell
                 build.preview, build.preview_to = None, None
+
+    def _elsewhere(self, cell: Cell) -> Cell | None:
+        """The cell the tutorial wants the station in, if it wants it in another than this one."""
+        only = self._view.build.station_only
+        return None if only == cell else only
 
     def _said(self, done: Outcome, sound: str = "track") -> bool:
         """Tells the player how a build went, with its sound if it was done; whether it was."""
@@ -244,6 +255,9 @@ class MapTools:
                 f"{moving_note(platform.moved, platform.angering)}"
             )
             return
+        if build.tool == Tool.STATION and self._elsewhere(cell) is not None:
+            build.hover_note = ONLY_THERE
+            return
         quote = game.station_quote(cell)
         build.hover_note = (
             f"Not here: {quote.problem}"
@@ -317,5 +331,6 @@ class MapTools:
             build.preview_to, build.preview_for, build.preview = cell, wanted, route
             quote = None if route is None else self._view.game.track_quote(route)
             build.preview_price = None if quote is None else quote.price
+            build.preview_cells = 0 if quote is None else quote.cells
             build.preview_moved = 0 if quote is None else quote.moved
             build.preview_angering = 0 if quote is None else quote.angering

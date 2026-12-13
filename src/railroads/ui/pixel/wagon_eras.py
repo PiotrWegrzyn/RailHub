@@ -26,7 +26,7 @@ class Era:
     dumb: bool
     top: float
     generation: int
-    wide: float = 0.08
+    wide: float
     # How far over its wheels a wagon's floor lies.
     clearance: float = 0.02
     # How much shorter at each end a goods wagon's body is than its frame, all of it left at the
@@ -56,7 +56,7 @@ ERAS: dict[int, Era] = {
         dumb=True,
         top=0.182,
         generation=1,
-        wide=0.064,
+        wide=0.066,
         clearance=0.008,
     ),
     2: Era(
@@ -66,7 +66,7 @@ ERAS: dict[int, Era] = {
         dumb=False,
         top=0.2,
         generation=2,
-        wide=0.07,
+        wide=0.077,
         clearance=0.01,
     ),
     3: Era(
@@ -76,7 +76,7 @@ ERAS: dict[int, Era] = {
         dumb=False,
         top=0.205,
         generation=3,
-        wide=0.075,
+        wide=0.085,
         clearance=0.012,
     ),
     4: Era(
@@ -86,7 +86,7 @@ ERAS: dict[int, Era] = {
         dumb=False,
         top=0.222,
         generation=4,
-        wide=0.08,
+        wide=0.0905,
         clearance=0.014,
     ),
     5: Era(
@@ -96,7 +96,7 @@ ERAS: dict[int, Era] = {
         dumb=False,
         top=0.235,
         generation=5,
-        wide=0.081,
+        wide=0.0925,
         clearance=0.016,
     ),
     6: Era(
@@ -106,7 +106,7 @@ ERAS: dict[int, Era] = {
         dumb=False,
         top=0.25,
         generation=6,
-        wide=0.082,
+        wide=0.095,
         clearance=0.022,
     ),
     7: Era(
@@ -116,7 +116,7 @@ ERAS: dict[int, Era] = {
         dumb=False,
         top=0.268,
         generation=7,
-        wide=0.083,
+        wide=0.0965,
         clearance=0.024,
     ),
 }

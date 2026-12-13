@@ -46,10 +46,12 @@ Every engine drawn so far is in `engines-round-2.md` there, and the track in `to
 Anything: buildings, track, ground, props.
 - Find what the user said about the thing before (old sessions' transcripts, the shared notes, their
   photos) and work from that.
-- Measure in metres against what stands beside it before drawing. A metre is 0.0137 cells for
-  buildings (`lit_scene.CELL_METRES`) and 0.0188 for trains and track. When the user says the
-  perspective or the detail is off, look first at proportions (too fat, too coarse), then at the
-  light: `lit_scene.SUN`, whose shadows fall right and a little up. The projection is right.
+- Measure in metres against what stands beside it before drawing. Everything has one scale: a cell
+  is 73 metres (`lit_scene.CELL_METRES`), so a metre is 0.0137 cells, for buildings, people, trains
+  and track alike. Write a thing's true size into its own numbers, never a factor on top. When the
+  user says the perspective or the detail is off, look first at proportions (too fat, too coarse),
+  then at the light: `lit_scene.SUN`, whose shadows fall right and a little up. The projection is
+  right.
 - Build the pattern first as a lit model in metres (`art/lit_scene.py`), with a train or a house
   beside it, then make the game's drawing match it.
 - It is a filmed model layout: matte and weathered, set into the ground with no halo, textures at
@@ -70,14 +72,17 @@ Anything: buildings, track, ground, props.
 Trains: engines, tenders, cars, units, railcars.
 - A real machine in its real era, after several photos, the user's own first. One or two engines a
   round, each a class built of its own parts. None may look like another engine of the roster.
-- Shape and length first, then livery and lettering, then details: at least 0.058 model cells a
-  metre over the buffers, and wheels and gear never wider than the body. Solve the photo's camera
-  from parts of known size (`ahead-engines/tools/like_photo.py`) and show the model beside it.
-- A look is drawn once at 24 times and shrunk, so draw details at their true width. Faces are
+- Shape and length first, then livery and lettering, then details. A model cell is 14.4 metres
+  (`train_scale.MODEL_METRES`) for every engine alike: a metre is 0.0694 of it up and across, and at
+  least 0.058 over the buffers. Wheels and gear are never wider than the body. Solve the photo's
+  camera from parts of known size (`ahead-engines/tools/like_photo.py`) and show the model beside
+  it.
+- A look is drawn once at 36 times and shrunk, so draw details at their true width. Faces are
   painted in the order of their middles: cut long faces into lengths (`_split`, `_along_boiler`).
   What is drawn after `if not keeping_fine()` goes inside `m.fine()`.
 - Before showing, run these from `ahead-engines/tools/` (README there): `painter_check.py` over all
   72 headings (wrong pixels down to tens), `pannier-session/far_same.py`, `defined_twice.py` after
   every merge, and `ingame.py` at 12 and 24 times.
-- `ENGINE_LENGTHS` in `sim/trains.py` = (2 x half + 0.04 + 2 x tender half) x 0.27. A new engine
-  goes into `ENGINES` and `sim/trains.py` in one change. Write it into `engines-round-2.md`.
+- `ENGINE_LENGTHS` in `sim/trains.py` = (2 x half + 0.04 + 2 x tender half) x `train_scale.SCALE`.
+  A new engine goes into `ENGINES` and `sim/trains.py` in one change. Write it into
+  `engines-round-2.md`.

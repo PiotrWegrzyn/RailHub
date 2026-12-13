@@ -76,7 +76,7 @@ def _draw_top_bar(app: App) -> None:
             clock.paused = not clock.paused
     imgui.align_text_to_frame_padding()
     start = imgui.get_cursor_pos_x()
-    colored(BRASS, f"{fa.ICON_FA_CLOCK}  {clock.date}")
+    colored(BRASS, f"{fa.ICON_FA_CLOCK}  {clock.day} {clock.date}")
     imgui.same_line(start + date_width() + 8)
     if toggle_button(fa.ICON_FA_PAUSE, clock.paused, "Stop time while you build (Space)"):
         clock.paused = not clock.paused
@@ -88,6 +88,7 @@ def _draw_top_bar(app: App) -> None:
             f"Run {speed} times as fast (- and = change speed)",
         ):
             clock.speed, clock.paused = speed, False
+        spot(f"speed:{speed}")
         imgui.same_line(0, 2)
     imgui.same_line(0, 6)
     diamond()
@@ -136,6 +137,7 @@ def _draw_top_bar(app: App) -> None:
     imgui.same_line(0, 4)
     if toggle_button(fa.ICON_FA_CHART_BAR, app.reports.open, "Reports (G)", size):
         app.reports.open = not app.reports.open
+    spot("reports")
     imgui.same_line(0, 4)
     if toggle_button(fa.ICON_FA_BALANCE_SCALE, app.tiles.open, "Supply and demand (Y)", size):
         app.tiles.open = not app.tiles.open
@@ -152,6 +154,7 @@ def _draw_top_bar(app: App) -> None:
         imgui.same_line(0, 4)
         if toggle_button(fa.ICON_FA_HOME, False, "Main menu", size):
             imgui.open_popup(LEAVE_POPUP)
+        spot("menu")
         draw_leave_popup(app)
 
 
@@ -243,7 +246,9 @@ def draw_era(tiles: Tiles) -> bool:
 
 def date_width() -> float:
     """How wide the date is in its longest month, so what follows it stays put."""
-    return max(imgui.calc_text_size(f"{fa.ICON_FA_CLOCK}  {month} 8888").x for month in MONTH_NAMES)
+    return max(
+        imgui.calc_text_size(f"{fa.ICON_FA_CLOCK}  88 {month} 8888").x for month in MONTH_NAMES
+    )
 
 
 def draw_leave_popup(app: App) -> None:

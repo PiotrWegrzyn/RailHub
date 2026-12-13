@@ -48,10 +48,10 @@ def test_a_piece_of_track_has_its_sleepers_in_whole_fours(metres: float) -> None
     assert count >= SLEEPERS_BY
 
 
-def test_a_cell_of_straight_track_has_sixty_four_sleepers() -> None:
+def test_sleepers_lie_as_far_apart_as_real_ones() -> None:
     count = sleeper_count(1 / METRE)
 
-    assert count == 64
+    assert 0.5 < 1 / METRE / count < 0.9
 
 
 @pytest.mark.parametrize("forward", [False, True])

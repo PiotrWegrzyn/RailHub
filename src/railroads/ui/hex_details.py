@@ -68,7 +68,7 @@ def draw_hex_details(details: HexDetails) -> BuildingKind | None:
         if _draw_card(row):
             shares = row.kind
     for other in details.others:
-        imgui.bullet_text(other)
+        kit.bullet(other)
     _draw_handed(details)
     return shares
 
@@ -165,7 +165,7 @@ def _draw_card_inside(row: BuildingRow) -> bool:
         label = "Shares"
         imgui.same_line(right - imgui.calc_text_size(label).x - 2 * kit.BUTTON_PADDING[0] - 4)
         pressed = kit.button(f"{label}##shares{row.name}")
-        spot("buy_shares")
+        spot("shares")
     return pressed
 
 
@@ -605,6 +605,14 @@ def draw_reserved(row: BuildingRow) -> bool | None:
     return on if clicked else None
 
 
+def _beside_if_room(label: str, right: float) -> None:
+    """Puts the next button beside the last one if it fits before `right`, else on a new line."""
+    style = imgui.get_style()
+    width = imgui.calc_text_size(label).x + 2 * style.frame_padding.x
+    if imgui.get_item_rect_max().x + style.item_spacing.x + width <= right:
+        imgui.same_line()
+
+
 def draw_shares(
     row: BuildingRow, where: str, reserve: Callable[[bool], None] | None = None
 ) -> tuple[bool, int] | None:
@@ -639,20 +647,22 @@ def draw_shares(
     if reserved is not None and reserve is not None:
         reserve(reserved)
     if row.price is not None:
+        right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
         for index, lot in enumerate(LOTS):
+            label = f"Buy {lot} for {dollars(row.price * lot / LOT)}"
             if index:
-                imgui.same_line()
+                _beside_if_room(label, right)
             imgui.begin_disabled(row.owned + lot > row.total)
-            if imgui.button(f"Buy {lot} for {dollars(row.price * lot / LOT)}"):
+            if imgui.button(label):
                 pressed = (True, lot)
             imgui.end_disabled()
-            if not index:
-                spot("buy_shares")
+            spot(f"buy_shares:{lot}")
         for index, lot in enumerate(sell_lots(row.sellable)):
+            label = f"Sell {lot or LOT} for {dollars(row.price * (lot or LOT) / LOT)}"
             if index:
-                imgui.same_line()
+                _beside_if_room(label, right)
             imgui.begin_disabled(not lot)
-            if imgui.button(f"Sell {lot or LOT} for {dollars(row.price * (lot or LOT) / LOT)}"):
+            if imgui.button(label):
                 pressed = (False, lot)
             imgui.end_disabled()
             if not lot and row.sell_from is not None:

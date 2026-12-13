@@ -11,6 +11,7 @@ from railroads.sim.clock import END_YEAR
 from railroads.sim.company import BOOK_SHARE, CompanyValue, Goal, company_value
 from railroads.sim.game import Game
 from railroads.ui import kit
+from railroads.ui.spotlight import spot
 from railroads.ui.theme import BRASS, GONE, GROWN, TEXT_DIM, colored, tip
 from railroads.words import dollars, plural
 
@@ -28,6 +29,8 @@ class Worth:
     def __init__(self) -> None:
         self._key: tuple[object, ...] | None = None
         self._value = CompanyValue()
+        # Whether the mouse was over it when it was last drawn.
+        self.hovered = False
 
     def of(self, game: Game) -> CompanyValue:
         railway = game.railway
@@ -59,8 +62,10 @@ def draw_worth(game: Game, target: bool = True) -> None:
         f"{fa.ICON_FA_UNIVERSITY}  {dollars(value.total)}"
         + (f" / {dollars(goal.target)}" if target else ""),
     )
-    if imgui.is_item_hovered():
+    WORTH.hovered = imgui.is_item_hovered()
+    if WORTH.hovered:
         _worth_tip(goal, value)
+    spot("worth")
     if goal.bankrupt is not None:
         imgui.same_line(0, 10)
         colored(GONE, f"{fa.ICON_FA_BAN}  Bankrupt")

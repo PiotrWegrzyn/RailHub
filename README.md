@@ -61,24 +61,56 @@ $6 billion by 2050 on six maps (`tools/goal_calibration.py`), but it lays no tra
 trains, gets its stations free and buys buildings on endless debt, so it is no measure of a real
 game; bought only with the cash it has, it can afford nothing and goes bankrupt before 1870.
 
-The tutorial (`railroads.tutorial`) is a premade game that is the same for every player: a small
-map made for it, not grown from a seed (`railroads.tutorial.place`), the honeycomb of seven lots
-in the middle of its place, in 1850 with the usual $100,000. Its hills, mountains, forests and lakes
-take ragged shapes from smooth noise of fixed random numbers, and two rivers wind down to the
-south, none across the line between the towns. Ashford is a farming village of a few houses, a
-bakery and a church among some fifteen fields, with more wheat than it eats; Brookby a market
-town of houses and tenements round a free cell, thinning out at its edge, with no field near. A
-coal mine in the foothills of a few peaks and a logging camp in the forest each have a hamlet, and
-the land around is for sale in lots like any game's. Its months grow from a
-fixed seed, so they play out the same too. A window walks the player through it a step at a time
-(`railroads.tutorial.steps`): each explains something, frames in brass what to click, on the map
-or in the windows (`railroads.ui.spotlight`), and Next waits until it is done, which can be
-skipped. In order: a station at Ashford and one at Brookby, with what a station hands out and
-gathers; track between them; a train with a passenger car and a food car; cars of its own for the
-way back, cars of several goods and hubs; what buildings hand out on their own before stations; the
-Satisfaction lens; the Towns lens and passengers riding only between towns; buying shares of a
-farm; the supply and demand boards; fuel, range and the kinds of engine on the buy screen; and buying a lot,
-for which the tutorial gives the money. The progress is saved with the game.
+The tutorial (`railroads.tutorial`) is a premade game that is the same for every player: a small map
+made for it, not grown from a seed (`railroads.tutorial.place`), the honeycomb of seven lots in the
+middle of its place, in 1850 with the usual $100,000. Its hills, mountains, forests and lakes take
+ragged shapes from smooth noise of fixed random numbers, and two rivers wind down to the south, none
+across the line between the towns. Ashford is a farming village of a few houses, a bakery and a
+church among some fifteen fields, four orchards, three chicken farms and a hop garden, with more
+food than it eats, and a big furniture maker with no planks; Brookby a market town of houses and
+tenements round a free cell, thinning out at its edge, with no field near and a brewery two cells
+from its station. Four coal mines in the foothills of a few peaks and two logging camps with two
+sawmills in the forest each have a hamlet, and the land around is for sale in lots like any game's.
+Its months grow from a fixed seed, so they play out the same too. A window walks the player through
+it a step at a time (`railroads.tutorial.steps`), in six chapters the menu offers: each step
+explains something in a few lines, frames in brass the one thing to click next, on the map or in the
+windows (`railroads.ui.spotlight`), and waits until it is done, however the player did it, or is
+skipped. The cells to click carry their towns' names, and an arrow at the edge of the map points to
+one out of sight. While a step wants a station in a cell, the station tool builds in no other. A
+step standing on what earlier ones built, such as a train with a car for wheat, asks for that again
+if it is gone, and is not done until it is back. One that waits for a train sends the
+player to Done first while the train stands for its schedule to be set up. A step done goes on by itself after a second or two, longer if it tells what came of it or
+was done before it was read, a bar on its Next button running out until then; the mouse on the
+window holds it there. A step that had the player open something to look at goes on once that is
+closed, and one that only explains and the end of a chapter wait for a click. An arrow goes back to
+any step since the chapter the game began with, and a step gone back to stays until Next. The
+basics: a station at Ashford and one at Brookby; track between them; speeding time up until the
+month fills the station; a schedule, its stops, its cars out and back, and a train that can reach
+Brookby; the first delivery, with what it brought and earned; a second and a third good dragged onto
+one car, with an arrow from the good to the car, and which of them it takes. Goods: what buildings
+hand out on their own before stations; the Satisfaction lens; the brewery out of the station's
+reach, raising the station a level, for which the tutorial gives the money, a car of hops, the beer
+brewed of them and the lines showing where it all went. Trains: a station among the mines joined to
+the line, a coal train of its own, one train waiting for the other at a red signal, a second track,
+what a ride costs with empty cars and waiting for full ones behind shut padlocks; the money for the
+station, its track, the train and the second track is given. Works: what the furniture maker must
+have and what is only a bonus; the sawmills whose planks no one near wants; a station in the woods
+joined to the line, with the money given, and a train with a full car of planks; the furniture made
+of them on the first train to Brookby, and what it earned against its planks and logs; how works
+merge into big and mega ones. Supply and demand: the two boards; the cards of the new year, two of
+supply and one of demand, the ones that suit the railway framed; and what the new levels did to
+prices. In the other chapters the year turns without the cards, the lowest tiles going up by
+themselves, until the tutorial is over. The company: the Towns lens; the reports, with what stations and track
+cost a month; buying control of an orchard whose apples the train carries and a lot of land, for
+both of which it gives the money; what the company is worth against
+its target, and going bankrupt; and how to begin a game of one's own. Money given for a step skipped
+is taken back. A chapter after the first starts with the railway the first builds three months old,
+or ten for the cards of the next January, or goes on in the same game. As a step begins the tool in hand is put away, unless the step came by
+itself and wants that tool, time slows to its usual speed, and the windows over the map close unless
+the step goes on in them. The window (`railroads.ui.tutorial_panel`) stands clear of what its step
+is about: on the right, on the left for the lenses, at the lower left over the trains and the
+station window, and beside the boards, which leave it its column. Its cross folds it to a small plate that opens it
+again. The progress is saved with the game.
 
 A new game is set up first with:
 - the map: one of the baked maps of real places, or a random place in the world (made from the
@@ -197,7 +229,7 @@ three hexes out, in 1950. It lays no track and runs no trains; every cell a stat
 served in full, and grows and glows as if trains brought it all it needs. Only the hexagon map is grown.
 
 Drag the map or hold the arrow keys to move round it. Esc cancels track, a station move or a
-facility half built and, with nothing half built, closes every open window at once; the tutorial
+facility being placed; with none half built it puts away the tool in hand, and with no tool in hand it closes every open window. The tutorial
 stays, and an open question keeps Esc for itself.
 
 In the corner of the view, a minimap (M to show or hide) shows where the map lies in the world
@@ -345,7 +377,7 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     between them lush, with bushes and small trees.
   - **Everything on the ground rises with it:** track, fields, trees, buildings, trains, the
     planned-track preview, cell outlines, station names and reach, and the cell the mouse picks.
-  - **Track** (`track_art`, `track_ribbons`, `track_glsl`): a model at the trains' scale, in
+  - **Track** (`track_art`, `track_ribbons`, `track_glsl`): a model at the scale of the houses, in
     metres, lit by the same sun as the buildings: dark timber sleepers, whole fours of them to a
     piece, on grey-brown ballast of small stones, on a low bank that runs out into the ground
     beside it, grass creeping over its foot where the ground is green, and thin rails with rusty
@@ -1423,6 +1455,7 @@ are our own.
 | Rocket | pioneer | 1829 | passengers supply level 7 | steam | 24 km/h | 36 s | 2 | $2,760 | $5.30 | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
 | Lion | pioneer | 1838 | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $3,680 | $5.30 | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
 | Novelty | light | 1829 | farming supply level 8 | steam | 45 km/h | 3 s | 1 | $4,000 | $4.00 | 13 cells | [Novelty, 1829](https://en.wikipedia.org/wiki/Novelty_(locomotive)) |
+| Adler | light | 1835 | farming supply level 9 | steam | 50 km/h | 3 s | 1 | $5,500 | $5.00 | 14 cells | [Adler, 1835](https://en.wikipedia.org/wiki/Adler_(locomotive)) |
 | Furness Coppernob | light | 1846 | farming supply level 10 | steam | 50 km/h | 3 s | 2 | $6,500 | $6.40 | 15 cells | [Furness Railway No. 3 Coppernob, 1846](https://en.wikipedia.org/wiki/Furness_Railway_No._3) |
 | Stephenson Planet | general | 1830 | coal supply level 10 | steam | 55 km/h | 12 s | 3 | $11,000 | $6.70 | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
 | Metropolitan A Class | light | 1864 | farming supply level 12 | steam | 60 km/h | 3 s | 2 | $9,000 | $7.70 | 16 cells | [Metropolitan Railway A Class, 1864](https://en.wikipedia.org/wiki/Metropolitan_Railway_A_Class) |
@@ -1508,6 +1541,7 @@ help beside them (`railroads.ui.engine_guide`, with what each kind of engine and
 **Light**
 
 - **Novelty**, 1829: The crowd's favourite at the Rainhill Trials of 1829: light, pretty and the fastest there, until it broke down and left the prize to the Rocket. It carries its own water and coke, so it counts as the first tank engine.
+- **Adler**, 1835: Built by the Stephensons in Newcastle, it opened Germany's first steam railway in 1835, from Nuremberg to Fürth, and took nine minutes over it. It pulled up to nine carriages with 192 people, but coal was so dear there that horses still drew most of the trains.
 - **Furness Coppernob**, 1846: Named after the great copper dome over its firebox, it hauled iron ore and slate on the Furness Railway for over 50 years. Splinters of a bomb that fell on Barrow station in 1941 left holes in the copper that are still there.
 - **Metropolitan A Class**, 1864: It worked the first underground railway in the world, in London. In the tunnels it turned its used steam back into water in the side tanks instead of blowing it up the chimney, to keep the air a little clearer.
 - **Prussian T 3**, 1882: A small, simple tank engine for German branch lines and yards. More than 1,500 were built from 1882 on, and many went on to work for factories: the last was withdrawn in Poland in 1988.
@@ -1647,11 +1681,11 @@ station with no place that near is called Station 1, Station 2 and so on. Zoomed
 station's name shows on a tag above it.
 
 A game starts with $100,000 on Normal, $150,000 on Easy and $80,000 on Hard
-(`railroads.sim.company.START_CASHES`). Track costs $1,200 a cell on the flat, $1,800
-in hills, twice that across a minor river, $30,000 a cell of wooden bridge, $60,000 stone, $90,000 steel and $150,000 concrete and $80,000 a cell of tunnel;
+(`railroads.sim.company.START_CASHES`). Track costs $1,000 a cell on the flat, $1,500
+in hills, twice that across a minor river, $25,000 a cell of wooden bridge, $50,000 stone, $75,000 steel and $125,000 concrete and $70,000 a cell of tunnel;
 double track 3 times as much as single and quadruple track, from era 3, 5 times; wires, only once
 an electric engine is on sale, cost $500 a cell more over single track and grow as the track does, so a cell on the
-flat costs $3,600 double, $6,000 quadruple, $1,700 electric, $5,100 double and electric and $8,500
+flat costs $3,000 double, $5,000 quadruple, $1,500 electric, $4,500 double and electric and $7,500
 quadruple and electric; a maglev guideway $100,000 a cell for each beam, one over single track
 and two over double, never quadruple, with no wires. Quadruple track is two
 tracks each way: express engines and regional units take the inner, fast track first and other trains
@@ -1818,7 +1852,9 @@ draws a gold border round how far the cell's goods go on their own (6 cells) and
 the cells in it with a building that needs any of them. Over them run the lines of what the cell's
 buildings traded last month: red from every building and station that brought them anything they
 need or take as a bonus, green to every one that took what they made, with glints running the way
-the goods went and the goods' icons on them. Clicking a station, left or
+the goods went and the goods' icons on them. A works may live for months off what one train brought,
+so red lines also come from wherever what it still had in stock came from, the oldest used up first
+(`railroads.sim.stock_sources`). Clicking a station, left or
 right, opens the station instead: its level and reach, its stockpile, waiting passengers and mail, demand and
 the trains that call there, with its reach shaded on the map. There it can be raised a level,
 up to level 5 (see the money above), each level up to level 3 handing goods out and gathering them one
@@ -1870,7 +1906,8 @@ comes in. It runs before whatever stands behind it, stations too, and only what 
 hides it. Its signals are colour lights on slim grey posts off the side of the beam.
 
 At each stop a train unloads its cars, takes on that stop's cars and fills them from the station's
-stockpile. Cars can be dragged into another order. From the second era a good dragged onto a car
+stockpile. Cars can be dragged into another order, and a good dragged onto an empty place makes a
+car of it there, as clicking the good does. From the second era a good dragged onto a car
 lets it take that good too, up to three goods of any supply tiles, such as wheat and apples or
 coal and grain, and such a car takes whichever of its goods pays best at the next stop. A lock over
 each car says whether the train waits there for that car to fill; a big lock at the head of the cars
@@ -1881,7 +1918,9 @@ for, then one filling at least 70% of its room there, and of goods as full, the 
 which pays best at the next stop. Cars choose from the front, and each takes only a good its engine
 can pull it full of on top of those in front; one with none light enough stays at the station
 (`docs/loading-cars.md`; in the game the Loading cars tab of
-the help and the (?) over a schedule's stops). Trains run through
+the help and the (?) over a schedule's stops). While the player sets up a schedule, from a change of its stops
+or cars, or at once while it has no cars, its trains wait at their stops; Done, leaving the schedule or closing the window
+lets them go. Trains run through
 stations on the way that are not among their stops, and can turn round in any station, but not on open track. Each time a train sets off it takes
 the shortest way to its next stop over all the track there is. Trains keep out of each other's way
 by block signals: semaphores, striped red and white, stand wherever track leaves a station, runs

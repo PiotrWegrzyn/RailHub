@@ -70,7 +70,7 @@ from railroads.ui.theme import (
     toggle_button,
 )
 from railroads.ui.trains_window import TrainsWindow
-from railroads.words import dollars, share_of, times
+from railroads.words import dollars, plural, share_of, times
 
 BALLAST = (0.36, 0.3, 0.24, 1.0)
 RAIL = (0.82, 0.8, 0.76, 1.0)
@@ -92,6 +92,8 @@ SHARED_FILL = (0.82, 0.86, 0.82, 0.6)
 STATION_FILL = (0.96, 0.92, 0.84, 0.35)
 STATION_EDGE = (0.98, 0.95, 0.88, 1.0)
 CELL_LINE = (0.25, 0.22, 0.2, 0.5)
+# The cells it gathers goods from and hands none to, washed in the ring's blue.
+GATHER_FILL = (0.24, 0.5, 1.0, 0.46)
 COLLECTION_RING = (0.56, 0.74, 1.0, 0.95)
 COLLECTION_RING_EDGE = (0.08, 0.14, 0.3, 0.3)
 
@@ -175,7 +177,7 @@ DETAILS = {
 }
 # What the colours a station's reach is shaded in mean, under the hint of the tools placing one.
 REACH_LEGEND = (
-    (COLLECTION_RING, "takes", True),
+    (COLLECTION_RING, "takes", False),
     (FOCUS_FILL, "gives", False),
     (OTHER_FILL, "station", False),
     (SHARED_FILL, "shared", False),
@@ -288,14 +290,18 @@ class BuildMenu:
     preview_for: tuple[object, ...] = ()
     message: str = ""
     message_at: float = -MESSAGE_SECONDS
-    # What the previewed track would cost, and how many buildings it would move aside.
+    # What the previewed track would cost, in how many cells it would be laid, and how many
+    # buildings it would move aside.
     preview_price: float | None = None
+    preview_cells: int = 0
     preview_moved: int = 0
     preview_angering: int = 0
     # What the tool would cost in the cell under the mouse, and what it would do there.
     hover_note: str = ""
     # The station being moved, with the move tool, or added to.
     moving: Cell | None = None
+    # The only cell the station tool builds in, while a step of the tutorial wants it there.
+    station_only: Cell | None = None
     # The facility being put up beside it.
     facility: Facility | None = None
     # Which of the grid's ways the player turned the station being placed to, by its place in
@@ -375,6 +381,7 @@ class BuildMenu:
                 continue
             if toggle_button(label, self.track_width == width, tooltip, (0, BUTTON_HEIGHT)):
                 self.lay(width, self.electric, self.maglev)
+            spot(f"width:{label}")
             imgui.same_line()
         if self.electric_open:
             label = f"{fa.ICON_FA_BOLT}  Electric"
@@ -454,7 +461,8 @@ class BuildMenu:
             legend(REACH_LEGEND)
         if self.tool == Tool.TRACK and self.preview is not None and self.preview_price is not None:
             moving = moving_note(self.preview_moved, self.preview_angering)
-            colored(BRASS, f"This track {dollars(self.preview_price)}{moving}")
+            cells = f"{self.preview_cells:,} {plural('cell', self.preview_cells)}"
+            colored(BRASS, f"This track: {cells}, {dollars(self.preview_price)}{moving}")
         said = recent and self.message == self.hover_note
         if self.hover_note and not said and self.tool in PRICED_TOOLS:
             colored(BRASS, self.hover_note)
@@ -508,6 +516,7 @@ class BuildMenu:
         self.preview_to = None
         self.preview_for = ()
         self.preview_price = None
+        self.preview_cells = 0
         self.preview_moved = 0
         self.preview_angering = 0
 
@@ -546,8 +555,8 @@ def station_reach_fills(
 ) -> tuple[dict[Cell, Rgba], list[Cell]]:
     """The colours of the cells stations hand goods out to, from their own cells and their
     `platforms`, cell by cell as in Civilization: those of the focused station (being placed,
-    under the mouse or open) in its own colour and cells two stations share in another; and the
-    stations' own cells. `reach` says how far each station hands goods out and gathers them."""
+    under the mouse or open) in its own colour, cells two stations share in another and the rest
+    of those the focused one gathers from in blue; and the stations' own cells. `reach` says how far each station hands goods out and gathers them."""
     owners: dict[Cell, set[Cell]] = {}
     shown = {*stations, focus}
     standing = [own for station in shown for own in (station, *platforms(station))]
@@ -559,6 +568,9 @@ def station_reach_fills(
         cell: SHARED_FILL if len(by) > 1 else FOCUS_FILL if focus in by else OTHER_FILL
         for cell, by in owners.items()
     }
+    for own in (focus, *platforms(focus)):
+        for cell in grid.within(own, reach(focus)[1]):
+            fills.setdefault(cell, GATHER_FILL)
     return fills, standing
 
 
