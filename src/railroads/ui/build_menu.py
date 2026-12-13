@@ -55,7 +55,7 @@ from railroads.ui import kit
 from railroads.ui.iso_camera import IsoCamera, Vec2
 from railroads.ui.ornate import diamond
 from railroads.ui.palette import DEMAND_MARK, SUPPLY_MARK, WALNUT
-from railroads.ui.spotlight import spot
+from railroads.ui.spotlight import spot, unlocked
 from railroads.ui.stations_window import StationsWindow
 from railroads.ui.theme import (
     BRASS,
@@ -302,6 +302,9 @@ class BuildMenu:
     moving: Cell | None = None
     # The only cell the station tool builds in, while a step of the tutorial wants it there.
     station_only: Cell | None = None
+    # The only cells the track tool starts and ends track in, while a step of the tutorial wants
+    # it there.
+    track_only: frozenset[Cell] | None = None
     # The facility being put up beside it.
     facility: Facility | None = None
     # Which of the grid's ways the player turned the station being placed to, by its place in
@@ -347,9 +350,11 @@ class BuildMenu:
     def _draw_bar(self) -> None:
         self._draw_hint()
         for tool, label, tooltip in TOOL_BUTTONS:
-            if toggle_button(label, self.tool == tool, tooltip, (0, BUTTON_HEIGHT)):
-                self.choose(Tool.NONE if self.tool == tool else tool)
-            spot(f"tool:{tool.value}")
+            name = f"tool:{tool.value}"
+            with unlocked(name, self.tool == tool):
+                if toggle_button(label, self.tool == tool, tooltip, (0, BUTTON_HEIGHT)):
+                    self.choose(Tool.NONE if self.tool == tool else tool)
+            spot(name)
             imgui.same_line()
         if self.tool == Tool.TRACK:
             self._draw_track_options()
@@ -357,19 +362,20 @@ class BuildMenu:
             self._draw_bulldoze_options()
         _vertical_rule()
         imgui.same_line()
-        if toggle_button(
-            f"{fa.ICON_FA_TRAIN}  Trains", self.trains.open, "Your trains (T)", (0, BUTTON_HEIGHT)
-        ):
-            self.toggle_trains()
+        with unlocked("trains", self.trains.open):
+            label = f"{fa.ICON_FA_TRAIN}  Trains"
+            if toggle_button(label, self.trains.open, "Your trains (T)", (0, BUTTON_HEIGHT)):
+                self.toggle_trains()
         spot("trains")
         imgui.same_line()
-        if toggle_button(
-            f"{fa.ICON_FA_CUBES}  Stations",
-            self.stations.open,
-            "What your stations hold (S)",
-            (0, BUTTON_HEIGHT),
-        ):
-            self.stations.open = not self.stations.open
+        with unlocked("stations", self.stations.open):
+            if toggle_button(
+                f"{fa.ICON_FA_CUBES}  Stations",
+                self.stations.open,
+                "What your stations hold (S)",
+                (0, BUTTON_HEIGHT),
+            ):
+                self.stations.open = not self.stations.open
 
     def _draw_track_options(self) -> None:
         _vertical_rule()

@@ -1035,8 +1035,9 @@ class PixelWorld:
         x, y = int(np.floor(px)), int(np.floor(py))
         sprite = scenery.sprite
         sizes = self.sheet_sizes
-        left = scenery.x - sheet.anchors[sprite, 0]
-        top = scenery.y - scenery.lift - sheet.anchors[sprite, 1]
+        # Whole pixels, as the pictures are drawn on, so a point taken for one over a picture is.
+        left = np.rint(scenery.x - sheet.anchors[sprite, 0]).astype(np.int64)
+        top = np.rint(scenery.y - scenery.lift - sheet.anchors[sprite, 1]).astype(np.int64)
         over = scenery.behind_peaks & ~scenery.wild
         over &= (left <= x) & (x < left + sizes[sprite, 0])
         over &= (top <= y) & (y < top + sizes[sprite, 1])
