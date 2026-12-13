@@ -654,12 +654,12 @@ def good_icon(good: Good | Need, *, framed: bool = False, size: float = ICON_SIZ
 @cache
 def icon_name(good: Good | Need) -> str:
     """What hovering a good's icon says: its name and what one unit of it is, and for a category
-    of goods what is in it."""
+    of goods what is in it, by the alphabet."""
     if isinstance(good, Good):
         return unit_label(good)
     goods = FITS.get(good, ())
     if len(goods) > 1:
-        return f"{good.value}: {', '.join(each.value for each in goods)}"
+        return f"{good.value}: {', '.join(sorted(each.value for each in goods))}"
     return good.value
 
 
@@ -899,7 +899,7 @@ def empty_car_slot() -> None:
     imgui.dummy(CHIP_SIZE)
     low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
     draw_list = imgui.get_window_draw_list()
-    draw_list.add_rect_filled(low, high, color_u32(EMPTY_SLOT), 3.0)
+    draw_list.add_rect_filled(low, high, color_u32(palette.TRACK if on_page() else EMPTY_SLOT), 3.0)
     draw_list.add_rect(low, high, color_u32(BORDER), 3.0, 1.0)
 
 

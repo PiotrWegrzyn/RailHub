@@ -433,14 +433,17 @@ The ideas every change to the game should follow.
   bed a little above the ground. It is a model at the scale of the houses, lit by the same sun as the
   buildings: dark timber sleepers on grey-brown ballast of small stones, on a low bank that runs
   out into the ground beside it with no dark rim round it, and thin rails whose heads catch the
-  light. Where tracks part, long timbers lie under both. From afar its sleepers are drawn two or
-  four as one rather than melt into stripes. On hills and mountains it rises with the ground on
+  light. Two tracks side by side lie 5 metres apart, so that two trains passing show both. Where
+  tracks part, long timbers lie under both. From afar its sleepers are drawn two or four as one
+  rather than melt into stripes. On hills and mountains it rises with the ground on
   a smoothed bed, with no spikes at bends, and runs out onto the plain at their foot with no
   step. A station there stands level, as high as its track runs out of it.
 - Track climbs to a bridge on supports like the bridge's own, never on a bank of earth: on timber
   bents to a wooden one, arches to a stone one, masonry piers to a steel one and concrete piers to a
   concrete one, down to low walls at its foot. Trains cross a bridge inside it: its near railing,
-  parapet or truss and the bars over the track stand before them.
+  parapet or truss and the bars over the track stand before them. A bridge stands about 10 metres
+  over its river, and a flyover 15 over the track it crosses, with room for wires or a guideway
+  under it.
 - Track that nothing joins ends inside its cell, at a station and in the open alike: its rails,
   sleepers and bank, rounded off with the ground strewn round it, stop short of any street along
   the cell's edge, with a buffer stop across every track. Once track joins that end, the stop goes and the track runs on to the edge. The stops are
@@ -582,6 +585,9 @@ The ideas every change to the game should follow.
 - Every building stands on the ground and inside its cell: nothing floats or sticks out of its hex.
 - Trains, trees and buildings are realistic, like 3D models on a layout, never toys, with as much
   detail as can be drawn.
+- Trains stand on their track with a soft shade under them and no line round them, as the buildings
+  do. Only from afar, where a small dark train would be lost on its track, a thin line parts it from
+  that.
 - A station looks its level and matches the other buildings. Each level has several looks, each
   after a real station.
 - Signs, boards and liveries carry real words in Latin letters, never strokes that only look like

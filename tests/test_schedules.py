@@ -5,7 +5,7 @@ from railroads.sim.constructions import Constructions
 from railroads.sim.goods import Good
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
-from railroads.sim.railway import Railway
+from railroads.sim.railway import BEING_SET_UP, Railway
 from railroads.sim.routes import build_station, lay_route, plan_route
 from railroads.sim.schedules import Schedule
 from railroads.sim.trains import ENGINES, Stop, Train
@@ -61,6 +61,24 @@ def test_a_train_bought_on_its_own_runs_a_new_schedule_of_its_own() -> None:
     assert train is not None
     assert railway.schedules.of(train) is not None
     assert railway.schedules.trains(railway.schedules.of(train)) == [train]
+
+
+def test_a_train_stands_at_its_stop_while_its_schedule_is_being_set_up() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    train.stops[:] = [Stop((6, 3)), Stop((6, 20))]
+    railway.schedules.held = train.schedule
+
+    railway.run(0.2)
+    stood = not train.path
+    said = train.status
+    railway.schedules.held = ""
+    railway.run(0.2)
+
+    assert stood
+    assert said == BEING_SET_UP
+    assert train.path
 
 
 def test_a_train_bought_for_a_schedule_calls_at_its_stops_with_their_cars_and_flags() -> None:
