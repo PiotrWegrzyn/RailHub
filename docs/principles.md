@@ -430,17 +430,20 @@ The ideas every change to the game should follow.
   laid against its side runs on round into one of them.
 - Track is dark and distinct and readable at every zoom, and lies in the same perspective as
   everything else: running across the picture it shows narrower than running up it, its ballast
-  bed a little above the ground. It is a model at the trains' scale, lit by the same sun as the
+  bed a little above the ground. It is a model at the scale of the houses, lit by the same sun as the
   buildings: dark timber sleepers on grey-brown ballast of small stones, on a low bank that runs
   out into the ground beside it with no dark rim round it, and thin rails whose heads catch the
-  light. Where tracks part, long timbers lie under both. From afar its sleepers are drawn two or
-  four as one rather than melt into stripes. On hills and mountains it rises with the ground on
+  light. Two tracks side by side lie 5 metres apart, so that two trains passing show both. Where
+  tracks part, long timbers lie under both. From afar its sleepers are drawn two or four as one
+  rather than melt into stripes. On hills and mountains it rises with the ground on
   a smoothed bed, with no spikes at bends, and runs out onto the plain at their foot with no
   step. A station there stands level, as high as its track runs out of it.
 - Track climbs to a bridge on supports like the bridge's own, never on a bank of earth: on timber
   bents to a wooden one, arches to a stone one, masonry piers to a steel one and concrete piers to a
   concrete one, down to low walls at its foot. Trains cross a bridge inside it: its near railing,
-  parapet or truss and the bars over the track stand before them.
+  parapet or truss and the bars over the track stand before them. A bridge stands about 10 metres
+  over its river, and a flyover 15 over the track it crosses, with room for wires or a guideway
+  under it.
 - Track that nothing joins ends inside its cell, at a station and in the open alike: its rails,
   sleepers and bank, rounded off with the ground strewn round it, stop short of any street along
   the cell's edge, with a buffer stop across every track. Once track joins that end, the stop goes and the track runs on to the edge. The stops are
@@ -568,11 +571,13 @@ The ideas every change to the game should follow.
   closer up, the highest for all the rest. The two furthest are there to see where buildings are, so
   hills and mountains are small and faint on them. Land for sale lies in the shade as that board at
   every zoom.
-- One scale for every building, measured by houses: a barn a touch bigger than a house, a works
-  bigger than a tenement, a station fitting the buildings around it. Only what could not be read
-  at its true size is drawn bigger: farm animals are twice their size, people and their own
-  animals two thirds over it, and what horses draw and what people use in gardens and on squares
-  half. Cars are as big as the trains.
+- One scale for everything, measured by houses: buildings, trains, track, bridges, people, horses
+  and motor cars all stand at their true size beside one another. A barn is a touch bigger than a
+  house, a works bigger than a tenement, a station fits the buildings around it, a person reaches
+  its door's lintel and an engine of 1850 hides no platform. No engine, age or kind of thing has a
+  scale of its own. Coaches and the longest engines are a little shortened along, as on a layout.
+  Only farm animals are drawn bigger, twice their size, and what stands in gardens and on squares
+  for people to use, half as big again.
 - A building's colours follow what it makes and its tier: amber and copper for beer, white and
   blue for milk, glowing metal and steel grey for steel, each touched with the colour of its tier,
   the tier of what it makes. Homes show theirs in their roofs: grey and green houses, blue
@@ -580,6 +585,9 @@ The ideas every change to the game should follow.
 - Every building stands on the ground and inside its cell: nothing floats or sticks out of its hex.
 - Trains, trees and buildings are realistic, like 3D models on a layout, never toys, with as much
   detail as can be drawn.
+- Trains stand on their track with a soft shade under them and no line round them, as the buildings
+  do. Only from afar, where a small dark train would be lost on its track, a thin line parts it from
+  that.
 - A station looks its level and matches the other buildings. Each level has several looks, each
   after a real station.
 - Signs, boards and liveries carry real words in Latin letters, never strokes that only look like

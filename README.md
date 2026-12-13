@@ -76,7 +76,11 @@ it a step at a time (`railroads.tutorial.steps`), in six chapters the menu offer
 explains something in a few lines, frames in brass the one thing to click next, on the map or in the
 windows (`railroads.ui.spotlight`), and waits until it is done, however the player did it, or is
 skipped. The cells to click carry their towns' names, and an arrow at the edge of the map points to
-one out of sight. While a step wants a station in a cell, the station tool builds in no other. A
+one out of sight. While a step wants a station in a cell, the station tool builds in no other.
+Every button, key and click on the map that opens or builds something a step doesn't ask for is locked, and
+greyed out, until the tutorial is over, folded away or at its last step; moving and zooming the map, the
+speed, the menu and closing what is open always work. The view flies to the place of the next step, until the
+player moves it. A
 step standing on what earlier ones built, such as a train with a car for wheat, asks for that again
 if it is gone, and is not done until it is back. One that waits for a train sends the
 player to Done first while the train stands for its schedule to be set up. A step done goes on by itself after a second or two, longer if it tells what came of it or
@@ -377,7 +381,7 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     between them lush, with bushes and small trees.
   - **Everything on the ground rises with it:** track, fields, trees, buildings, trains, the
     planned-track preview, cell outlines, station names and reach, and the cell the mouse picks.
-  - **Track** (`track_art`, `track_ribbons`, `track_glsl`): a model at the trains' scale, in
+  - **Track** (`track_art`, `track_ribbons`, `track_glsl`): a model at the scale of the houses, in
     metres, lit by the same sun as the buildings: dark timber sleepers, whole fours of them to a
     piece, on grey-brown ballast of small stones, on a low bank that runs out into the ground
     beside it, grass creeping over its foot where the ground is green, and thin rails with rusty
@@ -1849,10 +1853,11 @@ under it. An open end with no
 track runs straight on across its cell. While placing a station, and when the
 mouse is over one, the cells it hands goods out to (1 cell around it at the first level) are shaded orange, the areas of
 other stations pink, cells two stations share grey and the stations themselves blue, with a blue
-line round the cells it gathers from (3 cells at the first level). A card beside it shows what
-the station would gather each month, what the buildings there had left over last month that
-nothing took, and what the buildings it hands out to are still short of after that trade, so the
-player sees how much it hands out on the spot and how much is left for trains. A right click cancels whatever is being built;
+line round the cells it gathers from (3 cells at the first level), washed blue. A card beside it shows
+the first month a station placed there would have, joined to another: its supply, what it would
+gather, and its demand, what the buildings it hands out to would still want of it. The month's trade is
+run on trial round the cell (`StationTrade.first_month_steps`), the stations there taking their part, so
+the player sees how much it hands out on the spot and how much is left for trains. A right click cancels whatever is being built;
 with nothing being built it opens the details of a cell: its land, points, and every building
 with what it makes and needs and what it got and gave last month. While they are open, the map
 draws a gold border round how far the cell's goods go on their own (6 cells) and washes lightly

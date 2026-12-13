@@ -213,21 +213,20 @@ def _load(s: Scene, long: float, rows: int, seed: int) -> None:
 def _wagon(s: Scene) -> None:
     """A harvest wagon loaded high with sheaves, its body blue on red wheels and its rails bowed up
     over the hind ones, and the horse drawing it, towards u."""
-    with s.placed(scale=1.1):
-        for side in (-0.42, 0.42):
-            s.bar((1.9, side, 0.86), (4.7, side, 1.14), 0.09, ASH)
-        with s.placed(3.75, 0.0, scale=1.12):
-            _horse(s)
-        s.box((-2.1, 1.9), (-0.85, 0.85), (0.92, 1.06), WAGON_BLUE)
-        s.box((-2.18, -2.08), (-0.85, 0.85), (0.92, 1.5), WAGON_BLUE)
-        rail = [(-2.2, 1.45), (-1.8, 1.72), (-1.2, 1.84), (-0.6, 1.66), (0.2, 1.42), (2.0, 1.5)]
-        for side in (-1.0, 1.0):
-            for (a, z0), (b, z1) in itertools.pairwise(rail):
-                s.bar((a, side * 1.02, z0), (b, side * 1.02, z1), 0.12, WAGON_BLUE.toned(1.15))
-            wheel(s, -1.25, side, 0.76, 12, WHEEL_RED)
-            wheel(s, 1.2, side, 0.6, 10, WHEEL_RED)
-        with s.placed(z=1.06):
-            _load(s, 4.0, 4, 3)
+    for side in (-0.42, 0.42):
+        s.bar((1.9, side, 0.86), (4.7, side, 1.14), 0.09, ASH)
+    with s.placed(3.75, 0.0):
+        _horse(s)
+    s.box((-2.1, 1.9), (-0.85, 0.85), (0.92, 1.06), WAGON_BLUE)
+    s.box((-2.18, -2.08), (-0.85, 0.85), (0.92, 1.5), WAGON_BLUE)
+    rail = [(-2.2, 1.45), (-1.8, 1.72), (-1.2, 1.84), (-0.6, 1.66), (0.2, 1.42), (2.0, 1.5)]
+    for side in (-1.0, 1.0):
+        for (a, z0), (b, z1) in itertools.pairwise(rail):
+            s.bar((a, side * 1.02, z0), (b, side * 1.02, z1), 0.12, WAGON_BLUE.toned(1.15))
+        wheel(s, -1.25, side, 0.76, 12, WHEEL_RED)
+        wheel(s, 1.2, side, 0.6, 10, WHEEL_RED)
+    with s.placed(z=1.06):
+        _load(s, 4.0, 4, 3)
 
 
 def _litter(s: Scene, at: Flat, reach: Flat, many: int, seed: int) -> None:

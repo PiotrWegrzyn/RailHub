@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from builders import boards_with, flat_map, joined_stations, open_boards
@@ -7,7 +8,7 @@ from railroads.sim.growth import Growth
 from railroads.sim.ladders import PASSENGERS_PER_POINT, GrowthRule
 from railroads.sim.points import Points
 from railroads.sim.railway import Railway
-from railroads.sim.routes import build_station
+from railroads.sim.routes import build_station, lay_route, plan_route
 from railroads.sim.tiles import Tile, activate
 from railroads.sim.trade import input_stock
 
@@ -168,6 +169,47 @@ def test_a_station_about_to_be_built_shows_what_the_buildings_around_are_still_s
     fed = food_short_beside_houses(farm=True)
 
     assert 0 < fed < hungry
+
+
+def test_a_station_about_to_be_built_shows_the_first_month_it_then_has() -> None:
+    growth, railway = joined_stations()
+    for cell in ((8, 10), (9, 11), (10, 12)):
+        growth.build(Building(cell, BuildingKind.FARM))
+    put_up(growth, (8, 12), 4)
+    growth.trade_goods()
+    site = (9, 12)
+    preview = growth.station_trade.preview(site)
+
+    build_station(growth, site)
+    route = plan_route(growth.constructions, site, (6, 20))
+    assert route is not None
+    lay_route(growth, route)
+    growth.trade_goods()
+
+    trade = growth.last_trade
+    assert trade is not None
+    travellers = growth.station_trade.travellers_in(growth.station_trade.inner_ring(site))
+    had = {**trade.gathered[site], **{good: n for good, n in travellers.items() if n}}
+    capacity = {need: n for need, n in railway.station_demand(site).capacity.items() if n}
+    assert preview.gathers == pytest.approx(had)
+    assert {need: n for need, n in preview.short.items() if n} == pytest.approx(capacity)
+
+
+def test_a_station_about_to_be_built_changes_nothing_by_being_looked_at() -> None:
+    looked, left = joined_stations()[0], joined_stations()[0]
+    for growth in (looked, left):
+        growth.build(Building((8, 10), BuildingKind.FARM))
+        growth.build(Building((8, 11), BuildingKind.BAKERY))
+        growth.trade_goods()
+
+    looked.station_trade.preview((9, 11))
+    for growth in (looked, left):
+        growth.trade_goods()
+
+    assert looked.last_trade is not None and left.last_trade is not None
+    assert looked.last_trade.gathered == left.last_trade.gathered
+    stock = [growth.economy.stock[(BuildingKind.BAKERY, Need.WHEAT)] for growth in (looked, left)]
+    assert np.array_equal(*stock)
 
 
 def test_a_station_standing_shows_what_it_gathered_last_month() -> None:

@@ -18,7 +18,7 @@ from railroads.ui.map_input import key_pressed
 from railroads.ui.ornate import diamond, spaced, spaced_text
 from railroads.ui.palette import BRONZE_LIGHT
 from railroads.ui.sound_controls import draw_speaker_button
-from railroads.ui.spotlight import spot
+from railroads.ui.spotlight import locked, spot, unlocked
 from railroads.ui.theme import (
     BRASS,
     GONE,
@@ -93,7 +93,7 @@ def _draw_top_bar(app: App) -> None:
     imgui.same_line(0, 6)
     diamond()
     imgui.same_line(0, 8)
-    if draw_era(app.view.railway.tiles):
+    if draw_era(app.view.railway.tiles) and (app.tiles.open or not locked("boards")):
         app.tiles.open = not app.tiles.open
     imgui.same_line(0, 8)
     diamond()
@@ -135,12 +135,14 @@ def _draw_top_bar(app: App) -> None:
     size = (WINDOW_BUTTON_WIDTH, 0)
     draw_speaker_button(size)
     imgui.same_line(0, 4)
-    if toggle_button(fa.ICON_FA_CHART_BAR, app.reports.open, "Reports (G)", size):
-        app.reports.open = not app.reports.open
+    with unlocked("reports", app.reports.open):
+        if toggle_button(fa.ICON_FA_CHART_BAR, app.reports.open, "Reports (G)", size):
+            app.reports.open = not app.reports.open
     spot("reports")
     imgui.same_line(0, 4)
-    if toggle_button(fa.ICON_FA_BALANCE_SCALE, app.tiles.open, "Supply and demand (Y)", size):
-        app.tiles.open = not app.tiles.open
+    with unlocked("boards", app.tiles.open):
+        if toggle_button(fa.ICON_FA_BALANCE_SCALE, app.tiles.open, "Supply and demand (Y)", size):
+            app.tiles.open = not app.tiles.open
     spot("boards")
     imgui.same_line(0, 4)
     if toggle_button(
@@ -304,8 +306,11 @@ def draw_view_controls(view: MapView) -> None:
     if toggle_button(f"{fa.ICON_FA_GLOBE}", minimap.world_shown, "World map (W)"):
         minimap.world_shown = not minimap.world_shown
     imgui.same_line()
-    if toggle_button(f"{fa.ICON_FA_SEARCH}", view.search.open, "Find buildings (F)"):
-        view.toggle_search()
+    with unlocked("search", view.search.open):
+        if toggle_button(f"{fa.ICON_FA_SEARCH}", view.search.open, "Find buildings (F)"):
+            view.toggle_search()
     imgui.same_line(0, 4)
-    if toggle_button(f"{fa.ICON_FA_LEAF}", view.growth_window.open, "Growth: what may come up"):
-        view.toggle_growth()
+    growth = view.growth_window.open
+    with unlocked("growth", growth):
+        if toggle_button(f"{fa.ICON_FA_LEAF}", growth, "Growth: what may come up"):
+            view.toggle_growth()
