@@ -608,7 +608,8 @@ The ideas every change to the game should follow.
 ## Windows
 
 - Every window always shows its title and an X to close it at its top. Both stay put: what the
-  window holds scrolls under them and nothing covers them.
+  window holds scrolls under them and nothing covers them. Only the tutorial has no X: it stays until it
+  is over.
 - A window's main button, such as Buy, is always in view and never scrolls away.
 - Buying opens its own screen with the stats and a big picture of each choice, and what was bought
   is set up on that same screen.
@@ -634,3 +635,8 @@ The ideas every change to the game should follow.
 - What a window can open beside it, such as a station's facilities, slides out of its side as a
   drawer, level with its top, like the next page of a book.
 - A figure that needs explaining gets a (?) beside it that explains it on hover.
+- The map beside a schedule is a railway map printed on paper, as of old: pale woods of little
+  trees, hills and mountains softly shaded, rivers, towns as the blocks of their houses, land not
+  bought yet fainter. Track is a thin ticked line and where the schedule runs a broad bronze one,
+  its stops numbered; it shows all of where the schedule runs, or every station while it has no
+  stops. Names on it never run into each other, a station or the track.
