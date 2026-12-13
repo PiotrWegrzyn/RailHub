@@ -24,7 +24,7 @@ from railroads.tutorial.place import (
     start_map,
     station_names,
 )
-from railroads.tutorial.steps import CHAPTERS, SHARING, Tutorial
+from railroads.tutorial.steps import BOARDS, CHAPTERS, SHARING, Tutorial
 
 SETTINGS = Settings(seed=0, map=MapChoice.TUTORIAL, start_year=START_YEAR)
 # The random numbers the tutorial's months grow by, the same every time.
@@ -37,6 +37,9 @@ OPENING_ZOOM = 4
 # goods and the first trains have paid, and in how many moves its trains run a month.
 MONTHS_RUN = 3
 TRAIN_STEPS = 100
+# How many it has run when the chapter on supply and demand starts: the new year and its cards are
+# two months off.
+MONTHS_TO_CARDS = 10
 
 
 def make_tutorial(chapter: int = 0) -> SavedGame:
@@ -56,7 +59,7 @@ def make_tutorial(chapter: int = 0) -> SavedGame:
     rng = np.random.default_rng(SEED)
     if chapter:
         build_railway(game)
-        for _ in range(MONTHS_RUN):
+        for _ in range(MONTHS_TO_CARDS if CHAPTERS[chapter].steps is BOARDS else MONTHS_RUN):
             for _ in range(TRAIN_STEPS):
                 game.time_passed(1 / TRAIN_STEPS)
             clock.months += 1
