@@ -5794,8 +5794,8 @@ class MetropolitanTank:
         )
         crank = math.degrees(math.atan2(self.pin[1], self.pin[0]))
         paint, under = (self.body, MET_YELLOW), self.tank_z[0]
-        _cast_wheels(m, self.drivers, self.driver, 0.05983, paint, 16, crank, under)
-        _cast_wheels(m, self.truck, self.small, 0.05983, paint, 10)
+        _cast_wheels(m, self.drivers, self.driver, 0.05625, paint, 16, crank, under, half=0.00417)
+        _cast_wheels(m, self.truck, self.small, 0.05625, paint, 10, half=0.00417)
         with m.polished(-1.0):
             half, edge = (-0.07542, 0.07542), (0.07792, self.floor)
             for u in ((self.tank[1] - 0.00167, 0.31375), (-0.31375, self.tank[0] + 0.00333)):
@@ -5807,7 +5807,7 @@ class MetropolitanTank:
         with m.fine():
             for side in (1.0, -1.0):
                 for u in (-0.07375, -0.28542):
-                    hanger = (u - 0.01, u + 0.01), _span(side, 0.04667, 0.07167), (0.04167, 0.07833)
+                    hanger = (u - 0.01, u + 0.01), _span(side, 0.04667, 0.0595), (0.04167, 0.07833)
                     start = len(m.faces)
                     m.box(*hanger, black)
                     m.faces[start:] = [face for face in m.faces[start:] if face.normal[2] < 0.5]
@@ -6260,12 +6260,17 @@ class MetropolitanTank:
         pu, pz = self.pin
         front, rear = ((u + pu, self.driver + pz) for u in self.drivers)
         small = (self.cylinder[0] - 0.0875, self.cylinder[2] - 0.0875 * self.slope)
-        _link_rod(m, rear, front, (0.07375, 0.07625), (0.00875, 0.00875), ROD)
-        _link_rod(m, front, small, (0.07667, 0.07958), (0.01042, 0.0075), ROD, 0.0375)
+        # Cut where the wheels' rims begin and end, so each piece is painted over the wheel it crosses.
+        r, (one, two) = self.driver, self.drivers
+        stops = [rear[0], two + 0.75 * r, two + 0.97 * r, one - 0.97 * r, one - 0.75 * r, front[0]]
+        for a, b in itertools.pairwise(stops):
+            ends = ((a, rear[1]), (b, rear[1]))
+            _link_rod(m, *ends, (0.06395, 0.06645), (0.00875, 0.00875), ROD)
+        _link_rod(m, front, small, (0.06687, 0.06978), (0.01042, 0.0075), ROD, 0.0375)
         for (u, z), r, reach in (
-            (rear, 0.00875, (0.07375, 0.07833)),
-            (front, 0.00958, (0.07375, 0.08208)),
-            (small, 0.0065, (0.07333, 0.08167)),
+            (rear, 0.00875, (0.06045, 0.06853)),
+            (front, 0.00958, (0.06045, 0.07228)),
+            (small, 0.0065, (0.06353, 0.07187)),
         ):
             _paired(m, u, z, [(at, r) for at in reach], ROD, 14, ROD)
             pin = [(reach[1], r * 0.55), (reach[1] + 0.001, r * 0.55)]
@@ -6366,13 +6371,13 @@ class MetropolitanTank:
         """What shows only at the closest zooms: the wooden brake blocks on the back wheels, the
         rods' oil cups and the bolts of the buffers."""
         rear, r = self.drivers[1], self.driver
-        _shoe(m, rear - r, 0.06333, (r * 0.78, r * 1.2), shade(FOOTPLATE_WOOD, 0.8))
+        _shoe(m, rear - r, 0.05625, (r * 0.78, r * 1.2), shade(FOOTPLATE_WOOD, 0.8))
         for side in (1.0, -1.0):
-            hanger = [(rear - r - 0.005, side * 0.07083, r * share) for share in (1.35, 0.5)]
+            hanger = [(rear - r - 0.005, side * 0.0625, r * share) for share in (1.35, 0.5)]
             parts.pipe(m, hanger, 0.00175, shade(FRAME, 1.6), 5)
             for u in self.drivers:
                 at, z = u + self.pin[0], r + self.pin[1] + 0.00875
-                cup = _span(side, 0.07542, 0.07842)
+                cup = _span(side, 0.06562, 0.06862)
                 m.box((at - 0.0015, at + 0.0015), cup, (z, z + 0.00375), BRASS)
         for end in (1.0, -1.0):
             for v in (0.05083, -0.05083):
@@ -15198,6 +15203,7 @@ class LehighConsolidation:
     def _frames(self, m: Model) -> None:
         """The bar frames and the firebox between them, and the wheels: black lined in white."""
         dark = shade(BLACK_IRON, 0.75)
+        start = len(m.faces)
         with m.polished(-1.0):
             _boxes_along(m, (-0.328, 0.22), (-0.04, 0.04), (0.0272, 0.0624), dark, 0.04)
             _boxes_along(m, (0.22, 0.3224), (-0.032, 0.032), (0.032, 0.0496), dark, 0.04)
@@ -15206,13 +15212,16 @@ class LehighConsolidation:
             _boxes_along(
                 m, (-0.128, 0.152), (-0.0368, 0.0368), (0.0624, 0.096), shade(dark, 0.8), 0.04
             )
+        m.faces[start:] = [
+            _weighed(face, 0.06) if abs(face.normal[1]) > 0.5 else face for face in m.faces[start:]
+        ]
         r = self.driver
-        m.wheels(list(self.wheels), r, LV_BLACK, 0.06, half=0.0096)
+        m.wheels(list(self.wheels), r, LV_BLACK, 0.05625, half=0.00417)
         for u in self.wheels:
-            _crank_wheel(m, u, r, 0.06, LV_BLACK, self.crank, 12, 1.7, LV_WHITE, half=0.0096)
+            _crank_wheel(m, u, r, 0.05625, LV_BLACK, self.crank, 12, 1.7, LV_WHITE, half=0.00417)
         at, small = self.pony
-        m.wheels([at], small, LV_BLACK, 0.0528, half=0.0096)
-        parts.spoked_wheel(m, at, small, 0.0528, LV_BLACK, spokes=8, half=0.0096)
+        m.wheels([at], small, LV_BLACK, 0.05625, half=0.00417)
+        parts.spoked_wheel(m, at, small, 0.05625, LV_BLACK, spokes=8, half=0.00417)
 
     def _on_boiler(self, v: float) -> float:
         return self.axis + math.sqrt(self.barrel**2 - v**2)
@@ -15393,32 +15402,32 @@ class LehighConsolidation:
                 for u in (0.1796, 0.2024):
                     cup = ((0.00288, 0.0884), (0.00288, 0.0932), (0.0, 0.0948))
                     _lathed(m, (u, side * 0.0692), cup, BRASS, 10)
-                across = tuple(sorted((side * 0.0752, side * 0.0828)))
+                across = tuple(sorted((side * 0.06615, side * 0.07375)))
                 low, high, tall = z - 0.0132, z + 0.01, 0.00304
                 guide = [(0.0744, low), (back, low), (back, low + tall), (0.0788, low + tall)]
                 guide += [(0.0788, high), (back, high), (back, high + tall), (0.0744, high + tall)]
-                bars = [(u, side * 0.0828, h) for u, h in guide]
+                bars = [(u, side * 0.07375, h) for u, h in guide]
                 m.faces.append(Face(bars, STEEL, (0.0, side, 0.0)))
                 m.box((0.0744, back), across, (high, high + tall), STEEL)
-                yoke = tuple(sorted((side * 0.0752, side * 0.082)))
+                yoke = tuple(sorted((side * 0.06615, side * 0.07295)))
                 m.box((0.0748, 0.0784), yoke, (high + tall, z + 0.0496), shade(STEEL, 0.8))
-                head = tuple(sorted((side * 0.074, side * 0.0852)))
+                head = tuple(sorted((side * 0.06495, side * 0.07615)))
                 m.box((0.1024, 0.1296), head, (z - 0.00976, z + 0.00976), ROD)
                 m.box(
                     (0.1296, back),
-                    tuple(sorted((side * 0.0768, side * 0.08))),
+                    tuple(sorted((side * 0.06775, side * 0.07095))),
                     (z - 0.0016, z + 0.0016),
                     parts.BRIGHT,
                 )
                 for u in self.wheels:
-                    boss = tuple(sorted((side * 0.0732, side * 0.0788)))
+                    boss = tuple(sorted((side * 0.06415, side * 0.06975)))
                     m.box(
                         (u + pin[0] - 0.0076, u + pin[0] + 0.0076),
                         boss,
                         (pin[1] - 0.00624, pin[1] + 0.00624),
                         ROD,
                     )
-                big = tuple(sorted((side * 0.08, side * 0.086)))
+                big = tuple(sorted((side * 0.07095, side * 0.07695)))
                 m.box(
                     (main + pin[0] - 0.0092, main + pin[0] + 0.0092),
                     big,
@@ -15430,7 +15439,7 @@ class LehighConsolidation:
                     main + pin[0],
                     pin[1],
                     0.00416,
-                    side * (0.086 + parts.LAYER),
+                    side * (0.07695 + parts.LAYER),
                     shade(ROD, 0.62),
                     12,
                 )
@@ -15441,16 +15450,16 @@ class LehighConsolidation:
                             u + pin[0],
                             pin[1],
                             0.00368,
-                            side * (0.0788 + parts.LAYER),
+                            side * (0.06975 + parts.LAYER),
                             shade(ROD, 0.62),
                             12,
                         )
         order = sorted(self.wheels)
         for a, b in itertools.pairwise(order):
             _drive_rod(
-                m, (a + pin[0], pin[1]), (b + pin[0], pin[1]), (0.074, 0.07696), 0.00656, ROD, 1
+                m, (a + pin[0], pin[1]), (b + pin[0], pin[1]), (0.06495, 0.06791), 0.00656, ROD, 1
             )
-        _drive_rod(m, (main + pin[0], pin[1]), (0.1136, z), (0.0812, 0.0844), 0.00688, ROD, 4)
+        _drive_rod(m, (main + pin[0], pin[1]), (0.1136, z), (0.07215, 0.07535), 0.00688, ROD, 4)
 
     def _cab(self, m: Model) -> None:
         """The cab: each side a sheet of its own with three windows over moulded panels
@@ -16086,19 +16095,19 @@ class LehighTender:
         middle, reach = self.trucks
         r, iron = self.wheel, self.irons
         axles = [end * middle + way * reach for end in (1.0, -1.0) for way in (1.0, -1.0)]
-        m.wheels(axles, r, self.wheels, 0.0576, half=0.0096)
+        m.wheels(axles, r, self.wheels, 0.05625, half=0.00417)
         for end in (1.0, -1.0):
             at = end * middle
             m.box(
                 (at - 0.0128, at + 0.0128),
-                (-0.0672, 0.0672),
+                (-0.05, 0.05),
                 (r + 0.0032, self.floor - 0.0128),
                 iron,
             )
         if not keeping_fine():
             return
         for u in axles:
-            parts.disc_wheel(m, u, r, 0.0576, self.wheels, half=0.0096)
+            parts.disc_wheel(m, u, r, 0.05625, self.wheels, half=0.00417)
         light = shade(iron, 1.35)
         with m.fine():
             for end in (1.0, -1.0):
@@ -16117,7 +16126,7 @@ class LehighTender:
                     (far, r + 0.0068),
                 ]
                 for side in (1.0, -1.0):
-                    v = side * 0.0764
+                    v = side * 0.07
                     for k, path in enumerate(
                         (upper, lower, [(-far, r - 0.0108), (far, r - 0.0108)])
                     ):
@@ -16139,16 +16148,16 @@ class LehighTender:
                             v + side * 3 * parts.LAYER,
                             light,
                         )
-                    bolster = tuple(sorted((side * 0.0672, side * 0.0756)))
+                    bolster = tuple(sorted((side * 0.0608, side * 0.0692)))
                     m.box((at - 0.0124, at + 0.0124), bolster, (r + 0.0084, r + 0.0188), iron)
                     for u in (-0.006, 0.006):
                         coil = ((0.00496, r - 0.0084), (0.00496, r + 0.0084))
-                        _lathed(m, (at + u, side * 0.0708), coil, shade(iron, 1.7), 10)
+                        _lathed(m, (at + u, side * 0.0644), coil, shade(iron, 1.7), 10)
                     for way in (1.0, -1.0):
                         u = at + way * reach
-                        box = tuple(sorted((side * 0.0676, side * 0.08)))
+                        box = tuple(sorted((side * 0.0612, side * 0.0736)))
                         m.box((u - 0.0092, u + 0.0092), box, (r - 0.0108, r + 0.0084), iron)
-                        lid = side * (0.08 + parts.LAYER)
+                        lid = side * (0.0736 + parts.LAYER)
                         parts.plate(
                             m, (u - 0.00656, u + 0.00656), (r - 0.0076, r + 0.0052), lid, light
                         )
