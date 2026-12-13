@@ -1,8 +1,7 @@
-"""Mines as whole workings, each built round what it digs and wearing its colours: the coal
-mine's lattice headframe and brick engine house over black heaps, the iron mine's red timber
-shaft tower and stone roasting kilns, the copper mine's terraced hillside and smelter under green
-roofs, the gold mine's stamp mill stepping down its slope and the diamond mine's great round pit
-of blue ground.
+"""Mines as whole workings, each built round what it digs and wearing its colours: the iron mine's
+red timber shaft tower and stone roasting kilns, the copper mine's terraced hillside and smelter
+under green roofs, the gold mine's stamp mill stepping down its slope and the diamond mine's great
+round pit of blue ground. Coal mines are lit models (railroads.ui.pixel.art.coal_mines).
 
 They are laid out in metres on the ground (METRE): `u` along the lit walls, towards the front on
 the right, `v` along the shaded walls, towards the back on the right, and `z` up."""
@@ -21,7 +20,6 @@ from railroads.ui.pixel.art.industry import (
     DRESSING,
     MILL_BRICK,
     MILL_GLASS,
-    MILL_SLATE,
     _mill_window,
     _roof_rows,
     _round_head,
@@ -58,7 +56,6 @@ SLEEPER: RGB = (84, 66, 50)
 TUB: RGB = (96, 84, 76)
 WHEEL: RGB = (34, 32, 34)
 ROPE: RGB = (44, 42, 44)
-CORRUGATED: RGB = (132, 136, 140)
 PLANKS: RGB = (128, 96, 66)
 
 # Where the light falls on the land from, as (u, v, z): from above, over the lit walls' side.
@@ -366,110 +363,6 @@ def _stack(p: Painter, u: float, v: float, tall: float, brick: RGB, band: RGB, s
     _smoke(p, x + 1, foot - shaft - 4, smoke, 2)
 
 
-def _lattice_headframe(
-    p: Painter, u: float, v: float, high: float, steel: RGB, wheel: RGB, reach: float
-) -> None:
-    """A riveted steel headframe over the shaft at (u, v): four legs braced in crosses rising
-    `high` metres to a railed sheave deck carrying two winding wheels side by side, propped by
-    two raking legs leaning back `reach` metres towards the engine house along -u."""
-    bu, bv, tu, tv = 2.3, 2.5, 1.2, 1.4
-    levels = [0.0, high * 0.3, high * 0.57, high * 0.8, high]
-
-    def leg(su: float, sv: float, z: float) -> tuple[float, float, float]:
-        f = z / high
-        return u + su * (bu + (tu - bu) * f), v + sv * (bv + (tv - bv) * f), z
-
-    dark, lit = shade(steel, 0.7), shade(steel, 1.25)
-
-    def face(a: tuple[float, float], b: tuple[float, float], colour: RGB) -> None:
-        for z0, z1 in itertools.pairwise(levels):
-            _beam(p, leg(*a, z0), leg(*b, z1), 0.16, colour)
-            _beam(p, leg(*b, z0), leg(*a, z1), 0.16, colour)
-            _beam(p, leg(*a, z1), leg(*b, z1), 0.22, colour)
-
-    for side in (1, -1):
-        foot = (u - reach, v + side * 2.6, 0.0)
-        head = (u - tu, v + side * tv, high - 0.6)
-        _beam(p, foot, head, 0.5, dark if side > 0 else steel)
-        for f in (0.35, 0.65):
-            on = tuple(fa + (ha - fa) * f for fa, ha in zip(foot, head, strict=False))
-            _beam(p, on, leg(-1, side, on[2]), 0.14, dark)
-    face((-1, 1), (1, 1), dark)
-    face((-1, -1), (-1, 1), dark)
-    for su, sv in ((-1, 1), (1, 1), (-1, -1)):
-        _beam(p, leg(su, sv, 0), leg(su, sv, high), 0.4, dark)
-    deck = high + 0.2
-    _block(p, u, v, 2 * tu + 1.2, 2 * tv + 1.2, 0.5, steel, shade(steel, 1.15), high - 0.3)
-    for sv in (0.9, -0.9):
-        _sheave(p, u, v + sv, deck + 2.6, 2.4, wheel)
-        _beam(p, (u - 1.4, v + sv, deck), (u, v + sv, deck + 2.6), 0.22, steel)
-        _beam(p, (u + 1.4, v + sv, deck), (u, v + sv, deck + 2.6), 0.22, steel)
-    for su, sv in ((-1, -1), (1, -1), (1, 1)):
-        x0, z0 = u + su * (tu + 0.6), deck + 0.5
-        _beam(p, (x0, v + sv * (tv + 0.6), z0), (x0, v + sv * (tv + 0.6), z0 + 1.0), 0.08, lit)
-    _beam(
-        p,
-        (u - tu - 0.6, v - tv - 0.6, deck + 1.5),
-        (u + tu + 0.6, v - tv - 0.6, deck + 1.5),
-        0.08,
-        lit,
-    )
-    _beam(
-        p,
-        (u + tu + 0.6, v - tv - 0.6, deck + 1.5),
-        (u + tu + 0.6, v + tv + 0.6, deck + 1.5),
-        0.08,
-        lit,
-    )
-    face((1, -1), (1, 1), steel)
-    face((-1, -1), (1, -1), lit)
-    _beam(p, leg(1, -1, 0), leg(1, -1, high), 0.45, steel)
-    _beam(p, leg(-1, -1, 0), leg(-1, -1, high), 0.45, lit)
-    _beam(p, leg(1, 1, 0), leg(1, 1, high), 0.4, shade(steel, 0.85))
-
-
-def _brick_house(
-    p: Painter,
-    u: float,
-    v: float,
-    length: float,
-    depth: float,
-    high: float,
-    rise: float,
-    brick: RGB,
-    roof: RGB,
-    lit_windows: tuple[float, ...],
-    end_windows: tuple[float, ...],
-) -> Top:
-    """A brick house of `length` by `depth` metres and `high` to its eaves under a slate gable
-    roof `rise` high, its ridge along `u` so its gable end faces along it: tall round-headed
-    windows under cream arches at `lit_windows` along its lit wall and `end_windows` along its
-    gable end, a dark plinth, cream bands and soot creeping up its walls."""
-    m = METRE
-    top = _block(p, u, v, length, depth, high, brick, None)
-    left, front, right, _ = top
-    _plinth(p, top, high * m, brick, 0.6 * m)
-    _stains(p, left, front, high * m, (0.06, 0.35, 0.64, 0.95), shade(brick, 0.66), 1.6 * m)
-    for a, b in ((left, front), (front, right)):
-        _bar(p, _on_wall(a, b, 0, 0.25 * m), _on_wall(a, b, 1, 0.25 * m), 0.5 * m, DRESSING)
-    for t in lit_windows:
-        _mill_window(p, left, front, length * m, t, 1.6 * m, (1.6 * m, (high - 1.4) * m))
-    for t in end_windows:
-        _mill_window(
-            p,
-            front,
-            right,
-            depth * m,
-            t,
-            1.6 * m,
-            (1.6 * m, (high - 1.4) * m),
-            shade(MILL_GLASS, 0.85),
-        )
-    p.gable(top, rise * m, roof, brick)
-    _roof_rows(p, top, rise * m, roof, (0.25, 0.5, 0.75))
-    return top
-
-
 def _emblem(p: Painter, x: float, y: float, size: float, tools: RGB) -> None:
     """The miners' sign, a hammer and a pick crossed, in `tools`, `size` units tall, centred at
     (x, y)."""
@@ -491,116 +384,6 @@ def _emblem(p: Painter, x: float, y: float, size: float, tools: RGB) -> None:
         ],
         tools,
     )
-
-
-def coal_mine() -> Sprite:
-    """A colliery: a riveted steel headframe 25 m tall with two winding wheels, its ropes running
-    back to a red-brick winding-engine house with tall round-headed windows and the miners' sign
-    in its gable, a boiler house and a tall smoking chimney behind, tubs of coal running on a
-    gantry to a timber screening shed over the siding where a wagon is loaded with black coal, a
-    black spoil heap beside it fed by tubs on a trestle, a lamp room, and a yard of trodden earth
-    dark with cinders."""
-    m = METRE
-    p = Painter(52, 60, (26, 44))
-    coal, glint = (38, 36, 40), (120, 122, 132)
-    spoil = (62, 58, 60)
-    brick = shade(MILL_BRICK, 0.92)
-    _laid_yard(p, [(-8, 1, 14, 10), (6, -2, 13, 8), (6, 7, 10, 6)], "earth")
-    _laid_yard(p, [(11.6, -2, 3, 10), (-1, -4, 4, 6), (-6, 8, 6, 3)], "cinders", 1)
-    _cone(p, 15, 8.5, 3, 3.4, shade(spoil, 0.9), shade(spoil, 1.2))
-    _cone(p, 17, 3, 4.5, 7, spoil, shade(spoil, 1.25))
-    trestle = (70, 60, 52)
-    _beam(p, (13, 1.5, 9), (16.4, 2.8, 7.8), 0.35, trestle)
-    for k in range(2):
-        t = (k + 0.5) / 2
-        bu, bv, bz = 13 + 3.4 * t, 1.5 + 1.3 * t, 9 - 1.2 * t
-        _beam(p, (bu, bv, 0), (bu, bv, bz), 0.18, trestle)
-    _tub(p, 15.6, 2.5, coal, z=8.1)
-    _stack(p, -8.5, 7.5, 42, brick, DRESSING, (92, 90, 94))
-    boiler = _block(p, -12.5, 8.5, 7, 4, 4.5, brick, None)
-    _plinth(p, boiler, 4.5 * m, brick, 0.5 * m)
-    p.gable(boiler, 2 * m, MILL_SLATE, brick)
-    _roof_rows(p, boiler, 2 * m, MILL_SLATE, (0.5,))
-    engine = _brick_house(p, -15, 2.5, 10, 9, 7.5, 3.2, brick, MILL_SLATE, (0.25, 0.75), (0.5,))
-    _, e_front, e_right, _ = engine
-    gx, gy = _on_wall(e_front, e_right, 0.5, -1.4 * m)
-    _emblem(p, gx, gy, 1.6 * m, (226, 214, 186))
-    for sv in (-0.9, 0.9):
-        hx, hy = _p(-10, 2.5 + sv, 6.4)
-        p.blob(hx - 0.3 * m, hy - 0.3 * m, hx + 0.3 * m, hy + 0.3 * m, DOORWAY)
-    high = 25
-    _lattice_headframe(p, 0, 0, high, (100, 100, 106), (64, 62, 66), 9)
-    top = high + 0.2 + 2.6
-    for sv in (-0.9, 0.9):
-        _beam(p, (-10, 2.5 + sv, 6.4), (-1.6, sv, top + 1.8), 0.1, ROPE)
-        _beam(p, (2.4, sv, top), (2.4, sv, 4), 0.08, ROPE)
-    shed = _block(p, 1.5, 0, 7, 7, 4.2, CORRUGATED, None)
-    s_left, s_front, _, _ = shed
-    for k in range(1, 12):
-        t = k / 12
-        _bar(
-            p,
-            _on_wall(s_left, s_front, t, 0),
-            _on_wall(s_left, s_front, t, 4.2 * m),
-            0.06 * m,
-            shade(CORRUGATED, 0.82),
-        )
-    _patch(p, s_left, s_front, (0.4, 0.65), (1.4 * m, 4.2 * m), DOORWAY)
-    p.gable(shed, 1.6 * m, shade(CORRUGATED, 0.9), CORRUGATED)
-    _rails(p, (11.6, 9), (11.6, -10))
-    gantry = (88, 70, 54)
-    for gu in (5.6, 7.6):
-        for sv in (-1, 1):
-            _beam(p, (gu, sv, 0), (gu, sv, 5.0 + (gu - 5) * 0.3), 0.26, gantry)
-    _beam(p, (5, -1.1, 5.2), (8.4, -1.1, 6.2), 0.3, gantry)
-    _beam(p, (5, 1.1, 5.2), (8.4, 1.1, 6.2), 0.3, shade(gantry, 0.8))
-    _tub(p, 6.2, 0, coal, z=5.7, glint=glint)
-    screens = (84, 74, 66)
-    legs = (60, 56, 56)
-    for su, sv in ((-3.6, 4), (3.6, 4), (-3.6, -4), (3.6, -4)):
-        _beam(p, (12 + su, sv, 0), (12 + su, sv, 5.0), 0.5, legs)
-    _wagon(p, 11.6, -1, coal, (76, 64, 56))
-    top = _block(p, 12, 0, 7.4, 8.4, 6.4, screens, None, 5.0)
-    left, front, right, _ = top
-    for a, b, tone in ((left, front, 1.0), (front, right, 0.8)):
-        for k in range(1, 10):
-            _bar(
-                p,
-                _on_wall(a, b, k / 10, 0),
-                _on_wall(a, b, k / 10, 6.4 * m),
-                0.07 * m,
-                shade(screens, 0.72 * tone),
-            )
-    _patch(p, left, front, (0.15, 0.85), (1.2 * m, 2.2 * m), WINDOW)
-    _patch(p, front, right, (0.2, 0.45), (1.2 * m, 2.2 * m), shade(WINDOW, 0.8))
-    _patch(p, front, right, (0.6, 0.85), (1.2 * m, 2.2 * m), shade(WINDOW, 0.8))
-    p.gable(top, 2.4 * m, (58, 56, 60), screens)
-    _roof_rows(p, top, 2.4 * m, (58, 56, 60), (0.5,))
-    chute = _p(11.6, -4.2, 5.2)
-    _bar(p, chute, (chute[0] - 0.6 * m, chute[1] + 1.4 * m), 0.9 * m, (50, 48, 50))
-    _wagon(p, 11.6, -7.6, coal, (112, 64, 48))
-    _rails(p, (1.0, -2.5), (1.0, -10.5), gauge=0.6, ballast=None)
-    for k, sv in enumerate((-4.0, -5.8, -7.6, -9.4)):
-        _tub(
-            p,
-            1.0,
-            sv,
-            coal if k % 3 else shade(TUB, 0.8),
-            along_u=False,
-            glint=glint if k == 1 else None,
-        )
-    office = _block(p, -8, -8, 8, 6, 4.6, brick, None)
-    o_left, o_front, o_right, _ = office
-    _plinth(p, office, 4.6 * m, brick, 0.5 * m)
-    for t in (0.18, 0.42, 0.82):
-        _mill_window(p, o_left, o_front, 8 * m, t, 1.1 * m, (1.2 * m, 3.6 * m))
-    _patch(p, o_left, o_front, (0.56, 0.68), (1.6 * m, 4.6 * m), DOOR)
-    _mill_window(
-        p, o_front, o_right, 6 * m, 0.5, 1.1 * m, (1.2 * m, 3.6 * m), shade(MILL_GLASS, 0.85)
-    )
-    p.gable(office, 2.2 * m, MILL_SLATE, brick)
-    _roof_rows(p, office, 2.2 * m, MILL_SLATE, (0.5,))
-    return p.sprite()
 
 
 def _face(p: Painter, corners: list[tuple[float, float, float]], colour: RGB) -> None:

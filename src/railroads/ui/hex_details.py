@@ -26,7 +26,7 @@ from railroads.ui.hex_rows import (
 )
 from railroads.ui.ornate import badge, bar, card, section
 from railroads.ui.palette import BONUS_FILL, MADE_FILL, MET_FILL, TRACK
-from railroads.ui.spotlight import spot
+from railroads.ui.spotlight import spot, unlocked
 from railroads.ui.theme import (
     BRASS,
     GONE,
@@ -164,7 +164,8 @@ def _draw_card_inside(row: BuildingRow) -> bool:
             imgui.text_disabled(f"{row.total:,} shares, none yours")
         label = "Shares"
         imgui.same_line(right - imgui.calc_text_size(label).x - 2 * kit.BUTTON_PADDING[0] - 4)
-        pressed = kit.button(f"{label}##shares{row.name}")
+        with unlocked("shares"):
+            pressed = kit.button(f"{label}##shares{row.name}")
         spot("shares")
     return pressed
 

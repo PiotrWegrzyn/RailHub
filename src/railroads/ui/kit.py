@@ -116,10 +116,11 @@ def begin_window(
     lamps: tuple[int, int] | None = None,
     subtitle: str = "",
     buttons: Sequence[tuple[str, str, Callable[[], None]]] = (),
+    closes: bool = True,
 ) -> tuple[bool, bool]:
     """Begins a kit window titled with the part of `title` before any "###", which keys it,
     `icon` in its tile, under the title `lamps` (how many of how many are lit) and `subtitle`,
-    and `buttons` (an icon, what it does and the action) before its close cross. What it holds
+    and `buttons` (an icon, what it does and the action) before its close cross, if it `closes`. What it holds
     goes on its page, scrolling on its own under the title. Returns whether it is expanded and
     whether it stays open; end_window ends it."""
     label, _, key = title.partition("###")
@@ -129,7 +130,7 @@ def begin_window(
     still_open = True
     page = False
     if expanded:
-        still_open = _head(label, icon, lamps, subtitle, buttons, key)
+        still_open = _head(label, icon, lamps, subtitle, buttons, key, closes)
         page = True
     _shown.append(_begin_page(key, flags) if page else _Shown(False))
     return expanded, still_open
@@ -329,9 +330,10 @@ def _head(
     subtitle: str,
     buttons: Sequence[tuple[str, str, Callable[[], None]]],
     key: str,
+    closes: bool = True,
 ) -> bool:
     """The window's head on the wood: its tile, title and second line, its round buttons and
-    the close cross; returns False once the cross is pressed."""
+    the close cross, if it `closes`; returns False once the cross is pressed."""
     draw = imgui.get_window_draw_list()
     low = imgui.get_cursor_screen_pos()
     width = imgui.get_content_region_avail().x
@@ -346,7 +348,7 @@ def _head(
         left = low.x + TILE + 12
     second = lamps is not None or bool(subtitle)
     title_top = low.y + 1 if second else low.y + (TILE - imgui.get_font_size() * TITLE_SCALE) / 2
-    right = low.x + width - ROUND
+    right = low.x + width - ROUND if closes else low.x + width + 8
     room = right - len(buttons) * (ROUND + 8) - 10 - left
     text, scale = fitted_title(label.upper(), room)
     spaced_text(draw, (left, title_top), text, BONE, scale)
@@ -362,8 +364,10 @@ def _head(
         left += total * (2 * radius + 3) + 6
     if subtitle:
         draw.add_text((left, line), rgba_u32(BONE_DIM), subtitle)
-    imgui.set_cursor_screen_pos((right, low.y + (TILE - ROUND) / 2))
-    closed = round_button(fa.ICON_FA_TIMES, f"##close {key}", "Close")
+    closed = False
+    if closes:
+        imgui.set_cursor_screen_pos((right, low.y + (TILE - ROUND) / 2))
+        closed = round_button(fa.ICON_FA_TIMES, f"##close {key}", "Close")
     for number, (glyph_text, what, action) in enumerate(reversed(buttons)):
         imgui.set_cursor_screen_pos(
             (right - (number + 1) * (ROUND + 8), low.y + (TILE - ROUND) / 2)
