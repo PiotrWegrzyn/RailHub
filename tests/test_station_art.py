@@ -1,4 +1,6 @@
 import math
+from collections.abc import Callable
+from functools import partial
 from itertools import pairwise
 
 import numpy as np
@@ -8,6 +10,7 @@ from screens import PLAIN_LOOKS
 from builders import flat_map
 from railroads.sim.constructions import Constructions, Station, Track, TrackWidth
 from railroads.sim.grids import Cell, FloatArray, HexGrid
+from railroads.ui.pixel.art.brick_depots import CROSSING, STEP_STONE, footbridge, spired_station
 from railroads.ui.pixel.art.lit_scene import CELL_METRES, LYING, Scene
 from railroads.ui.pixel.art.station_parts import EDGE_FROM_TRACK
 from railroads.ui.pixel.art.stations import (
@@ -203,6 +206,20 @@ def test_no_street_lamp_stands_in_the_house_of_a_great_station() -> None:
 
     assert all(lit <= every for lit, every in zip(great, small, strict=True))
     assert sum(map(len, great)) < sum(map(len, small))
+
+
+@pytest.mark.parametrize("build", [spired_station, partial(footbridge, far=12.0)])
+def test_the_stairs_of_a_footbridge_come_down_on_the_side_of_its_stations_house(
+    build: Callable[[Scene], None],
+) -> None:
+    scene = Scene()
+
+    build(scene)
+
+    faces = np.split(np.array(scene.corners), np.cumsum(scene.counts)[:-1])
+    steps = [face for face, paint in zip(faces, scene.paints, strict=True) if paint == STEP_STONE]
+    assert steps
+    assert np.concatenate(steps)[:, 0].min() > CROSSING
 
 
 @pytest.mark.parametrize("width", list(SPREADS))
