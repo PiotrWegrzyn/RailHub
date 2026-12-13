@@ -1,5 +1,6 @@
 """The tutorial's window (railroads.tutorial.steps): the step shown, what it explains and what to
-do, with Next once that is done. What to click is framed on the screen and marked on the map
+do. A step done goes on by itself, a bar on Next running out until then, and the arrow beside it
+goes back. What to click is framed on the screen and marked on the map
 (railroads.ui.spotlight). Its cross folds it away to a small plate, which opens it again."""
 
 from collections.abc import Iterator
@@ -12,7 +13,7 @@ from imgui_bundle import imgui
 from railroads.tutorial.steps import STEPS, Step, Tutorial, chapter_of
 from railroads.ui import kit, spotlight
 from railroads.ui.ornate import keep_in_front
-from railroads.ui.palette import WALNUT
+from railroads.ui.palette import BRONZE, WALNUT
 from railroads.ui.theme import (
     BRASS,
     CARDS_WIDTH,
@@ -20,6 +21,8 @@ from railroads.ui.theme import (
     OVERLAY_FLAGS,
     SIDE_WINDOW_TOP,
     colored,
+    rgba_u32,
+    tip,
 )
 
 WIDTH = CARDS_WIDTH
@@ -29,6 +32,13 @@ MARGIN = 16.0
 STRIP_ENDS = 210.0
 STRIP_UP = 12.0
 NEXT = f"Next  {fa.ICON_FA_ARROW_RIGHT}"
+BACK = f"{fa.ICON_FA_ARROW_LEFT}##back"
+NEXT_WIDTH = 110.0
+# The mouse anywhere on the window, on a button of it too.
+HOVERED = (
+    imgui.HoveredFlags_.root_and_child_windows.value
+    | imgui.HoveredFlags_.allow_when_blocked_by_active_item.value
+)
 
 
 class Place(Enum):
@@ -46,7 +56,7 @@ class Place(Enum):
 
 def draw_tutorial(tutorial: Tutorial, place: Place = Place.RIGHT, in_front: bool = True) -> None:
     """Draws the step shown, if the tutorial is open, in front of the other windows if
-    `in_front`; Next goes on once it is done."""
+    `in_front`. The mouse on it, or folding it away, keeps a step done from going on by itself."""
     step = tutorial.current
     if step is None:
         return
@@ -105,9 +115,15 @@ def _draw_window(tutorial: Tutorial, step: Step, place: Place, in_front: bool) -
         imgui.pop_text_wrap_pos()
         imgui.spacing()
         _draw_buttons(tutorial, step)
+    tutorial.held = imgui.is_window_hovered(HOVERED)
     kit.end_window()
     if not still_open:
         tutorial.folded = True
+
+
+def _look(step: Step) -> str:
+    """What a step that had something opened says while the player looks at it."""
+    return f"Have a good look. The tutorial goes on when you {step.looks}."
 
 
 def _draw_task(tutorial: Tutorial, step: Step) -> None:
@@ -115,48 +131,77 @@ def _draw_task(tutorial: Tutorial, step: Step) -> None:
         return
     if tutorial.done:
         colored(GROWN, f"{fa.ICON_FA_CHECK}  {step.task}")
+        if tutorial.looking and tutorial.left is not None:
+            imgui.text_disabled(_look(step))
     else:
         colored(BRASS, f"{fa.ICON_FA_HAND_POINT_RIGHT}  {step.task}")
 
 
 def _draw_buttons(tutorial: Tutorial, step: Step) -> None:
-    """Next, or Finish on the last step; at the end of a chapter before the last both, the next
-    chapter and leaving off there."""
+    """Back, and Next once the step is done, or Finish on the last one; at the end of a chapter
+    before the last both, the next chapter and leaving off there."""
+    if tutorial.can_go_back:
+        if kit.button(BACK):
+            tutorial.back()
+            return
+        tip("Back to the step before")
+        imgui.same_line()
+    if not tutorial.done:
+        if kit.button("Skip this step"):
+            tutorial.skip()
+        return
     last = tutorial.step == len(STEPS) - 1
-    ends_chapter = not last and chapter_of(tutorial.step + 1) is not chapter_of(tutorial.step)
-    done = tutorial.done
-    imgui.begin_disabled(not done)
-    if kit.button("Finish" if last else "Next chapter" if ends_chapter else NEXT, (120, 0), True):
+    label = "Finish" if last else "Next chapter" if tutorial.ends_chapter else NEXT
+    pressed = kit.button(label, (NEXT_WIDTH, 0), True)
+    _mark_next(tutorial, step)
+    if pressed:
         if last:
             tutorial.closed = True
         else:
             tutorial.next()
-    imgui.end_disabled()
-    if step.task and done:
-        spotlight.frame(imgui.get_item_rect_min(), imgui.get_item_rect_max())
-    if ends_chapter and done:
-        imgui.same_line()
-        if kit.button("Stop here"):
-            tutorial.closed = True
-    if step.task and not done:
-        imgui.same_line()
-        if kit.button("Skip this step"):
-            tutorial.skip()
+        return
+    if tutorial.ends_chapter and not last and kit.button("Stop here"):
+        tutorial.closed = True
+
+
+def _mark_next(tutorial: Tutorial, step: Step) -> None:
+    """Marks the Next just drawn: a bar along its foot running out until the step goes on by
+    itself, or a frame if it waits for the click."""
+    low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    if tutorial.left is None:
+        if step.task:
+            spotlight.frame(low, high)
+    elif not tutorial.looking:
+        left, right = low.x + 8, high.x - 8
+        reach = left + (right - left) * max(tutorial.left, 0.0) / tutorial.wait
+        imgui.get_window_draw_list().add_rect_filled(
+            (left, high.y - 6), (reach, high.y - 3), rgba_u32(BRONZE), 1.5
+        )
 
 
 def _draw_strip(tutorial: Tutorial, step: Step, in_front: bool) -> None:
-    """The step's task on one line, with Next once it is done."""
+    """The step's task on one line, with Back, and Next once it is done."""
     room = imgui.get_io().display_size.x - 2 * STRIP_ENDS
     _stand(Place.STRIP)
     with _plate(in_front):
+        if tutorial.can_go_back:
+            back = imgui.button(BACK)
+            tip("Back to the step before")
+            imgui.same_line(0, 12)
+            if back:
+                tutorial.back()
         imgui.align_text_to_frame_padding()
         icon = fa.ICON_FA_CHECK if tutorial.done else fa.ICON_FA_HAND_POINT_RIGHT
-        imgui.text(kit.shortened(f"{icon}  {step.task or step.title}", room - 120))
+        looking = tutorial.looking and tutorial.left is not None
+        text = _look(step) if looking else step.task or step.title
+        imgui.text(kit.shortened(f"{icon}  {text}", room - 170))
         if tutorial.done:
             imgui.same_line(0, 12)
-            if imgui.button(NEXT):
+            pressed = imgui.button(NEXT)
+            _mark_next(tutorial, step)
+            if pressed:
                 tutorial.next()
-            spotlight.frame(imgui.get_item_rect_min(), imgui.get_item_rect_max())
+        tutorial.held = imgui.is_window_hovered(HOVERED)
 
 
 def _draw_plate(tutorial: Tutorial, place: Place, in_front: bool) -> None:
@@ -165,6 +210,7 @@ def _draw_plate(tutorial: Tutorial, place: Place, in_front: bool) -> None:
     with _plate(in_front):
         if imgui.button(f"{fa.ICON_FA_GRADUATION_CAP}  {_count(tutorial)}"):
             tutorial.folded = False
+    tutorial.held = True
 
 
 @contextmanager

@@ -3,7 +3,7 @@ import pytest
 
 from builders import joined_stations
 from railroads.sim.constructions import Building, BuildingKind
-from railroads.sim.goods import BONUS_PART, Good, Need
+from railroads.sim.goods import BONUS_PART, RECIPES, Good, Need
 from railroads.sim.trade import Satisfaction
 from railroads.sim.yearly import needs_of
 
@@ -44,6 +44,23 @@ def test_food_taken_at_once_is_not_handed_out_again_and_counts_for_the_month() -
     assert railway.station_goods(STATION).brought[Good.BREAD] == pytest.approx(50.0 - food)
 
 
+def test_what_a_works_takes_at_once_counts_for_the_month_and_fills_its_stock_once() -> None:
+    growth, railway = joined_stations()
+    growth.build(Building((6, 21), BuildingKind.BAKERY))
+    bring(railway, Good.WHEAT, 50.0)
+    growth.station_trade.hand_out_now(STATION, Good.WHEAT)
+
+    growth.trade_goods()
+
+    assert growth.last_trade is not None
+    got, _ = growth.last_trade.goods_got[(BuildingKind.BAKERY, Need.WHEAT)]
+    baked, _ = growth.last_trade.goods_gave[(BuildingKind.BAKERY, Good.BREAD)]
+    held = growth.economy.stock[(BuildingKind.BAKERY, Need.WHEAT)]
+    used = float(baked.sum()) * RECIPES[BuildingKind.BAKERY].per_unit[Need.WHEAT]
+    assert float(got.sum()) == pytest.approx(50.0)
+    assert float(held.sum()) == pytest.approx(50.0 - used)
+
+
 def test_freight_a_station_gathered_is_never_handed_out_at_once() -> None:
     growth, railway = joined_stations()
     growth.build(Building((6, 21), BuildingKind.HOUSE))
@@ -56,17 +73,26 @@ def test_freight_a_station_gathered_is_never_handed_out_at_once() -> None:
     assert railway.finances.month["cargo"] == 0.0
 
 
-def test_a_station_is_short_only_of_what_its_buildings_still_lack_this_month() -> None:
+@pytest.mark.parametrize(
+    ("kind", "good", "need"),
+    [
+        (BuildingKind.HOUSE, Good.BREAD, Need.FOOD),
+        (BuildingKind.BAKERY, Good.WHEAT, Need.WHEAT),
+    ],
+)
+def test_a_station_is_short_only_of_what_its_buildings_still_lack_this_month(
+    kind: BuildingKind, good: Good, need: Need
+) -> None:
     growth, railway = joined_stations()
-    growth.build(Building((6, 21), BuildingKind.HOUSE))
+    growth.build(Building((6, 21), kind))
     growth.trade_goods()
     hungry = growth.station_trade.short_of(STATION)
-    bring(railway, Good.BREAD, 50.0)
+    bring(railway, good, 50.0)
 
-    growth.station_trade.hand_out_now(STATION, Good.BREAD)
+    growth.station_trade.hand_out_now(STATION, good)
 
-    assert hungry[Need.FOOD] == pytest.approx(needs_of(BuildingKind.HOUSE, growth.year)[Need.FOOD])
-    assert Need.FOOD not in growth.station_trade.short_of(STATION)
+    assert hungry[need] == pytest.approx(needs_of(kind, growth.year)[need])
+    assert need not in growth.station_trade.short_of(STATION)
 
 
 def test_a_train_can_leave_diamonds_nobody_around_wants_for_another_train_to_take() -> None:
