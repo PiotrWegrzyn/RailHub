@@ -67,39 +67,43 @@ middle of its place, in 1850 with the usual $100,000. Its hills, mountains, fore
 ragged shapes from smooth noise of fixed random numbers, and two rivers wind down to the south, none
 across the line between the towns. Ashford is a farming village of a few houses, a bakery and a
 church among some fifteen fields, four orchards, three chicken farms and a hop garden, with more
-food than it eats; Brookby a market town of houses and tenements round a free cell, thinning out at
-its edge, with no field near and a brewery two cells from its station. Four coal mines in the
-foothills of a few peaks and a logging camp in the forest each have a hamlet, and the land around is
-for sale in lots like any game's. Its months grow from a fixed seed, so they play out the same too.
-A window walks the player through it a step at a time (`railroads.tutorial.steps`), in four chapters
-the menu offers: each step explains something in a few lines, frames in brass the one thing to click
-next, on the map or in the windows (`railroads.ui.spotlight`), and waits until it is done, however
-the player did it, or is skipped. A step done goes on by itself after a second or two, longer if it
-tells what came of it or was done before it was read, a bar on its Next button running out until
-then; the mouse on the window holds it there. A step that had the player open something to look at
-goes on once that is closed, and one that only explains and the end of a chapter wait for a click.
-An arrow goes back to any step since the chapter the game began with, and a step gone back to stays
-until Next. The basics: a station at Ashford and one at Brookby; track between them; speeding time
-up until the month fills the station; a schedule, its stops, its cars out and back, and a train that
-can reach Brookby; the first delivery, with what it brought and earned; a second and a third good
-dragged onto one car, with an arrow from the good to the car, and which of them it takes. Goods:
-what buildings hand out on their own before stations; the Satisfaction lens; the brewery out of the
-station's reach, raising the station a level, for which the tutorial gives the money, a car of hops,
-the beer brewed of them and the lines showing where it all went. Trains: a station among the mines
-joined to the line, a coal train of its own, one train waiting for the other at a red signal, a
-second track, what a ride costs with empty cars and waiting for full ones behind shut padlocks; the
-money for the station, its track, the train and the second track is given. The company: the Towns
-lens; the reports, with what stations and track cost a month; buying control of an orchard whose
-apples the train carries and a lot of land, for both of which it gives the money; the supply and
-demand boards; what the company is worth against its target, and going bankrupt; and how to begin a
-game of one's own. Money given for a step skipped is taken back. A chapter after the first starts
-with the railway the first builds three months old, or goes on in the same game. As a step begins
-the tool in hand is put away, unless the step came by itself and wants that tool, time slows to its
-usual speed, and the windows over the map close unless the step goes on in them. The window
-(`railroads.ui.tutorial_panel`) stands clear of what its step is about: on the right, on the left
-for the lenses, at the lower left over the trains and the station window, and as one line under the
-boards. Its cross folds it to a small plate that opens it again. The progress is saved with the
-game.
+food than it eats, and a big furniture maker with no planks; Brookby a market town of houses and
+tenements round a free cell, thinning out at its edge, with no field near and a brewery two cells
+from its station. Four coal mines in the foothills of a few peaks and two logging camps with two
+sawmills in the forest each have a hamlet, and the land around is for sale in lots like any game's.
+Its months grow from a fixed seed, so they play out the same too. A window walks the player through
+it a step at a time (`railroads.tutorial.steps`), in five chapters the menu offers: each step
+explains something in a few lines, frames in brass the one thing to click next, on the map or in the
+windows (`railroads.ui.spotlight`), and waits until it is done, however the player did it, or is
+skipped. A step done goes on by itself after a second or two, longer if it tells what came of it or
+was done before it was read, a bar on its Next button running out until then; the mouse on the
+window holds it there. A step that had the player open something to look at goes on once that is
+closed, and one that only explains and the end of a chapter wait for a click. An arrow goes back to
+any step since the chapter the game began with, and a step gone back to stays until Next. The
+basics: a station at Ashford and one at Brookby; track between them; speeding time up until the
+month fills the station; a schedule, its stops, its cars out and back, and a train that can reach
+Brookby; the first delivery, with what it brought and earned; a second and a third good dragged onto
+one car, with an arrow from the good to the car, and which of them it takes. Goods: what buildings
+hand out on their own before stations; the Satisfaction lens; the brewery out of the station's
+reach, raising the station a level, for which the tutorial gives the money, a car of hops, the beer
+brewed of them and the lines showing where it all went. Trains: a station among the mines joined to
+the line, a coal train of its own, one train waiting for the other at a red signal, a second track,
+what a ride costs with empty cars and waiting for full ones behind shut padlocks; the money for the
+station, its track, the train and the second track is given. Works: what the furniture maker must
+have and what is only a bonus; the sawmills whose planks no one near wants; a station in the woods
+joined to the line, with the money given, and a train with a full car of planks; the furniture made
+of them on the first train to Brookby, and what it earned against its planks and logs; how works
+merge into big and mega ones. The company: the Towns lens; the reports, with what stations and track
+cost a month; buying control of an orchard whose apples the train carries and a lot of land, for
+both of which it gives the money; the supply and demand boards; what the company is worth against
+its target, and going bankrupt; and how to begin a game of one's own. Money given for a step skipped
+is taken back. A chapter after the first starts with the railway the first builds three months old,
+or goes on in the same game. As a step begins the tool in hand is put away, unless the step came by
+itself and wants that tool, time slows to its usual speed, and the windows over the map close unless
+the step goes on in them. The window (`railroads.ui.tutorial_panel`) stands clear of what its step
+is about: on the right, on the left for the lenses, at the lower left over the trains and the
+station window, and as one line under the boards. Its cross folds it to a small plate that opens it
+again. The progress is saved with the game.
 
 A new game is set up first with:
 - the map: one of the baked maps of real places, or a random place in the world (made from the
