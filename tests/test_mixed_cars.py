@@ -219,8 +219,7 @@ def test_goods_in_a_car_kept_at_a_stop_with_no_use_for_them_ride_on() -> None:
     assert train is not None
     mix = Mix((Good.WHEAT, Good.APPLES))
     train.stops = [Stop(HERE, [mix]), Stop(THERE), Stop(HERE)]
-    (kept,) = train.cars_let_go(1)
-    railway.add_car(train, train.stops[1], *kept)
+    railway.add_car(train, train.stops[1], mix, 0)
     railway.station_goods(HERE).stockpile[Good.APPLES] = 20.0
     railway.calls.arrive(train, train.stops[0])
 
