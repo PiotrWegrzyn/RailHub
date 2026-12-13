@@ -49,7 +49,7 @@ from railroads.ui.palette import (
     MUTED,
     Rgba,
 )
-from railroads.ui.route_map import GroundPicture, RouteMap, add_stop, can_stop_at
+from railroads.ui.route_map import Land, RouteMap, add_stop, can_stop_at
 from railroads.ui.spotlight import spot, wants_any
 from railroads.ui.station_offers import Offer, Supplies, goods_to_load, only_goes_back
 from railroads.ui.station_stock import (
@@ -134,6 +134,8 @@ OFFER_GAP = 8.0
 NAME_ROOM = 60.0
 # The share of the space beside the chosen train's stop cards the map takes.
 MAP_SHARE = 0.45
+# The map fills its part of the window, and the wheel over it zooms it.
+MAP_FLAGS = imgui.WindowFlags_.no_scrollbar.value | imgui.WindowFlags_.no_scroll_with_mouse.value
 # How far from a stop card's right edge its top line's buttons start: the ones making it a stop
 # only for fuel and waiting for a full load, the arrows moving the stop and the one removing it,
 # each this far from the next.
@@ -261,7 +263,7 @@ class TrainsWindow:
         self,
         railway: Railway,
         supplies: Supplies,
-        ground: GroundPicture,
+        land: Land,
         picture: EnginePicture,
     ) -> None:
         railway.schedules.held = ""
@@ -291,7 +293,7 @@ class TrainsWindow:
         ):
             self._schedule_drawn = False
             if expanded:
-                self._draw_tabs(railway, supplies, ground, picture)
+                self._draw_tabs(railway, supplies, land, picture)
             if not self._schedule_drawn:
                 self._seen, self._setting_up = (), False
         self.open = still_open
@@ -318,7 +320,7 @@ class TrainsWindow:
         self,
         railway: Railway,
         supplies: Supplies,
-        ground: GroundPicture,
+        land: Land,
         picture: EnginePicture,
     ) -> None:
         if not imgui.begin_tab_bar("trains tabs"):
@@ -331,9 +333,9 @@ class TrainsWindow:
             if shown:
                 self.tab = tab
                 if tab == TRAINS:
-                    self._draw_panes(railway, supplies, ground, picture)
+                    self._draw_panes(railway, supplies, land, picture)
                 else:
-                    self._draw_schedule_panes(railway, supplies, ground, picture)
+                    self._draw_schedule_panes(railway, supplies, land, picture)
                 imgui.end_tab_item()
         if self._pick_tab == picked:
             self._pick_tab = None
@@ -343,7 +345,7 @@ class TrainsWindow:
         self,
         railway: Railway,
         supplies: Supplies,
-        ground: GroundPicture,
+        land: Land,
         picture: EnginePicture,
     ) -> None:
         """The table of trains on the left and the chosen train on the right, with a bar
@@ -369,14 +371,14 @@ class TrainsWindow:
         else:
             self._draw_maximize()
             imgui.same_line(0, 10)
-            self._draw_train(railway, train, supplies, ground, self.map, picture)
+            self._draw_train(railway, train, supplies, land, self.map, picture)
         imgui.end_child()
 
     def _draw_schedule_panes(
         self,
         railway: Railway,
         supplies: Supplies,
-        ground: GroundPicture,
+        land: Land,
         picture: EnginePicture,
     ) -> None:
         """The list of schedules on the left and the chosen one on the right."""
@@ -400,7 +402,7 @@ class TrainsWindow:
                 "Buy a train: it runs a schedule of its own, which more trains can join."
             )
         else:
-            self._draw_schedule(railway, schedule, supplies, ground, picture)
+            self._draw_schedule(railway, schedule, supplies, land, picture)
         imgui.end_child()
 
     def _draw_schedule_list(self, railway: Railway, chosen: Schedule | None) -> None:
@@ -480,7 +482,7 @@ class TrainsWindow:
         railway: Railway,
         schedule: Schedule,
         supplies: Supplies,
-        ground: GroundPicture,
+        land: Land,
         picture: EnginePicture,
     ) -> None:
         """A schedule: its name and buttons, how its refuelling stops are set, the table of its
@@ -550,8 +552,8 @@ class TrainsWindow:
         self._draw_stops(railway, view, supplies, schedule, riders=trains)
         imgui.end_child()
         imgui.same_line()
-        imgui.begin_child("map", (0, 0), imgui.ChildFlags_.borders.value)
-        self.schedule_map.draw(railway, view, ground, supplies, trains)
+        imgui.begin_child("map", (0, 0), 0, MAP_FLAGS)
+        self.schedule_map.draw(railway, view, land, supplies, trains)
         imgui.end_child()
         schedules.settle(schedule)
         self._hold(railway, schedule)
@@ -814,7 +816,7 @@ class TrainsWindow:
         railway: Railway,
         train: Train,
         supplies: Supplies,
-        ground: GroundPicture,
+        land: Land,
         route_map: RouteMap,
         picture: EnginePicture,
     ) -> None:
@@ -873,8 +875,8 @@ class TrainsWindow:
         route_map.good = _draw_calls(railway, train)
         imgui.end_child()
         imgui.same_line()
-        imgui.begin_child("map", (0, 0), imgui.ChildFlags_.borders.value)
-        route_map.draw(railway, train, ground, supplies, [train], adding=False)
+        imgui.begin_child("map", (0, 0), 0, MAP_FLAGS)
+        route_map.draw(railway, train, land, supplies, [train], adding=False)
         imgui.end_child()
         if schedule is not None:
             railway.schedules.settle(schedule)
