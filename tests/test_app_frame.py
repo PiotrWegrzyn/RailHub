@@ -38,7 +38,6 @@ from railroads.ui.history_pictures import opening_center
 from railroads.ui.iso_camera import ZOOM_CELL_WIDTHS
 from railroads.ui.main_menu import MENU_WIDTH, PANEL_PAD, MainMenu, Page
 from railroads.ui.map_view import STATION_CARD_DELAY, VISIT_ZOOM, Lens, MapView
-from railroads.ui.route_map import soften
 from railroads.ui.station_window import draw_station_card
 from railroads.ui.supply_lines import SupplyLine
 from railroads.ui.top_bar import pause_plate
@@ -714,38 +713,11 @@ def test_the_map_is_prepared_a_part_at_a_time_ending_as_prepared_at_once(context
     at_once.view.prepare((1280.0, 800.0), 1, chunks=False)
 
     assert steps > 4
-    assert stepped.view._soft is not None
-    assert at_once.view._soft is not None
-    assert np.array_equal(stepped.view._soft[1], at_once.view._soft[1])
+    assert np.array_equal(stepped.view._plain_picture(), at_once.view._plain_picture())
     assert stepped.view._pixels is not None
     assert stepped.view._pixels.world.ground.biomes.tolist() == (
         at_once.view.pixel_layer().world.ground.biomes.tolist()
     )
-
-
-def test_the_trains_window_map_is_softened_anew_a_step_a_frame_once_colours_change(
-    context: None,
-) -> None:
-    app = made_app()
-    app.view.prepare((1280.0, 800.0), 1, chunks=False)
-    frame(app)
-    colours_changed_by_a_month(app)
-    version = app.view._ground_version
-
-    frame(app)
-    shown_meanwhile = app.view._soft_texture
-    frames = 1
-    while app.view._soft is not None and app.view._soft[0] != version and frames < 50:
-        frame(app)
-        frames += 1
-    frame(app)
-
-    assert shown_meanwhile is not None
-    assert shown_meanwhile[0] == version - 1
-    assert frames > 2
-    assert app.view._soft is not None
-    assert np.array_equal(app.view._soft[1], soften(app.view._plain_picture()))
-    assert app.view._soft_texture[0] == version
 
 
 def test_a_month_paints_again_only_the_ground_pictures_the_last_frame_showed(

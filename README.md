@@ -465,6 +465,13 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
   month) and `top_bar`.
 - `railroads.ui.minimap`: the world with the map marked on it, from a quarter-degree picture of
   the world's land baked into `src/railroads/maps/world-land.npz`, next to the whole map.
+- `railroads.ui.route_map`: the map beside a schedule or a train, like a railway map printed on
+  paper. The graphics card draws the land and the railway on it (`pixel.paper_shader`, fed by
+  `paper_land`) from a few bytes for every cell, working every pixel out from the cells round it, so
+  it is as sharp at every zoom, or with no OpenGL the railway alone on plain paper. `name_spots`
+  finds each station's name a place clear of the other names, the stations and the track, with room
+  by it for a hovered good's amounts; one with no room by its station stands further off, tied to it
+  by a thin line, or is left out unless the schedule stops there.
 
 The sprites are drawn in code by `railroads.ui.pixel.art`, one module per family (nature, homes,
 farms, mines, industry, commerce, military, churches, stations, landmarks), with the Painter in
@@ -1920,7 +1927,11 @@ can pull it full of on top of those in front; one with none light enough stays a
 (`docs/loading-cars.md`; in the game the Loading cars tab of
 the help and the (?) over a schedule's stops). While the player sets up a schedule, from a change of its stops
 or cars, or at once while it has no cars, its trains wait at their stops; Done, leaving the schedule or closing the window
-lets them go. Trains run through
+lets them go. The map beside its stops shows where it runs as a broad line, its stops numbered in
+the order the trains call at them and a disc for each of its trains; clicking a station adds it as
+a stop, and resting the mouse on one shows its supply and demand. Pointing at a good to load or a
+car shows by every station how much of it comes there a month, in blue, and how much is wanted
+there, in brown. Trains run through
 stations on the way that are not among their stops, and can turn round in any station, but not on open track. Each time a train sets off it takes
 the shortest way to its next stop over all the track there is. Trains keep out of each other's way
 by block signals: semaphores, striped red and white, stand wherever track leaves a station, runs
