@@ -69,7 +69,7 @@ def make_tutorial(chapter: int = 0) -> SavedGame:
         "Tutorial",
         SETTINGS,
         camera=(float(x), float(y), OPENING_ZOOM),
-        tutorial=Tutorial(step=CHAPTERS[chapter].first),
+        tutorial=Tutorial(step=CHAPTERS[chapter].first, start=CHAPTERS[chapter].first),
     )
 
 

@@ -41,6 +41,7 @@ from railroads.tutorial.place import (
 from railroads.tutorial.steps import (
     CHAPTERS,
     CONTROL_LOT,
+    DONE_SECONDS,
     SHORT_ENGINE,
     STEPS,
     Seen,
@@ -653,6 +654,154 @@ def test_next_waits_for_the_task_and_skip_does_not() -> None:
 
     assert waited == 1
     assert tutorial.step == 2
+
+
+def test_a_step_done_goes_on_by_itself_soon_after() -> None:
+    tutorial = Tutorial(step=1)
+    game = make_tutorial().game
+    tutorial.update(game, NOTHING_SEEN)
+    game.build_station(ASHFORD_STATION)
+    tutorial.update(game, NOTHING_SEEN)
+
+    tutorial.update(game, NOTHING_SEEN, DONE_SECONDS / 2)
+    halfway = tutorial.step
+    tutorial.update(game, NOTHING_SEEN, DONE_SECONDS / 2)
+
+    assert halfway == 1
+    assert tutorial.step == 2
+
+
+def test_a_step_done_before_it_began_stays_long_enough_to_read() -> None:
+    tutorial = Tutorial(step=1)
+    game = make_tutorial().game
+    game.build_station(ASHFORD_STATION)
+    tutorial.update(game, NOTHING_SEEN)
+
+    tutorial.update(game, NOTHING_SEEN, DONE_SECONDS)
+    unread = tutorial.step
+    tutorial.update(game, NOTHING_SEEN, 60.0)
+
+    assert unread == 1
+    assert tutorial.step == 2
+
+
+def test_a_step_not_done_never_goes_on_by_itself() -> None:
+    tutorial = Tutorial(step=1)
+    game = make_tutorial().game
+
+    for _ in range(3):
+        tutorial.update(game, NOTHING_SEEN, 60.0)
+
+    assert tutorial.step == 1
+
+
+def test_the_mouse_on_the_window_keeps_a_step_done_there() -> None:
+    tutorial = Tutorial(step=1, held=True)
+    game = make_tutorial().game
+    game.build_station(ASHFORD_STATION)
+
+    for _ in range(3):
+        tutorial.update(game, NOTHING_SEEN, 60.0)
+
+    assert tutorial.step == 1
+
+
+def test_a_step_to_look_at_something_goes_on_once_that_is_closed() -> None:
+    reports = STEPS.index(step("What it all costs"))
+    tutorial = Tutorial(step=reports)
+    game = make_tutorial().game
+    for _ in range(3):
+        tutorial.update(game, Seen(reports_open=True), 60.0)
+    looking = tutorial.step
+
+    tutorial.update(game, NOTHING_SEEN)
+    tutorial.update(game, NOTHING_SEEN, DONE_SECONDS)
+
+    assert looking == reports
+    assert tutorial.step == reports + 1
+
+
+def test_the_end_of_a_chapter_waits_for_the_player() -> None:
+    last = CHAPTERS[1].first - 1
+    tutorial = Tutorial(step=last, finished={last}, begun=last)
+    game = make_tutorial(1).game
+
+    for _ in range(3):
+        tutorial.update(game, NOTHING_SEEN, 60.0)
+
+    assert tutorial.step == last
+
+
+def test_a_step_gone_back_to_stays_until_next() -> None:
+    tutorial = Tutorial(step=1)
+    game = make_tutorial().game
+    game.build_station(ASHFORD_STATION)
+    tutorial.update(game, NOTHING_SEEN)
+    tutorial.next()
+    tutorial.update(game, NOTHING_SEEN)
+
+    tutorial.back()
+    for _ in range(3):
+        tutorial.update(game, NOTHING_SEEN, 60.0)
+    back = tutorial.step
+    tutorial.next()
+
+    assert back == 1
+    assert tutorial.step == 2
+
+
+def test_the_way_back_ends_where_the_game_started() -> None:
+    tutorial = make_tutorial(1).tutorial
+    assert tutorial is not None
+
+    tutorial.back()
+
+    assert tutorial.step == CHAPTERS[1].first
+
+
+def test_going_back_and_on_again_gives_a_steps_money_once() -> None:
+    land = STEPS.index(step("More land"))
+    tutorial = Tutorial(step=land, finished={land - 1})
+    game = make_tutorial().game
+    tutorial.update(game, NOTHING_SEEN)
+    given = game.finances.cash
+
+    tutorial.back()
+    tutorial.update(game, NOTHING_SEEN)
+    tutorial.next()
+    tutorial.update(game, NOTHING_SEEN)
+
+    assert game.finances.cash == given
+
+
+def test_the_track_step_goes_on_with_the_tool_ready_for_more_track(context: None) -> None:
+    track = STEPS.index(step("Track"))
+    app = App.from_saved(replace(make_tutorial(1), tutorial=Tutorial(step=track, begun=track)))
+    app.view.build.tool = Tool.TRACK
+    app.view.build.track_from = BROOKBY_STATION
+    assert app.tutorial is not None
+
+    for _ in range(100):
+        frame(app)
+
+    assert app.tutorial.step == track + 1
+    assert app.view.build.tool == Tool.NONE
+
+
+def test_a_step_come_by_itself_leaves_the_tool_it_wants_in_hand(context: None) -> None:
+    saved = make_tutorial()
+    saved.game.build_station(ASHFORD_STATION)
+    app = App.from_saved(replace(saved, tutorial=Tutorial(step=1)))
+    frame(app)
+    frame(app)
+    app.view.build.tool = Tool.STATION
+    assert app.tutorial is not None
+
+    app.tutorial.update(app.game, NOTHING_SEEN, 60.0)
+    frame(app)
+
+    assert app.tutorial.step == 2
+    assert app.view.build.tool == Tool.STATION
 
 
 def test_a_task_done_once_stays_done_when_undone() -> None:
