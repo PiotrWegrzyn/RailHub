@@ -505,6 +505,13 @@ The ideas every change to the game should follow.
   saloons of the 1940s, hatchbacks and electric buses. Each is a model after a real one of its
   years, in many looks: nothing comes twice along one road, and alike things stand far apart. They
   are there to be looked at and change nothing in the game.
+- Where track crosses the road of a town on the level, the road is closed as real ones of the age
+  were: from about 1901 by white gates, from the 1930s by booms a keeper winds down and from the
+  1970s by half barriers with lamps, a hut standing at about every other one. They always stay
+  shut, and what comes along the road waits before them. Between the rails lie old sleepers, later
+  slabs of concrete and then of rubber, level with the road. A dirt track has only the sleepers
+  and, from the 1930s, a St Andrew's cross. Along a street track lies in the road as a tramway does,
+  with nothing to close. Like everything on the roads they change nothing in the game.
 - A forest is made of model trees, each standing on its own spot like a building and as sharp:
   broadleaved ones, spruces, palms in the jungle. Trees standing alone are the same ones. They are
   measured by the houses, as the trees of the parks are: a broadleaved tree stands as high as a
