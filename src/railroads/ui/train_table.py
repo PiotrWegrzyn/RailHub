@@ -311,8 +311,12 @@ class TrainTable:
             | imgui.TableFlags_.hideable.value
         )
         outer = (0.0, 0.0)
+        kept = [row for row in rows if self.keeps(row)]
+        header = imgui.get_text_line_height() + 2 * imgui.get_style().cell_padding.y
+        if not kept and not rows_shown:
+            # Only the heads, so the words saying there are none stand right under them.
+            outer = (0.0, header + row_pitch())
         if rows_shown:
-            header = imgui.get_text_line_height() + 2 * imgui.get_style().cell_padding.y
             outer = (0.0, header + min(max(len(rows), 1), rows_shown) * row_pitch())
         if not imgui.begin_table("trains", len(COLUMNS), flags, outer):
             return None, False
@@ -341,7 +345,6 @@ class TrainTable:
             spec = specs.get_specs(0)
             self.sorted_by = spec.column_index
             self.descending = spec.get_sort_direction() == imgui.SortDirection.descending
-        kept = [row for row in rows if self.keeps(row)]
         shown = sort_rows(kept, self.sorted_by, self.descending)
         self.shown = [row.train.name for row in shown]
         clipper = imgui.ListClipper()

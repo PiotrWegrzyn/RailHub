@@ -1330,12 +1330,27 @@ def test_a_station_preview_is_kept_apart_from_the_track_preview_and_worked_out_o
     frame(app)
     app.view._preview = object()  # type: ignore[assignment]
 
-    first = app.view._station_preview((10, 11))
-    again = app.view._station_preview((10, 11))
-    other = app.view._station_preview((10, 12))
+    first, _ = app.view._station_preview((10, 11))
+    again, _ = app.view._station_preview((10, 11))
+    other, _ = app.view._station_preview((10, 12))
 
     assert again is first
     assert other is not first
+
+
+def test_a_stations_first_month_is_worked_out_once_the_mouse_has_rested_in_its_cell(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = made_app()
+    frame(app)
+    _, at_once = app.view._station_preview((10, 11))
+    monkeypatch.setattr(map_view, "FIRST_MONTH_REST_S", 0.0)
+    monkeypatch.setattr(map_view, "FIRST_MONTH_STEP_S", 10.0)
+
+    preview, rested = app.view._station_preview((10, 11))
+
+    assert (at_once, rested) == (False, True)
+    assert preview == app.view.growth.station_trade.preview((10, 11))
 
 
 def test_the_station_window_shows_what_the_station_reaches_with_its_own_reach_once_a_month(
