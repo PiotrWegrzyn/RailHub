@@ -899,7 +899,7 @@ def empty_car_slot() -> None:
     imgui.dummy(CHIP_SIZE)
     low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
     draw_list = imgui.get_window_draw_list()
-    draw_list.add_rect_filled(low, high, color_u32(EMPTY_SLOT), 3.0)
+    draw_list.add_rect_filled(low, high, color_u32(palette.TRACK if on_page() else EMPTY_SLOT), 3.0)
     draw_list.add_rect(low, high, color_u32(BORDER), 3.0, 1.0)
 
 
