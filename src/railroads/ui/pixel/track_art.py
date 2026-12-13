@@ -79,7 +79,7 @@ STEP = 1 / 12
 SMOOTHING = {1: 4, 2: 2}
 # How many pixels shown a track's bank takes across at the least: far out, where the track at its
 # true size would show as a hairline, it is drawn wider, as a map draws a railway wider than it is.
-LEAST_BANK = 5.0
+LEAST_BANK = 6.4
 # How high the ballast stands over the ground, in art pixels, and the tops of the rails on it,
 # which trains run on: the picture shows the slope of its side facing the viewer, the far one
 # hidden behind it.
