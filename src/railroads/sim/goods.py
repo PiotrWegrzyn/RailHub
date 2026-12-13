@@ -939,7 +939,9 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.GLASSWORKS: Recipe(
                 Good.GLASS, 40, {Need.SAND: 0.5}, {Need.HEATING: 0.25, Need.LIMESTONE: 0.25}
             ),
-            BuildingKind.BREWERY: Recipe(Good.BEER, 22, {Need.HOPS: 1 / 3}, {Need.BARRELS: 0.1}),
+            BuildingKind.BREWERY: Recipe(
+                Good.BEER, 22, {Need.HOPS: 1 / 3}, {Need.BARRELS: 0.1, Need.HEATING: 0.25}
+            ),
             BuildingKind.DISTILLERY: Recipe(Good.VODKA, 2, {Need.POTATOES: 5.0}, {Need.GLASS: 0.4}),
             BuildingKind.SAKE_BREWERY: Recipe(Good.SAKE, 10, {Need.RICE: 2.0}),
             BuildingKind.SOY_SAUCE_BREWERY: Recipe(
