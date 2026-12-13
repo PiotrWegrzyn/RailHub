@@ -594,6 +594,10 @@ class Growth:
         to every ladder's chances; returns the cells whose buildings changed."""
         return finish(self._trade_steps())
 
+    def constructions_in(self, cells: npt.NDArray[np.intp]) -> npt.NDArray[np.intp]:
+        """Those of these flat cells that anything is built in, in order."""
+        return np.sort(cells[self._occupied.ravel()[cells] > 0])
+
     def _trade_steps(self) -> Steps[set[Cell]]:
         """trade_goods in steps: before and as the economy trades, and between the parts of
         settling what it traded."""
