@@ -21,6 +21,7 @@ from railroads.sim.goods import (
 )
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.move import Move
+from railroads.sim.stock_sources import NO_SOURCES, StockSources
 from railroads.sim.year_caches import year_cached
 
 
@@ -189,20 +190,26 @@ class HandOuts:
     to_cells: Mapping[Good, Sent]
     to_stations: Mapping[Good, Sent]
     from_stations: Mapping[Good, Sent]
+    # What processors had in stock as the month began, and where it had come from.
+    in_stock: StockSources = NO_SOURCES
 
     @classmethod
-    def joined(cls, *went: Mapping[Good, list[Sent]]) -> HandOuts:
-        """The month's, from what went at every step of it: to cells, to stations and from
-        stations."""
-        return cls(
-            *(
-                {
-                    good: tuple(np.concatenate(each) for each in zip(*parts, strict=True))
-                    for good, parts in sent.items()
-                }
-                for sent in went
-            )
+    def joined(
+        cls,
+        to_cells: Mapping[Good, list[Sent]],
+        to_stations: Mapping[Good, list[Sent]],
+        from_stations: Mapping[Good, list[Sent]],
+        in_stock: StockSources,
+    ) -> HandOuts:
+        """The month's, from what went at every step of it."""
+        went = (
+            {
+                good: tuple(np.concatenate(each) for each in zip(*parts, strict=True))
+                for good, parts in sent.items()
+            }
+            for sent in (to_cells, to_stations, from_stations)
         )
+        return cls(*went, in_stock)
 
     def from_cell(self, flat: int) -> list[tuple[Good, int, bool, float]]:
         """What went from the buildings in a flat cell: each good, the flat cell it went to,
@@ -223,9 +230,8 @@ class HandOuts:
                 for good, (left, reached, amounts) in sent.items()
             }
 
-        return HandOuts(
-            *(moved(sent) for sent in (self.to_cells, self.to_stations, self.from_stations))
-        )
+        went = (moved(sent) for sent in (self.to_cells, self.to_stations, self.from_stations))
+        return HandOuts(*went, self.in_stock.moved(move))
 
 
 def _most_first(
