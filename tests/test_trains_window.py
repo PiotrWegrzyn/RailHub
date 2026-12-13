@@ -53,17 +53,19 @@ def test_a_stop_offers_every_good_of_the_mixed_cars_the_train_brings_in() -> Non
     assert carried == [Good.WHEAT, Good.APPLES, Good.MAIZE]
 
 
-def test_the_cars_let_go_at_a_stop_are_those_it_has_none_like_of() -> None:
-    mix = Mix((Good.WHEAT, Good.APPLES))
-    train = train_calling_at(
-        Stop((1, 1), [mix, mix, Good.COAL], generations=[0, 0, 2]),
-        Stop((3, 3), refuel_only=True),
-        Stop((5, 5), [mix, Good.COAL]),
-    )
+@pytest.mark.parametrize(
+    ("carried", "to", "order"), [(0, 2, [1, 2, 0]), (2, 0, [2, 0, 1]), (1, 2, [0, 2, 1])]
+)
+def test_a_stop_dropped_on_another_takes_its_place_and_the_rest_keep_their_order(
+    carried: int, to: int, order: list[int]
+) -> None:
+    _, railway = joined_stations()
+    stops = [Stop((1, 1), [Good.WHEAT]), Stop((5, 5)), Stop((9, 9), [Good.COAL])]
+    train = train_calling_at(*stops)
 
-    let_go = train.cars_let_go(2)
+    TrainsWindow()._carry_stop(railway, train, carried, to)
 
-    assert let_go == [(mix, 0), (Good.COAL, 2)]
+    assert train.stops == [stops[index] for index in order]
 
 
 def test_the_first_stop_offers_what_the_train_brings_back_from_the_last() -> None:

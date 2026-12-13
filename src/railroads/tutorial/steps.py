@@ -971,12 +971,12 @@ BASICS: tuple[Step, ...] = (
         "Cars",
         (
             (
-                "Load here shows what Ashford has; a green edge means Brookby wants it. Each "
+                "Ashford supplies shows what it has; a green edge means Brookby wants it. Each "
                 "click adds a car. A car costs a little every time it leaves a stop, full or not, "
                 "so take only those that fill."
             ),
         ),
-        "Under Ashford, click wheat in Load here, then passengers.",
+        "Under Ashford, click wheat in Ashford supplies, then passengers.",
         lambda game, seen: cars_out(game),
         spots=_car_spots,
         in_windows=True,
@@ -989,7 +989,7 @@ BASICS: tuple[Step, ...] = (
                 "Passengers and mail go both ways."
             ),
         ),
-        "Under Brookby, click passengers in Load here, then mail.",
+        "Under Brookby, click passengers in Brookby supplies, then mail.",
         lambda game, seen: cars_back(game),
         spots=_car_back_spots,
         in_windows=True,
