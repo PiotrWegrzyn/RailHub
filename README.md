@@ -78,7 +78,7 @@ windows (`railroads.ui.spotlight`), and waits until it is done, however the play
 skipped. The cells to click carry their towns' names, and an arrow at the edge of the map points to
 one out of sight. While a step wants a station in a cell, the station tool builds in no other.
 Every button, key and click on the map that opens or builds something a step doesn't ask for is locked, and
-greyed out, until the tutorial is over, folded away or at its last step; moving and zooming the map, the
+greyed out, until the tutorial is over or at its last step; moving and zooming the map, the
 speed, the menu and closing what is open always work. The view flies to the place of the next step, until the
 player moves it. A
 step standing on what earlier ones built, such as a train with a car for wheat, asks for that again
@@ -113,8 +113,8 @@ or ten for the cards of the next January, or goes on in the same game. As a step
 itself and wants that tool, time slows to its usual speed, and the windows over the map close unless
 the step goes on in them. The window (`railroads.ui.tutorial_panel`) stands clear of what its step
 is about: on the right, on the left for the lenses, at the lower left over the trains and the
-station window, and beside the boards, which leave it its column. Its cross folds it to a small plate that opens it
-again. The progress is saved with the game.
+station window, and beside the boards, which leave it its column. It has no cross: it stays until the tutorial is
+over. The progress is saved with the game.
 
 A new game is set up first with:
 - the map: one of the baked maps of real places, or a random place in the world (made from the
