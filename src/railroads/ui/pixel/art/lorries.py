@@ -2,8 +2,7 @@
 (railroads.ui.pixel.art.motor_parts) after real ones of their years: what carried the goods of
 villages and towns from the 1910s to today.
 
-Each stands on its own middle facing along u, v running to its right, at its true size: whoever
-sets it down draws it MOTOR times that."""
+Each stands on its own middle facing along u, v running to its right, at its true size."""
 
 import itertools
 import math

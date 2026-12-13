@@ -23,7 +23,7 @@ from railroads.ui.pixel.art.homes import (
 )
 from railroads.ui.pixel.art.homesteads import _thatch, _wheel
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
-from railroads.ui.pixel.art.parts import BEAST, METRE, _bar, _turned
+from railroads.ui.pixel.art.parts import METRE, _bar, _turned
 from railroads.ui.pixel.art.yards import (
     LEFT_WING,
     RIGHT_WING,
@@ -258,59 +258,58 @@ def _rice_bales(p: Painter, f: Frame, spots: list[tuple[float, float]]) -> None:
 
 def _rice_farmer(p: Painter, x: float, y: float) -> None:
     """A farmer bent over the young rice with a hoe, standing ankle deep in the paddy at (x, y),
-    drawn at twice his size so he reads at a glance (parts.BEAST): trousers rolled up to the
-    knee, an indigo jacket, and a wide conical hat of straw shading his face."""
-    b = BEAST * 0.9
+    1.7 m tall upright: trousers rolled up to the knee, an indigo jacket, and a wide conical hat
+    of straw shading his face."""
     water = (120, 160, 176)
-    p.blob(x - 0.7 * b, y - 0.12 * b, x + 0.9 * b, y + 0.18 * b, shade(water, 1.15))
-    p.line([(x - 0.6 * b, y + 0.05 * b), (x + 0.75 * b, y + 0.02 * b)], shade(water, 1.45))
+    p.blob(x - 0.63 * M, y - 0.108 * M, x + 0.81 * M, y + 0.162 * M, shade(water, 1.15))
+    p.line([(x - 0.54 * M, y + 0.045 * M), (x + 0.675 * M, y + 0.018 * M)], shade(water, 1.45))
     skin, indigo, trousers = (196, 150, 110), (52, 66, 104), (44, 46, 56)
-    for dx in (-0.18, 0.2):
-        _bar(p, (x + dx * b, y), (x + dx * b + 0.05 * b, y - 0.45 * b), 0.14 * b, skin)
+    for dx in (-0.16, 0.18):
+        _bar(p, (x + dx * M, y), (x + dx * M + 0.045 * M, y - 0.405 * M), 0.126 * M, skin)
         _bar(
             p,
-            (x + dx * b + 0.05 * b, y - 0.45 * b),
-            (x + 0.05 * b, y - 0.95 * b),
-            0.2 * b,
+            (x + dx * M + 0.045 * M, y - 0.405 * M),
+            (x + 0.045 * M, y - 0.855 * M),
+            0.18 * M,
             trousers,
         )
-    hip = (x + 0.05 * b, y - 0.95 * b)
-    shoulder = (x - 0.45 * b, y - 1.45 * b)
-    _bar(p, hip, shoulder, 0.42 * b, indigo)
+    hip = (x + 0.045 * M, y - 0.855 * M)
+    shoulder = (x - 0.405 * M, y - 1.305 * M)
+    _bar(p, hip, shoulder, 0.378 * M, indigo)
     _bar(
         p,
-        (hip[0] - 0.05 * b, hip[1] - 0.05 * b),
-        (shoulder[0] + 0.02 * b, shoulder[1] - 0.05 * b),
-        0.14 * b,
+        (hip[0] - 0.045 * M, hip[1] - 0.045 * M),
+        (shoulder[0] + 0.018 * M, shoulder[1] - 0.045 * M),
+        0.126 * M,
         shade(indigo, 1.3),
     )
-    hands = (x - 0.85 * b, y - 0.95 * b)
-    _bar(p, shoulder, hands, 0.13 * b, indigo)
-    _bar(p, (x - 0.2 * b, y - 1.95 * b), (x - 1.5 * b, y - 0.05 * b), 0.07 * b, (150, 118, 80))
+    hands = (x - 0.765 * M, y - 0.855 * M)
+    _bar(p, shoulder, hands, 0.117 * M, indigo)
+    _bar(p, (x - 0.18 * M, y - 1.755 * M), (x - 1.35 * M, y - 0.045 * M), 0.063 * M, (150, 118, 80))
     p.polygon(
         [
-            (x - 1.65 * b, y - 0.02 * b),
-            (x - 1.3 * b, y - 0.1 * b),
-            (x - 1.32 * b, y + 0.12 * b),
-            (x - 1.62 * b, y + 0.16 * b),
+            (x - 1.485 * M, y - 0.018 * M),
+            (x - 1.17 * M, y - 0.09 * M),
+            (x - 1.188 * M, y + 0.108 * M),
+            (x - 1.458 * M, y + 0.144 * M),
         ],
         (110, 108, 104),
     )
-    head = (shoulder[0] - 0.18 * b, shoulder[1] - 0.1 * b)
-    p.blob(head[0] - 0.14 * b, head[1] - 0.14 * b, head[0] + 0.14 * b, head[1] + 0.12 * b, skin)
+    head = (shoulder[0] - 0.162 * M, shoulder[1] - 0.09 * M)
+    p.blob(head[0] - 0.126 * M, head[1] - 0.126 * M, head[0] + 0.126 * M, head[1] + 0.108 * M, skin)
     straw, rim = (222, 196, 132), (176, 148, 92)
-    hx, hy = head[0] + 0.02 * b, head[1] - 0.12 * b
-    p.ellipse(hx - 0.62 * b, hy - 0.16 * b, hx + 0.62 * b, hy + 0.16 * b, rim)
+    hx, hy = head[0] + 0.018 * M, head[1] - 0.108 * M
+    p.ellipse(hx - 0.558 * M, hy - 0.144 * M, hx + 0.558 * M, hy + 0.144 * M, rim)
     p.polygon(
-        [(hx - 0.62 * b, hy), (hx + 0.02 * b, hy - 0.5 * b), (hx + 0.62 * b, hy)],
+        [(hx - 0.558 * M, hy), (hx + 0.018 * M, hy - 0.45 * M), (hx + 0.558 * M, hy)],
         straw,
         shade(straw, 0.7),
     )
     p.polygon(
-        [(hx + 0.02 * b, hy - 0.5 * b), (hx + 0.62 * b, hy), (hx + 0.1 * b, hy + 0.06 * b)],
+        [(hx + 0.018 * M, hy - 0.45 * M), (hx + 0.558 * M, hy), (hx + 0.09 * M, hy + 0.054 * M)],
         shade(straw, 0.82),
     )
-    p.line([(hx - 0.3 * b, hy - 0.22 * b), (hx + 0.3 * b, hy - 0.22 * b)], shade(straw, 0.75))
+    p.line([(hx - 0.27 * M, hy - 0.198 * M), (hx + 0.27 * M, hy - 0.198 * M)], shade(straw, 0.75))
 
 
 def rice_farm() -> Sprite:

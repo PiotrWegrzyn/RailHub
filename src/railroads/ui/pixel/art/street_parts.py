@@ -12,14 +12,6 @@ from collections.abc import Callable, Iterable, Sequence
 from railroads.ui.pixel.art.lit_scene import _VIEW, GLYPHS, SUN, Flat, Paint, Scene, Vec
 from railroads.ui.pixel.art.painter import RGB
 
-# How many times their true size things on the streets are drawn, in the metres of buildings:
-# people, what they push and small animals, so that they read from afar; horses and what they draw;
-# and cars, as big as the trains that bring them are beside a house
-# (railroads.ui.pixel.track_ribbons.METRE).
-FOLK = 1.65
-DRAWN = 1.5
-MOTOR = 1.37
-
 SKY: RGB = (214, 226, 238)
 # Half way between the sun and the viewer, where lacquer shines brightest.
 _HALF = (SUN + _VIEW[2]) / math.sqrt(sum(x * x for x in SUN + _VIEW[2]))

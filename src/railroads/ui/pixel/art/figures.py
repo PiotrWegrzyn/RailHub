@@ -3,8 +3,7 @@ rounded skins with jointed arms and legs, so each can walk, carry, push or hold 
 dressed by the cut of their coats and skirts, under the hats and the hair of their years, and
 what they carry.
 
-Each stands on its own middle facing along u, v running to its right, at its true size: whoever
-sets it down draws it FOLK times that. Nobody has a dark line round them, as someone so small
+Each stands on its own middle facing along u, v running to its right, at its true size. Nobody has a dark line round them, as someone so small
 would drown in it."""
 
 import itertools

@@ -1340,20 +1340,18 @@ def _lantern_vent(
 
 
 def _horse(p: Painter, f: Frame, u: float, v: float, coat: RGB, *, socks: bool = False) -> None:
-    """A draught horse in harness standing at (u, v) facing +u, drawn twice its size like the
-    farm animals: four legs with dark hooves, a deep barrel, an arched neck under its mane, its
+    """A draught horse in harness standing at (u, v) facing +u: four legs with dark hooves, a deep barrel, an arched neck under its mane, its
     head down a little, a tail, a black collar and breeching with a brass hame."""
-    k = 1.25
     hoof, mane = (36, 32, 30), shade(coat, 0.55)
 
     def at(a: float, s: float, h: float) -> Spot3:
-        return u + a * k, v - s * k, h * k
+        return u + a, v - s, h
 
     far, near = shade(coat, 0.72), coat
     for a in (-0.55, 0.5):
-        _rod3(p, f, at(a, -0.18, 0.08), at(a, -0.18, 1.0), 0.15 * k, far)
-        _rod3(p, f, at(a, -0.18, 0.0), at(a, -0.18, 0.12), 0.18 * k, hoof)
-    _rod3(p, f, at(-0.88, 0, 1.38), at(-1.02, 0, 0.6), 0.2 * k, mane)
+        _rod3(p, f, at(a, -0.18, 0.08), at(a, -0.18, 1.0), 0.15, far)
+        _rod3(p, f, at(a, -0.18, 0.0), at(a, -0.18, 0.12), 0.18, hoof)
+    _rod3(p, f, at(-0.88, 0, 1.38), at(-1.02, 0, 0.6), 0.2, mane)
     body = [
         at(0.85 * math.cos(t), 0, 1.22 + 0.36 * math.sin(t))
         for t in np.linspace(0, 2 * math.pi, 20)
@@ -1364,10 +1362,10 @@ def _horse(p: Painter, f: Frame, u: float, v: float, coat: RGB, *, socks: bool =
         for t in np.linspace(0.3, math.pi - 0.3, 10)
     ]
     for q0, q1 in pairwise(back):
-        _rod3(p, f, q0, q1, 0.1 * k, shade(near, 1.16))
+        _rod3(p, f, q0, q1, 0.1, shade(near, 1.16))
     neck = [at(0.5, 0, 1.38), at(0.82, 0, 1.95), at(1.06, 0, 1.92), at(0.9, 0, 1.12)]
     p.polygon([f.at(*q) for q in neck], near)
-    _rod3(p, f, at(0.52, 0.02, 1.6), at(0.86, 0.02, 2.0), 0.13 * k, mane)
+    _rod3(p, f, at(0.52, 0.02, 1.6), at(0.86, 0.02, 2.0), 0.13, mane)
     head = [
         at(0.92, 0, 1.98),
         at(1.2, 0, 1.92),
@@ -1376,17 +1374,17 @@ def _horse(p: Painter, f: Frame, u: float, v: float, coat: RGB, *, socks: bool =
         at(1.02, 0, 1.6),
     ]
     p.polygon([f.at(*q) for q in head], near)
-    _rod3(p, f, at(0.98, 0, 1.98), at(0.96, 0, 2.18), 0.07 * k, near)
+    _rod3(p, f, at(0.98, 0, 1.98), at(0.96, 0, 2.18), 0.07, near)
     for a in (-0.6, 0.48):
-        _rod3(p, f, at(a, 0.18, 0.08), at(a, 0.18, 1.02), 0.16 * k, near)
-        _rod3(p, f, at(a, 0.18, 0.0), at(a, 0.18, 0.12), 0.19 * k, hoof)
+        _rod3(p, f, at(a, 0.18, 0.08), at(a, 0.18, 1.02), 0.16, near)
+        _rod3(p, f, at(a, 0.18, 0.0), at(a, 0.18, 0.12), 0.19, hoof)
         if socks:
-            _rod3(p, f, at(a, 0.18, 0.12), at(a, 0.18, 0.34), 0.19 * k, (236, 230, 218))
+            _rod3(p, f, at(a, 0.18, 0.12), at(a, 0.18, 0.34), 0.19, (236, 230, 218))
     strap = (40, 32, 28)
-    _rod3(p, f, at(0.6, 0.05, 1.05), at(0.8, 0.05, 1.82), 0.24 * k, strap)
-    _rod3(p, f, at(0.66, 0.07, 1.15), at(0.84, 0.07, 1.8), 0.06 * k, BAKE_GILT)
-    _rod3(p, f, at(0.7, 0.06, 1.4), at(-0.6, 0.06, 1.4), 0.07 * k, strap)
-    _rod3(p, f, at(-0.1, 0.06, 1.6), at(-0.1, 0.06, 0.92), 0.12 * k, strap)
+    _rod3(p, f, at(0.6, 0.05, 1.05), at(0.8, 0.05, 1.82), 0.24, strap)
+    _rod3(p, f, at(0.66, 0.07, 1.15), at(0.84, 0.07, 1.8), 0.06, BAKE_GILT)
+    _rod3(p, f, at(0.7, 0.06, 1.4), at(-0.6, 0.06, 1.4), 0.07, strap)
+    _rod3(p, f, at(-0.1, 0.06, 1.6), at(-0.1, 0.06, 0.92), 0.12, strap)
 
 
 def _wheel(p: Painter, f: Frame, centre: Spot3, radius: float, paint: RGB) -> None:
@@ -1424,30 +1422,37 @@ def _bread_van(
     *,
     horse: RGB | None = BAKE_BAY,
 ) -> None:
-    """A baker's covered van 3.4 m long standing at (u, v), its back at `u` and its front towards
+    """A baker's covered van 2.9 m long standing at (u, v), its back at `u` and its front towards
     +u: a tall box body in `body` lined out in cream and gilt with a gilt loaf painted on its side,
     a curved roof with a rail, high wheels, the driver up on his box, and its horse in the shafts
     if `horse` is given."""
-    long, half, floor, high = 3.4, 0.85, 0.85, 2.3
-    _wheel(p, f, (u + 0.7, v + half, 0.62), 0.62, (150, 40, 34))
-    _wheel(p, f, (u + long - 0.55, v + half, 0.45), 0.45, (150, 40, 34))
+    long, half, floor, high = 2.9, 0.72, 0.72, 1.95
+    _wheel(p, f, (u + 0.6, v + half, 0.53), 0.53, (150, 40, 34))
+    _wheel(p, f, (u + long - 0.47, v + half, 0.38), 0.38, (150, 40, 34))
     lit, side = _hall(p, f, (u, u + long, v - half, v + half), floor, floor + high, body, None)
     for fc, width in ((lit, long), (side, 2 * half)):
-        _pane(p, fc, 0.12, width - 0.12, floor + 0.15, floor + high - 0.15, BAKE_CREAM)
-        _pane(p, fc, 0.2, width - 0.2, floor + 0.23, floor + high - 0.23, body)
-        _rod(p, fc, (0.3, floor + high - 0.4), (width - 0.3, floor + high - 0.4), 0.04, BAKE_GILT)
+        _pane(p, fc, 0.1, width - 0.1, floor + 0.13, floor + high - 0.13, BAKE_CREAM)
+        _pane(p, fc, 0.17, width - 0.17, floor + 0.2, floor + high - 0.2, body)
+        _rod(
+            p,
+            fc,
+            (0.26, floor + high - 0.34),
+            (width - 0.26, floor + high - 0.34),
+            0.034,
+            BAKE_GILT,
+        )
     x, y = lit.at(long / 2, floor + high * 0.5)
-    _loaf(p, x, y + 0.25 * M, 1.1, BAKE_GILT)
-    arc = [(t, floor + high + 0.25 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 7)]
+    _loaf(p, x, y + 0.21 * M, 0.94, BAKE_GILT)
+    arc = [(t, floor + high + 0.21 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 7)]
     for (t0, z0), (t1, z1) in pairwise(arc):
         _face(
             p,
             f,
             [
-                (u - 0.05, v - half - 0.05 + 2 * (half + 0.05) * t0, z0),
-                (u + long + 0.05, v - half - 0.05 + 2 * (half + 0.05) * t0, z0),
-                (u + long + 0.05, v - half - 0.05 + 2 * (half + 0.05) * t1, z1),
-                (u - 0.05, v - half - 0.05 + 2 * (half + 0.05) * t1, z1),
+                (u - 0.04, v - half - 0.04 + 2 * (half + 0.04) * t0, z0),
+                (u + long + 0.04, v - half - 0.04 + 2 * (half + 0.04) * t0, z0),
+                (u + long + 0.04, v - half - 0.04 + 2 * (half + 0.04) * t1, z1),
+                (u - 0.04, v - half - 0.04 + 2 * (half + 0.04) * t1, z1),
             ],
             (220, 214, 196),
             0.7,
@@ -1455,27 +1460,27 @@ def _bread_van(
     _face(
         p,
         f,
-        [(u + long + 0.05, v - half - 0.05 + 2 * (half + 0.05) * t, z) for t, z in arc]
-        + [(u + long + 0.05, v + half, floor + high), (u + long + 0.05, v - half, floor + high)],
+        [(u + long + 0.04, v - half - 0.04 + 2 * (half + 0.04) * t, z) for t, z in arc]
+        + [(u + long + 0.04, v + half, floor + high), (u + long + 0.04, v - half, floor + high)],
         (220, 214, 196),
         0.7,
     )
     _hall(
         p,
         f,
-        (u + long, u + long + 0.6, v - half + 0.1, v + half - 0.1),
-        floor + 1.0,
-        floor + 1.15,
+        (u + long, u + long + 0.5, v - half + 0.09, v + half - 0.09),
+        floor + 0.85,
+        floor + 0.98,
         BAKE_WOOD,
         shade(BAKE_WOOD, 1.1),
     )
-    _figure(p, f, u + long + 0.25, v - 0.2, (52, 56, 70), head="top", tall=1.5)
-    _wheel(p, f, (u + 0.7, v - half - 0.08, 0.62), 0.62, (150, 40, 34))
-    _wheel(p, f, (u + long - 0.55, v - half - 0.08, 0.45), 0.45, (150, 40, 34))
+    _figure(p, f, u + long + 0.21, v - 0.17, (52, 56, 70), head="top", tall=1.5)
+    _wheel(p, f, (u + 0.6, v - half - 0.07, 0.53), 0.53, (150, 40, 34))
+    _wheel(p, f, (u + long - 0.47, v - half - 0.07, 0.38), 0.38, (150, 40, 34))
     if horse is not None:
         for dv in (-0.45, 0.45):
-            _rod3(p, f, (u + long, v + dv, 1.0), (u + long + 2.4, v + dv, 1.35), 0.07, BAKE_WOOD)
-        _horse(p, f, u + long + 2.0, v, horse)
+            _rod3(p, f, (u + long, v + dv, 0.85), (u + long + 2.1, v + dv, 1.08), 0.07, BAKE_WOOD)
+        _horse(p, f, u + long + 1.75, v, horse)
 
 
 def _dray(
@@ -1508,8 +1513,8 @@ def _dray(
     for du, r in ((0.6, 0.55), (long - 0.6, 0.55)):
         _wheel(p, f, (u + du, v - half - 0.05, r), r, (88, 66, 46))
     for dv in (-0.45, 0.45):
-        _rod3(p, f, (u + long, v + dv, 0.9), (u + long + 2.4, v + dv, 1.3), 0.07, BAKE_WOOD)
-    _horse(p, f, u + long + 2.0, v, horse, socks=True)
+        _rod3(p, f, (u + long, v + dv, 0.9), (u + long + 2.1, v + dv, 1.05), 0.07, BAKE_WOOD)
+    _horse(p, f, u + long + 1.75, v, horse, socks=True)
 
 
 def _tray_rack(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
@@ -2485,7 +2490,7 @@ def _bake_parked_van(
 ) -> None:
     """A bread van standing in the van yard out of harness, its shafts down on the setts."""
     for dv in (-0.45, 0.45):
-        _rod3(p, f, (u + 3.4, v + dv, 1.0), (u + 5.6, v + dv, 0.05), 0.07, BAKE_WOOD)
+        _rod3(p, f, (u + 2.9, v + dv, 0.85), (u + 5.0, v + dv, 0.05), 0.07, BAKE_WOOD)
     _bread_van(p, f, u, v, body, rng, horse=None)
 
 

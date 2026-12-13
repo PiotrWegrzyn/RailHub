@@ -759,8 +759,8 @@ def _mdt_cart(
     load(u, v, floor)
     _wheel(p, AIR_SITE, (u + 1.3, v - half - 0.08, 0.75), 0.75, wheel)
     for dv in (-0.45, 0.45):
-        _rod3(p, AIR_SITE, (u + long, v + dv, 0.95), (u + long + 2.6, v + dv, 1.6), 0.08, wood)
-    _dy_horse(p, u + long + 2.4, v, horse)
+        _rod3(p, AIR_SITE, (u + long, v + dv, 0.95), (u + long + 2.1, v + dv, 1.1), 0.08, wood)
+    _dy_horse(p, u + long + 1.75, v, horse)
 
 
 def _dy_cart(
@@ -815,11 +815,12 @@ def _dy_cow(p: Painter, u: float, v: float, facing: int) -> None:
     )
 
 
-def _dy_horse(p: Painter, u: float, v: float, coat: RGB, k: float = 1.7) -> None:
-    """A draught horse in harness standing at (u, v) facing +u, drawn large like the farm
-    animals (as bakeries._horse, at the size of the cows here): four legs with dark hooves, a
+def _dy_horse(p: Painter, u: float, v: float, coat: RGB, tall: float = 2.2) -> None:
+    """A draught horse in harness standing at (u, v) facing +u, `tall` metres to its
+    ears (as bakeries._horse): four legs with dark hooves, a
     deep barrel, an arched neck under its mane, a tail, a black collar with a brass hame."""
     hoof, mane = (36, 32, 30), shade(coat, 0.55)
+    k = tall / 2.2
 
     def at(a: float, s: float, h: float) -> P3:
         return u + a * k, v - s * k, h * k
@@ -1055,8 +1056,8 @@ def _dy_float(p: Painter, u: float, v: float, rng: random.Random) -> None:
     _dy_churn(p, u + 1.7, v - 0.25, floor)
     _wheel(p, AIR_SITE, (u + 1.0, v - half - 0.08, 0.7), 0.7, DAIRY_BLUE)
     for dv in (-0.4, 0.4):
-        _rod3(p, AIR_SITE, (u + long, v + dv, 0.75), (u + long + 2.2, v + dv, 1.3), 0.07, DY_WOOD)
-    _dy_horse(p, u + long + 2.0, v, (178, 150, 110), 1.45)
+        _rod3(p, AIR_SITE, (u + long, v + dv, 0.75), (u + long + 1.75, v + dv, 0.95), 0.07, DY_WOOD)
+    _dy_horse(p, u + long + 1.5, v, (178, 150, 110), tall=1.9)
 
 
 def _dy_weigh_house(p: Painter, u0: float, v0: float) -> None:

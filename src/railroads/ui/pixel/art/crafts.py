@@ -2016,13 +2016,10 @@ def _saddle_saddle(
         p.polygon([at(0.05, 0.66), at(0.19, 0.66), at(0.21, 0.76), at(0.03, 0.76)], BUCKLE)
 
 
-def _saddle_trestle(
-    p: Painter, x: float, y: float, leather: RGB = SADDLE, metre: float = BEAST
-) -> None:
+def _saddle_trestle(p: Painter, x: float, y: float, leather: RGB = SADDLE) -> None:
     """A wooden saddle horse 1.1 m long standing on (x, y), splayed legs under a rounded rail,
-    with a saddle set on it to show or to work; drawn `metre` units to a metre, twice its size
-    (BEAST) unless told otherwise, so it reads from afar."""
-    m = metre
+    with a saddle set on it to show or to work."""
+    m = METRE
     p.blob(x - 0.8 * m, y - 0.15 * m, x + 0.9 * m, y + 0.2 * m, (60, 56, 50), 110)
     for dx in (-0.45, 0.45):
         for spread, tone in ((-0.12, 0.8), (0.12, 1.0)):
@@ -2108,13 +2105,12 @@ def _saddle_horse(
     coat: RGB,
     facing: int = -1,
     saddle: RGB | None = None,
-    metre: float = BEAST,
 ) -> None:
     """A horse standing at (x, y) at its true size, 2.4 m from nose to tail and 1.6 m at the
     withers, side on with its head to the left, or to the right with `facing` 1: a glossy coat
     lit along its back, black mane, tail and hooves, a bridle, and a saddle of `saddle` if
-    given; drawn `metre` units to a metre, twice its size (BEAST) like every beast."""
-    m, f = metre, facing
+    given."""
+    m, f = METRE, facing
 
     def at(s: float, h: float) -> Point:
         return x + f * s * m, y - h * m
@@ -2348,51 +2344,50 @@ def _saddle_stable_door(
     if coat is None:
         return
     x, y = _on_wall(a, b, t, foot - 1.5 * m)
-    k = 1.5 * m
     f = 1 if b[1] < a[1] else -1
     coat = shade(coat, tone)
     p.polygon(
         [
-            (x - f * 0.25 * k, y + 0.2 * k),
-            (x + f * 0.15 * k, y - 0.55 * k),
-            (x + f * 0.45 * k, y - 0.5 * k),
-            (x + f * 0.85 * k, y - 0.05 * k),
-            (x + f * 0.8 * k, y + 0.12 * k),
-            (x + f * 0.55 * k, y + 0.1 * k),
-            (x + f * 0.2 * k, y + 0.25 * k),
+            (x - f * 0.25 * m, y + 0.2 * m),
+            (x + f * 0.15 * m, y - 0.55 * m),
+            (x + f * 0.45 * m, y - 0.5 * m),
+            (x + f * 0.85 * m, y - 0.05 * m),
+            (x + f * 0.8 * m, y + 0.12 * m),
+            (x + f * 0.55 * m, y + 0.1 * m),
+            (x + f * 0.2 * m, y + 0.25 * m),
         ],
         coat,
     )
     p.polygon(
         [
-            (x + f * 0.18 * k, y - 0.55 * k),
-            (x + f * 0.2 * k, y - 0.75 * k),
-            (x + f * 0.3 * k, y - 0.55 * k),
+            (x + f * 0.18 * m, y - 0.55 * m),
+            (x + f * 0.2 * m, y - 0.75 * m),
+            (x + f * 0.3 * m, y - 0.55 * m),
         ],
         shade(coat, 0.8),
     )
     p.polygon(
         [
-            (x - f * 0.2 * k, y + 0.15 * k),
-            (x + f * 0.12 * k, y - 0.55 * k),
-            (x + f * 0.02 * k, y - 0.5 * k),
-            (x - f * 0.25 * k, y + 0.05 * k),
+            (x - f * 0.2 * m, y + 0.15 * m),
+            (x + f * 0.12 * m, y - 0.55 * m),
+            (x + f * 0.02 * m, y - 0.5 * m),
+            (x - f * 0.25 * m, y + 0.05 * m),
         ],
         (34, 30, 30),
     )
     p.blob(
-        x + f * 0.32 * k - 0.04 * k,
-        y - 0.36 * k,
-        x + f * 0.32 * k + 0.04 * k,
-        y - 0.3 * k,
+        x + f * 0.32 * m - 0.04 * m,
+        y - 0.36 * m,
+        x + f * 0.32 * m + 0.04 * m,
+        y - 0.3 * m,
         (20, 18, 18),
     )
     p.polygon(
         [
-            (x + f * 0.35 * k, y - 0.42 * k),
-            (x + f * 0.7 * k, y - 0.05 * k),
-            (x + f * 0.62 * k, y - 0.02 * k),
-            (x + f * 0.3 * k, y - 0.36 * k),
+            (x + f * 0.35 * m, y - 0.42 * m),
+            (x + f * 0.7 * m, y - 0.05 * m),
+            (x + f * 0.62 * m, y - 0.02 * m),
+            (x + f * 0.3 * m, y - 0.36 * m),
         ],
         shade(coat, 1.2),
     )
@@ -2531,13 +2526,13 @@ def _saddle_head(p: Painter, x: float, y: float, tall: float) -> None:
     _bar(p, pt(0.78, 0.76), pt(0.9, 0.78), tall * 0.02, shade(GILT, 0.5))
 
 
-def _saddle_carriage(p: Painter, x: float, y: float, coat: RGB, metre: float = BEAST) -> None:
+def _saddle_carriage(p: Painter, x: float, y: float, coat: RGB) -> None:
     """A black lacquered brougham with a horse in polished harness, side on and heading left,
     standing at (x, y) under the middle of its body: a closed body curved under at the front
     with a door and window, a coachman's box and two lamps, big spoked rear wheels picked out in
     oxblood and smaller front ones, and the horse in a black collar with brass hames between the
-    shafts; drawn `metre` units to a metre like its horse (BEAST)."""
-    m = metre
+    shafts."""
+    m = METRE
 
     def at(s: float, h: float) -> Point:
         return x + s * m, y - h * m
@@ -2577,7 +2572,7 @@ def _saddle_carriage(p: Painter, x: float, y: float, coat: RGB, metre: float = B
     _bar(p, at(-0.9, 0.75), at(-1.6, 1.05), 0.06 * m, SADDLER_LACQUER)
     _spoked_wheel(p, *at(0.65, 0.68), 0.68 * m)
     p.blob(*at(0.6, 0.73), *at(0.7, 0.63), OXBLOOD)
-    _saddle_horse(p, *at(-2.75, 0), coat, -1, None, m)
+    _saddle_horse(p, *at(-2.75, 0), coat, -1, None)
     hx, hy = at(-2.1, 1.35)
     p.blob(hx - 0.2 * m, hy - 0.25 * m, hx + 0.2 * m, hy + 0.3 * m, SADDLER_LACQUER)
     _bar(p, (hx - 0.1 * m, hy - 0.3 * m), (hx + 0.05 * m, hy + 0.2 * m), 0.06 * m, BUCKLE)
@@ -2817,7 +2812,7 @@ def saddler() -> Sprite:
     _bar(p, up(11.0, 0.8, 1.65), up(17.4, 0.8, 1.65), 0.12 * m, shade(SADDLER_SIGN, 1.2))
     hx, hy = at(14.6, -1.0)
     _saddle_horse(p, hx, hy, SADDLER_BAY, -1, SADDLE)
-    _bar(p, (hx - 2.8 * m, hy - 3.2 * m), up(12.2, 0.8, 1.65), 0.05 * m, HARNESS)
+    _bar(p, (hx - 1.4 * m, hy - 1.6 * m), up(12.9, 0.8, 1.65), 0.05 * m, HARNESS)
     _saddle_trestle(p, *at(19.6, -1.6), SADDLE_TAN)
     return p.sprite()
 
