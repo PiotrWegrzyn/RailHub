@@ -46,14 +46,14 @@ ENGINES_WIDTH = 300.0
 # How tall the engine's picture may be drawn, and how many times its art pixels it is blown up
 # at the most.
 PICTURE_HEIGHT = 150.0
-MOST_BLOW_UP = 12
+MOST_BLOW_UP = 18
 # How many cards of an engine's figures stand side by side, the gap between two, how big an
 # engine's picture is in the list, how many times its art pixels it is drawn for that, about as
 # big as most show, and the room between the list's rows.
 FIGURE_COLUMNS = 3
 FIGURE_GAP = 8.0
 THUMB = (56.0, 30.0)
-THUMB_BLOW_UP = 2
+THUMB_BLOW_UP = 4
 ROW_GAP = 4.0
 # How long a frame may spend drawing engines' small pictures not drawn before, in seconds: a
 # long list's would otherwise all be drawn in its first frame, which takes seconds in the

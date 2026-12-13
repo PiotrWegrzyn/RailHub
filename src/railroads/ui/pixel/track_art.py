@@ -268,8 +268,8 @@ POST_GAP = 0.0255
 # against its height in the middle; and how far out from the deck's middle its trusses stand, as a
 # share of half its width.
 LATTICE = 0.16
-TRUSS_END = 1.75
-TRUSS_MIDDLE = 2.62
+TRUSS_END = 2.4
+TRUSS_MIDDLE = 3.6
 CAP = 0.328
 TRUSS_PANEL = 0.85
 TRUSS_IN = 0.95
