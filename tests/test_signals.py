@@ -767,6 +767,21 @@ def test_a_train_runs_on_behind_one_turning_off_at_a_junction_without_stopping_a
     assert waited == 0
 
 
+def test_a_train_follows_one_parting_from_it_once_that_one_has_its_way_past_the_junction() -> None:
+    game = game_with((WEST, EAST, TrackWidth.SINGLE), (SOUTH, EAST, TrackWidth.SINGLE))
+    leading = shuttle(game, EAST, WEST)
+    while leading.cleared <= 1.0:
+        game.railway.run(STEP)
+    junction = leading.cleared
+    following = shuttle(game, EAST, SOUTH)
+
+    while following.cleared <= 1.0:
+        game.railway.run(STEP)
+
+    assert leading.cleared > junction
+    assert leading.along < junction
+
+
 MIDDLE = (8, 11)
 
 

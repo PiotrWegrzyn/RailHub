@@ -1056,8 +1056,8 @@ class Signals:
             leaders = self._still_coming(self._still_ahead(leaders, crossing), crossing)
             holder = self._holder(train, crossing, follow=True, taken=train.first)
             alongside = self._going_my_way(train, crossing)
-            if holder is None and not leaders.keys() <= alongside.keys():
-                holder = next(iter(leaders.values()))[0]
+            if holder is None:
+                holder = self._not_set_on(train, crossing, leaders, alongside)
             if holder is not None:
                 return holder
             leaders |= alongside
@@ -1086,6 +1086,26 @@ class Signals:
                     holder = self._holder(train, crossing, follow=True)
             return None
         return self._queued_before(train, wanted)
+
+    def _not_set_on(
+        self,
+        train: Train,
+        crossing: Pass,
+        leaders: dict[int, tuple[Train, float]],
+        alongside: dict[int, tuple[Train, float]],
+    ) -> Train | None:
+        """One of the trains a train follows up to a cell whose way is not set on across it, if
+        there is one: neither the train's own way, as that of the trains `alongside` is, nor one
+        parting from it there far enough for its tail to leave the track they share
+        (_behind_on)."""
+        for key, (other, _) in leaders.items():
+            if key not in alongside and not any(
+                held is other
+                and self._behind_on(train, crossing, other, entry, exit_, start) is not None
+                for held, entry, exit_, start, _ in self._held.get(crossing.cell, ())
+            ):
+                return other
+        return None
 
     def _still_ahead(
         self, leaders: dict[int, tuple[Train, float]], crossing: Pass

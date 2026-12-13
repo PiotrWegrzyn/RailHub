@@ -78,6 +78,55 @@ def test_what_a_train_brought_comes_from_the_station_that_handed_it_out() -> Non
     assert (line.goods, line.brings) == ((Good.BREAD,), True)
 
 
+def living_off_its_stock(bakery: Cell) -> Growth:
+    """A bakery that bakes from wheat a train brought the month before."""
+    growth, railway = joined_stations()
+    growth.build(Building(bakery, BuildingKind.BAKERY))
+    railway.station_goods(STATION).bring(Good.WHEAT, {(6, 3): 50.0})
+    growth.station_trade.hand_out_now(STATION, Good.WHEAT)
+    for _ in range(2):
+        growth.trade_goods()
+    return growth
+
+
+def brought_to(growth: Growth, cell: Cell) -> list[SupplyLine]:
+    return [line for line in lines_of(growth, cell) if line.brings]
+
+
+def test_a_works_living_off_its_stock_has_a_line_from_where_the_stock_came() -> None:
+    bakery = (6, 21)
+    growth = living_off_its_stock(bakery)
+
+    [line] = brought_to(growth, bakery)
+
+    assert line.start[:2] == middle(growth, STATION)
+    assert line.goods == (Good.WHEAT,)
+
+
+def test_goods_that_came_both_last_month_and_before_lie_on_their_line_once() -> None:
+    bakery = (6, 21)
+    growth = living_off_its_stock(bakery)
+    railway = growth.railway
+    assert railway is not None
+    railway.station_goods(STATION).bring(Good.WHEAT, {(6, 3): 10.0})
+    growth.trade_goods()
+
+    [line] = brought_to(growth, bakery)
+
+    assert line.goods == (Good.WHEAT,)
+
+
+def test_the_stock_of_a_works_pulled_down_has_no_line_to_what_stands_there_now() -> None:
+    bakery = (6, 21)
+    growth = living_off_its_stock(bakery)
+    growth.constructions.remove(growth.constructions.buildings_at(bakery)[0])
+    growth.build(Building(bakery, BuildingKind.CHURCH))
+
+    lines = brought_to(growth, bakery)
+
+    assert lines == []
+
+
 def test_two_places_trading_both_ways_have_a_line_each_way_with_its_goods_nearer_its_start() -> (
     None
 ):
