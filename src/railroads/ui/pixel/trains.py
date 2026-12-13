@@ -5387,15 +5387,16 @@ def _cast_wheels(
     weight: float | None = None,
     top: float | None = None,
     tyre: RGB | None = None,
+    half: float = 0.01035,
 ) -> None:
-    """Pairs of cast spoked wheels at each of `us`, `v` out, in `colors`: their paint and the line
-    round it inside the tyres, which are black unless given a `tyre` colour; with a weight between
+    """Pairs of cast spoked wheels at each of `us`, `v` out and `half` as thick either side of there,
+    in `colors`: their paint and the line round it inside the tyres, which are black unless given a `tyre` colour; with a weight between
     the spokes opposite a crank at the angle `weight`, in degrees, and no tread over `top`, where
     what is over the wheels hides it. Up close each wheel's face is in two halves, the upper and
     the lower one, each painted as if it stood at its foot: after the frames behind it and before
     the rods. A `top` under the wheels' middles leaves the upper halves out."""
     (paint, line), tyre = colors, tyre or shade(BLACK_IRON, 1.35)
-    inner, outer = v - 0.01035, v + 0.01035
+    inner, outer = v - half, v + half
     with m.coarse():
         for u in us:
             for side in (1.0, -1.0):
@@ -9270,43 +9271,45 @@ class Coppernob:
     running on down behind each wheel; no cab, only the sheets either side of the footplate; a red
     plank on the beam and fat leather buffers. Dark red lined in black."""
 
-    half: float = 0.24167
+    half: float = 0.24
     number: str = "3"
 
-    drivers = (0.07917, -0.08275)
+    drivers = (0.08079, -0.08275)
     driver = 0.05042
     pin = (0.00625, -0.01817)
-    barrel = (0.12525, 0.03767)
-    neck = -0.1005
-    smokebox = (0.10467, 0.17183)
+    barrel = (0.12604, 0.04444)
+    neck = -0.10428
+    smokebox = (0.12419, 0.18531)
     # Half the smokebox's cross-section from its foot up to where it rounds over, as (v, z).
     flank = (
-        (0.036, 0.07708),
-        (0.03917, 0.085),
-        (0.04292, 0.09583),
-        (0.0455, 0.10833),
-        (0.04625, 0.11975),
+        (0.04097, 0.06944),
+        (0.04097, 0.08681),
+        (0.04229, 0.09826),
+        (0.04472, 0.10951),
+        (0.04694, 0.1191),
+        (0.04833, 0.12708),
     )
     # The firebox seen from above is a circle: its middle and its radius; and where the copper
     # starts, where it begins to round over and how high it rises from there.
-    firebox = (-0.16025, 0.0455)
-    copper = (0.125, 0.15767, 0.03983)
-    splasher = (0.05567, 0.04958, 0.07183)
+    firebox = (-0.15532, 0.04618)
+    copper = (0.125, 0.16375, 0.04167)
+    splasher = (0.05569, 0.04958, 0.06458)
     deck = 0.07083
     floor = 0.06958
     sheet = (-0.24133, -0.1385)
     sheet_top = 0.135
-    sheet_half = 0.07458
-    beam = (0.19475, 0.21717)
-    beam_half = 0.06958
-    plate = (0.05067, 0.12375)
+    sheet_half = 0.06597
+    beam = (0.20378, 0.21392)
+    beam_half = 0.07569
+    plank = 0.05118
+    plate = (0.05961, 0.12611)
     # How long each sheet of the boiler is and how wide the black band over its joint.
-    sheet_long = 0.0505
+    sheet_long = 0.05347
     band = 0.002
 
     @property
     def chimney(self) -> tuple[float, float]:
-        return 0.1235, 0.26633
+        return 0.15371, 0.27708
 
     def model(self) -> Model:
         m = Model()
@@ -9354,22 +9357,35 @@ class Coppernob:
         hanging under the firebox."""
         black, paint = shade(FRAME, 1.2), (FURNESS_WHEEL, shade(FURNESS_WHEEL, 0.55))
         _cast_wheels(
-            m, self.drivers, self.driver, 0.05983, paint, 12, top=0.06625, tyre=FURNESS_TYRE
+            m,
+            self.drivers,
+            self.driver,
+            0.05625,
+            paint,
+            12,
+            top=0.06625,
+            tyre=FURNESS_TYRE,
+            half=0.00417,
         )
         with m.coarse():
             m.box((-0.16667, 0.19167), (-0.0375, 0.0375), (0.03333, 0.06917), black)
             m.box((self.sheet[0], -0.11667), (-0.0375, 0.0375), (0.01667, 0.06917), black)
             for u in self.drivers:
                 for side in (1.0, -1.0):
-                    bow = (u - 0.0375, u + 0.0375), _span(side, 0.06667, 0.07292), (0.08333, 0.1075)
+                    bow = (u - 0.0375, u + 0.0375), _span(side, 0.05903, 0.06528), (0.08333, 0.1075)
                     m.box(*bow, FURNESS_BRASS)
         if not keeping_fine():
             return
         with m.fine():
             with m.polished(-0.9):
                 wide = (-0.03833, 0.03833)
-                for z in ((0.06208, 0.06792), (0.03458, 0.03917)):
-                    _girder(m, (-0.12167, 0.19475), wide, z, black, 0.0375, hollow=True, share=0.05)
+                for far, z in ((self.beam[0], (0.06208, 0.06792)), (0.12558, (0.03458, 0.03917))):
+                    _girder(m, (-0.12164, far), wide, z, black, 0.0375, hollow=True, share=0.05)
+                block = (0.12419, 0.19156), (-0.03889, 0.03889), (0.04306, 0.06667)
+                _girder(m, *block, shade(black, 0.8), 0.03472, hollow=True, share=0.05)
+                end = [(block[0][1], v, z) for v, z in ((-0.03889, 0.04306), (0.03889, 0.04306))]
+                end += [(u, v, 0.06667) for u, v, _ in end[::-1]]
+                m.faces.append(_weighed(Face(end, shade(black, 0.8), (1.0, 0.0, 0.0)), 0.05))
                 for u in (0.04167, -0.00167, -0.045):
                     _girder(
                         m, (u - 0.0025, u + 0.0025), wide, (0.03917, 0.06208), black, share=0.05
@@ -9378,8 +9394,8 @@ class Coppernob:
                 for z0, z1 in ((0.05125, 0.06208), (0.06042, 0.04875)):
                     rod = [(0.10833, v, z1), (0.03333, v, (z0 + z1) / 2), (-0.04167, v, z0)]
                     parts.pipe(m, [*rod, (-0.07917, v, 0.05042)], 0.002, STEEL, 5)
-            pan = (-0.20208, -0.12125), (-0.04167, 0.04167), (0.01125, 0.04875)
-            _girder(m, *pan, shade(BLACK_IRON, 0.7), 0.04167, hollow=True)
+            pan = (-0.19733, -0.114), (-0.04167, 0.04167), (0.01944, 0.04875)
+            _girder(m, *pan, shade(BLACK_IRON, 0.7), 0.02083, hollow=True, share=0.05)
             for u, out in ((pan[0][0], -1.0), (pan[0][1], 1.0)):
                 end = [
                     (u, v, z)
@@ -9450,18 +9466,18 @@ class Coppernob:
             for out, at in ((-1.0, back), (1.0, front)):
                 end = [(at, v, z) for v, z in (whole if out < 0 else drawn)]
                 m.faces.append(_weighed(Face(end, shade(black, 1.08), (out, 0.0, 0.0)), 0.2))
-            on, middle = front, level + 0.00292
-            for size, tint in ((0.03375, 1.7), (0.03267, 1.15), (0.02792, 1.35), (0.02708, 1.12)):
+            on, middle = front, level + 0.0009
+            for size, tint in ((0.04132, 1.7), (0.03993, 1.15), (0.03472, 1.35), (0.03368, 1.12)):
                 on += parts.LAYER
                 _coin(m, (on, 0.0, middle), 0, 1.0, size, shade(black, tint), 26)
-            for dz in (-0.01375, 0.01375):
-                strap = (middle + dz - 0.00217, middle + dz + 0.00217)
+            for dz in (-0.01771, 0.01771):
+                strap = (middle + dz - 0.00215, middle + dz + 0.00215)
                 parts.front_plate(
-                    m, on + parts.LAYER, (-0.03875, -0.0075), strap, shade(black, 1.9)
+                    m, on + parts.LAYER, (-0.04167, -0.01042), strap, shade(black, 1.9)
                 )
                 m.box(
                     (on, on + 0.00292),
-                    (-0.04042, -0.03625),
+                    (-0.04549, -0.04167),
                     (strap[0] - 0.0008333, strap[1] + 0.0008333),
                     black,
                 )
@@ -9474,8 +9490,8 @@ class Coppernob:
             _spun(m, (0.0, 0.0, middle), 0, [*hub, (on + 0.00708, 0.0)], shade(BLACK_IRON, 1.3), 10)
             handle = [(on + 0.00567, 0.0, middle), (on + 0.00708, 0.00333, middle - 0.01042)]
             parts.pipe(m, handle, 0.00108, STEEL, 5)
-            grip = [(on, 0.0225, middle - 0.01625), (on + 0.00333, 0.02208, middle - 0.01792)]
-            grip += [(on + 0.00333, 0.01375, middle - 0.02292), (on, 0.01333, middle - 0.02417)]
+            grip = [(on, 0.02917, middle - 0.02014), (on + 0.00333, 0.02847, middle - 0.02153)]
+            grip += [(on + 0.00333, 0.02014, middle - 0.02778), (on, 0.01944, middle - 0.02917)]
             parts.pipe(m, grip, 0.0008333, STEEL, 4)
 
     def _dome(self, m: Model) -> None:
@@ -9490,14 +9506,14 @@ class Coppernob:
         if not keeping_fine():
             return
         turns = [math.radians(90 * k / 11) for k in range(12)]
-        skin = [(low, r - 0.0015), (0.14167, self._hull(0.14167))]
+        skin = [(low, r - 0.0015), (0.14444, self._hull(0.14444))]
         skin += [(level + rise * math.sin(a), r * math.cos(a)) for a in turns]
         with m.fine():
             _spun(
                 m,
                 (cu, 0.0, 0.0),
                 2,
-                [(0.04625, 0.04292), (0.08333, 0.04292), (low, 0.04292)],
+                [(0.04625, 0.0434), (0.08333, 0.0434), (low, 0.0434)],
                 iron,
                 24,
             )
@@ -9534,10 +9550,15 @@ class Coppernob:
         with m.fine():
             _seated(m, u, (0.02042, 0.01567), (level, out), level + out + 0.00433, BLACK_IRON, 24)
             foot = level + out + 0.00433
-            stem = [(foot, 0.01567), (foot + 0.00458, 0.01383), (foot + 0.01333, 0.013)]
-            stem += [(0.20417, 0.01242), (0.22333, 0.012), (0.2425, 0.01175), (0.25167, 0.012)]
-            stem += [(0.25167, 0.013), (0.25375, 0.013), (0.25375, 0.01233), (0.25792, 0.01317)]
-            stem += [(0.2615, 0.0155), (0.26433, 0.01867), (high, 0.01933), (high, 0.01708)]
+            stem = [
+                (foot, 0.01569),
+                (foot + 0.00486, 0.01389),
+                (0.19931, 0.01319),
+                (0.19931, 0.0125),
+            ]
+            stem += [(0.21875, 0.01208), (0.23958, 0.01181), (0.25764, 0.01194)]
+            stem += [(0.25764, 0.01292), (0.26007, 0.01292), (0.26007, 0.01236), (0.26458, 0.01319)]
+            stem += [(0.26875, 0.01542), (0.27361, 0.01889), (high, 0.01972), (high, 0.01736)]
             stem += [(high - 0.00417, 0.01267), (high - 0.01167, 0.0115)]
             _spun(m, (u, 0.0, 0.0), 2, stem, BLACK_IRON, 22)
             with m.polished(-1.0):
@@ -9614,23 +9635,23 @@ class Coppernob:
                         moon = [
                             (
                                 u + size * math.cos(a),
-                                side * (0.07408 + 0.00025 * layer),
+                                side * (0.06528 + 0.00025 * layer),
                                 self.driver + size * math.sin(a),
                             )
                             for a in turns
                         ]
                         m.faces.append(Face(moon, color, (0.0, side, 0.0)))
-        _link_rod(m, pins[1], pins[0], (0.07433, 0.0765), (0.00467, 0.00467), PALE_STEEL, 0.04167)
+        _link_rod(m, pins[1], pins[0], (0.06632, 0.06875), (0.00465, 0.00465), PALE_STEEL, 0.04167)
         for side in (1.0, -1.0):
             for u, z in pins:
                 end = (
                     (u - 0.005, u + 0.005),
-                    _span(side, 0.07375, 0.07767),
+                    _span(side, 0.06562, 0.06944),
                     (z - 0.00517, z + 0.00517),
                 )
                 m.box(*end, PALE_STEEL)
         for u, z in pins:
-            _paired(m, u, z, [(0.07767, 0.00258), (0.07958, 0.00258)], worn, 8, worn)
+            _paired(m, u, z, [(0.06944, 0.00257), (0.07153, 0.00257)], worn, 8, worn)
 
     def _valves(self, m: Model) -> None:
         """On the dome: the brass bell with two short columns in it, the lever over them between the
@@ -9644,7 +9665,7 @@ class Coppernob:
             column = [(foot, 0.00258), (foot + 0.00517, 0.00225), (foot + 0.00625, 0.0035)]
             column += [(foot + 0.00792, 0.0035), (foot + 0.00792, 0.0)]
             _spun(m, (cu + 0.0009167 + du, 0.0, 0.0), 2, column, BRASS, 10)
-        high, ends = top + 0.02792, (-0.19633, -0.12425)
+        high, ends = top + 0.02917, (-0.19303, -0.11761)
         black = shade(BLACK_IRON, 1.1)
         for a, b in _lengths((ends[0] - 0.0025, ends[1] + 0.0025), 0.02):
             m.box((a, b), (-0.00133, 0.00133), (high, high + 0.003), black)
@@ -9678,7 +9699,7 @@ class Coppernob:
                 BRASS,
                 9,
             )
-        u, v = -0.18458, -0.01125
+        u, v = -0.17962, -0.01125
         surface = top - 0.00875
         whistle = [(surface, 0.00175), (surface + 0.00708, 0.00175), (surface + 0.00833, 0.00392)]
         whistle += [
@@ -9692,7 +9713,7 @@ class Coppernob:
             (surface + 0.01833, 0.0),
         ]
         _spun(m, (u, v, 0.0), 2, whistle, BRASS, 10)
-        gauge = (-0.20042, 0.01417, top - 0.00125)
+        gauge = (-0.19546, 0.01417, top - 0.00125)
         m.box(
             (gauge[0] - 0.0008333, gauge[0] + 0.0025),
             (0.01292, 0.01542),
@@ -9732,6 +9753,13 @@ class Coppernob:
                 for side in (1.0, -1.0):
                     long = (cu - wide + 0.00333, fore), _span(side, 0.04167, half)
                     _plating(m, *long, low, shade(DECK_PLANK, 0.5), 0.0375)
+                    # Round the back of the firebox.
+                    for a, b in _lengths((cu - wide + 0.00333, cu - 0.01389), 0.00694):
+                        round_ = wide * math.sqrt(1.0 - ((b - cu) / wide) ** 2)
+                        if round_ < 0.04167:
+                            _plating(
+                                m, (a, b), _span(side, round_, 0.04167), low, shade(DECK_PLANK, 0.5)
+                            )
             for v0, v1 in _lengths((-half, half), 0.0375):
                 drag = [(v0, 0.04833), (v1, 0.04833), (v1, low), (v0, low)]
                 corners = [(back, v, z) for v, z in drag]
@@ -9789,7 +9817,7 @@ class Coppernob:
         ):
             shape = _inset(outline, grow) if grow else outline
             corners = [(a, side * (v + outer), b) for a, b in shape]
-            m.faces.append(Face(corners, color, (0.0, side, 0.0)))
+            m.faces.append(_weighed(Face(corners, color, (0.0, side, 0.0)), 0.85))
         top = [(back, v - 0.02333), (fore, v - 0.02333), (fore, v), (back, v)]
         corners = [(a, side * b, high) for a, b in top]
         m.faces.append(Face(corners, shade(BLACK_IRON, 0.9), (0.0, 0.0, 1.0), polish=-0.8))
@@ -9810,25 +9838,23 @@ class Coppernob:
                 (a, side * (v + outer), b) for a, b in (_inset(shape, grow) if grow else shape)
             ]
             m.faces.append(Face(corners, color, (0.0, side, 0.0)))
-        tread = (back - 0.0008333, back + 0.0275), _span(side, 0.06167, 0.08167), (0.02708, 0.03)
+        tread = (back - 0.0008333, back + 0.0275), _span(side, 0.05417, 0.07361), (0.02708, 0.03)
         m.box(*tread, shade(STEEL, 0.45))
 
     def _front(self, m: Model) -> None:
-        """The black timber beam with the red plank on its face, the number on it in brass, the fat
-        leather buffers and the hook; the plates beside the smokebox with a red box under each, and
-        the guard irons before the wheels."""
+        """The black timber beam with the red plank on its face, the number on it in brass, the
+        buffers, each a thin round head on a plunger in a stout casing, and the hook; the plates
+        beside the smokebox with a red sand box under each, and the forked guard irons before the
+        wheels."""
         (back, face), half, black = self.beam, self.beam_half, shade(BLACK_IRON, 0.85)
-        (low, high), fore = (0.05875, 0.09), face + 0.0025
+        (low, high), fore = (0.05278, 0.08153), face + 0.0025
         with m.coarse():
             m.box((back, face), (-half, half), (low, high), black)
-            m.box((face, fore), (-0.04567, 0.04567), (low, high), BEAM_RED)
-            m.box((0.1375, back), (-half, half), (0.06333, 0.07417), black)
-            for v in (0.05875, -0.05875):
+            m.box((face, fore), (-self.plank, self.plank), (low, high), BEAM_RED)
+            m.box((0.13183, back), (-0.05903, 0.05903), (0.06597, 0.06944), black)
+            for v in (0.06167, -0.06167):
                 m.box(
-                    (face, self.half),
-                    (v - 0.00958, v + 0.00958),
-                    (0.06333, 0.08167),
-                    BUFFER_LEATHER,
+                    (face, self.half), (v - 0.00833, v + 0.00833), (0.0625, 0.07917), BUFFER_LEATHER
                 )
         if not keeping_fine():
             return
@@ -9837,49 +9863,44 @@ class Coppernob:
                 side = [(back, low), (face, low), (face, high), (back, high)]
                 way = 1.0 if v > 0 else -1.0
                 m.faces.append(Face([(u, v, z) for u, z in side], black, (0.0, way, 0.0)))
-            for a, b in _lengths((-half, half), 0.02833):
+            for a, b in _lengths((-half, half), 0.02778):
                 for at, out in ((face, 1.0), (back, -1.0)):
                     wall = [(at, a, low), (at, b, low), (at, b, high), (at, a, high)]
                     m.faces.append(_weighed(Face(wall, black, (out, 0.0, 0.0)), 0.06))
             with m.polished(-0.7):
-                _plating(m, (back, face), (-half, half), high, black, 0.02333)
-            plank, deep = 0.04567, (0.06042, 0.08733)
-            for a, b in _lengths((-plank, plank), 0.05, (-half / 5, half / 5)):
-                wall = [
-                    (fore, a, deep[0]),
-                    (fore, b, deep[0]),
-                    (fore, b, deep[1]),
-                    (fore, a, deep[1]),
-                ]
+                _plating(m, (back, face), (-half, half), high, black, 0.02083)
+            plank, deep = self.plank, (0.05403, 0.0809)
+            for a, b in _lengths((-plank, plank), 0.03472, (-0.01389, 0.01389)):
+                wall = [(fore, a, deep[0]), (fore, b, deep[0]), (fore, b, deep[1])]
+                wall.append((fore, a, deep[1]))
                 m.faces.append(_weighed(Face(wall, BEAM_RED, (1.0, 0.0, 0.0)), 0.3))
-                lid = [
-                    (face, a, deep[1]),
-                    (fore, a, deep[1]),
-                    (fore, b, deep[1]),
-                    (face, b, deep[1]),
-                ]
+                lid = [(face, a, deep[1]), (fore, a, deep[1]), (fore, b, deep[1])]
+                lid.append((face, b, deep[1]))
                 m.faces.append(Face(lid, shade(BEAM_RED, 0.6), (0.0, 0.0, 1.0), polish=-1.0))
-                for z in deep:
-                    line = (z, z + 0.0009167) if z == deep[0] else (z - 0.0009167, z)
+                for line in ((deep[0], deep[0] + 0.0009), (deep[1] - 0.0009, deep[1])):
                     parts.front_plate(m, fore + parts.LAYER, (a, b), line, FURNESS_BRASS)
             for v in (plank, -plank):
                 end = [(face, deep[0]), (fore, deep[0]), (fore, deep[1]), (face, deep[1])]
                 way = 1.0 if v > 0 else -1.0
                 m.faces.append(Face([(u, v, z) for u, z in end], BEAM_RED, (0.0, way, 0.0)))
-                edge = tuple(sorted((v, v - way * 0.0009167)))
+                edge = tuple(sorted((v, v - way * 0.0009)))
                 parts.front_plate(m, fore + parts.LAYER, edge, deep, FURNESS_BRASS)
             self._beam_number(m, fore, sum(deep) / 2)
-            buffer = [(face, 0.01017), (face + 0.00292, 0.01017), (face + 0.00292, 0.00867)]
-            buffer += [
-                (face + 0.01125, 0.00867),
-                (face + 0.01292, 0.01133),
-                (face + 0.02183, 0.0115),
+            casing = [(face, 0.01076), (face + 0.00208, 0.01076), (face + 0.00208, 0.00847)]
+            casing += [
+                (0.22697, 0.00847),
+                (0.22697, 0.00931),
+                (0.23218, 0.00931),
+                (0.23218, 0.00681),
             ]
-            buffer += [(self.half, 0.00983), (self.half, 0.0)]
-            for v in (0.05875, -0.05875):
+            casing.append((0.23808, 0.00681))
+            head = [(0.23774, 0.00625), (0.23774, 0.0116), (0.23892, 0.01181), (self.half, 0.00972)]
+            for v in (0.06167, -0.06167):
                 with m.polished(-0.4):
-                    _spun(m, (0.0, v, 0.07225), 0, buffer, BUFFER_LEATHER, 18)
-            _chain(m, 1.0, fore, 0.07225, loose=False, hang=0.03083)
+                    _spun(m, (0.0, v, 0.07069), 0, casing, BUFFER_LEATHER, 16)
+                    _spun(m, (0.0, v, 0.07069), 0, head, shade(BLACK_IRON, 1.5), 18)
+                _coin(m, (self.half, v, 0.07069), 0, 1.0, 0.00972, shade(BLACK_IRON, 1.35), 18)
+            _chain(m, 1.0, fore, 0.06667, loose=False, hang=0.03083)
             for side in (1.0, -1.0):
                 self._running_plate(m, side)
 
@@ -9888,40 +9909,47 @@ class Coppernob:
         brass, dark = (232, 208, 140), (96, 24, 18)
         for drop, color in ((0.00075, dark), (0.0, brass)):
             on = face + parts.LAYER * (1 if drop else 2)
-            _end_letters(m, "N", (-0.02792 + drop, z - drop), on, color, 0.00183)
-            _end_letters(m, "O", (-0.01875 + drop, z + 0.0035 - drop), on, color, 0.0009167)
-            _end_letters(m, self.number, (0.02542 + drop, z - drop), on, color, 0.002)
+            _end_letters(m, "N", (-0.03056 + drop, z - drop), on, color, 0.00187)
+            _end_letters(m, "O", (-0.01944 + drop, z + 0.00347 - drop), on, color, 0.00092)
+            _end_letters(m, self.number, (0.025 + drop, z - drop), on, color, 0.00198)
 
     def _running_plate(self, m: Model, side: float) -> None:
-        """The plate beside the smokebox on one side, from the beam back to the splasher, the red
-        box under it, the pipe bringing sand to the wheel and the guard iron."""
-        outer, black = 0.06958, shade(BLACK_IRON, 0.85)
-        fore, aft, top = self.beam[0], self.drivers[0] + 0.05292, 0.07375
-        with m.polished(-0.8):
-            _plating(m, (aft, fore), _span(side, 0.03333, outer), top, black, 0.03)
-        for a, b in _lengths((aft, fore), 0.03):
-            edge = [(a, 0.06625), (b, 0.06625), (b, top), (a, top)]
-            m.faces.append(Face([(u, side * outer, z) for u, z in edge], black, (0.0, side, 0.0)))
+        """The plate beside the smokebox on one side, drawn in towards the beam, the red sand box
+        under it with its lower front corner cut away, the pipe bringing the sand to the wheel and
+        the guard iron, two legs joined in one foot over the rail."""
+        black, top, foot = shade(BLACK_IRON, 0.85), 0.06944, 0.06597
+        rim = [(0.13183, 0.06056), (0.15197, 0.06111), (0.17281, 0.06167), (0.18808, 0.05139)]
+        rim.append((self.beam[0], 0.04743))
+        for (a, va), (b, vb) in itertools.pairwise(rim):
+            lid = [(a, 0.03125), (b, 0.03125), (b, vb), (a, va)]
+            corners = [(u, side * v, top) for u, v in lid]
+            m.faces.append(Face(corners, black, (0.0, 0.0, 1.0), polish=-0.8))
+            edge = [(a, va, foot), (b, vb, foot), (b, vb, top), (a, va, top)]
+            corners = [(u, side * v, z) for u, v, z in edge]
+            m.faces.append(Face(corners, black, _outward(corners, (0.15336, 0.0, top))))
         box = [
-            (0.13917, 0.06625),
-            (0.17042, 0.06625),
-            (0.17042, 0.04708),
-            (0.16333, 0.04167),
-            (0.13917, 0.04167),
+            (0.13704, foot),
+            (0.1735, foot),
+            (0.1735, 0.05312),
+            (0.15336, 0.04062),
+            (0.13704, 0.04062),
         ]
-        place = outer - 0.001
-        for lift, grow, color in ((0.0, 0.0, black), (parts.LAYER, 0.002, FURNESS_RED)):
-            shape = _inset(box, grow) if grow else box
-            corners = [(u, side * (place + lift), z) for u, z in shape]
+        red = [(0.14058, 0.06556), (0.16989, 0.06556), (0.16989, 0.05486), (0.15239, 0.04424)]
+        red.append((0.14058, 0.04424))
+        for lift, shape, color in ((0.0, box, black), (parts.LAYER, red, FURNESS_RED)):
+            corners = [(u, side * (0.06181 + lift), z) for u, z in shape]
             m.faces.append(Face(corners, color, (0.0, side, 0.0)))
-        front = [(0.04583, 0.04708), (place, 0.04708), (place, 0.06625), (0.04583, 0.06625)]
-        corners = [(0.17042, side * v, z) for v, z in front]
+        front = [(0.04167, 0.05312), (0.06181, 0.05312), (0.06181, foot), (0.04167, foot)]
+        corners = [(0.1735, side * v, z) for v, z in front]
         m.faces.append(Face(corners, black, (1.0, 0.0, 0.0)))
-        for reach in (
-            [(0.1775, 0.05542), (0.18208, 0.035), (0.19042, 0.0175), (0.19083, 0.00542)],
-            [(0.15667, 0.04208), (0.14833, 0.025), (0.13833, 0.01167), (0.13417, 0.00708)],
+        fork = [(0.19135, 0.0625), (0.17461, 0.0434), (0.15975, 0.01875), (0.1585, 0.00417)]
+        sand = [(0.14433, 0.04062), (0.14037, 0.02986), (0.12301, 0.01569), (0.11794, 0.00903)]
+        for reach, out, thick in (
+            (fork, 0.05556, 0.00194),
+            ([(0.15878, 0.04062), fork[2]], 0.05556, 0.00194),
+            (sand, 0.05625, 0.00153),
         ):
-            parts.pipe(m, [(u, side * 0.05983, z) for u, z in reach], 0.00175, black, 6)
+            parts.pipe(m, [(u, side * out, z) for u, z in reach], thick, black, 6)
 
     def _fittings(self, m: Model) -> None:
         """What is on the boiler and the dome: the oval number plates, the pump's clack valves with
@@ -9932,7 +9960,7 @@ class Coppernob:
         ahead = [a for a, _ in _lengths((back, front - 0.00292), 0.02333)]
         for side in (1.0, -1.0):
             self._oval(m, side)
-            clack = (0.02233, side * (r + 0.005), 0.0)
+            clack = (0.02732, side * (r + 0.005), 0.0)
             pot = [(0.1075, 0.00267), (0.11208, 0.00267), (0.11208, 0.00467), (0.12125, 0.00467)]
             pot += [
                 (0.12208, 0.00567),
@@ -9948,24 +9976,25 @@ class Coppernob:
             m.box(
                 (-0.00458, 0.00125), _span(side, 0.04125, 0.04625), (0.07042, 0.10375), FURNESS_RED
             )
-            rail, out = 0.15642, 0.03167
-            run = [self.neck - 0.01292, *self.joints, *ahead, 0.16292]
+            rail, out = 0.15903, 0.03542
+            run = [self.neck - 0.00694, *self.joints, *ahead, 0.17628]
             parts.pipe(m, [(u, side * out, rail) for u in run], 0.00133, black, 5)
-            for u in (-0.099, -0.017, 0.06775, 0.15958):
+            for u in (-0.09456, -0.00636, 0.08461, 0.17489):
                 deep = (
                     math.sqrt(r**2 - (rail - z) ** 2) - 0.0008333 if u < ahead[0] else out - 0.00417
                 )
                 stem = sorted(((side * deep, 0.00125), (side * (out + 0.00125), 0.00125)))
                 _spun(m, (u, 0.0, rail), 1, stem, black, 5)
-        rod, level = 0.04375, 0.1425
-        run = [-0.16, -0.14, -0.12, *self.joints, back]
+        rod, level = 0.04792, 0.14444
+        run = [-0.15497, -0.13692, -0.11747, *self.joints, back, 0.15683]
         parts.pipe(m, [(u, rod, level) for u in run], 0.00117, PALE_STEEL, 5)
-        for u in (-0.04942, 0.06083):
-            _spun(m, (u, 0.0, level), 1, [(0.03292, 0.00108), (rod + 0.001, 0.00108)], black, 5)
-        feed = [b for _, b in _lengths((-0.13583, 0.03), 0.02542)]
-        parts.pipe(m, [(u, 0.04458, 0.10625) for u in feed], 0.002, black, 6)
+        for u in (-0.04386, 0.07281):
+            _spun(m, (u, 0.0, level), 1, [(0.03819, 0.00111), (rod + 0.00097, 0.00111)], black, 5)
+        feed = [b for _, b in _lengths((-0.13483, 0.02836), 0.02542)]
+        parts.pipe(m, [(u, 0.04653, 0.10868) for u in feed], 0.00201, black, 6)
         cu = self.firebox[0]
-        _oil_lamp(m, (0.15875, 0.0, 0.166), 0.01504, shade(BLACK_IRON, 1.2))
+        m.box((0.17975, 0.1985), (-0.00417, 0.00417), (0.17361, 0.17708), black)
+        _oil_lamp(m, (0.19156, 0.0, 0.17708), 0.01504, shade(BLACK_IRON, 1.2))
         for _, angle, color in (
             (1.0, 112.0, shade(COPPER, 0.8)),
             (-1.0, 236.0, shade(COPPER, 0.8)),
@@ -9973,7 +10002,7 @@ class Coppernob:
             a = math.radians(angle)
             way = (math.cos(a), math.sin(a))
             column = []
-            for h in (0.12667, 0.14333, 0.15958, 0.17333, 0.18375):
+            for h in (0.12667, 0.14583, 0.16319, 0.17917, 0.19097):
                 reach = self._hull(h) + 0.003
                 column.append((cu + reach * way[0], reach * way[1], h))
             parts.pipe(m, column, 0.0015, color, 6)
@@ -9994,12 +10023,12 @@ class Coppernob:
             parts.pipe(m, cock, 0.00175, BRASS, 6)
             tap = (cock[1][0], cock[1][1], h - 0.0035), (cock[1][0], cock[1][1], h + 0.00517)
             parts.pipe(m, list(tap), 0.00125, BRASS, 5)
-        handle = [(cu - self._hull(0.16917), 0.0, 0.16917), (cu - 0.04708, 0.0, 0.16917)]
+        handle = [(cu - self._hull(0.17361), 0.0, 0.17361), (cu - 0.04792, 0.0, 0.17361)]
         parts.pipe(m, handle, 0.00208, STEEL, 6)
         lever = [
-            (cu - 0.04708, -0.01125, 0.17375),
-            (cu - 0.04767, 0.0, 0.16917),
-            (cu - 0.04708, 0.01375, 0.16208),
+            (cu - 0.04792, -0.01125, 0.17819),
+            (cu - 0.04861, 0.0, 0.17361),
+            (cu - 0.04792, 0.01375, 0.16653),
         ]
         parts.pipe(m, lever, 0.00125, parts.BRIGHT, 5)
 
@@ -10050,10 +10079,10 @@ class Coppernob:
                 m.faces.append(Face(spot, rivet, (0.0, *n)))
             inner = (v * 0.925, self.flank[-1][1] + (z - self.flank[-1][1]) * 0.925)
             _coin(m, (front + parts.LAYER, *inner), 0, 1.0, 0.0009167, rivet, 5)
-        for v in (-0.03958, 0.03958):
-            for z in (0.06625, 0.08208):
-                bolt = [(0.21967, 0.00217), (0.221, 0.00217), (0.221, 0.0)]
-                _spun(m, (0.0, v, z), 0, bolt, shade(BEAM_RED, 0.85), 6)
+        for v in (-0.04375, 0.04375):
+            for z in (0.06049, 0.07556):
+                bolt = [(0.21642, 0.00222), (0.21794, 0.00222), (0.21794, 0.0)]
+                _spun(m, (0.0, v, z), 0, bolt, shade(BEAM_RED, 0.8), 6)
         for side in (1.0, -1.0):
             on = side * (self.sheet_half + 2 * parts.LAYER)
             for u in (self.sheet[0] + 0.00375, -0.198, -0.1905, self.sheet[1] - 0.00375):
@@ -10069,21 +10098,27 @@ class CoppernobTender:
     four spoked wheels under big springs in deep red frames, with the number in a brass ring
     between them."""
 
-    half: float = 0.16875
+    half: float = 0.14972
     number: str = "3"
 
-    tank = (-0.12117, 0.13133)
-    low = 0.08583
-    top = 0.15167
-    rim = (0.16875, 0.16125)
-    lean = 0.00708
-    side = 0.07125
-    corner = 0.01583
-    arm = (0.04208, 0.01458)
-    wheels = (0.08358, -0.06858)
-    wheel = 0.03358
-    frame = 0.07233
-    beam = (-0.141, -0.12542)
+    tank = (-0.10646, 0.12271)
+    low = 0.08576
+    top = 0.14722
+    rim = (0.16424, 0.15764)
+    # How far the flare leans out over the back and over the sides.
+    lean = (0.01181, 0.00556)
+    side = 0.06944
+    corner = 0.01181
+    # The arms either side of the coal: their inner side, the radius of their round fronts and how
+    # far ahead of the tank these begin.
+    arm = (0.04097, 0.01424, 0.02257)
+    wheels = (0.08729, -0.05924)
+    wheel = 0.03368
+    frame = 0.07014
+    deck = 0.075
+    beam = (-0.12, -0.10576)
+    parted = 0.01479
+    load = -0.04326
 
     def model(self) -> Model:
         m = Model()
@@ -10104,7 +10139,7 @@ class CoppernobTender:
         """The tank seen from above along its right side, as (u, v) with the way it faces there:
         from the front back, round the corner and to the middle of its back."""
         (back, front), w, r = self.tank, self.side, self.corner
-        found = [(u, w, 0.0, 1.0) for u in (front, 0.07042, 0.01067, -0.04792, back + r)]
+        found = [(u, w, 0.0, 1.0) for u in (front, 0.06924, self.parted, -0.03493, back + r)]
         for k in range(1, 6):
             a = math.pi / 2 * k / 5
             n = (-math.sin(a), math.cos(a))
@@ -10117,61 +10152,80 @@ class CoppernobTender:
         return high + (low - high) * min(1.0, max(0.0, (u - back) / (front - back)))
 
     def _chassis(self, m: Model) -> None:
-        """The deep red frames outside the wheels, the black beam at the back with its leather
-        buffers and the wheels."""
+        """The deep red frames outside the wheels, the black beam at the back with its buffers and
+        the wheels."""
         red, black = FURNESS_RED, shade(FRAME, 1.2)
         paint = FURNESS_WHEEL, shade(FURNESS_WHEEL, 0.55)
-        _cast_wheels(m, self.wheels, self.wheel, 0.05817, paint, 8, top=0.05167, tyre=FURNESS_TYRE)
-        _girder(
+        _cast_wheels(
             m,
-            (self.beam[1], 0.15833),
-            (-0.0375, 0.0375),
-            (0.04667, 0.08167),
-            black,
-            0.05,
-            hollow=True,
+            self.wheels,
+            self.wheel,
+            0.05625,
+            paint,
+            8,
+            top=0.05208,
+            tyre=FURNESS_TYRE,
+            half=0.00417,
         )
-        (back, fore), half = self.beam, 0.06958
+        within = (self.beam[1], 0.15812), (-0.0375, 0.0375), (0.04653, 0.07361)
+        _girder(m, *within, black, 0.05, hollow=True)
+        (back, fore), half, (low, high) = self.beam, 0.07569, (0.05486, 0.07917)
+        front, foot, head = 0.16646, 0.05417, 0.08333
         with m.coarse():
-            m.box((back, 0.165), (-self.frame, self.frame), (0.055, 0.08417), red)
-            m.box((back - 0.00167, fore), (-half, half), (0.055, 0.08417), black)
-            for v in (0.05875, -0.05875):
+            m.box((back, front), (-self.frame, self.frame), (foot, 0.07639), red)
+            m.box((back - 0.00167, fore), (-half, half), (low, high), black)
+            for v in (0.06167, -0.06167):
                 m.box(
                     (-self.half, back),
-                    (v - 0.00958, v + 0.00958),
-                    (0.06083, 0.07917),
+                    (v - 0.00833, v + 0.00833),
+                    (0.06111, 0.07778),
                     BUFFER_LEATHER,
                 )
         if not keeping_fine():
             return
         with m.fine():
+            # The frames drop to the footplate ahead of the tank.
+            step = 0.14771
             for side in (1.0, -1.0):
                 guides = [u + du for u in self.wheels for du in (-0.02292, 0.02292)]
-                for a, b in _lengths((fore, 0.16458), 0.04667, guides):
-                    wall = [(a, 0.05333), (b, 0.05333), (b, 0.08542), (a, 0.08542)]
+                for a, b in _lengths((fore, front), 0.04653, [*guides, step]):
+                    over = self.deck if a >= step - 1e-6 else head
+                    wall = [(a, foot), (b, foot), (b, over), (a, over)]
                     corners = [(u, side * self.frame, z) for u, z in wall]
                     m.faces.append(_weighed(Face(corners, red, (0.0, side, 0.0)), 0.5))
             for v0, v1 in _lengths((-self.frame, self.frame), 0.0375):
-                drag = [(v0, 0.04833), (v1, 0.04833), (v1, 0.08333), (v0, 0.08333)]
-                corners = [(0.16458, v, z) for v, z in drag]
+                drag = [(v0, 0.04861), (v1, 0.04861), (v1, self.deck), (v0, self.deck)]
+                corners = [(front, v, z) for v, z in drag]
                 m.faces.append(Face(corners, black, (1.0, 0.0, 0.0)))
-            low, high = 0.055, 0.08417
             for v in (half, -half):
                 end = [(back, low), (fore, low), (fore, high), (back, high)]
                 way = 1.0 if v > 0 else -1.0
                 m.faces.append(Face([(u, v, z) for u, z in end], black, (0.0, way, 0.0)))
-            for a, b in _lengths((-half, half), 0.02833):
+            for a, b in _lengths((-half, half), 0.02778):
                 wall = [(back, a, low), (back, b, low), (back, b, high), (back, a, high)]
                 m.faces.append(_weighed(Face(wall, black, (-1.0, 0.0, 0.0)), 0.08))
             with m.polished(-0.7):
-                _plating(m, (back, fore + 0.005), (-half, half), high, black, 0.025)
-            buffer = [(-self.half, 0.0), (-self.half, 0.00983), (-self.half + 0.00283, 0.0115)]
-            buffer += [(-self.half + 0.01175, 0.01133), (-self.half + 0.01342, 0.00867)]
-            buffer += [(back - 0.00292, 0.00867), (back - 0.00292, 0.01017), (back, 0.01017)]
-            for v in (0.05875, -0.05875):
+                _plating(m, (back, fore + 0.00486), (-half, half), high, black, 0.025)
+            casing = [
+                (-0.14743, 0.00681),
+                (-0.14118, 0.00681),
+                (-0.14118, 0.00931),
+                (-0.13563, 0.00931),
+            ]
+            casing += [(-0.13563, 0.00847), (back - 0.00208, 0.00847), (back - 0.00208, 0.01076)]
+            casing.append((back, 0.01076))
+            head = [
+                (-self.half, 0.00972),
+                (-0.14861, 0.01181),
+                (-0.14743, 0.0116),
+                (-0.14743, 0.00625),
+            ]
+            for v in (0.06167, -0.06167):
                 with m.polished(-0.4):
-                    _spun(m, (0.0, v, 0.07), 0, buffer, BUFFER_LEATHER, 18)
-            _chain(m, -1.0, back, 0.07, loose=False, hang=0.03083)
+                    _spun(m, (0.0, v, 0.06944), 0, casing, BUFFER_LEATHER, 16)
+                    _spun(m, (0.0, v, 0.06944), 0, head, shade(BLACK_IRON, 1.5), 18)
+                _coin(m, (-self.half, v, 0.06944), 0, -1.0, 0.00972, shade(BLACK_IRON, 1.35), 18)
+            _chain(m, -1.0, back, 0.06736, loose=False, hang=0.03083)
 
     def _frames(self, m: Model) -> None:
         """What is on the frames: the guides of the axle boxes hanging from them over the springs,
@@ -10180,53 +10234,59 @@ class CoppernobTender:
         for side in (1.0, -1.0):
             for u in self.wheels:
                 for k in range(4):
-                    reach, z = 0.03792 - 0.00767 * k, 0.054 - 0.00283 * k
-                    leaf = _span(side, 0.06958, 0.07542)
+                    reach, z = 0.04167 - 0.00764 * k, 0.05278 - 0.00278 * k
+                    leaf = _span(side, 0.06736, 0.07292)
                     with m.polished(-0.9):
                         m.box(
                             (u - reach, u + reach), leaf, (z, z + 0.0025), shade(BLACK_IRON, 1.15)
                         )
-                brow = [(0.02208, 0.06083), (0.01708, 0.06958), (0.00625, 0.07458), (0.0, 0.07875)]
-                brow += [(-a, z) for a, z in brow[2::-1]]
-                horn = [
-                    (-0.01958, 0.05458),
-                    (-0.01208, 0.04875),
-                    (0.01208, 0.04875),
-                    (0.01958, 0.05458),
+                brow = [
+                    (0.01007, 0.05417),
+                    (0.01806, 0.05694),
+                    (0.02187, 0.06111),
+                    (0.02083, 0.06528),
                 ]
-                legs = [(-0.01208, 0.04875), (-0.00933, 0.04083), (-0.00933, 0.02292)]
-                legs += [(-a, z) for a, z in legs[::-1]]
-                for shape, share in ((brow + horn, 0.97), (legs, 0.1)):
-                    corners = [(u + a, side * 0.076, z) for a, z in shape]
+                brow += [(0.01181, 0.06806), (0.00764, 0.07292), (0.0066, 0.07917)]
+                brow += [(-a, z) for a, z in brow[::-1]]
+                legs = [
+                    (-0.01007, 0.05417),
+                    (-0.01007, 0.02361),
+                    (0.01007, 0.02361),
+                    (0.01007, 0.05417),
+                ]
+                for shape, share in ((brow, 0.97), (legs, 0.1)):
+                    corners = [(u + a, side * 0.07361, z) for a, z in shape]
                     guide = Face(corners, shade(red, 1.04), (0.0, side, 0.0))
                     m.faces.append(_weighed(guide, share))
-                box = (u - 0.00767, u + 0.00767), _span(side, 0.07333, 0.08333), (0.02458, 0.04375)
+                box = (u - 0.00625, u + 0.00625), _span(side, 0.07083, 0.07917), (0.025, 0.04861)
                 with m.polished(-0.9):
                     m.box(*box, black)
-                on = side * (0.08333 + parts.LAYER)
+                on = side * (0.07917 + parts.LAYER)
                 parts.plate(
-                    m, (u - 0.00483, u + 0.00483), (0.02792, 0.03792), on, shade(black, 1.7)
+                    m, (u - 0.00417, u + 0.00417), (0.02847, 0.03889), on, shade(black, 1.7)
                 )
                 for way in (1.0, -1.0):
-                    near, far = self.wheel + 0.0005, self.wheel + 0.00875
+                    near, far = self.wheel + 0.00069, self.wheel + 0.01042
                     block = tuple(sorted((u + way * near, u + way * far)))
                     with m.polished(-0.9):
                         m.box(
                             block,
-                            _span(side, 0.05208, 0.06542),
-                            (0.01958, 0.04833),
+                            _span(side, 0.05069, 0.06181),
+                            (0.02083, 0.05278),
                             shade(black, 1.15),
                         )
-            pull = [-0.10292, *(b for _, b in _lengths((-0.10292, 0.11792), 0.05))]
-            parts.pipe(m, [(u, side * 0.07183, 0.02042) for u in pull], 0.00142, black, 5)
-            at = (0.01508, 0.06983)
-            for lift, (a, b, color) in enumerate(((0.009, 0.0055, BRASS), (0.008, 0.0045, red)), 1):
+            pull = [-0.10229, *(b for _, b in _lengths((-0.10229, 0.13521), 0.05))]
+            parts.pipe(m, [(u, side * 0.06736, 0.025) for u in pull], 0.00139, black, 5)
+            at = (0.01854, 0.06944)
+            for lift, (a, b, color) in enumerate(
+                ((0.00799, 0.00535, BRASS), (0.00701, 0.00437, red)), 1
+            ):
                 turns = [2 * math.pi * k / 20 for k in range(20)]
                 place = side * (self.frame + lift * parts.LAYER)
                 ring = [(at[0] + a * math.cos(t), place, at[1] + b * math.sin(t)) for t in turns]
                 m.faces.append(Face(ring, color, (0.0, side, 0.0)))
             place = self.frame + 3 * parts.LAYER
-            _one_side(m, self.number, at, place, side, BRASS, 0.000875)
+            _one_side(m, self.number, at, place, side, BRASS, 0.00087)
 
     def _tank(self, m: Model) -> None:
         """The tank: its sides in two lined panels each, its back rounded into them, the black angle
@@ -10234,16 +10294,16 @@ class CoppernobTender:
         (u0, u1), w, low, top, red = self.tank, self.side, self.low, self.top, FURNESS_RED
         with m.coarse():
             m.box((u0, u1), (-w, w), (low, self.rim[0] - 0.00167), red)
-            m.box((u1, 0.15375), (-w, w), (low, top), red)
+            m.box((u1, 0.15604), (-w, w), (self.deck, top), red)
         if not keeping_fine():
             return
         plan, black = self.plan, shade(BLACK_IRON, 0.95)
-        colors, widths = (LINING_BLACK, LINING_BLACK, red), (0.0, 0.00217)
+        colors, widths = (LINING_BLACK, LINING_BLACK, red), (0.0, 0.00215)
         with m.fine():
             for side in (1.0, -1.0):
-                for u in ((0.01067, u1), (u0 + self.corner, 0.01067)):
+                for u in ((self.parted, u1), (u0 + self.corner, self.parted)):
                     _lined_wall(
-                        m, side, w, u, (low, top), colors, (), 0.00708, 0.005, widths, 0.125
+                        m, side, w, u, (low, top), colors, (), 0.00694, 0.00486, widths, 0.125
                     )
                 for (a, va, *_), (b, vb, *_) in itertools.pairwise(plan[4:-1]):
                     strip = [(a, va, low), (b, vb, low), (b, vb, top), (a, va, top)]
@@ -10252,39 +10312,32 @@ class CoppernobTender:
             flat = w - self.corner
             wall = [(u0, v, z) for v, z in ((-flat, low), (flat, low), (flat, top), (-flat, top))]
             m.faces.append(_weighed(Face(wall, red, (-1.0, 0.0, 0.0)), 0.3))
-            panel = _round_panel(
-                1.0,
-                (-flat + 0.00333, flat - 0.00333),
-                (low + 0.00708, top - 0.00708),
-                0.0,
-                0.005,
-                red,
-            )
+            across, up = (-flat + 0.00347, flat - 0.00347), (low + 0.00694, top - 0.00694)
+            panel = _round_panel(1.0, across, up, 0.0, 0.00486, red)
             points = [(u, z) for u, _, z in panel.corners]
-            near = _inset(points, 0.00217)
+            near = _inset(points, 0.00215)
             for k in range(len(points)):
                 ring = [points[k - 1], points[k], near[k], near[k - 1]]
                 corners = [(u0 - parts.LAYER, v, z) for v, z in ring]
                 m.faces.append(Face(corners, LINING_BLACK, (-1.0, 0.0, 0.0)))
             self._flare(m, plan)
             for foot, head, out in (
-                (low - 0.001, low + 0.00267, 0.00117),
-                (top - 0.00183, top + 0.00117, 0.001),
+                (low - 0.00347, low + 0.00208, 0.00139),
+                (top - 0.00181, top + 0.00118, 0.00101),
             ):
                 self._iron(m, plan, (foot, head), out, black)
             with m.polished(-0.7):
-                deck = TENDER_TOP
-                _plating(
-                    m,
-                    (u0 + 0.0025, -0.05833),
-                    (-w + 0.00333, w - 0.00333),
-                    top - 0.0025,
-                    deck,
-                    0.035,
-                )
+                deck, level = TENDER_TOP, top - 0.0025
+                for (a, va, *_), (b, vb, *_) in itertools.pairwise(plan[4:-1]):
+                    for side in (1.0, -1.0):
+                        strip = [(a, va), (b, vb), (u0 + self.corner, vb), (u0 + self.corner, va)]
+                        corners = [(u, side * v, level) for u, v in strip]
+                        m.faces.append(Face(corners, deck, (0.0, 0.0, 1.0)))
+                _plating(m, (u0, u0 + self.corner), (-flat, flat), level, deck, 0.02431)
+                _plating(m, (u0 + self.corner, self.load), (-w, w), level, deck, 0.02431)
                 for side in (1.0, -1.0):
-                    long = (-0.05833, u1), _span(side, self.arm[0], w)
-                    _plating(m, *long, top - 0.0025, deck, 0.035)
+                    long = (self.load, u1 + 0.00486), _span(side, self.arm[0], w)
+                    _plating(m, *long, level, deck, 0.03472)
 
     def _iron(
         self,
@@ -10317,7 +10370,7 @@ class CoppernobTender:
     def _flare(self, m: Model, plan: list[tuple[float, float, float, float]]) -> None:
         """The sides and the back over the tank leaning out, higher towards the back, with a black
         bead on their edge, and their inner side."""
-        red, black, top = FURNESS_RED, shade(BLACK_IRON, 1.1), self.top + 0.0008333
+        red, black, top = FURNESS_RED, shade(BLACK_IRON, 1.1), self.top + 0.00083
         steps = (
             (0.0, 0.0, red),
             (1.0, 1.0, black),
@@ -10336,9 +10389,9 @@ class CoppernobTender:
         points.append(plan[-1])
 
         def place(point: tuple[float, ...], out: float, up: float) -> tuple[float, float, float]:
-            u, v, n, k = point
+            (u, v, n, k), (aft, over) = point, self.lean
             level = self.top - 0.00333 if up < 0 else top + (self._rim(u) - top) * up
-            return (u + n * self.lean * out, v + k * self.lean * out, level)
+            return (u + n * aft * out, v + k * over * out, level)
 
         for (o0, z0, color), (o1, z1, _) in itertools.pairwise((*steps, (0.0, -1.0, red))):
             for one, two in itertools.pairwise(points):
@@ -10364,103 +10417,85 @@ class CoppernobTender:
     def _arms(self, m: Model) -> None:
         """The tank's two arms with their round fronts, banded in black, and their sides towards the
         coal."""
-        (inner, r), u, red = self.arm, self.tank[1], FURNESS_RED
+        (inner, r, reach), u, red = self.arm, self.tank[1], FURNESS_RED
         low, top, middle = self.low, self.top, inner + r
         turns = [math.pi / 2 - math.pi * k / 10 for k in range(11)]
-        fore = [(u + 0.00783 + r * math.cos(a), middle + r * math.sin(a)) for a in turns]
+        fore = [(u + reach + r * math.cos(a), middle + r * math.sin(a)) for a in turns]
         walk = [(u, middle + r), *fore, (u, inner)]
         for side in (1.0, -1.0):
             for (a, va), (b, vb) in itertools.pairwise(walk):
                 for z0, z1, color in (
-                    (low, 0.09233, red),
-                    (0.09233, 0.09433, LINING_BLACK),
-                    (0.09433, 0.14267, red),
-                    (0.14267, 0.14467, LINING_BLACK),
-                    (0.14467, top, red),
+                    (self.deck, low + 0.00208, shade(BLACK_IRON, 0.95)),
+                    (low + 0.00208, 0.09271, red),
+                    (0.09271, 0.09486, LINING_BLACK),
+                    (0.09486, 0.13812, red),
+                    (0.13812, 0.14028, LINING_BLACK),
+                    (0.14028, top, red),
                 ):
                     strip = [(a, va, z0), (b, vb, z0), (b, vb, z1), (a, va, z1)]
                     corners = [(p, side * q, h) for p, q, h in strip]
                     m.faces.append(Face(corners, color, _outward(corners, (u, side * middle, z0))))
             lid = [(a, side * v, top) for a, v in walk]
             m.faces.append(Face(lid, shade(red, 0.62), (0.0, 0.0, 1.0), polish=-0.6))
-            for a, b in _lengths((-0.05833, u), 0.05):
+            for a, b in _lengths((self.load, u), 0.05):
                 wall = [(a, low), (b, low), (b, top - 0.0025), (a, top - 0.0025)]
                 corners = [(p, side * inner, h) for p, h in wall]
                 m.faces.append(_weighed(Face(corners, shade(red, 0.5), (0.0, -side, 0.0)), 0.1))
-            grip = [(u + 0.00708, 0.11375), (u + 0.00708, 0.14292)]
-            post = [(grip[0][0], side * (self.side - 0.0004167), grip[0][1])]
-            post += [(grip[0][0], side * (self.side + 0.00458), grip[0][1] + 0.00125)]
-            post += [(grip[1][0], side * (self.side + 0.00458), grip[1][1] - 0.00125)]
-            post.append((grip[1][0], side * (self.side - 0.0004167), grip[1][1]))
-            parts.pipe(m, post, 0.00125, shade(BLACK_IRON, 0.95), 5)
+            near, far, (foot, head) = self.side - 0.00042, self.side + 0.00458, (0.11389, 0.14306)
+            post = [(near, foot), (far, foot + 0.00125), (far, head - 0.00125), (near, head)]
+            grip = [(u + 0.00417, side * v, z) for v, z in post]
+            parts.pipe(m, grip, 0.00125, shade(BLACK_IRON, 0.95), 5)
 
     def _load(self, m: Model) -> None:
         """The coal between the arms, falling away to the shovelling plate at the front, and the
         tool box on the tank behind it."""
-        top = self.top
+        top, chest = self.top, (-0.08771, -0.04465)
         with m.coarse():
-            m.box((-0.05, 0.12917), (-0.04167, 0.04167), (top - 0.01667, top + 0.01333), COAL)
-            m.box((-0.10417, -0.06), (-0.04167, 0.04167), (top, 0.17583), CHEST)
+            m.box((-0.03493, 0.13868), (-0.04028, 0.04028), (top - 0.01667, top + 0.01319), COAL)
+            m.box(chest, (-0.04167, 0.04167), (top, 0.18056), CHEST)
         if not keeping_fine():
             return
-        u0, u1, half = -0.0575, 0.13583, 0.04192
+        u0, u1, half = self.load + 0.00069, 0.14424, 0.04062
 
         def height(a: float, b: float) -> float:
             along = (a - u0) / (u1 - u0)
             ridge = 0.025 * math.sin(math.pi * min(1.0, 0.3 + along * 0.7)) ** 0.8
-            drop = 0.04833 * max(0.0, (along - 0.68) / 0.32) ** 1.4
+            drop = 0.05556 * max(0.0, (along - 0.68) / 0.32) ** 1.4
             return top - 0.00833 + ridge * (1.0 - 0.75 * (b / half) ** 2) - drop
 
         with m.fine():
             _heap(m, (u0, u1), half, height, (19, 7))
-            u, wide, (low, high) = (-0.10208, -0.06208), 0.04333, (top - 0.0025, 0.17375)
-            _girder(m, u, (-wide, wide), (low, high), CHEST, 0.04167, hollow=True)
-            for at, out in ((u[0], -1.0), (u[1], 1.0)):
+            wide, (low, high) = 0.04306, (top - 0.0025, 0.17847)
+            _girder(m, chest, (-wide, wide), (low, high), CHEST, 0.04167, hollow=True)
+            for at, out in ((chest[0], -1.0), (chest[1], 1.0)):
                 end = [(-wide, low), (wide, low), (wide, high), (-wide, high)]
                 m.faces.append(Face([(at, v, z) for v, z in end], CHEST, (out, 0.0, 0.0)))
+            over = (chest[0] - 0.00208, chest[1] + 0.00208)
             with m.polished(-0.6):
-                for k, (a, b) in enumerate(_lengths((-wide - 0.00208, wide + 0.00208), 0.01792)):
+                for k, (a, b) in enumerate(_lengths((-wide - 0.00208, wide + 0.00208), 0.01806)):
                     tint = shade(CHEST, (1.0, 0.92, 1.06, 0.96, 1.02)[k % 5])
                     board = (a + 0.00025, b - 0.00025)
-                    _girder(
-                        m,
-                        (u[0] - 0.00208, u[1] + 0.00208),
-                        board,
-                        (high, high + 0.00292),
-                        tint,
-                        0.025,
-                    )
+                    _girder(m, over, board, (high, high + 0.00292), tint, 0.025)
             for v in (0.025, -0.025):
-                strap = (v - 0.00183, v + 0.00183)
-                parts.front_plate(m, u[0] - parts.LAYER, strap, (low, high), BLACK_IRON)
+                strap = (v - 0.00181, v + 0.00181)
+                parts.front_plate(m, chest[0] - parts.LAYER, strap, (low, high), BLACK_IRON)
 
     def _ends(self, m: Model) -> None:
         """The footplate at the front with the shovelling plate and the brake's tilted wheel on its
         column, and at the back the filler, the rungs, the lamp irons and the lamp."""
-        front, low, top = self.tank[1], self.low, self.top
+        front, low, top = self.tank[1], self.deck, self.top
         with m.polished(-0.6):
-            for k, (a, b) in enumerate(_lengths((front + 0.0005, 0.16625), 0.01167)):
+            for k, (a, b) in enumerate(_lengths((front + 0.00049, 0.16819), 0.01181)):
                 tint = shade(DECK_PLANK, 0.62 + 0.07 * (k % 2))
-                _plating(m, (a, b), (-0.07292, 0.07292), low - 0.0008333, tint, 0.0375)
-        wall = [(-0.04208, low), (0.04208, low), (0.04208, 0.11167), (-0.04208, 0.11167)]
-        corners = [(front + 0.005, v, z) for v, z in wall]
+                _plating(m, (a, b), (-self.frame, self.frame), low, tint, 0.0375)
+        wall = [(-0.04097, low), (0.04097, low), (0.04097, 0.11111), (-0.04097, 0.11111)]
+        corners = [(0.14563, v, z) for v, z in wall]
         m.faces.append(_weighed(Face(corners, shade(BLACK_IRON, 0.9), (1.0, 0.0, 0.0)), 0.9))
-        u, v = 0.14375, -0.05667
-        _spun(
-            m,
-            (u, v, 0.0),
-            2,
-            [
-                (top, 0.00433),
-                (top + 0.00208, 0.00433),
-                (top + 0.00208, 0.002),
-                (top + 0.01083, 0.002),
-            ],
-            BLACK_IRON,
-            8,
-        )
-        lean, r = math.radians(24), 0.01125
-        hub = (u, v, top + 0.01208)
+        u, v = 0.15535, 0.05521
+        column = [(0.0, 0.00431), (0.00208, 0.00431), (0.00208, 0.00201), (0.0125, 0.00201)]
+        _spun(m, (u, v, top), 2, column, BLACK_IRON, 8)
+        lean, r = math.radians(24), 0.01319
+        hub = (u, v, top + 0.01389)
         rim = []
         for k in range(17):
             a = 2 * math.pi * k / 16
@@ -10468,37 +10503,36 @@ class CoppernobTender:
             rim.append(
                 (hub[0] + along * math.cos(lean), hub[1] + across, hub[2] + along * math.sin(lean))
             )
-        parts.pipe(m, rim, 0.00117, shade(BLACK_IRON, 1.2), 5)
+        parts.pipe(m, rim, 0.00118, shade(BLACK_IRON, 1.2), 5)
         for k in range(0, 16, 4):
-            parts.pipe(m, [hub, rim[k]], 0.0009167, shade(BLACK_IRON, 1.2), 4)
-        back = self.tank[0]
-        lid = [(top - 0.0025, 0.01125), (top + 0.00292, 0.01125), (top + 0.00292, 0.01233)]
-        lid += [(top + 0.005, 0.01233), (top + 0.00625, 0.0)]
-        _spun(
-            m,
-            (-0.11, 0.03833, 0.0),
-            2,
-            [(z, d * 0.62) for z, d in lid],
-            shade(BLACK_IRON, 1.15),
-            14,
-        )
+            parts.pipe(m, [hub, rim[k]], 0.0009, shade(BLACK_IRON, 1.2), 4)
+        back, iron = self.tank[0], shade(BLACK_IRON, 1.2)
+        lid = [
+            (0.0, 0.00694),
+            (0.00292, 0.00694),
+            (0.00292, 0.00764),
+            (0.005, 0.00764),
+            (0.00625, 0.0),
+        ]
+        _spun(m, (-0.09813, 0.05417, top - 0.0025), 2, lid, shade(BLACK_IRON, 1.15), 14)
         for v in (0.03333, -0.03333):
-            iron = (back - 0.00267, back - 0.0005)
-            m.box(iron, (v - 0.00175, v + 0.00175), (0.10667, 0.11958), shade(BLACK_IRON, 1.2))
-        for z in (0.11708, 0.13458):
+            m.box(
+                (back - 0.00278, back - 0.00049),
+                (v - 0.00174, v + 0.00174),
+                (0.10694, 0.11944),
+                iron,
+            )
+        for z in (0.11736, 0.13472):
             rung = [(back, 0.01, z), (back - 0.00542, 0.01, z), (back - 0.00542, -0.01, z)]
             parts.pipe(m, [*rung, (back, -0.01, z)], 0.00125, shade(BLACK_IRON, 1.1), 5)
-        m.box(
-            (back - 0.01042, back - 0.00217), (-0.03958, -0.02708), (0.11083, 0.12625), BLACK_IRON
-        )
-        _coin(m, (back - 0.01092, -0.03333, 0.11875), 0, -1.0, 0.00467, shade(BLACK_IRON, 1.6), 10)
-        _coin(m, (back - 0.01142, -0.03333, 0.11875), 0, -1.0, 0.0035, parts.TAIL_LAMP, 10)
+        lamp, at = (back - 0.01042, back - 0.00215), (back - 0.0109, -0.03333, 0.11875)
+        m.box(lamp, (-0.03958, -0.02708), (0.11111, 0.12639), BLACK_IRON)
+        _coin(m, at, 0, -1.0, 0.00465, shade(BLACK_IRON, 1.6), 10)
+        _coin(m, (at[0] - 0.00049, *at[1:]), 0, -1.0, 0.00347, parts.TAIL_LAMP, 10)
         for side in (1.0, -1.0):
-            for u in (0.15208, 0.16208):
-                m.box(
-                    (u, u + 0.00217), _span(side, 0.07, 0.07375), (0.025, 0.055), shade(FRAME, 1.2)
-                )
-            tread = (0.15042, 0.16542), _span(side, 0.06333, 0.08125), (0.02375, 0.0265)
+            hanger = (0.1484, 0.15118), _span(side, 0.06667, 0.07014), (0.025, 0.05486)
+            m.box(*hanger, shade(FRAME, 1.2))
+            tread = (0.13868, 0.15812), _span(side, 0.06111, 0.07778), (0.02361, 0.02611)
             m.box(*tread, shade(STEEL, 0.6))
 
     def _small(self, m: Model) -> None:
@@ -10507,23 +10541,23 @@ class CoppernobTender:
         rivet, pale = shade(FURNESS_RED, 1.38), shade(BLACK_IRON, 2.4)
         for side in (1.0, -1.0):
             on = side * (self.side + 3 * parts.LAYER)
-            for u in (0.10792, 0.06017, 0.01067, -0.03792, -0.08542):
+            for u in (0.10326, 0.05951, self.parted, -0.02868, -0.07243):
                 for k in range(13):
-                    z = 0.09208 + 0.00442 * k
+                    z = 0.09097 + 0.00434 * k
                     parts.plate(
-                        m, (u - 0.0006667, u + 0.0006667), (z - 0.0006667, z + 0.0006667), on, rivet
+                        m, (u - 0.00069, u + 0.00069), (z - 0.00069, z + 0.00069), on, rivet
                     )
-            for k in range(44):
-                u = 0.12875 - 0.00533 * k
-                spot = (u - 0.0005833, u + 0.0005833), (self.low + 0.00025, self.low + 0.00142)
-                parts.plate(m, *spot, side * (self.side + 0.00117 + parts.LAYER), pale)
+            for k in range(39):
+                u = 0.11993 - 0.00533 * k
+                spot = (u - 0.00059, u + 0.00059), (self.low - 0.00139, self.low - 0.00021)
+                parts.plate(m, *spot, side * (self.side + 0.00139 + parts.LAYER), pale)
             on = side * (self.frame + parts.LAYER)
-            for u in (0.15417, 0.13792, 0.04417, -0.01375, -0.03042, -0.11042):
-                _coin(m, (u, on, 0.06917), 1, side, 0.00158, shade(FURNESS_RED, 0.72), 8)
+            for u in (0.15396, 0.11646, 0.05812, -0.02104, -0.09049):
+                _coin(m, (u, on, 0.06944), 1, side, 0.0016, shade(FURNESS_RED, 0.72), 8)
             for u in self.wheels:
-                for du, z in ((-0.01625, 0.06375), (0.01625, 0.06375), (0.0, 0.07375)):
-                    spot = (u + du, side * (0.076 + parts.LAYER), z)
-                    _coin(m, spot, 1, side, 0.00142, shade(FURNESS_RED, 0.72), 8)
+                for du, z in ((-0.01597, 0.06111), (0.01597, 0.06111), (0.0, 0.07361)):
+                    spot = (u + du, side * (0.07361 + parts.LAYER), z)
+                    _coin(m, spot, 1, side, 0.00139, shade(FURNESS_RED, 0.72), 8)
 
 
 LNER_GREEN: RGB = (120, 188, 76)
@@ -18067,6 +18101,8 @@ PLANET_HOOP: RGB = (214, 188, 122)
 PLANET_LEATHER: RGB = (156, 84, 54)
 PLANET_BLOCK: RGB = (198, 160, 108)
 PLANET_IVORY: RGB = (228, 218, 188)
+PLANET_BEAM: RGB = (206, 158, 92)
+PLANET_TYRE: RGB = (134, 128, 120)
 # How much lighter or darker than the next each oak stave round a Planet's boiler is.
 STAVE_SHADES = (
     1.0,
@@ -18102,22 +18138,39 @@ def _chimney_mouth(m: Model, u: float, radii: tuple[float, float], z: float, rim
 
 def _leather_buffers(m: Model, end: float, root: float, reach: float, v: float, z: float) -> None:
     """The big buffers of the first railways at an `end` of a model, 1 or -1, `reach` long from a
-    beam's face at `root`, `v` out on both sides at height `z`: a round block of pale wood, and a
-    cushion stuffed with horsehair in laced red leather between two dark iron hoops."""
+    beam's face at `root`, `v` out on both sides at height `z`: an iron socket on a square block, and
+    a cushion stuffed with horsehair in laced red leather between two dark hoops, its face worn pale
+    in the middle."""
     if m.skipping:
         return
-    steps = ((0.0, 0.0145), (0.24, 0.0145), (0.24, 0.01388), (0.33, 0.01388), (0.33, 0.01531))
-    steps += ((0.44, 0.0155), (0.47, 0.0155), (0.6, 0.0155), (0.63, 0.0155), (0.76, 0.01531))
-    steps += ((0.76, 0.0145), (0.96, 0.0145), (1.0, 0.01344))
-    paints = {0: PLANET_BLOCK, 5: shade(PLANET_LEATHER, 0.55), 7: shade(PLANET_LEATHER, 0.55)}
-    paints |= dict.fromkeys((1, 2, 3, 9, 10, 11), PLANET_BLACK)
+    steps = ((0.07, 0.00764), (0.3, 0.00868), (0.3, 0.01076), (0.4, 0.01118), (0.54, 0.01139))
+    steps += (
+        (0.57, 0.01139),
+        (0.7, 0.01118),
+        (0.8, 0.01076),
+        (0.8, 0.01194),
+        (0.97, 0.01194),
+        (1.0, 0.01111),
+    )
+    paints = dict.fromkeys((0, 1, 7, 8, 9), PLANET_BLACK) | {4: shade(PLANET_LEATHER, 0.55)}
     rings = [(root + end * reach * t, r, z) for t, r in steps]
     if end < 0:
         rings, last = rings[::-1], len(steps) - 2
         paints = {last - k: color for k, color in paints.items()}
+    block = tuple(sorted((root, root + end * reach * 0.07)))
     for side in (1.0, -1.0):
+        m.box(
+            block,
+            (side * v - 0.01042, side * v + 0.01042),
+            (z - 0.01146, z + 0.01146),
+            PLANET_BLACK,
+        )
         _boiler_skin(m, rings, PLANET_LEATHER, paints, v=side * v)
-        _round_end(m, root + end * reach, side * v, z, 0.01344, shade(PLANET_BLACK, 1.25), end)
+        _round_end(m, root + end * reach, side * v, z, 0.01111, shade(PLANET_BLACK, 1.25), end)
+        if keeping_fine():
+            with m.fine():
+                at = (root + end * (reach + 0.00028), side * v, z)
+                _coin(m, at, 0, end, 0.0059, (112, 108, 102), 14)
 
 
 @dataclass(frozen=True)
@@ -18127,33 +18180,36 @@ class PlanetType:
     boiler lagged in varnished oak under brass hoops between a riveted black smokebox and the iron
     shell of the firebox with a brass dome on it; a chimney as high again with a trumpet's mouth,
     and a slim brass column for the safety valve behind it. Two big green driving wheels stand up
-    over deep black frames of ash between iron plates, two small ones run in front, and the buffers
-    are cushions of red leather."""
+    within deep black frames of ash between iron plates, two small ones run in front under a beam
+    of oak with rounded ends, and the buffers are cushions of red leather."""
 
-    half: float = 0.2125
+    half: float = 0.18507
 
-    middle = 0.11625
-    barrel = 0.03844
-    drum = 0.04344
-    shell = 0.04031
-    smokebox = (0.06438, 0.10438)
-    joint = -0.0675
-    back = -0.12875
-    beam = (0.14625, 0.15625)
-    rear = -0.21
-    frame = (0.05781, 0.065)
-    level = (0.05687, 0.08188)
-    driver = (-0.0675, 0.05313)
-    leading = (0.05875, 0.03156)
-    funnel = 0.08438
-    column = 0.05
-    hatch = -0.01625
-    dome = -0.09563
-    plate = (-0.0275, 0.02625)
+    # The barrel, the smokebox and the firebox: how big round each is and how high its middle is.
+    barrel = (0.03403, 0.10625)
+    drum = (0.03993, 0.10417)
+    shell = (0.03576, 0.10764)
+    smokebox = (0.06701, 0.11007)
+    joint = -0.0684
+    back = -0.12257
+    beam = (0.12118, 0.14618)
+    beam_half = 0.06458
+    rear = -0.18437
+    frame = (0.06042, 0.06806)
+    level = (0.0625, 0.07639)
+    tread = (0.05208, 0.05972)
+    driver = (-0.05243, 0.05292)
+    leading = (0.06174, 0.03139)
+    funnel = 0.08993
+    column = 0.04042
+    hatch = -0.00174
+    dome = -0.09708
+    plate = (-0.02813, 0.02257)
+    hoops = (-0.06424, -0.03958, -0.01951, 0.01333, 0.02743, 0.06424)
 
     @property
     def chimney(self) -> tuple[float, float]:
-        return self.funnel, 0.29875
+        return self.funnel, 0.29444
 
     @property
     def cells(self) -> list[float]:
@@ -18161,8 +18217,8 @@ class PlanetType:
         ends."""
         (near, far), gap = self.plate, 1.4
         widths = [SLAB_LETTERS[letter][0] for letter in "PLANET"]
-        dot = (far - near - 0.00656) / (sum(widths) + gap * 5)
-        ends, at = [near], near + 0.00328 - gap / 2 * dot
+        dot = (far - near - 0.00694) / (sum(widths) + gap * 5)
+        ends, at = [near], near + 0.00347 - gap / 2 * dot
         for width in widths[:-1]:
             at += (width + gap) * dot
             ends.append(at)
@@ -18171,6 +18227,7 @@ class PlanetType:
     def model(self) -> Model:
         m = Model()
         self._frames(m)
+        self._beam(m)
         self._wheels(m)
         self._lagging(m)
         self._iron(m)
@@ -18186,63 +18243,95 @@ class PlanetType:
         return m
 
     def _frames(self, m: Model) -> None:
-        """The deep black frames outside the wheels, the dark between them, the beam across the
-        front with the engine's number in white, and the buffers."""
-        (inner, outer), (low, high), black = self.frame, self.level, PLANET_BLACK
+        """The deep black frames outside the wheels and the dark between them, with the cylinders'
+        case under the smokebox."""
+        (inner, outer), black = self.frame, PLANET_BLACK
         start, end = self.rear, self.beam[0]
-        _dark_fill(m, (self.back, 0.1), inner, (0.04375, low + 0.00187), PLANET_GEAR)
-        _dark_fill(m, (self.back, 0.1), 0.03375, (0.025, 0.0875), PLANET_GEAR, flanks=0.38)
+        for run, lid in (((self.back, 0.06562), True), ((0.06562, 0.10729), False)):
+            _dark_fill(
+                m, run, 0.03333, (0.02778, 0.07778), PLANET_GEAR, 0.02778, lid=lid, flanks=0.2
+            )
         with m.polished(-0.4):
             for side in (1.0, -1.0):
-                for span in itertools.pairwise((start, -0.11688, -0.09813, -0.02156, 0.01344, end)):
-                    _girder(m, span, _span(side, inner, outer), self.level, black, 0.03625)
-            _dull_topped(
-                m,
-                self.beam,
-                (-0.06563, 0.06563),
-                (low - 0.00187, high + 0.00187),
-                black,
-                black,
-                -0.4,
-            )
-            _plating(m, (self.smokebox[1], end), (-inner, inner), high - 0.0025, PLANET_GEAR)
-        _leather_buffers(m, 1.0, self.beam[1], 0.05625, 0.04375, 0.06938)
-        at, face = (low + high) / 2, self.beam[1] + parts.LAYER
-        _paint_flat(m, _slab_lettering("N", 0.01344, 0.9), (0.01969, at), face, LAMP_WHITE, 1.0)
-        _paint_flat(m, _slab_lettering("9", 0.01344, 0.95), (-0.01625, at), face, LAMP_WHITE, 1.0)
-        _paint_flat(
-            m, _slab_lettering("O", 0.00656), (0.01031, at + 0.00281), face, LAMP_WHITE, 1.0
-        )
+                for span in itertools.pairwise(
+                    (start, -0.1184, -0.08229, -0.02882, 0.03368, 0.09063, end)
+                ):
+                    _girder(m, span, _span(side, inner, outer), self.level, black, 0.01667)
+
+    def _beam(self, m: Model) -> None:
+        """The beam across the front, black before, worn oak on top and at its rounded ends, with the
+        engine's number in white, the coupling's hook and the buffers."""
+        (back, face), half, black, oak = self.beam, self.beam_half, PLANET_BLACK, PLANET_BEAM
+        low, high, r = 0.06146, 0.08576, (face - back) / 2
+        middle = (back + face) / 2
+        with m.polished(-0.4):
+            for a, b in _lengths((-half, half), 0.02778):
+                for at, out in ((face, 1.0), (back, -1.0)):
+                    wall = [(at, a, low), (at, b, low), (at, b, high), (at, a, high)]
+                    if not m.skipping:
+                        m.faces.append(_weighed(Face(wall, black, (out, 0.0, 0.0)), 0.1))
+            for side in (1.0, -1.0):
+                arc = (0.0, 180.0) if side > 0 else (180.0, 360.0)
+                _spun(m, (middle, side * half, 0.0), 2, [(low, r), (high, r)], oak, 10, arc)
+        with m.polished(-0.8):
+            _plating(m, (back, face), (-half, half), high, shade(oak, 0.5), 0.02083)
+            if not m.skipping:
+                for side in (1.0, -1.0):
+                    turns = [side * math.pi * k / 8 for k in range(9)]
+                    lid = [
+                        (middle + r * math.cos(t), side * half + r * math.sin(t), high)
+                        for t in turns
+                    ]
+                    m.faces.append(Face(lid, shade(oak, 0.75), (0.0, 0.0, 1.0)))
+        _leather_buffers(m, 1.0, face, 0.03819, 0.05799, 0.07639)
+        at, on = 0.07361, face + parts.LAYER
+        _paint_flat(m, _slab_lettering("N", 0.01389, 0.9), (0.02917, at), on, LAMP_WHITE, 1.0)
+        _paint_flat(m, _slab_lettering("O", 0.00694), (0.0184, at + 0.00312), on, LAMP_WHITE, 1.0)
+        _paint_flat(m, _slab_lettering("9", 0.01389, 0.95), (-0.02431, at), on, LAMP_WHITE, 1.0)
         if not keeping_fine():
             return
         with m.fine(), m.polished(-0.6):
-            root, iron = self.beam[1], shade(black, 1.15)
-            m.box((root, root + 0.0075), (-0.00313, 0.00313), (at - 0.005, at + 0.0025), iron)
-            for k in range(4):
-                low = at - 0.00906 - 0.00656 * k
-                wide = (0.00262, 0.001)[k % 2]
-                m.box((root + 0.00531, root + 0.00719), (-wide, wide), (low, low + 0.0075), iron)
+            iron = shade(black, 1.5)
+            m.box((face, face + 0.00833), (-0.00417, 0.00417), (0.07083, 0.07917), iron)
+            hook = [
+                (face + 0.00694, 0.0, 0.075),
+                (face + 0.01389, 0.0, 0.07361),
+                (face + 0.01528, 0.0, 0.06875),
+            ]
+            hook += [(face + 0.01181, 0.0, 0.06597), (face + 0.00833, 0.0, 0.06806)]
+            parts.pipe(m, hook, 0.00222, iron, 6)
+            for k in range(3):
+                link = 0.06458 - 0.00694 * k
+                wide = (0.00278, 0.00111)[k % 2]
+                m.box((face + 0.01042, face + 0.0125), (-wide, wide), (link - 0.00764, link), iron)
 
     def _wheels(self, m: Model) -> None:
-        """The wheels: the big driving pair ahead of the firebox and the little leading one."""
-        for (u, r), spokes in ((self.driver, 16), (self.leading, 12)):
-            m.wheels([u], r, PLANET_GREEN, 0.04625, half=0.0075)
+        """The wheels, to be seen through between their spokes: the big driving pair ahead of the
+        firebox and the little leading one."""
+        paints = (PLANET_TYRE, PLANET_GREEN)
+        for (u, r), spokes, shares in (
+            (self.driver, 14, (0.955, 0.87, 0.16)),
+            (self.leading, 12, (0.93, 0.83, 0.2)),
+        ):
+            _open_wheels(m, [u], r, self.tread, paints, shares, (spokes, 0.00208, 0.00153))
             if keeping_fine():
-                _crank_wheel(m, u, r, 0.04625, PLANET_GREEN, (0.0, 0.0), spokes, 0.0, half=0.0075)
+                with m.fine():
+                    _paired(
+                        m, u, r, [(0.02083, 0.00417), (self.tread[0], 0.00417)], PLANET_BLACK, 8
+                    )
 
     def _lagging(self, m: Model) -> None:
         """The boiler's oak staves, each a shade of its own with a dark joint to the next, held by
         brass hoops."""
         if m.skipping:
             return
-        z, staves = self.middle, 18
-        span = (self.joint, self.smokebox[0] + 0.000625)
-        hoops = (-0.0625, -0.0325, 0.03125, 0.06031)
+        (radius, z), staves = self.barrel, 18
+        span = (self.joint, self.smokebox[0] + 0.00069)
         top, flank = (
-            _banded_length(span, self.barrel, z, hoops, PLANET_HOOP, 0.00206, 0.0008125, cuts)
+            _banded_length(span, radius, z, self.hoops, PLANET_HOOP, 0.00208, 0.00083, cuts)
             for cuts in (
-                (self.hatch - 0.01813, self.hatch + 0.01813, 0.04125),
-                (*self.cells, 0.04125),
+                (self.hatch - 0.01736, self.hatch + 0.01736, 0.04826),
+                (*self.cells, 0.04618),
             )
         )
 
@@ -18264,14 +18353,15 @@ class PlanetType:
                 gap = (b - a) * 0.055 if seen else 0.0
                 oak = shade(PLANET_OAK, STAVE_SHADES[k % 16] if fine else 1.0)
                 for n, ((ua, ra, _), (ub, _, _)) in enumerate(itertools.pairwise(rings)):
-                    if ub - ua < (1e-6 if fine else 0.00687):
+                    if ub - ua < (1e-6 if fine else 0.00694):
                         continue
                     if n in bands:
                         skin((ua, ub), ra, (a, b), PLANET_HOOP)
                         continue
-                    if seen:
-                        skin((ua, ub), ra - 0.0004375, (a, b), shade(PLANET_OAK, 0.4))
-                    skin((ua, ub), ra, (a + gap, b - gap), oak)
+                    for ends in _lengths((ua, ub), 0.02083 if fine else 0.13889):
+                        if seen:
+                            skin(ends, ra - 0.00042, (a, b), shade(PLANET_OAK, 0.4))
+                        skin(ends, ra, (a + gap, b - gap), oak)
 
         with m.polished(0.08):
             m.rounded(build, staves)
@@ -18279,141 +18369,135 @@ class PlanetType:
     def _iron(self, m: Model) -> None:
         """The riveted smokebox and the firebox's iron shell, both dull black, at the two ends of
         the lagging."""
-        z, (start, front), black = self.middle, self.smokebox, PLANET_BLACK
-        rings = [
-            (start, self.barrel, z),
-            (start, self.drum, z),
-            (self.funnel - 0.02125, self.drum, z),
-        ]
-        rings = [rings[0], (start, self.drum, z), (front - 0.00187, self.drum, z)]
+        (start, front), black, (slim, axis) = self.smokebox, PLANET_BLACK, self.barrel
+        (wide, z), (shell, up) = self.drum, self.shell
+        rings = [(start, slim, axis), (start, wide, z), (front - 0.00208, wide, z)]
         with m.polished(-0.2):
-            _boiler_skin(m, [*rings, (front, self.drum - 0.00187, z)], black, longest=0.02188)
-            cuts = [(u, self.shell, z) for u in (self.dome - 0.02063, self.dome + 0.02063)]
-            shell = [(self.back, self.shell, z), *cuts, (self.joint, self.shell, z)]
-            _boiler_skin(m, [*shell, (self.joint, self.barrel, z)], black)
-            _round_end(m, self.back, 0.0, z, self.shell, black, -1.0)
+            _boiler_skin(m, [*rings, (front, wide - 0.00208, z)], black, longest=0.02083)
+            cuts = [(u, shell, up) for u in (self.dome - 0.01736, self.dome + 0.01736)]
+            sheet = [(self.back, shell, up), *cuts, (self.joint, shell, up)]
+            _boiler_skin(m, [*sheet, (self.joint, slim, axis)], black)
+            _round_end(m, self.back, 0.0, up, shell, black, -1.0)
         if not m.skipping:
-            low = self.level[1]
-            for at, out, r in ((front, 1.0, self.drum), (self.back, -1.0, self.shell)):
-                apron = [
-                    (at, v, h) for v, h in ((-r * 0.86, low - 0.01875), (r * 0.86, low - 0.01875))
-                ]
-                apron += [(at, r * 0.86, z - r * 0.5), (at, -r * 0.86, z - r * 0.5)]
-                m.faces.append(Face(apron, black, (out, 0.0, 0.0), polish=-0.2))
+            for at, out, (r, middle) in ((front, 1.0, self.drum), (self.back, -1.0, self.shell)):
+                apron = [(at, v, h) for v, h in ((-r * 0.9, 0.06597), (r * 0.9, 0.06597))]
+                apron += [(at, r * 0.9, middle - r * 0.43), (at, -r * 0.9, middle - r * 0.43)]
+                m.faces.append(_weighed(Face(apron, black, (out, 0.0, 0.0), polish=-0.2), 0.04))
 
     def _front(self, m: Model) -> None:
         """The smokebox's front: a round plate bolted on all round, the door in it with its strap,
         catch and handle."""
-        front, z, black = self.smokebox[1], self.middle, PLANET_BLACK
+        front, (wide, z), black = self.smokebox[1], self.drum, PLANET_BLACK
         with m.polished(-0.2):
-            _round_end(m, front, 0.0, z, self.drum - 0.00187, black)
+            _boiler_end(m, front, 1.0, (wide - 0.00208, wide - 0.00208, z), 0.10069, black)
         if not keeping_fine():
             return
+        door, on = 0.1, front + 0.00208
         with m.fine(), m.polished(-0.2):
             pale = shade(black, 1.75)
             for k in range(26):
                 a = 2 * math.pi * k / 26
-                v, h = 0.03781 * math.cos(a), z + 0.03781 * math.sin(a)
-                if h > 0.08313:
-                    parts.front_ring(m, front + parts.LAYER, h, 0.00119, pale, v, 6)
-            m.cylinder_along(
-                (front, front + 0.002),
-                0.02906,
-                z - 0.00125,
-                shade(black, 1.1),
-                shade(black, 1.16),
-                28,
-            )
-            for k in range(16):
-                a = 2 * math.pi * (k + 0.5) / 16
-                v, h = 0.02531 * math.cos(a), z - 0.00125 + 0.02531 * math.sin(a)
-                parts.front_ring(m, front + 0.002 + parts.LAYER, h, 0.001, pale, v, 6)
+                v, h = 0.03472 * math.cos(a), z + 0.03472 * math.sin(a)
+                if h > 0.08333:
+                    parts.front_ring(m, front + parts.LAYER, h, 0.00111, pale, v, 6)
+            _boiler_skin(m, [(front, 0.02778, door), (on, 0.02778, door)], shade(black, 1.1))
+            _boiler_end(m, on, 1.0, (0.02778, 0.02778, door), 0.10069, shade(black, 1.16))
+            for k in range(14):
+                a = 2 * math.pi * (k + 0.5) / 14
+                v, h = 0.02431 * math.cos(a), door + 0.02431 * math.sin(a)
+                parts.front_ring(m, on + parts.LAYER, h, 0.00097, pale, v, 6)
         with m.fine():
-            for h in (z + 0.01, z - 0.0125):
-                strap = (-0.03094, 0.0075), (h - 0.00175, h + 0.00175)
-                at = (front + 0.002, front + 0.00387)
-                _dull_topped(m, at, *strap, shade(black, 1.25), shade(black, 1.3))
             m.box(
-                (front + 0.002, front + 0.00562), (0.02156, 0.02469), (z - 0.005, z + 0.0025), STEEL
+                (on, on + 0.00278),
+                (-0.00972, 0.00972),
+                (door + 0.01389, door + 0.01562),
+                shade(black, 1.6),
             )
 
     def _chimney(self, m: Model) -> None:
         """The tall chimney: a riveted foot on the smokebox, a pipe with two moulded rings round it
         and a mouth opening like a trumpet's."""
-        (u, high), black = self.chimney, shade(PLANET_BLACK, 1.1)
-        base = self.middle + self.drum
-        _dome_foot(m, u, (0.01969, 0.01638), 0.0025, (self.drum, self.middle), black)
-        pipe = 0.01388
-        profile = [(0.01638, base + 0.0025), (pipe, base + 0.00469)]
-        for at in (base + 0.05188, high - 0.03125):
-            profile += [(pipe, at), (pipe + 0.00187, at + 0.00075), (pipe + 0.00187, at + 0.0025)]
-            profile += [(pipe, at + 0.00325)]
-        profile += [(pipe, high - 0.02625), (0.01488, high - 0.01688), (0.017, high - 0.00906)]
-        profile += [(0.02031, high - 0.00344), (0.02344, high - 0.00175), (0.02375, high)]
+        (u, high), black, (wide, z) = self.chimney, shade(PLANET_BLACK, 1.1), self.drum
+        base, pipe = z + wide, 0.01076
+        _dome_foot(m, u, (0.01736, 0.01319), 0.00243, self.drum, black)
+        profile = [(0.01319, base + 0.00243), (0.01146, base + 0.00764), (pipe, base + 0.00972)]
+        for at in (0.20833, 0.27292):
+            profile += [(pipe, at), (pipe + 0.00125, at + 0.00083), (pipe + 0.00125, at + 0.0025)]
+            profile += [(pipe, at + 0.00333)]
+        profile += [(pipe + 0.00028, 0.27917), (0.01215, 0.28403), (0.01424, 0.28889)]
+        profile += [(0.01736, 0.29236), (0.01889, 0.29319), (0.01917, high)]
         with m.polished(0.16):
             _turned_part(m, u, profile, black, sides=20)
-        _chimney_mouth(m, u, (0.02375, 0.02094), high, shade(black, 1.2))
+        _chimney_mouth(m, u, (0.01917, 0.01632), high, shade(black, 1.2))
 
     def _mountings(self, m: Model) -> None:
         """Along the top: the brass column of the safety valve, the bolted cover of the manhole, the
         big brass dome on the firebox with a little valve behind it."""
-        top, boiler = self.middle + self.barrel, (self.barrel, self.middle)
-        u = self.column
+        (radius, z), (shell, up), black = self.barrel, self.shell, PLANET_BLACK
+        top, crest, u = z + radius, up + shell, self.column
         with m.polished(0.1):
-            _dome_foot(m, u, (0.00969, 0.00781), 0.00125, boiler, BRASS)
-        column = [(0.00781, top + 0.00125), (0.00781, top + 0.00375), (0.00613, top + 0.00531)]
-        column += [(0.00613, top + 0.02375), (0.00737, top + 0.02469), (0.00737, top + 0.02656)]
-        column += [(0.00487, top + 0.0275), (0.00487, top + 0.07875), (0.00613, top + 0.08188)]
-        column += [(0.0085, top + 0.08563), (0.0085, top + 0.08719)]
-        _turned_part(m, u, [*column, (0.0, top + 0.08781)], BRASS, sides=12)
-        u, black = self.hatch, PLANET_BLACK
+            _dome_foot(m, u, (0.00694, 0.00639), 0.00139, self.barrel, BRASS)
+        column = [(0.00639, top + 0.00139), (0.00639, top + 0.00243), (0.00451, top + 0.00347)]
+        column += [(0.00451, 0.15694), (0.00514, 0.15799), (0.00514, 0.15972), (0.00306, 0.16181)]
+        column += [(0.00271, 0.2125), (0.00312, 0.21806), (0.00472, 0.22292), (0.00472, 0.22396)]
+        _turned_part(m, u, [*column, (0.0, 0.22431)], BRASS, sides=12)
+        u = self.hatch
         with m.polished(-0.3):
-            _dome_foot(m, u, (0.01781, 0.01656), 0.00219, boiler, black)
-            lid = [(0.01656, top + 0.00219), (0.018, top + 0.00281), (0.018, top + 0.00531)]
-            lid += [(0.01344, top + 0.00656), (0.0, top + 0.00781)]
+            _dome_foot(m, u, (0.01319, 0.01146), 0.00208, self.barrel, black)
+            lid = [(0.01146, top + 0.00208), (0.01542, top + 0.00278), (0.01542, top + 0.0059)]
+            lid += [(0.01319, top + 0.00694), (0.0, top + 0.00764)]
             _turned_part(m, u, lid, black, sides=20)
-        u, crest = self.dome, self.middle + self.shell
+        u = self.dome
         with m.polished(0.1):
-            _dome_foot(m, u, (0.02031, 0.01862), 0.00187, (self.shell, self.middle), BRASS)
-        dome = [(0.01862, crest + 0.00187), (0.01862, crest + 0.00344), (0.01656, crest + 0.00469)]
-        dome += [(0.01656, crest + 0.02125), (0.01713, crest + 0.02188), (0.01713, crest + 0.02344)]
+            _dome_foot(m, u, (0.01701, 0.01562), 0.00139, self.shell, BRASS)
+        dome = [(0.01562, crest + 0.00139), (0.01389, crest + 0.00312), (0.01354, 0.16389)]
+        dome += [(0.0141, 0.16424), (0.0141, 0.16597)]
         arc = [math.pi / 2 * k / 5 for k in range(6)]
-        dome += [(0.01656 * math.cos(a), crest + 0.02363 + 0.01469 * math.sin(a)) for a in arc]
+        dome += [(0.0134 * math.cos(a), 0.16611 + 0.01236 * math.sin(a)) for a in arc]
         _turned_part(m, u, dome, BRASS, sides=20)
         if not keeping_fine():
             return
         with m.fine():
             for k in range(12):
                 a = 2 * math.pi * (k + 0.5) / 12
-                bolt = [(0.00131, top + 0.00562), (0.00131, top + 0.00781), (0.0, top + 0.008)]
-                at = self.hatch + 0.01575 * math.cos(a), 0.01575 * math.sin(a)
+                bolt = [(0.00111, top + 0.0059), (0.00111, top + 0.00778), (0.0, top + 0.00799)]
+                at = self.hatch + 0.01389 * math.cos(a), 0.01389 * math.sin(a)
                 _turned_part(m, at[0], bolt, shade(black, 1.5), v=at[1], sides=6)
-            valve = [
-                (0.00387, crest - 0.000625),
-                (0.00387, crest + 0.0075),
-                (0.00487, crest + 0.00844),
-            ]
+            valve = [(0.00486, top - 0.00069), (0.00486, top + 0.00208), (0.00312, top + 0.00278)]
             valve += [
-                (0.00487, crest + 0.01031),
-                (0.00262, crest + 0.01125),
-                (0.00262, crest + 0.01625),
+                (0.00312, top + 0.01042),
+                (0.00417, top + 0.01076),
+                (0.00417, top + 0.0125),
+                (0.0, top + 0.01285),
             ]
-            valve += [(0.00344, crest + 0.01719), (0.0, crest + 0.01937)]
-            _turned_part(m, self.back + 0.00781, valve, BRASS, sides=12)
+            _turned_part(m, -0.05312, valve, shade(black, 1.3), sides=10)
+            lever = [(-0.04549, 0.0, 0.15556), (-0.0816, 0.0, 0.15556)]
+            parts.pipe(m, lever, 0.00097, shade(STEEL, 0.8), 5)
+            whistle = [
+                (0.00208, crest - 0.00069),
+                (0.00208, crest + 0.00694),
+                (0.00347, crest + 0.00764),
+            ]
+            whistle += [
+                (0.00347, crest + 0.01389),
+                (0.00139, crest + 0.01458),
+                (0.0, crest + 0.01875),
+            ]
+            _turned_part(m, -0.11701, whistle, BRASS, sides=10)
 
     def _name(self, m: Model) -> None:
         """The name in black on an ivory plate in a brass frame, leaning on the boiler's shoulder: a
         piece for every letter, each painted after the staves under it."""
         if not keeping_fine():
             return
-        (near, far), cells, high = self.plate, self.cells, 0.01469
-        turn, middle = math.radians(43), (near + far) / 2
+        (near, far), cells, high = self.plate, self.cells, 0.01389
+        turn, middle, (radius, z) = math.radians(37), (near + far) / 2, self.barrel
         c, s = math.cos(turn), math.sin(turn)
-        letters = _slab_lettering("PLANET", 0.00863)
+        letters = _slab_lettering("PLANET", 0.00833)
 
         def lay(side: float, shape: list[tuple[float, float]], out: float, color: RGB) -> None:
-            r = self.barrel + out
-            corners = [(a, side * (r * c - b * s), self.middle + r * s + b * c) for a, b in shape]
+            r = radius + out
+            corners = [(a, side * (r * c - b * s), z + r * s + b * c) for a, b in shape]
             face = Face(corners, color, (0.0, side * c, s), polish=-1.0)
             m.faces.append(_weighed(face, 0.75) if color == SEAL else face)
 
@@ -18421,16 +18505,16 @@ class PlanetType:
             for side in (1.0, -1.0):
                 for k, (a, b) in enumerate(itertools.pairwise(cells)):
                     up = high / 2
-                    lay(side, [(a, -up), (b, -up), (b, up), (a, up)], 0.00225, BRASS)
+                    lay(side, [(a, -up), (b, -up), (b, up), (a, up)], 0.00222, BRASS)
                     a, b, up = a + 0.00125 * (k == 0), b - 0.00125 * (k == 5), up - 0.00125
-                    lay(side, [(a, -up), (b, -up), (b, up), (a, up)], 0.00262, PLANET_IVORY)
+                    lay(side, [(a, -up), (b, -up), (b, up), (a, up)], 0.00264, PLANET_IVORY)
                     letter = letters[k if side > 0 else 5 - k]
-                    lay(side, [(middle + side * p, q) for p, q in letter], 0.004, SEAL)
+                    lay(side, [(middle + side * p, q) for p, q in letter], 0.00403, SEAL)
 
     def _gear(self, m: Model) -> None:
-        """What hangs on the frames: the springs over both axles on ball-topped pillars, the axle
-        boxes in their horns and the bright rods that tie these together, brass plates, and the flat
-        stays that hold the boiler up."""
+        """What hangs on the frames: over both axles the springs on their links, the horns round the
+        axle boxes, the bright rods that tie these together, brass plates, and the flat stays that
+        hold the boiler up."""
         if not keeping_fine():
             return
         (inner, outer), (low, high) = self.frame, self.level
@@ -18438,216 +18522,198 @@ class PlanetType:
         iron, steel = shade(black, 1.2), shade(STEEL, 0.8)
         with m.fine():
             for side in (1.0, -1.0):
-                v = side * middle
-                for (u, r), depth in ((self.driver, 0.03625), (self.leading, 0.01875)):
-                    horn = [
-                        (u - 0.01188, low),
-                        (u - 0.00906, depth),
-                        (u + 0.00906, depth),
-                        (u + 0.01188, low),
-                    ]
-                    with m.polished(-0.5):
-                        _flat(m, side * outer, horn, black)
-                        for (a, p), (b, q) in itertools.pairwise(horn):
-                            edge = [
-                                (a, side * inner, p),
-                                (b, side * inner, q),
-                                (b, side * outer, q),
-                                (a, side * outer, p),
-                            ]
-                            m.faces.append(Face(edge, black, _outward(edge, (u, v, low))))
-                    box = _span(side, outer - 0.00125, outer + 0.00344)
-                    m.box((u - 0.00594, u + 0.00594), box, (r - 0.00719, r + 0.00719), iron)
-                    parts.ring(m, u, r, 0.00325, side * (outer + 0.00344 + parts.LAYER), BRASS, 12)
-                    for at in (u - 0.01813, u + 0.01813):
-                        post = [
-                            (0.00212, high),
-                            (0.00212, high + 0.00125),
-                            (0.00138, high + 0.00187),
-                        ]
-                        post += [
-                            (0.00138, high + 0.01406),
-                            (0.00275, high + 0.01594),
-                            (0.0, high + 0.01862),
-                        ]
-                        _turned_part(m, at, post, iron, v=v, sides=8)
+                self._horns(m, side)
+                for u, _ in (self.driver, self.leading):
+                    for at in (u - 0.02674, u + 0.02674):
+                        link = (at - 0.00194, at + 0.00194), _span(side, 0.06701, 0.06979)
+                        for z0, z1 in itertools.pairwise((0.06944, 0.08125, 0.09306)):
+                            m.box(*link, (z0, z1), iron)
+                        for h in (0.06944, 0.09167):
+                            pin = [(side * 0.05903, 0.00229), (side * 0.07153, 0.00229)]
+                            _spun(m, (at, 0.0, h), 1, pin if side > 0 else pin[::-1], iron, 8)
+                            _coin(
+                                m, (at, side * 0.07153, h), 1, side, 0.00229, shade(black, 1.7), 8
+                            )
                     for k in range(4):
-                        reach, up = 0.01719 - 0.00387 * k, high + 0.01156 - 0.002 * k
-                        leaf = _span(side, inner + 0.0009375, outer - 0.0009375)
-                        m.box(
+                        reach, up = 0.02674 - 0.00625 * k, 0.08854 - 0.00153 * k
+                        leaf = (
                             (u - reach, u + reach),
-                            leaf,
-                            (up, up + 0.00187),
-                            shade(black, (1.5, 1.2)[k % 2]),
+                            _span(side, 0.06076, 0.06701),
+                            (up, up + 0.00139),
                         )
-                    m.box(
-                        (u - 0.00219, u + 0.00219),
-                        _span(side, inner + 0.000625, outer - 0.000625),
-                        (high, high + 0.00562),
-                        iron,
+                        m.box(*leaf, shade(black, (1.6, 1.25)[k % 2]))
+                    buckle = (
+                        (u - 0.00486, u + 0.00486),
+                        _span(side, 0.06007, 0.06771),
+                        (high, 0.09097),
                     )
-                out = side * (outer + 0.00187)
-                tie = [(0.13875, out, low + 0.0025), (self.leading[0] + 0.00687, out, 0.02063)]
-                tie += [
-                    (self.leading[0] - 0.00687, out, 0.02063),
-                    (self.driver[0] + 0.00687, out, 0.03812),
-                ]
-                parts.pipe(m, _in_stretches(tie, 0.025), 0.0009375, steel, 5)
-                tie = [
-                    (self.driver[0] - 0.00687, out, 0.03812),
-                    (self.back - 0.0025, out, low + 0.0025),
-                ]
-                parts.pipe(m, _in_stretches(tie, 0.025), 0.0009375, steel, 5)
-                for top, foot in (
-                    ((0.0925, side * 0.04156, 0.12875), (0.08, side * middle, high + 0.00125)),
-                    ((0.0225, side * 0.03781, 0.12313), (0.01125, side * middle, high + 0.00125)),
+                    m.box(*buckle, iron)
+                out = side * (outer + 0.00208)
+                ties = [[(0.12813, out, 0.05972), (0.07257, out, 0.025)]]
+                ties.append([(0.04896, out, 0.02292), (-0.03854, out, 0.03958)])
+                ties.append([(-0.06632, out, 0.04028), (-0.13924, out, 0.06111)])
+                for tie in ties:
+                    parts.pipe(m, _in_stretches(tie, 0.02431), 0.00118, steel, 5)
+                for foot, head in (
+                    ((0.10174, side * middle, high), (0.10035, side * 0.03889, 0.10417)),
+                    ((0.01771, side * middle, high), (0.02049, side * 0.03194, 0.11111)),
+                    ((-0.10868, side * middle, high), (-0.1066, side * 0.03472, 0.10417)),
                 ):
-                    _squared_timber(m, foot, top, 0.00656, 0.00187, black)
-        for u, wide, tall in ((-0.00406, 0.03125, 0.00969), (-0.1075, 0.01625, 0.00656)):
+                    _squared_timber(m, foot, head, 0.00625, 0.00153, shade(black, 1.5))
+        for u, wide, tall in ((0.00757, 0.03472, 0.00903), (-0.10826, 0.01944, 0.00556)):
             at, on = (u, (low + high) / 2), outer + parts.LAYER
-            rim = _flat_ring(wide / 2, 0.0, tall / wide)
-            _paint_flat(m, [rim], at, on, BRASS)
+            _paint_flat(m, [_flat_ring(wide / 2, 0.0, tall / wide)], at, on, BRASS)
             line = _flat_ring(wide / 2 - 0.00125, 0.0, (tall - 0.0025) / (wide - 0.0025))
-            _paint_flat(m, [line], at, on + parts.LAYER, shade(BRASS, 0.62))
-            words = _cut_cornered(wide * 0.6, 0.001, 0.0)
-            for up in (0.00106, -0.00106) if wide > 0.01875 else (0.0,):
-                _paint_flat(m, _shifted([words], 0.0, up), at, on + 2 * parts.LAYER, BRASS)
+            _paint_flat(m, [line], at, on + parts.LAYER, shade(BRASS, 0.78))
+
+    def _horns(self, m: Model, side: float) -> None:
+        """On one side the plates that hang from the frame round each axle box, wider at their top,
+        the boxes, and over the driving one a brass cup for oil."""
+        (inner, outer), low, black = self.frame, self.level[0], PLANET_BLACK
+        iron = shade(black, 1.25)
+        driver = (
+            (-0.07396, low),
+            (-0.06701, 0.05833),
+            (-0.06701, 0.03819),
+            (-0.03785, 0.03819),
+            (-0.03785, 0.05833),
+            (-0.0309, low),
+        )
+        leading = (
+            (0.03576, low),
+            (0.04618, 0.05556),
+            (0.05035, 0.02014),
+            (0.07326, 0.02014),
+            (0.07743, 0.05556),
+            (0.08785, low),
+        )
+        with m.polished(-0.5):
+            for horn in (driver, leading):
+                _flat(m, side * outer, horn, black)
+                inside = (sum(a for a, _ in horn) / 6, side * (inner + outer) / 2, low)
+                for (a, p), (b, q) in itertools.pairwise(horn):
+                    edge = [(a, side * inner, p), (b, side * inner, q)]
+                    edge += [(b, side * outer, q), (a, side * outer, p)]
+                    m.faces.append(Face(edge, black, _outward(edge, inside)))
+        slot = [(0.05799, 0.04306), (0.06562, 0.04306), (0.06562, 0.05694), (0.05799, 0.05694)]
+        _flat(m, side * (outer + parts.LAYER), slot, shade(black, 0.4))
+        for u, half, z in (
+            (-0.05243, 0.00764, (0.04444, 0.06042)),
+            (0.06174, 0.00625, (0.02639, 0.03958)),
+        ):
+            m.box((u - half, u + half), _span(side, outer - 0.00139, outer + 0.00556), z, iron)
+        with m.polished(0.3):
+            cup = [(0.00194, 0.06042), (0.00194, 0.06528), (0.0, 0.06562)]
+            _turned_part(m, -0.05243, cup, BRASS, v=side * (outer + 0.00278), sides=8)
 
     def _footplate(self, m: Model) -> None:
         """The driver's platform: boards between two black railings, the fire door in the firebox's
-        back, and over it the gauge glass, the steam pipe's handle and the valve levers."""
-        start, end, high = self.rear, self.back, self.level[1] + 0.0005
+        back, and over it the gauge glasses, the steam pipe's handle and the valve levers."""
+        start, end, high, half = self.rear, self.back, 0.07708, self.frame[1]
         with m.polished(-1.0):
-            count = 5
-            for k in range(count):
-                a, b = (start + (end - start) * (k + j) / count for j in (0, 1))
+            for k, (a, b) in enumerate(_lengths((start, end), 0.0125)):
                 tone = shade(FOOTPLATE_WOOD, (1.0, 0.9, 1.07)[k % 3])
-                for c, d in _lengths((-self.frame[1], self.frame[1]), 0.04375):
-                    tile = [(a, c, high), (b, c, high), (b, d, high), (a, d, high)]
-                    m.faces.append(Face(tile, tone, (0.0, 0.0, 1.0)))
+                _plating(m, (a, b), (-half, half), high, tone, 0.03472)
             if not m.skipping:
                 lip = [
                     (start, v, z)
-                    for v, z in ((-0.065, 0.07375), (0.065, 0.07375), (0.065, high), (-0.065, high))
+                    for v, z in ((-half, 0.0625), (half, 0.0625), (half, high), (-half, high))
                 ]
                 m.faces.append(Face(lip, PLANET_BLACK, (-1.0, 0.0, 0.0)))
         if not keeping_fine():
             return
-        black, out = shade(PLANET_BLACK, 0.95), 0.06156
-        back, z = self.back - parts.LAYER, self.middle
+        black, back = shade(PLANET_BLACK, 0.95), self.back - parts.LAYER
         with m.fine():
             for side in (1.0, -1.0):
-                v, first, last, top = side * out, start + 0.00375, end - 0.00875, 0.12875
-                for k in range(8):
-                    u = first + (last - first) * k / 7
-                    thick = 0.00138 if k in (0, 7) else 0.000875
-                    parts.pipe(m, [(u, v, high), (u, v, top)], thick, black, 5)
-                parts.pipe(
-                    m, _in_stretches([(first, v, top), (last, v, top)], 0.01875), 0.00131, black, 6
-                )
+                v, first, last, top = side * 0.0625, -0.1684, -0.11875, 0.13889
+                for k in range(7):
+                    u = first + (last - first) * k / 6
+                    thick = 0.00153 if k in (0, 6) else 0.00104
+                    parts.pipe(m, [(u, v, high), (u, v, 0.10764), (u, v, top)], thick, black, 5)
+                rail = _in_stretches([(first, v, top), (last, v, top)], 0.01736)
+                parts.pipe(m, rail, 0.00139, black, 6)
                 for u in (first, last):
                     knob = [
-                        (0.00138, top + 0.000625),
-                        (0.00262, top + 0.00187),
-                        (0.00262, top + 0.00313),
+                        (0.00139, top + 0.00069),
+                        (0.00292, top + 0.00208),
+                        (0.00292, top + 0.00347),
                     ]
-                    _turned_part(m, u, [*knob, (0.0, top + 0.00531)], black, v=v, sides=8)
-            parts.front_plate(
-                m, back, (-0.01313, 0.01313), (0.08563, 0.1025), shade(PLANET_BLACK, 1.5), -1.0
-            )
-            parts.front_plate(
-                m, back - parts.LAYER, (-0.01125, 0.01125), (0.0875, 0.10063), SEAL, -1.0
-            )
-            parts.front_plate(
+                    _turned_part(m, u, [*knob, (0.0, top + 0.00556)], black, v=v, sides=8)
+            door = [(v, h) for v, h in _arched(0.01389, 0.08333, 0.09514, 8)]
+            _flat(m, back, door, shade(PLANET_BLACK, 1.5), -1.0)
+            glow = (-0.00972, 0.00972), (0.08472, 0.0875)
+            parts.front_plate(m, back - parts.LAYER, *glow, (214, 108, 40), -1.0)
+            with m.polished(0.2):
+                arch = [
+                    (back - 0.00278, 0.00972 * math.cos(a), 0.12847 + 0.00972 * math.sin(a))
+                    for a in (math.pi * k / 6 for k in range(7))
+                ]
+                parts.pipe(m, arch, 0.00208, BRASS, 6)
+            for v in (0.01736, -0.01736):
+                glass = (v - 0.00208, v + 0.00208), (0.11528, 0.13472)
+                parts.front_plate(m, back, *glass, BRASS, -1.0)
+            parts.pipe(
                 m,
-                back - 2 * parts.LAYER,
-                (-0.00813, 0.00813),
-                (0.08812, 0.09125),
-                (214, 108, 40),
-                -1.0,
+                [(back - 0.00347, -0.04306, 0.11458), (back - 0.00347, 0.03472, 0.11458)],
+                0.00139,
+                black,
+                5,
             )
-            parts.front_ring(m, back, z + 0.02125, 0.00656, BRASS, 0.0, 16, -1.0)
-            parts.front_ring(m, back - parts.LAYER, z + 0.02125, 0.00513, LAMP_WHITE, 0.0, 16, -1.0)
-            for v in (0.02125, -0.02125):
-                parts.front_plate(
-                    m, back, (v - 0.00125, v + 0.00125), (z - 0.00375, z + 0.01875), BRASS, -1.0
-                )
-            for v, lean, tip in (
-                (0.02875, 0.01625, 0.16375),
-                (0.02312, 0.01125, 0.1675),
-                (-0.0275, 0.01375, 0.1575),
-            ):
+            for v, tip in ((-0.04583, 0.1625), (-0.04028, 0.16181)):
                 lever = [
-                    (end - 0.00625, v, high),
-                    (end - 0.00813, v, 0.125),
-                    (end - 0.00813 - lean, v, tip),
+                    (-0.13576, v, high),
+                    (-0.13576, v, 0.11806),
+                    (-0.13576, v, 0.15069),
+                    (-0.1316, v, tip),
                 ]
-                parts.pipe(m, lever, 0.00131, black, 6)
-                grip = [
-                    (end - 0.00813 - lean * 0.8, v, tip - 0.00781),
-                    (end - 0.00813 - lean, v, tip),
-                ]
-                parts.pipe(m, grip, 0.00175, STEEL, 6)
+                parts.pipe(m, lever, 0.00139, black, 6)
+                parts.pipe(m, [(-0.13368, v, tip - 0.00764), lever[-1]], 0.00187, STEEL, 6)
 
     def _finest(self, m: Model) -> None:
         """What shows only at the closest zooms: the pairs of square bolts along the frames and the
         rows of rivets round the smokebox and the firebox."""
         black, outer = shade(PLANET_BLACK, 1.85), self.frame[1] + parts.LAYER
         low, high = self.level
-        for k in range(15):
-            u = self.rear + 0.0075 + 0.0245 * k
-            for z in (low + 0.00469, high - 0.00469):
+        for k in range(14):
+            u = self.rear + 0.00694 + 0.02222 * k
+            for z in (low + 0.00347, high - 0.00347):
                 for on in parts.both(outer):
-                    parts.plate(
-                        m, (u - 0.00144, u + 0.00144), (z - 0.00144, z + 0.00144), on, black
-                    )
-        z = self.middle
-        rows = [(at, self.drum) for at in (self.smokebox[0] + 0.00313, self.smokebox[1] - 0.005)]
-        rows += [(at, self.shell) for at in (self.joint - 0.00313, self.back + 0.00313)]
-        for at, r in rows:
+                    spot = (u - 0.00125, u + 0.00125), (z - 0.00125, z + 0.00125)
+                    parts.plate(m, *spot, on, black)
+        start, front = self.smokebox
+        rows = [(at, self.drum) for at in (start + 0.00278, front - 0.00486)]
+        rows += [(at, self.shell) for at in (self.joint - 0.00278, self.back + 0.00278)]
+        for at, (r, z) in rows:
             for k in range(23):
                 angle = math.radians(-32 + 244 * k / 22)
                 c, s = math.cos(angle), math.sin(angle)
-                flat, tall, skin = -0.000875 * s, 0.000875 * c, r + 0.0003125
+                flat, tall, skin = -0.00083 * s, 0.00083 * c, r + 0.00035
                 corners = [
                     (at + du, skin * c + e * flat, z + skin * s + e * tall)
-                    for du, e in ((-0.000875, -1), (0.000875, -1), (0.000875, 1), (-0.000875, 1))
+                    for du, e in ((-0.00083, -1), (0.00083, -1), (0.00083, 1), (-0.00083, 1))
                 ]
                 m.faces.append(Face(corners, black, (0.0, c, s)))
-        u, base = self.funnel, self.middle + self.drum
-        for k in range(14):
-            a = 2 * math.pi * k / 14
-            x, y, reach = math.cos(a), math.sin(a), 0.01825
-            level = self.middle + math.sqrt(self.drum**2 - (reach * y) ** 2) + 0.00281
-            level = min(level, base + 0.0025)
-            dot = [
-                (u + reach * x + p, reach * y + q, level)
-                for p, q in (
-                    (-0.00075, -0.00075),
-                    (0.00075, -0.00075),
-                    (0.00075, 0.00075),
-                    (-0.00075, 0.00075),
-                )
-            ]
-            m.faces.append(Face(dot, black, (0.0, 0.0, 1.0)))
 
 
 @dataclass(frozen=True)
 class PlanetTender:
     """The tender of the replica of the "Planet": a green tank for water and coke in riveted panels
-    lined in black, its lip flaring all round, over a timber frame latticed with crossed bars, on
-    four green wheels with leather buffers at its back like the engine's."""
+    lined in black, its lip flaring all round and higher towards the back, over a deep frame
+    latticed with crossed bars, on four green wheels with leather buffers at its back like the
+    engine's."""
 
-    half: float = 0.125
+    half: float = 0.12083
 
-    body = (-0.1075, 0.11875)
-    side = 0.05437
-    frame = (0.04875, 0.08)
-    tank = (0.07969, 0.1425)
-    lip = 0.00594
-    top = 0.15156
-    axles = (0.0575, -0.05125)
-    wheel = 0.02875
+    body = (-0.08056, 0.12083)
+    side = 0.06667
+    frame = (0.04028, 0.07917)
+    tank = (0.08125, 0.12986)
+    # How high the flat top of the tank lies between its sides.
+    flat = 0.11597
+    axles = (0.06597, -0.02917)
+    wheel = 0.02646
+    # Where the rows of rivets part the sides into panels.
+    seams = (0.06667, -0.02708)
 
     @property
     def chimney(self) -> None:
@@ -18661,51 +18727,54 @@ class PlanetTender:
         self._load(m)
         return m
 
+    def _crest(self, u: float) -> float:
+        """How high the lip stands `u` along: rising from the front to the back axle, then level."""
+        front, level = 0.09583, -0.02222
+        return 0.14028 + 0.0125 * min(1.0, max(0.0, (front - u) / (front - level)))
+
     def _wheels(self, m: Model) -> None:
-        """The green wheels, and outside them their axle boxes in iron horns under the frame."""
-        _dark_fill(m, (-0.09375, 0.10313), 0.035, (0.025, 0.05), PLANET_GEAR)
-        for u in self.axles:
-            m.wheels([u], self.wheel, PLANET_GREEN, 0.0425, half=0.0075)
+        """The green wheels, and outside them their axle boxes under the frame."""
+        black, paints = PLANET_BLACK, (PLANET_TYRE, PLANET_GREEN)
+        _dark_fill(
+            m, (-0.07083, 0.10972), 0.03819, (0.025, 0.04306), PLANET_GEAR, 0.02778, lid=False
+        )
+        _open_wheels(
+            m,
+            self.axles,
+            self.wheel,
+            (0.05208, 0.05972),
+            paints,
+            (0.92, 0.82, 0.2),
+            (10, 0.00181, 0.00139),
+        )
+        bar = _in_stretches([(0.11667, 0.0, 0.05556), (0.15694, 0.0, 0.05556)], 0.01736)
+        for a, b in itertools.pairwise(bar):
+            _squared_timber(m, a, b, 0.00694, 0.00347, black)
         if not keeping_fine():
             return
-        for u in self.axles:
-            _crank_wheel(m, u, self.wheel, 0.0425, PLANET_GREEN, (0.0, 0.0), 10, 0.0, half=0.0075)
-        black = PLANET_BLACK
         with m.fine(), m.polished(-0.5):
-            for u in self.axles:
-                for side in (1.0, -1.0):
-                    for at in (u - 0.01, u + 0.01):
-                        m.box(
-                            (at - 0.00187, at + 0.00187),
-                            _span(side, 0.05063, 0.05375),
-                            (0.02, 0.05),
-                            black,
-                        )
-                    box = _span(side, 0.05063, 0.05656)
+            for u, side in itertools.product(self.axles, (1.0, -1.0)):
+                for at in (u - 0.00833, u + 0.00833):
                     m.box(
-                        (u - 0.00656, u + 0.00656),
-                        box,
-                        (self.wheel - 0.0075, self.wheel + 0.0075),
-                        shade(black, 1.2),
+                        (at - 0.00174, at + 0.00174),
+                        _span(side, 0.06111, 0.06458),
+                        (0.01806, 0.04167),
+                        black,
                     )
-                    m.box(
-                        (u - 0.01875, u + 0.01875),
-                        _span(side, 0.05125, 0.05469),
-                        (0.04344, 0.04594),
-                        shade(black, 1.4),
-                    )
-                    m.box(
-                        (u - 0.01125, u + 0.01125),
-                        _span(side, 0.05125, 0.05469),
-                        (0.04094, 0.04344),
-                        shade(black, 1.2),
-                    )
+                box = (u - 0.00625, u + 0.00625), _span(side, 0.06111, 0.07083), (0.02014, 0.03333)
+                m.box(*box, shade(black, 1.3))
+                spring = (
+                    (u - 0.02778, u + 0.02778),
+                    _span(side, 0.0625, 0.06667),
+                    (0.03611, 0.04028),
+                )
+                m.box(*spring, shade(black, 1.4))
 
     def _frame(self, m: Model) -> None:
         """The deep green frame: between its rails and posts flat bars cross over the dark
-        inside."""
+        inside, and at its back a black beam with the buffers."""
         (back, front), w, (low, high), green = self.body, self.side, self.frame, PLANET_GREEN
-        bays, inner = 4, (low + 0.00438, high - 0.00438)
+        bays, inner = 3, (low + 0.00417, high - 0.00417)
         step = (front - back) / bays
         with m.polished(-0.3):
             for k in range(bays):
@@ -18713,172 +18782,150 @@ class PlanetTender:
             for at, out in ((back, -1.0), (front, 1.0)):
                 end = [(at, v, z) for v, z in ((-w, low), (w, low), (w, high), (-w, high))]
                 if not m.skipping:
-                    m.faces.append(Face(end, green, (out, 0.0, 0.0)))
+                    m.faces.append(_weighed(Face(end, green, (out, 0.0, 0.0)), 0.04))
+            _plating(m, (back, front), (-w, w), high, shade(green, 0.8), 0.03472)
+        _leather_buffers(m, -1.0, back - 0.00417, 0.03611, 0.05799, 0.07083)
         if not keeping_fine():
-            _leather_buffers(m, -1.0, back - 0.008, 0.045, 0.064, 0.106)
             return
-        on, pale, dark = w + parts.LAYER, shade(green, 1.16), shade(green, 0.32)
+        on, pale, dark = w + parts.LAYER, shade(green, 1.16), shade(green, 0.66)
         with m.fine(), m.polished(-0.3):
             for k in range(bays):
-                a, b = back + 0.00187 + step * k, back + step * (k + 1) - 0.00187
+                a, b = back + 0.00208 + step * k, back + step * (k + 1) - 0.00208
                 for side in parts.both(on):
                     lift = math.copysign(parts.LAYER, side)
                     parts.plate(m, (a, b), inner, side, dark)
-                    half = (b - a) / 2
-                    for c in (0, 1):
-                        p = a + half * c
-                        for up in (1, -1):
-                            za, zb = (inner[0], inner[1]) if up > 0 else (inner[1], inner[0])
-                            lift_a, drop_b = za + up * 0.00262, zb - up * 0.00262
-                            shape = [(p, lift_a), (p + half - 0.00281, zb), (p + half, zb)]
-                            shape += [(p + half, drop_b), (p + 0.00281, za), (p, za)]
-                            _flat(
-                                m,
-                                side + lift * (1 if up > 0 else 2),
-                                shape,
-                                shade(pale, (1.0, 0.9)[up < 0]),
-                            )
-            for z in (low + 0.00219, high - 0.00219):
-                for side in parts.both(on):
-                    for k in range(20):
-                        u = back + (front - back) * (k + 0.5) / 20
-                        parts.plate(
+                    for up in (1, -1):
+                        za, zb = inner if up > 0 else inner[::-1]
+                        rise = up * 0.00312
+                        shape = [(a, za + rise), (b - 0.00694, zb), (b, zb), (b, zb - rise)]
+                        shape += [(a + 0.00694, za), (a, za)]
+                        _flat(
                             m,
-                            (u - 0.0008125, u + 0.0008125),
-                            (z - 0.0008125, z + 0.0008125),
-                            side,
-                            shade(green, 1.5),
+                            side + lift * (1 if up > 0 else 2),
+                            shape,
+                            shade(pale, (1.0, 0.9)[up < 0]),
                         )
-            m.box((back - 0.005, back), (-0.06125, 0.06125), (0.05562, 0.0775), PLANET_BLACK)
-        _leather_buffers(m, -1.0, back - 0.005, 0.02812, 0.04, 0.06625)
+            for across in _lengths((-0.06806, 0.06806), 0.02083):
+                m.box((back - 0.00417, back), across, (0.05972, 0.07986), PLANET_BLACK)
 
     def _tank(self, m: Model) -> None:
-        """The tank: three panels a side lined in black with a row of rivets between each two, and
+        """The tank: three panels a side lined in black with two rows of rivets between each two, and
         its sides flaring out into a lip."""
-        (back, front), w, (low, high) = self.body, self.side + 0.00187, self.tank
-        green, lip, top = PLANET_GREEN, self.lip, self.top
+        (back, front), w, (low, high), green = self.body, 0.06458, self.tank, PLANET_GREEN
         if m.skipping:
             return
-        with m.polished(0.05):
-            for side in (1.0, -1.0):
-                wall = [(back, low), (front, low), (front, high), (back, high)]
-                face = Face([(u, side * w, z) for u, z in wall], green, (0.0, side, 0.0))
-                m.faces.append(_weighed(face, 0.45))
-            for at, out in ((front, 1.0), (back, -1.0)):
-                wall = [(at, v, z) for v, z in ((-w, low), (w, low), (w, high), (-w, high))]
-                m.faces.append(_weighed(Face(wall, green, (out, 0.0, 0.0)), 0.3))
-            plan = [(front, w), (back, w), (back, -w), (front, -w)]
-            over = [
-                (front + lip * 0.6, w + lip),
-                (back - lip, w + lip),
-                (back - lip, -w - lip),
-                (front + lip * 0.6, -w - lip),
-            ]
-            inside = ((back + front) / 2, 0.0, (high + top) / 2)
-            for k in range(4):
-                (a, b), (c, d), (e, f), (g, h) = (
-                    plan[k],
-                    plan[(k + 1) % 4],
-                    over[k],
-                    over[(k + 1) % 4],
-                )
-                pieces = max(1, math.ceil(math.hypot(a - c, b - d) / 0.01875))
-                for n in range(pieces):
-                    s, t = n / pieces - 0.002, (n + 1) / pieces + 0.002
-                    foot = [(a + (c - a) * j, b + (d - b) * j) for j in (s, t)]
-                    edge = [(e + (g - e) * j, f + (h - f) * j) for j in (t, s)]
-                    wall = [
-                        *((u, v, high - 0.000625) for u, v in foot),
-                        *((u, v, top) for u, v in edge),
-                    ]
-                    way = _outward(wall, inside)
-                    m.faces.append(_weighed(Face(wall, green, way), 0.9))
-                    inner = [(u * 0.985, v * 0.985, z) for u, v, z in wall]
-                    back_way = (-way[0], -way[1], -way[2])
-                    m.faces.append(
-                        _weighed(Face(inner, shade(green, 0.62), back_way, polish=-1.0), 0.3)
-                    )
-        with m.polished(-1.0):
-            _plating(
-                m,
-                (back + 0.00125, front - 0.00125),
-                (0.00125 - w, w - 0.00125),
-                high,
-                (58, 57, 58),
-                0.01562,
+        cuts, notch = sorted((back, *self.seams, front)), 0.00625
+        # Each panel: where its lining begins and ends along the side, and the lengths the sheet
+        # behind it is cut into, the same as the lining's own, so this is painted after it.
+        panels = []
+        for near, far in itertools.pairwise(cuts):
+            a, b = (
+                near + 0.00694 * (near != back) + 0.00208,
+                far - 0.00694 * (far != front) - 0.00208,
             )
+            parted = (a, a + notch, b - notch, b)
+            panels.append((a, b, _lengths((near, far), 0.01806, parted)))
+        with m.polished(0.05):
+            for side, (_, _, cells) in itertools.product((1.0, -1.0), panels):
+                # In rows, the upper ones painted after the flat top and the coke behind them, each
+                # before the lines on it.
+                rows = (
+                    (low, self.flat + 0.00139, 0.06),
+                    (self.flat, 0.125, 0.06),
+                    (0.12361, high, 0.15),
+                )
+                for (a, b), (z0, z1, share) in itertools.product(cells, rows):
+                    wall = [(a, z0), (b, z0), (b, z1), (a, z1)]
+                    face = Face([(u, side * w, z) for u, z in wall], green, (0.0, side, 0.0))
+                    m.faces.append(_weighed(face, share))
+            for at, out in ((front, 1.0), (back, -1.0)):
+                for a, b in _lengths((-w, w), 0.03472):
+                    wall = [(at, v, z) for v, z in ((a, low), (b, low), (b, high), (a, high))]
+                    m.faces.append(_weighed(Face(wall, green, (out, 0.0, 0.0)), 0.9))
+            self._lip(m, (back, front), w, high)
+        with m.polished(-1.0):
+            floor = (back + 0.00208, front - 0.00208), (0.00208 - w, w - 0.00208), self.flat
+            _plating(m, *floor, (58, 57, 58), 0.01736)
         if not keeping_fine():
             return
-        on, long, tall = w + parts.LAYER, front - back, high - low
-        panel = (long - 0.0175) / 3
-        middle = (low + high) / 2
-        pale = shade(green, 1.5)
-        for k in range(3):
-            at = (back + 0.00594 + panel / 2 + (panel + 0.00281) * k, middle)
-            for shrink, color in ((0.00375, shade(green, 0.35)),):
-                outline = _round_cornered(panel - shrink, tall - 0.00875, 0.00531)
-                _paint_flat(m, _line_along(outline, 0.00162), at, on, color)
-            inner = _round_cornered(panel - 0.00781, tall - 0.01281, 0.00375)
-            _paint_flat(m, _line_along(inner, 0.0006875), at, on, shade(green, 1.45))
+        on, tall, middle = w + parts.LAYER, high - low, (low + high) / 2
+        dark, pale = shade(green, 0.35), shade(green, 1.5)
+        for a, b, cells in panels:
+            outline, centre = _cut_cornered(b - a, tall - 0.00833, notch), (a + b) / 2
+            path = []
+            for (u0, z0), (u1, z1) in itertools.pairwise([*outline, outline[0]]):
+                path.append((u0, z0))
+                if z0 == z1:
+                    between = [(u - centre, z0) for u, _ in cells]
+                    between = [p for p in between if min(u0, u1) + 1e-4 < p[0] < max(u0, u1) - 1e-4]
+                    path += between if u0 < u1 else between[::-1]
+            _paint_flat(m, _line_along(path, 0.00167), (centre, middle), on, dark)
         with m.fine():
-            for k in range(4):
-                u = back + 0.00306 + (panel + 0.00281) * k + (0.0 if k else 0.000625)
-                for j in range(11):
-                    z = low + 0.00375 + (tall - 0.0075) * j / 10
-                    for side in parts.both(on):
-                        parts.plate(
-                            m, (u - 0.00075, u + 0.00075), (z - 0.00075, z + 0.00075), side, pale
-                        )
-            for end, out in ((back, -1.0), (front, 1.0)):
-                for v in (-0.05281, 0.05281, 0.0):
-                    for j in range(11):
-                        z = low + 0.00375 + (tall - 0.0075) * j / 10
-                        parts.front_plate(
-                            m,
-                            end + out * parts.LAYER,
-                            (v - 0.00075, v + 0.00075),
-                            (z - 0.00075, z + 0.00075),
-                            pale,
-                            out,
-                        )
+            for seam, du, k in itertools.product(self.seams, (-0.00243, 0.00243), range(9)):
+                z = low + 0.00347 + (tall - 0.00694) * k / 8
+                for side in parts.both(on):
+                    spot = (seam + du - 0.00083, seam + du + 0.00083), (z - 0.00083, z + 0.00083)
+                    parts.plate(m, *spot, side, pale)
+
+    def _lip(self, m: Model, ends: tuple[float, float], w: float, high: float) -> None:
+        """The lip round the tank: leaning out and up to the crest, its inside darker."""
+        (back, front), lean, green = ends, 0.00694, PLANET_GREEN
+        plan = [(front, w), (back, w), (back, -w), (front, -w)]
+        over = [(front - 0.00139, w + lean), (back - lean, w + lean)]
+        over += [(back - lean, -w - lean), (front - 0.00139, -w - lean)]
+        inside = ((back + front) / 2, 0.0, high + 0.00694)
+        for k in range(4):
+            foot, edge = (plan[k], plan[(k + 1) % 4]), (over[k], over[(k + 1) % 4])
+            for s, t in _lengths((0.0, 1.0), 0.01944 / math.dist(*foot)):
+                low = [tuple(p + (q - p) * j for p, q in zip(*foot, strict=True)) for j in (s, t)]
+                top = [tuple(p + (q - p) * j for p, q in zip(*edge, strict=True)) for j in (t, s)]
+                if k == 3:
+                    top = [(front - 0.00139, v) for _, v in top]
+                wall = [(u, v, high - 0.00069) for u, v in low]
+                wall += [(u, v, self._crest(u) if k < 3 else 0.13542) for u, v in top]
+                way = _outward(wall, inside)
+                m.faces.append(_weighed(Face(wall, green, way), 0.9))
+                # The inner side runs on down to the flat top.
+                within = [(u * 0.985, v * 0.985, z) for u, v, z in wall]
+                within[:2] = [(u, v, self.flat) for u, v, _ in within[:2]]
+                back_way = (-way[0], -way[1], -way[2])
+                hidden = Face(within, shade(green, 0.62), back_way, polish=-1.0)
+                m.faces.append(_weighed(hidden, 0.3))
 
     def _load(self, m: Model) -> None:
         """Coke for the fire heaped ahead, and the water's round lid on the flat top behind."""
-        (back, front), w, base = self.body, self.side - 0.00438, self.tank[1] + 0.0009375
-        ends = (-0.04688, front - 0.0075)
+        (back, front), w, base = self.body, 0.05347, self.flat + 0.00069
+        ends = (-0.00486, front - 0.01111)
 
         def height(u: float, v: float) -> float:
             along = min(1.0, max(0.0, (u - ends[0]) / (ends[1] - ends[0])))
-            return (
-                base
-                + 0.01937
-                * math.sin(math.pi * min(1.0, along * 1.15)) ** 0.6
-                * max(0.0, 1.0 - (v / w) ** 2) ** 0.45
-            )
+            rise = math.sin(math.pi * min(1.0, 0.08 + along * 0.95)) ** 0.6
+            return base + 0.03125 * rise * max(0.0, 1.0 - (v / 0.06597) ** 2) ** 0.45
 
-        _heap(m, ends, w, height, (15, 11))
+        with m.polished(-0.7):
+            _heap(m, ends, w, height, (13, 11))
         if not keeping_fine():
             return
         with m.fine():
-            u = back + 0.02812
-            base = self.tank[1]
+            u = back + 0.02917
             lid = [
-                (0.01531, base),
-                (0.01531, base + 0.00438),
-                (0.01625, base + 0.005),
-                (0.01625, base + 0.00687),
+                (0.01528, base),
+                (0.01528, base + 0.00486),
+                (0.01632, base + 0.00556),
+                (0.01632, base + 0.00764),
             ]
             with m.polished(-1.0):
                 _turned_part(
-                    m, u, [*lid, (0.0, base + 0.00781)], shade(PLANET_GREEN, 0.85), sides=18
+                    m, u, [*lid, (0.0, base + 0.00833)], shade(PLANET_GREEN, 0.85), sides=18
                 )
             grip = [
-                (u, -0.00438, base + 0.0075),
-                (u, -0.00313, base + 0.01031),
-                (u, 0.00313, base + 0.01031),
-                (u, 0.00438, base + 0.0075),
+                (u, -0.00486, base + 0.00764),
+                (u, -0.00347, base + 0.01111),
+                (u, 0.00347, base + 0.01111),
             ]
-            parts.pipe(m, grip, 0.000875, shade(PLANET_BLACK, 1.6), 5)
+            parts.pipe(
+                m, [*grip, (u, 0.00486, base + 0.00764)], 0.00097, shade(PLANET_BLACK, 1.6), 5
+            )
 
 
 ADLER_RED: RGB = (272, 60, 40)
