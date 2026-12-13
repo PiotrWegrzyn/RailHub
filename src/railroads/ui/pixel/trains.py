@@ -1150,7 +1150,7 @@ class Rocket:
     arch = (0.03958, 0.03472, 0.07292)
     axles = (0.05431, -0.09708)
     wheels = (0.04983, 0.02646)
-    tread = (0.04896, 0.05833)
+    tread = (0.05208, 0.06042)
     cylinder = 0.06458
     # The line the pistons work along, from the middle of the cylinder's top cover down to its
     # bottom one, each as (u, z).
@@ -1657,7 +1657,7 @@ class RocketTender:
             0.02778,
             flanks=0.08,
         )
-        tread = (0.04861, 0.05764)
+        tread = (0.05208, 0.06042)
         start = len(m.faces)
         _open_wheels(m, self.axles, r, tread, paints, (0.88, 0.79, 0.24), (10, 0.00125, 0.00104))
         _lit_walls(m, start, ROCKET_LIFT)
@@ -1847,7 +1847,7 @@ class Locomotion:
     flue = 0.07639
     axles = (0.03076, -0.0784)
     wheel = 0.04236
-    tread = (0.04792, 0.05625)
+    tread = (0.05208, 0.06042)
     # Over each axle its crosshead: how high it stands, and where the pin its rods turn is.
     beams = ((0.21215, (0.05194, 0.04236)), (0.23465, (-0.0784, 0.06354)))
     board = 0.10417
@@ -2079,7 +2079,7 @@ class Locomotion:
         brasses top and bottom; the rods that couple the wheels, and the cranks that set the back
         pair a quarter of a turn on."""
         black, brass = shade(LOCO_IRON, 1.35), LOCO_BRASSES
-        top, low = 0.05868, 0.0625
+        top, low = 0.05868, 0.06458
         for (u, side), k in itertools.product(itertools.product((0, 1), (1.0, -1.0)), range(6)):
             axle, (high, (pu, pz)) = self.axles[u], self.beams[u]
             ends, shut = [], 0.00847 / (high - pz)
@@ -2104,14 +2104,14 @@ class Locomotion:
                     )
                     foot = _span(side, low - 0.00208, low + 0.00208)
                     m.box((pu - 0.00347, pu + 0.00347), foot, (pz - 0.00417, pz + 0.00833), brass)
-                at = side * 0.06667
+                at = side * 0.06875
                 coupling = [(fu + (pin - fu) * k / 4, at, fz) for k in range(5)]
                 for a, b in itertools.pairwise(coupling):
                     _squared_timber(m, a, b, 0.00278, 0.00292, shade(STEEL, 0.85))
                 for u in (fu, pin):
-                    box = _span(side, 0.06458, 0.06875)
+                    box = _span(side, 0.06667, 0.07083)
                     m.box((u - 0.00625, u + 0.00486), box, (fz - 0.00312, fz + 0.00312), brass)
-                crank = (pin, side * 0.05937, fz), (bu, side * 0.05937, bz)
+                crank = (pin, side * 0.06215, fz), (bu, side * 0.06215, bz)
                 _squared_timber(m, *crank, 0.00312, 0.00694, black)
 
     def _links(self, m: Model) -> None:
@@ -2266,7 +2266,7 @@ class LocomotionTender:
         """Two pairs of black iron wheels with thin spokes outside a frame of oak beams, whose ends,
         bound in iron, are the buffers."""
         oak, black, (back, front) = LOCO_OAK, LOCO_IRON, self.ends
-        paints, tread = (shade(LOCO_IRON, 1.3), LOCO_WHEEL), (0.04792, 0.05486)
+        paints, tread = (shade(LOCO_IRON, 1.3), LOCO_WHEEL), (0.05208, 0.05972)
         _open_wheels(
             m, self.axles, self.wheel, tread, paints, (0.9, 0.8, 0.2), (10, 0.00076, 0.00069)
         )
@@ -2292,8 +2292,8 @@ class LocomotionTender:
             return
         with m.fine():
             for u in self.axles:
-                _paired(m, u, self.wheel, [(0.02778, 0.00243), (0.04792, 0.00243)], black, 8)
-                hub = [(0.05486, 0.00486), (0.05764, 0.00417)]
+                _paired(m, u, self.wheel, [(0.02778, 0.00243), (0.05208, 0.00243)], black, 8)
+                hub = [(0.05972, 0.00486), (0.0625, 0.00417)]
                 _paired(m, u, self.wheel, hub, LOCO_WHEEL, 12, shade(LOCO_WHEEL, 1.3))
 
     def _sides(self, m: Model) -> None:
