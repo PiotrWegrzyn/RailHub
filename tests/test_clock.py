@@ -3,6 +3,18 @@ import pytest
 from railroads.sim.clock import END_YEAR, SECONDS_PER_MONTH, START_YEAR, GameClock
 
 
+def test_the_day_runs_from_the_first_to_the_last_of_the_month() -> None:
+    clock = GameClock(months=25, first_year=1850)
+    days = []
+
+    for share in (0.0, 0.5, 0.999):
+        clock.seconds = share * clock.seconds_per_month
+        days.append(clock.day)
+
+    assert clock.date == "February 1852"
+    assert days == [1, 15, 29]
+
+
 def test_a_month_turns_over_after_its_seconds_of_play() -> None:
     clock = GameClock()
 
