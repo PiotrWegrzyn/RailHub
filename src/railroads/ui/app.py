@@ -484,7 +484,7 @@ class App:
             spotlight.want(())
             self.view.spotlit = {}
             return
-        spotlight.want(asked.spots(self.game, self.seen()), asked.drags)
+        spotlight.want(tutorial.spots(self.game, self.seen()), asked.drags)
         stations = self.view.constructions
         self.view.spotlit = {
             cell: asked.place
