@@ -90,6 +90,7 @@ from railroads.ui.pixel.art.stations import (
     station_shade,
     station_sprite,
 )
+from railroads.ui.pixel.crossings import NO_CROSSINGS, Crossings
 from railroads.ui.pixel.farmsteads import STAYS, Foot, Grown, is_mild, moved
 from railroads.ui.pixel.ground_palette import (
     ASPHALT_HALF,
@@ -460,6 +461,7 @@ class Scenery:
         elevation: Elevation | None = None,
         roads: FloatArray | None = None,
         streets: Streets = NO_STREETS,
+        crossings: Crossings = NO_CROSSINGS,
     ) -> Self:
         return finish(
             cls.of_steps(
@@ -471,6 +473,7 @@ class Scenery:
                 elevation,
                 roads,
                 streets,
+                crossings,
             )
         )
 
@@ -485,6 +488,7 @@ class Scenery:
         elevation: Elevation | None = None,
         roads: FloatArray | None = None,
         streets: Streets = NO_STREETS,
+        crossings: Crossings = NO_CROSSINGS,
     ) -> Steps[Self]:
         """`of` a part at a time: the buildings by track are placed a few cells at a time the
         first time, as a game loads, which takes long for a big railway. With the table of the
@@ -637,7 +641,10 @@ class Scenery:
             lambda: _plot_grounds(constructions, projection, sheet, plots),
             lambda: _yards_and_quays(grid, projection, sheet, spots, fronts),
             lambda: _kerbside(
-                roads, streets, constructions, projection, sheet, station_levels or {}
+                roads, streets, constructions, projection, sheet, station_levels or {}, crossings
+            ),
+            lambda: _closed_roads(
+                crossings, constructions, projection, sheet, station_levels or {}
             ),
             lambda: _stations(constructions, projection, sheet, station_levels or {}),
             lambda: _quaysides(grid, projection, sheet, spots, fronts),
@@ -666,9 +673,11 @@ class Scenery:
         # faces passes before it, no further in than its quayside.
         raised[before + np.array(list(fronts), dtype=np.int64)] = False
         raised[len(px) - len(fronts) :] = [front.behind_bridge for front in fronts.values()]
-        # No track but a station's own runs through its cell.
+        # Stations and what closes the roads at level crossings stand by track of their own to a
+        # fraction of a pixel, never under raised track.
         exact = np.zeros(px.shape, dtype=bool)
-        exact[len(px) - len(fronts) - len(parts[-2][2]) : len(px) - len(fronts)] = True
+        beside_track = len(parts[-2][2]) + len(parts[-3][2])
+        exact[len(px) - len(fronts) - beside_track : len(px) - len(fronts)] = True
         raised &= ~exact
         under |= flat | raised
         yield
@@ -1118,6 +1127,7 @@ def _kerbside(
     projection: PixelProjection,
     sheet: SpriteSheet,
     levels: Mapping[Cell, int],
+    crossings: Crossings = NO_CROSSINGS,
 ) -> tuple[FloatArray, FloatArray, IntArray, FloatArray]:
     """Who and what goes along the roads in the road table `roads`
     (railroads.ui.pixel.ground.Ground.road_table) and stands beside them
@@ -1128,7 +1138,7 @@ def _kerbside(
     if roads is None or not len(roads):
         none = np.zeros(0)
         return none, none, np.zeros(0, dtype=np.int64), none
-    stands = along_roads(roads, streets, sheet)
+    stands = along_roads(roads, streets, sheet, crossings.closed(len(roads)))
     tile_map = constructions.tile_map
     rows, cols = tile_map.grid.cell_on_map(stands.x, stands.y)
     px, py = projection.to_pixels(stands.x, stands.y)
@@ -1137,6 +1147,40 @@ def _kerbside(
     clear &= ~_on_beds(constructions, projection, stands.x, stands.y, stands.long)
     px, py = px[clear], py[clear]
     return px, py, stands.sprite[clear], py
+
+
+def _closed_roads(
+    crossings: Crossings,
+    constructions: Constructions,
+    projection: PixelProjection,
+    sheet: SpriteSheet,
+    levels: Mapping[Cell, int],
+) -> tuple[FloatArray, FloatArray, IntArray, FloatArray]:
+    """What closes the roads where track crosses them on the level (railroads.ui.pixel.crossings),
+    on both sides of the track, and the hut of who minds it, where there is room for one: where
+    each stands in art pixels, its sprite, and how far down the picture it stands."""
+    closures = crossings.closures()
+    x = np.array([each.x for each in closures], dtype=np.float64)
+    y = np.array([each.y for each in closures], dtype=np.float64)
+    sprite = np.array([sheet.index(each.sprite) for each in closures], dtype=np.int64)
+    if not len(sprite):
+        return x, y, sprite, y
+    px, py = projection.to_pixels(x, y)
+    kept = np.ones(len(sprite), dtype=bool)
+    huts = np.flatnonzero([each.hut for each in closures])
+    if len(huts):
+        tile_map = constructions.tile_map
+        rows, cols = tile_map.grid.cell_on_map(x[huts], y[huts])
+        clear = tile_map.terrain[rows, cols] == Terrain.LAND
+        clear &= ~_in_houses(constructions, projection, levels, px[huts], py[huts])
+        room = np.full(len(huts), HUT_ROOM)
+        clear &= ~_on_beds(constructions, projection, x[huts], y[huts], room)
+        kept[huts] = clear
+    return px[kept], py[kept], sprite[kept], py[kept]
+
+
+# How far from the bed of any track a keeper's hut stands at the least, in cells.
+HUT_ROOM = 1.6 / CELL_METRES
 
 
 def _in_houses(
