@@ -1178,7 +1178,7 @@ def test_electric_track_hangs_wires_over_it(sheet: SpriteSheet) -> None:
 
     wired = (electric != plain).any(axis=-1)
     bare = track_chunk(sheet, [], resolution=FINEST)[1]
-    track_rows = np.flatnonzero((plain != bare).any(axis=-1).any(axis=1))
+    track_rows = np.flatnonzero(track_drawn(plain, bare).any(axis=1))
     assert wired.any(axis=1)[: track_rows.min()].any()
 
 
