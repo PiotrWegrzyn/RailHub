@@ -218,7 +218,7 @@ def draw_engine_icon(
     high = (low.x + ICON_BOX[0], low.y + ICON_BOX[1])
     draw_list.add_rect_filled(low, high, color_u32(PICTURE_BACK), 3.0)
     density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
-    texture, (width, height) = picture(train.engine, density)
+    texture, (width, height) = picture(train.engine, 2 * density)
     room = (ICON_BOX[0] - 2 * FRAME_WIDTH - 2, ICON_BOX[1] - 2 * FRAME_WIDTH - 2)
     scale = min(room[0] / width, room[1] / height)
     left = low.x + (ICON_BOX[0] - width * scale) / 2

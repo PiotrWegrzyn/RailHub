@@ -162,13 +162,15 @@ def spoked_wheel(
     spokes: int = 8,
     weight: bool = False,
     tyre: RGB = TYRE,
+    half: float = 0.012,
 ) -> None:
-    """The face of a wheel on both sides, over the box models.Model.wheels makes `v` out: a
-    rim round spokes, a hub, and for a driving wheel a counterweight between spokes."""
+    """The face of a wheel on both sides, over the one models.Model.wheels makes `v` out and `half`
+    as thick either side of there: a rim round spokes, a hub, and for a driving wheel a
+    counterweight between spokes."""
     if not keeping_fine():
         return
     with m.fine():
-        for side in both(v + 0.012):
+        for side in both(v + half):
             out = _side(side)
             z = radius
             ring(m, u, z, radius * 0.98, side + out * LAYER, tyre, 24)
@@ -177,7 +179,7 @@ def spoked_wheel(
             for k in range(spokes):
                 angle = 2 * math.pi * (k + 0.5) / spokes
                 end = (u + radius * 0.8 * math.cos(angle), z + radius * 0.8 * math.sin(angle))
-                bar(m, (u, z), end, max(0.008, radius * 0.16), side + out * 3 * LAYER, color)
+                bar(m, (u, z), end, max(half * 2 / 3, radius * 0.16), side + out * 3 * LAYER, color)
             if weight:
                 corners = []
                 for k in range(7):
@@ -190,15 +192,18 @@ def spoked_wheel(
                         )
                     )
                 m.faces.append(Face(corners, color, (0, out, 0)))
-            ring(m, u, z, max(0.008, radius * 0.24), side + out * 5 * LAYER, hub, 10)
+            ring(m, u, z, max(half * 2 / 3, radius * 0.24), side + out * 5 * LAYER, hub, 10)
 
 
-def disc_wheel(m: Model, u: float, radius: float, v: float, color: RGB) -> None:
-    """The face of a solid wheel on both sides: a tyre, a dished disc and a bright hub."""
+def disc_wheel(
+    m: Model, u: float, radius: float, v: float, color: RGB, half: float = 0.012
+) -> None:
+    """The face of a solid wheel on both sides, `v` out and `half` as thick either side of there: a
+    tyre, a dished disc and a bright hub."""
     if not keeping_fine():
         return
     with m.fine():
-        for side in both(v + 0.012):
+        for side in both(v + half):
             out = _side(side)
             ring(m, u, radius, radius * 0.98, side + out * LAYER, shade(color, 1.25), 14)
             ring(m, u, radius, radius * 0.78, side + out * 2 * LAYER, color, 14)
@@ -212,9 +217,14 @@ def axle_box(m: Model, u: float, z: float, v: float, color: RGB = IRON) -> None:
     with m.fine():
         for side in both(v):
             out = _side(side)
-            inner, outer = sorted((side, side + out * 0.014))
-            m.box((u - 0.018, u + 0.018), (inner, outer), (z - 0.016, z + 0.016), color)
-            m.box((u - 0.04, u + 0.04), (inner, outer), (z + 0.018, z + 0.026), shade(color, 1.3))
+            inner, outer = sorted((side, side + out * 0.00933))
+            m.box((u - 0.012, u + 0.012), (inner, outer), (z - 0.01067, z + 0.01067), color)
+            m.box(
+                (u - 0.02667, u + 0.02667),
+                (inner, outer),
+                (z + 0.012, z + 0.01733),
+                shade(color, 1.3),
+            )
 
 
 def bogie_frame(
@@ -246,46 +256,57 @@ def buffers(
     beam: RGB | None = BUFFER_BEAM,
     width: float = 0.075,
     heads: RGB = STEEL,
+    apart: float = 0.05,
 ) -> None:
     """A buffer beam across the end at `end`, or none where the model has one, two round
-    buffers on it and a hook between."""
+    buffers on it, each `apart` from the middle, and a hook between."""
     if not keeping_fine():
         return
     out = _side(end)
     with m.fine():
         if beam is not None:
             m.box(
-                tuple(sorted((end, end + out * 0.012))),
+                tuple(sorted((end, end + out * 0.24 * apart))),
                 (-width, width),
-                (z - 0.022, z + 0.022),
+                (z - 0.44 * apart, z + 0.44 * apart),
                 beam,
             )
         else:
-            end -= out * 0.012
-        for v in (-0.05, 0.05):
+            end -= out * 0.24 * apart
+        for v in (-apart, apart):
             start = len(m.faces)
-            m.cylinder_along(tuple(sorted((end + out * 0.012, end + out * 0.03))), 0.008, z, IRON)
+            m.cylinder_along(
+                tuple(sorted((end + out * 0.24 * apart, end + out * 0.6 * apart))),
+                0.16 * apart,
+                z,
+                IRON,
+            )
             m.move(start, 0.0, v)
-            front_ring(m, end + out * 0.032, z, 0.016, heads, v, 12)
+            front_ring(m, end + out * 0.64 * apart, z, 0.32 * apart, heads, v, 12)
         m.box(
-            tuple(sorted((end + out * 0.012, end + out * 0.028))),
-            (-0.008, 0.008),
-            (z - 0.008, z + 0.006),
+            tuple(sorted((end + out * 0.24 * apart, end + out * 0.56 * apart))),
+            (-0.16 * apart, 0.16 * apart),
+            (z - 0.16 * apart, z + 0.12 * apart),
             IRON,
         )
 
 
-def coupler(m: Model, end: float, z: float) -> None:
-    """A knuckle coupler sticking out of the end at `end`, for cars and modern engines."""
+def coupler(m: Model, end: float, z: float, reach: float = 0.034) -> None:
+    """A knuckle coupler sticking `reach` out of the end at `end`, for cars and modern engines."""
     if not keeping_fine():
         return
     out = _side(end)
     with m.fine():
-        m.box(tuple(sorted((end, end + out * 0.028))), (-0.012, 0.012), (z - 0.01, z + 0.008), IRON)
         m.box(
-            tuple(sorted((end + out * 0.02, end + out * 0.034))),
-            (-0.02, 0.02),
-            (z - 0.012, z + 0.01),
+            tuple(sorted((end, end + out * 0.824 * reach))),
+            (-0.353 * reach, 0.353 * reach),
+            (z - 0.294 * reach, z + 0.235 * reach),
+            IRON,
+        )
+        m.box(
+            tuple(sorted((end + out * 0.588 * reach, end + out * reach))),
+            (-0.588 * reach, 0.588 * reach),
+            (z - 0.353 * reach, z + 0.294 * reach),
             IRON,
         )
 
@@ -414,12 +435,12 @@ def end_ladder(m: Model, end: float, z: tuple[float, float], color: RGB = BRIGHT
     z0, z1 = z
     out = _side(end)
     with m.fine():
-        for v in (-0.03, 0.03):
-            front_plate(m, end + out * LAYER, (v - 0.003, v + 0.003), (z0, z1), color)
-        rungs = max(2, round((z1 - z0) / 0.025))
+        for v in (-0.02, 0.02):
+            front_plate(m, end + out * LAYER, (v - 0.002, v + 0.002), (z0, z1), color)
+        rungs = max(2, round((z1 - z0) / 0.01667))
         for k in range(rungs):
             at = z0 + (z1 - z0) * (k + 0.5) / rungs
-            front_plate(m, end + out * LAYER, (-0.03, 0.03), (at - 0.002, at + 0.002), color)
+            front_plate(m, end + out * LAYER, (-0.02, 0.02), (at - 0.00133, at + 0.00133), color)
 
 
 def lamp(m: Model, end: float, z: float, v: float, color: RGB = LAMP, size: float = 0.012) -> None:

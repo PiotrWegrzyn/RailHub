@@ -66,7 +66,7 @@ def test_everything_drawn_for_the_streets_comes_along_some_road() -> None:
 def test_the_rooms_along_the_kerbs_are_long_enough_for_what_waits_there(age: int) -> None:
     waiting = [PASSERS[one.kind] for one in WAITING if one.ages[0] <= age <= one.ages[1]]
 
-    longest = max(2 * one.ahead * one.size for one in waiting)
+    longest = max(2 * one.ahead for one in waiting)
 
     assert longest <= ROOMS[age]
 

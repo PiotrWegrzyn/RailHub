@@ -581,13 +581,12 @@ def _camp_smoke(
 def _camp_hand(
     p: Painter, x: float, y: float, shirt: RGB, pose: str, facing: int = 1, tool: RGB = CAMP_STEEL
 ) -> None:
-    """A logger standing on (x, y), a fifth over his true size like every hand at the works: dark
-    trousers held up by braces over a flannel shirt of `shirt`, a felt hat; swinging an axe over
+    """A logger standing on (x, y): dark trousers held up by braces over a flannel shirt of `shirt`, a felt hat; swinging an axe over
     his shoulder if `pose` is "axe", bent to the lever of a cant hook if "hook", pulling a saw at
     waist height if "saw", walking with a goad if "walk", stirring a pot with a ladle in a white
     apron if "cook", or stepping back with an arm thrown up to call the fall if "call"; facing
     right or with `facing` -1 left."""
-    s = 1.2 * METRE
+    s = METRE
     fc = facing
     lean = {"axe": 0.12, "hook": 0.34, "saw": 0.2, "walk": 0.08, "cook": 0.18, "call": -0.08}[pose]
     hip = (x, y - 0.9 * s)
@@ -682,14 +681,11 @@ def _camp_hand(
     p.blob(hx - 0.13 * s, hy - 0.25 * s, hx + 0.13 * s, hy - 0.05 * s, shade(CAMP_HAT, 1.15))
 
 
-def _camp_horse(
-    p: Painter, x: float, y: float, facing: int, coat: RGB, metre: float, w: float = 0
-) -> None:
+def _camp_horse(p: Painter, x: float, y: float, facing: int, coat: RGB, w: float = 0) -> None:
     """A heavy draught horse in skidding harness standing on (x, y) along the lit walls, its
-    head the way they run down to the front if `facing` is 1 and up to the back if -1, drawn
-    `metre` units to a metre: 2.6 m from nose to tail and 1.65 m to the withers, a dark mane
+    head the way they run down to the front if `facing` is 1 and up to the back if -1: 2.6 m from nose to tail and 1.65 m to the withers, a dark mane
     and tail, pale feathered feet, a black collar with brass hames and traces running back."""
-    m = metre
+    m = METRE
 
     def at(s: float, z: float, d: float = 0) -> Point:
         px, py = _iso(x, y, facing * s * m, (w + d) * m)
@@ -755,21 +751,20 @@ def _camp_horse(
 def _camp_team(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> None:
     """A pair of draught horses at (u, v) skidding a felled trunk up the skid road towards the
     deck, its butt chained to their evener, and the teamster walking beside them."""
-    m = 1.2 * METRE
     log_from, log_to = u + 2.6, u + 10.5
     _camp_log(p, f, (log_from, v + 0.5), (log_to, v + 0.5), 0.05, 0.42, rng)
     chain = (60, 58, 62)
-    _bar(p, f.at(u + 1.8, v + 0.5, 0.55), f.at(log_from + 0.1, v + 0.5, 0.45), 0.06 * METRE, chain)
+    _bar(p, f.at(u + 1.55, v + 0.5, 0.55), f.at(log_from + 0.1, v + 0.5, 0.45), 0.06 * METRE, chain)
     _bar(
         p,
-        f.at(u + 1.75, v - 0.4, 0.6),
-        f.at(u + 1.75, v + 1.4, 0.6),
+        f.at(u + 1.5, v - 0.4, 0.6),
+        f.at(u + 1.5, v + 1.4, 0.6),
         0.14 * METRE,
         shade(TIMBER, 0.8),
     )
     for side, coat in ((1.15, CAMP_COATS[1]), (-0.1, CAMP_COATS[0])):
         x, y = f.at(u, v + side)
-        _camp_horse(p, x, y, -1, coat, m)
+        _camp_horse(p, x, y, -1, coat)
     _camp_hand(p, *f.at(u + 3.4, v - 1.5), CAMP_SHIRTS[0], "walk", -1)
 
 
@@ -939,9 +934,9 @@ def _camp_fire(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> 
 
 
 def _camp_dog(p: Painter, x: float, y: float, facing: int) -> None:
-    """The camp dog lying on (x, y), drawn half as big again as it is so it shows: a brown dog
-    with a pale chest, its head up and its tail curled round."""
-    s = 1.5 * METRE
+    """The camp dog lying on (x, y): a brown dog with a pale chest, its head up and its tail
+    curled round."""
+    s = METRE
     fc = facing
     p.blob(x - 0.5 * s, y - 0.18 * s, x + 0.5 * s, y + 0.06 * s, (40, 34, 30))
     p.blob(x - 0.45 * s, y - 0.34 * s, x + 0.3 * s, y, CAMP_DOG)
@@ -1391,11 +1386,10 @@ CLAY_SHIRTS: tuple[RGB, ...] = ((236, 232, 222), (96, 122, 170), (176, 72, 58), 
 
 
 def _clay_hand(p: Painter, x: float, y: float, shirt: RGB, pose: str, facing: int = 1) -> None:
-    """A brickfield hand standing on (x, y), drawn a fifth over his true size so he reads among
-    the works: cord trousers, a shirt of `shirt` with its sleeves rolled, a flat cap; bent over
+    """A brickfield hand standing on (x, y): cord trousers, a shirt of `shirt` with its sleeves rolled, a flat cap; bent over
     a spade cutting clay if `pose` is "dig", leaning on the handles of a barrow ahead of him if
     "push", or upright working at a table if "stand", facing right or with `facing` -1 left."""
-    s = 1.2 * METRE
+    s = METRE
     f = facing
     trousers, cap = (78, 66, 58), (54, 50, 48)
     lean = {"dig": 0.38, "push": 0.42, "stand": 0.06}[pose]

@@ -117,7 +117,8 @@ vec4 track(int made, vec2 uv, bool flat_laid, vec2 art, float seed, vec2 spot, v
     // the middle of a pixel, or between two, as many pixels apart as the rails are, rounded.
     float top_line = -lean * @RAIL_HIGH@;
     float gauge_px = @GAUGE@ / max(abs(level > 0.0 ? downward.y : across.y), 1e-9);
-    float apart_px = max(1.0, floor(gauge_px + 0.5));
+    // From afar two pixels apart at the least, or the two would show as one.
+    float apart_px = max(gauge_px > 1.1 ? 2.0 : 1.0, floor(gauge_px + 0.5));
     bool even = mod(apart_px, 2.0) > 0.5;
     float moved = 0.0, settled = flat_laid ? level : 0.0;
     if (settled > 0.0) {

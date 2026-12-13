@@ -14,7 +14,7 @@ from railroads.ui.pixel.art.aircraft import AIR_MIDDLE, AIR_SITE, _air_lit
 from railroads.ui.pixel.art.arms_and_rails import _cylinder
 from railroads.ui.pixel.art.homes import Face, _ledge, _pane, _rod
 from railroads.ui.pixel.art.painter import RGB, Painter, Point, Sprite, along_hex, shade
-from railroads.ui.pixel.art.parts import BEAST, METRE, _bar
+from railroads.ui.pixel.art.parts import METRE, _bar
 from railroads.ui.pixel.art.studio_and_giga import (
     _sg_at,
     _sg_box,
@@ -344,19 +344,13 @@ def _sf_figure(
         )
 
 
-def _sf_horse(
-    p: Painter, at: Local, coat: RGB, mane: RGB, k: float = 2.0, stride: float = 0.0
-) -> None:
-    """A heavy draught horse in a local frame `at`, its head towards +a, drawn `k` times its size
-    so it shows among the buildings like every beast (parts.BEAST): legs with dark hooves and
+def _sf_horse(p: Painter, at: Local, coat: RGB, mane: RGB, stride: float = 0.0) -> None:
+    """A heavy draught horse in a local frame `at`, its head towards +a: legs with dark hooves and
     pale feathered feet, a deep barrel, an arched neck under its mane, a long head with pricked
     ears, a full tail and its black collar; `stride` swings its legs as it walks."""
 
-    def q(a: float, s: float, h: float) -> P3:
-        return at(a * k, s * k, h * k)
-
     def rod(a0, s0, h0, a1, s1, h1, wide, colour):
-        _sg_rod(p, q(a0, s0, h0), q(a1, s1, h1), wide * k, colour)
+        _sg_rod(p, at(a0, s0, h0), at(a1, s1, h1), wide, colour)
 
     far, near = shade(coat, 0.68), coat
     hoof, feather = (40, 36, 34), (222, 214, 196)
@@ -364,16 +358,16 @@ def _sf_horse(
         rod(a, s, 1.0, a + swing, s, 0.1, 0.17, far)
         rod(a + swing, s, 0.0, a + swing, s, 0.22, 0.2, shade(feather, 0.7))
     rod(-0.92, 0.0, 1.38, -1.1, 0.0, 0.55, 0.2, mane)
-    _sf_ellipse(p, lambda a, s, h: q(a, s, h), -0.02, 1.2, 0.82, 0.36, near)
-    _sf_ellipse(p, lambda a, s, h: q(a, s, h), -0.52, 1.25, 0.38, 0.37, shade(near, 1.04))
-    _sf_ellipse(p, lambda a, s, h: q(a, s, h), 0.5, 1.22, 0.37, 0.39, near)
-    _sf_ellipse(p, lambda a, s, h: q(a, s, h), -0.12, 1.44, 0.6, 0.1, shade(near, 1.16))
-    _sf_ellipse(p, lambda a, s, h: q(a, s, h), 0.0, 0.98, 0.6, 0.12, shade(near, 0.82))
-    neck = [q(0.42, 0, 1.4), q(0.8, 0, 2.02), q(1.06, 0, 1.98), q(0.94, 0, 1.18)]
+    _sf_ellipse(p, at, -0.02, 1.2, 0.82, 0.36, near)
+    _sf_ellipse(p, at, -0.52, 1.25, 0.38, 0.37, shade(near, 1.04))
+    _sf_ellipse(p, at, 0.5, 1.22, 0.37, 0.39, near)
+    _sf_ellipse(p, at, -0.12, 1.44, 0.6, 0.1, shade(near, 1.16))
+    _sf_ellipse(p, at, 0.0, 0.98, 0.6, 0.12, shade(near, 0.82))
+    neck = [at(0.42, 0, 1.4), at(0.8, 0, 2.02), at(1.06, 0, 1.98), at(0.94, 0, 1.18)]
     p.polygon([_sg_at(*c) for c in neck], near)
     rod(0.46, 0.02, 1.6, 0.86, 0.02, 2.08, 0.14, mane)
-    _sf_ellipse(p, lambda a, s, h: q(a, s, h), 1.2, 1.8, 0.34, 0.12, near, tilt=-0.85)
-    _sf_ellipse(p, lambda a, s, h: q(a, s, h), 1.38, 1.58, 0.08, 0.08, shade(near, 0.7))
+    _sf_ellipse(p, at, 1.2, 1.8, 0.34, 0.12, near, tilt=-0.85)
+    _sf_ellipse(p, at, 1.38, 1.58, 0.08, 0.08, shade(near, 0.7))
     rod(0.98, 0.0, 2.0, 0.95, 0.0, 2.22, 0.07, near)
     for a, s, swing in ((-0.62, 0.2, stride), (0.48, 0.2, -stride)):
         rod(a, s, 1.02, a + swing, s, 0.1, 0.18, near)
@@ -737,8 +731,8 @@ def _salt_lantern(p: Painter, u: float, v: float, z0: float, rng: random.Random)
 def _salt_gin(p: Painter, rng: random.Random) -> None:
     """The horse gin that winds the shaft's ropes: a great rope drum on an upright axle under a
     steep octagonal roof of shingles on six timber posts, four long sweeps out from its foot,
-    two of them drawn round by a grey and a bay draught horse walking their ring, drawn twice
-    their size like every beast, with a lad walking behind."""
+    two of them drawn round by a grey and a bay draught horse walking their ring, with a lad
+    walking behind."""
     gu, gv = SALT_GIN
     reach = SALT_GIN_ROOF
     posts = [
@@ -785,9 +779,9 @@ def _salt_gin(p: Painter, rng: random.Random) -> None:
             _sf_rod(p, a, b, 0.14, SALT_BEAM)
     for angle, *_ in walkers:
         end = (
-            gu + (SALT_GIN_WALK - 1.0) * math.cos(angle),
-            gv + (SALT_GIN_WALK - 1.0) * math.sin(angle),
-            2.3,
+            gu + (SALT_GIN_WALK - 0.4) * math.cos(angle),
+            gv + (SALT_GIN_WALK - 0.4) * math.sin(angle),
+            1.5,
         )
         _sf_rod(p, (gu, gv, 2.3), end, 0.28, SALT_BEAM)
         _sf_rod(p, (gu, gv, 2.7), _sf_lerp((gu, gv, 2.3), end, 0.55), 0.16, SALT_BEAM)
@@ -816,9 +810,9 @@ def _salt_gin_horse(
     one."""
     angle, hu, hv, heading = walker
     coat = SALT_GREY_HORSE if angle < 0 else SALT_BAY_HORSE
-    _sf_horse(p, _sf_along(hu, hv, heading), coat, shade(coat, 0.5), BEAST / M, 0.12)
+    _sf_horse(p, _sf_along(hu, hv, heading), coat, shade(coat, 0.5), 0.12)
     if angle < 0:
-        bu, bv = hu - 3.4 * math.cos(heading), hv + 3.4 * math.sin(heading)
+        bu, bv = hu - 1.9 * math.cos(heading), hv + 1.9 * math.sin(heading)
         _sf_figure(p, bu, bv, (96, 84, 70), hat="cap", hat_colour=(70, 60, 50))
 
 
@@ -1269,35 +1263,30 @@ def _salt_shed(p: Painter, rng: random.Random) -> None:
 
 
 def _salt_cart(p: Painter, u: float, v: float, rng: random.Random) -> None:
-    """A long cart loaded with casks of salt, a grey horse in its shafts, drawn as big as its
-    horse like every beast's cart."""
-    k = BEAST / M
-    at = _sf_along(u, v, 0.0)
-
-    def q(a: float, s: float, h: float) -> P3:
-        return at(a * k, s * k, h * k)
+    """A long cart loaded with casks of salt, a grey horse in its shafts."""
+    q = _sf_along(u, v, 0.0)
 
     body = (112, 92, 70)
-    for a in (-1.0, 0.6):
-        _sf_wheel(p, lambda a_, s_, h_: q(a_, s_, h_), a, 0.62, 0.45, (96, 74, 54))
+    for a in (-1.2, 0.72):
+        _sf_wheel(p, q, a, 0.74, 0.54, (96, 74, 54))
     _sg_solid(
         p,
-        [q(-1.6, -0.6, 0.62), q(1.0, -0.6, 0.62), q(1.0, 0.6, 0.62), q(-1.6, 0.6, 0.62)],
-        [q(-1.6, -0.6, 0.78), q(1.0, -0.6, 0.78), q(1.0, 0.6, 0.78), q(-1.6, 0.6, 0.78)],
+        [q(-1.92, -0.72, 0.74), q(1.2, -0.72, 0.74), q(1.2, 0.72, 0.74), q(-1.92, 0.72, 0.74)],
+        [q(-1.92, -0.72, 0.94), q(1.2, -0.72, 0.94), q(1.2, 0.72, 0.94), q(-1.92, 0.72, 0.94)],
         body,
         shade(body, 1.15),
         edge=0.7,
     )
-    for a in (-1.2, -0.6, 0.0, 0.6):
-        for s in (-0.28, 0.28):
-            pu, pv, pz = q(a, s, 0.78)
+    for a in (-1.44, -0.72, 0.0, 0.72):
+        for s in (-0.34, 0.34):
+            pu, pv, pz = q(a, s, 0.94)
             _salt_cask(p, pu, pv, pz, lying=False)
-    _sf_rod(p, q(-1.6, 0.62, 0.95), q(1.0, 0.62, 0.95), 0.12 * k, shade(body, 0.8))
-    for s in (-0.4, 0.4):
-        _sf_rod(p, q(1.0, s, 0.7), q(2.3, s, 0.95), 0.07 * k, SALT_BEAM)
-    for a in (-1.0, 0.6):
-        _sf_wheel(p, lambda a_, s_, h_: q(a_, s_, h_), a, -0.62, 0.45, (96, 74, 54))
-    _sf_horse(p, _sf_along(*q(2.9, 0.0, 0.0)[:2], 0.0), SALT_GREY_HORSE, (120, 116, 110), k)
+    _sf_rod(p, q(-1.92, 0.74, 1.14), q(1.2, 0.74, 1.14), 0.14, shade(body, 0.8))
+    for s in (-0.48, 0.48):
+        _sf_rod(p, q(1.2, s, 0.84), q(3.3, s, 1.14), 0.08, SALT_BEAM)
+    for a in (-1.2, 0.72):
+        _sf_wheel(p, q, a, -0.74, 0.54, (96, 74, 54))
+    _sf_horse(p, _sf_along(*q(3.0, 0.0, 0.0)[:2], 0.0), SALT_GREY_HORSE, (120, 116, 110))
 
 
 def _salt_spruce(p: Painter, u: float, v: float, high: float, rng: random.Random) -> None:
@@ -1503,61 +1492,62 @@ def _salt_rick(p: Painter, u: float, v: float, rng: random.Random) -> None:
 
 def _salt_coach(p: Painter, u: float, v: float, rng: random.Random) -> None:
     """The coach that brought visitors from town waiting by the road: a dark green body on four
-    yellow wheels, its coachman on the box and a pair of bays in its pole, drawn as big as its
-    horses like every beast's carriage."""
-    k = BEAST / M
-    at = _sf_along(u, v, 0.0)
-
-    def q(a: float, s: float, h: float) -> P3:
-        return at(a * k, s * k, h * k)
-
-    def lq(a_: float, s_: float, h_: float) -> P3:
-        return q(a_, s_, h_)
-
+    yellow wheels, its coachman on the box and a pair of bays in its pole."""
+    q = _sf_along(u, v, 0.0)
     body, wheel = (46, 74, 58), (196, 150, 64)
-    for a, r in ((-1.0, 0.52), (0.75, 0.4)):
-        _sf_wheel(p, lq, a, 0.7, r, wheel, 12)
+    for a, r in ((-1.2, 0.62), (0.9, 0.48)):
+        _sf_wheel(p, q, a, 0.84, r, wheel, 12)
     _sg_solid(
         p,
-        [q(-1.55, -0.62, 0.62), q(0.55, -0.62, 0.62), q(0.55, 0.62, 0.62), q(-1.55, 0.62, 0.62)],
-        [q(-1.55, -0.62, 1.7), q(0.55, -0.62, 1.7), q(0.55, 0.62, 1.7), q(-1.55, 0.62, 1.7)],
+        [q(-1.86, -0.74, 0.74), q(0.66, -0.74, 0.74), q(0.66, 0.74, 0.74), q(-1.86, 0.74, 0.74)],
+        [q(-1.86, -0.74, 2.04), q(0.66, -0.74, 2.04), q(0.66, 0.74, 2.04), q(-1.86, 0.74, 2.04)],
         body,
         shade(body, 0.7),
         edge=0.6,
     )
     _sg_face(
         p,
-        [q(-1.3, -0.63, 1.05), q(-0.1, -0.63, 1.05), q(-0.1, -0.63, 1.55), q(-1.3, -0.63, 1.55)],
+        [
+            q(-1.56, -0.76, 1.26),
+            q(-0.12, -0.76, 1.26),
+            q(-0.12, -0.76, 1.86),
+            q(-1.56, -0.76, 1.86),
+        ],
         (40, 50, 60),
     )
     _sg_face(
         p,
-        [q(-1.35, -0.64, 0.66), q(-1.35, -0.64, 1.6), q(-1.3, -0.64, 1.6), q(-1.3, -0.64, 0.66)],
+        [
+            q(-1.62, -0.77, 0.79),
+            q(-1.62, -0.77, 1.92),
+            q(-1.56, -0.77, 1.92),
+            q(-1.56, -0.77, 0.79),
+        ],
         (200, 160, 70),
     )
     _sg_solid(
         p,
-        [q(-1.6, -0.66, 1.7), q(0.6, -0.66, 1.7), q(0.6, 0.66, 1.7), q(-1.6, 0.66, 1.7)],
-        [q(-1.5, -0.56, 1.82), q(0.5, -0.56, 1.82), q(0.5, 0.56, 1.82), q(-1.5, 0.56, 1.82)],
+        [q(-1.92, -0.79, 2.04), q(0.72, -0.79, 2.04), q(0.72, 0.79, 2.04), q(-1.92, 0.79, 2.04)],
+        [q(-1.8, -0.67, 2.18), q(0.6, -0.67, 2.18), q(0.6, 0.67, 2.18), q(-1.8, 0.67, 2.18)],
         (40, 40, 44),
         edge=0.7,
     )
     _sg_solid(
         p,
-        [q(0.55, -0.55, 0.9), q(1.05, -0.55, 0.9), q(1.05, 0.55, 0.9), q(0.55, 0.55, 0.9)],
-        [q(0.55, -0.55, 1.25), q(1.05, -0.55, 1.25), q(1.05, 0.55, 1.25), q(0.55, 0.55, 1.25)],
+        [q(0.66, -0.66, 1.08), q(1.26, -0.66, 1.08), q(1.26, 0.66, 1.08), q(0.66, 0.66, 1.08)],
+        [q(0.66, -0.66, 1.5), q(1.26, -0.66, 1.5), q(1.26, 0.66, 1.5), q(0.66, 0.66, 1.5)],
         shade(body, 0.85),
         edge=0.7,
     )
-    cu, cv, cz = q(0.8, 0.0, 1.25)
+    cu, cv, cz = q(0.96, 0.0, 1.5)
     _sf_figure(p, cu, cv, (60, 40, 36), legs=(60, 40, 36), hat="top", hat_colour=(30, 30, 30), z=cz)
-    _sf_rod(p, q(1.0, 0.0, 0.8), q(2.4, 0.0, 0.95), 0.08 * k, (40, 34, 30))
-    for a, r in ((-1.0, 0.52), (0.75, 0.4)):
-        _sf_wheel(p, lq, a, -0.7, r, wheel, 12)
+    _sf_rod(p, q(1.2, 0.0, 0.96), q(3.48, 0.0, 1.08), 0.1, (40, 34, 30))
+    for a, r in ((-1.2, 0.62), (0.9, 0.48)):
+        _sf_wheel(p, q, a, -0.84, r, wheel, 12)
     for s_ in (0.45, -0.45):
-        hu, hv, _ = q(3.0, s_, 0.0)
+        hu, hv, _ = q(3.12, s_, 0.0)
         _sf_horse(
-            p, _sf_along(hu, hv, 0.0), (118, 70, 44) if s_ > 0 else (98, 58, 38), (40, 30, 26), k
+            p, _sf_along(hu, hv, 0.0), (118, 70, 44) if s_ > 0 else (98, 58, 38), (40, 30, 26)
         )
 
 

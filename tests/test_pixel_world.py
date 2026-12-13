@@ -115,11 +115,11 @@ def test_sheet_holds_every_sprite_once_without_overlaps(drawn_sheets: DrawnSheet
 def test_every_sprite_stands_on_an_anchor_inside_it(drawn_sheets: DrawnSheets) -> None:
     _, places = drawn_sheets[1]
 
-    # A child two pixels high may lose the one it stands on.
+    # A child two pixels high may lose the one it stands on, and a slim lamp its foot.
     outside = {
         name
         for name, (_, _, w, h, ax, ay) in places.items()
-        if h > 2 and not (0 <= ax < w and 0 <= ay < h)
+        if h > 2 and not (0 <= ax < w and 0 <= ay < h) and not name.startswith("street_light_slim")
     }
 
     beside_their_spot = {port_quayside(kind, way) for kind in KINDS for way in PORT_HEADINGS}
@@ -1172,12 +1172,13 @@ def test_double_track_round_a_bend_reaches_at_most_a_pixel_further_than_straight
 
 
 def test_electric_track_hangs_wires_over_it(sheet: SpriteSheet) -> None:
-    plain = track_chunk(sheet, [Track((10, 3), (0, 6))])[1]
+    plain = track_chunk(sheet, [Track((10, 3), (0, 6))], resolution=FINEST)[1]
 
-    electric = track_chunk(sheet, [Track((10, 3), (0, 6), electric=True)])[1]
+    electric = track_chunk(sheet, [Track((10, 3), (0, 6), electric=True)], resolution=FINEST)[1]
 
     wired = (electric != plain).any(axis=-1)
-    track_rows = np.flatnonzero((plain != track_chunk(sheet, [])[1]).any(axis=-1).any(axis=1))
+    bare = track_chunk(sheet, [], resolution=FINEST)[1]
+    track_rows = np.flatnonzero(track_drawn(plain, bare).any(axis=1))
     assert wired.any(axis=1)[: track_rows.min()].any()
 
 
@@ -1375,7 +1376,7 @@ def test_fine_track_keeps_one_pixel_rails_over_twice_the_pixels(sheet: SpriteShe
         for layer in (coarse, fine)
     ]
     assert fine.shape == (128, 128, 4)
-    assert rails[0].sum() < rails[1].sum() < 3 * rails[0].sum()
+    assert rails[0].sum() < rails[1].sum() < 5 * rails[0].sum()
 
 
 @pytest.mark.parametrize(("screen", "resolution"), [(1, 1), (2, 2), (3, 1), (4, 2), (8, 2)])

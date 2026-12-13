@@ -18,7 +18,6 @@ from railroads.ui.pixel.track_art import (
     RAIL_STOPS_FROM,
     ROAD_CLEAR,
     STOP_GAUGE,
-    TRACK_SIZE,
     WIRE,
     TrackArt,
 )
@@ -248,7 +247,7 @@ def test_an_engine_coming_out_of_a_station_stands_clear_of_its_stops(
     ends: tuple[int, int], width: TrackWidth
 ) -> None:
     track = track_of(Station(CELL, ends), onward(ends[0], width))
-    metre = GAUGE * TRACK_SIZE / STOP_GAUGE
+    metre = GAUGE / STOP_GAUGE
 
     found = rails(track, stations=True)
 
