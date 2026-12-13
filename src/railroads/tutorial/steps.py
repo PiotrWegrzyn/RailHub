@@ -972,6 +972,9 @@ class Step:
     # What must still be so of this step's work for the steps that need it, if less than doing it
     # took.
     holds: Callable[[Game, Seen], bool] | None = None
+    # Whether the step waits for trains to run, so one standing while the player sets up its
+    # schedule has to be let go first.
+    runs: bool = False
     # Whether the new year's cards come while the step is shown; in the rest of the tutorial the
     # year turns without them.
     cards: bool = False
@@ -1137,6 +1140,7 @@ BASICS: tuple[Step, ...] = (
         spots=_at_speed(WAITING_SPEED),
         sights=both_towns,
         told=delivery_told,
+        runs=True,
         needs=("A train",),
     ),
     Step(
@@ -1145,6 +1149,10 @@ BASICS: tuple[Step, ...] = (
             (
                 f"A car can take whichever of up to {MIX_MOST} goods you drop on it. Passengers "
                 "and mail need cars of their own."
+            ),
+            (
+                "While you change a schedule its train waits at its stop. It leaves once you press "
+                "Done or close the window."
             ),
         ),
         f"Open Trains and its {SCHEDULES_TAB} tab. Under Ashford, drag another good, such as "
@@ -1183,6 +1191,7 @@ BASICS: tuple[Step, ...] = (
         spots=_at_speed(WAITING_SPEED),
         sights=both_towns,
         told=mix_told,
+        runs=True,
         needs=("A train", "One car, two goods"),
     ),
 )
@@ -1281,6 +1290,7 @@ GOODS: tuple[Step, ...] = (
         spots=_at_speed(ROUND_SPEED),
         sights=both_towns,
         told=beer_told,
+        runs=True,
         needs=("A train", "A wider station", "Hops for the brewery"),
     ),
     Step(
@@ -1350,6 +1360,7 @@ TRAINS: tuple[Step, ...] = (
         spots=_at_speed(WAITING_SPEED),
         sights=shared_track,
         told=signal_told,
+        runs=True,
         needs=("A train", "A coal train"),
     ),
     Step(
@@ -1385,6 +1396,7 @@ TRAINS: tuple[Step, ...] = (
         spots=_at_speed(ROUND_SPEED),
         sights=lambda game: [*near(game, COALBROOK_STATION)[:1], *both_towns(game)],
         told=ride_told,
+        runs=True,
         needs=("A coal train",),
     ),
     Step(
@@ -1417,6 +1429,7 @@ TRAINS: tuple[Step, ...] = (
         spots=_at_speed(ROUND_SPEED),
         sights=lambda game: [*near(game, COALBROOK_STATION)[:1], *both_towns(game)],
         told=full_load_told,
+        runs=True,
         needs=("A coal train", "Wait for a full load"),
     ),
 )
@@ -1504,6 +1517,7 @@ WORKS: tuple[Step, ...] = (
         spots=_at_speed(ROUND_SPEED),
         sights=lambda game: [*near(game, ELMWOOD_STATION)[:1], *both_towns(game)],
         told=furniture_told,
+        runs=True,
         needs=("A train for the planks",),
     ),
     Step(
@@ -1536,6 +1550,7 @@ WORKS: tuple[Step, ...] = (
         spots=_at_speed(ROUND_SPEED),
         sights=both_towns,
         told=chain_told,
+        runs=True,
         needs=("A train", "The last stage"),
     ),
     Step(
@@ -1828,6 +1843,8 @@ class Tutorial:
     looking: bool = False
     held: bool = False
     by_itself: bool = False
+    # Whether trains stand at their stops for the player to finish setting up their schedule.
+    standing: bool = False
     # The place in STEPS of the step whose work is gone and asked for again before the one shown.
     again: int | None = None
 
@@ -1843,6 +1860,13 @@ class Tutorial:
         work is gone."""
         step = self.current
         return step if step is None or self.again is None else STEPS[self.again]
+
+    def spots(self, game: Game, seen: Seen) -> tuple[str, ...]:
+        """The buttons to frame now: Done first while trains stand for their schedule."""
+        step = self.asked
+        if step is None:
+            return ()
+        return ("schedule_done",) if self.standing else step.spots(game, seen)
 
     @property
     def station(self) -> Cell | None:
@@ -1876,6 +1900,7 @@ class Tutorial:
         if self.step not in self.finished:
             missing = gone(step, game, seen)
             self.again = None if missing is None else STEPS.index(missing)
+            self.standing = step.runs and missing is None and bool(game.railway.schedules.held)
             if missing is not None or not step.done(game, seen):
                 return
             self.finished.add(self.step)
@@ -1930,6 +1955,7 @@ class Tutorial:
         self.left = None
         self.looking = False
         self.again = None
+        self.standing = False
 
     def cards_come(self) -> None:
         """Goes on to the step on the supply cards as the new year's cards come, whichever step

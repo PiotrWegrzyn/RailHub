@@ -33,6 +33,7 @@ NEXT = f"Next  {fa.ICON_FA_ARROW_RIGHT}"
 BACK = f"{fa.ICON_FA_ARROW_LEFT}##back"
 NEXT_WIDTH = 110.0
 # What it says when the work of a step before is gone, over what that step asked for.
+STANDING = "Your train waits while you set up its schedule. Press Done, or close the window."
 GONE = "Something this step needs is gone. Put it back first:"
 # The mouse anywhere on the window, on a button of it too.
 HOVERED = (
@@ -126,6 +127,9 @@ def _draw_task(tutorial: Tutorial, step: Step) -> None:
         colored(BRASS, f"{fa.ICON_FA_HAND_POINT_RIGHT}  {tutorial.asked.task}")
         return
     if not step.task:
+        return
+    if tutorial.standing and not tutorial.done:
+        colored(BRASS, f"{fa.ICON_FA_HAND_POINT_RIGHT}  {STANDING}")
         return
     if tutorial.done:
         colored(GROWN, f"{fa.ICON_FA_CHECK}  {step.task}")

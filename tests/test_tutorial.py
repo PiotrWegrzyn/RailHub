@@ -406,6 +406,49 @@ def test_wheat_brought_by_a_train_since_left_without_cars_is_no_delivery() -> No
     assert tutorial.done and tutorial.asked is step("The first delivery")
 
 
+def test_a_train_standing_for_its_schedule_is_let_go_first() -> None:
+    game = with_train([Good.WHEAT, Good.PASSENGERS])
+    schedules = game.railway.schedules
+    tutorial = Tutorial(step=STEPS.index(step("The first delivery")))
+    open_tab = Seen(trains_tab=SCHEDULES_TAB)
+    schedules.held = schedules.all[0].name
+    tutorial.update(game, open_tab)
+    held = tutorial.standing, tutorial.spots(game, open_tab)
+
+    schedules.held = ""
+    tutorial.update(game, open_tab)
+
+    assert held == (True, ("schedule_done",))
+    assert not tutorial.standing
+    assert tutorial.spots(game, open_tab) == ("speed:6",)
+
+
+def test_a_train_bought_with_its_schedule_open_leaves_as_the_next_step_begins(
+    context: None,
+) -> None:
+    saved = make_tutorial()
+    game = with_schedule([Good.WHEAT, Good.PASSENGERS], [])
+    app = at_step(replace(saved, game=game), "A train")
+    schedule = game.railway.schedules.all[0]
+    trains = app.view.build.trains
+    trains.open, trains.tab, trains.chosen_schedule = True, SCHEDULES_TAB, schedule.name
+    frame(app)
+    schedule.stops[0].cars.append(Good.WHEAT)
+    game.railway.buy(schedule=schedule)
+    frame(app)
+    frame(app)
+    held = game.railway.schedules.held
+
+    assert app.tutorial is not None
+    app.tutorial.next()
+    frame(app)
+    frame(app)
+
+    assert held == schedule.name
+    assert not trains.open
+    assert game.railway.schedules.held == ""
+
+
 def test_passengers_alone_are_no_first_delivery() -> None:
     game = with_train([Good.WHEAT, Good.PASSENGERS])
     game.railway.station_goods(BROOKBY_STATION).moved.unloaded[Good.PASSENGERS] = 30.0
