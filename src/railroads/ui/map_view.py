@@ -216,6 +216,31 @@ class OnGround:
         return sx, sy - self._elevation.lift(x, y) * self._camera.pixel_scale
 
 
+# How long the mouse must rest in a cell, in seconds, before a station's first month there is
+# worked out, and how long that may take of each frame.
+FIRST_MONTH_REST_S = 0.12
+FIRST_MONTH_STEP_S = 0.006
+
+
+@dataclass
+class _FirstMonth:
+    """A station's first month in a cell, worked out a little a frame (MapView._station_preview)."""
+
+    steps: Steps[StationPreview]
+    since: float
+    preview: StationPreview | None = None
+
+    def work_on(self, seconds: float) -> None:
+        until = time.perf_counter() + seconds
+        while self.preview is None:
+            try:
+                next(self.steps)
+            except StopIteration as done:
+                self.preview = done.value
+            if time.perf_counter() >= until:
+                return
+
+
 class MapView:
     def __init__(self, game: Game, world: WorldLand | None = None) -> None:
         self.game = game
@@ -309,6 +334,8 @@ class MapView:
         # What a station built in the cell under the mouse would reach, and what each station
         # standing reaches.
         self._station_previewed: Kept[StationPreview] = Kept()
+        # The first month of a station built there, being worked out since when, or worked out.
+        self._first_month: Kept[_FirstMonth] = Kept()
         self._built_previewed: KeptFor[Cell, StationPreview] = KeptFor()
         # The station the mouse rests on, and since when, in imgui's seconds.
         self._resting: tuple[Cell, float] | None = None
@@ -1389,7 +1416,8 @@ class MapView:
         if self.hovered is None or over_minimap or self._side_window_open():
             return
         if self.build.tool in (Tool.STATION, Tool.MOVE_STATION):
-            draw_station_preview(self._station_preview(self.hovered), below)
+            preview, counted = self._station_preview(self.hovered)
+            draw_station_preview(preview, below, counted)
             return
         station = self.rested_station(imgui.get_time())
         if station is not None:
@@ -1428,11 +1456,24 @@ class MapView:
             lambda: self.growth.station_trade.preview(station, delivery, collection, platforms),
         )
 
-    def _station_preview(self, cell: Cell) -> StationPreview:
-        """What a station built in a cell would reach, worked out again only for another cell,
+    def _station_preview(self, cell: Cell) -> tuple[StationPreview, bool]:
+        """What a station built in a cell would have in its first month, and whether that is
+        counted yet: worked out a little a frame once the mouse has rested there for FIRST_MONTH_REST_S,
+        what last month left over round it standing in until then. Again only for another cell,
         once the buildings change or a month on."""
         key = (cell, self.constructions.version, self.growth.last_trade)
-        return self._station_previewed.get(key, lambda: self.growth.station_trade.preview(cell))
+        trade = self.growth.station_trade
+        month = self._first_month.get(
+            key, lambda: _FirstMonth(trade.preview_steps(cell), time.perf_counter())
+        )
+        if month.preview is None:
+            hello_imgui.request_refresh()
+            if time.perf_counter() - month.since >= FIRST_MONTH_REST_S:
+                month.work_on(FIRST_MONTH_STEP_S)
+        if month.preview is not None:
+            return month.preview, True
+        rough = self._station_previewed.get(key, lambda: trade.preview(cell, rough=True))
+        return rough, False
 
     def _signal_layer(self) -> SignalLayer:
         if self._signals is None:
