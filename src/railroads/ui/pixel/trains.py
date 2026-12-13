@@ -59089,7 +59089,7 @@ def _on_shade(drawing: Sprite, times: int) -> Sprite:
         )
         shade = np.maximum(low * np.float32(SHADE_DARK), close * np.float32(CLOSE_DARK))
     else:
-        whole = np.minimum(solid, 63) * np.uint8(4)
+        whole = np.minimum(solid * np.uint16(4), 255).astype(np.uint8)
         line = np.asarray(Image.fromarray(whole).filter(ImageFilter.MaxFilter(3)))
         shade = line.astype(np.float32)
     shade = shade * (1.0 - solid / np.float32(255.0))
