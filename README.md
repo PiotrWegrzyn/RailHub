@@ -84,10 +84,12 @@ the tutorial gives the money, a car of hops, the beer brewed of them and the lin
 all went. Trains: a station among the mines joined to the line, a coal train of its own, one train
 waiting for the other at a red signal, a second track, what a ride costs with empty cars and waiting
 for full ones behind shut padlocks; the money for the station, its track, the train and the second
-track is given. The company: the Towns lens; buying shares of a farm; the supply and demand boards;
-and buying a lot, for which it gives the money too. Money given for a step skipped is taken back. A
-chapter after the first starts with the railway the first builds three months old, or goes on in the
-same game. As a step begins the tool in hand is put away, time slows to its usual speed, and the
+track is given. The company: the Towns lens; the reports, with what stations and track cost a month;
+buying control of an orchard whose apples the train carries and a lot of land, for both of which it
+gives the money; the supply and demand boards; what the company is worth against its target, and
+going bankrupt; and how to begin a game of one's own. Money given for a step skipped is taken back.
+A chapter after the first starts with the railway the first builds three months old, or goes on in
+the same game. As a step begins the tool in hand is put away, time slows to its usual speed, and the
 windows over the map close unless the step goes on in them. The window
 (`railroads.ui.tutorial_panel`) stands clear of what its step is about: on the right, on the left
 for the lenses, at the lower left over the trains and the station window, and as one line under the

@@ -11,12 +11,14 @@ moved onto a bigger map by land bought goes on where it was."""
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
-from railroads.sim.clock import MONTHS_PER_YEAR, SECONDS_PER_MONTH
+from railroads.sim.clock import END_YEAR, MONTHS_PER_YEAR, SECONDS_PER_MONTH
+from railroads.sim.company import BANKRUPT_MONTHS, BOOK_SHARE, TARGETS, Difficulty
 from railroads.sim.constructions import BuildingKind, TrackWidth
 from railroads.sim.demolition import DEMOLITION_PER_POINT
 from railroads.sim.finance import (
     LEVEL_PRICES,
     STATION_UPKEEP,
+    STATION_UPKEEP_RISE,
     TRACK_PRICE,
     TRACK_UPKEEP,
     TRACK_WIDTH_FACTORS,
@@ -35,7 +37,7 @@ from railroads.sim.goods import (
 )
 from railroads.sim.grids import Cell
 from railroads.sim.lots import FIRST_FIBONACCI, PRICE_UNIT, Lots, fibonacci
-from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOTS
+from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOT, LOTS, PAYBACK_YEARS, SHARES
 from railroads.sim.points import Points
 from railroads.sim.railway import REACH_LEVEL
 from railroads.sim.reach import LOCAL_REACH
@@ -52,6 +54,7 @@ from railroads.tutorial.place import (
     COALBROOK_STATION,
     MINES,
     SHOWN_FARM,
+    SHOWN_ORCHARD,
 )
 from railroads.words import counted, dollars, times
 
@@ -72,6 +75,8 @@ HOPS_A_BEER = BREWING.per_unit[Need.HOPS]
 ROUND_SPEED = 10
 # What Ashford has to share a car with its wheat, in the order the tutorial drags it there.
 SHARING = (Good.APPLES, Good.CHICKENS)
+# The fewest shares bought at once that give control of a building.
+CONTROL_LOT = min(lot for lot in LOTS if lot >= CONTROL * SHARES)
 # The tab of the trains window the schedules are on.
 SCHEDULES_TAB = "Schedules"
 # How many coal cars the tutorial asks for, and how much of a car counts as full.
@@ -89,6 +94,9 @@ class Seen:
     selected: Cell | None = None
     # Whether the supply and demand boards are open.
     boards_open: bool = False
+    # Whether the reports are open, and whether what the company's worth is made of shows.
+    reports_open: bool = False
+    worth_shown: bool = False
     # The tab open in the trains window, and the schedule shown there; None while it is shut.
     trains_tab: str | None = None
     schedule: str | None = None
@@ -303,6 +311,47 @@ def lot_offers(lots: Lots | None) -> list[Cell]:
 
 def price_of_a_lot(game: Game) -> float:
     return 0.0 if game.lots is None else game.lots.price()
+
+
+def price_of_control(game: Game) -> float:
+    """What shares enough to control the marked orchard cost, if the player owns none yet."""
+    owners = game.growth.owners
+    price = owners.lot_price(SHOWN_ORCHARD, BuildingKind.ORCHARD)
+    return 0.0 if price is None or owners.count() else price * CONTROL_LOT / LOT
+
+
+def shares_told(game: Game) -> str:
+    """What the first shares the player bought bring a month."""
+    owners = game.growth.owners
+    for kind in owners.kinds():
+        for cell in owners.cells():
+            owned = int(owners.shares(kind)[cell])
+            whole = owners.price_to_buy(kind, cell)
+            if not owned or whole is None:
+                continue
+            month = whole / PAYBACK_YEARS / MONTHS_PER_YEAR * owned / SHARES
+            control = (
+                " You control it now, so a gold dollar hangs over it."
+                if owners.controls(cell, kind)
+                else ""
+            )
+            return (
+                f"Your {owned} shares of the {kind.value} bring up to {dollars(month)} a "
+                f"month.{control}"
+            )
+    return ""
+
+
+def costs_told(game: Game) -> str:
+    """What stations and track cost last month."""
+    books = game.finances.last_month
+    stations, track = (-books.get(f"{what} upkeep", 0.0) for what in ("station", "track"))
+    if not stations and not track:
+        return ""
+    return (
+        f"Last month your stations cost {dollars(stations)} and your track {dollars(track)} to "
+        "keep."
+    )
 
 
 def price_of_a_level(game: Game) -> float:
@@ -1128,20 +1177,42 @@ COMPANY: tuple[Step, ...] = (
         on_left=True,
     ),
     Step(
+        "What it all costs",
+        (
+            (
+                "Stations and track cost money every month, even with no train running. A station "
+                f"of level 1 costs {dollars(STATION_UPKEEP[0])} and of level 2 "
+                f"{dollars(STATION_UPKEEP[1])}, and {STATION_UPKEEP_RISE:.0%} more every year. "
+                "Reports list what came in and what went out, by month, quarter or year."
+            ),
+        ),
+        "Open Reports (G, or the chart at the top).",
+        lambda game, seen: seen.reports_open,
+        spots=spots("reports"),
+        told=costs_told,
+    ),
+    Step(
         "Shares",
         (
             (
-                "You can buy shares of any building that makes something. Your part of what it "
-                f"makes goes to your stations first, and they pay you for it. With {CONTROL:.0%} "
-                "you control the building. Shares can be sold "
-                f"{HOLD_MONTHS // MONTHS_PER_YEAR} years after you buy them."
+                "With shares of a building, your part of what it makes goes to your stations "
+                "first. They pay you its market price, and you earn the freight as well once it "
+                "is used. A full station buys no more, so choose what your trains carry, such as "
+                "these apples."
+            ),
+            (
+                f"{CONTROL:.0%} gives control: you can keep its goods for your own trains. Shares "
+                f"can be sold {HOLD_MONTHS // MONTHS_PER_YEAR} years after you buy them. You have "
+                f"been given the money for {CONTROL_LOT} of them."
             ),
         ),
-        f"Right-click the marked farm, press Shares, then Buy {LOTS[0]}.",
+        f"Right-click the marked orchard, press Shares, then Buy {CONTROL_LOT}.",
         lambda game, seen: game.growth.owners.count() > 0,
-        lambda game: [SHOWN_FARM],
-        spots("buy_shares"),
+        lambda game: [SHOWN_ORCHARD],
+        spots("shares", f"buy_shares:{CONTROL_LOT}"),
         opens_card=True,
+        gift=price_of_control,
+        told=shares_told,
     ),
     Step(
         "Supply and demand",
@@ -1149,7 +1220,8 @@ COMPANY: tuple[Step, ...] = (
             (
                 f"Every January you raise {SUPPLY_PICKS} supply cards and {DEMAND_PICKS} demand "
                 "card. Supply brings new "
-                "buildings and engines but lowers prices; demand opens new buyers and raises them."
+                "buildings and engines but lowers prices; demand opens new buyers and raises them. "
+                "The game waits while you choose."
             ),
         ),
         "Open the supply and demand boards (Y, or the scales at the top) and hover the marks "
@@ -1172,18 +1244,41 @@ COMPANY: tuple[Step, ...] = (
         gift=price_of_a_lot,
     ),
     Step(
-        "That's it",
+        "The goal, and debt",
         (
             (
-                "Find what a town is short of, and bring it. Raise a station's level to reach more "
-                "buildings, lay double track where trains wait for each other, and on long lines "
-                "leave a station on the way to refuel at."
+                f"The goal is what your company is worth on 1 January {END_YEAR}: "
+                f"{dollars(TARGETS[Difficulty.NORMAL])} on Normal. It counts your cash, your shares "
+                f"and {BOOK_SHARE:.0%} of what your stations, track and trains cost today."
             ),
             (
-                "Help (H) lists every building, good and engine. To play a real game, leave for "
-                "the main menu with the house at the top and start a new one."
+                "Upkeep is charged even if you have no cash left. Begin "
+                f"{BANKRUPT_MONTHS} months in a row in debt and the company goes bankrupt, which "
+                "ends the game."
             ),
         ),
+        "Rest the mouse on your company's worth at the top to see what it is made of.",
+        lambda game, seen: seen.worth_shown,
+        spots=spots("worth"),
+    ),
+    Step(
+        "Your own game",
+        (
+            (
+                "Start small: one short line from where there is food to spare to a town that goes "
+                "hungry, with passengers and mail both ways. Let it earn before you build the next, "
+                "and keep some cash for the upkeep."
+            ),
+            (
+                "Then look for what towns are short of. Help (H) lists every building, good and "
+                "engine."
+            ),
+            (
+                "You can play on here, or press the house at the top for the main menu and start a "
+                "new game."
+            ),
+        ),
+        spots=spots("menu"),
     ),
 )
 
@@ -1208,7 +1303,7 @@ CHAPTERS = (
     Chapter("Basics", "Stations, track, a train and its first delivery", 7, BASICS),
     Chapter("Goods", "Who gets what, how far a station reaches and a first chain", 4, GOODS),
     Chapter("Trains", "A second line, signals, double track and full loads", 6, TRAINS),
-    Chapter("The company", "Towns, shares, supply and demand, and more land", 3, COMPANY),
+    Chapter("The company", "Costs, shares, supply and demand, land and the goal", 5, COMPANY),
 )
 # Every step, the chapters one after another.
 STEPS: tuple[Step, ...] = tuple(step for chapter in CHAPTERS for step in chapter.steps)

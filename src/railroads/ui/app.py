@@ -33,7 +33,7 @@ from railroads.tutorial.game import make_tutorial
 from railroads.tutorial.steps import Seen, Tutorial
 from railroads.ui import kit, spotlight
 from railroads.ui.build_menu import Tool
-from railroads.ui.goal_view import draw_goal_news
+from railroads.ui.goal_view import WORTH, draw_goal_news
 from railroads.ui.help_window import HelpWindow
 from railroads.ui.history_pictures import HistoryPictures, opening_center
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS
@@ -426,7 +426,7 @@ class App:
 
     def _point_the_way(self) -> None:
         """Frames what the tutorial's step wants clicked and marks its cells on the map, until
-        it is done or while it is folded away. As a step begins, the tool in hand is put away, so
+        its task is done or while it is folded away. As a step begins, the tool in hand is put away, so
         a click too many on Next builds nothing, time slows to its usual speed, so months don't
         pass while the player reads, the view goes to the step's cells, and unless it goes on in
         the trains window the windows over the map close and the lens goes off."""
@@ -455,7 +455,7 @@ class App:
             # A building's card left open stays in front of every window and would hide the step.
             self.view.selected = self.view.shares_of = None
         self._map_hidden = hidden
-        if step is None or tutorial.done or tutorial.folded:
+        if step is None or tutorial.folded or (step.task and tutorial.done):
             spotlight.want(())
             self.view.spotlit = []
             return
@@ -472,6 +472,8 @@ class App:
             lens="satisfaction" if moods else None if view.lens is None else view.lens.value,
             selected=view.selected,
             boards_open=self.tiles.open,
+            reports_open=self.reports.open,
+            worth_shown=WORTH.hovered,
             trains_tab=trains.tab if trains.open else None,
             schedule=trains.chosen_schedule,
             buying_train=trains.buy.open,
