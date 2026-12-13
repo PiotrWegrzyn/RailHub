@@ -23,7 +23,7 @@ from railroads.sim.finance import TRAIN_RESALE
 from railroads.sim.goods import Good, Mix, freight_of, without_good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway, Ride
-from railroads.sim.schedules import MOST_CARS, Schedule
+from railroads.sim.schedules import MOST_CARS, Schedule, loading_of, shape_of
 from railroads.sim.trains import (
     ENGINES,
     Car,
@@ -213,6 +213,11 @@ class TrainsWindow:
     # The schedule whose stops are drawn now, and the train they are drawn for, if any.
     _editing: Schedule | None = None
     _riders: list[Train] = field(default_factory=list)
+    # The schedule open and its stops and cars as last seen, whether the player has changed them
+    # and not said they are done, so its trains wait, and whether one was drawn this frame.
+    _seen: tuple[object, ...] = ()
+    _setting_up: bool = False
+    _schedule_drawn: bool = False
     # The stop a car is being dragged along, to another place among its cars.
     _dragged: Stop | None = None
 
@@ -259,7 +264,9 @@ class TrainsWindow:
         ground: GroundPicture,
         picture: EnginePicture,
     ) -> None:
+        railway.schedules.held = ""
         if not self.open:
+            self._seen, self._setting_up = (), False
             self.buy.open = False
             self._drawn = False
             return
@@ -282,8 +289,11 @@ class TrainsWindow:
             expanded,
             still_open,
         ):
+            self._schedule_drawn = False
             if expanded:
                 self._draw_tabs(railway, supplies, ground, picture)
+            if not self._schedule_drawn:
+                self._seen, self._setting_up = (), False
         self.open = still_open
         bought = self.buy.draw(
             railway,
@@ -495,6 +505,16 @@ class TrainsWindow:
             return
         imgui.end_disabled()
         tip("Move or sell its trains first" if trains else "Delete this schedule", disabled=True)
+        if self._setting_up and trains:
+            imgui.same_line(0, 16)
+            if toggle_button(
+                f"{fa.ICON_FA_CHECK}  Done",
+                True,
+                "Its trains wait at their stops while you change it. Done lets them go, as does\n"
+                "leaving this schedule or closing the window",
+            ):
+                self._setting_up = False
+            spot("schedule_done")
         self._draw_refuel_mode(railway, schedule)
         problem = schedule.problem if trains else self._none_on_sale(railway, schedule)
         if problem:
@@ -534,6 +554,21 @@ class TrainsWindow:
         self.schedule_map.draw(railway, view, ground, supplies, trains)
         imgui.end_child()
         schedules.settle(schedule)
+        self._hold(railway, schedule)
+
+    def _hold(self, railway: Railway, schedule: Schedule) -> None:
+        """Has the trains of the schedule open wait at their stops from when the player changes its
+        stops or cars, or at once while it has no cars yet, until they are done."""
+        self._schedule_drawn = True
+        own = schedule.own_stops()
+        seen = schedule.name, shape_of(own), loading_of(own)
+        if self._seen[:1] != seen[:1]:
+            self._setting_up = not any(stop.cars for stop in own)
+        elif self._seen != seen:
+            self._setting_up = True
+        self._seen = seen
+        if self._setting_up:
+            railway.schedules.held = schedule.name
 
     def _buy_button(self, railway: Railway, schedule: Schedule | None, key: str = "") -> None:
         """The button opening the screen to buy a train for the schedule open, greyed out while

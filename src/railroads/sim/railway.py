@@ -1091,6 +1091,9 @@ class Railway:
             train.refuelling = max(0.0, train.refuelling - months)
         if train.shed == IN_SHED:
             leaving = train.stops[(train.heading - 1) % len(train.stops)]
+            if self.schedules.holds(train):
+                train.status = BEING_SET_UP
+                return
             if not self._wait_for_load(train, leaving, months):
                 return
         elif not train.path:
@@ -1102,6 +1105,9 @@ class Railway:
             if train.waiting > 0 and not self._wait_for_load(train, leaving, months):
                 return
         if not train.path:
+            if self.schedules.holds(train):
+                train.status = BEING_SET_UP
+                return
             leaving = train.stops[(train.heading - 1) % len(train.stops)]
             here = leaving.cell
             if train.platform in self.constructions.platforms(leaving.cell):
@@ -1651,6 +1657,10 @@ def _newest(opened: tuple[str, ...]) -> tuple[str, ...]:
         for name in opened
         if sum(ENGINES[newer].outdates(ENGINES[name]) for newer in opened) < NEWEST_SHOWN
     )
+
+
+# What a train says while it waits at a stop for the player to set up its schedule.
+BEING_SET_UP = "Waits until its schedule is set up"
 
 
 def gave_way_status(train: Train) -> str:
