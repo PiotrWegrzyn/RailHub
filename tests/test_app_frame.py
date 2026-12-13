@@ -1200,9 +1200,20 @@ def test_escape_cancels_the_track_being_laid_and_leaves_the_windows_open(context
     assert all(windows_open(app))
 
 
+def test_escape_puts_away_the_tool_in_hand_before_it_closes_any_window(context: None) -> None:
+    app = made_app()
+    app.view.build.choose(Tool.STATION)
+    frame(app)
+
+    press_escape(app)
+
+    assert app.view.build.tool == Tool.NONE
+    assert all(windows_open(app))
+
+
 def test_escape_with_nothing_being_built_closes_every_open_window(context: None) -> None:
     app = made_app()
-    app.view.build.track_from = None
+    app.view.build.choose(Tool.NONE)
     app.view.build.stations.open = True
     app.view.toggle_search()
     frame(app)

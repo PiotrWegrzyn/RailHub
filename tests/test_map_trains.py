@@ -291,6 +291,39 @@ def test_up_close_the_pictures_are_drawn_as_many_times_as_fine_as_the_sheet(
     assert 0.7 * times * width < fine_width < times * width
 
 
+def test_up_close_a_car_in_a_new_look_waits_out_of_sight_until_it_has_a_fine_picture(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    view, train = train_up_close()
+    layer = TrainLayer(view.pixel_layer().world)
+    drawn: list[int] = []
+    pictures = TrainLayer._pictures
+
+    def counted(self: TrainLayer, *args: object) -> object:
+        found = pictures(self, *args)  # type: ignore[arg-type]
+        drawn.append(len(found))
+        return found
+
+    monkeypatch.setattr(TrainLayer, "_pictures", counted)
+
+    def draw(pages_time: float) -> None:
+        monkeypatch.setattr(train_layer, "PAGES_TIME", pages_time)
+        imgui.new_frame()
+        layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
+        imgui.end_frame()
+
+    draw(600.0)
+    first = layer._parts(train)[0][0]
+    for key in [key for key in layer._pages if key[0] == first]:
+        del layer._pages[key]
+
+    draw(-1.0)
+    draw(600.0)
+
+    assert drawn[1] == drawn[0] - 1
+    assert drawn[2] == drawn[0]
+
+
 def test_up_close_a_train_waits_out_of_sight_until_all_its_fine_pictures_are_drawn(
     context: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

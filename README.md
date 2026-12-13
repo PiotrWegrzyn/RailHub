@@ -228,7 +228,7 @@ three hexes out, in 1950. It lays no track and runs no trains; every cell a stat
 served in full, and grows and glows as if trains brought it all it needs. Only the hexagon map is grown.
 
 Drag the map or hold the arrow keys to move round it. Esc cancels track, a station move or a
-facility half built and, with nothing half built, closes every open window at once; the tutorial
+facility being placed; with none half built it puts away the tool in hand, and with no tool in hand it closes every open window. The tutorial
 stays, and an open question keeps Esc for itself.
 
 In the corner of the view, a minimap (M to show or hide) shows where the map lies in the world
