@@ -41753,12 +41753,13 @@ def _diamond_pan(
     insulator: RGB,
     reach: float,
     knee: float,
+    head: float = 0.0078,
 ) -> None:
     """A diamond pantograph standing on a roof at `roof` round `u`, its head `rise` over its base:
     four insulators under a base frame with its springs, two pairs of stout lower arms leaning
     out to the knees `knee` either way, two pairs of thin upper arms leaning back in with a
-    brace across them, and the head with two contact strips and its horns bent down. With next to
-    no `rise` it lies folded."""
+    brace across them, and the head with two contact strips `head` either way of its middle and
+    its horns bent down. With next to no `rise` it lies folded."""
     if not keeping_fine():
         return
     base = roof + 0.0125
@@ -41803,7 +41804,7 @@ def _diamond_pan(
                 shade(arms, 0.85),
             )
         tip = 0.062
-        for du in (-0.0078, 0.0078):
+        for du in (-head, head):
             m.box((u + du - 0.0021, u + du + 0.0021), (-0.042, 0.042), (high, high + 0.003), strips)
             for side in (1.0, -1.0):
                 horn = [
@@ -41813,7 +41814,7 @@ def _diamond_pan(
                 ]
                 _tube(m, horn, 0.0015, strips)
         for v in (-0.03, 0.03):
-            _tube(m, [(u - 0.0078, v, high), (u + 0.0078, v, high)], 0.0015, strips)
+            _tube(m, [(u - head, v, high), (u + head, v, high)], 0.0015, strips)
 
 
 @dataclass(frozen=True)
@@ -42781,33 +42782,41 @@ class EU07:
     beam; on its grey roof two dark red diamond pantographs, the front one folded, and the
     louvred housings over the resistors between them."""
 
-    half: float = 0.435
+    half: float = 0.5526
     number: str = "EU07-001"
 
     foot = 0.0856
-    width = 0.098
+    width = 0.1
     eave = 0.2334
     crown = 0.28
     split = 0.1055
     lower = 0.1292
     upper = 0.1752
     # The front's middle line, from its foot to its brow: how far out it is at each height.
-    rake = ((0.0856, 0.4013), (0.1292, 0.3998), (0.1752, 0.3962), (0.2334, 0.3826))
+    rake = ((0.0856, 0.509), (0.1292, 0.5076), (0.1752, 0.5007), (0.2334, 0.484))
     # The front's outline from its middle to the side: how far out from the middle and how far
     # back from the middle line.
-    bow = ((0.0215, 0.0), (0.0835, 0.0105), (0.0926, 0.0143), (0.0967, 0.0182), (0.098, 0.0228))
+    bow = ((0.0215, 0.0), (0.0845, 0.0132), (0.094, 0.0181), (0.0985, 0.0225), (0.1, 0.0285))
     # How far back from the brow the roof over a cab reaches its full height, and how square it
     # is across and along.
-    dome = 0.11
+    dome = 0.139
     arched, domed = 0.84, 1.7
-    bogies = (0.2323, -0.2323)
-    axle = 0.0834
-    wheel = 0.0365
-    pantographs = (0.2285, -0.2285)
-    # Where the grilles, the narrow windows and the doors are along a side, read from the left.
-    grilles = ((-0.1963, -0.1137), (-0.0394, 0.0368), (0.0465, 0.1203), (0.1793, 0.2531))
-    slots = ((-0.246, -0.2165), (-0.0984, -0.0711), (0.1416, 0.1656))
-    doors = ((-0.3029, -0.2717), (0.2717, 0.3029))
+    bogies = (0.2969, -0.2969)
+    axle = 0.1059
+    wheel = 0.0434
+    pantographs = (0.2465, -0.2465)
+    # Where the grilles, the narrow windows, the doors and the lath over a joint are along a side,
+    # read from the left, and where its wall is parted, clear of them.
+    grilles = ((-0.2882, -0.1903), (-0.1014, -0.0076), (0.0083, 0.1014), (0.1819, 0.2861))
+    slots = ((-0.341, -0.3104), (-0.1667, -0.1347), (0.1313, 0.1632))
+    doors = ((-0.4076, -0.3625), (0.3194, 0.3646))
+    lath = 0.1132
+    cuts = (-0.4155, -0.3517, -0.1785, 0.0, 0.1726, 0.3025, 0.385)
+    # The cabs' side windows, the one at a side's left end, narrower as its door stands further
+    # out, and the one at its right end: where the rear edge, the bar, the front edge's foot and
+    # its head are, all from the engine's middle.
+    cab_windows = ((0.4255, 0.4405, 0.464, 0.4516), (0.3986, 0.4385, 0.464, 0.4516))
+    housing = 0.0986
 
     @property
     def chimney(self) -> None:
@@ -42857,17 +42866,17 @@ class EU07:
         under it, a beam along them, between them the three coil springs the body rests on, and
         a brake cylinder at either end."""
         dark = shade(PKP_IRON, 0.42)
-        for k, side in itertools.product(range(12), (1.0, -1.0)):
-            a, b, v = -0.36 + 0.06 * k, -0.3 + 0.06 * k, side * 0.03
+        for k, side in itertools.product(range(15), (1.0, -1.0)):
+            a, b, v = -0.45 + 0.06 * k, -0.39 + 0.06 * k, side * 0.03
             web = [(a, v, 0.026), (b, v, 0.026), (b, v, 0.0845), (a, v, 0.0845)]
             m.faces.append(_weighed(Face(web, dark, (0.0, side, 0.0)), 0.04))
         axles = [c + d for c in self.bogies for d in (-self.axle, self.axle)]
         _wheelsets(m, axles, self.wheel, shade(PKP_IRON, 0.55))
         iron, dust = PKP_IRON, (156, 140, 120)
         for c, side in itertools.product(self.bogies, (1.0, -1.0)):
-            beam = (c - 0.118, c + 0.118)
-            for u0, u1 in itertools.pairwise((beam[0], c - 0.045, c + 0.045, beam[1])):
-                m.box((u0, u1), _span(side, 0.0765, 0.0885), (0.0565, 0.0672), shade(iron, 1.06))
+            beam = (c - 0.142, c + 0.142)
+            for u0, u1 in itertools.pairwise((beam[0], c - 0.052, c + 0.052, beam[1])):
+                m.box((u0, u1), _span(side, 0.0765, 0.0885), (0.0635, 0.0742), shade(iron, 1.06))
         if not keeping_fine():
             return
         r = self.wheel
@@ -42879,39 +42888,41 @@ class EU07:
                 self._axle_box(m, u, side, iron, dust)
             for c, side in itertools.product(self.bogies, (1.0, -1.0)):
                 plate = _span(side, 0.0785, 0.0975)
-                m.box((c - 0.026, c + 0.026), plate, (0.0115, 0.0165), shade(iron, 1.1))
-                m.box((c - 0.024, c + 0.024), plate, (0.049, 0.0535), shade(iron, 1.1))
-                for du in (-0.0155, 0.0, 0.0155):
-                    _coil(m, c + du, side * 0.088, (0.0165, 0.049), 0.0064, dust, 4)
-                for du in (-0.0325, 0.0305):
+                m.box((c - 0.0275, c + 0.0275), plate, (0.0115, 0.018), shade(iron, 1.1))
+                m.box((c - 0.0265, c + 0.0265), plate, (0.052, 0.0565), shade(iron, 1.1))
+                for du in (-0.0172, 0.0, 0.0172):
+                    _coil(m, c + du, side * 0.088, (0.018, 0.052), 0.0078, dust, 4)
+                for du in (-0.0385, 0.0359):
                     _iron(
                         m,
                         (c + du, c + du + 0.0026),
                         _span(side, 0.0915, 0.0965),
-                        (0.0135, 0.066),
+                        (0.0135, 0.073),
                         iron,
                     )
                 for way in (1.0, -1.0):
                     start = len(m.faces)
-                    span = tuple(sorted((c + way * 0.1215, c + way * 0.148)))
-                    m.cylinder_along(span, 0.0088, 0.0455, shade(iron, 1.12), dust, 12)
-                    m.move(start, 0.0, side * 0.0865)
+                    span = tuple(sorted((c + way * 0.137, c + way * 0.178)))
+                    m.cylinder_along(span, 0.0112, 0.0458, shade(iron, 1.12), dust, 14)
+                    rib = tuple(sorted((c + way * 0.152, c + way * 0.1555)))
+                    m.cylinder_along(rib, 0.0122, 0.0458, shade(iron, 1.25), dust, 14)
+                    m.move(start, 0.0, side * 0.0845)
                     rod = [
-                        (c + way * 0.1, side * 0.0895, 0.0455),
-                        (c + way * 0.1215, side * 0.0895, 0.0455),
+                        (c + way * 0.1225, side * 0.0895, 0.0458),
+                        (c + way * 0.137, side * 0.0895, 0.0458),
                     ]
                     _tube(m, rod, 0.002, shade(iron, 1.3))
 
     def _axle_box(self, m: Model, u: float, side: float, iron: RGB, dust: RGB) -> None:
         """An axle box with its round cover, the leaf spring under it and the links it hangs by."""
         z = self.wheel
-        m.cylinder_across(u, 0.0138, z, _span(side, 0.0875, 0.0965), iron, shade(iron, 1.12), 16)
+        m.cylinder_across(u, 0.0165, z, _span(side, 0.0875, 0.0965), iron, shade(iron, 1.12), 16)
         on = [side * (0.0965 + (k + 1) * parts.LAYER) for k in range(3)]
-        parts.ring(m, u, z, 0.0105, on[0], shade(iron, 0.7), 14)
-        parts.ring(m, u, z, 0.0086, on[1], dust, 14)
-        parts.ring(m, u, z, 0.0034, on[2], shade(iron, 0.8), 10)
-        for k, reach in enumerate((0.0345, 0.0295, 0.0242, 0.0185, 0.0125)):
-            top = 0.0205 - 0.0032 * k
+        parts.ring(m, u, z, 0.0126, on[0], shade(iron, 0.7), 14)
+        parts.ring(m, u, z, 0.0103, on[1], dust, 14)
+        parts.ring(m, u, z, 0.0041, on[2], shade(iron, 0.8), 10)
+        for k, reach in enumerate((0.0455, 0.039, 0.032, 0.0245, 0.0165)):
+            top = 0.0208 - 0.0032 * k
             leaf = shade(dust, 1.1 if k % 2 == 0 else 0.72)
             span = [
                 (u - reach, top - 0.003),
@@ -42924,16 +42935,16 @@ class EU07:
                     Face([(a, side * 0.0962, h) for a, h in span], leaf, (0.0, side, 0.0)), 0.95
                 )
             )
-        for du in (-0.0345, 0.0322):
-            _iron(m, (u + du, u + du + 0.0023), _span(side, 0.0905, 0.0958), (0.0185, 0.0575), iron)
+        for du in (-0.0455, 0.0428):
+            _iron(m, (u + du, u + du + 0.0027), _span(side, 0.0905, 0.0958), (0.0185, 0.0645), iron)
 
     def _boxes(self, m: Model) -> None:
         """The battery boxes hanging between the bogies, the same way round on either side."""
         for side in (1.0, -1.0):
             for (a, b), low, v in (
-                ((-0.086, -0.012), 0.033, 0.0915),
-                ((-0.0105, 0.0475), 0.033, 0.0915),
-                ((0.053, 0.083), 0.042, 0.086),
+                ((-0.0951, -0.0318), 0.041, 0.0925),
+                ((-0.0312, 0.0354), 0.041, 0.0925),
+                ((0.0493, 0.1014), 0.041, 0.0925),
             ):
                 u0, u1 = _span(side, a, b)
                 start = len(m.faces)
@@ -42947,17 +42958,17 @@ class EU07:
                     for at in (u0, u1 - 0.0012):
                         parts.plate(m, (at, at + 0.0012), (low, 0.0845), on[0], edge)
                     parts.plate(m, (u0, u1), (low, low + 0.0014), on[0], shade(PKP_DUST, 1.2))
-                    parts.plate(m, (u0, u1), (0.0775, 0.0787), on[0], edge)
-                    if b - a > 0.05:
+                    parts.plate(m, (u0, u1), (0.0624, 0.0634), on[0], edge)
+                    if b - a > 0.06:
                         middle = (u0 + u1) / 2
                         parts.plate(
-                            m, (middle - 0.0006, middle + 0.0006), (low, 0.0775), on[0], edge
+                            m, (middle - 0.0006, middle + 0.0006), (0.0634, 0.0845), on[0], edge
                         )
                         for du in (-0.017, 0.015):
                             parts.plate(
                                 m,
                                 (middle + du, middle + du + 0.003),
-                                (0.0665, 0.0705),
+                                (0.0745, 0.0785),
                                 on[1],
                                 shade(PKP_DUST, 1.35),
                             )
@@ -42970,8 +42981,7 @@ class EU07:
         """The sides in three bands of paint, each in lengths cut clear of what is on them."""
         w, foot, low, high, eave = self.width, self.foot, self.lower, self.upper, self.eave
         for side in (1.0, -1.0):
-            cuts = (-0.3075, -0.264, -0.105, 0.131, 0.264, 0.3075)
-            stops = sorted(side * at for at in cuts)
+            stops = sorted(side * at for at in self.cuts)
             for (z0, z1), paint in (
                 ((foot, low), PKP_MINT),
                 ((low, high), PKP_TEAL),
@@ -42982,8 +42992,7 @@ class EU07:
                     m.faces.append(
                         Face([(u, side * w, z) for u, z in wall], paint, (0.0, side, 0.0))
                     )
-                for out in (1.0, -1.0):
-                    near = out * 0.3075
+                for out, near in ((1.0, stops[-1]), (-1.0, stops[0])):
                     wall = [
                         (near, z0),
                         (out * self._edge(z0), z0),
@@ -43004,8 +43013,8 @@ class EU07:
         if keeping_fine():
             with m.finest():
                 on = w + 3 * parts.LAYER
-                _letters(m, "PKP", (0.2105, 0.1522), on, PKP_LETTERS, 0.0034)
-                _letters(m, self.number, (-0.1875, 0.1522), on, PKP_LETTERS, 0.00238)
+                _letters(m, "PKP", (0.2362, 0.1522), on, PKP_LETTERS, 0.0034)
+                _letters(m, self.number, (-0.2362, 0.1522), on, PKP_LETTERS, 0.00222)
 
     def _openings(self, m: Model, side: float) -> None:
         """The tall grilles over the resistors' and the motors' air and the narrow windows between
@@ -43018,11 +43027,12 @@ class EU07:
                 hole = [(u0, at, 0.181), (u1, at, 0.181), (u1, at, 0.2265), (u0, at, 0.2265)]
                 m.faces.append(Face(hole, shade(PKP_MINT, 0.42), (0.0, side, 0.0)))
             for out in (1.0, -1.0):
+                rear, _, low, high = self.cab_windows[side == out]
                 pane = [
-                    (out * 0.327, at, 0.184),
-                    (out * 0.363, at, 0.184),
-                    (out * 0.354, at, 0.226),
-                    (out * 0.327, at, 0.226),
+                    (out * (rear + 0.0015), at, 0.184),
+                    (out * low, at, 0.184),
+                    (out * high, at, 0.226),
+                    (out * (rear + 0.0015), at, 0.226),
                 ]
                 m.faces.append(Face(pane, WINDOW, (0.0, side, 0.0)))
         if not keeping_fine():
@@ -43052,11 +43062,11 @@ class EU07:
                         on[3],
                         shade(slat, 1.3),
                     )
-                for k in range(1, 4):
-                    at = u0 + (u1 - u0) * k / 4
+                for k in range(1, 3):
+                    at = u0 + (u1 - u0) * k / 3
                     parts.plate(
                         m,
-                        (at - 0.0008, at + 0.0008),
+                        (at - 0.0011, at + 0.0011),
                         (z0 + 0.001, z1 - 0.001),
                         on[4],
                         shade(slat, 0.8),
@@ -43082,7 +43092,7 @@ class EU07:
         on = [side * (w + (k + 1) * parts.LAYER) for k in range(3)]
         shadow = shade(PKP_LINE, 0.62)
         ends = [self._edge(z) for z in (foot, low, high, eave)]
-        lengths = [*itertools.pairwise(stops), (0.3075, None), (None, -0.3075)]
+        lengths = [*itertools.pairwise(stops), (stops[-1], None), (None, stops[0])]
         for a, b in lengths:
             for z0, z1, paint, layer in (
                 (high - 0.0034, high, PKP_LINE, 0),
@@ -43098,32 +43108,23 @@ class EU07:
         for out in (1.0, -1.0):
             edge = self._edge(0.1165)
             flare = [
-                (out * 0.3475, low),
+                (out * 0.42, low),
                 (out * ends[1], low),
                 (out * edge, 0.1165),
-                (out * 0.3655, 0.1165),
+                (out * 0.4585, 0.1165),
             ]
             _flat(m, on[0], flare, PKP_LINE)
-        for at in (-0.2085, -0.048, 0.0415, 0.1265, 0.174):
-            u = side * at
-            parts.plate(
-                m,
-                (u - 0.0005, u + 0.0005),
-                (foot + 0.0024, low - 0.0004),
-                on[0],
-                shade(PKP_MINT, 0.72),
-            )
-            parts.plate(
-                m,
-                (u - 0.0005, u + 0.0005),
-                (low + 0.0036, high - 0.0036),
-                on[0],
-                shade(PKP_TEAL, 0.72),
-            )
+        u = side * self.lath
+        for z0, z1, paint in (
+            (0.0995, low, PKP_MINT),
+            (low + 0.0034, high - 0.0034, PKP_TEAL),
+        ):
+            parts.plate(m, (u - 0.0026, u + 0.0026), (z0, z1), on[0], shade(paint, 0.62))
+        for z in (0.1035, 0.1665):
+            parts.plate(m, (u - 0.0052, u + 0.0052), (z, z + 0.0026), on[1], shade(PKP_TEAL, 0.5))
         for at, wide, z0, z1 in (
-            (-0.0215, 0.0145, 0.0925, 0.1125),
-            (0.1525, 0.0125, 0.0925, 0.1085),
-            (-0.153, 0.0155, 0.0925, 0.1125),
+            (-0.2675, 0.0062, 0.0905, 0.1065),
+            (0.2405, 0.0062, 0.0905, 0.1065),
         ):
             u = side * at
             parts.plate(m, (u - wide, u + wide), (z0, z1), on[0], shade(PKP_MINT, 0.74))
@@ -43155,13 +43156,13 @@ class EU07:
             _pane(
                 m,
                 on[1],
-                (middle - 0.0098, middle + 0.0098),
+                (middle - 0.0142, middle + 0.0142),
                 (0.1806, 0.2262),
                 (196, 206, 198),
                 0.0035,
             )
-            _pane(m, on[2], (middle - 0.0085, middle + 0.0085), (0.1819, 0.2249), WINDOW, 0.003)
-            _sheen(m, on[3], (middle - 0.0085, middle + 0.0085), (0.184, 0.223))
+            _pane(m, on[2], (middle - 0.0127, middle + 0.0127), (0.1819, 0.2249), WINDOW, 0.003)
+            _sheen(m, on[3], (middle - 0.0127, middle + 0.0127), (0.184, 0.223))
             parts.plate(
                 m,
                 (u0 + 0.0016, u1 - 0.0016),
@@ -43169,8 +43170,8 @@ class EU07:
                 on[1],
                 shade(PKP_MINT, 0.8),
             )
-            for k in range(6):
-                at = u0 + 0.0042 + k * (u1 - u0 - 0.0084) / 5
+            for k in range(8):
+                at = u0 + 0.0042 + k * (u1 - u0 - 0.0084) / 7
                 parts.plate(
                     m,
                     (at - 0.0007, at + 0.0007),
@@ -43187,35 +43188,36 @@ class EU07:
             for z in (0.0245, 0.0465, 0.0685):
                 m.box(
                     (u0 + 0.0015, u1 - 0.0015),
-                    _span(side, 0.0835, 0.0985),
+                    _span(side, 0.0835, 0.1),
                     (z, z + 0.0022),
                     shade(PKP_DUST, 0.95),
                 )
             for at in (u0, u1 - 0.0018):
                 for z0, z1 in ((0.018, 0.036), (0.036, 0.058), (0.058, foot)):
-                    _iron(m, (at, at + 0.0018), _span(side, 0.0925, 0.0992), (z0, z1), black)
+                    _iron(m, (at, at + 0.0018), _span(side, 0.0935, 0.1005), (z0, z1), black)
 
     def _cab_side(self, m: Model, side: float, out: float) -> None:
         """A cab's side window in its bright frame, its front edge raked as the front is, parted by
         a bar, and the grey draught screen standing at its front."""
         w = self.width
         on = [side * (w + (k + 1) * parts.LAYER) for k in range(4)]
-        frame = [(0.3243, 0.1812), (0.3662, 0.1812), (0.3553, 0.2287), (0.3243, 0.2287)]
-        glass = [(0.3258, 0.1827), (0.3641, 0.1827), (0.3539, 0.2272), (0.3258, 0.2272)]
+        rear, bar, foot, head = self.cab_windows[side == out]
+        frame = [(rear, 0.1812), (foot + 0.002, 0.1812), (head + 0.002, 0.2287), (rear, 0.2287)]
+        glass = [(rear + 0.0015, 0.1827), (foot, 0.1827), (head, 0.2272), (rear + 0.0015, 0.2272)]
         _flat(m, on[0], [(out * u, z) for u, z in frame], (196, 206, 198))
         _flat(m, on[1], [(out * u, z) for u, z in glass], WINDOW)
-        for start, width in ((0.3305, 0.006), (0.339, 0.002)):
+        for start, width in ((bar + 0.0035, 0.0035), (rear + 0.0035, 0.0065)):
             streak = [
                 (start, 0.184),
                 (start + width, 0.184),
-                (start + width + 0.015, 0.226),
-                (start + 0.015, 0.226),
+                (start + width + 0.0062, 0.226),
+                (start + 0.0062, 0.226),
             ]
             _flat(m, on[2], [(out * u, z) for u, z in streak], shade(WINDOW, 1.5))
-        bar = tuple(sorted((out * 0.3428, out * 0.3443)))
-        parts.plate(m, bar, (0.1827, 0.2272), on[3], (196, 206, 198))
-        screen = [(0.3622, 0.1865), (0.3662, 0.1865), (0.3596, 0.2225), (0.3556, 0.2225)]
-        _flat(m, side * (w + 0.0052), [(out * u, z) for u, z in screen], (142, 150, 150))
+        post = tuple(sorted((out * (bar - 0.001), out * (bar + 0.001))))
+        parts.plate(m, post, (0.1827, 0.2272), on[3], (196, 206, 198))
+        screen = tuple(sorted((out * (bar - 0.0105), out * (bar - 0.0015))))
+        parts.plate(m, screen, (0.1865, 0.2235), side * (w + 0.0052), (142, 150, 150))
 
     def _front(self, m: Model, out: float) -> None:
         """A cab's front: its bowed and raked walls in the side's two greens with the bright
@@ -43223,7 +43225,7 @@ class EU07:
         headlights, the black sockets on their raised panel over it and the rail under the
         middle window."""
         foot, split, high, eave = self.foot, self.split, self.upper, self.eave
-        inside = (out * 0.3, 0.0, 0.15)
+        inside = (out * 0.38, 0.0, 0.15)
         zones = (
             (foot, split, PKP_MINT),
             (split, high - 0.0034, PKP_TEAL),
@@ -43313,41 +43315,41 @@ class EU07:
                 1.0,
             )
         for v in (0.0716, -0.0716):
-            at, tip, height = self._reach(0.1165) - 0.0083, 0.4062, 0.1165
+            at, tip, height = self._reach(0.1165) - 0.0107, 0.5157, 0.1165
             start = len(m.faces)
-            drum = tuple(sorted((out * (at - 0.006), out * tip)))
-            m.cylinder_along(drum, 0.0158, height, shade(PKP_MINT, 0.95), None, 22)
+            drum = tuple(sorted((out * (at - 0.0075), out * tip)))
+            m.cylinder_along(drum, 0.0164, height, shade(PKP_MINT, 0.95), None, 22)
             rim = tuple(sorted((out * (tip - 0.0034), out * tip)))
-            m.cylinder_along(rim, 0.0166, height, (200, 204, 198), None, 22)
+            m.cylinder_along(rim, 0.0174, height, (200, 204, 198), None, 22)
             m.move(start, 0.0, v)
             on = [out * (tip + (k + 1) * parts.LAYER) for k in range(5)]
-            parts.front_ring(m, on[0], height, 0.0164, (220, 222, 214), v, 22, out)
-            parts.front_ring(m, on[1], height, 0.0132, (96, 100, 100), v, 20, out)
-            parts.front_ring(m, on[2], height, 0.0122, (226, 232, 228), v, 20, out)
+            parts.front_ring(m, on[0], height, 0.0172, (220, 222, 214), v, 22, out)
+            parts.front_ring(m, on[1], height, 0.0139, (96, 100, 100), v, 20, out)
+            parts.front_ring(m, on[2], height, 0.0129, (226, 232, 228), v, 20, out)
             parts.front_ring(m, on[3], height + 0.002, 0.0072, (250, 250, 236), v, 16, out)
             parts.front_ring(m, on[4], height - 0.0064, 0.0038, (112, 30, 28), v, 10, out)
         face = out * (self._reach(0.1195) + 0.0016)
         on = [face + out * k * parts.LAYER for k in range(4)]
-        parts.front_plate(m, on[0], (-0.0515, 0.0515), (0.1106, 0.1292), shade(PKP_TEAL, 1.25), out)
-        parts.front_plate(m, on[1], (-0.0503, 0.0503), (0.1118, 0.128), shade(PKP_TEAL, 0.46), out)
-        _front_letters(m, self.number, (0.0, 0.1199), on[2], PKP_LETTERS, 0.00206)
+        parts.front_plate(m, on[0], (-0.0405, 0.0405), (0.1128, 0.1272), shade(PKP_TEAL, 1.25), out)
+        parts.front_plate(m, on[1], (-0.0395, 0.0395), (0.1138, 0.1262), shade(PKP_TEAL, 0.46), out)
+        _front_letters(m, self.number, (0.0, 0.1199), on[2], PKP_LETTERS, 0.00162)
         a, b = (out * (self._reach(height) + 0.0034) for height in (0.1345, 0.1665))
         wall = [
-            (a, -0.0168, 0.1345),
-            (a, 0.0168, 0.1345),
-            (b, 0.0168, 0.1665),
-            (b, -0.0168, 0.1665),
+            (a, -0.0208, 0.1345),
+            (a, 0.0208, 0.1345),
+            (b, 0.0208, 0.1665),
+            (b, -0.0208, 0.1665),
         ]
         m.faces.append(_weighed(Face(wall, shade(PKP_TEAL, 1.08), _outward(wall, inside)), 0.05))
         top = self._reach(0.1665) * out
         lid = [
-            (top, -0.0168, 0.1672),
-            (b, -0.0168, 0.1665),
-            (b, 0.0168, 0.1665),
-            (top, 0.0168, 0.1672),
+            (top, -0.0208, 0.1672),
+            (b, -0.0208, 0.1665),
+            (b, 0.0208, 0.1665),
+            (top, 0.0208, 0.1672),
         ]
         m.faces.append(Face(lid, shade(PKP_TEAL, 0.72), (0.0, 0.0, 1.0), polish=-1.0))
-        for v, height in ((-0.0088, 0.1575), (0.0088, 0.1575), (0.0, 0.1448)):
+        for v, height in ((-0.0112, 0.1575), (0.0112, 0.1575), (0.0, 0.1448)):
             root = (self._reach(height) + 0.0034) * out
             socket = tuple(sorted((root, root + out * 0.0085)))
             m.box(
@@ -43378,7 +43380,7 @@ class EU07:
         with their square heads edged in white, the screw coupling, the hoses with their yellow
         cocks, the heating cable at one side, and the plough's two plates."""
         foot, w = self.foot, self.width
-        inside, low = (out * 0.3, 0.0, 0.07), 0.0535
+        inside, low = (out * 0.38, 0.0, 0.07), 0.0535
         reach = self._reach(foot) - 0.0016
         points = [(v, reach - b) for v, b in self.bow]
         middle = [(-points[0][0], points[0][1]), points[0]]
@@ -43401,10 +43403,10 @@ class EU07:
             apron = [
                 (corner, low),
                 (corner, foot),
-                (0.3455, foot),
-                (0.3475, 0.0725),
-                (0.3525, 0.0612),
-                (0.361, 0.0545),
+                (0.4585, foot),
+                (0.4595, 0.0725),
+                (0.463, 0.0612),
+                (0.469, 0.0545),
             ]
             corners = [(out * u, side * w, z) for u, z in apron]
             m.faces.append(Face(corners, PKP_BEAM, (0.0, side, 0.0), polish=WASHED))
@@ -43450,17 +43452,17 @@ class EU07:
                 m.box(tread, _span(side, 0.0705, 0.0855), (0.0245, 0.0268), shade(PKP_BEAM, 0.85))
             draft = tuple(sorted((face, face + out * 0.0055)))
             m.box(draft, (-0.0195, 0.0195), (0.0615, 0.0765), black)
-            hook = tuple(sorted((face + out * 0.0055, face + out * 0.0175)))
+            hook = tuple(sorted((face + out * 0.0055, face + out * 0.0215)))
             m.box(hook, (-0.0035, 0.0035), (0.0655, 0.0735), (70, 70, 74))
             for v in (0.0052, -0.0052):
                 link = [
                     (face + out * du, v, at)
-                    for du, at in ((0.0135, 0.0695), (0.0175, 0.055), (0.0155, 0.0335))
+                    for du, at in ((0.0165, 0.0695), (0.0205, 0.055), (0.0185, 0.0335))
                 ]
                 parts.pipe(m, link, 0.0016, (78, 78, 82))
             for at in (0.054, 0.0345):
                 m.cylinder_across(
-                    face + out * 0.0165, 0.0021, at, (-0.0075, 0.0075), (92, 92, 96), black, 8
+                    face + out * 0.0195, 0.0021, at, (-0.0075, 0.0075), (92, 92, 96), black, 8
                 )
             for v, sag, cock in (
                 (-0.0315, 0.0285, True),
@@ -43480,7 +43482,7 @@ class EU07:
                     tap = tuple(sorted((face + out * 0.003, face + out * 0.0085)))
                     m.box(tap, (v - 0.0032, v + 0.0032), (0.0645, 0.0705), (226, 196, 64))
             v = 0.0862
-            root = out * (self._reach(0.1) - 0.0108)
+            root = out * (self._reach(0.1) - 0.014)
             m.box(
                 tuple(sorted((root, root + out * 0.0055))),
                 (v - 0.0042, v + 0.0042),
@@ -43509,13 +43511,13 @@ class EU07:
             for side in (1.0, -1.0):
                 blade = [
                     (face - out * 0.0015, side * 0.0125, 0.0085),
-                    (face - out * 0.0135, side * 0.0785, 0.0085),
+                    (face - out * 0.0165, side * 0.0785, 0.0085),
                 ]
                 blade += [
-                    (face - out * 0.0155, side * 0.0765, 0.0285),
+                    (face - out * 0.0185, side * 0.0765, 0.0285),
                     (face - out * 0.0045, side * 0.0165, 0.0335),
                 ]
-                normal = _outward(blade, (out * 0.3, 0.0, 0.02))
+                normal = _outward(blade, (out * 0.38, 0.0, 0.02))
                 m.faces.append(Face(blade, (104, 104, 106), normal))
                 m.faces.append(Face(blade[::-1], (54, 54, 56), tuple(-n for n in normal)))
 
@@ -43545,7 +43547,7 @@ class EU07:
             rings.append(
                 [(out * u, v, z) for u, v in [*near, *((u, -v) for u, v in reversed(near))]]
             )
-        inside = (out * 0.25, 0.0, 0.2)
+        inside = (out * 0.33, 0.0, 0.2)
         for level, (low, high) in enumerate(itertools.pairwise(rings)):
             dusty = _mix(PKP_ROOF, PKP_DUST, 0.1 + 0.085 * level)
             for k in range(len(low) - 1):
@@ -43569,14 +43571,14 @@ class EU07:
     def _searchlight(self, m: Model, out: float) -> None:
         """The headlight on a cab's roof: a long grey housing widening to the glass in its pale
         rim."""
-        tip, back = (0.3752, 0.2572, 0.0158), (0.3175, 0.2702, 0.0092)
+        tip, back = (0.4795, 0.2572, 0.0158), (0.4045, 0.2702, 0.0092)
         sides = 18 if keeping_fine() else 8
         turns = [2 * math.pi * k / sides for k in range(sides + 1)]
         rings = [
             [(out * u, r * math.cos(a), z + r * math.sin(a)) for a in turns]
             for u, z, r in (back, tip)
         ]
-        middle = (out * 0.346, 0.0, 0.2637)
+        middle = (out * 0.442, 0.0, 0.2637)
         for k in range(sides):
             skin = [rings[0][k], rings[0][k + 1], rings[1][k + 1], rings[1][k]]
             m.faces.append(Face(skin, (150, 154, 152), _outward(skin, middle)))
@@ -43595,8 +43597,8 @@ class EU07:
             parts.front_ring(m, on[0], z, 0.0126, (92, 96, 96), 0.0, 18, out)
             parts.front_ring(m, on[1], z, 0.0117, (222, 230, 228), 0.0, 18, out)
             parts.front_ring(m, on[2], z + 0.0022, 0.0066, (252, 252, 238), 0.0, 14, out)
-            for v in (-0.0345, 0.0345):
-                for near, far, radius in ((0.3395, 0.3475, 0.0024), (0.3475, 0.3545, 0.0046)):
+            for v in (-0.0365, 0.0365):
+                for near, far, radius in ((0.4285, 0.4405, 0.0022), (0.4405, 0.4495, 0.0048)):
                     start = len(m.faces)
                     m.cylinder_along(
                         tuple(sorted((out * near, out * far))),
@@ -43614,7 +43616,7 @@ class EU07:
         if m.skipping:
             return
         arch, end = self._arch_steps(), self._reach(self.eave) - self.dome
-        places = (end, 0.228, 0.1685, 0.1065, 0.0)
+        places = (end, 0.29, 0.2465, 0.205, 0.1425, self.housing, 0.0)
         cuts = sorted({s * at for s in (1.0, -1.0) for at in places})
         for a, b in itertools.pairwise(cuts):
             count = max(1, math.ceil((b - a) / 0.05 - 1e-9))
@@ -43628,14 +43630,14 @@ class EU07:
                         (u0, side * v1, z1),
                     ]
                     paint = _mix(PKP_ROOF, PKP_DUST, 0.1 + 0.085 * k)
-                    if k == 6 and side < 0 and abs(a + b) < 0.4:
+                    if k == 6 and side < 0 and abs(a + b) < 0.5:
                         paint = shade(paint, 0.74)
                     m.faces.append(Face(skin, paint, _outward(skin, (0.0, 0.0, 0.1)), polish=-0.8))
         if not keeping_fine():
             return
         with m.fine():
-            for side, at in itertools.product((1.0, -1.0), (-0.2625, -0.168, 0.0, 0.168, 0.2625)):
-                hold = abs(at) > 0.2
+            for side, at in itertools.product((1.0, -1.0), (-0.386, -0.1146, 0.1146, 0.386)):
+                hold = abs(at) > self.dome
                 for (v0, z0), (v1, z1) in (arch[2:4],) if hold else itertools.pairwise(arch[:7]):
                     half = 0.0085 if hold else 0.0006
                     slope = math.hypot(v0 - v1, z1 - z0)
@@ -43661,16 +43663,25 @@ class EU07:
         crown = self.crown
         with m.coarse():
             _pantograph(m, rear, crown)
-            m.box((front - 0.07, front + 0.07), (-0.04, 0.04), (crown, crown + 0.012), PKP_ARM)
-            m.box((-0.1065, 0.1065), (-0.075, 0.075), (crown - 0.012, crown + 0.012), PKP_HOUSING)
+            m.box((front - 0.11, front + 0.11), (-0.04, 0.04), (crown, crown + 0.012), PKP_ARM)
+            m.box(
+                (-self.housing, self.housing),
+                (-0.075, 0.075),
+                (crown - 0.012, crown + 0.012),
+                PKP_HOUSING,
+            )
         if not keeping_fine():
             return
         arm, strip = shade(PKP_ARM, 1.18), (146, 148, 150)
-        _diamond_pan(m, rear, crown + 0.0004, 0.092, PKP_ARM, arm, strip, PORCELAIN, 0.06, 0.066)
-        _diamond_pan(m, front, crown + 0.0004, 0.0075, PKP_ARM, arm, strip, PORCELAIN, 0.06, 0.083)
+        _diamond_pan(
+            m, rear, crown + 0.0004, 0.092, PKP_ARM, arm, strip, PORCELAIN, 0.055, 0.104, 0.0195
+        )
+        _diamond_pan(
+            m, front, crown + 0.0004, 0.0075, PKP_ARM, arm, strip, PORCELAIN, 0.055, 0.128, 0.0195
+        )
         with m.fine():
             for (a, b), side in itertools.product(
-                ((-0.1065, -0.003), (0.003, 0.1065)), (1.0, -1.0)
+                ((-self.housing, -0.0022), (0.0022, self.housing)), (1.0, -1.0)
             ):
                 self._housing(m, (a, b), side, (0.0135, 0.0355), (0.2785, 0.2772), 0.3005)
                 self._housing(m, (a, b), side, (0.0545, 0.0775), (0.2742, 0.2655), 0.2905)
@@ -43681,9 +43692,9 @@ class EU07:
                         (0.0172, crown - 0.001, crown + 0.0165, grey),
                         (0.0182, crown + 0.0165, crown + 0.0195, shade(grey, 0.9)),
                     )
-                    _post(m, (way * 0.1355, 0.0), stages, 18)
+                    _post(m, (way * 0.1425, 0.0), stages, 18)
             bar, v = 0.2915, 0.045
-            for u in (-0.148, -0.088, -0.03, 0.03, 0.088, 0.148):
+            for u in (-0.176, -0.112, -0.038, 0.038, 0.112, 0.176):
                 _post(
                     m,
                     (u, v),
@@ -43695,16 +43706,40 @@ class EU07:
                     ),
                     10,
                 )
-            stops = (-0.1665, -0.148, -0.088, -0.03, 0.03, 0.088, 0.148, 0.1665)
+            stops = (-0.1945, -0.176, -0.112, -0.038, 0.038, 0.112, 0.176, 0.1945)
             for u0, u1 in itertools.pairwise(stops):
                 _tube(m, [(u0, v, bar), (u1, v, bar)], 0.0018, shade(PKP_ARM, 1.35))
             for way in (1.0, -1.0):
                 _tube(
                     m,
-                    [(way * 0.1665, v, bar), (way * 0.1705, 0.034, 0.2935)],
+                    [(way * 0.1945, v, bar), (way * 0.1985, 0.034, 0.2935)],
                     0.0018,
                     shade(PKP_ARM, 1.35),
                 )
+
+            self._walks(m)
+
+    def _walks(self, m: Model) -> None:
+        """The dark gratings to walk on along both edges of the roof beside the pantographs, on
+        short feet."""
+        arch = sorted(self._arch_steps())
+        board, (near, far), high = (74, 70, 66), (0.056, 0.0715), self.crown + 0.0006
+        for side, way in itertools.product((1.0, -1.0), repeat=2):
+            for a, b in _lengths((0.118, 0.336), 0.044):
+                u = tuple(sorted((way * a, way * b)))
+                lid = _span(side, near, far)
+                parts.roof_plate(m, u, lid, high, board)
+                for v, out in ((far, side), (near, -side)):
+                    lip = [(u[0], v * side, high - 0.0026), (u[1], v * side, high - 0.0026)]
+                    lip += [(u[1], v * side, high), (u[0], v * side, high)]
+                    m.faces.append(Face(lip, shade(board, 0.7), (0.0, out, 0.0)))
+                for j in (1, 2):
+                    v = side * (near + (far - near) * j / 3)
+                    line = (v - 0.0007, v + 0.0007)
+                    parts.roof_plate(m, u, line, high + parts.LAYER, shade(board, 0.6))
+                low = float(np.interp(far, [v for v, _ in arch], [z for _, z in arch]))
+                foot = (u[0] + 0.004, u[0] + 0.0065)
+                m.box(foot, _span(side, far - 0.003, far), (low, high - 0.0026), shade(board, 0.8))
 
     @staticmethod
     def _housing(
@@ -49697,15 +49732,15 @@ class Ac6000:
 # stands and how far back from the front, first a shallow V, then the corner's big curve.
 ET22_PLAN: tuple[tuple[float, float], ...] = (
     (0.0, 0.0),
-    (0.0045, 0.0006),
-    (0.028, 0.0045),
-    (0.0525, 0.0095),
-    (0.0585, 0.0118),
-    (0.07, 0.0185),
-    (0.081, 0.0285),
-    (0.0895, 0.041),
-    (0.0955, 0.0555),
-    (0.099, 0.0725),
+    (0.0046, 0.0008),
+    (0.0288, 0.0058),
+    (0.0541, 0.0122),
+    (0.0603, 0.0152),
+    (0.0721, 0.0238),
+    (0.0835, 0.0366),
+    (0.0922, 0.0527),
+    (0.0984, 0.0713),
+    (0.102, 0.0932),
 )
 
 ET22_ROUND: tuple[float, ...] = tuple(
@@ -49716,7 +49751,9 @@ ET22_RED: RGB = (206, 44, 40)
 
 ET22_BLACK: RGB = (34, 35, 39)
 
-ET22_COIL: RGB = (96, 98, 104)
+ET22_COIL: RGB = (124, 121, 117)
+
+ET22_IRON: RGB = (82, 79, 76)
 
 ET22_PANE: RGB = (52, 64, 84)
 
@@ -49772,20 +49809,31 @@ class Et22:
 
     colours: Et22Colours = ET22_TURQUOISE
     number: str = "933"
-    half: float = 0.52
+    half: float = 0.668
 
-    width = 0.099
-    foot = 0.084
-    edge = 0.1
-    belt = 0.176
-    eaves = 0.226
-    rise = 0.036
-    bogies = (0.278, -0.278)
-    axle = 0.095
-    wheel = 0.034
-    pantographs = (0.262, -0.262)
-    drum = -0.1
-    doors = (0.319, 0.346)
+    width = 0.102
+    foot = 0.0815
+    edge = 0.104
+    belt = 0.1775
+    eaves = 0.2375
+    rise = 0.0385
+    bogies = (0.3576, -0.3576)
+    axle = 0.1215
+    wheel = 0.0434
+    pantographs = (0.375, -0.375)
+    drum = -0.208
+    doors = (0.3931, 0.4375)
+    # The ribbed panels along a side: the tall ones behind its doors, in both bands, and the rest
+    # of those in the lower band; the battery boxes under its middle, and how low each hangs.
+    tall = ((-0.3694, -0.2882), (0.2882, 0.3694))
+    grilles = (
+        (-0.241, -0.1604),
+        (-0.1389, -0.0576),
+        (-0.0264, 0.0264),
+        (0.0576, 0.1389),
+        (0.1604, 0.241),
+    )
+    boxes = ((-0.1375, -0.075, 0.0528), (-0.0632, 0.0632, 0.038), (0.0736, 0.125, 0.0528))
     # The turns up the roof's barrel, in degrees from its eaves, its flat top above the last, and
     # between which of them its louvres lie.
     turns = (0.0, 13.0, 20.0, 24.5, 29.0, 33.5, 38.0, 42.5, 47.0, 51.5, 63.0, 75.0)
@@ -49794,12 +49842,12 @@ class Et22:
     @property
     def tip(self) -> float:
         """How far out the belt line of the front reaches, short of the buffers."""
-        return self.half - 0.034
+        return self.half - 0.0325
 
     @property
     def root(self) -> float:
         """Where the cabs end and the straight body between them begins."""
-        return self.tip - 0.14
+        return self.tip - 0.1797
 
     @property
     def chimney(self) -> None:
@@ -49837,7 +49885,7 @@ class Et22:
             for end in (1.0, -1.0):
                 span = tuple(sorted((end * (t - 0.06), end * t)))
                 for z, color in (
-                    ((0.07, self.edge), c.beam),
+                    ((0.06, self.edge), c.beam),
                     ((self.edge, self.belt), c.front),
                     ((self.belt, self.eaves - 0.004), WINDOW),
                 ):
@@ -49853,8 +49901,8 @@ class Et22:
     def _place(self, z: float) -> tuple[float, float]:
         """How far forward the front reaches at height `z`: foremost at the belt, the windscreens
         raked back over it and the lower front leaning back under it, and how wide the body is."""
-        heights = (0.066, 0.1, 0.15, self.belt, self.eaves)
-        back = (0.013, 0.0085, 0.002, 0.0, 0.0165)
+        heights = (0.06, 0.104, 0.15, self.belt, self.eaves)
+        back = (0.0167, 0.0109, 0.0026, 0.0, 0.0212)
         return self.tip - float(np.interp(z, heights, back)), self.width
 
     def _point(
@@ -49877,7 +49925,7 @@ class Et22:
     @property
     def last(self) -> float:
         """How far along its outline a cab ends."""
-        return ET22_ROUND[-1] + 0.0675
+        return ET22_ROUND[-1] + 0.0865
 
     def _patch(
         self,
@@ -49911,8 +49959,8 @@ class Et22:
         corner window and the side window in the cab's own colour, and the roof falling to it."""
         c, last = self.colours, self.last
         with m.fine():
-            rows = [0.068, self.foot, self.edge, 0.1545, 0.164, 0.172, self.belt]
-            rows += [0.1835, 0.1862, 0.2162, 0.219, self.eaves]
+            rows = [0.06, self.foot, self.edge, 0.1545, 0.164, 0.172, self.belt]
+            rows += [0.185, 0.1877, 0.2295, 0.2322, self.eaves]
             for low, high in itertools.pairwise(rows):
                 levels = [(z, *self._place(z)) for z in (low, high)]
                 for a, b, color in self._painted(low, high):
@@ -49921,7 +49969,7 @@ class Et22:
             levels = []
             for turn in turns:
                 across, up = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-                reach = self.tip - 0.0165 - 0.1235 * (1 - across)
+                reach = self.tip - 0.0212 - 0.1587 * (1 - across)
                 levels.append((self.eaves + self.rise * up, reach, self.width * across))
             for pair in itertools.pairwise(levels):
                 self._patch(m, *pair, (0.0, 0.0), (last, last), c.roof)
@@ -49938,6 +49986,13 @@ class Et22:
         """What a row of the cab under its roof is painted, from the middle of its front round:
         strips from one place along its outline to another, each low and high."""
         c, last = self.colours, self.last
+        lean = [self.tip - self._place(z)[0] for z in (low, high)]
+
+        def upright(along: float) -> tuple[float, float]:
+            """An edge of the cab's side standing upright, though the front is raked."""
+            return along - lean[0], along - lean[1]
+
+        nose, cab = upright(0.1165), upright(0.1645)
 
         def strips(
             *parts: tuple[float | tuple[float, float], RGB],
@@ -49950,27 +50005,33 @@ class Et22:
             return found
 
         if high <= self.foot + 1e-9:
-            return strips((0.064, c.beam), ((0.124, 0.1446), c.foot))
+            return strips((0.0893, c.beam), ((0.1242, 0.1617), c.foot))
         if high <= self.edge + 1e-9:
-            return strips((0.064, c.beam), (last, c.foot))
+            return strips((0.0893, c.beam), (last, c.foot))
         if high <= 0.1545 + 1e-9:
-            return strips((0.118, c.front), (last, c.band))
+            return strips((nose, c.front), (last, c.band))
         if high <= 0.164 + 1e-9:
             if c.line is None:
-                return strips((0.118, c.front), (last, c.band))
-            return strips(((0.0, 0.062), c.line), (0.118, c.front), (last, c.band))
+                return strips((nose, c.front), (last, c.band))
+            return strips(((0.0, 0.0645), c.line), (nose, c.front), (last, c.band))
         if high <= 0.172 + 1e-9:
             color = c.line or c.front
-            return strips((0.118, color), (last, c.line or c.band))
+            return strips((nose, color), (last, c.line or c.band))
         if high <= self.belt + 1e-9:
-            return strips((0.1655, c.cab if c.line else c.belt), (last, c.band))
-        if high <= 0.1835 + 1e-9 or low >= 0.219 - 1e-9:
-            return strips((0.1655, c.cab), (last, c.upper))
-        inset = 0.0028 if low >= 0.2162 - 1e-9 or high <= 0.1862 + 1e-9 else 0.0
-        found: list[tuple[float, RGB]] = []
-        for start, stop in ((0.0046, 0.0532), (0.0618, 0.1135), (0.1265, 0.1565)):
-            found += [(start + inset, c.cab), (stop - inset, ET22_PANE)]
-        return strips(*found, (0.1655, c.cab), (last, c.upper))
+            return strips((cab, c.cab if c.line else c.belt), (last, c.band))
+        if high <= 0.185 + 1e-9 or low >= 0.2322 - 1e-9:
+            return strips((cab, c.cab), (last, c.upper))
+        inset = 0.003 if low >= 0.2295 - 1e-9 or high <= 0.1877 + 1e-9 else 0.0
+        found: list[tuple[tuple[float, float], RGB]] = []
+        panes = (
+            ((0.0048, 0.0048), (0.0563, 0.0563)),
+            ((0.066, 0.066), upright(0.1075)),
+            (upright(0.1265), upright(0.1545)),
+        )
+        for start, stop in panes:
+            found.append(((start[0] + inset, start[1] + inset), c.cab))
+            found.append(((stop[0] - inset, stop[1] - inset), ET22_PANE))
+        return strips(*found, (cab, c.cab), (last, c.upper))
 
     def _front(self, m: Model) -> None:
         """What stands on the front: the two big headlights in their housings, the third on the
@@ -49980,28 +50041,28 @@ class Et22:
             return
         rim = (214, 218, 222)
         with m.fine():
-            z, reach, half = (0.131, *self._place(0.131))
-            u = self._point(0.0605, z, reach, half)[0]
+            z, reach, half = (0.1295, *self._place(0.1295))
+            u = self._point(0.0604, z, reach, half)[0]
             for v in (-0.0585, 0.0585):
                 start = len(m.faces)
-                m.cylinder_along((u - 0.016, u + 0.0115), 0.0158, z, c.front, rim, 18)
+                m.cylinder_along((u - 0.0185, u + 0.0135), 0.0156, z, c.front, rim, 18)
                 m.move(start, 0.0, v)
-                face = u + 0.0115
+                face = u + 0.0135
                 parts.front_ring(m, face + 0.0006, z, 0.0132, shade(rim, 0.5), v, 18)
                 parts.front_ring(m, face + 0.0012, z, 0.0118, parts.LAMP, v, 18)
                 parts.front_ring(m, face + 0.0018, z, 0.0052, (255, 248, 214), v - 0.002, 12)
-            brow = self.tip - 0.0165
-            lamp = 0.2395
+            brow = self.tip - 0.018
+            lamp = 0.2565
             for span, radius in (
-                ((brow - 0.085, brow - 0.045), 0.009),
-                ((brow - 0.046, brow), 0.0155),
+                ((brow - 0.105, brow - 0.056), 0.0095),
+                ((brow - 0.057, brow), 0.0155),
             ):
                 m.cylinder_along(span, radius, lamp, c.roof, rim, 18)
             parts.front_ring(m, brow + 0.0006, lamp, 0.0128, shade(rim, 0.5), 0.0, 18)
             parts.front_ring(m, brow + 0.0012, lamp, 0.0114, parts.LAMP, 0.0, 18)
             for v in (-0.0235, 0.0235):
                 start = len(m.faces)
-                m.cylinder_along((brow - 0.04, brow - 0.006), 0.0052, 0.2335, c.roof, SEAL, 10)
+                m.cylinder_along((brow - 0.05, brow - 0.008), 0.0052, 0.2475, c.roof, SEAL, 10)
                 m.move(start, 0.0, v)
             plate = self._place(0.145)[0] + 0.0012
             parts.front_plate(m, plate, (-0.0335, 0.0335), (0.1385, 0.1525), parts.BRIGHT)
@@ -50011,14 +50072,14 @@ class Et22:
                 crest = self._place(0.164)[0] + 0.0008
                 parts.front_plate(m, crest, (-0.0048, 0.0048), (0.157, 0.1695), parts.BRIGHT)
                 parts.front_plate(m, crest + 0.0006, (-0.0036, 0.0036), (0.1584, 0.1684), ET22_RED)
-            rail = self._place(0.1795)[0] + 0.004
+            rail = self._place(0.1812)[0] + 0.004
             for side in (1.0, -1.0):
-                bend = (rail, side * 0.002, 0.1795)
-                self._rod(m, bend, (rail - 0.0092, side * 0.0505, 0.1795), 0.0013, c.rails)
+                bend = (rail, side * 0.002, 0.1812)
+                self._rod(m, bend, (rail - 0.0118, side * 0.0515, 0.1812), 0.0013, c.rails)
             for v in (-0.0835, 0.0835):
                 start = len(m.faces)
                 m.cylinder_up(
-                    self._point(0.0925, 0.13, reach, half)[0] + 0.0035,
+                    self._point(0.0941, 0.13, reach, half)[0] + 0.0035,
                     0.0016,
                     (0.114, 0.149),
                     c.rails,
@@ -50027,7 +50088,7 @@ class Et22:
                 m.move(start, 0.0, v)
             for side in (1.0, -1.0):
                 ends = []
-                for along, up in ((0.034, 0.185), (0.022, 0.211)):
+                for along, up in ((0.036, 0.189), (0.023, 0.221)):
                     reach, half = self._place(up)
                     at, v, _ = self._point(along, up, reach, half)
                     ends.append((at + 0.005, side * v, up))
@@ -50053,12 +50114,12 @@ class Et22:
         """Under the front: big buffers with pale rims, the screw coupling, hoses, steps at the
         corners and the plough in stripes."""
         c, t = self.colours, self.tip
-        u = t - 0.012
+        u = t - 0.0155
         with m.coarse():
-            m.box((u, self.half), (-0.07, -0.04), (0.068, 0.092), ET22_BLACK)
-            m.box((u, self.half), (0.04, 0.07), (0.068, 0.092), ET22_BLACK)
+            m.box((u, self.half), (-0.07, -0.04), (0.0615, 0.0865), ET22_BLACK)
+            m.box((u, self.half), (0.04, 0.07), (0.0615, 0.0865), ET22_BLACK)
         for side in (1.0, -1.0):
-            a, b = (t - 0.006, side * 0.004), (t - 0.052, side * 0.082)
+            a, b = (t - 0.0105, side * 0.004), (t - 0.067, side * 0.084)
             length = math.dist(a, b)
             normal = (abs(b[1] - a[1]) / length, side * abs(b[0] - a[0]) / length, 0.0)
             for k in range(5):
@@ -50070,35 +50131,35 @@ class Et22:
                 if not m.skipping:
                     m.faces.append(Face(corners, c.plough[k % 2], normal))
                     m.faces.append(Face(corners[::-1], ET22_BLACK, (-normal[0], -normal[1], 0.0)))
-        m.box((u - 0.03, u + 0.002), (-0.055, 0.055), (0.048, 0.068), ET22_BLACK)
+        m.box((u - 0.03, u + 0.002), (-0.055, 0.055), (0.046, 0.061), ET22_BLACK)
         if not keeping_fine():
             return
         with m.fine():
             end = self.half
             for v in (-0.0555, 0.0555):
                 start = len(m.faces)
-                m.cylinder_along((u - 0.004, end - 0.005), 0.0085, 0.0805, ET22_BLACK, None, 12)
+                m.cylinder_along((u - 0.004, end - 0.005), 0.0085, 0.0745, ET22_BLACK, None, 12)
                 m.move(start, 0.0, v)
-                m.box((end - 0.0055, end), (v - 0.0185, v + 0.0185), (0.0685, 0.0925), c.rails)
+                m.box((end - 0.0055, end), (v - 0.0185, v + 0.0185), (0.0625, 0.0865), c.rails)
                 head = (v - 0.0168, v + 0.0168)
-                parts.front_plate(m, end + 0.0006, head, (0.0702, 0.0908), ET22_BLACK)
-            hook = t - 0.008
+                parts.front_plate(m, end + 0.0006, head, (0.0642, 0.0848), ET22_BLACK)
+            hook = t - 0.0115
             iron = (58, 58, 62)
-            m.box((hook, hook + 0.012), (-0.005, 0.005), (0.076, 0.088), iron)
-            for z in (0.058, 0.066):
-                m.box((hook + 0.006, hook + 0.013), (-0.0065, 0.0065), (z, z + 0.005), iron)
-            m.box((hook + 0.008, hook + 0.011), (-0.0018, 0.0018), (0.054, 0.08), iron)
+            m.box((hook, hook + 0.0165), (-0.005, 0.005), (0.07, 0.081), iron)
+            for z in (0.053, 0.0605):
+                m.box((hook + 0.0085, hook + 0.0165), (-0.0065, 0.0065), (z, z + 0.005), iron)
+            m.box((hook + 0.0105, hook + 0.0135), (-0.0018, 0.0018), (0.049, 0.074), iron)
             for v, color in ((-0.026, SEAL), (-0.019, SEAL), (0.019, SEAL), (0.026, ET22_RED)):
                 start = len(m.faces)
-                m.cylinder_up(hook + 0.006, 0.0024, (0.05, 0.078), color, 8)
+                m.cylinder_up(hook + 0.0075, 0.0024, (0.046, 0.072), color, 8)
                 m.move(start, 0.0, v)
 
     def _running_gear(self, m: Model) -> None:
         """Two three-axle bogies in black frames with coil springs and axle boxes, all within the
         body's width and only what shows under its edge, and between them the battery boxes and
         air tanks under the dark frame."""
-        for span in ((-0.15, -0.11), (0.112, 0.15)):
-            _flanks(m, span, 0.0832, (0.05, 0.0722), UNDERFRAME, 0.05)
+        for span in ((-0.1935, -0.1375), (0.125, 0.1935)):
+            _flanks(m, span, 0.0832, (0.052, 0.0745), UNDERFRAME, 0.05)
         a = self.axle
         for at in self.bogies:
             axles = [at - a, at, at + a]
@@ -50111,44 +50172,62 @@ class Et22:
             for u in axles:
                 parts.disc_wheel(m, u, self.wheel, 0.064, shade(UNDERFRAME, 1.15))
             joints = [u + d for u in axles for d in (-a / 4, a / 4)]
-            for length in _lengths((axles[0] - 0.036, axles[-1] + 0.036), 0.05, joints):
-                m.panel(length, (0.05, 0.0722), 0.0835, ET22_BLACK)
+            for length in _lengths((axles[0] - 0.0462, axles[-1] + 0.0462), 0.05, joints):
+                m.panel(length, (0.0525, 0.0745), 0.0835, shade(ET22_IRON, 0.72))
             if not keeping_fine():
                 continue
             with m.fine():
                 for side in (1.0, -1.0):
-                    outer = tuple(sorted((side * 0.0775, side * 0.085)))
                     for u in axles:
-                        m.box(
-                            (u - 0.0095, u + 0.0095), outer, (0.024, 0.046), shade(ET22_BLACK, 1.5)
-                        )
-                        for du in (-0.019, 0.019):
+                        self._axle_box(m, u, side)
+                        for du in (-0.0405, 0.0405):
                             self._coil(m, u + du, side)
-        for u in ((-0.11, -0.035), (-0.028, 0.052), (0.06, 0.112)):
-            m.box(u, (-0.086, 0.086), (0.028, 0.079), ET22_BLACK)
+                    for near, far in (
+                        (axles[0] - 0.0465, axles[0] - 0.012),
+                        (axles[-1] + 0.012, axles[-1] + 0.0465),
+                    ):
+                        start = len(m.faces)
+                        m.cylinder_along((near, far), 0.0085, 0.0665, ET22_IRON, ET22_COIL, 12)
+                        m.move(start, 0.0, side * 0.083)
+        for a0, b0, low in self.boxes:
+            m.box((a0, b0), (-0.0865, 0.0865), (low, 0.079), ET22_BLACK)
         if not keeping_fine():
             return
         with m.fine():
-            for a0, b0 in ((-0.11, -0.035), (-0.028, 0.052), (0.06, 0.112)):
-                middle = (a0 + b0) / 2
-                for at in (a0 + 0.006, middle + 0.003):
-                    half = (b0 - a0) / 2 - 0.009
-                    m.panel((at, at + half), (0.034, 0.073), 0.0866, shade(ET22_BLACK, 1.35))
-                m.panel((middle - 0.004, middle + 0.004), (0.05, 0.053), 0.0872, STEEL)
-            for at in (-0.1305, 0.1325):
-                m.cylinder_across(at, 0.0115, 0.056, (-0.084, 0.084), ET22_BLACK, ET22_COIL, 14)
+            for a0, b0, low in self.boxes:
+                middle, count = (a0 + b0) / 2, 2 if b0 - a0 > 0.07 else 1
+                for a1, b1 in _lengths((a0, b0), (b0 - a0) / count):
+                    door, tall = (a1 + 0.0035, b1 - 0.0035), (low + 0.0045, 0.0735)
+                    m.panel(door, tall, 0.0871, shade(ET22_IRON, 0.8))
+                m.panel((middle - 0.004, middle + 0.004), (0.064, 0.067), 0.0877, STEEL)
+            for at in (-0.1655, 0.1585):
+                m.cylinder_across(at, 0.0135, 0.058, (-0.084, 0.084), ET22_BLACK, ET22_COIL, 14)
+
+    def _axle_box(self, m: Model, u: float, side: float) -> None:
+        """An axle box with its round cover, and the leaf spring under it in steps."""
+        z = self.wheel
+        outer = tuple(sorted((side * 0.0775, side * 0.0865)))
+        m.box((u - 0.0125, u + 0.0125), outer, (z - 0.0125, z + 0.0145), ET22_IRON)
+        parts.ring(m, u, z, 0.0095, side * (0.0865 + parts.LAYER), shade(ET22_COIL, 0.8), 14)
+        parts.ring(m, u, z, 0.0042, side * (0.0865 + 2 * parts.LAYER), ET22_BLACK, 10)
+        for k, reach in enumerate((0.0486, 0.0395, 0.03, 0.0195)):
+            low, color = 0.0215 - 0.0036 * k, shade(ET22_COIL, 0.82 if k % 2 == 0 else 0.6)
+            leaf = [(u - reach, low), (u + reach, low), (u + reach, low + 0.0036)]
+            leaf += [(u - reach, low + 0.0036)]
+            corners = [(at, side * 0.0862, h) for at, h in leaf]
+            m.faces.append(_weighed(Face(corners, color, (0.0, side, 0.0)), 0.95))
 
     def _coil(self, m: Model, u: float, side: float) -> None:
         """The outer half of a coil spring beside a wheel, its turns pale over dark gaps."""
         turns = [math.radians(10 + 40 * k) for k in range(5)]
-        ring = [(u - 0.0068 * math.cos(a), side * (0.0805 + 0.0068 * math.sin(a))) for a in turns]
+        ring = [(u - 0.01 * math.cos(a), side * (0.0765 + 0.01 * math.sin(a))) for a in turns]
         for low, high, color in (
-            (0.026, 0.0305, ET22_COIL),
-            (0.0305, 0.033, ET22_BLACK),
-            (0.033, 0.0375, ET22_COIL),
-            (0.0375, 0.04, ET22_BLACK),
-            (0.04, 0.0445, ET22_COIL),
-            (0.0445, 0.0505, ET22_BLACK),
+            (0.0255, 0.0305, ET22_COIL),
+            (0.0305, 0.0333, ET22_BLACK),
+            (0.0333, 0.0383, ET22_COIL),
+            (0.0383, 0.0411, ET22_BLACK),
+            (0.0411, 0.0461, ET22_COIL),
+            (0.0461, 0.053, ET22_BLACK),
         ):
             for (u0, v0), (u1, v1) in itertools.pairwise(ring):
                 corners = [(u0, v0, low), (u1, v1, low), (u1, v1, high), (u0, v0, high)]
@@ -50168,41 +50247,41 @@ class Et22:
                 for z, color in (
                     ((self.foot + 0.002, self.edge), c.foot),
                     ((self.edge, self.belt), c.band),
-                    ((self.belt, 0.2215), c.upper),
+                    ((self.belt, 0.2347), c.upper),
                 ):
                     low, high = z[0] + 0.0004, z[1] - 0.0004
                     for u in (a, b - 0.0016):
                         m.panel((u, u + 0.0016), (low, high), side, shade(color, 0.55))
-                m.panel((a, b), (0.2196, 0.2212), side, shade(c.upper, 0.55))
-                m.panel((a + 0.0065, b - 0.0065), (0.184, 0.2135), on, SEAL)
-                m.panel((a + 0.0076, b - 0.0076), (0.1852, 0.2123), on + parts.LAYER, ET22_PANE)
-                m.panel((a + 0.0035, a + 0.0065), (0.168, 0.1705), on, STEEL)
+                m.panel((a, b), (0.2331, 0.2347), side, shade(c.upper, 0.55))
+                m.panel((a + 0.0094, b - 0.0094), (0.1858, 0.2295), on, SEAL)
+                m.panel((a + 0.0106, b - 0.0106), (0.1871, 0.2282), on + parts.LAYER, ET22_PANE)
+                m.panel((a + 0.0035, a + 0.0075), (0.168, 0.1705), on, STEEL)
                 for u in (a - 0.0062, b + 0.0038):
-                    for low, high in ((0.104, self.belt - 0.0006), (self.belt + 0.0006, 0.213)):
+                    for low, high in ((0.108, self.belt - 0.0006), (self.belt + 0.0006, 0.232)):
                         m.panel((u, u + 0.0024), (low, high), side + 0.004, c.rails)
-                _steps(m, (a + b) / 2, 0.0872, (0.034, 0.078), shade(c.rails, 0.72))
-            for k in range(6):
-                u = -0.2425 + k * 0.097
-                self._grille(m, (u - 0.038, u + 0.038), (0.109, 0.161), c.band, side)
-            for u in (-0.2685, 0.2685):
-                self._grille(m, (u - 0.026, u + 0.026), (0.183, 0.2175), c.upper, side)
-            for z in ((0.2075, 0.2185), (0.1835, 0.2045)):
-                m.panel((-0.014, 0.014), z, side, shade(c.upper, 0.6))
-                m.panel((-0.0125, 0.0125), (z[0] + 0.0012, z[1] - 0.0012), on, ET22_PANE)
-            for u in (-0.194, 0.194):
+                m.panel((a + 0.011, b - 0.011), (0.0905, 0.0965), on, shade(c.foot, 0.25))
+                _steps(m, (a + b) / 2, 0.0905, (0.03, 0.076), shade(c.rails, 0.72))
+            for span in (*self.tall, *self.grilles):
+                self._grille(m, span, (0.1194, 0.1688), c.band, side)
+            for span in self.tall:
+                self._grille(m, span, (0.185, 0.2325), c.upper, side)
+            for z in ((0.2165, 0.234), (0.1861, 0.2125)):
+                m.panel((-0.027, 0.027), z, side, shade(c.upper, 0.6))
+                m.panel((-0.0254, 0.0254), (z[0] + 0.0014, z[1] - 0.0014), on, ET22_PANE)
+            for u in (-0.268, 0.268):
                 m.panel(
-                    (u - 0.0008, u + 0.0008), (self.belt + 0.002, 0.2225), side, shade(c.upper, 0.7)
+                    (u - 0.0008, u + 0.0008), (self.belt + 0.002, 0.2355), side, shade(c.upper, 0.7)
                 )
             if c.line is not None:
                 m.panel((-self.root, self.root), (0.164, 0.172), side, c.line)
-            for u in (-0.168, -0.111, 0.09, 0.15, 0.205):
-                m.panel((u, u + 0.016), (0.0895, 0.0925), side, shade(c.foot, 0.6))
+            for u in (-0.216, -0.143, 0.116, 0.193, 0.263):
+                m.panel((u, u + 0.016), (0.0905, 0.0935), side, shade(c.foot, 0.6))
         if c.line is None:
-            self._lettered(m, c.name, 0.074, 0.2005, 0.0033)
-            self._lettered(m, f"ET22-{self.number}", -0.101, 0.2005, 0.0033)
+            self._lettered(m, c.name, 0.0885, 0.2085, 0.0031)
+            self._lettered(m, f"ET22-{self.number}", -0.1115, 0.2085, 0.0028)
             return
-        self._lettered(m, c.name, 0.129, 0.1985, 0.0039)
-        self._lettered(m, f"ET22-{self.number}", -0.125, 0.1985, 0.0028)
+        self._lettered(m, c.name, 0.152, 0.2085, 0.0042)
+        self._lettered(m, f"ET22-{self.number}", -0.105, 0.2085, 0.0028)
 
     def _lettered(self, m: Model, text: str, left: float, z: float, dot: float) -> None:
         """`text` on both sides, centred `left` of the body's middle as one looks at that side."""
@@ -50238,10 +50317,10 @@ class Et22:
         arch += [(-v, z) for v, z in reversed(arch)]
         last = len(arch) - 2
         places, slatted = [-r - 0.004], set()
-        for k in range(12):
-            a = -0.276 + k * 0.046
+        for k in range(7):
+            a = -0.2333 + k * 0.0681
             slatted.add(len(places))
-            places += [a + 0.003, a + 0.043]
+            places += [a, a + 0.058]
         places.append(r + 0.004)
         first, stop = self.louvres
 
@@ -50252,7 +50331,7 @@ class Et22:
             return c.roof
 
         with m.coarse():
-            reach = self.tip - 0.03
+            reach = self.tip - 0.0385
             plain = [*arch[:: len(arch) // 5], arch[-1]]
             _loft(m, [(u, plain) for u in (-reach, reach)], lambda span, part: c.roof, 0.25)
         if not keeping_fine():
@@ -50263,12 +50342,20 @@ class Et22:
             m.faces[start:] = [
                 replace(face, polish=-0.8 * max(0.0, face.normal[2])) for face in m.faces[start:]
             ]
+            for u, (a, b) in itertools.product((-0.268, 0.268), itertools.pairwise(arch)):
+                seam = [(u - 0.0012, *a), (u + 0.0012, *a), (u + 0.0012, *b), (u - 0.0012, *b)]
+                normal = _outward(seam, (u, 0.0, self.eaves))
+                seam = [
+                    tuple(c + n * parts.LAYER for c, n in zip(at, normal, strict=True))
+                    for at in seam
+                ]
+                m.faces.append(Face(seam, shade(c.roof, 0.72), normal, polish=-0.9))
 
     @property
     def cuts(self) -> list[float]:
         """Where the roof's flat top is parted, round what stands on it."""
-        stands = [u + d for u in self.pantographs for d in (-0.05, -0.034, 0.034, 0.05)]
-        return [*stands, self.drum - 0.016, self.drum + 0.016]
+        stands = [u + d for u in self.pantographs for d in (-0.066, -0.048, 0.048, 0.066)]
+        return [*stands, self.drum - 0.019, self.drum + 0.019, -0.268, 0.268]
 
     @staticmethod
     def _rod(
@@ -50303,26 +50390,37 @@ class Et22:
         top = self.eaves + self.rise * math.sin(math.radians(self.turns[-1]))
         with m.coarse():
             m.box(
-                (self.drum - 0.014, self.drum + 0.014), (-0.014, 0.014), (top, top + 0.022), c.roof
+                (self.drum - 0.0165, self.drum + 0.0165),
+                (-0.0165, 0.0165),
+                (top, top + 0.028),
+                c.roof,
             )
         if not keeping_fine():
             return
         with m.fine():
-            m.cylinder_up(self.drum, 0.0148, (top, top + 0.0235), shade(c.roof, 1.12), 18)
+            m.cylinder_up(self.drum, 0.0174, (top, top + 0.029), shade(c.roof, 1.12), 18)
             parts.roof_plate(
                 m,
-                (self.drum - 0.0095, self.drum + 0.0095),
-                (-0.0095, 0.0095),
-                top + 0.0241,
+                (self.drum - 0.0112, self.drum + 0.0112),
+                (-0.0112, 0.0112),
+                top + 0.0296,
                 shade(c.roof, 0.6),
             )
-            for length in _lengths((0.04, 0.088), 0.05):
+            for length in _lengths((0.052, 0.113), 0.05):
                 m.box(length, (-0.017, 0.017), (top, top + 0.011), shade(c.roof, 0.85))
             for v in (-0.0105, 0.0105):
                 for k, (a, b) in enumerate(
-                    ((-0.205, -0.125), (-0.072, 0.034), (0.034, 0.12), (0.12, 0.205))
+                    (
+                        (-0.297, -0.232),
+                        (-0.182, -0.083),
+                        (-0.083, 0.0),
+                        (0.0, 0.083),
+                        (0.083, 0.166),
+                        (0.166, 0.25),
+                        (0.25, 0.297),
+                    )
                 ):
-                    for u in (a, b) if k != 2 else (b,):
+                    for u in (a, b) if k < 2 else (b,):
                         start = len(m.faces)
                         m.cylinder_up(u, 0.0034, (top, top + 0.015), ET22_PORCELAIN, 8)
                         m.move(start, 0.0, v)
@@ -50336,11 +50434,11 @@ class Et22:
         floor = self.eaves + self.rise * math.sin(math.radians(self.turns[-1])) - 0.004
         steel = (172, 176, 182)
         with m.coarse():
-            m.box((u - 0.05, u + 0.05), (-0.035, 0.035), (floor, floor + 0.016), ET22_RED)
+            m.box((u - 0.066, u + 0.066), (-0.035, 0.035), (floor, floor + 0.016), ET22_RED)
             rise = 0.05 if raised else 0.012
             for out in (1.0, -1.0):
-                knee = (u + out * 0.07, floor + 0.016 + rise)
-                m.slope((u + out * 0.015, floor + 0.016), knee, (-0.02, 0.02), ET22_RED)
+                knee = (u + out * 0.13, floor + 0.016 + rise)
+                m.slope((u + out * 0.022, floor + 0.016), knee, (-0.02, 0.02), ET22_RED)
                 m.slope(knee, (u, floor + 0.016 + 2 * rise), (-0.012, 0.012), ET22_RED)
             head = floor + 0.016 + 2 * rise
             m.box((u - 0.012, u + 0.012), (-0.07, 0.07), (head, head + 0.006), steel)
@@ -50348,23 +50446,23 @@ class Et22:
             return
         with m.fine():
             base = floor + 0.018
-            for at in (u - 0.042, u + 0.042):
+            for at in (u - 0.0585, u + 0.0585):
                 for v in (-0.034, 0.034):
                     start = len(m.faces)
                     m.cylinder_up(at, 0.0048, (floor - 0.004, base), ET22_PORCELAIN, 10)
                     m.move(start, 0.0, v)
             for v in (-0.036, 0.036):
-                for a, b in _lengths((u - 0.052, u + 0.052), 0.04):
+                for a, b in _lengths((u - 0.067, u + 0.067), 0.045):
                     self._rod(m, (a, v, base + 0.002), (b, v, base + 0.002), 0.0021, ET22_RED)
-            for at in (u - 0.048, u - 0.016, u + 0.016, u + 0.048):
+            for at in (u - 0.062, u - 0.022, u + 0.022, u + 0.062):
                 self._rod(m, (at, -0.036, base + 0.002), (at, 0.036, base + 0.002), 0.002, ET22_RED)
-            rise = 0.047 if raised else 0.0065
-            knees = 0.078 if raised else 0.088
+            rise = 0.0445 if raised else 0.0065
+            knees = 0.136 if raised else 0.143
             head = base + 0.003 + 2 * rise + (0.0 if raised else 0.004)
             for out in (1.0, -1.0):
                 knee = (u + out * knees, base + 0.003 + rise)
                 for v in (-0.033, 0.033):
-                    foot = (u + out * 0.016, v, base + 0.003)
+                    foot = (u + out * 0.022, v, base + 0.003)
                     self._rod(m, foot, (knee[0], v * 0.86, knee[1]), 0.0021, ET22_RED)
                     self._rod(
                         m,
@@ -50384,7 +50482,11 @@ class Et22:
                     ET22_RED,
                 )
             self._rod(m, (u, -0.0165, head), (u, 0.0165, head), 0.0016, ET22_RED)
-            for at in (u - 0.0115, u + 0.0115):
+            for v in (-0.0165, 0.0165):
+                self._rod(
+                    m, (u - 0.026, v, head + 0.002), (u + 0.026, v, head + 0.002), 0.0014, steel
+                )
+            for at in (u - 0.026, u + 0.026):
                 m.box(
                     (at - 0.0025, at + 0.0025),
                     (-0.056, 0.056),
