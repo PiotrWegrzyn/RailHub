@@ -3658,6 +3658,975 @@ class Salamanca:
             _square_bolt(m, (u, on + side * parts.LAYER, 0.04618), (0.0, side, 0.0), pale)
 
 
+CATCH_LAGGING: RGB = (72, 72, 80)
+CATCH_IRON: RGB = (54, 53, 58)
+CATCH_WHEEL: RGB = (66, 64, 68)
+CATCH_STEEL: RGB = (198, 190, 176)
+CATCH_TYRE: RGB = (134, 118, 104)
+CATCH_OAK: RGB = (122, 102, 80)
+CATCH_BLOCK: RGB = (196, 142, 70)
+CATCH_BOARD: RGB = (156, 86, 44)
+CATCH_DOOR: RGB = (112, 74, 54)
+
+
+@dataclass(frozen=True)
+class CatchMeWhoCan:
+    """Richard Trevithick's "Catch me who can" of 1808, as built again at Bridgnorth two hundred
+    years later: a short fat boiler lagged in black staves, one tall upright cylinder let into its
+    back end, and high over it the crosshead that climbs two bright rods and works the back wheels
+    by a long flat rod on either side. The furnace and the chimney beside it are both in the front
+    end, over the planks the driver stands on."""
+
+    half: float = 0.12396
+
+    barrel = (0.04549, 0.09924)
+    body = (-0.07882, 0.03993)
+    axles = (-0.07396, 0.03569)
+    wheel = 0.04236
+    tread = (0.05, 0.06042)
+    funnel = (0.07431, -0.02639)
+    # The rods the crosshead climbs: where along, how far out and how high they reach.
+    guides = (-0.07604, 0.02931, 0.24653)
+    crosshead = 0.19653
+    # How far out the long rods run, and where on the wheels the pins are that they turn.
+    reach = 0.06597
+    pin = (-0.09882, 0.03333)
+    # Where the middle of the name board is on the right and on the left side, and how high.
+    boards = (-0.00826, -0.0434)
+    board = 0.11806
+
+    @property
+    def chimney(self) -> tuple[float, float]:
+        return self.funnel[0], 0.27431
+
+    def model(self) -> Model:
+        m = Model()
+        self._wheels(m)
+        self._frame(m)
+        self._boiler(m)
+        self._front(m)
+        self._chimney(m)
+        self._cylinder(m)
+        self._motion(m)
+        if keeping_fine():
+            with m.fine():
+                self._fittings(m)
+                self._pump(m)
+                self._railing(m)
+                self._name(m)
+            with m.finest():
+                self._bolts(m)
+        return m
+
+    def _wheels(self, m: Model) -> None:
+        """Two pairs of heavy cast wheels with eight flat spokes, and their axles."""
+        r, (inner, outer), color = self.wheel, self.tread, CATCH_WHEEL
+        paints = (CATCH_TYRE, color)
+        _open_wheels(
+            m, self.axles, r, self.tread, paints, (0.95, 0.83, 0.235), (8, 0.00319, 0.00292)
+        )
+        if not keeping_fine():
+            return
+        with m.fine():
+            for u in self.axles:
+                _paired(m, u, r, [(0.0, 0.00417), (inner, 0.00417)], CATCH_IRON, 10)
+                cap = [(outer, 0.00972), (outer + 0.00125, 0.00917)]
+                _paired(m, u, r, cap, color, 16, shade(color, 1.12))
+
+    def _frame(self, m: Model) -> None:
+        """The riveted water tank slung between the wheels, the brackets the boiler stands on, and in
+        front the planks the driver stands on, on two timbers of oak."""
+        iron, oak = CATCH_IRON, CATCH_OAK
+        with m.polished(-0.3):
+            _girder(
+                m,
+                (-0.06562, 0.01771),
+                (-0.03958, 0.03958),
+                (0.01597, 0.05),
+                shade(iron, 1.1),
+                0.02778,
+                rows=2,
+            )
+        _dark_fill(
+            m,
+            (-0.06424, 0.01632),
+            0.02778,
+            (0.05035, 0.0625),
+            shade(iron, 0.7),
+            0.02083,
+            lid=False,
+            flanks=0.06,
+        )
+        start = len(m.faces)
+        with m.polished(-0.3):
+            for side, u in itertools.product((1.0, -1.0), (-0.06424, 0.02813)):
+                m.box(
+                    (u - 0.00556, u + 0.00556), _span(side, 0.03333, 0.04306), (0.05, 0.06806), iron
+                )
+        m.faces[start:] = [
+            face if face.normal[2] else _weighed(face, 0.04) for face in m.faces[start:]
+        ]
+        with m.polished(-0.5):
+            for side in (1.0, -1.0):
+                timber = (0.03021, 0.10521), _span(side, 0.02917, 0.04028), (0.03889, 0.05556)
+                _girder(m, *timber, shade(oak, 0.72), 0.025)
+            start = len(m.faces)
+            rows = list(_lengths((-0.06042, 0.06042), 0.01528))
+            for k, across in enumerate(rows):
+                tone = shade(oak, (0.96, 1.04, 0.92, 1.0)[k % 4])
+                _plating(m, (0.08576, 0.1066), across, 0.06007, tone, 0.02083)
+            m.faces[start:] = [replace(face, polish=-1.0) for face in m.faces[start:]]
+            for side in (1.0, -1.0):
+                m.box(
+                    (0.08576, 0.1066),
+                    _span(side, 0.05556, 0.06042),
+                    (0.05556, 0.05972),
+                    shade(oak, 0.8),
+                )
+            for across in _lengths((-0.06042, 0.06042), 0.02083):
+                m.box((0.1066, 0.12396), across, (0.04236, 0.06042), shade(iron, 0.9))
+        for a, b in itertools.pairwise(
+            _in_stretches([(-0.06562, 0.0, 0.03472), (-0.11979, 0.0, 0.03472)], 0.01736)
+        ):
+            _squared_timber(m, a, b, 0.00556, 0.00347, iron)
+        if keeping_fine():
+            with m.fine():
+                hook = [
+                    (-0.1184, 0.0, 0.03472),
+                    (-0.12257, 0.0, 0.03472),
+                    (-0.12396, 0.0, 0.03889),
+                    (-0.12187, 0.0, 0.04167),
+                ]
+                parts.pipe(m, hook, 0.00139, shade(iron, 1.4), 6)
+
+    def _boiler(self, m: Model) -> None:
+        """The boiler: black staves under four flat straps, its back end bare iron."""
+        (r, z), (a, b), iron = self.barrel, self.body, CATCH_IRON
+        with m.polished(0.04):
+            belly = [(u - a, r - 0.00042) for u in _split((a, b), 0.02083)]
+            _spun(m, (a, 0.0, z), 0, belly, shade(iron, 0.9), 8, (223.0, 317.0))
+            straps, size = (-0.0591, -0.02639, 0.00625, 0.03819), (0.00181, 0.00042)
+            paints = CATCH_LAGGING, shade(iron, 0.85)
+            cuts = tuple(u + way * self.cells[-1] for u in self.boards for way in (1.0, -1.0))
+            _staved_barrel(
+                m, self.body, self.barrel, straps, paints, 24, size, cuts, (-43.0, 223.0)
+            )
+        with m.polished(0.04):
+            _boiler_end(
+                m, a - 0.00028, -1.0, (r - 0.00069, r - 0.00069, z), 0.13194, shade(iron, 1.05)
+            )
+
+    def _front(self, m: Model) -> None:
+        """The boiler's front, a thick cast plate bolted on all round: low in its right half the
+        furnace's mouth with its door, and over it the round lid of the manhole."""
+        (_, z), iron, b, face = self.barrel, CATCH_IRON, self.body[1], 0.04722
+        with m.polished(0.1):
+            _boiler_skin(m, [(b, 0.04861, z), (face, 0.04861, z)], shade(iron, 1.1))
+            _boiler_end(m, face, 1.0, (0.04861, 0.04861, z), 0.13194, iron)
+            for side in (1.0, -1.0):
+                m.box(
+                    (0.0441, 0.05104),
+                    (side * 0.03056 - 0.00347, side * 0.03056 + 0.00347),
+                    (0.13194, 0.14722),
+                    iron,
+                )
+            _boiler_skin(
+                m,
+                [(face, 0.02083, 0.08889), (0.05174, 0.02083, 0.08889)],
+                shade(iron, 1.2),
+                v=0.01319,
+            )
+            _round_end(m, 0.05174, 0.01319, 0.08889, 0.02083, shade(iron, 1.35))
+            _boiler_skin(
+                m,
+                [(face, 0.01389, 0.12569), (0.05104, 0.01389, 0.12569)],
+                shade(iron, 1.2),
+                v=-0.00278,
+            )
+            _round_end(m, 0.05104, -0.00278, 0.12569, 0.01389, shade(iron, 1.25))
+        if not keeping_fine():
+            return
+        with m.fine():
+            at = 0.05174 + parts.LAYER
+            door = [(v + 0.01319, h) for v, h in _arched(0.01667, 0.08333, 0.09514, 10)]
+            m.faces.append(Face([(at, v, h) for v, h in door], CATCH_DOOR, (1.0, 0.0, 0.0)))
+            turns = [math.pi + math.pi * k / 10 for k in range(11)]
+            hole = [
+                (0.01597 * math.cos(t) + 0.01319, 0.08194 + 0.01181 * math.sin(t)) for t in turns
+            ]
+            m.faces.append(Face([(at, v, h) for v, h in hole], SOOT, (1.0, 0.0, 0.0)))
+
+    def _chimney(self, m: Model) -> None:
+        """The chimney beside the furnace: a wide elbow out of the plate with a lid straight ahead to
+        clean it by, and on it a tall black pipe in two lengths, riveted where they meet."""
+        (u, v), iron, r, low, bend = self.funnel, CATCH_IRON, 0.01167, 0.09722, 0.01528
+        turns = [math.pi / 2 * k / 5 for k in range(6)]
+        path = [(0.04722, low), (u - bend, low)]
+        path += [
+            (u - bend + bend * math.sin(t), low + bend - bend * math.cos(t)) for t in turns[1:]
+        ]
+        start = len(m.faces)
+        with m.polished(0.1):
+            _bent_tube(m, [*path, (u, 0.11806)], r - 0.00028, iron)
+            _boiler_skin(
+                m, [(u - 0.00347, 0.01042, low - 0.00104), (0.08576, 0.01042, low - 0.00104)], iron
+            )
+            _boiler_skin(
+                m, [(0.08576, 0.01215, low - 0.00104), (0.0875, 0.01215, low - 0.00104)], iron
+            )
+            _round_end(m, 0.0875, 0.0, low - 0.00104, 0.01215, shade(iron, 1.25))
+            profile = [
+                (0.01285, 0.11736),
+                (0.01285, 0.12257),
+                (r, 0.12292),
+                (r, 0.14236),
+                (r, 0.16319),
+                (r, 0.18125),
+            ]
+            profile += [
+                (r + 0.00056, 0.1816),
+                (r + 0.00056, 0.1875),
+                (r, 0.18785),
+                (r, 0.20833),
+                (r, 0.22708),
+            ]
+            profile += [
+                (r, 0.24375),
+                (r + 0.00042, 0.2441),
+                (r + 0.00042, 0.24688),
+                (r, 0.24722),
+                (r, 0.27424),
+            ]
+            bands = dict.fromkeys((0, 1, 6, 7), shade(iron, 1.2)) | {12: shade(iron, 0.8)}
+            _turned_part(m, u, profile, shade(iron, 1.05), bands, sides=20)
+        _chimney_mouth(m, u, (r, r - 0.00097), 0.27431, iron)
+        m.move(start, 0.0, v)
+
+    def _cylinder(self, m: Model) -> None:
+        """The cylinder standing half sunk in the boiler's back end, the block of its valves on top
+        of it, and on ears beside it the feet of the two rods its crosshead climbs."""
+        u, iron = self.guides[0], CATCH_IRON
+        with m.polished(0.1):
+            outline = [(z, 0.01014) for z in _split((0.05486, 0.15278), 0.01667)]
+            _spun(m, (u, 0.0, 0.0), 2, outline, shade(iron, 1.4), 14, (95.0, 265.0))
+            head = [
+                (0.01014, 0.14167),
+                (0.01014, 0.15208),
+                (0.01389, 0.15243),
+                (0.01389, 0.15729),
+                (0.01111, 0.15764),
+            ]
+            head += [(0.01111, 0.16736), (0.00417, 0.16771), (0.00417, 0.17361), (0.0, 0.17396)]
+            _turned_part(m, u, head, shade(iron, 1.15), {2: shade(iron, 1.35)}, sides=18)
+            m.box((u + 0.00347, u + 0.01944), (-0.00764, 0.00764), (0.14514, 0.16667), iron)
+            for side in (1.0, -1.0):
+                m.box(
+                    (u - 0.00556, u + 0.00556),
+                    _span(side, 0.01111, 0.03611),
+                    (0.15243, 0.15625),
+                    iron,
+                )
+                foot = (u, side * 0.02986, 0.15278), (u + 0.00139, side * 0.02778, 0.13056)
+                _squared_timber(m, *foot, 0.00833, 0.00417, iron)
+
+    def _motion(self, m: Model) -> None:
+        """The two bright rods, the crosshead that climbs them on the piston's rod, and from its ends
+        the long flat rods down to the pins on the back wheels."""
+        if m.skipping:
+            return
+        (u, out, top), high, steel, iron = self.guides, self.crosshead, CATCH_STEEL, CATCH_IRON
+        with m.polished(0.1):
+            for side in (1.0, -1.0):
+                rod = [(0.00208, z) for z in _split((0.15625, top), 0.01528)]
+                _turned_part(m, u, rod, steel, v=side * out, sides=8)
+            _turned_part(m, u, [(0.00153, 0.17361), (0.00153, high)], steel, sides=8)
+        with m.polished(0.08):
+            for side in (1.0, -1.0):
+                sleeve = [(0.00319, 0.15625), (0.00319, 0.17361), (0.0, 0.17396)]
+                _turned_part(m, u, sleeve, iron, v=side * out, sides=10)
+                nut = [(0.00312, top - 0.00139), (0.00312, top + 0.00208), (0.0, top + 0.00243)]
+                _turned_part(m, u, nut, iron, v=side * out, sides=8)
+            beam = ((-0.06389, 0.00625), (-0.04722, 0.00833), (-out, 0.01076), (0.0, 0.01181))
+            beam += ((out, 0.01076), (0.04722, 0.00833), (0.06389, 0.00625))
+            for (a, p), (b, q) in itertools.pairwise(beam):
+                _squared_timber(
+                    m, (u, a, high), (u, b, high), 0.00486, (p + q) / 2, shade(iron, 1.2)
+                )
+            for v, r in ((-out, 0.00417), (out, 0.00417), (0.0, 0.00347)):
+                boss = [(r, high - 0.00764), (r, high + 0.00764), (0.0, high + 0.00799)]
+                _turned_part(m, u, boss, shade(iron, 1.3), v=v, sides=12)
+        (pu, pz), reach = self.pin, self.reach
+        for side in (1.0, -1.0):
+            rod = [
+                (u + (pu - u) * k / 8, side * reach, high + (pz - high) * k / 8) for k in range(9)
+            ]
+            for a, b in itertools.pairwise(rod):
+                _squared_timber(m, a, b, 0.00625, 0.00833, shade(iron, 1.3))
+            if keeping_fine():
+                with m.fine():
+                    for bu, bz in ((u, high), (pu, pz)):
+                        block = (bu - 0.00556, bu + 0.00556), (bz - 0.00556, bz + 0.00556)
+                        parts.plate(m, *block, side * (reach + 0.00347), CATCH_BLOCK)
+                        _coin(
+                            m,
+                            (bu, side * (reach + 0.00347 + parts.LAYER), bz),
+                            1,
+                            side,
+                            0.00382,
+                            steel,
+                            10,
+                        )
+                    boss = [(side * self.tread[1], 0.00625), (side * (reach - 0.00312), 0.00625)]
+                    _spun(m, (pu, 0.0, pz), 1, boss if side > 0 else boss[::-1], CATCH_WHEEL, 10)
+
+    def _fittings(self, m: Model) -> None:
+        """The pipe that takes the spent steam to the chimney, a thinner one along the boiler, the
+        stays and ties of the two rods and the ring between their heads, and the driver's two long
+        handles with the weight of the safety valve beside them."""
+        (u, out, top), iron, steel = self.guides, CATCH_IRON, CATCH_STEEL
+        (cu, cv), long = self.funnel, 0.01389
+        with m.polished(0.1):
+            spent = [(-0.06007, -0.01042, 0.15972), (cu - 0.01111, cv - 0.00139, 0.15972)]
+            parts.pipe(m, _in_stretches(spent, long), 0.00222, shade(iron, 1.3), 8)
+            m.box(
+                (cu - 0.01389, cu - 0.01111), (cv - 0.00694, cv + 0.00417), (0.15417, 0.16528), iron
+            )
+            feed = [(-0.05729, -0.025, 0.14444), (0.02743, -0.01944, 0.14514)]
+            parts.pipe(m, _in_stretches(feed, long), 0.00125, shade(iron, 1.3), 6)
+        for side in (1.0, -1.0):
+            stay = [(u, side * out, top), (0.04792, side * 0.03056, 0.14722)]
+            parts.pipe(m, _in_stretches(stay, long), 0.00111, shade(iron, 1.5), 5)
+            tie = _in_stretches(
+                [(u, side * out, top), (cu - 0.00694, cv + side * 0.00972, 0.24549)], long
+            )
+            for a, b in itertools.pairwise(tie):
+                _squared_timber(m, a, b, 0.00097, 0.00278, iron)
+        turns = [2 * math.pi * k / 14 for k in range(15)]
+        ring = [(u - 0.00417 + 0.00764 * math.cos(t), 0.01111 * math.sin(t), 0.25) for t in turns]
+        parts.pipe(m, ring, 0.00076, iron, 4)
+        for side in (1.0, -1.0):
+            arm = [
+                (u, side * out, top),
+                (u, side * 0.01389, 0.24514),
+                (u - 0.00417, side * 0.01111, 0.25),
+            ]
+            parts.pipe(m, arm, 0.00076, iron, 4)
+        rods = (
+            ((-0.06701, 0.01389, 0.16806), (0.03021, 0.02569, 0.16944)),
+            ((-0.02535, 0.01944, 0.16875), (0.0559, 0.01875, 0.15764)),
+        )
+        for a, b in rods:
+            parts.pipe(m, _in_stretches([a, b], long), 0.0009, shade(iron, 1.6), 5)
+            end, v, z = b
+            loop = [
+                (end + 0.00347 + 0.00347 * math.cos(t), v, z + 0.00694 * math.sin(t)) for t in turns
+            ]
+            parts.pipe(m, loop, 0.00083, steel, 4)
+        with m.polished(0.1):
+            ball = [
+                (0.0, 0.14583),
+                (0.00382, 0.14757),
+                (0.00486, 0.15069),
+                (0.00382, 0.15382),
+                (0.0, 0.15556),
+            ]
+            _turned_part(m, 0.05521, ball, shade(iron, 1.2), v=0.01667, sides=12)
+        parts.pipe(m, [(0.04688, 0.00694, 0.13889), (0.05104, 0.0125, 0.14861)], 0.00097, iron, 5)
+
+    def _pump(self, m: Model) -> None:
+        """The pump's gear on the left side: a forked post of flat iron on the boiler, the arm from
+        its top to the crosshead, and the rod hanging from it to the pump under the boiler."""
+        iron, long, (u, _, _) = shade(CATCH_IRON, 1.25), 0.01528, self.guides
+        legs = [[(0.01285, -0.04618, 0.10764), (0.01285, -0.04618, 0.20208)]]
+        legs.append(
+            [
+                (0.00104, -0.03194, 0.13264),
+                (0.00243, -0.04028, 0.14583),
+                (0.00937, -0.04583, 0.16111),
+            ]
+        )
+        legs.append([(0.01285, -0.04514, 0.20139), (u + 0.00139, -0.04306, self.crosshead)])
+        for leg in legs:
+            for a, b in itertools.pairwise(_in_stretches(leg, long)):
+                _squared_timber(m, a, b, 0.00167, 0.00417, iron)
+        hang = [(-0.0066, -0.04583, 0.20069), (-0.00799, -0.04792, 0.0625)]
+        parts.pipe(m, _in_stretches(hang, long), 0.00097, iron, 5)
+        with m.polished(0.35):
+            m.box((-0.00035, 0.0059), (-0.04861, -0.04375), (0.09861, 0.10417), BRASS)
+
+    def _railing(self, m: Model) -> None:
+        """A railing on either side of the planks: two posts, the rail from the boiler and the stay
+        under it."""
+        iron = shade(CATCH_IRON, 1.2)
+        for side in (1.0, -1.0):
+            rail = [(0.04757, side * 0.04583, 0.125), (0.08924, side * 0.05694, 0.125)]
+            parts.pipe(m, _in_stretches(rail, 0.01389), 0.00111, iron, 5)
+            for u, v in ((0.08924, 0.05694), (0.07396, 0.05312)):
+                post = [(u, side * v, 0.05972), (u, side * v, 0.125)]
+                parts.pipe(m, _in_stretches(post, 0.01389), 0.00111, iron, 5)
+            stay = [(0.04757, side * 0.04306, 0.11875), (0.08785, side * 0.05556, 0.04861)]
+            parts.pipe(m, _in_stretches(stay, 0.01389), 0.00111, iron, 5)
+
+    @property
+    def letters(self) -> list[list[tuple[float, float]]]:
+        return _slab_lettering("CATCH ME WHO CAN", 0.005, 0.5)
+
+    @property
+    def cells(self) -> list[float]:
+        """Where the name board parts, between its letters and at its ends, how far from its
+        middle."""
+        spans = [(min(x for x, _ in o), max(x for x, _ in o)) for o in self.letters]
+        gaps = [(one[1] + two[0]) / 2 for one, two in itertools.pairwise(spans)]
+        return [-0.01875, *gaps, 0.01875]
+
+    def _name(self, m: Model) -> None:
+        """CATCH ME WHO CAN in gold letters on a black board framed in wood on each side of the
+        boiler."""
+        z, on, gold = self.board, 0.04722, (236, 196, 110)
+        for side, u in zip((1.0, -1.0), self.boards, strict=True):
+            for ends in itertools.pairwise(self.cells):
+                near, far = sorted(u + side * at for at in ends)
+                m.box(
+                    (near, far), _span(side, 0.04167, on), (z - 0.00431, z + 0.00431), CATCH_BOARD
+                )
+                wall = [
+                    (near, z - 0.00319),
+                    (far, z - 0.00319),
+                    (far, z + 0.00319),
+                    (near, z + 0.00319),
+                ]
+                corners = [(p, side * (on + parts.LAYER), q) for p, q in wall]
+                m.faces.append(Face(corners, shade(CATCH_IRON, 0.5), (0.0, side, 0.0)))
+            for outline in self.letters:
+                corners = [(u + side * p, side * (on + 2 * parts.LAYER), z + q) for p, q in outline]
+                m.faces.append(Face(corners, gold, (0.0, side, 0.0)))
+
+    def _bolts(self, m: Model) -> None:
+        """The great square bolts round the front plate and its two lids, and the rows of rivets on
+        the tank and the chimney."""
+        (_, z), pale = self.barrel, shade(CATCH_IRON, 2.1)
+        for k in range(26):
+            t = 2 * math.pi * (k + 0.5) / 26
+            spot = (0.04722 + parts.LAYER, 0.04444 * math.cos(t), z + 0.04444 * math.sin(t))
+            _square_bolt(m, spot, (1.0, 0.0, 0.0), pale)
+        for k in range(8):
+            t = 2 * math.pi * (k + 0.5) / 8
+            spot = (
+                0.05104 + parts.LAYER,
+                0.01111 * math.cos(t) - 0.00278,
+                0.12569 + 0.01111 * math.sin(t),
+            )
+            _square_bolt(m, spot, (1.0, 0.0, 0.0), pale)
+            lid = (
+                0.0875 + parts.LAYER,
+                0.00972 * math.cos(t) + self.funnel[1],
+                0.09618 + 0.00972 * math.sin(t),
+            )
+            _square_bolt(m, lid, (1.0, 0.0, 0.0), pale)
+        for side, height in itertools.product((1.0, -1.0), (0.01875, 0.04722)):
+            for k in range(14):
+                spot = (-0.06285 + 0.07778 * k / 13, side * (0.03958 + parts.LAYER), height)
+                _square_bolt(m, spot, (0.0, side, 0.0), pale)
+        (u, v), r = self.funnel, 0.01222 + parts.LAYER
+        for k, height in itertools.product(range(16), (0.18299, 0.18611)):
+            t = 2 * math.pi * k / 16
+            spot = (u + r * math.cos(t), v + r * math.sin(t), height)
+            _square_bolt(m, spot, (math.cos(t), math.sin(t), 0.0), pale)
+
+
+PENY_PLATE: RGB = (70, 69, 71)
+PENY_IRON: RGB = (64, 66, 66)
+PENY_GEAR: RGB = (108, 121, 115)
+PENY_STEEL: RGB = (176, 170, 158)
+PENY_TYRE: RGB = (150, 142, 130)
+PENY_RUST: RGB = (132, 80, 54)
+PENY_BOARD: RGB = (84, 90, 98)
+
+
+@dataclass(frozen=True)
+class Penydarren:
+    """Richard Trevithick's engine of 1804, the first ever to draw a train, as the museum at Swansea
+    built it again: a bare iron boiler on four small wheels with one cylinder sunk in its front
+    end. The crosshead slides on two steel bars far out in front, and from its ends two long rods
+    run back to the shaft behind the boiler. That carries a flywheel as tall as the boiler on the
+    left, and on the right a cogwheel that turns both wheels through a great one between them. The
+    furnace and the chimney, brown with rust, are at the back, where the tender is."""
+
+    half: float = 0.16042
+
+    barrel = (0.04167, 0.08056)
+    body = (-0.10417, 0.01458)
+    axles = (-0.00611, -0.09792)
+    wheel = 0.03042
+    tread = (0.05208, 0.05972)
+    funnel = (-0.14563, 0.02389)
+    # The shaft behind the boiler, the pins on its cranks and where the crosshead is, (u, z).
+    shaft = (-0.12444, 0.10118)
+    pin = (-0.15, 0.08653)
+    crosshead = (0.06875, 0.10069)
+    reach = 0.07396
+    # How far out the flywheel and the gears are, and the middle of the great one.
+    flywheel = (-0.06701, -0.06146)
+    gears = (0.06042, 0.06493)
+    great = (-0.0516, 0.09111)
+    # The two bars: how far out, and the beam across their front ends.
+    bars = 0.02486
+    front = 0.14132
+
+    @property
+    def chimney(self) -> tuple[float, float]:
+        return self.funnel[0], 0.25417
+
+    def model(self) -> Model:
+        m = Model()
+        self._wheels(m)
+        self._frame(m)
+        self._boiler(m)
+        self._back(m)
+        self._chimney(m)
+        self._cylinder(m)
+        self._gears(m)
+        self._flywheel(m)
+        self._motion(m)
+        self._stays(m)
+        if keeping_fine():
+            with m.fine():
+                self._fittings(m)
+                self._valves(m)
+            with m.finest():
+                self._rivets(m)
+        return m
+
+    def _wheels(self, m: Model) -> None:
+        """Two pairs of small cast wheels with many thin spokes, and their axles."""
+        r, (inner, outer), color = self.wheel, self.tread, PENY_IRON
+        paints = (PENY_TYRE, shade(color, 1.1))
+        _open_wheels(
+            m, self.axles, r, self.tread, paints, (0.93, 0.87, 0.19), (12, 0.00174, 0.00125)
+        )
+        if not keeping_fine():
+            return
+        with m.fine():
+            for u in self.axles:
+                _paired(m, u, r, [(0.0, 0.00292), (inner, 0.00292)], color, 10)
+                hub = [(outer, 0.00486), (outer + 0.00139, 0.00451)]
+                _paired(m, u, r, hub, color, 12, shade(color, 1.2))
+
+    def _frame(self, m: Model) -> None:
+        """What the boiler lies on: a flat bar along either side from axle to axle, and over each
+        axle a saddle."""
+        iron = PENY_IRON
+        with m.polished(-0.4):
+            for side in (1.0, -1.0):
+                _girder(
+                    m,
+                    (-0.11181, 0.00764),
+                    _span(side, 0.03264, 0.03819),
+                    (0.03264, 0.03958),
+                    iron,
+                    0.02083,
+                )
+            for u in self.axles:
+                for a, b in _lengths((-0.03264, 0.03264), 0.02222):
+                    m.box((u - 0.00486, u + 0.00486), (a, b), (0.03194, 0.04167), shade(iron, 0.85))
+                for side in (1.0, -1.0):
+                    m.box(
+                        (u - 0.00556, u + 0.00556),
+                        _span(side, 0.03472, 0.04722),
+                        (0.025, 0.04306),
+                        iron,
+                    )
+
+    def _boiler(self, m: Model) -> None:
+        """The boiler of iron plates, with a seam half way along and its flat front end."""
+        (r, z), (a, b), plate = self.barrel, self.body, PENY_PLATE
+        with m.polished(0.1):
+            rings = [(a, r, z), (-0.04792, r, z), (-0.04792, r + 0.00042, z), (b, r + 0.00042, z)]
+            _boiler_skin(m, rings, plate, longest=0.01736)
+            _boiler_end(m, b, 1.0, (r, r, z), 0.08333, shade(plate, 0.9))
+
+    def _back(self, m: Model) -> None:
+        """The boiler's back end standing out round it, bolted on, with the furnace's mouth low in
+        its left half and its door."""
+        (r, z), iron, at = self.barrel, PENY_IRON, -0.10938
+        with m.polished(0.08):
+            _boiler_skin(
+                m, [(at, r + 0.00347, z), (self.body[0], r + 0.00347, z)], shade(iron, 1.1)
+            )
+            _boiler_end(m, at, -1.0, (r + 0.00347, r + 0.00347, z), 0.10417, iron)
+            _boiler_skin(
+                m,
+                [(at - 0.00347, 0.01806, 0.06181), (at, 0.01806, 0.06181)],
+                shade(iron, 1.2),
+                v=-0.01458,
+            )
+            _round_end(m, at - 0.00347, -0.01458, 0.06181, 0.01806, shade(iron, 1.3), -1.0)
+        if not keeping_fine():
+            return
+        with m.fine():
+            back = at - 0.00347 - parts.LAYER
+            door = [(v - 0.01458, h) for v, h in _arched(0.01181, 0.05694, 0.06667, 8)]
+            m.faces.append(
+                Face([(back, v, h) for v, h in door], shade(iron, 0.75), (-1.0, 0.0, 0.0))
+            )
+            turns = [math.pi + math.pi * k / 10 for k in range(11)]
+            hole = [
+                (0.01111 * math.cos(t) - 0.01458, 0.05556 + 0.00764 * math.sin(t)) for t in turns
+            ]
+            m.faces.append(Face([(back, v, h) for v, h in hole], SOOT, (-1.0, 0.0, 0.0)))
+
+    def _chimney(self, m: Model) -> None:
+        """The chimney in the right half of the back end: a short flue into the foot of a tall plain
+        pipe of two lengths bolted together, all brown with rust."""
+        (u, v), rust, iron, r = self.funnel, PENY_RUST, PENY_IRON, 0.01271
+        start = len(m.faces)
+        with m.polished(-0.5):
+            _boiler_skin(
+                m, [(u, 0.01042, 0.07847), (-0.10938, 0.01042, 0.07847)], shade(rust, 0.85)
+            )
+            _boiler_skin(m, [(-0.1125, 0.01389, 0.07847), (-0.10938, 0.01389, 0.07847)], iron)
+            _round_end(m, -0.1125, 0.0, 0.07847, 0.01389, iron, -1.0)
+            profile = [(r, 0.07153), (r, 0.09444), (r, 0.11736), (r, 0.13715), (0.01562, 0.13924)]
+            profile += [(0.01562, 0.1434), (r, 0.14375), (r, 0.16667), (r, 0.19444), (r, 0.22222)]
+            profile += [(r, 0.24653), (0.01354, 0.24826), (0.01354, 0.2541)]
+            bands = {4: iron, 5: shade(iron, 1.2), 10: iron, 11: iron}
+            _turned_part(m, u, profile, rust, bands, sides=20)
+        _chimney_mouth(m, u, (0.01354, 0.01181), 0.25417, iron)
+        m.move(start, 0.0, v)
+
+    def _cylinder(self, m: Model) -> None:
+        """The cylinder's end standing out of the boiler's, its cover and its gland, and on top of it
+        the chest of its valves."""
+        (_, z), b, iron = self.shaft, self.body[1], PENY_IRON
+        with m.polished(0.12):
+            outline = [(0.0, 0.01806), (0.00486, 0.01806), (0.00486, 0.01389), (0.01944, 0.01389)]
+            outline += [
+                (0.01944, 0.01493),
+                (0.02361, 0.01493),
+                (0.02361, 0.00486),
+                (0.03472, 0.00486),
+                (0.03472, 0.0),
+            ]
+            tones = (1.0, 1.25, 1.1, 1.0, 1.15, 1.3, 1.0, 1.2)
+            _spun(m, (b, 0.0, z), 0, outline, lambda k, _: shade(iron, tones[k]), 18)
+            m.box((0.02083, 0.03403), (0.00139, 0.01389), (0.11319, 0.12361), shade(iron, 1.15))
+            post = [(0.00312, 0.12361), (0.00312, 0.13333), (0.0, 0.13368)]
+            _turned_part(m, 0.02847, post, iron, v=0.01014, sides=8)
+
+    def _gears(self, m: Model) -> None:
+        """On the right: the cogwheel on the shaft, the great one it turns, which runs on a stud out
+        of the boiler's side, and the ones bolted to both wheels."""
+        iron, (near, far) = PENY_GEAR, self.gears
+        (su, sz), (gu, gz) = self.shaft, self.great
+        _cog_wheel(
+            m, self.great, self.gears, (0.04549, 0.04861, 0.05174), 60, (6, 0.0025), (iron, iron)
+        )
+        _cog_wheel(
+            m, self.shaft, self.gears, (0.01632, 0.02118, 0.02431), 28, (4, 0.00243), (iron, iron)
+        )
+        for u in self.axles:
+            at = u, self.wheel
+            _cog_wheel(
+                m,
+                at,
+                (near, far - 0.00035),
+                (0.02118, 0.02465, 0.02764),
+                32,
+                (0, 0.0),
+                (iron, iron),
+            )
+        if not keeping_fine():
+            return
+        with m.fine():
+            for (u, z), r, (a, b) in (
+                ((gu, gz), 0.00382, (0.03819, near)),
+                ((gu, gz), 0.00694, (near - 0.00104, far + 0.00208)),
+                ((su, sz), 0.0059, (near - 0.00104, far + 0.00139)),
+            ):
+                _spun(m, (u, 0.0, z), 1, [(a, r), (b, r)], iron, 12)
+                _coin(m, (u, b, z), 1, 1.0, r, shade(iron, 1.2), 12)
+            _coin(m, (gu, far + 0.00208 + parts.LAYER, gz), 1, 1.0, 0.00312, PENY_STEEL, 10)
+
+    def _flywheel(self, m: Model) -> None:
+        """The shaft in its bearings behind the boiler, and on its left end the flywheel, a thin
+        heavy rim on four straight arms."""
+        (u, z), iron, (far, near) = self.shaft, PENY_GEAR, self.flywheel
+        with m.polished(-0.3):
+            for side in (1.0, -1.0):
+                for a, b in itertools.pairwise((-0.13125, -0.11875, -0.10938)):
+                    m.box((a, b), _span(side, 0.02778, 0.03889), (0.09514, 0.10764), PENY_IRON)
+        with m.polished(0.2):
+            shaft = [(v, 0.00347) for v in _split((far, -0.03125, 0.03125, self.gears[0]), 0.02083)]
+            _spun(m, (u, 0.0, z), 1, shaft, PENY_STEEL, 10)
+        out, inner, middle = 0.07889, 0.07083, (far + near) / 2
+        with m.polished(0.04):
+            rim = [(far, out), (near, out), (near, inner), (far, inner), (far, out)]
+            _spun(m, (u, 0.0, z), 1, rim, lambda k, _: shade(iron, (1.15, 1.0, 0.8, 1.05)[k]), 48)
+            start = math.atan2(self.pin[1] - z, self.pin[0] - u)
+            for k in range(4):
+                way = math.cos(start + math.pi / 2 * k), math.sin(start + math.pi / 2 * k)
+                arm = [
+                    (u + r * way[0], middle, z + r * way[1]) for r in _split((0.0, inner), 0.01389)
+                ]
+                for a, b in itertools.pairwise(arm):
+                    _squared_timber(m, a, b, near - far - 0.00069, 0.00799, iron)
+        if keeping_fine():
+            with m.fine():
+                boss = [(far - 0.00208, 0.0), (far - 0.00208, 0.0059), (far, 0.0059)]
+                _spun(m, (u, 0.0, z), 1, boss, shade(iron, 1.15), 12)
+
+    def _motion(self, m: Model) -> None:
+        """The two steel bars with the beam that ties their front ends, the crosshead that slides on
+        them on the piston's rod, and the two long rods back to the pins of the flywheel and of the
+        crank on the right end of the shaft."""
+        if m.skipping:
+            return
+        (head, z), (pu, pz), iron, steel = self.crosshead, self.pin, PENY_IRON, PENY_STEEL
+        (su, sz), bar = self.shaft, self.bars
+        with m.polished(0.25):
+            for side in (1.0, -1.0):
+                for a, b in _lengths((self.body[1], self.front), 0.01667):
+                    _spun(m, (0.0, side * bar, z), 0, [(a, 0.0025), (b, 0.0025)], steel, 10)
+            for a, b in _lengths((0.04931, head), 0.01667):
+                _spun(m, (0.0, 0.0, z), 0, [(a, 0.00222), (b, 0.00222)], steel, 8)
+        with m.polished(0.06):
+            for a, b in itertools.pairwise((-0.02986, -0.01528, 0.0, 0.01528, 0.02986)):
+                m.box(
+                    (self.front - 0.00312, self.front + 0.00312),
+                    (a, b),
+                    (z - 0.00312, z + 0.00312),
+                    shade(PENY_GEAR, 0.8),
+                )
+            for a, b in _lengths((-0.06806, 0.06806), 0.01528):
+                m.box(
+                    (head - 0.00382, head + 0.00382),
+                    (a, b),
+                    (z - 0.00347, z + 0.00347),
+                    shade(PENY_GEAR, 0.9),
+                )
+            for v, r in ((bar, 0.00458), (-bar, 0.00458), (0.0, 0.00521)):
+                sleeve = [(-0.00903, 0.0), (-0.00903, r), (0.00903, r), (0.00903, 0.0)]
+                _spun(m, (head, v, z), 0, sleeve, shade(iron, 1.3), 12)
+        for side in (1.0, -1.0):
+            rod = _in_stretches(
+                [(head, side * self.reach, z), (pu, side * self.reach, pz)], 0.01736
+            )
+            for a, b in itertools.pairwise(rod):
+                _squared_timber(m, a, b, 0.00312, 0.0059, PENY_GEAR)
+        web = (su, 0.0684, sz), (pu, 0.0684, pz)
+        _squared_timber(m, *web, 0.00347, 0.01042, iron)
+        if not keeping_fine():
+            return
+        with m.fine():
+            for side, (u, h, r) in itertools.product(
+                (1.0, -1.0), ((head, z, 0.0059), (pu, pz, 0.00417))
+            ):
+                inner = 0.05972 if u == head else 0.06528
+                boss = [(side * inner, r), (side * 0.07708, r)]
+                _spun(m, (u, 0.0, h), 1, boss if side > 0 else boss[::-1], shade(iron, 1.2), 12)
+                _coin(m, (u, side * 0.07708, h), 1, side, r, shade(iron, 1.35), 12)
+                _coin(m, (u, side * (0.07708 + parts.LAYER), h), 1, side, r * 0.55, steel, 10)
+
+    def _stays(self, m: Model) -> None:
+        """The two flat stays that hold the bars' front ends up from the foot of the boiler."""
+        for side in (1.0, -1.0):
+            stay = [
+                (self.front - 0.00486, side * 0.02569, 0.09792),
+                (self.front - 0.00833, side * 0.02604, 0.09097),
+            ]
+            stay.append((0.01667, side * 0.03368, 0.05347))
+            for a, b in itertools.pairwise(_in_stretches(stay, 0.01528)):
+                _squared_timber(m, a, b, 0.00243, 0.00556, shade(PENY_GEAR, 0.85))
+            m.box((0.00625, 0.02014), _span(side, 0.03056, 0.03681), (0.04861, 0.05556), PENY_IRON)
+
+    def _fittings(self, m: Model) -> None:
+        """On the boiler's top the round cover with the safety valve on it, the pipe that takes the
+        spent steam back to the chimney, and on the left side the glass that shows the water."""
+        iron, top = PENY_IRON, sum(self.barrel)
+        with m.polished(0.1):
+            cover = [
+                (0.01458, top - 0.00417),
+                (0.01458, top + 0.00347),
+                (0.01319, top + 0.00382),
+                (0.01319, top + 0.0066),
+            ]
+            cover += [
+                (0.00486, top + 0.00694),
+                (0.00486, top + 0.01389),
+                (0.00312, top + 0.01458),
+                (0.00312, 0.15139),
+                (0.0, 0.15174),
+            ]
+            _turned_part(m, -0.08819, cover, shade(iron, 1.1), {2: shade(iron, 1.3)}, sides=18)
+            lever = [(-0.08819, 0.0, 0.13819), (-0.05486, 0.0, 0.13681)]
+            parts.pipe(m, lever, 0.00097, shade(iron, 1.4), 5)
+            weight = [(0.00382, 0.12917), (0.00382, 0.13542), (0.0, 0.13576)]
+            _turned_part(m, -0.05625, weight, iron, sides=10)
+            spent = [
+                (0.02153, 0.01528, 0.12014),
+                (0.00625, 0.01736, 0.12292),
+                (-0.13264, 0.02292, 0.12292),
+            ]
+            parts.pipe(m, _in_stretches(spent, 0.01389), 0.00222, shade(iron, 1.25), 8)
+        with m.polished(0.3):
+            for z in (0.07778, 0.10764):
+                m.box((-0.0059, -0.00243), (-0.05, -0.04167), (z - 0.00174, z + 0.00174), BRASS)
+        m.box((-0.00625, -0.00208), (-0.05, -0.04653), (0.07986, 0.10556), (196, 198, 190))
+
+    def _valves(self, m: Model) -> None:
+        """The long rod the crosshead works the valves by, through a tall bracket on the crosshead and
+        one on the beam in front to the driver's handle, and the one that goes back over the boiler
+        to the furnace's end."""
+        iron, steel, v, z = PENY_IRON, PENY_STEEL, 0.01014, 0.12958
+        for u, wide in ((self.front, 0.00521), (self.crosshead[0] + 0.00208, 0.00764)):
+            for z0, z1, w0, w1 in (
+                (0.10417, 0.11736, wide, wide * 0.75),
+                (0.11736, 0.13125, wide * 0.75, 0.00312),
+            ):
+                for at, out in ((u - 0.00243, -1.0), (u + 0.00243, 1.0)):
+                    wall = [(at, v - w0, z0), (at, v + w0, z0), (at, v + w1, z1), (at, v - w1, z1)]
+                    m.faces.append(Face(wall, shade(iron, 1.15), (out, 0.0, 0.0)))
+                for side in (1.0, -1.0):
+                    wall = [(u - 0.00243, v + side * w0, z0), (u + 0.00243, v + side * w0, z0)]
+                    wall += [(u + 0.00243, v + side * w1, z1), (u - 0.00243, v + side * w1, z1)]
+                    m.faces.append(Face(wall, shade(iron, 1.15), (0.0, side, 0.0)))
+        parts.pipe(m, _in_stretches([(0.02708, v, z), (0.15069, v, z)], 0.01528), 0.00125, steel, 6)
+        for u in (0.03958, 0.08403, 0.13125):
+            collar = [(-0.00208, 0.0), (-0.00208, 0.00278), (0.00208, 0.00278), (0.00208, 0.0)]
+            _spun(m, (u, v, z), 0, collar, shade(iron, 1.3), 8)
+        turns = [2 * math.pi * k / 10 for k in range(11)]
+        for end, way in ((0.15069, 1.0), (-0.12986, -1.0)):
+            at = (v, z) if way > 0 else (0.01389, 0.13125)
+            loop = [
+                (end + way * 0.00347 + 0.00347 * math.cos(t), at[0], at[1] + 0.00625 * math.sin(t))
+                for t in turns
+            ]
+            parts.pipe(m, loop, 0.0009, shade(iron, 1.4), 4)
+        parts.pipe(
+            m,
+            _in_stretches([(0.02569, v, 0.13194), (-0.12986, 0.01389, 0.13125)], 0.01389),
+            0.0009,
+            shade(iron, 1.5),
+            5,
+        )
+
+    def _rivets(self, m: Model) -> None:
+        """The bolts round both ends of the boiler and round the cylinder's flange and cover, and
+        the rivets along its seams."""
+        (r, z), pale = self.barrel, shade(PENY_IRON, 1.9)
+        for k in range(28):
+            t = 2 * math.pi * (k + 0.5) / 28
+            spot = (
+                -0.10938 - parts.LAYER,
+                (r + 0.00069) * math.cos(t),
+                z + (r + 0.00069) * math.sin(t),
+            )
+            _square_bolt(m, spot, (-1.0, 0.0, 0.0), pale)
+        for at, size in ((self.body[1] + 0.00486, 0.01632), (self.body[1] + 0.02361, 0.0125)):
+            for k in range(12):
+                t = 2 * math.pi * (k + 0.5) / 12
+                spot = (at + parts.LAYER, size * math.cos(t), self.shaft[1] + size * math.sin(t))
+                _square_bolt(m, spot, (1.0, 0.0, 0.0), pale)
+        _ring_rivets(m, -0.04514, (z, r + 0.00042), (-20.0, 200.0), 30, pale)
+        _ring_rivets(m, 0.01181, (z, r + 0.00042), (-20.0, 200.0), 30, pale)
+
+
+@dataclass(frozen=True)
+class PenydarrenTender:
+    """The tender of the Penydarren engine: a low wagon of painted boards with a gap between them,
+    on four small wheels like the engine's own, carrying her coal."""
+
+    half: float = 0.06944
+
+    ends = (-0.06771, 0.06771)
+    side = 0.03681
+    axles = (0.03083, -0.02771)
+    wheel = 0.02382
+
+    @property
+    def chimney(self) -> None:
+        return None
+
+    def model(self) -> Model:
+        m = Model()
+        self._running(m)
+        self._box(m)
+        self._load(m)
+        return m
+
+    def _running(self, m: Model) -> None:
+        """The wheels outside the box, their axles, and the bar she is drawn by."""
+        iron, paints = PENY_IRON, (PENY_TYRE, shade(PENY_IRON, 1.1))
+        _open_wheels(
+            m,
+            self.axles,
+            self.wheel,
+            (0.05208, 0.05903),
+            paints,
+            (0.92, 0.84, 0.2),
+            (10, 0.00167, 0.00125),
+        )
+        _dark_fill(
+            m,
+            (-0.06076, 0.06076),
+            0.02778,
+            (0.02083, 0.02917),
+            shade(iron, 0.7),
+            0.02083,
+            lid=False,
+            flanks=0.06,
+        )
+        bar = _in_stretches([(0.0559, 0.0, 0.02917), (0.10868, 0.0, 0.02917)], 0.01389)
+        for a, b in itertools.pairwise(bar):
+            _squared_timber(m, a, b, 0.00625, 0.00278, iron)
+        if not keeping_fine():
+            return
+        with m.fine():
+            for u in self.axles:
+                _paired(m, u, self.wheel, [(0.02778, 0.00243), (0.05208, 0.00243)], iron, 8)
+                hub = [(0.05903, 0.00451), (0.0625, 0.00347)]
+                _paired(m, u, self.wheel, hub, iron, 12, shade(iron, 1.25))
+
+    def _box(self, m: Model) -> None:
+        """The box: on either side two wide boards on posts with a gap between, whole boards across
+        both ends, and the floor."""
+        (back, front), w, wood, wall = self.ends, self.side, PENY_BOARD, 0.00243
+        with m.polished(-0.6):
+            _plating(
+                m,
+                (back + wall, front - wall),
+                (-w + wall, w - wall),
+                0.02986,
+                shade(wood, 0.55),
+                0.02083,
+            )
+            for side in (1.0, -1.0):
+                for z0, z1 in ((0.02778, 0.04653), (0.05278, 0.06181)):
+                    _girder(m, (back, front), _span(side, w - wall, w), (z0, z1), wood, 0.01944)
+                for u in (back + 0.00208, 0.00174, front - 0.00694):
+                    for z in ((0.02986, 0.04653), (0.04653, 0.06042)):
+                        m.box(
+                            (u, u + 0.00486),
+                            _span(side, w - wall - 0.00208, w - wall),
+                            z,
+                            shade(wood, 0.8),
+                        )
+            for at in (back, front - wall):
+                for across in _lengths((-w, w), 0.01944):
+                    m.box((at, at + wall), across, (0.02778, 0.06181), shade(wood, 0.95))
+
+    def _load(self, m: Model) -> None:
+        """The coal, heaped towards the back."""
+        rear, ahead = self.ends[0] + 0.00278, self.ends[1] - 0.02778
+
+        def height(u: float, v: float) -> float:
+            along = (u - rear) / (ahead - rear)
+            return 0.03264 + 0.03611 * (1.0 - along) ** 0.6 * (1.0 - 0.35 * (v / 0.03472) ** 2)
+
+        with m.polished(-0.7):
+            _heap(m, (rear, ahead), 0.03368, height, (9, 7))
+
+
 NOVELTY_BLUE: RGB = (50, 114, 216)
 NOVELTY_COPPER: RGB = (226, 138, 86)
 BLOWER_COPPER: RGB = (200, 124, 84)
@@ -60931,6 +61900,8 @@ def _finished(
 
 def _entry(
     engine: Pioneer
+    | Penydarren
+    | CatchMeWhoCan
     | Salamanca
     | PuffingBilly
     | Locomotion
@@ -60996,6 +61967,7 @@ def _entry(
     | P5Modified
     | GasTurbine,
     tender: Tender
+    | PenydarrenTender
     | PuffingBillyTender
     | LocomotionTender
     | RocketTender
@@ -61061,29 +62033,8 @@ def _kiha(paint: KiHaPaint) -> EngineModel:
 
 # Each engine of railroads.sim.trains.ENGINES, its tender if it has one, and where its chimney is.
 ENGINES: dict[str, EngineModel] = {
-    "penydarren": _entry(
-        Pioneer(
-            0.16,
-            (70, 70, 76),
-            DARK_OAK,
-            ((0.08, 0.03), (-0.06667, 0.03)),
-            flywheel=True,
-            chimney_at=-0.04667,
-            slide=True,
-            cogs=True,
-        )
-    ),
-    "catch_me": _entry(
-        Pioneer(
-            0.16667,
-            (44, 62, 98),
-            FRAME,
-            ((0.08, 0.03333), (-0.06667, 0.03333)),
-            WHEEL_RED,
-            uprights=(-0.05333,),
-            crossheads=True,
-        )
-    ),
+    "penydarren": _entry(Penydarren(), PenydarrenTender(), weathered=False),
+    "catch_me": _entry(CatchMeWhoCan(), weathered=False),
     "salamanca": _entry(Salamanca(), weathered=False),
     "puffing_billy": _entry(PuffingBilly(), PuffingBillyTender(), weathered=False),
     "locomotion": _entry(Locomotion(), LocomotionTender(), weathered=False),
