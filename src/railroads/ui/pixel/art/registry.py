@@ -76,9 +76,9 @@ from railroads.ui.pixel.art.cement import cement_works
 from railroads.ui.pixel.art.chemical import chemical_works
 from railroads.ui.pixel.art.churches import basilica, cathedral, church, st_peters
 from railroads.ui.pixel.art.clocks_and_yard import clock_maker
+from railroads.ui.pixel.art.coal_mines import COAL_MINES
 from railroads.ui.pixel.art.cola import cola_bottler
 from railroads.ui.pixel.art.collieries import (
-    coal_mine,
     copper_mine,
     diamond_mine,
     gold_mine,
@@ -132,6 +132,7 @@ from railroads.ui.pixel.art.industry import (
     works,
 )
 from railroads.ui.pixel.art.layouts import HEX_TURN, LAYOUT_TURNS, laid_name
+from railroads.ui.pixel.art.level_crossings import CROSSINGS
 from railroads.ui.pixel.art.lit_scene import Scene, few_colours
 from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, sculptor
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
@@ -274,7 +275,9 @@ LIT = frozenset(
         *MIRROR_WORKS,
         *LIT_FARMS,
         *REFINERIES,
+        *(laid_name(mine, way) for mine in COAL_MINES for way in LAYOUT_TURNS),
         *STREET_LIFE,
+        *CROSSINGS,
         *PLOT_SPRITES,
         *PLOT_GROUNDS,
         *(f"skyscraper_{BLOCKS + i}" for i in range(len(SLENDER))),
@@ -299,7 +302,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "factory": factory,
     "big_factory": big_factory,
     "mega_factory": mega_factory,
-    "mine": coal_mine,
+    **COAL_MINES,
     "logging_camp": logging_camp,
     "sawmill": sawmill,
     "orchard": orchard,
@@ -439,6 +442,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
 MASTER_RESOLUTION = 24
 
 SPRITES |= FACILITIES | PORTS | STATIONS | FENCES | STREET_LIFE | PLOT_SPRITES | PLOT_GROUNDS
+SPRITES |= CROSSINGS
 SPRITES |= {
     f"{name}_{look}": partial(draw, look)
     for name, (draw, looks) in (GROVE_PLANTS | DRY_LAND | MEADOW | PLOT_TREES).items()

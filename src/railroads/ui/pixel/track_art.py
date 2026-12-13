@@ -102,7 +102,7 @@ PIECES_KEPT = 1 << 11
 # The strips a piece of track is drawn in (_Ribbons), in the order they are laid: its ballast, then
 # what lies on it; and how little its points' lifts may differ, in art pixels, for it to lie level.
 BALLAST_LAYERS = ("banks", "rounded_sides", "fills", "beds", "rounded_tops")
-RAIL_LAYERS = ("sleepers", "shades", "rails")
+RAIL_LAYERS = ("sleepers", "shades", "roadways", "paved", "rails")
 LIFTED_ALIKE = 1e-6
 # How far out from the bank of its track a station's platform and house reach, in cells of the
 # picture's width, for what stands near it to keep clear of.
@@ -296,6 +296,17 @@ def widened(pixels: float) -> float:
     """How many times as wide as it is track is drawn `pixels` shown to an art pixel: once,
     and more far out, so its bank takes LEAST_BANK pixels at the least."""
     return max(1.0, LEAST_BANK / (BANK * PIXEL_CELL_WIDTH * pixels))
+
+
+class Paving(Protocol):
+    """What lies between the rails where a road crosses track
+    (railroads.ui.pixel.crossings.Paving)."""
+
+    @property
+    def made(self) -> int: ...
+
+    @property
+    def back(self) -> tuple[float, float]: ...
 
 
 class _Beams(NamedTuple):
@@ -972,7 +983,8 @@ class _Ribbons:
     blocks of triangles in art pixels of the picture, in the order they are drawn: the sides of
     its ballast with the ground strewn at their foot, those of its rounded ends, the ballast
     filling the gaps between its tracks, the flat tops of its ballast and its rounded ends, its
-    sleepers, the shadows of its rails and its rails."""
+    sleepers, the shadows of its rails, the roads crossing it and what lies between its rails
+    there, and its rails."""
 
     banks: list[FloatArray]
     rounded_sides: list[FloatArray]
@@ -981,6 +993,8 @@ class _Ribbons:
     rounded_tops: list[FloatArray]
     sleepers: list[FloatArray]
     shades: list[FloatArray]
+    roadways: list[FloatArray]
+    paved: list[FloatArray]
     rails: list[FloatArray]
     riding: list[track_ribbons.Lane]
     plans: list[track_ribbons.Sleepered]
@@ -1060,6 +1074,9 @@ class TrackArt:
         # each cell for, which never change.
         self._centres: dict[Cell, tuple[float, float]] = {}
         self._steps = tile_map.grid.track_steps()
+        # What lies between the rails where a town's road crosses the track, by the cell and the
+        # point the track leaves it by (railroads.ui.pixel.crossings.Crossings.paved).
+        self.paved: Mapping[tuple[Cell, int], Paving] = {}
         self._planned: dict[Cell, list[Track]] = {}
         for piece in planned:
             self._planned.setdefault(piece.cell, []).append(piece)
@@ -1622,6 +1639,13 @@ class TrackArt:
             for lane, plan in zip(each.riding, each.plans, strict=True):
                 for rung in track_ribbons.rungs(lane, plan):
                     paint.polygon(placed(rung), fill=(*track_ribbons.FLAT_SLEEPER, 255))
+        for each in laid:
+            for road in each.roadways:
+                if isinstance(paint, _Picture):
+                    paint.bare(_Strip(placed(track_ribbons.outline(road))))
+            for between in each.paved:
+                made = track_ribbons.FLAT_PAVED[track_ribbons.made_of(between)]
+                paint.polygon(_Strip(placed(track_ribbons.outline(between))), fill=(*made, 255))
         head = max(
             smoothing,
             round(shape.rail_head * track_ribbons.METRE * cell * factor),
@@ -1695,7 +1719,8 @@ class TrackArt:
         metres `factor` times as long as track's own (widened), lifted with the ground if the
         art is: on a bed of ballast if `bedded`, its sleepers laid as _sleeper_plan says."""
         self._keep_current()
-        key = (laid.piece, laid.platform, bedded, round(factor, 4))
+        paved = tuple(self.paved.get((laid.piece.cell, point)) for point in laid.piece.ends)
+        key = (laid.piece, laid.platform, bedded, round(factor, 4), paved)
         kept = self._ribbons_kept.get(key)
         if kept is not None and kept[0] == self._shapes_version:
             return kept[1]
@@ -1751,6 +1776,11 @@ class TrackArt:
             if end
             for part in track_ribbons.rounded(each, forward)
         ]
+        crossed = [
+            track_ribbons.crossing(riding, planned, end == 1, one.back, one.made)
+            for end, one in enumerate(paved)
+            if one is not None
+        ]
         made = _Ribbons(
             track_ribbons.banks(lying),
             [part for k, part in enumerate(rounded) if k % 3 < 2],
@@ -1759,6 +1789,8 @@ class TrackArt:
             [part for k, part in enumerate(rounded) if k % 3 == 2],
             track_ribbons.sleepers(riding, planned),
             track_ribbons.rail_shades(riding),
+            [part for roads, _ in crossed for part in roads],
+            [part for _, between in crossed for part in between],
             track_ribbons.rails(riding),
             riding,
             planned,
@@ -3790,6 +3822,10 @@ class _Picture:
             self._blend(fill, lambda draw: draw.line(xy, fill=fill[3], width=width, joint=joint))
         else:
             self._draw.line(xy, fill=fill, width=width, joint=joint)
+
+    def bare(self, xy: Sequence[Point]) -> None:
+        """Takes away what is painted there, so the ground under the picture shows."""
+        self._draw.polygon(xy, fill=(0, 0, 0, 0))
 
     def _blend(self, fill: tuple[int, ...], shape: Callable[[ImageDraw.ImageDraw], None]) -> None:
         """Blends `fill` over the picture where `shape` draws, as see-through as its alpha."""

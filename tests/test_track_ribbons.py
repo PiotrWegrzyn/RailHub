@@ -4,16 +4,29 @@ import pytest
 from builders import flat_map
 from railroads.sim.constructions import Constructions, Track
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
+from railroads.ui.pixel.crossings import Paving
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.track_art import TrackArt
 from railroads.ui.pixel.track_ribbons import (
+    APART,
     BED,
     METRE,
+    PAVED,
+    PAVED_REACH,
+    PLANKS,
+    RAILS,
+    ROADWAY,
     ROUNDED_PAST,
+    RUBBER,
     SHAPE,
+    SLABS,
+    SLEEPERS,
     SLEEPERS_BY,
     Lane,
+    Sleepered,
+    crossing,
     lane,
+    made_of,
     rounded,
     sleeper_count,
 )
@@ -107,3 +120,51 @@ def test_track_on_flat_land_is_told_to_lie_level(ends: tuple[int, int]) -> None:
     assert shapes is not None
     ribbons = shapes.triangles[shapes.triangles[:, -1] >= BED]
     assert set(ribbons[:, 4].tolist()) == {1.0}
+
+
+@pytest.mark.parametrize("made", [PLANKS, SLABS, RUBBER])
+@pytest.mark.parametrize("forward", [False, True])
+def test_what_lies_between_the_rails_reaches_as_far_back_from_the_end_of_the_track_as_told(
+    forward: bool, made: int
+) -> None:
+    metres = np.linspace(0.0, 30.0, 7)
+    points = np.stack([metres * PIXELS_A_METRE, np.zeros(7)], axis=-1)
+    along = metres / APART
+    each = lane(points, np.zeros(7), np.zeros(7), PIXELS_A_METRE, along, 0.5)
+    plan = Sleepered(along, along, along, ((0.0, float(along[-1])),))
+
+    _, [between] = crossing([each], [plan], forward, (2.0, 6.15), made)
+
+    from_end = abs(between[:, 0] / PIXELS_A_METRE - (30.0 if forward else 0.0))
+    across = between[:, 3]
+    assert (from_end.min(), from_end.max()) == pytest.approx((2.0, 6.15))
+    assert (across.min(), across.max()) == pytest.approx((-PAVED_REACH, PAVED_REACH))
+    assert made_of(between) == made
+
+
+def test_a_road_crossing_track_lies_over_its_sleepers_and_under_its_rails() -> None:
+    piece = Track(CELL, (0, 6))
+    track = track_of(piece)
+    track.paved = {(CELL, 0): Paving(SLABS, (0.0, 6.15))}
+
+    shapes = track.shapes([piece], 0, 0, *track.projection.size, 2, 1, lifted=False)
+
+    assert shapes is not None
+    laid = shapes.triangles[:, -1].astype(int).tolist()
+    order = [laid.index(material) for material in (SLEEPERS, ROADWAY, PAVED, RAILS)]
+    assert order == sorted(order)
+
+
+def test_a_road_gone_from_over_track_goes_from_its_drawing_too() -> None:
+    piece = Track(CELL, (0, 6))
+    track = track_of(piece)
+    area = (0, 0, *track.projection.size, 2, 1)
+    materials = []
+
+    for paved in ({}, {(CELL, 0): Paving(PLANKS, (0.0, 4.0))}, {}):
+        track.paved = paved
+        shapes = track.shapes([piece], *area, lifted=False)
+        assert shapes is not None
+        materials.append(PAVED in shapes.triangles[:, -1])
+
+    assert materials == [False, True, False]
