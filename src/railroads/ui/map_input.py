@@ -10,7 +10,9 @@ from imgui_bundle import imgui
 from railroads.sim.constructions import Station
 from railroads.ui.build_menu import Tool
 from railroads.ui.iso_camera import Vec2
+from railroads.ui.map_tools import LOCKED_CELL
 from railroads.ui.minimap import MinimapLayout
+from railroads.ui.spotlight import locked
 
 if TYPE_CHECKING:
     from railroads.ui.map_view import MapView
@@ -105,7 +107,7 @@ class MapInput:
         if clicked and self._pressed_on is None:
             if view.hovered is not None:
                 view.tools.click(view.hovered)
-            else:
+            elif not locked("land"):
                 view.land.click(lots)
         if imgui.is_item_clicked(imgui.MouseButton_.right.value):
             self._right_click()
@@ -118,6 +120,8 @@ class MapInput:
         if view.build.tool != Tool.NONE:
             view.build.choose(Tool.NONE)
             view.build.say("Building cancelled.")
+        elif hovered is not None and not view.opens(hovered):
+            view.build.say(LOCKED_CELL)
         elif hovered is not None and view.shows_growth():
             view.selected = hovered
             view.station_window.station = None
@@ -148,14 +152,15 @@ class MapInput:
             view.minimap.world_shown = not view.minimap.world_shown
         for key, tool in TOOL_KEYS:
             if key_pressed(key):
-                view.build.choose(Tool.NONE if view.build.tool == tool else tool)
+                put_away = view.build.tool == tool or locked(f"tool:{tool.value}")
+                view.build.choose(Tool.NONE if put_away else tool)
         if key_pressed(imgui.Key.q) and view.build.placing_track:
             view.tools.turn_station(view.hovered)
-        if key_pressed(imgui.Key.t):
+        if key_pressed(imgui.Key.t) and (view.build.trains.open or not locked("trains")):
             view.build.toggle_trains()
         if key_pressed(imgui.Key.s):
-            view.build.stations.open = not view.build.stations.open
-        if key_pressed(imgui.Key.f):
+            view.build.stations.open = not view.build.stations.open and not locked("stations")
+        if key_pressed(imgui.Key.f) and (view.search.open or not locked("search")):
             view.toggle_search()
         if view.search.kind is not None:
             for key, by in ((imgui.Key.left_arrow, -1), (imgui.Key.right_arrow, 1)):

@@ -151,11 +151,11 @@ SPREAD = math.tan((STALL_HEADINGS[1] - STALL_HEADINGS[0]) / 2)
 LIFT = 0.07
 # Track in the roundhouse's cells, as on the map (railroads.ui.pixel.track_art): half its gauge,
 # half its bed and shoulders, half a sleeper's length and width and how far apart sleepers lie.
-GAUGE = 0.012 / ROUNDHOUSE_SIZE
-BED = 0.026 / ROUNDHOUSE_SIZE
-SHOULDERS = 0.032 / ROUNDHOUSE_SIZE
-SLEEPER_HALF = (0.023 / ROUNDHOUSE_SIZE, 0.0052 / ROUNDHOUSE_SIZE)
-SLEEPER_GAP = 0.018 / ROUNDHOUSE_SIZE
+GAUGE = 0.0116 / ROUNDHOUSE_SIZE
+BED = 0.0249 / ROUNDHOUSE_SIZE
+SHOULDERS = 0.0364 / ROUNDHOUSE_SIZE
+SLEEPER_HALF = (0.0196 / ROUNDHOUSE_SIZE, 0.0019 / ROUNDHOUSE_SIZE)
+SLEEPER_GAP = 0.0078 / ROUNDHOUSE_SIZE
 # Where the first level's shed's front wall stands, along u: halfway between its middle stall's
 # door and its outer ones', which stand a little further forward round the turntable.
 SHED_FRONT = TURNTABLE[0] - STALL_FROM * (1 + math.cos(STALL_HEADINGS[1] - STALL_HEADINGS[0])) / 2

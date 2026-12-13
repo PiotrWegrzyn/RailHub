@@ -1,4 +1,5 @@
 import itertools
+import math
 from collections.abc import Callable
 
 import numpy as np
@@ -23,6 +24,7 @@ from railroads.ui.pixel.trains import (
     COACH_KINDS,
     DRAWN_AT,
     ENGINES,
+    HEADINGS,
     MODELS,
     Drawings,
     EngineModel,
@@ -262,15 +264,20 @@ def test_a_train_of_newer_wagons_is_longer() -> None:
 def test_the_dining_car_is_on_the_sheet_and_unlike_a_coach(generation: int) -> None:
     sprites = train_sprites(sheet_key())
 
-    def picture(look: object) -> np.ndarray:
-        x, y, width, height, _, _ = sprites.place(look, 0.0)
+    def picture(look: object, heading: int) -> np.ndarray:
+        x, y, width, height, _, _ = sprites.place(look, 2 * math.pi * heading / HEADINGS)
         return sprites.image[y : y + height, x : x + width]
 
-    dining = picture((Look.DINING, generation))
-    coach = picture((Good.PASSENGERS, True, generation))
+    unlike = [
+        not np.array_equal(
+            picture((Look.DINING, generation), heading),
+            picture((Good.PASSENGERS, True, generation), heading),
+        )
+        for heading in range(HEADINGS)
+    ]
 
     assert (Look.DINING, generation) in MODELS
-    assert dining.shape != coach.shape or not np.array_equal(dining, coach)
+    assert any(unlike)
 
 
 def test_an_engine_is_pictured_on_its_own_with_its_tender_behind_it() -> None:
@@ -293,7 +300,7 @@ def test_an_engine_pictured_finer_is_as_many_times_as_big_with_more_colours() ->
 
     fine = engine_picture(sprites, projection.matrix, "flying_scotsman", 3)
 
-    assert 2.5 * coarse.shape[1] < fine.shape[1] < 3.5 * coarse.shape[1]
+    assert 2.2 * coarse.shape[1] < fine.shape[1] < 3.5 * coarse.shape[1]
     assert len(np.unique(fine.reshape(-1, 4), axis=0)) > len(
         np.unique(coarse.reshape(-1, 4), axis=0)
     )

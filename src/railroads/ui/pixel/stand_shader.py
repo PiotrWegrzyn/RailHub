@@ -70,7 +70,6 @@ from railroads.ui.pixel.track_art import (
     SHOULDER,
     STEEL,
     TIMBER,
-    TRACK_SIZE,
     TrackShapes,
     widened,
 )
@@ -850,11 +849,7 @@ class StandShader:
                 "fine_per_art": ("1f", (float(shapes.scale * q),)),
                 "metre": (
                     "1f",
-                    (
-                        track_ribbons.cells_to_pixels(
-                            shapes.scale * q, widened(shapes.scale) / TRACK_SIZE
-                        ),
-                    ),
+                    (track_ribbons.cells_to_pixels(shapes.scale * q, widened(shapes.scale)),),
                 ),
                 "shown": ("1f", (float(q),)),
                 "under": ("1i", (0,)),

@@ -34,7 +34,7 @@ INTO_STOP = 1.0
 # How far back past the middle of its stop a part coming out of it reaches at most, in cells: short
 # of any buffer stop where the track ends on the far side (TrackArt). A longer part, such as the Big
 # Boy, shows only once its back is that near.
-BACK_IN_STOP = 0.21
+BACK_IN_STOP = 0.235
 # How many trains' lines, pieces' ridden halves and paths' stretches are kept at once.
 LINES_KEPT = 1024
 HALVES_KEPT = 8192

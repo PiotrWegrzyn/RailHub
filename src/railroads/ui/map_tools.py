@@ -28,6 +28,8 @@ PREVIEW_REST_S = 0.12
 PREVIEW_STEP_S = 0.006
 _UNFINISHED = object()
 # What the station tool says anywhere but in the cell the tutorial wants the station in.
+LOCKED_CELL = "Locked: this step of the tutorial opens only what it marks."
+MARKED_ONLY = "Not here: this step wants the track between the marked cells."
 ONLY_THERE = "Not here: this step wants the station in the marked cell."
 
 
@@ -59,6 +61,8 @@ class MapTools:
         view = self._view
         build, game = view.build, view.game
         match build.tool:
+            case Tool.NONE if not view.opens(cell):
+                build.say(LOCKED_CELL)
             case Tool.NONE:
                 station = view.constructions.main_station(cell)
                 annex = view.constructions.annex_at(cell)
@@ -68,6 +72,8 @@ class MapTools:
                     view.open_station(station)
                 else:
                     view.open_cell(cell)
+            case Tool.TRACK if build.track_only is not None and cell not in build.track_only:
+                build.say(MARKED_ONLY)
             case Tool.STATION if (only := self._elsewhere(cell)) is not None:
                 build.say(ONLY_THERE)
                 if not view.in_sight(only):
