@@ -78,7 +78,8 @@ windows (`railroads.ui.spotlight`), and waits until it is done, however the play
 skipped. The cells to click carry their towns' names, and an arrow at the edge of the map points to
 one out of sight. While a step wants a station in a cell, the station tool builds in no other. A
 step standing on what earlier ones built, such as a train with a car for wheat, asks for that again
-if it is gone, and is not done until it is back. A step done goes on by itself after a second or two, longer if it tells what came of it or
+if it is gone, and is not done until it is back. One that waits for a train sends the
+player to Done first while the train stands for its schedule to be set up. A step done goes on by itself after a second or two, longer if it tells what came of it or
 was done before it was read, a bar on its Next button running out until then; the mouse on the
 window holds it there. A step that had the player open something to look at goes on once that is
 closed, and one that only explains and the end of a chapter wait for a click. An arrow goes back to

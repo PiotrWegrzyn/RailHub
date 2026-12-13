@@ -33,7 +33,9 @@ NEXT = f"Next  {fa.ICON_FA_ARROW_RIGHT}"
 BACK = f"{fa.ICON_FA_ARROW_LEFT}##back"
 NEXT_WIDTH = 110.0
 # What it says when the work of a step before is gone, over what that step asked for.
-STANDING = "Your train waits while you set up its schedule. Press Done, or close the window."
+STANDING = (
+    "Trains wait at their stops while you set up their schedule. Press Done or close the window."
+)
 GONE = "Something this step needs is gone. Put it back first:"
 # The mouse anywhere on the window, on a button of it too.
 HOVERED = (
