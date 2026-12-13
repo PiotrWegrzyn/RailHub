@@ -66,6 +66,21 @@ def test_track_costs_what_its_route_does_and_laying_it_again_is_free() -> None:
     assert game.finances.cash == pytest.approx(1_000_000.0 - price)
 
 
+def test_a_track_quote_counts_only_the_cells_new_track_goes_into() -> None:
+    game = make_game()
+    for cell in ((6, 3), (6, 9)):
+        game.build_station(cell)
+    route = plan_route(game.constructions, (6, 3), (6, 9))
+    assert route is not None
+
+    quote = game.track_quote(route)
+    game.lay_track((6, 3), (6, 9))
+    again = game.track_quote(route)
+
+    assert quote.cells == len(route.cells) - 2
+    assert again.cells == 0
+
+
 def test_the_bulldozer_clears_a_cell_for_its_price() -> None:
     game = make_game()
     game.growth.build(Building((5, 5), BuildingKind.MINE))

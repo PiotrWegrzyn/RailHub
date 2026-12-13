@@ -20,7 +20,7 @@ START_CASH = 100_000.0
 # TRACK_WIDTH_FACTORS for as many tracks side by side as it has, and a maglev guideway
 # MAGLEV_TRACK_PRICE more for each of its beams, one or two (guideway_beams). Wires cost WIRES_PRICE
 # more per cell, times the same factors as the track they hang over.
-TRACK_PRICE = 1_200.0
+TRACK_PRICE = 1_000.0
 WIRES_PRICE = 500.0
 MAGLEV_TRACK_PRICE = 100_000.0
 TRACK_WIDTH_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(

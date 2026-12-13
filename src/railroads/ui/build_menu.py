@@ -70,7 +70,7 @@ from railroads.ui.theme import (
     toggle_button,
 )
 from railroads.ui.trains_window import TrainsWindow
-from railroads.words import dollars, share_of, times
+from railroads.words import dollars, plural, share_of, times
 
 BALLAST = (0.36, 0.3, 0.24, 1.0)
 RAIL = (0.82, 0.8, 0.76, 1.0)
@@ -288,8 +288,10 @@ class BuildMenu:
     preview_for: tuple[object, ...] = ()
     message: str = ""
     message_at: float = -MESSAGE_SECONDS
-    # What the previewed track would cost, and how many buildings it would move aside.
+    # What the previewed track would cost, in how many cells it would be laid, and how many
+    # buildings it would move aside.
     preview_price: float | None = None
+    preview_cells: int = 0
     preview_moved: int = 0
     preview_angering: int = 0
     # What the tool would cost in the cell under the mouse, and what it would do there.
@@ -455,7 +457,8 @@ class BuildMenu:
             legend(REACH_LEGEND)
         if self.tool == Tool.TRACK and self.preview is not None and self.preview_price is not None:
             moving = moving_note(self.preview_moved, self.preview_angering)
-            colored(BRASS, f"This track {dollars(self.preview_price)}{moving}")
+            cells = f"{self.preview_cells:,} {plural('cell', self.preview_cells)}"
+            colored(BRASS, f"This track: {cells}, {dollars(self.preview_price)}{moving}")
         said = recent and self.message == self.hover_note
         if self.hover_note and not said and self.tool in PRICED_TOOLS:
             colored(BRASS, self.hover_note)
@@ -509,6 +512,7 @@ class BuildMenu:
         self.preview_to = None
         self.preview_for = ()
         self.preview_price = None
+        self.preview_cells = 0
         self.preview_moved = 0
         self.preview_angering = 0
 
