@@ -13,7 +13,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from railroads.ui.pixel.art.harbour import (
-    FIGURE,
     GOLD,
     IRON,
     LAMPLIGHT,
@@ -594,22 +593,18 @@ def yard(s: Scene, u: Flat, v: Flat, paint: Paint = GRAVEL, z: float = 0.01) -> 
         s.face([(u0, v0, z), (u1, v0, z), (u1, v1, z), (u0, v1, z)], paint, (0, 0, 1))
 
 
-# What stands on a platform and round it. Furniture is drawn a little bigger than true, as the
-# people who use it are (FIGURE).
-
-FURNITURE = 1.25
+# What stands on a platform and round it.
 
 
 def bench(s: Scene, long: float = 1.9, paint: Paint = TIMBER, legs: Paint = IRON) -> None:
     """A slatted bench with a back, its front to +v."""
-    with s.placed(scale=FURNITURE):
-        for v in (-0.12, 0.06, 0.24):
-            s.box((-long / 2, long / 2), (v - 0.07, v + 0.07), (0.42, 0.48), paint)
-        for z in (0.62, 0.82):
-            s.box((-long / 2, long / 2), (-0.27, -0.22), (z, z + 0.13), paint)
-        for u in (-long / 2 + 0.2, long / 2 - 0.2):
-            s.box((u - 0.04, u + 0.04), (-0.26, -0.2), (0.0, 0.95), legs)
-            s.box((u - 0.04, u + 0.04), (0.2, 0.28), (0.0, 0.42), legs)
+    for v in (-0.12, 0.06, 0.24):
+        s.box((-long / 2, long / 2), (v - 0.07, v + 0.07), (0.42, 0.48), paint)
+    for z in (0.62, 0.82):
+        s.box((-long / 2, long / 2), (-0.27, -0.22), (z, z + 0.13), paint)
+    for u in (-long / 2 + 0.2, long / 2 - 0.2):
+        s.box((u - 0.04, u + 0.04), (-0.26, -0.2), (0.0, 0.95), legs)
+        s.box((u - 0.04, u + 0.04), (0.2, 0.28), (0.0, 0.42), legs)
 
 
 def name_board(
@@ -659,15 +654,14 @@ def trunk(s: Scene, look: int = 0, size: tuple[float, float, float] = (1.0, 0.55
     """A travelling trunk with straps."""
     long, deep, high = size
     paint = LEATHER[look % len(LEATHER)]
-    with s.placed(scale=FURNITURE):
-        s.box((-long / 2, long / 2), (-deep / 2, deep / 2), (0.0, high), paint)
-        for u in (-long * 0.28, long * 0.28):
-            s.box(
-                (u - 0.05, u + 0.05),
-                (-deep / 2 - 0.015, deep / 2 + 0.015),
-                (0.0, high + 0.015),
-                paint.toned(0.55),
-            )
+    s.box((-long / 2, long / 2), (-deep / 2, deep / 2), (0.0, high), paint)
+    for u in (-long * 0.28, long * 0.28):
+        s.box(
+            (u - 0.05, u + 0.05),
+            (-deep / 2 - 0.015, deep / 2 + 0.015),
+            (0.0, high + 0.015),
+            paint.toned(0.55),
+        )
 
 
 def churn(s: Scene) -> None:
@@ -852,38 +846,34 @@ HATS = (Paint((36, 34, 38)), Paint((88, 64, 46)), Paint((208, 182, 126)))
 def gentleman(s: Scene, look: int = 0, bag: bool = False) -> None:
     """A man waiting in a long coat and a hat, facing along u."""
     coat, hat = COATS[look % len(COATS)], HATS[look % len(HATS)]
-    with s.placed(scale=FIGURE):
-        for side in (-0.1, 0.1):
-            s.box((-0.08, 0.12), (side - 0.075, side + 0.075), (0.0, 0.5), coat.toned(0.72))
-        s.prism([(-0.19, -0.24), (0.19, -0.24), (0.19, 0.24), (-0.19, 0.24)], (0.45, 0.9), coat)
-        s.box((-0.14, 0.16), (-0.22, 0.22), (0.9, 1.44), coat)
-        for side in (-0.28, 0.28):
-            s.box((-0.06, 0.09), (side - 0.06, side + 0.06), (0.8, 1.4), coat.toned(0.88))
-        s.box((0.155, 0.17), (-0.06, 0.06), (1.12, 1.42), WHITE)
-        s.lathe([(1.44, 0.09), (1.52, 0.13), (1.66, 0.13), (1.72, 0.08)], SKIN, SKIN, sides=8)
-        tall = 0.26 if look % 3 == 0 else 0.13
-        s.lathe([(1.67, 0.23), (1.70, 0.22), (1.70, 0.14), (1.70 + tall, 0.14)], hat, hat, sides=8)
-        if bag:
-            s.box((-0.06, 0.26), (0.3, 0.42), (0.42, 0.74), LEATHER[look % len(LEATHER)])
+    for side in (-0.1, 0.1):
+        s.box((-0.08, 0.12), (side - 0.075, side + 0.075), (0.0, 0.5), coat.toned(0.72))
+    s.prism([(-0.19, -0.24), (0.19, -0.24), (0.19, 0.24), (-0.19, 0.24)], (0.45, 0.9), coat)
+    s.box((-0.14, 0.16), (-0.22, 0.22), (0.9, 1.44), coat)
+    for side in (-0.28, 0.28):
+        s.box((-0.06, 0.09), (side - 0.06, side + 0.06), (0.8, 1.4), coat.toned(0.88))
+    s.box((0.155, 0.17), (-0.06, 0.06), (1.12, 1.42), WHITE)
+    s.lathe([(1.44, 0.09), (1.52, 0.13), (1.66, 0.13), (1.72, 0.08)], SKIN, SKIN, sides=8)
+    tall = 0.26 if look % 3 == 0 else 0.13
+    s.lathe([(1.67, 0.23), (1.70, 0.22), (1.70, 0.14), (1.70 + tall, 0.14)], hat, hat, sides=8)
+    if bag:
+        s.box((-0.06, 0.26), (0.3, 0.42), (0.42, 0.74), LEATHER[look % len(LEATHER)])
 
 
 def lady(s: Scene, look: int = 0, parasol: bool = False) -> None:
     """A woman waiting in a long dress, a shawl and a hat, facing along u."""
     dress = DRESSES[look % len(DRESSES)]
-    with s.placed(scale=FIGURE):
-        s.lathe([(0.0, 0.40), (0.5, 0.29), (0.92, 0.17)], dress, dress, sides=10)
-        s.lathe(
-            [(0.92, 0.17), (1.12, 0.21), (1.34, 0.17), (1.38, 0.09)], dress.toned(1.14), sides=8
-        )
-        for side in (-0.22, 0.22):
-            s.bar((0.0, side, 1.28), (0.14, side * 0.8, 0.95), 0.10, dress.toned(0.9))
-        s.lathe([(1.38, 0.08), (1.46, 0.12), (1.58, 0.12), (1.64, 0.07)], SKIN, SKIN, sides=8)
-        hat = HATS[(look + 1) % len(HATS)]
-        s.lathe([(1.58, 0.24), (1.62, 0.22), (1.62, 0.13), (1.74, 0.11)], hat, hat, sides=8)
-        if parasol:
-            cloth = DRESSES[(look + 2) % len(DRESSES)].toned(1.2)
-            s.bar((0.16, 0.2, 0.95), (0.06, 0.16, 2.02), 0.04, IRON)
-            s.lathe([(1.88, 0.55), (2.06, 0.3), (2.14, 0.03)], cloth, at=(0.06, 0.16), sides=8)
+    s.lathe([(0.0, 0.40), (0.5, 0.29), (0.92, 0.17)], dress, dress, sides=10)
+    s.lathe([(0.92, 0.17), (1.12, 0.21), (1.34, 0.17), (1.38, 0.09)], dress.toned(1.14), sides=8)
+    for side in (-0.22, 0.22):
+        s.bar((0.0, side, 1.28), (0.14, side * 0.8, 0.95), 0.10, dress.toned(0.9))
+    s.lathe([(1.38, 0.08), (1.46, 0.12), (1.58, 0.12), (1.64, 0.07)], SKIN, SKIN, sides=8)
+    hat = HATS[(look + 1) % len(HATS)]
+    s.lathe([(1.58, 0.24), (1.62, 0.22), (1.62, 0.13), (1.74, 0.11)], hat, hat, sides=8)
+    if parasol:
+        cloth = DRESSES[(look + 2) % len(DRESSES)].toned(1.2)
+        s.bar((0.16, 0.2, 0.95), (0.06, 0.16, 2.02), 0.04, IRON)
+        s.lathe([(1.88, 0.55), (2.06, 0.3), (2.14, 0.03)], cloth, at=(0.06, 0.16), sides=8)
 
 
 def child(s: Scene, look: int = 0) -> None:
@@ -894,26 +884,21 @@ def child(s: Scene, look: int = 0) -> None:
 
 def porter(s: Scene) -> None:
     """A porter in a dark waistcoat and a red cap, a sack on his shoulder."""
-    with s.placed(scale=FIGURE):
-        for side in (-0.1, 0.1):
-            step = 0.10 if side > 0 else -0.08
-            s.box(
-                (step - 0.08, step + 0.10),
-                (side - 0.075, side + 0.075),
-                (0.0, 0.82),
-                Paint((60, 58, 66)),
-            )
-        s.box((-0.13, 0.15), (-0.2, 0.2), (0.8, 1.42), Paint((44, 52, 76)))
-        for side in (-0.26, 0.26):
-            s.box((-0.06, 0.09), (side - 0.055, side + 0.055), (0.86, 1.38), Paint((226, 220, 206)))
-        s.lathe([(1.42, 0.09), (1.5, 0.13), (1.64, 0.13), (1.7, 0.08)], SKIN, SKIN, sides=8)
-        s.lathe([(1.62, 0.15), (1.76, 0.16)], Paint((170, 46, 40)), Paint((170, 46, 40)), sides=8)
-        with s.placed(-0.05, 0.2, 1.5, 8):
-            sack(s)
-
-
-# How many times his true size the station master is drawn, so he is made out from afar.
-STATIONMASTER = 1.75
+    for side in (-0.1, 0.1):
+        step = 0.10 if side > 0 else -0.08
+        s.box(
+            (step - 0.08, step + 0.10),
+            (side - 0.075, side + 0.075),
+            (0.0, 0.82),
+            Paint((60, 58, 66)),
+        )
+    s.box((-0.13, 0.15), (-0.2, 0.2), (0.8, 1.42), Paint((44, 52, 76)))
+    for side in (-0.26, 0.26):
+        s.box((-0.06, 0.09), (side - 0.055, side + 0.055), (0.86, 1.38), Paint((226, 220, 206)))
+    s.lathe([(1.42, 0.09), (1.5, 0.13), (1.64, 0.13), (1.7, 0.08)], SKIN, SKIN, sides=8)
+    s.lathe([(1.62, 0.15), (1.76, 0.16)], Paint((170, 46, 40)), Paint((170, 46, 40)), sides=8)
+    with s.placed(-0.05, 0.2, 1.5, 8):
+        sack(s)
 
 
 def stationmaster(s: Scene) -> None:
@@ -922,30 +907,27 @@ def stationmaster(s: Scene) -> None:
     facing along u."""
     black, cream = Paint((42, 40, 46)), Paint((228, 212, 170))
     grey, whisker, hat = Paint((142, 142, 150)), Paint((200, 192, 180)), Paint((32, 31, 36))
-    with s.placed(scale=STATIONMASTER):
-        for side in (-0.13, 0.13):
-            s.box((-0.09, 0.11), (side - 0.095, side + 0.095), (0.08, 0.82), grey)
-            s.box((-0.10, 0.21), (side - 0.085, side + 0.085), (0.0, 0.10), Paint((28, 26, 28)))
-        s.box((-0.24, -0.10), (-0.24, 0.24), (0.46, 0.95), black)
-        s.lathe(
-            [(0.76, 0.22), (0.92, 0.31), (1.12, 0.30), (1.32, 0.24), (1.44, 0.13)], black, sides=12
-        )
-        belly = [(0.84, 0.24), (0.95, 0.30), (1.10, 0.29), (1.26, 0.24), (1.40, 0.14)]
-        s.lathe(belly, cream, at=(0.05, 0.0), sides=12)
-        s.box((0.28, 0.335), (-0.035, 0.035), (0.9, 1.3), cream.toned(0.86))
-        s.box((0.30, 0.36), (-0.16, 0.16), (1.02, 1.05), GOLD)
-        s.box((0.20, 0.235), (-0.07, 0.07), (1.30, 1.44), WHITE)
-        s.box((0.235, 0.25), (-0.03, 0.03), (1.28, 1.42), Paint((134, 40, 42)))
-        for side in (-1.0, 1.0):
-            s.bar((0.0, 0.28 * side, 1.36), (0.0, 0.38 * side, 1.04), 0.14, black)
-        s.bar((0.0, 0.38, 1.06), (0.30, 0.26, 1.16), 0.12, black)
-        s.box((0.29, 0.38), (0.20, 0.30), (1.11, 1.22), GOLD)
-        s.bar((0.0, -0.38, 1.06), (-0.22, -0.14, 0.96), 0.12, black)
-        s.lathe([(1.44, 0.11), (1.52, 0.145), (1.67, 0.145), (1.74, 0.10)], SKIN, SKIN, sides=10)
-        s.box((0.02, 0.155), (-0.14, 0.14), (1.47, 1.555), whisker)
-        s.box((0.145, 0.175), (-0.065, 0.065), (1.565, 1.595), whisker)
-        s.lathe([(1.70, 0.26), (1.725, 0.25), (1.725, 0.155), (2.04, 0.165)], hat, hat, sides=12)
-        s.lathe([(1.73, 0.162), (1.80, 0.164)], Paint((96, 36, 40)), sides=12)
+    for side in (-0.13, 0.13):
+        s.box((-0.09, 0.11), (side - 0.095, side + 0.095), (0.08, 0.82), grey)
+        s.box((-0.10, 0.21), (side - 0.085, side + 0.085), (0.0, 0.10), Paint((28, 26, 28)))
+    s.box((-0.24, -0.10), (-0.24, 0.24), (0.46, 0.95), black)
+    s.lathe([(0.76, 0.22), (0.92, 0.31), (1.12, 0.30), (1.32, 0.24), (1.44, 0.13)], black, sides=12)
+    belly = [(0.84, 0.24), (0.95, 0.30), (1.10, 0.29), (1.26, 0.24), (1.40, 0.14)]
+    s.lathe(belly, cream, at=(0.05, 0.0), sides=12)
+    s.box((0.28, 0.335), (-0.035, 0.035), (0.9, 1.3), cream.toned(0.86))
+    s.box((0.30, 0.36), (-0.16, 0.16), (1.02, 1.05), GOLD)
+    s.box((0.20, 0.235), (-0.07, 0.07), (1.30, 1.44), WHITE)
+    s.box((0.235, 0.25), (-0.03, 0.03), (1.28, 1.42), Paint((134, 40, 42)))
+    for side in (-1.0, 1.0):
+        s.bar((0.0, 0.28 * side, 1.36), (0.0, 0.38 * side, 1.04), 0.14, black)
+    s.bar((0.0, 0.38, 1.06), (0.30, 0.26, 1.16), 0.12, black)
+    s.box((0.29, 0.38), (0.20, 0.30), (1.11, 1.22), GOLD)
+    s.bar((0.0, -0.38, 1.06), (-0.22, -0.14, 0.96), 0.12, black)
+    s.lathe([(1.44, 0.11), (1.52, 0.145), (1.67, 0.145), (1.74, 0.10)], SKIN, SKIN, sides=10)
+    s.box((0.02, 0.155), (-0.14, 0.14), (1.47, 1.555), whisker)
+    s.box((0.145, 0.175), (-0.065, 0.065), (1.565, 1.595), whisker)
+    s.lathe([(1.70, 0.26), (1.725, 0.25), (1.725, 0.155), (2.04, 0.165)], hat, hat, sides=12)
+    s.lathe([(1.73, 0.162), (1.80, 0.164)], Paint((96, 36, 40)), sides=12)
 
 
 def sloping(s: Scene, corners: Sequence[Sequence[float]], paint: Paint) -> None:

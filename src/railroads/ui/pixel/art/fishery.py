@@ -761,7 +761,7 @@ def _by_the_blue_cottage(s: Scene) -> None:
         _basket(s, 1.1)
     with s.placed(-2.9, -5.9, 5.83, 150):
         _gull(s)
-    with s.placed(5.2, 1.5, 0.0, 75, scale=1.15):
+    with s.placed(5.2, 1.5, 0.0, 75):
         _fisherman(s)
 
 

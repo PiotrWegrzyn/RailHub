@@ -602,40 +602,39 @@ def _ball_tank(s: Scene, at: Flat, r: float) -> None:
 def tanker(s: Scene, tank: Metal, cab: Paint) -> None:
     """A road tanker of today, its cab towards u: a long oval tank on three axles behind a tall flat
     cab."""
-    with s.placed(scale=1.1):
-        dark = Paint((44, 46, 50))
-        s.box((-6.6, 4.4), (-0.5, 0.5), (0.75, 1.05), dark)
-        for at in (-5.6, -4.4, -3.2, 1.4, 3.6):
-            for side in (-1.0, 1.0):
-                with s.placed(at, side, 0.52, roll=-90):
-                    s.lathe(
-                        [(-0.2, 0.52), (0.2, 0.52)],
-                        Paint((36, 36, 38)),
-                        Paint((52, 52, 54)),
-                        sides=14,
-                    )
-                    s.lathe(
-                        [(0.2, 0.26), (0.23, 0.26)],
-                        Paint((176, 180, 184)),
-                        Paint((176, 180, 184)),
-                        sides=10,
-                    )
-        with s.placed(0.0, 0.0, 2.15):
-            pipe(s, [(-6.8, 0.0, 0.0), (2.0, 0.0, 0.0)], 1.16, tank, sides=24)
-            for at in (-6.75, -3.9, -1.0, 1.95):
-                pipe(
-                    s,
-                    [(at - 0.07, 0.0, 0.0), (at + 0.07, 0.0, 0.0)],
-                    1.21,
-                    tank.toned(0.82),
-                    sides=24,
+    dark = Paint((44, 46, 50))
+    s.box((-6.6, 4.4), (-0.5, 0.5), (0.75, 1.05), dark)
+    for at in (-5.6, -4.4, -3.2, 1.4, 3.6):
+        for side in (-1.0, 1.0):
+            with s.placed(at, side, 0.52, roll=-90):
+                s.lathe(
+                    [(-0.2, 0.52), (0.2, 0.52)],
+                    Paint((36, 36, 38)),
+                    Paint((52, 52, 54)),
+                    sides=14,
                 )
-            for at in (-5.2, -2.4, 0.4):
-                s.lathe([(1.1, 0.3), (1.32, 0.3)], dark, dark, at=(at, 0.0), sides=10)
-        s.box((2.6, 4.5), (-1.15, 1.15), (0.9, 2.2), cab)
-        s.box((2.6, 4.46), (-1.12, 1.12), (2.2, 3.1), Paint((176, 196, 208), Stuff.WINDOW, 1, 1))
-        s.box((2.6, 4.4), (-1.15, 1.15), (3.1, 3.4), cab.toned(1.08))
-        s.box((4.5, 4.58), (-1.0, 1.0), (0.95, 1.5), Paint((200, 204, 206)))
+                s.lathe(
+                    [(0.2, 0.26), (0.23, 0.26)],
+                    Paint((176, 180, 184)),
+                    Paint((176, 180, 184)),
+                    sides=10,
+                )
+    with s.placed(0.0, 0.0, 2.15):
+        pipe(s, [(-6.8, 0.0, 0.0), (2.0, 0.0, 0.0)], 1.16, tank, sides=24)
+        for at in (-6.75, -3.9, -1.0, 1.95):
+            pipe(
+                s,
+                [(at - 0.07, 0.0, 0.0), (at + 0.07, 0.0, 0.0)],
+                1.21,
+                tank.toned(0.82),
+                sides=24,
+            )
+        for at in (-5.2, -2.4, 0.4):
+            s.lathe([(1.1, 0.3), (1.32, 0.3)], dark, dark, at=(at, 0.0), sides=10)
+    s.box((2.6, 4.5), (-1.15, 1.15), (0.9, 2.2), cab)
+    s.box((2.6, 4.46), (-1.12, 1.12), (2.2, 3.1), Paint((176, 196, 208), Stuff.WINDOW, 1, 1))
+    s.box((2.6, 4.4), (-1.15, 1.15), (3.1, 3.4), cab.toned(1.08))
+    s.box((4.5, 4.58), (-1.0, 1.0), (0.95, 1.5), Paint((200, 204, 206)))
 
 
 def _loading(s: Scene) -> None:

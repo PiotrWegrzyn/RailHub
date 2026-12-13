@@ -430,7 +430,7 @@ The ideas every change to the game should follow.
   laid against its side runs on round into one of them.
 - Track is dark and distinct and readable at every zoom, and lies in the same perspective as
   everything else: running across the picture it shows narrower than running up it, its ballast
-  bed a little above the ground. It is a model at the trains' scale, lit by the same sun as the
+  bed a little above the ground. It is a model at the scale of the houses, lit by the same sun as the
   buildings: dark timber sleepers on grey-brown ballast of small stones, on a low bank that runs
   out into the ground beside it with no dark rim round it, and thin rails whose heads catch the
   light. Where tracks part, long timbers lie under both. From afar its sleepers are drawn two or
@@ -567,11 +567,13 @@ The ideas every change to the game should follow.
   closer up, the highest for all the rest. The two furthest are there to see where buildings are, so
   hills and mountains are small and faint on them. Land for sale lies in the shade as that board at
   every zoom.
-- One scale for every building, measured by houses: a barn a touch bigger than a house, a works
-  bigger than a tenement, a station fitting the buildings around it. Only what could not be read
-  at its true size is drawn bigger: farm animals are twice their size, people and their own
-  animals two thirds over it, and what horses draw and what people use in gardens and on squares
-  half. Cars are as big as the trains.
+- One scale for everything, measured by houses: buildings, trains, track, bridges, people, horses
+  and motor cars all stand at their true size beside one another. A barn is a touch bigger than a
+  house, a works bigger than a tenement, a station fits the buildings around it, a person reaches
+  its door's lintel and an engine of 1850 hides no platform. No engine, age or kind of thing has a
+  scale of its own. Coaches and the longest engines are a little shortened along, as on a layout.
+  Only farm animals are drawn bigger, twice their size, and what stands in gardens and on squares
+  for people to use, half as big again.
 - A building's colours follow what it makes and its tier: amber and copper for beer, white and
   blue for milk, glowing metal and steel grey for steel, each touched with the colour of its tier,
   the tier of what it makes. Homes show theirs in their roofs: grey and green houses, blue

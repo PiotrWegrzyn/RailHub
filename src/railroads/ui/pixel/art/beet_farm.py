@@ -155,9 +155,8 @@ def _storks(s: Scene) -> None:
 
 
 def _stork(s: Scene, bent: float) -> None:
-    """A stork standing with its head towards u, nearly twice its size so it can be seen, its neck
-    bent down by `bent`."""
-    with s.placed(scale=1.7), s.thin():
+    """A stork standing with its head towards u, its neck bent down by `bent`."""
+    with s.thin():
         for side in (-0.05, 0.05):
             s.bar((0.0, side, 0.0), (0.0, side, 0.42), 0.035, BILL)
         ring = [(math.cos(math.pi * k / 4), math.sin(math.pi * k / 4)) for k in range(9)]
