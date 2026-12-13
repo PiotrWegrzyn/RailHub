@@ -1,10 +1,8 @@
 """The tutorial's window (railroads.tutorial.steps): the step shown, what it explains and what to
 do. A step done goes on by itself, a bar on Next running out until then, and the arrow beside it
 goes back. What to click is framed on the screen and marked on the map
-(railroads.ui.spotlight). Its cross folds it away to a small plate, which opens it again."""
+(railroads.ui.spotlight). It has no cross: it stays until the tutorial is over."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from enum import Enum
 
 from imgui_bundle import icons_fontawesome_4 as fa
@@ -13,12 +11,11 @@ from imgui_bundle import imgui
 from railroads.tutorial.steps import STEPS, Step, Tutorial, chapter_of
 from railroads.ui import kit, spotlight
 from railroads.ui.ornate import keep_in_front
-from railroads.ui.palette import BRONZE, WALNUT
+from railroads.ui.palette import BRONZE
 from railroads.ui.theme import (
     BRASS,
     CARDS_WIDTH,
     GROWN,
-    OVERLAY_FLAGS,
     SIDE_WINDOW_TOP,
     colored,
     rgba_u32,
@@ -57,22 +54,18 @@ class Place(Enum):
 
 def draw_tutorial(tutorial: Tutorial, place: Place = Place.RIGHT, in_front: bool = True) -> None:
     """Draws the step shown, if the tutorial is open, in front of the other windows if
-    `in_front`. The mouse on it, or folding it away, keeps a step done from going on by itself."""
+    `in_front`. The mouse on it keeps a step done from going on by itself."""
     step = tutorial.current
-    if step is None:
-        return
-    if tutorial.folded:
-        _draw_plate(tutorial, place, in_front)
-    else:
+    if step is not None:
         _draw_window(tutorial, step, place, in_front)
 
 
-def _stand(place: Place, fixed: bool = False) -> None:
-    """Puts the next window in its place: for good if it is `fixed` or over another window, and
-    otherwise until the player drags it."""
+def _stand(place: Place) -> None:
+    """Puts the next window in its place: for good if it is over another window, and otherwise
+    until the player drags it."""
     display = imgui.get_io().display_size
     always = imgui.Cond_.always.value
-    once = always if fixed else imgui.Cond_.appearing.value
+    once = imgui.Cond_.appearing.value
     if place == Place.BOTTOM_LEFT:
         imgui.set_next_window_pos((MARGIN + 4, display.y - MARGIN - 4), always, (0.0, 1.0))
     elif place == Place.LEFT:
@@ -90,11 +83,12 @@ def _draw_window(tutorial: Tutorial, step: Step, place: Place, in_front: bool) -
         | imgui.WindowFlags_.no_saved_settings.value
         | imgui.WindowFlags_.always_auto_resize.value
     )
-    expanded, still_open = kit.begin_window(
+    expanded, _ = kit.begin_window(
         f"Tutorial###tutorial {place.value}",
         fa.ICON_FA_GRADUATION_CAP,
         flags,
         subtitle=_count(tutorial),
+        closes=False,
     )
     if in_front:
         keep_in_front()
@@ -114,8 +108,6 @@ def _draw_window(tutorial: Tutorial, step: Step, place: Place, in_front: bool) -
         _draw_buttons(tutorial, step)
     tutorial.held = imgui.is_window_hovered(HOVERED)
     kit.end_window()
-    if not still_open:
-        tutorial.folded = True
 
 
 def _look(step: Step) -> str:
@@ -181,33 +173,6 @@ def _mark_next(tutorial: Tutorial, step: Step) -> None:
         imgui.get_window_draw_list().add_rect_filled(
             (left, high.y - 6), (reach, high.y - 3), rgba_u32(BRONZE), 1.5
         )
-
-
-def _draw_plate(tutorial: Tutorial, place: Place, in_front: bool) -> None:
-    """The tutorial folded away: a small plate that opens it again."""
-    _stand(place, fixed=True)
-    with _plate(in_front):
-        if imgui.button(f"{fa.ICON_FA_GRADUATION_CAP}  {_count(tutorial)}"):
-            tutorial.folded = False
-    tutorial.held = True
-
-
-@contextmanager
-def _plate(in_front: bool) -> Iterator[None]:
-    """A small plate of walnut over everything, as wide as what it holds."""
-    imgui.push_style_var(imgui.StyleVar_.window_rounding.value, 10.0)
-    imgui.push_style_var(imgui.StyleVar_.window_padding.value, imgui.ImVec2(10, 6))
-    imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*WALNUT))
-    imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
-    imgui.begin("##tutorial plate", None, flags=OVERLAY_FLAGS)
-    imgui.pop_style_color(2)
-    kit.draw_wood()
-    if in_front:
-        keep_in_front()
-    with kit.wood_buttons():
-        yield
-    imgui.end()
-    imgui.pop_style_var(2)
 
 
 def _count(tutorial: Tutorial) -> str:
