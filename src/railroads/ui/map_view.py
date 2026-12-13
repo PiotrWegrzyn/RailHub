@@ -70,6 +70,7 @@ from railroads.ui.map_overlays import (
     draw_moods,
     draw_outline,
     draw_owned_markers,
+    draw_pointed_at,
     draw_starving,
     draw_station_names,
     draw_status,
@@ -188,6 +189,10 @@ def _whole_pixels(top_left: Vec2, bottom_right: Vec2) -> Box:
     )
 
 
+# Up to how many points at once have their lifts remembered, rather than worked out every time.
+FEW_MARKS = 256
+
+
 class OnGround:
     """A camera that puts map points on the raised ground of the pixel map: like the camera it
     stands for, but each point lifted by the ground under it (railroads.ui.pixel.relief)."""
@@ -204,6 +209,10 @@ class OnGround:
         if np.ndim(x) == 0 and np.ndim(y) == 0:
             lift = self._elevation.lift_at(float(x), float(y)) * self._camera.pixel_scale
             return float(sx), float(sy - lift)
+        if np.size(x) <= FEW_MARKS:
+            # Where marks stand, such as the dollars over the player's buildings, frame after frame.
+            xs, ys = np.broadcast_arrays(x, y)
+            return sx, sy - self._elevation.lifts_at(xs, ys) * self._camera.pixel_scale
         return sx, sy - self._elevation.lift(x, y) * self._camera.pixel_scale
 
 
@@ -313,8 +322,11 @@ class MapView:
         self._lenses_top: float | None = None
         # The land around the map the player can buy (railroads.ui.land_offers).
         self.land = LandOffers()
-        # The cells the tutorial wants clicked, marked on the map (railroads.ui.spotlight).
-        self.spotlit: list[Cell] = []
+        # The cells the tutorial wants clicked, marked on the map (railroads.ui.spotlight), each
+        # with what it is called, if it has a name.
+        self.spotlit: dict[Cell, str] = {}
+        # How much of the map's right side the tutorial's window covers.
+        self.covered_right = 0.0
         # Whether a window as big as the screen, such as the supply and demand boards, covers
         # the map, which then shows no status strip in the gap above it.
         self.covered = False
@@ -429,6 +441,20 @@ class MapView:
             if units * ZOOM_CELL_WIDTHS[level] <= room
         ]
         self.camera.zoom_level = fitting[-1] if fitting else SHOWN_ZOOM_MOST
+
+    def _clear_rect(self) -> tuple[Vec2, Vec2]:
+        """The part of the map the tutorial's window leaves free."""
+        top_left, (right, bottom) = self._map_rect
+        return top_left, (right - self.covered_right, bottom)
+
+    def in_sight(self, cell: Cell) -> bool:
+        """Whether a cell's middle shows on the part of the map the tutorial's window leaves
+        free."""
+        (left, top), (right, bottom) = self._map_rect
+        center = (left + right) / 2, (top + bottom) / 2
+        x, y = self._marks_camera().to_screen(*self.tile_map.grid.center(*cell), center)
+        (left, top), (right, bottom) = self._clear_rect()
+        return bool(left <= x <= right and top <= y <= bottom)
 
     def visit_biggest_town(self) -> None:
         """Takes the view to the cell with the most people around it, and of those to the one with
@@ -997,6 +1023,9 @@ class MapView:
         )
         draw_owned_markers(draw_list, marks, self._owned_tops(), center, (top_left, bottom_right))
         draw_station_names(draw_list, marks, self.tile_map.grid, self.railway, center)
+        draw_pointed_at(
+            draw_list, marks, self.tile_map.grid, center, self.spotlit, self._clear_rect()
+        )
         draw_compass(draw_list, self.camera, (bottom_right[0] - 36, top_left[1] + 36))
         self._draw_status(draw_list, top_left, bottom_right)
         if minimap is not None:

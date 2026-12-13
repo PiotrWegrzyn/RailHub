@@ -399,9 +399,9 @@ def full_tonnes(good: Good, capacity: float, generation: int = BASE_GENERATION) 
 # goods wagons, from the first short four-wheelers to today's long bogie cars, and passenger
 # coaches and mail vans, longer than the goods wagons of their day; and the sections a maglev's
 # passengers and mail ride in.
-CAR_LENGTHS = (0.097, 0.113, 0.13, 0.146, 0.173, 0.227, 0.265)
-COACH_LENGTHS = (0.124, 0.146, 0.178, 0.238, 0.265, 0.286, 0.308)
-SECTION_LENGTH = 0.281
+CAR_LENGTHS = (0.0708, 0.0825, 0.0949, 0.1066, 0.1263, 0.1657, 0.1935)
+COACH_LENGTHS = (0.0905, 0.1066, 0.13, 0.1738, 0.1935, 0.2088, 0.2249)
+SECTION_LENGTH = 0.2052
 
 
 def car_length(good: Good, generation: int, maglev: bool = False) -> float:
@@ -707,6 +707,20 @@ ENGINES: dict[str, Engine] = {
         pull=6.0,
         top_generation=2,
         cell_cost=4.0,
+    ),
+    "adler": Engine(
+        "Adler",
+        1835,
+        50 / KMH_PER_SPEED,
+        1,
+        5_500.0,
+        (Tile.FARMING, 9),
+        L,
+        pickup=3.0,
+        tank=14.0,
+        pull=11.0,
+        top_generation=2,
+        cell_cost=5.0,
     ),
     "coppernob": Engine(
         "Furness Coppernob",
@@ -1675,79 +1689,80 @@ ENGINES: dict[str, Engine] = {
 # How long each engine is on the map, in cells: with its tender, and with the second engine at
 # the back of its train if it has one.
 ENGINE_LENGTHS: dict[str, float] = {
-    "penydarren": 0.13,
-    "catch_me": 0.135,
-    "salamanca": 0.146,
-    "puffing_billy": 0.265,
-    "locomotion": 0.265,
-    "rocket": 0.259,
-    "lion": 0.292,
-    "novelty": 0.146,
-    "coppernob": 0.277,
-    "met_a": 0.227,
-    "prussian_t3": 0.1615,
-    "lbscr_e2": 0.1813,
-    "pannier": 0.1746,
-    "ge44": 0.189,
-    "class08": 0.162,
-    "sm42": 0.227,
-    "de10": 0.227,
-    "mp15": 0.238,
-    "df7": 0.286,
-    "dg6": 0.227,
-    "railmotor": 0.301,
-    "red_car": 0.206,
-    "aec_railcar": 0.327,
-    "et167": 0.443,
-    "budd_rdc": 0.244,
-    "vt98": 0.464,
-    "en57": 0.747,
-    "kiha40": 0.753,
-    "lint": 0.464,
-    "flirt": 0.486,
-    "impuls": 0.594,
-    "planet": 0.302,
-    "general": 0.356,
-    "midland_158a": 0.365,
-    "gladstone": 0.347,
-    "sierra3": 0.378,
-    "gwr_4300": 0.385,
-    "flying_scotsman": 0.421,
-    "ae36": 0.251,
-    "p5a": 0.281,
-    "sncf_141r": 0.454,
-    "f7": 0.243,
-    "eu07": 0.235,
-    "su46": 0.281,
-    "e60": 0.346,
-    "db103": 0.316,
-    "db101": 0.3,
-    "eurorunner": 0.302,
-    "eu44": 0.307,
-    "dx_goods": 0.346,
-    "empire": 0.373,
-    "consolidation": 0.378,
-    "old_maud": 0.454,
-    "ty2": 0.486,
-    "big_boy": 0.749,
-    "sd24": 0.324,
-    "gtel": 0.923,
-    "et22": 0.281,
-    "centennial": 0.41,
-    "ac6000cw": 0.378,
-    "iore": 0.702,
-    "sd70ace_t4": 0.378,
-    "shen24": 1.35,
-    "stirling": 0.393,
-    "gcr_8b": 0.4,
-    "a4": 0.454,
-    "gg1": 0.335,
-    "e8": 0.313,
-    "shinkansen": 0.551,
-    "hst": 0.508,
-    "tgv": 0.626,
-    "n700": 0.594,
-    "transrapid": 0.724,
+    "penydarren": 0.0631,
+    "catch_me": 0.0657,
+    "salamanca": 0.071,
+    "puffing_billy": 0.1314,
+    "locomotion": 0.1314,
+    "rocket": 0.1288,
+    "lion": 0.1446,
+    "novelty": 0.056,
+    "adler": 0.1089,
+    "coppernob": 0.1697,
+    "met_a": 0.138,
+    "prussian_t3": 0.1178,
+    "lbscr_e2": 0.1378,
+    "pannier": 0.1314,
+    "ge44": 0.138,
+    "class08": 0.1183,
+    "sm42": 0.1656,
+    "de10": 0.1656,
+    "mp15": 0.1735,
+    "df7": 0.209,
+    "dg6": 0.1656,
+    "railmotor": 0.22,
+    "red_car": 0.1506,
+    "aec_railcar": 0.2389,
+    "et167": 0.3233,
+    "budd_rdc": 0.1782,
+    "vt98": 0.3391,
+    "en57": 0.5454,
+    "kiha40": 0.5496,
+    "lint": 0.3391,
+    "flirt": 0.3548,
+    "impuls": 0.4337,
+    "planet": 0.1409,
+    "general": 0.202,
+    "midland_158a": 0.2068,
+    "gladstone": 0.2215,
+    "sierra3": 0.2313,
+    "gwr_4300": 0.254,
+    "flying_scotsman": 0.2974,
+    "ae36": 0.1833,
+    "p5a": 0.205,
+    "sncf_141r": 0.3202,
+    "f7": 0.1774,
+    "eu07": 0.1715,
+    "su46": 0.205,
+    "e60": 0.2523,
+    "db103": 0.231,
+    "db101": 0.2188,
+    "eurorunner": 0.2208,
+    "eu44": 0.2239,
+    "dx_goods": 0.1959,
+    "empire": 0.2192,
+    "consolidation": 0.2224,
+    "old_maud": 0.3312,
+    "ty2": 0.3096,
+    "big_boy": 0.5467,
+    "sd24": 0.2365,
+    "gtel": 0.6742,
+    "et22": 0.205,
+    "centennial": 0.2996,
+    "ac6000cw": 0.276,
+    "iore": 0.5125,
+    "sd70ace_t4": 0.276,
+    "shen24": 0.9856,
+    "stirling": 0.2225,
+    "gcr_8b": 0.2636,
+    "a4": 0.3202,
+    "gg1": 0.2444,
+    "e8": 0.2287,
+    "shinkansen": 0.4021,
+    "hst": 0.3706,
+    "tgv": 0.4573,
+    "n700": 0.4337,
+    "transrapid": 0.5283,
 }
 
 
@@ -2110,22 +2125,6 @@ class Train:
             if not self.stops[earlier].refuel_only:
                 return earlier
         return (index - 1) % count
-
-    def cars_let_go(self, index: int) -> list[tuple[Cargo, int]]:
-        """The cars the train comes to the stop at `index` with that it leaves there, each with
-        the generation asked for it: those taken on at the stop before (before) with none like
-        them among this one's."""
-        before = self.before(index)
-        if before == index:
-            return []
-        kept = self.stops[index].asked()
-        let_go = []
-        for car in self.stops[before].asked():
-            if car in kept:
-                kept.remove(car)
-            else:
-                let_go.append(car)
-        return let_go
 
     def restart(self) -> None:
         """Sends the train back to its first stop after its stops change."""

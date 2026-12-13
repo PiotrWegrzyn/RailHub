@@ -185,4 +185,4 @@ def _draw_headline(headline: Headline) -> None:
     if headline.changes:
         imgui.separator()
     for line in headline.changes:
-        imgui.bullet_text(line)
+        kit.bullet(line)

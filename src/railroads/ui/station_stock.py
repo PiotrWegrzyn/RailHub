@@ -4,6 +4,7 @@ the station holds and what comes to it, and what the buildings around still want
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from functools import lru_cache
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
@@ -433,6 +434,7 @@ def demand_tip(flow: Flow) -> None:
         imgui.text_disabled(line)
 
 
+@lru_cache(4096)
 def short_amount(amount: float) -> str:
     """An amount short enough for a small chip: whole, to a tenth below one, and in thousands
     from a thousand."""
@@ -510,13 +512,19 @@ def fill_height(share: float) -> float:
 
 def _bar_widths(flow: Flow) -> tuple[float, float]:
     """How wide the two bars of a card are while folded: what there is now, and last month."""
+    shown = flow.by_train if flow.only_by_train else flow.amount
+    return _widths(shown, flow.most, flow.average, flow.last, imgui.get_font_size())
+
+
+@lru_cache(4096)
+def _widths(
+    shown: float, most: float, average: float, last: float, letters: float
+) -> tuple[float, float]:
+    """_bar_widths for these numbers in `letters` this big, kept as the cards of a list, over a
+    hundred of them, ask for it several times each on every frame."""
     with bold():
-        shown = flow.by_train if flow.only_by_train else flow.amount
-        amount = text_width(short_amount(shown), imgui.get_font_size() * MONTH_SCALE)
-    beside = max(
-        text_width(short_amount(number), SIDE_FONT)
-        for number in (flow.most, flow.average, flow.last)
-    )
+        amount = text_width(short_amount(shown), letters * MONTH_SCALE)
+    beside = max(text_width(short_amount(number), SIDE_FONT) for number in (most, average, last))
     now, month = LEAST_HALVES
     return max(now, amount + 2 * CARD_INSET), max(month, beside + 2 * CARD_INSET + 4)
 

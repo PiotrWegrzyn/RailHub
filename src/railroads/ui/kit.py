@@ -759,6 +759,12 @@ def meter(
         draw.pop_clip_rect()
 
 
+def bullet(text: str) -> None:
+    """A bullet whose text wraps at the window's edge."""
+    imgui.bullet()
+    imgui.text_wrapped(text)
+
+
 def chip(text: str, what: str = "") -> None:
     """A small beige chip on the line holding a short `text`, saying `what` it is on hover."""
     size = imgui.calc_text_size(text)

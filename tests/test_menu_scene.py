@@ -5,7 +5,7 @@ import pytest
 from imgui_bundle import imgui
 from screens import gui_context
 
-from railroads.sim.constructions import Building, BuildingKind, Constructions
+from railroads.sim.constructions import CELL_SPACE, Building, BuildingKind, Constructions
 from railroads.sim.facilities import SHED_LEVELS
 from railroads.sim.tilemap import Terrain
 from railroads.sim.track_rules import Bridge
@@ -94,6 +94,16 @@ def test_the_citys_skyscrapers_stand_nowhere_in_front_of_its_station() -> None:
 
     assert rows
     assert all(row <= CITY[0] for row in rows)
+
+
+def test_nothing_filling_a_whole_cell_stands_right_behind_the_citys_station() -> None:
+    constructions = layout_game(random.Random(0)).constructions
+    around = constructions.tile_map.grid.neighbours(*CITY)
+
+    behind = [constructions.buildings_at(cell) for cell in around if cell[0] < CITY[0]]
+
+    assert all(behind)
+    assert all(built.space < CELL_SPACE for buildings in behind for built in buildings)
 
 
 @pytest.mark.parametrize("seed", range(3))

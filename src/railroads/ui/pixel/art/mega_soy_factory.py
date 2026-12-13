@@ -183,8 +183,10 @@ def _msf_dray(
     for du, r in ((0.7, 0.62), (long - 0.6, 0.5)):
         _wheel(p, AIR_SITE, (u + du, v - half - 0.05, r), r, (96, 70, 48))
     for dv in (-0.45, 0.45):
-        _bar(p, _sm_at(u + long, v + dv, 0.95), _sm_at(u + long + 2.4, v + dv, 1.3), 0.07 * M, wood)
-    _horse(p, AIR_SITE, u + long + 2.0, v, horse)
+        _bar(
+            p, _sm_at(u + long, v + dv, 0.95), _sm_at(u + long + 2.1, v + dv, 1.05), 0.07 * M, wood
+        )
+    _horse(p, AIR_SITE, u + long + 1.75, v, horse)
 
 
 def _msf_torii(p: Painter, u: float, v: float) -> None:

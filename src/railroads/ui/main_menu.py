@@ -1,5 +1,5 @@
-"""The menu the game opens on: start a new game with its settings chosen first, play the
-tutorial, load a saved one, or quit."""
+"""The menu the game opens on: start a new game with its settings chosen first, play a chapter of
+the tutorial, load a saved one, or quit."""
 
 import secrets
 from dataclasses import dataclass, field, replace
@@ -21,6 +21,7 @@ from railroads.sim.company import (
 )
 from railroads.sim.lots import START_LOTS
 from railroads.sim.tilemap import START_SHARE
+from railroads.tutorial.steps import CHAPTERS
 from railroads.ui import kit
 from railroads.ui.menu_scene import MenuScene
 from railroads.ui.ornate import spaced, spaced_text
@@ -59,7 +60,7 @@ PANEL_SPACE = 0.4
 # How fast the menu grows or shrinks to what it holds: the share of the way a second.
 MENU_EASING = 14.0
 
-Page = Literal["main", "new", "load"]
+Page = Literal["main", "new", "tutorial", "load"]
 
 
 @dataclass(frozen=True)
@@ -74,7 +75,8 @@ class LoadChoice:
 
 @dataclass(frozen=True)
 class TutorialChoice:
-    pass
+    # The place of the chapter to start from in CHAPTERS.
+    chapter: int = 0
 
 
 @dataclass(frozen=True)
@@ -240,9 +242,12 @@ class MainMenu:
                 colored(GONE, self.error)
                 imgui.pop_text_wrap_pos()
                 imgui.spacing()
-            choice = {"main": self._draw_main, "new": self._draw_new, "load": self._draw_load}[
-                self.page
-            ]()
+            choice = {
+                "main": self._draw_main,
+                "new": self._draw_new,
+                "tutorial": self._draw_tutorial,
+                "load": self._draw_load,
+            }[self.page]()
             imgui.pop_item_width()
         imgui.end_child()
         content = imgui.get_cursor_pos_y() - imgui.get_style().item_spacing.y + WOOD_PAD
@@ -273,8 +278,7 @@ class MainMenu:
         if self._button("New game", fa.ICON_FA_PLAY, main=True):
             self.go_to("new")
         if self._button("Tutorial", fa.ICON_FA_GRADUATION_CAP):
-            self.error = ""
-            return TutorialChoice()
+            self.go_to("tutorial")
         if self._button("Load game", fa.ICON_FA_FOLDER_OPEN):
             self.go_to("load")
         if IN_BROWSER:
@@ -286,6 +290,25 @@ class MainMenu:
         imgui.spacing()
         draw_sound_controls(MENU_WIDTH)
         return None
+
+    def _draw_tutorial(self) -> MenuChoice | None:
+        """The tutorial's chapters, each to start from, the first with the railway still to
+        build."""
+        picked = None
+        for index, chapter in enumerate(CHAPTERS):
+            if self._button(f"{index + 1}. {chapter.title}", main=not index):
+                picked = index
+            about = f"{chapter.about}, about {chapter.minutes} minutes"
+            room = MENU_WIDTH - imgui.calc_text_size(about).x
+            imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + max(room, 0.0) / 2)
+            imgui.text_disabled(about)
+            imgui.spacing()
+        if self._button("Back", fa.ICON_FA_ARROW_LEFT):
+            self.go_to("main")
+        if picked is None:
+            return None
+        self.error = ""
+        return TutorialChoice(picked)
 
     def _draw_new(self) -> MenuChoice | None:
         imgui.text("Map")

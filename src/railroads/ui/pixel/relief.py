@@ -12,7 +12,9 @@ wavy snowline, broken by ribs of rock on steep slopes. All of it is worked out a
 pixel and blown up with the rest of the ground.
 
 Under track the ground is graded into a bed level with the ground round it smoothed out, so track
-climbs evenly instead of over every crag, cutting into ridges and banked over hollows.
+climbs evenly instead of over every crag, cutting into ridges and banked over hollows. Towards the
+foot of a slope the bed comes down to the ground itself, so track runs out onto the plain with no
+step.
 """
 
 import math
@@ -105,13 +107,15 @@ SNOWLINE = 950.0
 SNOWLINE_SPREAD = 260.0
 # The bed graded under track through hills and mountains: level with the ground round it smoothed
 # over BED_SMOOTHING steps, all the way out to BED_FLAT cells either side of the track's middle and
-# blending back into the ground by BED_EDGE.
+# blending back into the ground by BED_EDGE. Flat ground is not graded, and within MEETING steps of
+# it less and less is.
 BED_FLAT = 0.3
 BED_EDGE = 0.65
 BED_SMOOTHING = 4
+MEETING = 3
 # Under a station the bed lies level, as far out as its platform and its house stand: all the way
 # out to STATION_FLAT cells from the middle of its track, running on into the bed round it by
-# STATION_EDGE.
+# STATION_EDGE, as high as the track runs out of it.
 STATION_FLAT = 0.8
 STATION_EDGE = 1.4
 # Buildings in the mountains stand on terraces levelled into the slope, each as high as its cell's
@@ -686,9 +690,10 @@ class Elevation:
         row of y with points no more than a raster step apart: level with the ground round it
         smoothed out, so track climbs hills and mountains evenly instead of over every crag,
         and fully so out to BED_FLAT cells from the line, blending back into the ground by
-        BED_EDGE, where it leaves cuttings and banks; and dead level round the plane points
-        `stations` stand on, STATION_FLAT cells out. Only ground that rises is graded; the bed
-        takes the place of any graded before."""
+        BED_EDGE, where it leaves cuttings and banks, and towards the foot of the slope, where it
+        comes down to the plain; and dead level round the plane points `stations` stand on,
+        STATION_FLAT cells out, as high as the lines run out of them. Only ground that rises is
+        graded; the bed takes the place of any graded before."""
         shape = self._base.shape
         share = np.zeros(shape, dtype=np.float32)
         points = [line for line in lines if line.shape[1]]
@@ -696,42 +701,75 @@ class Elevation:
             x, y = np.concatenate(points, axis=1)
             _mark_bed(share, x * STEPS - 0.5, y * STEPS - 0.5)
         floors = [_floor(shape, at) for at in stations]
-        for part, flat in floors:
-            np.maximum(share[part], flat, out=share[part])
         laid = share > 0
+        for part, flat in floors:
+            laid[part] |= flat > 0
         if not laid.any():
             self._graded(None)
             return
-        rows, cols = np.nonzero(laid)
-        reach = 2 * BED_SMOOTHING + 1
-        top, left = max(int(rows.min()) - reach, 0), max(int(cols.min()) - reach, 0)
-        bottom = min(int(rows.max()) + reach + 1, shape[0])
-        right = min(int(cols.max()) + reach + 1, shape[1])
-        box = (slice(top, bottom), slice(left, right))
-        under = laid[box]
-        # The bed at each step is the ground's rise smoothed over the steps round it, which is
-        # worked out only at the steps that smoothing reaches from the bed.
-        reached = smooth(under.astype(np.float32), BED_SMOOTHING) > 1e-6
-        ry, rx = np.nonzero(reached)
-        px, py = (rx + left + 0.5) / STEPS, (ry + top + 0.5) / STEPS
-        rise = np.zeros(under.shape, dtype=np.float32)
-        rise[ry, rx], _, _ = self._rise(
-            px, py, Blend.at(shape, px * STEPS, py * STEPS), None, False
+        graded, raised = (np.zeros(shape, dtype=np.float32) for _ in range(2))
+        # Most of the map lies far from any track on raised ground: each part with some is graded
+        # on its own, with the steps round it that smoothing reads.
+        reach = 2 * BED_SMOOTHING + 2
+        for rows, cols in _parts(laid, 2 * reach):
+            top, left = max(rows.start - reach, 0), max(cols.start - reach, 0)
+            box = slice(top, rows.stop + reach), slice(left, cols.stop + reach)
+            inside = [
+                ((_shifted(down, top), _shifted(across, left)), flat)
+                for (down, across), flat in floors
+                if rows.start < down.stop <= rows.stop + reach
+                and cols.start < across.stop <= cols.stop + reach
+            ]
+            graded[box], raised[box] = self._bed_over(box, share[box], inside)
+        self._graded((graded, raised))
+
+    def _bed_over(
+        self, box: Box, track: Floats, floors: Sequence[tuple[Box, Floats]]
+    ) -> tuple[Floats, Floats]:
+        """The bed over a part of the rasters (`grade`): how fully each step of it is graded and
+        the bed's rise there times that, from how fully the track through it is to be graded and
+        the floors of its stations (_floor), in its own steps."""
+        rows, cols = np.nonzero(track > 0)
+        x, y = (cols + box[1].start + 0.5) / STEPS, (rows + box[0].start + 0.5) / STEPS
+        rise = np.zeros(track.shape, dtype=np.float32)
+        rise[rows, cols], _, _ = self._rise(
+            x, y, Blend.at(self._base.shape, x * STEPS, y * STEPS), None, False
         )
-        bed = np.zeros(shape, dtype=np.float32)
-        bed[box] = np.where(under, smooth(rise, BED_SMOOTHING), 0)
-        if floors:
-            # Each station's floor as high as the bed at its middle, blended where two meet.
-            x, y = np.array(stations, dtype=np.float64).T * STEPS
-            heights = sample(bed, x, y).tolist()
-            weight, total, most = (np.zeros(shape, dtype=np.float32) for _ in range(3))
-            for (part, flat), height in zip(floors, heights, strict=True):
-                weight[part] += flat
-                total[part] += flat * height
-                np.maximum(most[part], flat, out=most[part])
-            level = np.divide(total, weight, out=np.zeros_like(total), where=weight > 0)
-            bed = bed * (1 - most) + level * most
-        self._graded((share, bed * share))
+        along = smooth(track, BED_SMOOTHING)
+
+        def averaged(values: Floats) -> Floats:
+            """Each step's average of the track round it."""
+            total = smooth(values * track, BED_SMOOTHING)
+            return np.divide(total, along, out=np.zeros_like(track), where=along > 1e-6)
+
+        # The bed is the rise of the ground along the track averaged, coming down towards where
+        # the track runs out onto flat ground; and what is graded meets flat ground at its own
+        # height, as only ground that rises is lifted.
+        rising = self._rising(box)
+        leaving = _smoothstep(0.5, 1, averaged(rising.astype(np.float32)))
+        near = _smoothstep(0, MEETING, _depth(rising, MEETING))
+        bed, graded = averaged(rise) * leaving, track * near
+        if not floors:
+            return graded, bed * graded
+        weight, total, most = (np.zeros(track.shape, dtype=np.float32) for _ in range(3))
+        for part, flat in floors:
+            # As high as the track runs out of the station.
+            rim = track[part] * flat * (1 - flat)
+            weight[part] += flat
+            total[part] += flat * (bed[part] * rim).sum() / max(rim.sum(), 1e-6)
+            np.maximum(most[part], flat, out=most[part])
+        # Where two floors meet they blend, and the bed round them comes to their height.
+        level = np.divide(total, weight, out=np.zeros_like(total), where=weight > 0)
+        bed = averaged(rise * (1 - most) + level * most) * leaving
+        most *= near
+        graded *= 1 - most
+        return graded + most, bed * graded + level * most
+
+    def _rising(self, box: Box) -> npt.NDArray[np.bool_]:
+        """Which steps of a part of the rasters lie on hills or mountains."""
+        mountains = self._mountains[box] * MOUNTAIN_GAIN - MOUNTAIN_FROM
+        peaks = self._peaks[box] * PEAK_GAIN - PEAK_FROM
+        return (np.maximum(mountains, peaks) > 0) | (self._hills[box] > 0)
 
     def _graded(self, bed: tuple[Floats, Floats] | None) -> None:
         """Takes up a new bed for track, counting it in `grades` only once it is in place, so
@@ -759,6 +797,18 @@ class Elevation:
                 self._lifts.clear()
             lift = self._lifts[(x, y)] = float(self.lift(x, y))
         return lift
+
+    def lifts_at(self, x: FloatArray, y: FloatArray) -> FloatArray:
+        """lift_at of several points, those not remembered yet worked out together."""
+        points = list(zip(x.ravel().tolist(), y.ravel().tolist(), strict=True))
+        missing = [point for point in dict.fromkeys(points) if point not in self._lifts]
+        if missing:
+            if len(self._lifts) + len(missing) > LIFTS_KEPT:
+                self._lifts.clear()
+                missing = list(dict.fromkeys(points))
+            lifts = self.lift(*np.array(missing).T)
+            self._lifts.update(zip(missing, lifts.tolist(), strict=True))
+        return np.array([self._lifts[point] for point in points]).reshape(x.shape)
 
     def area(
         self,
@@ -898,6 +948,56 @@ class Elevation:
         return float(x[d]), float(y[d])
 
 
+def _parts(marks: npt.NDArray[np.bool_], apart: int) -> list[Box]:
+    """Boxes of a raster that hold all its marked steps, cut apart wherever more than `apart` rows
+    or columns in a row hold none."""
+    found = []
+    left: list[Box] = [(slice(0, marks.shape[0]), slice(0, marks.shape[1]))]
+    while left:
+        rows, cols = left.pop()
+        downs = [_shifted(run, -rows.start) for run in _runs(marks[rows, cols].any(axis=1), apart)]
+        for down in downs:
+            runs = _runs(marks[down, cols].any(axis=0), apart)
+            boxes = [(down, _shifted(run, -cols.start)) for run in runs]
+            whole = len(downs) == 1 and len(boxes) == 1
+            (found if whole else left).extend(boxes)
+    return found
+
+
+def _runs(marks: npt.NDArray[np.bool_], apart: int) -> list[slice]:
+    """The runs of marked steps along a row, more than `apart` steps from each other."""
+    at = np.flatnonzero(marks)
+    gaps = np.flatnonzero(np.diff(at) > apart)
+    firsts, lasts = [at[0], *at[gaps + 1]], [*at[gaps], at[-1]]
+    return [slice(int(a), int(b) + 1) for a, b in zip(firsts, lasts, strict=True)]
+
+
+def _shifted(steps: slice, by: int) -> slice:
+    """A run of steps as counted from the step `by`."""
+    return slice(steps.start - by, steps.stop - by)
+
+
+def _eroded(marks: npt.NDArray[np.bool_], corners: bool) -> npt.NDArray[np.bool_]:
+    """The marked steps with all those beside them marked too, with `corners` those at their
+    corners as well."""
+    padded = np.pad(marks, 1, mode="edge")
+    if corners:
+        down = padded[:-2] & padded[1:-1] & padded[2:]
+        return down[:, :-2] & down[:, 1:-1] & down[:, 2:]
+    down = padded[:-2, 1:-1] & marks & padded[2:, 1:-1]
+    return down & padded[1:-1, :-2] & padded[1:-1, 2:]
+
+
+def _depth(marks: npt.NDArray[np.bool_], most: int) -> Floats:
+    """How many steps into the marked ground each step lies, up to `most`: 0 where it or any step
+    beside it is not marked."""
+    deep = np.zeros(marks.shape, dtype=np.float32)
+    for step in range(most):
+        marks = _eroded(marks, corners=step % 2 == 0)
+        deep += marks
+    return deep
+
+
 def _smoothstep(low: float, high: float, value: Floats) -> Floats:
     t = np.clip((value - low) / (high - low), 0, 1)
     return t * t * (3 - 2 * t)
@@ -950,7 +1050,7 @@ def _floor(shape: tuple[int, ...], at: tuple[float, float]) -> tuple[tuple[slice
     bottom, right = min(shape[0], round(y) + reach + 1), min(shape[1], round(x) + reach + 1)
     rows, cols = np.arange(top, bottom)[:, None], np.arange(left, right)
     away = np.hypot(cols - x, rows - y) / STEPS
-    flat = np.clip((STATION_EDGE - away) / (STATION_EDGE - STATION_FLAT), 0, 1)
+    flat = _smoothstep(0, STATION_EDGE - STATION_FLAT, STATION_EDGE - away)
     return (slice(top, bottom), slice(left, right)), flat.astype(np.float32)
 
 

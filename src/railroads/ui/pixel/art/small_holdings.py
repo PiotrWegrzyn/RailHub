@@ -9,7 +9,7 @@ from railroads.ui.pixel.art.estates import CAST, WHITE, _end_on_roof, _worn
 from railroads.ui.pixel.art.furs_and_cocoa import _cast, _oval_glaze
 from railroads.ui.pixel.art.homes import Face, Frame, Wall, _hall, _pane, _rod, _rubble, _shadow
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
-from railroads.ui.pixel.art.parts import BEAST, METRE, _bar, _turned
+from railroads.ui.pixel.art.parts import METRE, _bar, _turned
 from railroads.ui.pixel.art.yards import SITE
 
 M = METRE
@@ -162,25 +162,23 @@ def _flower_border(
 
 def _beekeeper(p: Painter, x: float, y: float) -> None:
     """A beekeeper standing at (x, y) in white, a broad hat with its veil down over his face and
-    shoulders, holding a smoker puffing a wisp of smoke, drawn at the size the animals are so he
-    reads (parts.BEAST)."""
-    b = BEAST * 0.9
-    _oval_glaze(p, x - 0.3 * b, y - 0.08 * b, x + 0.45 * b, y + 0.1 * b, CAST, 0.25)
+    shoulders, holding a smoker puffing a wisp of smoke."""
+    _oval_glaze(p, x - 0.3 * M, y - 0.08 * M, x + 0.45 * M, y + 0.1 * M, CAST, 0.25)
     for dx in (-0.1, 0.1):
-        _bar(p, (x + dx * b, y), (x + dx * b, y - 0.75 * b), 0.14 * b, shade(WHITE, 0.82))
-    _bar(p, (x, y - 0.7 * b), (x, y - 1.35 * b), 0.36 * b, WHITE)
-    _bar(p, (x + 0.12 * b, y - 1.28 * b), (x + 0.12 * b, y - 0.78 * b), 0.1 * b, shade(WHITE, 0.8))
-    _bar(p, (x - 0.12 * b, y - 1.3 * b), (x - 0.32 * b, y - 0.95 * b), 0.1 * b, WHITE)
-    sx, sy = x - 0.38 * b, y - 0.92 * b
-    _turned(p, sx, sy + 0.18 * b, [(0, 0.07 * b), (0.22 * b, 0.07 * b)], (150, 152, 156))
+        _bar(p, (x + dx * M, y), (x + dx * M, y - 0.75 * M), 0.14 * M, shade(WHITE, 0.82))
+    _bar(p, (x, y - 0.7 * M), (x, y - 1.35 * M), 0.36 * M, WHITE)
+    _bar(p, (x + 0.12 * M, y - 1.28 * M), (x + 0.12 * M, y - 0.78 * M), 0.1 * M, shade(WHITE, 0.8))
+    _bar(p, (x - 0.12 * M, y - 1.3 * M), (x - 0.32 * M, y - 0.95 * M), 0.1 * M, WHITE)
+    sx, sy = x - 0.38 * M, y - 0.92 * M
+    _turned(p, sx, sy + 0.18 * M, [(0, 0.07 * M), (0.22 * M, 0.07 * M)], (150, 152, 156))
     p.polygon(
-        [(sx - 0.07 * b, sy - 0.04 * b), (sx + 0.07 * b, sy - 0.04 * b), (sx, sy - 0.14 * b)],
+        [(sx - 0.07 * M, sy - 0.04 * M), (sx + 0.07 * M, sy - 0.04 * M), (sx, sy - 0.14 * M)],
         (120, 122, 126),
     )
     for k in range(4):
         t = k / 3
-        cx, cy = sx - 0.1 * b - 0.25 * b * t, sy - 0.2 * b - 0.35 * b * t
-        rr = (0.05 + 0.06 * t) * b
+        cx, cy = sx - 0.1 * M - 0.25 * M * t, sy - 0.2 * M - 0.35 * M * t
+        rr = (0.05 + 0.06 * t) * M
         p.glaze(
             [
                 (cx + rr * math.cos(a), cy + rr * math.sin(a))
@@ -189,28 +187,28 @@ def _beekeeper(p: Painter, x: float, y: float) -> None:
             (226, 226, 230),
             0.55 - 0.1 * k,
         )
-    hx, hy = x, y - 1.48 * b
+    hx, hy = x, y - 1.48 * M
     p.polygon(
         [
-            (hx - 0.2 * b, hy + 0.12 * b),
-            (hx + 0.2 * b, hy + 0.12 * b),
-            (hx + 0.16 * b, hy - 0.12 * b),
-            (hx - 0.16 * b, hy - 0.12 * b),
+            (hx - 0.2 * M, hy + 0.12 * M),
+            (hx + 0.2 * M, hy + 0.12 * M),
+            (hx + 0.16 * M, hy - 0.12 * M),
+            (hx - 0.16 * M, hy - 0.12 * M),
         ],
         (226, 226, 220),
         (180, 180, 176),
     )
     p.polygon(
         [
-            (hx - 0.1 * b, hy + 0.04 * b),
-            (hx + 0.1 * b, hy + 0.04 * b),
-            (hx + 0.08 * b, hy - 0.1 * b),
-            (hx - 0.08 * b, hy - 0.1 * b),
+            (hx - 0.1 * M, hy + 0.04 * M),
+            (hx + 0.1 * M, hy + 0.04 * M),
+            (hx + 0.08 * M, hy - 0.1 * M),
+            (hx - 0.08 * M, hy - 0.1 * M),
         ],
         (60, 62, 66),
     )
-    p.ellipse(hx - 0.3 * b, hy - 0.18 * b, hx + 0.3 * b, hy - 0.06 * b, (210, 190, 140))
-    p.blob(hx - 0.14 * b, hy - 0.3 * b, hx + 0.14 * b, hy - 0.1 * b, (220, 202, 152))
+    p.ellipse(hx - 0.3 * M, hy - 0.18 * M, hx + 0.3 * M, hy - 0.06 * M, (210, 190, 140))
+    p.blob(hx - 0.14 * M, hy - 0.3 * M, hx + 0.14 * M, hy - 0.1 * M, (220, 202, 152))
 
 
 def _honey_stall(p: Painter, f: Frame, u: float, v: float) -> None:
@@ -416,41 +414,39 @@ def _resin_mats(p: Painter, f: Frame, u: float, v: float, rng: random.Random) ->
 
 
 def _donkey(p: Painter, x: float, y: float) -> None:
-    """A grey-brown donkey standing at (x, y) facing left with panniers slung over its back,
-    drawn twice its size (parts.BEAST)."""
-    b = BEAST
-    _oval_glaze(p, x - 0.7 * b, y - 0.1 * b, x + 0.9 * b, y + 0.15 * b, CAST, 0.25)
+    """A grey-brown donkey standing at (x, y) facing left with panniers slung over its back."""
+    _oval_glaze(p, x - 0.7 * M, y - 0.1 * M, x + 0.9 * M, y + 0.15 * M, CAST, 0.25)
     for dx in (-0.45, -0.3, 0.35, 0.5):
         tone = 0.75 if dx in (-0.3, 0.5) else 1.0
-        _bar(p, (x + dx * b, y), (x + dx * b, y - 0.55 * b), 0.09 * b, shade(DONKEY, tone))
-    p.blob(x - 0.6 * b, y - 0.95 * b, x + 0.62 * b, y - 0.45 * b, DONKEY)
-    p.blob(x - 0.5 * b, y - 0.95 * b, x + 0.3 * b, y - 0.75 * b, shade(DONKEY, 1.12))
-    p.blob(x - 0.55 * b, y - 0.62 * b, x + 0.55 * b, y - 0.45 * b, shade(DONKEY, 1.3))
-    _bar(p, (x - 0.5 * b, y - 0.82 * b), (x - 0.78 * b, y - 1.2 * b), 0.2 * b, DONKEY)
-    p.blob(x - 1.05 * b, y - 1.3 * b, x - 0.68 * b, y - 1.05 * b, DONKEY)
-    p.blob(x - 1.08 * b, y - 1.2 * b, x - 0.92 * b, y - 1.06 * b, (220, 214, 200))
+        _bar(p, (x + dx * M, y), (x + dx * M, y - 0.55 * M), 0.09 * M, shade(DONKEY, tone))
+    p.blob(x - 0.6 * M, y - 0.95 * M, x + 0.62 * M, y - 0.45 * M, DONKEY)
+    p.blob(x - 0.5 * M, y - 0.95 * M, x + 0.3 * M, y - 0.75 * M, shade(DONKEY, 1.12))
+    p.blob(x - 0.55 * M, y - 0.62 * M, x + 0.55 * M, y - 0.45 * M, shade(DONKEY, 1.3))
+    _bar(p, (x - 0.5 * M, y - 0.82 * M), (x - 0.78 * M, y - 1.2 * M), 0.2 * M, DONKEY)
+    p.blob(x - 1.05 * M, y - 1.3 * M, x - 0.68 * M, y - 1.05 * M, DONKEY)
+    p.blob(x - 1.08 * M, y - 1.2 * M, x - 0.92 * M, y - 1.06 * M, (220, 214, 200))
     for ex in (-0.78, -0.7):
         p.polygon(
             [
-                (x + ex * b, y - 1.25 * b),
-                (x + (ex + 0.06) * b, y - 1.55 * b),
-                (x + (ex + 0.1) * b, y - 1.25 * b),
+                (x + ex * M, y - 1.25 * M),
+                (x + (ex + 0.06) * M, y - 1.55 * M),
+                (x + (ex + 0.1) * M, y - 1.25 * M),
             ],
             shade(DONKEY, 0.85),
         )
-    p.line([(x + 0.6 * b, y - 0.85 * b), (x + 0.72 * b, y - 0.5 * b)], shade(DONKEY, 0.6))
+    p.line([(x + 0.6 * M, y - 0.85 * M), (x + 0.72 * M, y - 0.5 * M)], shade(DONKEY, 0.6))
     for dx, tone in ((-0.15, 0.85), (0.25, 1.0)):
         p.polygon(
             [
-                (x + (dx - 0.2) * b, y - 1.0 * b),
-                (x + (dx + 0.2) * b, y - 1.0 * b),
-                (x + (dx + 0.17) * b, y - 0.55 * b),
-                (x + (dx - 0.17) * b, y - 0.55 * b),
+                (x + (dx - 0.2) * M, y - 1.0 * M),
+                (x + (dx + 0.2) * M, y - 1.0 * M),
+                (x + (dx + 0.17) * M, y - 0.55 * M),
+                (x + (dx - 0.17) * M, y - 0.55 * M),
             ],
             shade(PANNIER, tone),
             shade(PANNIER, 0.6),
         )
-    p.ellipse(x - 0.1 * b, y - 1.1 * b, x + 0.42 * b, y - 0.98 * b, FRANKINCENSE[0])
+    p.ellipse(x - 0.1 * M, y - 1.1 * M, x + 0.42 * M, y - 0.98 * M, FRANKINCENSE[0])
 
 
 def incense_grove() -> Sprite:

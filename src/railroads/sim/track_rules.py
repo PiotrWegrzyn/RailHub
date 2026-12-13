@@ -42,7 +42,7 @@ RELIEF_RULES: dict[Relief, TrackRules] = {
     ),
     Relief.MOUNTAINS: NO_TRACK,
 }
-TUNNEL_RULES = TrackRules(can_build=True, cost_factor=8.0, speed_factor=0.8, price_factor=200.0 / 3)
+TUNNEL_RULES = TrackRules(can_build=True, cost_factor=8.0, speed_factor=0.8, price_factor=70.0)
 
 
 class Bridge(IntEnum):

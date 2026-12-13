@@ -135,6 +135,11 @@ class Good(Keyed):
     MAIL = "mail"
 
 
+# Every good, and where it stands among them.
+GOODS = tuple(Good)
+GOOD_AT = {good: at for at, good in enumerate(GOODS)}
+
+
 class Need(Keyed):
     FOOD = "food"
     BREAD = "bread"

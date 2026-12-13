@@ -1,7 +1,9 @@
 """The lines between the building the player looks at and the places it traded with last month
 (railroads.sim.trade.HandOuts): red from every place that brought its buildings anything they need
 or take as a bonus, other buildings and the player's stations alike, and green to every place that
-took what they made, one line to a place and way, with what went along it lying on it.
+took what they made, one line to a place and way, with what went along it lying on it. What a works
+had in stock as the month began counts as brought too, from wherever it had come, so a works living
+off what a train brought the month before still shows its station.
 
 A line runs from a building that made what went to one that takes it, arching low over the ground
 between them (SupplyLine.at). railroads.ui.pixel.supply_line_shader draws it."""
@@ -18,6 +20,7 @@ from railroads.sim.goods import Good
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth
 from railroads.sim.station_trade import MEETS
+from railroads.sim.trade import STOCKED
 from railroads.sim.yearly import makes_of
 from railroads.ui.hex_rows import needs_taken
 
@@ -83,7 +86,8 @@ def supply_lines(growth: Growth, cell: Cell, ends: Ends) -> list[SupplyLine]:
     """The lines of the buildings in a cell, which may end where `ends` says; none where no building
     stands or it isn't known what went last month."""
     trade = growth.last_trade
-    if trade is None or trade.hand_outs is None or not growth.constructions.buildings_at(cell):
+    kinds = {building.kind for building in growth.constructions.buildings_at(cell)}
+    if trade is None or trade.hand_outs is None or not kinds:
         return []
     cols = growth.grid.cols
     flat = cell[0] * cols + cell[1]
@@ -95,6 +99,11 @@ def supply_lines(growth: Growth, cell: Cell, ends: Ends) -> list[SupplyLine]:
     ):
         for good, other, _, _ in rows:
             by_place.setdefault(divmod(other, cols), []).append(good)
+    for need, good, other in trade.hand_outs.in_stock.into_cell(flat):
+        if any((kind, need) in STOCKED for kind in kinds):
+            goods = came.setdefault(divmod(other, cols), [])
+            if good not in goods:
+                goods.append(good)
     # What went from one building of the cell to another has its line among what came.
     went.pop(cell, None)
     lines = []

@@ -32,7 +32,8 @@ from railroads.sim.steps import Steps, budgeted, finish
 from railroads.tutorial.game import make_tutorial
 from railroads.tutorial.steps import Seen, Tutorial
 from railroads.ui import kit, spotlight
-from railroads.ui.goal_view import draw_goal_news
+from railroads.ui.build_menu import Tool
+from railroads.ui.goal_view import WORTH, draw_goal_news
 from railroads.ui.help_window import HelpWindow
 from railroads.ui.history_pictures import HistoryPictures, opening_center
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS
@@ -57,7 +58,7 @@ from railroads.ui.sound import SOUND
 from railroads.ui.theme import apply_theme, color_u32
 from railroads.ui.tiles_window import TilesWindow
 from railroads.ui.top_bar import draw_pause_banner, draw_top_bar
-from railroads.ui.tutorial_panel import draw_tutorial
+from railroads.ui.tutorial_panel import COLUMN, Place, draw_tutorial
 from railroads.ui.waiting_screen import (
     TIPS,
     WORK,
@@ -137,6 +138,8 @@ AHEAD_AFTER_S = 1.0
 GROWN = 0.85
 TAKEN_UP = 0.9
 PREPARE_STEP = 0.1
+# How far right of the middle the tutorial shows a building whose card opens on the left.
+BESIDE_CARD = 200.0
 LIVELY = Lively()
 
 
@@ -163,6 +166,8 @@ class App:
         self.tutorial = tutorial
         # The tutorial step whose cells the view was last taken to.
         self._shown_step = -1
+        # Whether a window over the whole map was open when the tutorial last looked.
+        self._map_hidden = False
         self._styled = False
         self.help = HelpWindow()
         self.tiles = TilesWindow()
@@ -286,13 +291,24 @@ class App:
         if turned:
             months = list(range(first + 1, first + 1 + turned))
             januaries = [month for month in months if month % MONTHS_PER_YEAR == 0]
-            if januaries and self.tiles.must_choose(
-                self.clock.first_year + januaries[0] // MONTHS_PER_YEAR
+            if (
+                januaries
+                and self._asks_for_cards()
+                and self.tiles.must_choose(self.clock.first_year + januaries[0] // MONTHS_PER_YEAR)
             ):
                 self._waiting = months
+                if self.tutorial is not None and self.tutorial.current is not None:
+                    self.tiles.open = False
+                    self.tutorial.cards_come()
                 return
             self._turning = self._months(months)
             self._turn_once()
+
+    def _asks_for_cards(self) -> bool:
+        """Whether the game waits for the new year's cards: always but in the tutorial, which
+        asks for them only in its lesson on them and once it is over."""
+        step = None if self.tutorial is None else self.tutorial.current
+        return step is None or step.cards
 
     def _roll_on(self, seconds: float) -> None:
         """Moves the clock and the trains under way on while a month goes on, up to the next
@@ -347,7 +363,8 @@ class App:
         self.view.covered = bool(self.tiles.open or self.tiles.choosing)
         self.view.gui()
         self.help.draw()
-        self.tiles.draw(self.view.railway.tiles)
+        step = None if self.tutorial is None else self.tutorial.current
+        self.tiles.draw(self.view.railway.tiles, 0.0 if step is None else COLUMN)
         if self.reports.open:
             growth = self.view.growth
             railway = self.view.railway
@@ -368,10 +385,12 @@ class App:
             draw_pause_banner(*self.view.map_rect)
         if self.tutorial is not None:
             goal = self.game.goal
-            held_up = bool(self.tiles.open or self.tiles.choosing or goal.news or goal.bankrupt)
-            draw_tutorial(self.tutorial, in_front=not held_up)
+            choosing = self.tiles.choosing and (step is None or not step.cards)
+            held_up = bool(choosing or goal.news or goal.bankrupt)
+            draw_tutorial(self.tutorial, self._tutorial_place(), in_front=not held_up)
             if self._turning is None:
-                self.tutorial.update(self.game, self.seen())
+                passed = 0.0 if held_up else imgui.get_io().delta_time
+                self.tutorial.update(self.game, self.seen(), passed)
         typing = imgui.get_io().want_text_input
         if not typing and imgui.is_key_pressed(imgui.Key.h, repeat=False):
             self.help.open = not self.help.open
@@ -381,6 +400,19 @@ class App:
             self.reports.open = not self.reports.open
         if not typing and imgui.is_key_pressed(imgui.Key.f5, repeat=False):
             self.toggle_saves()
+
+    def _window_over_map(self) -> bool:
+        """Whether the trains window or a station's covers the map."""
+        return self.view.build.trains.open or self.view.station_window.station is not None
+
+    def _tutorial_place(self) -> Place:
+        """Where the tutorial stands: clear of the windows open and what the step is about."""
+        if self.tiles.open or self.tiles.choosing:
+            return Place.RIGHT
+        if self._window_over_map():
+            return Place.BOTTOM_LEFT
+        step = None if self.tutorial is None else self.tutorial.current
+        return Place.LEFT if step is not None and step.on_left else Place.RIGHT
 
     @staticmethod
     def _escape_pressed() -> bool:
@@ -394,12 +426,14 @@ class App:
         )
 
     def escape(self) -> None:
-        """Cancels what is half built or, with nothing half built, closes every open window at
-        once; the tutorial stays."""
+        """Cancels what is half built, else puts away the tool in hand or, with none in hand,
+        closes every open window at once; the tutorial stays."""
         build = self.view.build
-        busy = build.busy
-        build.stop()
-        if not busy:
+        if build.busy:
+            build.stop()
+        elif build.tool != Tool.NONE:
+            build.choose(Tool.NONE)
+        else:
             self.close_windows()
 
     def close_windows(self) -> None:
@@ -408,27 +442,84 @@ class App:
 
     def _point_the_way(self) -> None:
         """Frames what the tutorial's step wants clicked and marks its cells on the map, until
-        it is done, and takes the view to those cells as the step begins."""
+        its task is done or while it is folded away. As a step begins, the tool in hand is put away,
+        so a click too many on Next builds nothing, unless the step came by itself and wants that
+        very tool, time slows to its usual speed, so months don't
+        pass while the player reads, the view goes to the step's cells, and unless it goes on in
+        the trains window the windows over the map close and the lens goes off."""
         tutorial = self.tutorial
-        step = None if tutorial is None or tutorial.done else tutorial.current
-        spotlight.want(() if step is None else step.spots)
-        self.view.spotlit = [] if step is None else step.cells(self.game)
-        if step is not None and tutorial is not None and tutorial.step != self._shown_step:
+        if tutorial is None:
+            return
+        step = tutorial.current
+        (left, _), (right, _) = self.view.map_rect
+        if step is not None and tutorial.step != self._shown_step and right > left:
+            begun = self._shown_step >= 0
             self._shown_step = tutorial.step
-            if self.view.spotlit:
-                self.view.show(self.view.spotlit)
+            if begun:
+                tool = f"tool:{self.view.build.tool.value}"
+                wanted = step.spots(self.game, self.seen())
+                if not tutorial.by_itself or tool not in wanted:
+                    self.view.build.choose(Tool.NONE)
+                self.clock.speed = 1
+                if step.in_windows:
+                    self.view.station_window.station = None
+                else:
+                    self.close_windows()
+                    self.view.lens = None
+            if cells := step.sights(self.game) or step.cells(self.game):
+                self.view.show(cells)
+                if step.opens_card:
+                    self.view.camera.pan(BESIDE_CARD, 0.0)
+        hidden = self.tiles.open or self._window_over_map()
+        if hidden and not self._map_hidden:
+            # A building's card left open stays in front of every window and would hide the step.
+            self.view.selected = self.view.shares_of = None
+        self._map_hidden = hidden
+        self.view.build.station_only = tutorial.station
+        self.view.covered_right = (
+            COLUMN if step is not None and self._tutorial_place() == Place.RIGHT else 0.0
+        )
+        asked = tutorial.asked
+        if asked is None or tutorial.folded or (asked.task and tutorial.done):
+            spotlight.want(())
+            self.view.spotlit = {}
+            return
+        spotlight.want(tutorial.spots(self.game, self.seen()), asked.drags)
+        stations = self.view.constructions
+        self.view.spotlit = {
+            cell: asked.place
+            if stations.main_station(cell) is None
+            else self.view.railway.name_of(cell)
+            for cell in asked.cells(self.game)
+        }
 
     def seen(self) -> Seen:
         """What the player has open and turned on, for the tutorial."""
         view = self.view
+        trains = view.build.trains
         io = imgui.get_io()
         moods = io.key_shift and not io.want_text_input
         return Seen(
             lens="satisfaction" if moods else None if view.lens is None else view.lens.value,
             selected=view.selected,
             boards_open=self.tiles.open,
-            buying_train=view.build.trains.buy.open,
+            reports_open=self.reports.open,
+            worth_shown=WORTH.hovered,
+            trains_tab=trains.tab if trains.open else None,
+            schedule=trains.chosen_schedule,
+            buying_train=trains.buy.open,
+            engine=trains.buy.engine,
+            speed=0 if self.clock.paused else self.clock.speed,
+            laying=view.build.track_width if view.build.tool == Tool.TRACK else None,
+            cards=self._cards_at(),
         )
+
+    def _cards_at(self) -> str | None:
+        """Where the player is with the new year's cards (Seen.cards); chosen once the year they
+        were for has begun."""
+        if self.tiles.choosing:
+            return self.tiles.board.value
+        return "chosen" if self.tiles.confirmed and not self._waiting else None
 
     def _keep_trains_smooth(self) -> None:
         """Has the next frame drawn at full speed while a train runs. A few seconds after the
@@ -642,9 +733,10 @@ class Shell:
         pictures = HistoryPictures(self._window, see, over_ground)
         return (yield from make_game_steps(settings, self.report, self.advance, pictures))
 
-    def start_tutorial(self) -> None:
-        """Starts the tutorial's premade game (railroads.tutorial), the same every time."""
-        self._begin("Setting up the tutorial", lambda: _at_once(make_tutorial))
+    def start_tutorial(self, chapter: int = 0) -> None:
+        """Starts the tutorial's premade game (railroads.tutorial) from a chapter, the same every
+        time."""
+        self._begin("Setting up the tutorial", lambda: _at_once(lambda: make_tutorial(chapter)))
 
     def load(self, name: str) -> None:
         self._begin(f"Loading '{name}'", lambda: _at_once(lambda: self.saves.load(name)))
@@ -814,8 +906,8 @@ class Shell:
         match choice:
             case NewGameChoice(settings):
                 self.start(settings)
-            case TutorialChoice():
-                self.start_tutorial()
+            case TutorialChoice(chapter):
+                self.start_tutorial(chapter)
             case LoadChoice(name):
                 self.load(name)
             case QuitChoice() if IN_BROWSER:

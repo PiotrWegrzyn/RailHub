@@ -315,7 +315,7 @@ def test_the_saves_window_lists_the_saves_on_disk_once_shown(context: None, tmp_
     assert [info.name for info in app.saves_window.listing] == ["Earlier"]
 
 
-@pytest.mark.parametrize("page", ["main", "new", "load"])
+@pytest.mark.parametrize("page", ["main", "new", "tutorial", "load"])
 def test_every_page_of_the_main_menu_draws(context: None, tmp_path: Path, page: Page) -> None:
     saves = Saves(tmp_path)
     saves.save("Earlier", made_app().saved())
@@ -329,7 +329,7 @@ def test_every_page_of_the_main_menu_draws(context: None, tmp_path: Path, page: 
     assert shell.menu.page == page
 
 
-@pytest.mark.parametrize("page", ["main", "new", "load"])
+@pytest.mark.parametrize("page", ["main", "new", "tutorial", "load"])
 def test_the_menu_draws_nothing_past_its_buttons(context: None, tmp_path: Path, page: Page) -> None:
     menu = MainMenu(Saves(tmp_path))
     menu.go_to(page)
@@ -1200,9 +1200,20 @@ def test_escape_cancels_the_track_being_laid_and_leaves_the_windows_open(context
     assert all(windows_open(app))
 
 
+def test_escape_puts_away_the_tool_in_hand_before_it_closes_any_window(context: None) -> None:
+    app = made_app()
+    app.view.build.choose(Tool.STATION)
+    frame(app)
+
+    press_escape(app)
+
+    assert app.view.build.tool == Tool.NONE
+    assert all(windows_open(app))
+
+
 def test_escape_with_nothing_being_built_closes_every_open_window(context: None) -> None:
     app = made_app()
-    app.view.build.track_from = None
+    app.view.build.choose(Tool.NONE)
     app.view.build.stations.open = True
     app.view.toggle_search()
     frame(app)
