@@ -1689,8 +1689,8 @@ ENGINES: dict[str, Engine] = {
 # How long each engine is on the map, in cells: with its tender, and with the second engine at
 # the back of its train if it has one.
 ENGINE_LENGTHS: dict[str, float] = {
-    "penydarren": 0.0631,
-    "catch_me": 0.0657,
+    "penydarren": 0.0985,
+    "catch_me": 0.0489,
     "salamanca": 0.0559,
     "puffing_billy": 0.0928,
     "locomotion": 0.1012,
