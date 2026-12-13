@@ -347,9 +347,13 @@ class TrainsWindow:
         picture: EnginePicture,
     ) -> None:
         """The table of trains on the left and the chosen train on the right, with a bar
-        between them to drag; or the chosen train alone, filling the window."""
+        between them to drag; or the chosen train alone, filling the window; or with no trains
+        yet, how to get the first."""
         trains = railway.trains
-        if self.chosen is None and trains:
+        if not trains:
+            self._draw_no_trains(railway)
+            return
+        if self.chosen is None:
             self.chosen = trains[0].name
         train = next((t for t in trains if t.name == self.chosen), None)
         if train is None:
@@ -365,12 +369,30 @@ class TrainsWindow:
                 self.list_width = dragged
         imgui.begin_child("train", (0, 0))
         if train is None:
-            _centered_hint("Buy a train, then give its schedule two stations joined by track.")
+            _centered_hint("Pick a train on the left to see it here.")
         else:
             self._draw_maximize()
             imgui.same_line(0, 10)
             self._draw_train(railway, train, supplies, ground, self.map, picture)
         imgui.end_child()
+
+    def _draw_no_trains(self, railway: Railway) -> None:
+        """What to do for the first train, with a button taking the player there."""
+        _centered_hint(
+            "You have no trains yet. A train runs a schedule: make one, give it two stations\n"
+            "joined by track and cars to carry, then buy a train for it there."
+        )
+        schedules = railway.schedules
+        label = "Open the schedules" if schedules.all else "Make a schedule"
+        width = imgui.calc_text_size(label).x + 60.0
+        imgui.spacing()
+        imgui.set_cursor_pos_x(
+            imgui.get_cursor_pos_x() + max(0.0, (imgui.get_content_region_avail().x - width) / 2)
+        )
+        if kit.button(label, (width, 0.0), main=True):
+            if not schedules.all:
+                self.open_schedule(schedules.new().name)
+            self._pick_tab = SCHEDULES
 
     def _draw_schedule_panes(
         self,
@@ -397,7 +419,8 @@ class TrainsWindow:
         imgui.begin_child("schedule", (0, 0))
         if schedule is None:
             _centered_hint(
-                "Buy a train: it runs a schedule of its own, which more trains can join."
+                "Press New schedule, give it two stations joined by track and cars to carry,\n"
+                "then buy a train for it. More trains can run the same schedule."
             )
         else:
             self._draw_schedule(railway, schedule, supplies, ground, picture)

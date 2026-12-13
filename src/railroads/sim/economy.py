@@ -461,6 +461,12 @@ class MonthOfTrade:
         self.gather_pairs: _Gathering | None = None
 
     def run_steps(self) -> Steps[Trade]:
+        yield from self.exchange_steps()
+        return (yield from self._settle())
+
+    def exchange_steps(self) -> Steps[None]:
+        """The month up to what the stations gathered, changing nothing in the economy, so it can
+        be run on trial."""
         yield
         economy, cells = self.economy, self.cells
         self.stock = {
@@ -487,7 +493,6 @@ class MonthOfTrade:
             self._gather_owned(good)
         self._gather()
         yield
-        return (yield from self._settle())
 
     def _wants(self, need: Need) -> dict[BuildingKind, FloatArray]:
         """What each kind wants of a need: consumers what they use in a month, processors the

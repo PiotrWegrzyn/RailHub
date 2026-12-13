@@ -1002,9 +1002,9 @@ BASICS: tuple[Step, ...] = (
         "A station",
         (
             (
-                f"A station gathers what buildings within {COLLECTION_RADIUS} cells have left over "
-                "(washed blue) and hands goods out to those right around it (yellow). Raising "
-                "its level later widens both."
+                f"What buildings within {COLLECTION_RADIUS} cells have left over is the station's "
+                "supply (blue), which your trains carry. What those right around it are short of is "
+                "its demand (yellow), which your trains can bring. A higher level reaches further."
             ),
             (
                 "Ashford is the farming village in front of you. With Station in hand the mouse "
