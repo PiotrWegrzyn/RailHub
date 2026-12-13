@@ -143,7 +143,7 @@ def test_buildings_on_mountains_stand_on_the_raised_ground() -> None:
 
     world = PixelWorld(tile_map, constructions, sheet, look.angle_deg, look.cell_units)
 
-    mine = world.scenery.sprite == sheet.index("mine")
+    mine = np.isin(world.scenery.sprite, sheet.variants("mine"))
     houses = np.isin(world.scenery.sprite, sheet.variants("house"))
     assert world.scenery.lift[mine].min() > 8
     assert (world.scenery.lift[houses] == 0).all()

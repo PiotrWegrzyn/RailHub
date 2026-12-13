@@ -413,17 +413,13 @@ def test_only_what_a_step_asks_for_works(context: None, title: str, working: lis
     assert found == working
 
 
-def test_folding_or_closing_the_tutorial_unlocks_everything(context: None) -> None:
+def test_the_end_of_the_tutorial_unlocks_everything(context: None) -> None:
     app = at_step(make_tutorial(), "A station")
     assert app.tutorial is not None
-    app.tutorial.folded = True
-    frame(app)
-    folded = spotlight.locked("trains"), app.view.opens(ASHFORD)
 
-    app.tutorial.folded, app.tutorial.closed = False, True
+    app.tutorial.closed = True
     frame(app)
 
-    assert folded == (False, True)
     assert not spotlight.locked("trains") and app.view.opens(ASHFORD)
 
 

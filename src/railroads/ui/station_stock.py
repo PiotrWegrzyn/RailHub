@@ -505,9 +505,10 @@ def unfold_room() -> float:
     return max(text_width(text, LABEL_FONT) for text in LABELS) + LABEL_GAP
 
 
-def fill_height(share: float) -> float:
-    """How high a half filled to a `share` of it is: none at nothing, and at least LEAST_FILL."""
-    return max(LEAST_FILL, CARD_HEIGHT * share) if share > 0 else 0.0
+def fill_height(share: float, tall: float = CARD_HEIGHT) -> float:
+    """How high a half `tall` is filled to a `share` of it: none at nothing, and at least
+    LEAST_FILL."""
+    return max(LEAST_FILL, tall * share) if share > 0 else 0.0
 
 
 def _bar_widths(flow: Flow) -> tuple[float, float]:
@@ -541,22 +542,33 @@ def _draw_halves(
         draw.pop_clip_rect()
 
 
-def _draw_head(corner: imgui.ImVec2, now: float, month: float) -> None:
-    """A good's card's head: a warehouse over the half `now` wide saying what the station holds,
-    and works over the one `month` wide saying what comes to it."""
-    draw, tint = imgui.get_window_draw_list(), color_u32(HEAD_TINT)
-    top = corner.y + HEAD_INSET
-    draw_glyph(draw, Glyph.WAREHOUSE, (corner.x + (now - HEAD_ICON) / 2, top), HEAD_ICON, tint)
-    works = fa.ICON_FA_INDUSTRY
-    left = corner.x + now + BARS_GAP + (month - text_width(works, HEAD_ICON)) / 2
-    draw.add_text(imgui.get_font(), HEAD_ICON, (left, top - 1), tint, works)
+def _draw_head(corner: imgui.ImVec2, now: float, month: float, filled: tuple[float, float]) -> None:
+    """A good's card's head: a warehouse at the top of the half `now` wide saying what the station
+    holds, and works at that of the one `month` wide saying what comes to it, each white as far
+    as its half is `filled` from that height on the screen down."""
+    draw, font = imgui.get_window_draw_list(), imgui.get_font()
+    top, foot = corner.y + HEAD_INSET, corner.y + HEAD_HEIGHT + HEAD_INSET
+    start, works = corner.x + now + BARS_GAP, fa.ICON_FA_INDUSTRY
+    house = (corner.x + (now - HEAD_ICON) / 2, top)
+    chimney = (start + (month - text_width(works, HEAD_ICON)) / 2, top)
+    for shade, warehouse, work in (
+        (HEAD_TINT, (corner.y, filled[0]), (corner.y, filled[1])),
+        (BONE, (filled[0], foot), (filled[1], foot)),
+    ):
+        tint = color_u32(shade)
+        draw.push_clip_rect((corner.x, warehouse[0]), (start, warehouse[1]), True)
+        draw_glyph(draw, Glyph.WAREHOUSE, house, HEAD_ICON, tint)
+        draw.pop_clip_rect()
+        draw.push_clip_rect((start, work[0]), (start + month, work[1]), True)
+        draw.add_text(font, HEAD_ICON, chimney, tint, works)
+        draw.pop_clip_rect()
 
 
 def _draw_bars(
     flow: Flow, fill: Rgba, corner: imgui.ImVec2, unfolded: float, outline: Rgba | None
 ) -> None:
-    """Supply or demand as two bars side by side, in an `outline` if given, under a good's head
-    (_draw_head). The left one, under the icon, is now: of a good what the station holds of the
+    """Supply or demand as two bars side by side, in an `outline` if given, as tall as the card with
+    a good's head (_draw_head) over them. The left one, under the icon, is now: of a good what the station holds of the
     most it can, grey, cherry once that is all, and of a need what was met this month. The right
     one is last month, in `fill`: what came of the most that could, or what was met, with little
     triangles at the height of the average. Beside it from the top stand the most, the average and
@@ -566,21 +578,22 @@ def _draw_bars(
     month += unfolded * unfold_room()
     start = corner.x + now + BARS_GAP
     low, top = (corner.x, corner.y), corner.y + flow.head
-    bottom = top + CARD_HEIGHT
+    bottom, tall = top + CARD_HEIGHT, flow.head + CARD_HEIGHT
     high = (start + month, bottom)
     _draw_halves(low, high, now, BEIGE, corner.y)
     present = fill if flow.met else CHERRY if flow.full else STOCK_FILL
-    for left, right, share, colour in (
-        (corner.x, corner.x + now, flow.share, present),
-        (start, high[0], flow.lately, fill),
+    held, came = (bottom - fill_height(share, tall) for share in (flow.share, flow.lately))
+    for left, right, level, colour in (
+        (corner.x, corner.x + now, held, present),
+        (start, high[0], came, fill),
     ):
         tint = color_u32((*colour[:3], colour[3] * FILL_ALPHA))
-        draw.push_clip_rect((left, bottom - fill_height(share)), (right, bottom), True)
+        draw.push_clip_rect((left, level), (right, bottom), True)
         draw.add_rect_filled(low, high, tint, 7.0)
         draw.pop_clip_rect()
     if flow.head:
-        _draw_head(corner, now, month)
-    level = bottom - CARD_HEIGHT * flow.usual
+        _draw_head(corner, now, month, (held, came))
+    level = bottom - tall * flow.usual
     for edge, inward in ((start, 1), (high[0], -1)):
         draw.add_triangle_filled(
             (edge, level - MARK_SIZE),

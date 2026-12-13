@@ -76,9 +76,9 @@ from railroads.ui.pixel.art.cement import cement_works
 from railroads.ui.pixel.art.chemical import chemical_works
 from railroads.ui.pixel.art.churches import basilica, cathedral, church, st_peters
 from railroads.ui.pixel.art.clocks_and_yard import clock_maker
+from railroads.ui.pixel.art.coal_mines import COAL_MINES
 from railroads.ui.pixel.art.cola import cola_bottler
 from railroads.ui.pixel.art.collieries import (
-    coal_mine,
     copper_mine,
     diamond_mine,
     gold_mine,
@@ -274,6 +274,7 @@ LIT = frozenset(
         *MIRROR_WORKS,
         *LIT_FARMS,
         *REFINERIES,
+        *(laid_name(mine, way) for mine in COAL_MINES for way in LAYOUT_TURNS),
         *STREET_LIFE,
         *PLOT_SPRITES,
         *PLOT_GROUNDS,
@@ -299,7 +300,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "factory": factory,
     "big_factory": big_factory,
     "mega_factory": mega_factory,
-    "mine": coal_mine,
+    **COAL_MINES,
     "logging_camp": logging_camp,
     "sawmill": sawmill,
     "orchard": orchard,
