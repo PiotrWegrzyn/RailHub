@@ -1,4 +1,5 @@
 import pickle
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -33,8 +34,11 @@ from railroads.tutorial.place import (
     BROOKBY_STATION,
     BUILDINGS,
     COALBROOK_STATION,
+    ELMWOOD_STATION,
+    FURNITURE_WORKS,
     MAP_COLS,
     MAP_ROWS,
+    SAWMILLS,
     SHOWN_FARM,
     SHOWN_ORCHARD,
 )
@@ -42,6 +46,7 @@ from railroads.tutorial.steps import (
     CHAPTERS,
     CONTROL_LOT,
     DONE_SECONDS,
+    SCHEDULES_TAB,
     SHORT_ENGINE,
     STEPS,
     Seen,
@@ -142,6 +147,41 @@ def with_coal_line() -> SavedGame:
 def with_coal_train() -> SavedGame:
     saved = with_coal_line()
     coal_train(saved.game)
+    return saved
+
+
+def lay_forest_line(game: Game) -> None:
+    game.build_station(ELMWOOD_STATION)
+    game.lay_track(ELMWOOD_STATION, BROOKBY_STATION)
+
+
+def planks_train(game: Game) -> None:
+    schedules = game.railway.schedules
+    schedule = schedules.new()
+    schedule.stops[:] = [Stop(ELMWOOD_STATION, [Good.PLANKS]), Stop(ASHFORD_STATION)]
+    schedule.stops[0].wait_for_load = True
+    schedules.settle(schedule, replan=True)
+    game.railway.buy(schedule=schedule)
+
+
+def furniture_car(game: Game) -> None:
+    schedules = game.railway.schedules
+    schedule = schedules.all[0]
+    schedule.stops[0].cars.append(Good.FURNITURE)
+    schedules.settle(schedule, replan=True)
+
+
+def with_forest_line() -> SavedGame:
+    """The Works chapter with the station by the sawmills joined to Brookby's."""
+    saved = make_tutorial(3)
+    saved.game.finances.cash = 1_000_000.0
+    lay_forest_line(saved.game)
+    return saved
+
+
+def with_planks_train() -> SavedGame:
+    saved = with_forest_line()
+    planks_train(saved.game)
     return saved
 
 
@@ -253,6 +293,11 @@ def test_the_tutorial_starts_on_its_first_step_looking_at_ashford() -> None:
         ("What a ride earns", lambda: with_coal_train().game),
         ("Wait for a full load", lambda: with_coal_train().game),
         ("A train that pays", lambda: with_coal_train().game),
+        ("A station in the woods", lambda: make_tutorial(3).game),
+        ("A train for the planks", lambda: with_forest_line().game),
+        ("The first furniture", lambda: with_planks_train().game),
+        ("The last stage", lambda: with_planks_train().game),
+        ("What a chain earns", lambda: with_planks_train().game),
         ("Passengers and towns", lambda: make_tutorial().game),
         ("What it all costs", lambda: make_tutorial().game),
         ("Shares", lambda: make_tutorial().game),
@@ -600,6 +645,105 @@ def test_a_coal_train_waiting_for_full_cars_pays() -> None:
     assert full_load.done(game, NOTHING_SEEN)
     assert tutorial.told[tutorial.step].startswith("The train brought 178 coal and you earned $")
     assert schedule.rides[0] > 0 > first
+
+
+def test_the_forest_line_costs_no_more_than_the_tutorial_gives_for_it() -> None:
+    game = make_tutorial(3).game
+    tutorial = Tutorial(step=STEPS.index(step("A station in the woods")))
+    cash = game.finances.cash
+    tutorial.update(game, NOTHING_SEEN)
+
+    lay_forest_line(game)
+    planks_train(game)
+    tutorial.update(game, NOTHING_SEEN)
+
+    assert tutorial.done
+    assert game.finances.cash >= cash
+
+
+def test_only_the_button_to_click_next_is_framed_on_the_way_to_a_planks_train() -> None:
+    saved = with_forest_line()
+    game = saved.game
+    train_step = step("A train for the planks")
+    schedules = game.railway.schedules
+    open_tab = Seen(trains_tab=SCHEDULES_TAB)
+    framed = [train_step.spots(game, NOTHING_SEEN), train_step.spots(game, open_tab)]
+    schedule = schedules.new()
+    open_schedule = replace(open_tab, schedule=schedule.name)
+    framed.append(train_step.spots(game, open_schedule))
+    schedule.stops[:] = [Stop(ELMWOOD_STATION)]
+    framed.append(train_step.spots(game, open_schedule))
+    schedule.stops.append(Stop(ASHFORD_STATION))
+    framed.append(train_step.spots(game, open_schedule))
+    schedule.stops[0].cars.append(Good.PLANKS)
+    framed.append(train_step.spots(game, open_schedule))
+    schedule.stops[0].wait_for_load = True
+
+    framed.append(train_step.spots(game, open_schedule))
+
+    assert framed == [
+        ("trains",),
+        ("new_schedule",),
+        ("add_stop", "stop:Elmwood"),
+        ("add_stop", "stop:Ashford"),
+        ("cargo:0:planks",),
+        ("locks:0",),
+        ("buy_train",),
+    ]
+
+
+def test_a_planks_train_that_does_not_wait_for_a_full_car_is_not_enough() -> None:
+    saved = with_planks_train()
+    game = saved.game
+    planks = step("A train for the planks")
+    assert planks.done is not None
+    waits = planks.done(game, NOTHING_SEEN)
+
+    game.railway.schedules.all[1].stops[0].wait_for_load = False
+
+    assert waits
+    assert not planks.done(game, NOTHING_SEEN)
+
+
+def test_the_planks_train_takes_on_fuel_at_brookby_on_its_way_to_ashford() -> None:
+    saved = with_planks_train()
+    train = saved.game.railway.trains[-1]
+
+    run_until(saved, lambda: any(car.load > 0 for car in train.cars))
+    run_until(saved, lambda: train.status == "Taking on fuel at Brookby")
+
+    assert any(car.load > 0 for car in train.cars)
+
+
+def test_the_furniture_goes_on_the_train_to_brookby_not_on_the_one_with_the_planks() -> None:
+    saved = with_planks_train()
+    game = saved.game
+    first, planks = game.railway.schedules.all
+    open_planks = Seen(trains_tab=SCHEDULES_TAB, schedule=planks.name)
+
+    framed = step("The last stage").spots(game, open_planks)
+
+    assert BROOKBY_STATION in [stop.cell for stop in planks.stops]
+    assert framed == (f"schedule:{first.name}",)
+
+
+def test_furniture_made_of_the_planks_earns_far_more_than_they_did() -> None:
+    saved = with_planks_train()
+    game = saved.game
+    tutorial = Tutorial(step=STEPS.index(step("The first furniture")))
+    run_until(saved, lambda: tutorial.update(game, NOTHING_SEEN) or tutorial.done)
+    made = tutorial.told[tutorial.step]
+    furniture_car(game)
+    tutorial.step = STEPS.index(step("What a chain earns"))
+
+    run_until(saved, lambda: tutorial.update(game, NOTHING_SEEN) or tutorial.done)
+
+    assert made.startswith("The train brought 55 planks and you earned $")
+    assert re.fullmatch(
+        r"8 furniture earned you \$2,\d{3}\. The 9 planks in it earned \$\d{3}, and as logs they "
+        r"would have earned \$\d{3}\.",
+        tutorial.told[tutorial.step],
+    )
 
 
 def test_every_step_is_in_one_chapter_and_a_chapter_starts_at_its_first_step() -> None:
@@ -1020,6 +1164,14 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
     do_next()
     do_next(lambda: setattr(schedules.all[1].stops[0], "wait_for_load", True))
     do_next(months=4)
+    do_next(lambda: setattr(view, "selected", FURNITURE_WORKS))
+    do_next(lambda: setattr(view, "selected", SAWMILLS))
+    do_next(lambda: lay_forest_line(game))
+    do_next(lambda: planks_train(game))
+    do_next(months=4)
+    do_next(lambda: cars(0, Good.WHEAT, Good.PASSENGERS, Good.FURNITURE))
+    do_next(months=4)
+    do_next(lambda: setattr(view, "selected", FURNITURE_WORKS))
     do_next(lambda: setattr(view, "lens", Lens.TOWNS))
     do_next(lambda: setattr(app.reports, "open", True))
     do_next(lambda: game.growth.owners.buy(SHOWN_ORCHARD, BuildingKind.ORCHARD, CONTROL_LOT))
@@ -1040,7 +1192,7 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
 
     assert shown == [step.title for step in STEPS[:-1]]
     assert earned > 0
-    assert app.clock.months == 19
+    assert app.clock.months == 27
     assert tutorial.current is None
     assert tutorial.finished == set(range(1, len(STEPS) - 1))
 
