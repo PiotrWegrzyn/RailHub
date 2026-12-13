@@ -376,7 +376,8 @@ class App:
             held_up = bool(self.tiles.choosing or goal.news or goal.bankrupt)
             draw_tutorial(self.tutorial, self._tutorial_place(), in_front=not held_up)
             if self._turning is None:
-                self.tutorial.update(self.game, self.seen())
+                passed = 0.0 if held_up else imgui.get_io().delta_time
+                self.tutorial.update(self.game, self.seen(), passed)
         typing = imgui.get_io().want_text_input
         if not typing and imgui.is_key_pressed(imgui.Key.h, repeat=False):
             self.help.open = not self.help.open
@@ -426,8 +427,9 @@ class App:
 
     def _point_the_way(self) -> None:
         """Frames what the tutorial's step wants clicked and marks its cells on the map, until
-        its task is done or while it is folded away. As a step begins, the tool in hand is put away, so
-        a click too many on Next builds nothing, time slows to its usual speed, so months don't
+        its task is done or while it is folded away. As a step begins, the tool in hand is put away,
+        so a click too many on Next builds nothing, unless the step came by itself and wants that
+        very tool, time slows to its usual speed, so months don't
         pass while the player reads, the view goes to the step's cells, and unless it goes on in
         the trains window the windows over the map close and the lens goes off."""
         tutorial = self.tutorial
@@ -439,7 +441,10 @@ class App:
             begun = self._shown_step >= 0
             self._shown_step = tutorial.step
             if begun:
-                self.view.build.choose(Tool.NONE)
+                tool = f"tool:{self.view.build.tool.value}"
+                wanted = step.spots(self.game, self.seen())
+                if not tutorial.by_itself or tool not in wanted:
+                    self.view.build.choose(Tool.NONE)
                 self.clock.speed = 1
                 if step.in_windows:
                     self.view.station_window.station = None
