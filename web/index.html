@@ -452,6 +452,7 @@ Query parameters:
         document.getElementById("play").addEventListener("click", () => {
             window.railroadsMenuHidden = false;
             landing.remove();
+            document.getElementById("version").remove();
         }, { once: true });
     }
 
@@ -653,7 +654,8 @@ Query parameters:
         } else {
             await stage(STAGES.menu);
         }
-        document.getElementById("version").remove();
+        // The game shows its version itself, but not under the first screen (showLanding).
+        if (!window.railroadsMenuHidden) document.getElementById("version").remove();
         requestAnimationFrame(() => {
             mark("first_frame");
             const gl = canvas.getContext("webgl2");
