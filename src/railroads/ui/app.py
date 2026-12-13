@@ -413,12 +413,14 @@ class App:
         )
 
     def escape(self) -> None:
-        """Cancels what is half built or, with nothing half built, closes every open window at
-        once; the tutorial stays."""
+        """Cancels what is half built, else puts away the tool in hand or, with none in hand,
+        closes every open window at once; the tutorial stays."""
         build = self.view.build
-        busy = build.busy
-        build.stop()
-        if not busy:
+        if build.busy:
+            build.stop()
+        elif build.tool != Tool.NONE:
+            build.choose(Tool.NONE)
+        else:
             self.close_windows()
 
     def close_windows(self) -> None:
