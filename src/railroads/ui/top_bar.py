@@ -76,7 +76,7 @@ def _draw_top_bar(app: App) -> None:
             clock.paused = not clock.paused
     imgui.align_text_to_frame_padding()
     start = imgui.get_cursor_pos_x()
-    colored(BRASS, f"{fa.ICON_FA_CLOCK}  {clock.date}")
+    colored(BRASS, f"{fa.ICON_FA_CLOCK}  {clock.day} {clock.date}")
     imgui.same_line(start + date_width() + 8)
     if toggle_button(fa.ICON_FA_PAUSE, clock.paused, "Stop time while you build (Space)"):
         clock.paused = not clock.paused
@@ -246,7 +246,9 @@ def draw_era(tiles: Tiles) -> bool:
 
 def date_width() -> float:
     """How wide the date is in its longest month, so what follows it stays put."""
-    return max(imgui.calc_text_size(f"{fa.ICON_FA_CLOCK}  {month} 8888").x for month in MONTH_NAMES)
+    return max(
+        imgui.calc_text_size(f"{fa.ICON_FA_CLOCK}  88 {month} 8888").x for month in MONTH_NAMES
+    )
 
 
 def draw_leave_popup(app: App) -> None:

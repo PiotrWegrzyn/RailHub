@@ -84,6 +84,10 @@ def loading_of(stops: list[Stop]) -> tuple:
 class Schedules:
     """Every schedule, and keeping their trains and refuelling stops in step with them."""
 
+    # The schedule the player is setting up, by name, whose trains stand at their stops until
+    # they are done; "" for none.
+    held: str = ""
+
     def __init__(self, railway: Railway) -> None:
         self._railway = railway
         self.all: list[Schedule] = []
@@ -100,6 +104,10 @@ class Schedules:
 
     def of(self, train: Train) -> Schedule | None:
         return self.named(train.schedule)
+
+    def holds(self, train: Train) -> bool:
+        """Whether a train at a stop waits for the player to finish setting up its schedule."""
+        return bool(self.held) and train.schedule == self.held
 
     def trains(self, schedule: Schedule) -> list[Train]:
         return [train for train in self._railway.trains if train.schedule == schedule.name]

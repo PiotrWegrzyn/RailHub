@@ -9,6 +9,7 @@ from railroads.sim.game import Game
 from railroads.sim.grids import HexGrid
 from railroads.ui.build_menu import (
     FOCUS_FILL,
+    GATHER_FILL,
     OTHER_FILL,
     SHARED_FILL,
     _border,
@@ -124,6 +125,7 @@ def test_cells_a_station_hands_goods_to_are_coloured_by_whose_they_are() -> None
     fills, standing = station_reach_fills(GRID, focus, [other], lambda _: (1, 3))
 
     assert set(standing) == {focus, other}
+    assert fills[(10, 5)] == GATHER_FILL
     assert (fills[(10, 7)], fills[(10, 9)], fills[(10, 11)]) == (
         FOCUS_FILL,
         SHARED_FILL,
