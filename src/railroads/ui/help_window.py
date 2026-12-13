@@ -223,7 +223,8 @@ BUILDINGS_NOTE = (
     f" {merged_works(2) // merged_works(1)} big ones a mega one, making"
     f" {merged_works(2) * MERGE_BONUS**2:.3g} times as much."
     " Right click a building on the map to see what it traded last month: red lines come from"
-    " every place that brought it something, green ones go to every place that took what it made."
+    " every place that brought it something, or whose goods a works still had in stock, green ones"
+    " go to every place that took what it made."
 )
 
 

@@ -1841,7 +1841,9 @@ draws a gold border round how far the cell's goods go on their own (6 cells) and
 the cells in it with a building that needs any of them. Over them run the lines of what the cell's
 buildings traded last month: red from every building and station that brought them anything they
 need or take as a bonus, green to every one that took what they made, with glints running the way
-the goods went and the goods' icons on them. Clicking a station, left or
+the goods went and the goods' icons on them. A works may live for months off what one train brought,
+so red lines also come from wherever what it still had in stock came from, the oldest used up first
+(`railroads.sim.stock_sources`). Clicking a station, left or
 right, opens the station instead: its level and reach, its stockpile, waiting passengers and mail, demand and
 the trains that call there, with its reach shaded on the map. There it can be raised a level,
 up to level 5 (see the money above), each level up to level 3 handing goods out and gathering them one

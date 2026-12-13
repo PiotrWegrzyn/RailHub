@@ -89,9 +89,6 @@ class StationTrade:
         self._growth = growth
         # The cells the player's stations hand goods out to.
         self.in_reach: set[Cell] = set()
-        # What the buildings of each kind took of each need, cell by cell, as trains arrived this
-        # month.
-        self._arrived: dict[tuple[BuildingKind, Need], dict[int, float]] = {}
 
     def orders(self) -> dict[Cell, StationOrder]:
         railway = self._growth.railway
@@ -120,7 +117,6 @@ class StationTrade:
     def settle_steps(self, trade: Trade) -> Steps[None]:
         """settle in a few steps, which a caller can spread over frames; nothing else may change
         the game between them."""
-        self._arrived = {}
         railway = self._growth.railway
         if railway is None:
             return
@@ -215,6 +211,9 @@ class StationTrade:
         economy = growth.economy
         if economy.taken is None:
             economy.taken = {}
+        if economy.taken_from is None:
+            economy.taken_from = {}
+        flat_station = int(np.ravel_multi_index(station, growth.grid.shape))
         for need in MEETS[good]:
             if dropped(need, good, growth.year):
                 continue
@@ -228,7 +227,9 @@ class StationTrade:
             given = self._give(station, goods, need, good, float(got.sum()))
             if given <= 0:
                 continue
-            self._note_arrived(station, good, cells, got)
+            came = economy.taken_from.setdefault((need, good), {})
+            for at in np.flatnonzero(got > 0).tolist():
+                add(came, (flat_station, int(cells[at])), float(got[at]))
             at_once = min(given, unloaded)
             unloaded -= at_once
             if at_once > 0:
@@ -240,25 +241,10 @@ class StationTrade:
                 took = want * met
                 for at in np.flatnonzero(took > 0).tolist():
                     cell = int(cells[at])
-                    arrived = self._arrived.setdefault((kind, need), {})
-                    arrived[cell] = arrived.get(cell, 0.0) + float(took[at])
+                    taken = economy.taken.setdefault((kind, need), {})
+                    taken[cell] = taken.get(cell, 0.0) + float(took[at])
                     if (kind, need) in STOCKED:
                         economy.stock[(kind, need)][cell] += took[at]
-                    else:
-                        taken = economy.taken.setdefault((kind, need), {})
-                        taken[cell] = taken.get(cell, 0.0) + float(took[at])
-
-    def _note_arrived(
-        self, station: Cell, good: Good, cells: npt.NDArray[np.intp], got: FloatArray
-    ) -> None:
-        """Keeps where a good a train brought went, for the month's HandOuts."""
-        economy = self._growth.economy
-        if economy.arrived is None:
-            economy.arrived = {}
-        came = economy.arrived.setdefault(good, {})
-        left = int(np.ravel_multi_index(station, self._growth.grid.shape))
-        for at in np.flatnonzero(got > 0).tolist():
-            add(came, (left, int(cells[at])), float(got[at]))
 
     def would_take(self, station: Cell, cargo: list[tuple[Good, float]]) -> list[float]:
         """How much of each load of cargo the buildings around a station would take at once if a
@@ -379,11 +365,11 @@ class StationTrade:
                 n = np.zeros(cells.size) if taking is None else taking[cells]
             if not n.any():
                 continue
+            taken = taken_by.get((kind, need), {})
+            had = np.array([taken.get(int(cell), 0.0) for cell in cells.tolist()])
             if (kind, need) in STOCKED:
                 want = input_stock(kind, need, growth.year) * n - economy.stock[(kind, need)][cells]
             else:
-                taken = taken_by.get((kind, need), {})
-                had = np.array([taken.get(int(cell), 0.0) for cell in cells.tolist()])
                 each = needs_of(kind, growth.year, economy.east).get(need, 0.0)
                 if at_port:
                     assert by_port is not None
@@ -391,9 +377,7 @@ class StationTrade:
                 want = n * each - had
             short = self._short_last_month(cells, kind, need)
             if short is not None:
-                arrived = self._arrived.get((kind, need), {})
-                got = np.array([arrived.get(int(cell), 0.0) for cell in cells.tolist()])
-                want = np.minimum(want, short - got)
+                want = np.minimum(want, short - had)
             wants[kind] = np.where(n > 0, np.maximum(want, 0.0), 0.0)
         return wants
 
