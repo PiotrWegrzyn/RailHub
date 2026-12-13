@@ -217,11 +217,12 @@ BRIDGE_LOOKS: dict[Bridge, BridgeLook] = {
         (168, 164, 156), (176, 172, 164), (186, 182, 174), (198, 194, 186), 0.583, 0.35, 0.0218
     ),
 }
-# How high a bridge's deck stands over the ground or water under it, in art pixels: a train
-# passes under a flyover with room to spare. Track on the ground beside a bridge climbs to it
+# How high a bridge's deck stands over the water under it, in art pixels, 10 metres, and a flyover's
+# over the track under it, 15: over overhead wires, and over a maglev's guideway. Track on the ground beside a bridge climbs to it
 # across its cell on a deck of its own from where it runs RAMP_FROM over the ground: on supports
 # RAMP_SPANS cells apart, and where they would stand lower than RAMP_WALLS between low walls.
-BRIDGE_RISE = 5.83
+BRIDGE_RISE = 3.8
+FLYOVER_RISE = 5.83
 RAMP_FROM = 0.218
 RAMP_SPANS = {Bridge.WOOD: 0.0728, Bridge.STONE: 0.146, Bridge.STEEL: 0.146, Bridge.CONCRETE: 0.146}
 RAMP_WALLS = {Bridge.WOOD: 1.17, Bridge.STONE: 2.33, Bridge.STEEL: 1.46, Bridge.CONCRETE: 1.46}
@@ -2050,7 +2051,7 @@ class TrackArt:
             rises = (*rises, *(rise + tall for rise in rises))
         if ground is not None:
             half *= 1 + BATTER
-            heights = range(-math.ceil(BRIDGE_RISE), 1)
+            heights = range(-math.ceil(FLYOVER_RISE), 1)
             rises = tuple(sorted({*rises, *(height * s for height in heights)}))
         # Each stretch between two points of the line is marked on its own, with its own lift,
         # between the sides of the whole line moved out, so the stretches of a bend meet with no
@@ -2377,11 +2378,11 @@ class TrackArt:
 
     def rise_ends(self, piece: Track) -> Rise:
         """How high a piece's track runs at each of its ends and between them: a bridge at its
-        deck's height, BRIDGE_RISE, but where it runs into a station or a tunnel, which it comes
-        down to; track on
-        the ground at the deck's height where it runs onto a bridge, so it climbs to it across its
-        cell on a ramp, the deck of a flyover running on over FLYOVER_HOLD of it first;
-        anything else on the ground. Kept until track or stations change."""
+        deck's height, BRIDGE_RISE or a flyover's FLYOVER_RISE, the higher where the two meet, but
+        where it runs into a station or a tunnel, which it comes down to; track on the ground at
+        the deck's height where it runs onto a bridge, so it climbs to it across its cell on a
+        ramp, the deck of a flyover running on over FLYOVER_HOLD of it first; anything else on the
+        ground. Kept until track or stations change."""
         self._keep_current()
         kept = self._rises.get(piece)
         if kept is None:
@@ -2395,15 +2396,16 @@ class TrackArt:
         return kept
 
     def _rise_end(self, piece: Track, point: int) -> tuple[float, float]:
-        bridged = [other for other in self._joined_at(piece, point) if other.bed == TrackBed.BRIDGE]
-        if piece.bed != TrackBed.BRIDGE:
-            flyover = any(self.constructions.is_flyover(other) for other in bridged)
-            return (BRIDGE_RISE if bridged else 0.0), (FLYOVER_HOLD if flyover else 0.0)
-        if self.ends_at(piece, point):
-            return BRIDGE_RISE, 0.0
         joined = self._joined_at(piece, point)
+        flyover = any(self.constructions.is_flyover(other) for other in (piece, *joined))
+        high = FLYOVER_RISE if flyover else BRIDGE_RISE
+        if piece.bed != TrackBed.BRIDGE:
+            bridged = any(other.bed == TrackBed.BRIDGE for other in joined)
+            return (high if bridged else 0.0), (FLYOVER_HOLD if flyover else 0.0)
+        if self.ends_at(piece, point):
+            return high, 0.0
         up = bool(joined) and all(other.bed != TrackBed.TUNNEL for other in joined)
-        return (BRIDGE_RISE if up else 0.0), 0.0
+        return (high if up else 0.0), 0.0
 
     def _joined_at(self, piece: Track, point: int) -> list[Track]:
         """The track running on from a piece's end at `point` in the cell beyond, but for a

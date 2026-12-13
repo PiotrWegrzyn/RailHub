@@ -26,7 +26,7 @@ from typing import Self
 
 import numpy as np
 import numpy.typing as npt
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 from railroads.sim.goods import Good
 from railroads.sim.grids import FloatArray, IntArray
@@ -79,8 +79,14 @@ DETAIL = 2
 # painted, to be averaged down to that.
 DRAWN_AT = 36
 PAINTED_FINER = 2
-# How wide the line round a close-up picture is, as a share of the sheet's blown up as much.
-OUTLINED = 0.37
+# The soft shade a train in a close-up picture stands on in place of a line round it, which is what
+# parts it from the dark track under it: how far down and right of it the shade lies, how far it
+# is blurred and how dark it is, and the same of the shade close round the train; in pixels of the
+# sheet, and from 0 to 1. Pictures less than SHADED_FROM times as fine as the sheet, where a small
+# dark train would be lost on its track, keep a line a pixel wide instead.
+SHADE_DOWN, SHADE_RIGHT, SHADE_BLUR, SHADE_DARK = 0.42, 0.17, 0.18, 0.62
+CLOSE_BLUR, CLOSE_DARK = 0.1, 0.75
+SHADED_FROM = 6
 # How many bytes of drawings, packed, are kept before those not shown lately are let go, and of
 # how many looks drawn lately the faces are kept, as a look is drawn a page of headings at a time.
 DRAWINGS_BUDGET = 32 * 1024 * 1024
@@ -58996,7 +59002,7 @@ DRAWINGS = Drawings()
 
 class FinePainter:
     """Draws a look's pictures `times` as many pixels each way as on the sheet, with all its fine
-    details and an outline OUTLINED times as wide as the sheet's blown up, one heading at a time: for
+    details and, up close, a soft shade in place of the outline (_on_shade), one heading at a time: for
     the close zooms and the windows, whose pictures would otherwise be the sheet's blown up. Each
     is shrunk from a drawing DRAWN_AT, or finer for a finer picture, which is kept for the others
     (DRAWINGS)."""
@@ -59008,7 +59014,7 @@ class FinePainter:
         self._make = MODELS[look]
         self._drawn_at = max(DRAWN_AT, times)
         self._smaller = self._drawn_at / times
-        self._outline = max(1, round(OUTLINED * times))
+        self._times = times
 
     @cached_property
     def _sight(self) -> _Sight:
@@ -59018,7 +59024,7 @@ class FinePainter:
 
     def picture(self, index: float) -> Sprite:
         """The look running heading `index` of HEADINGS, or between two of them."""
-        return _ringed(_shrunk(self.drawing(index), self._smaller), self._outline)
+        return _on_shade(_shrunk(self.drawing(index), self._smaller), self._times)
 
     def drawing(self, index: float) -> Sprite:
         """The drawing the look's pictures running a heading are shrunk from, with no margins and
@@ -59065,47 +59071,31 @@ def _shrunk(drawing: Sprite, by: float) -> Sprite:
     return Sprite(padded.resize(size, Image.Resampling.HAMMING, box), anchor)
 
 
-# How solid the ring round a pixel covered so much of 255 is, and its premultiplied colour there.
-RING_ROUND = np.minimum(np.arange(256) * 4, 255).astype(np.uint8)
-RING_COLORS = (np.arange(256)[:, None] * np.array([*OUTLINE, 255]) // 255).astype(np.uint8)
-
-
-def _ringed(drawing: Sprite, width: int) -> Sprite:
-    """A drawing with premultiplied colours and no margins over a dark ring `width` pixels wide
-    round it, as soft along its outer edge as the drawing is along its own, and a clear pixel past
-    it; whatever covers a quarter of a pixel or more, such as a wire, is ringed as if it filled
-    it."""
-    inside, margin = np.asarray(drawing.image), width + 1
-    pixels = np.pad(inside, ((margin, margin), (margin, margin), (0, 0)))
+def _on_shade(drawing: Sprite, times: int) -> Sprite:
+    """A drawing with premultiplied colours and no margins, `times` as fine as the sheet, over the
+    soft shade it stands on, as dark as the darker of the shade a little below it and that close
+    round it; or, from SHADED_FROM down, in a line a pixel wide round all that covers a quarter of
+    a pixel or more, such as a wire."""
+    near = times >= SHADED_FROM
+    down, right = round(SHADE_DOWN * times), round(SHADE_RIGHT * times)
+    margin = down + math.ceil(2 * SHADE_BLUR * times) + 1 if near else 2
+    pixels = np.pad(np.asarray(drawing.image), ((margin, margin), (margin, margin), (0, 0)))
     solid = pixels[..., 3]
-    ring = np.minimum(_swollen(RING_ROUND[solid], width), 255 - solid)
-    image = Image.fromarray(pixels + RING_COLORS[ring], "RGBa").convert("RGBA")
+    if near:
+        lower = np.roll(solid, (down, right), axis=(0, 1))
+        low, close = (
+            np.asarray(Image.fromarray(cover).filter(ImageFilter.GaussianBlur(blur * times)))
+            for cover, blur in ((lower, SHADE_BLUR), (solid, CLOSE_BLUR))
+        )
+        shade = np.maximum(low * np.float32(SHADE_DARK), close * np.float32(CLOSE_DARK))
+    else:
+        whole = np.minimum(solid, 63) * np.uint8(4)
+        line = np.asarray(Image.fromarray(whole).filter(ImageFilter.MaxFilter(3)))
+        shade = line.astype(np.float32)
+    shade = shade * (1.0 - solid / np.float32(255.0))
+    over = shade[..., None] * np.array([*(c / 255 for c in OUTLINE), 1.0], dtype=np.float32)
+    image = Image.fromarray(pixels + over.astype(np.uint8), "RGBa").convert("RGBA")
     return Sprite(image, (drawing.anchor[0] + margin, drawing.anchor[1] + margin))
-
-
-def _swollen(solid: npt.NDArray[np.uint8], width: int) -> npt.NDArray[np.uint8]:
-    """Each pixel as solid as the most solid of those up to `width` steps from it, across and up or
-    down, where the margins all round are clear and wider than that: those up to one step less
-    along both diagonals, found by doubling, then those a step each way."""
-    reach = width - 1
-    # The diagonals are followed only to the right, so what they find lies `reach` too far there.
-    solid = np.pad(solid, ((0, 0), (0, reach)))
-    for down in (True, False):
-        found = 0
-        while found < reach:
-            step = min(found + 1, reach - found)
-            around = solid.copy()
-            here, there = slice(step, None), slice(None, -step)
-            into, out_of = (here, there) if down else (there, here)
-            np.maximum(around[into, here], solid[out_of, there], out=around[into, here])
-            solid, found = around, found + step
-    solid = solid[:, reach:]
-    around = solid.copy()
-    np.maximum(around[1:], solid[:-1], out=around[1:])
-    np.maximum(around[:-1], solid[1:], out=around[:-1])
-    np.maximum(around[:, 1:], solid[:, :-1], out=around[:, 1:])
-    np.maximum(around[:, :-1], solid[:, 1:], out=around[:, :-1])
-    return around
 
 
 def fine_pictures(
