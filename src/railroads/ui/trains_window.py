@@ -434,6 +434,7 @@ class TrainsWindow:
                 0
             ]:
                 self.open_schedule(schedule.name)
+            spot(f"schedule:{schedule.name}")
             imgui.same_line(0, 0)
             imgui.set_cursor_pos_y(top + (ROW_HEIGHT - imgui.get_text_line_height()) / 2)
             if schedule.problem:
@@ -987,7 +988,7 @@ class TrainsWindow:
             key = (train.name, index, round(width))
             low = imgui.get_cursor_screen_pos()
             height = self._card_heights.get(key)
-            pointed_at = wants_any(f"cargo:{index}:", f"car:{index}:")
+            pointed_at = wants_any(f"cargo:{index}:", f"car:{index}:", f"locks:{index}")
             if (
                 height is not None
                 and not pointed_at
@@ -1177,6 +1178,7 @@ class TrainsWindow:
         imgui.same_line(CARD_LABEL)
         if stop.cars:
             _big_lock(stop)
+            spot(f"locks:{index}")
         else:
             imgui.dummy((BIG_LOCK, 1))
         imgui.same_line(0, 10)

@@ -375,6 +375,7 @@ class BuildMenu:
                 continue
             if toggle_button(label, self.track_width == width, tooltip, (0, BUTTON_HEIGHT)):
                 self.lay(width, self.electric, self.maglev)
+            spot(f"width:{label}")
             imgui.same_line()
         if self.electric_open:
             label = f"{fa.ICON_FA_BOLT}  Electric"

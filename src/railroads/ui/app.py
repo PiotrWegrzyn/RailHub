@@ -446,7 +446,7 @@ class App:
                 else:
                     self.close_windows()
                     self.view.lens = None
-            if cells := step.cells(self.game) or step.sights(self.game):
+            if cells := step.sights(self.game) or step.cells(self.game):
                 self.view.show(cells)
                 if step.opens_card:
                     self.view.camera.pan(BESIDE_CARD, 0.0)
@@ -477,6 +477,7 @@ class App:
             buying_train=trains.buy.open,
             engine=trains.buy.engine,
             speed=0 if self.clock.paused else self.clock.speed,
+            laying=view.build.track_width if view.build.tool == Tool.TRACK else None,
         )
 
     def _keep_trains_smooth(self) -> None:
