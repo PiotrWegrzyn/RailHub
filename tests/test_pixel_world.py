@@ -1178,7 +1178,7 @@ def test_electric_track_hangs_wires_over_it(sheet: SpriteSheet) -> None:
 
     wired = (electric != plain).any(axis=-1)
     bare = track_chunk(sheet, [], resolution=FINEST)[1]
-    track_rows = np.flatnonzero((plain != bare).any(axis=-1).any(axis=1))
+    track_rows = np.flatnonzero(track_drawn(plain, bare).any(axis=1))
     assert wired.any(axis=1)[: track_rows.min()].any()
 
 
@@ -1853,6 +1853,27 @@ def test_the_mouse_reaches_a_house_misted_behind_a_ridge(sheet: SpriteSheet) -> 
 
     reached = {tuple(int(v) for v in world.tile_map.grid.cell_at(*p)) for p in points if p}
     assert reached == {(2, 3)}
+
+
+@pytest.mark.parametrize("aside", [0.0, 0.3, 0.5, 0.8])
+def test_the_mouse_at_the_edge_of_what_stands_in_the_mist_between_pixels_is_fine(
+    sheet: SpriteSheet, aside: float
+) -> None:
+    world = town_behind_a_ridge(sheet)
+    scenery = world.scenery
+    world.scenery = replace(scenery, x=scenery.x + aside, y=scenery.y + aside)
+    names = np.array(world.sheet.names)[scenery.sprite]
+    house = int(np.flatnonzero(np.char.startswith(names, "house_"))[0])
+    around = {
+        (px + x, py + y)
+        for px, py in sprite_pixels(world, house)
+        for x in (-1, 0, 1)
+        for y in (-1, 0, 1)
+    }
+
+    points = [world.through_mist(px, py) for px, py in sorted(around)]
+
+    assert any(points)
 
 
 def test_nothing_shows_through_mist_where_no_ground_rises_in_front(sheet: SpriteSheet) -> None:

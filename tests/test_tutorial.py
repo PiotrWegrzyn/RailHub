@@ -1,5 +1,6 @@
 import pickle
 import re
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
@@ -54,10 +55,11 @@ from railroads.tutorial.steps import (
     Step,
     Tutorial,
 )
+from railroads.ui import spotlight
 from railroads.ui.app import App, Shell
 from railroads.ui.build_menu import Tool
 from railroads.ui.main_menu import TutorialChoice
-from railroads.ui.map_view import Lens
+from railroads.ui.map_view import FLIGHT_MOST, Lens
 from railroads.words import dollars
 
 __all__ = ["context"]
@@ -380,6 +382,126 @@ def test_the_cell_to_build_in_carries_the_name_of_its_town(context: None) -> Non
     marked = app.view.spotlit
 
     assert marked == {BROOKBY_STATION: "Brookby"}
+
+
+@pytest.fixture(autouse=True)
+def unlocked_after() -> Iterator[None]:
+    yield
+    spotlight.lock_but(None)
+
+
+BUTTONS = ("tool:Station", "tool:Track", "tool:Bulldoze", "trains", "stations", "reports", "boards")
+
+
+@pytest.mark.parametrize(
+    ("title", "working"),
+    [
+        ("Welcome to RailHub", []),
+        ("A station", ["tool:Station"]),
+        ("Track", ["tool:Station"]),
+        ("The first delivery", ["tool:Station"]),
+        ("What it all costs", ["reports"]),
+        ("What a good is worth", ["boards"]),
+        ("Your own game", list(BUTTONS)),
+    ],
+)
+def test_only_what_a_step_asks_for_works(context: None, title: str, working: list[str]) -> None:
+    at_step(make_tutorial(), title)
+
+    found = [name for name in BUTTONS if not spotlight.locked(name)]
+
+    assert found == working
+
+
+def test_folding_or_closing_the_tutorial_unlocks_everything(context: None) -> None:
+    app = at_step(make_tutorial(), "A station")
+    assert app.tutorial is not None
+    app.tutorial.folded = True
+    frame(app)
+    folded = spotlight.locked("trains"), app.view.opens(ASHFORD)
+
+    app.tutorial.folded, app.tutorial.closed = False, True
+    frame(app)
+
+    assert folded == (False, True)
+    assert not spotlight.locked("trains") and app.view.opens(ASHFORD)
+
+
+def test_a_game_after_the_tutorial_is_not_locked(context: None) -> None:
+    at_step(make_tutorial(), "A station")
+    app = App.from_saved(replace(make_tutorial(), tutorial=None))
+
+    frame(app)
+
+    assert not spotlight.locked("trains")
+
+
+def test_a_step_opens_only_the_cell_it_marks(context: None) -> None:
+    app = at_step(make_tutorial(1), "Out of reach")
+    app.view.tools.click(SHOWN_FARM)
+    other = app.view.selected
+
+    app.view.tools.click(BREWERY)
+
+    assert other is None
+    assert app.view.selected == BREWERY
+
+
+def test_track_starts_and_ends_only_in_the_marked_cells(context: None) -> None:
+    app = at_step(replace(make_tutorial(), game=with_stations()), "Track")
+    build = app.view.build
+    build.choose(Tool.TRACK)
+    app.view.tools.click((26, 16))
+    elsewhere = build.track_from
+
+    app.view.tools.click(ASHFORD_STATION)
+    app.view.tools.click((26, 16))
+    app.view.tools.click(BROOKBY_STATION)
+
+    assert elsewhere is None
+    assert step("Track").done(app.game, NOTHING_SEEN)
+    assert not list(app.view.constructions.track_at((26, 16)))
+
+
+def flown_to_brookby() -> App:
+    """The tutorial just gone on from the first station to the second."""
+    app = at_step(make_tutorial(), "A station")
+    app.game.build_station(ASHFORD_STATION)
+    frame(app)
+    assert app.tutorial is not None
+    app.tutorial.next()
+    frame(app)
+    return app
+
+
+def test_the_view_flies_to_the_next_step(context: None) -> None:
+    app = flown_to_brookby()
+    camera, grid = app.view.camera, app.view.tile_map.grid
+    start, end = grid.center(*ASHFORD_STATION)[0], grid.center(*BROOKBY_STATION)[0]
+    passed = []
+
+    for _ in range(int(60 * FLIGHT_MOST) + 2):
+        passed.append(camera.center_x)
+        frame(app)
+
+    assert start <= passed[0] < start + 1
+    assert passed == sorted(passed)
+    assert any(start + 3 < x < end - 3 for x in passed)
+    assert (camera.center_x, camera.center_y) == pytest.approx(grid.center(*BROOKBY_STATION))
+
+
+def test_moving_the_map_ends_the_flight(context: None) -> None:
+    app = flown_to_brookby()
+    for _ in range(10):
+        frame(app)
+
+    app.view.look_at(ASHFORD)
+    for _ in range(10):
+        frame(app)
+
+    assert (app.view.camera.center_x, app.view.camera.center_y) == pytest.approx(
+        app.view.tile_map.grid.center(*ASHFORD)
+    )
 
 
 def test_wheat_brought_by_a_train_since_left_without_cars_is_no_delivery() -> None:

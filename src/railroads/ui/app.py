@@ -395,9 +395,9 @@ class App:
         if not typing and imgui.is_key_pressed(imgui.Key.h, repeat=False):
             self.help.open = not self.help.open
         if not typing and imgui.is_key_pressed(imgui.Key.y, repeat=False):
-            self.tiles.open = not self.tiles.open
+            self.tiles.open = not self.tiles.open and not spotlight.locked("boards")
         if not typing and imgui.is_key_pressed(imgui.Key.g, repeat=False):
-            self.reports.open = not self.reports.open
+            self.reports.open = not self.reports.open and not spotlight.locked("reports")
         if not typing and imgui.is_key_pressed(imgui.Key.f5, repeat=False):
             self.toggle_saves()
 
@@ -449,6 +449,8 @@ class App:
         the trains window the windows over the map close and the lens goes off."""
         tutorial = self.tutorial
         if tutorial is None:
+            spotlight.want(())
+            spotlight.lock_but(None)
             return
         step = tutorial.current
         (left, _), (right, _) = self.view.map_rect
@@ -467,15 +469,13 @@ class App:
                     self.close_windows()
                     self.view.lens = None
             if cells := step.sights(self.game) or step.cells(self.game):
-                self.view.show(cells)
-                if step.opens_card:
-                    self.view.camera.pan(BESIDE_CARD, 0.0)
+                self.view.show(cells, BESIDE_CARD if step.opens_card else 0.0, fly=begun)
         hidden = self.tiles.open or self._window_over_map()
         if hidden and not self._map_hidden:
             # A building's card left open stays in front of every window and would hide the step.
             self.view.selected = self.view.shares_of = None
         self._map_hidden = hidden
-        self.view.build.station_only = tutorial.station
+        self._lock_the_rest(tutorial)
         self.view.covered_right = (
             COLUMN if step is not None and self._tutorial_place() == Place.RIGHT else 0.0
         )
@@ -492,6 +492,19 @@ class App:
             else self.view.railway.name_of(cell)
             for cell in asked.cells(self.game)
         }
+
+    def _lock_the_rest(self, tutorial: Tutorial) -> None:
+        """Lets only what the tutorial's step wants clicked open anything or be built; moving and
+        zooming the map, the speed, the menu and closing what is open always work."""
+        view, asked = self.view, tutorial.asked
+        works = tutorial.works(self.game, self.seen())
+        spotlight.lock_but(works)
+        view.build.station_only = tutorial.station
+        cells = None if works is None or asked is None else frozenset(asked.cells(self.game))
+        building = works is not None and any(name.startswith("tool:") for name in works)
+        building = building or view.build.tool != Tool.NONE
+        view.build.track_only = cells
+        view.opens_only = frozenset() if cells is not None and building else cells
 
     def seen(self) -> Seen:
         """What the player has open and turned on, for the tutorial."""
