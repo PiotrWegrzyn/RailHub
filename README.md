@@ -1905,7 +1905,8 @@ comes in. It runs before whatever stands behind it, stations too, and only what 
 hides it. Its signals are colour lights on slim grey posts off the side of the beam.
 
 At each stop a train unloads its cars, takes on that stop's cars and fills them from the station's
-stockpile. Cars can be dragged into another order. From the second era a good dragged onto a car
+stockpile. Cars can be dragged into another order, and a good dragged onto an empty place makes a
+car of it there, as clicking the good does. From the second era a good dragged onto a car
 lets it take that good too, up to three goods of any supply tiles, such as wheat and apples or
 coal and grain, and such a car takes whichever of its goods pays best at the next stop. A lock over
 each car says whether the train waits there for that car to fill; a big lock at the head of the cars

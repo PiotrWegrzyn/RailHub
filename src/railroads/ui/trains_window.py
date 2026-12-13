@@ -1289,6 +1289,13 @@ class TrainsWindow:
         for slot in range(len(stop.cars), self._slots(railway, train, stop)):
             place(slot)
             empty_car_slot()
+            dropped = _good_dropped()
+            if dropped is not None:
+                asked = self._asked.get(train.name, 0)
+                newest = railway.newest_generation(picker_good(train), train.engine)
+                self._add_car(railway, train, stop, dropped, min(asked, newest))
+                train.cars_changed(index)
+                break
         if stop.cars:
             planned = railway.stop_tonnes(train, stop)
             if self._editing is not None:
@@ -1538,8 +1545,8 @@ class TrainsWindow:
             elif clicked and not _was_dragged():
                 self._add_car(railway, train, stop, offer.good, asked)
                 train.cars_changed(index)
-            if mixing:
-                _good_drag(offer.good)
+            if mixing or not blocked:
+                _good_drag(offer.good, mixing)
             spot(f"cargo:{index}:{offer.good.value}")
             if imgui.is_item_hovered():
                 self._shown_map.good = offer.good
@@ -1989,15 +1996,36 @@ def _was_dragged() -> bool:
     return io.mouse_drag_max_distance_sqr[0] > io.mouse_drag_threshold**2
 
 
-def _good_drag(good: Good) -> None:
-    """Lets the offer chip just drawn be dragged onto a car, for that car to take its good too."""
+def _good_dropped() -> Good | None:
+    """The good dropped on the empty place for a car just drawn, if one was: a bronze frame shows
+    round the place while a good is held over it."""
+    if not imgui.begin_drag_drop_target():
+        return None
+    good = None
+    held = imgui.get_drag_drop_payload_py_id()
+    if held is not None and held.type == DROPPED_GOOD:
+        low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        imgui.get_foreground_draw_list().add_rect(low, high, color_u32(BRONZE), 3.0, 2.5)
+        flags = imgui.DragDropFlags_.accept_no_draw_default_rect.value
+        dropped = imgui.accept_drag_drop_payload_py_id(DROPPED_GOOD, flags)
+        good = None if dropped is None else list(Good)[dropped.data_id]
+    imgui.end_drag_drop_target()
+    return good
+
+
+def _good_drag(good: Good, mixing: bool) -> None:
+    """Lets the offer chip just drawn be dragged onto an empty place for a new car of its good or,
+    with cars of several goods (`mixing`), onto a car for that one to take it too."""
     if not imgui.begin_drag_drop_source():
         return
     imgui.set_drag_drop_payload_py_id(DROPPED_GOOD, list(Good).index(good))
     draw_good_icon(imgui.get_window_draw_list(), good, imgui.get_cursor_screen_pos(), DRAG_ICON)
     imgui.dummy((DRAG_ICON, DRAG_ICON))
     imgui.same_line(0, 6)
-    imgui.text(f"Drop it on a car to let it take {good.value} too")
+    imgui.text(
+        f"Drop it on an empty place for a car of {good.value}"
+        + (", or on a car to let it take that too" if mixing else "")
+    )
     imgui.end_drag_drop_source()
 
 
