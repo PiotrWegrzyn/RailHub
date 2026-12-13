@@ -15,7 +15,7 @@ import numpy.typing as npt
 from railroads.sim.amounts import EPSILON, divided, ratio
 from railroads.sim.constructions import PORT_KINDS, BuildingKind
 from railroads.sim.demand import capacity_of
-from railroads.sim.economy import distribute, wants_of
+from railroads.sim.economy import MonthOfTrade, distribute, wants_of
 from railroads.sim.events import travel_factor
 from railroads.sim.facilities import USES as FACILITY_USES
 from railroads.sim.goods import (
@@ -51,8 +51,13 @@ from railroads.sim.yearly import makes_of, needs_of
 
 if TYPE_CHECKING:
     from railroads.sim.growth import Growth
+    from railroads.sim.railway import Railway
 
 MAIL_PER_PASSENGERS = 2
+# How far round the place of a station not built yet a month of trade is run on trial, in cells
+# (StationTrade.first_month_steps): further off, hardly anything reaches what the station gathers, even
+# through works that pass it on.
+TRIAL_RADIUS = 14
 # How far from a building the town it stands in is looked for.
 TOWN_NEAR = 2
 # How many stations settling a month's trade counts in a step.
@@ -94,22 +99,66 @@ class StationTrade:
         railway = self._growth.railway
         if railway is None:
             return {}
+        return {station: self._order(railway, station) for station in sorted(railway.connected())}
+
+    def _order(self, railway: Railway, station: Cell) -> StationOrder:
+        """What a station brings to a month's trade."""
+        goods = railway.station_goods(station)
+        delivery, collection = railway.reach(station)
+        return StationOrder(
+            dict(goods.brought),
+            {good: goods.limit(good) for good in Good},
+            delivery,
+            collection,
+            {g: a for g, a in goods.stockpile.items() if g not in TRAVELLERS},
+            tuple(self._growth.constructions.platforms(station)),
+            dict(goods.reserved),
+            railway.trains_room(station),
+        )
+
+    def first_month_steps(self, cell: Cell) -> Steps[tuple[dict[Good, float], dict[Need, float]]]:
+        """What a first-level station built in a cell now and joined to another would gather as
+        its first month ends, and what the buildings around would then want of it: the month's
+        trade run on trial over the cells TRIAL_RADIUS round it, the stations standing there
+        taking their part, with nothing it does kept. In steps, as it takes longer than a frame
+        in the browser."""
+        growth, railway = self._growth, self._growth.railway
+        around = flat_within_any(growth.grid, (cell,), TRIAL_RADIUS).cells
+        built = growth.constructions_in(around)
+        goods = StationGoods()
+        goods.generation = 1 if railway is None else railway.wagon_era()
         orders = {}
-        for station in sorted(railway.connected()):
-            goods = railway.station_goods(station)
-            delivery, collection = railway.reach(station)
-            freight = {g: a for g, a in goods.stockpile.items() if g not in TRAVELLERS}
-            orders[station] = StationOrder(
-                dict(goods.brought),
-                {good: goods.limit(good) for good in Good},
-                delivery,
-                collection,
-                freight,
-                tuple(self._growth.constructions.platforms(station)),
-                dict(goods.reserved),
-                railway.trains_room(station),
-            )
-        return orders
+        if railway is not None:
+            near = {divmod(int(at), growth.grid.cols) for at in around}
+            orders = {
+                station: self._order(railway, station)
+                for station in sorted(railway.connected())
+                if station in near
+            }
+        orders[cell] = StationOrder({}, {good: goods.limit(good) for good in Good})
+        month = MonthOfTrade(
+            growth.economy,
+            growth.counts,
+            orders,
+            built,
+            growth.owners.first_for_stations(),
+            growth.ports.cell_goods(),
+        )
+        yield from month.exchange_steps()
+        gathered = stores_together(
+            month.gathered[cell],
+            stores_together(month.owned_brought[cell], month.owned_reserved[cell]),
+        )
+        ring = flat_within_any(growth.grid, (cell,), DELIVERY_RADIUS).cells
+        counts = {kind: int(count.ravel()[ring].sum()) for kind, count in growth.counts.items()}
+        at = np.flatnonzero(np.isin(built, ring))
+        wanted = {
+            need: max(0.0, amount - float(month.local[need][at].sum()))
+            if need in month.local
+            else amount
+            for need, amount in self._needs_in(counts, lambda: ring).items()
+        }
+        return gathered, wanted
 
     def settle(self, trade: Trade) -> None:
         finish(self.settle_steps(trade))
@@ -551,14 +600,26 @@ class StationTrade:
         hand_out: int = DELIVERY_RADIUS,
         gather: int = COLLECTION_RADIUS,
         platforms: tuple[Cell, ...] = (),
+        rough: bool = False,
     ) -> StationPreview:
         """What a station in a cell reaches, by default a first-level one built there: the
-        points of each kind of building it hands goods out to; what it gathers each month, for a
-        station standing what it gathered last month, else what the buildings it would gather
-        from had left over that nothing took, with the passengers and mail sent from around it;
-        and what the buildings it hands goods out to are still short of after last month's
-        trade, with the passengers and mail they want to send. A station reaches out from its
-        platforms as well as its own cell."""
+        points of each kind of building it hands goods out to; what it gathers each month and what
+        the buildings it hands goods out to are short of, with the passengers and mail they send
+        and want. For a station standing, what it gathered last month and what last month's trade
+        left them short of; for one about to be built, its first month there, or if `rough`
+        what last month left over round it, which is quicker to tell. A station reaches out from
+        its platforms as well as its own cell."""
+        return finish(self.preview_steps(cell, hand_out, gather, platforms, rough))
+
+    def preview_steps(
+        self,
+        cell: Cell,
+        hand_out: int = DELIVERY_RADIUS,
+        gather: int = COLLECTION_RADIUS,
+        platforms: tuple[Cell, ...] = (),
+        rough: bool = False,
+    ) -> Steps[StationPreview]:
+        """preview in steps, for a game drawing frames between them."""
         grid, counts = self._growth.grid, self._growth.counts
         ring = flat_within_any(grid, (cell, *platforms), hand_out).cells
         around = {kind: int(count.ravel()[ring].sum()) for kind, count in counts.items()}
@@ -568,11 +629,16 @@ class StationTrade:
         reached.sort(key=lambda row: -row[1] * row[3])
         travellers = self._travellers(around)
         trade = self._growth.last_trade
-        if trade is not None and cell in trade.gathered:
+        if trade is None:
+            gathers, short = {}, {}
+        elif cell in trade.gathered:
             gathers = {good: amount for good, amount in trade.gathered[cell].items() if amount}
+            short = self._short_in(ring)
+        elif not rough and self._growth.constructions.station_at(cell) is None:
+            gathers, short = yield from self.first_month_steps(cell)
         else:
             gathers = self._left_in(flat_within_any(grid, (cell, *platforms), gather).cells)
-        short = self._short_in(ring)
+            short = self._short_in(ring)
         for good, amount in travellers.items():
             if amount > 0:
                 gathers[good] = gathers.get(good, 0.0) + amount
@@ -729,10 +795,10 @@ class StationPreview:
     # Each kind of building it would hand goods out to: how many, the kind of points they give
     # and how many each, the most points first.
     reached: list[tuple[BuildingKind, int, Points, int]]
-    # What it gathers each month to send on, with the passengers and mail.
+    # What it gathers each month to send on, with the passengers and mail: its supply.
     gathers: dict[Good, float]
     # What the buildings it hands out to are still short of each month, with the passengers and
-    # mail they send.
+    # mail they send: the demand there.
     short: dict[Need, float]
 
 

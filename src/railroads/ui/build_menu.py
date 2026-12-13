@@ -54,7 +54,7 @@ from railroads.sim.track_rules import (
 from railroads.ui import kit
 from railroads.ui.iso_camera import IsoCamera, Vec2
 from railroads.ui.ornate import diamond
-from railroads.ui.palette import WALNUT
+from railroads.ui.palette import DEMAND_MARK, SUPPLY_MARK, WALNUT
 from railroads.ui.spotlight import spot
 from railroads.ui.stations_window import StationsWindow
 from railroads.ui.theme import (
@@ -86,7 +86,7 @@ PLANNED_GREY = 0.82
 PLANNED_OPACITY = 0.7
 # The cells stations hand goods out to, shaded by the graphics card (GroundShader.tinted) or, where
 # it can't, filled; and the stations' own cells, edged in STATION_EDGE or filled.
-FOCUS_FILL = (0.98, 0.78, 0.36, 0.6)
+FOCUS_FILL = DEMAND_MARK
 OTHER_FILL = (0.92, 0.6, 0.65, 0.5)
 SHARED_FILL = (0.82, 0.86, 0.82, 0.6)
 STATION_FILL = (0.96, 0.92, 0.84, 0.35)
@@ -94,7 +94,7 @@ STATION_EDGE = (0.98, 0.95, 0.88, 1.0)
 CELL_LINE = (0.25, 0.22, 0.2, 0.5)
 # The cells it gathers goods from and hands none to, washed in the ring's blue.
 GATHER_FILL = (0.24, 0.5, 1.0, 0.46)
-COLLECTION_RING = (0.56, 0.74, 1.0, 0.95)
+COLLECTION_RING = SUPPLY_MARK
 COLLECTION_RING_EDGE = (0.08, 0.14, 0.3, 0.3)
 
 # How far above the bottom of the map the build bar floats, how wide its hints run, and how long
@@ -177,8 +177,8 @@ DETAILS = {
 }
 # What the colours a station's reach is shaded in mean, under the hint of the tools placing one.
 REACH_LEGEND = (
-    (COLLECTION_RING, "takes", False),
-    (FOCUS_FILL, "gives", False),
+    (COLLECTION_RING, "supply", False),
+    (FOCUS_FILL, "demand", False),
     (OTHER_FILL, "station", False),
     (SHARED_FILL, "shared", False),
 )
