@@ -27,13 +27,13 @@ from railroads.ui.theme import (
 
 WIDTH = CARDS_WIDTH
 MARGIN = 16.0
-# How much of the screen's width the strip along the bottom leaves free at either end, for the
-# buttons of the supply and demand boards, and how far up it stands.
-STRIP_ENDS = 210.0
-STRIP_UP = 12.0
+# How wide the column along the right edge is that it stands in.
+COLUMN = WIDTH + 2 * MARGIN
 NEXT = f"Next  {fa.ICON_FA_ARROW_RIGHT}"
 BACK = f"{fa.ICON_FA_ARROW_LEFT}##back"
 NEXT_WIDTH = 110.0
+# What it says when the work of a step before is gone, over what that step asked for.
+GONE = "Something this step needs is gone. Put it back first:"
 # The mouse anywhere on the window, on a button of it too.
 HOVERED = (
     imgui.HoveredFlags_.root_and_child_windows.value
@@ -50,8 +50,6 @@ class Place(Enum):
     LEFT = "left"
     # Over the foot of the list on the left of the trains window, clear of the stops and the map.
     BOTTOM_LEFT = "bottom left"
-    # One line along the bottom, between the buttons of the supply and demand boards.
-    STRIP = "strip"
 
 
 def draw_tutorial(tutorial: Tutorial, place: Place = Place.RIGHT, in_front: bool = True) -> None:
@@ -62,8 +60,6 @@ def draw_tutorial(tutorial: Tutorial, place: Place = Place.RIGHT, in_front: bool
         return
     if tutorial.folded:
         _draw_plate(tutorial, place, in_front)
-    elif place == Place.STRIP:
-        _draw_strip(tutorial, step, in_front)
     else:
         _draw_window(tutorial, step, place, in_front)
 
@@ -76,8 +72,6 @@ def _stand(place: Place, fixed: bool = False) -> None:
     once = always if fixed else imgui.Cond_.appearing.value
     if place == Place.BOTTOM_LEFT:
         imgui.set_next_window_pos((MARGIN + 4, display.y - MARGIN - 4), always, (0.0, 1.0))
-    elif place == Place.STRIP:
-        imgui.set_next_window_pos((display.x / 2, display.y - STRIP_UP), always, (0.5, 1.0))
     elif place == Place.LEFT:
         imgui.set_next_window_pos((MARGIN, SIDE_WINDOW_TOP), once)
     else:
@@ -127,6 +121,10 @@ def _look(step: Step) -> str:
 
 
 def _draw_task(tutorial: Tutorial, step: Step) -> None:
+    if tutorial.asked is not None and tutorial.asked is not step:
+        imgui.text(GONE)
+        colored(BRASS, f"{fa.ICON_FA_HAND_POINT_RIGHT}  {tutorial.asked.task}")
+        return
     if not step.task:
         return
     if tutorial.done:
@@ -177,31 +175,6 @@ def _mark_next(tutorial: Tutorial, step: Step) -> None:
         imgui.get_window_draw_list().add_rect_filled(
             (left, high.y - 6), (reach, high.y - 3), rgba_u32(BRONZE), 1.5
         )
-
-
-def _draw_strip(tutorial: Tutorial, step: Step, in_front: bool) -> None:
-    """The step's task on one line, with Back, and Next once it is done."""
-    room = imgui.get_io().display_size.x - 2 * STRIP_ENDS
-    _stand(Place.STRIP)
-    with _plate(in_front):
-        if tutorial.can_go_back:
-            back = imgui.button(BACK)
-            tip("Back to the step before")
-            imgui.same_line(0, 12)
-            if back:
-                tutorial.back()
-        imgui.align_text_to_frame_padding()
-        icon = fa.ICON_FA_CHECK if tutorial.done else fa.ICON_FA_HAND_POINT_RIGHT
-        looking = tutorial.looking and tutorial.left is not None
-        text = _look(step) if looking else step.task or step.title
-        imgui.text(kit.shortened(f"{icon}  {text}", room - 170))
-        if tutorial.done:
-            imgui.same_line(0, 12)
-            pressed = imgui.button(NEXT)
-            _mark_next(tutorial, step)
-            if pressed:
-                tutorial.next()
-        tutorial.held = imgui.is_window_hovered(HOVERED)
 
 
 def _draw_plate(tutorial: Tutorial, place: Place, in_front: bool) -> None:

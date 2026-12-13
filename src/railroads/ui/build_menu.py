@@ -300,6 +300,8 @@ class BuildMenu:
     hover_note: str = ""
     # The station being moved, with the move tool, or added to.
     moving: Cell | None = None
+    # The only cell the station tool builds in, while a step of the tutorial wants it there.
+    station_only: Cell | None = None
     # The facility being put up beside it.
     facility: Facility | None = None
     # Which of the grid's ways the player turned the station being placed to, by its place in

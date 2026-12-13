@@ -72,10 +72,13 @@ tenements round a free cell, thinning out at its edge, with no field near and a 
 from its station. Four coal mines in the foothills of a few peaks and two logging camps with two
 sawmills in the forest each have a hamlet, and the land around is for sale in lots like any game's.
 Its months grow from a fixed seed, so they play out the same too. A window walks the player through
-it a step at a time (`railroads.tutorial.steps`), in five chapters the menu offers: each step
+it a step at a time (`railroads.tutorial.steps`), in six chapters the menu offers: each step
 explains something in a few lines, frames in brass the one thing to click next, on the map or in the
 windows (`railroads.ui.spotlight`), and waits until it is done, however the player did it, or is
-skipped. A step done goes on by itself after a second or two, longer if it tells what came of it or
+skipped. The cells to click carry their towns' names, and an arrow at the edge of the map points to
+one out of sight. While a step wants a station in a cell, the station tool builds in no other. A
+step standing on what earlier ones built, such as a train with a car for wheat, asks for that again
+if it is gone, and is not done until it is back. A step done goes on by itself after a second or two, longer if it tells what came of it or
 was done before it was read, a bar on its Next button running out until then; the mouse on the
 window holds it there. A step that had the player open something to look at goes on once that is
 closed, and one that only explains and the end of a chapter wait for a click. An arrow goes back to
@@ -93,16 +96,19 @@ station, its track, the train and the second track is given. Works: what the fur
 have and what is only a bonus; the sawmills whose planks no one near wants; a station in the woods
 joined to the line, with the money given, and a train with a full car of planks; the furniture made
 of them on the first train to Brookby, and what it earned against its planks and logs; how works
-merge into big and mega ones. The company: the Towns lens; the reports, with what stations and track
+merge into big and mega ones. Supply and demand: the two boards; the cards of the new year, two of
+supply and one of demand, the ones that suit the railway framed; and what the new levels did to
+prices. In the other chapters the year turns without the cards, the lowest tiles going up by
+themselves, until the tutorial is over. The company: the Towns lens; the reports, with what stations and track
 cost a month; buying control of an orchard whose apples the train carries and a lot of land, for
-both of which it gives the money; the supply and demand boards; what the company is worth against
+both of which it gives the money; what the company is worth against
 its target, and going bankrupt; and how to begin a game of one's own. Money given for a step skipped
 is taken back. A chapter after the first starts with the railway the first builds three months old,
-or goes on in the same game. As a step begins the tool in hand is put away, unless the step came by
+or ten for the cards of the next January, or goes on in the same game. As a step begins the tool in hand is put away, unless the step came by
 itself and wants that tool, time slows to its usual speed, and the windows over the map close unless
 the step goes on in them. The window (`railroads.ui.tutorial_panel`) stands clear of what its step
 is about: on the right, on the left for the lenses, at the lower left over the trains and the
-station window, and as one line under the boards. Its cross folds it to a small plate that opens it
+station window, and beside the boards, which leave it its column. Its cross folds it to a small plate that opens it
 again. The progress is saved with the game.
 
 A new game is set up first with:
