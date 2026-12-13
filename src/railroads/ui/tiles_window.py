@@ -515,7 +515,7 @@ class TilesWindow:
         notes = [era_line(tiles)]
         if self.choosing:
             notes.append(
-                f"Picks go up on 1 January {self.choosing}{DOT}no tile more than "
+                f"Paused until you pick{DOT}picks go up on 1 January {self.choosing}{DOT}no tile more than "
                 f"{MOST_APART} levels above the lowest on its board"
             )
         for note in notes:
