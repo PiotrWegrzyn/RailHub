@@ -1696,7 +1696,7 @@ ENGINE_LENGTHS: dict[str, float] = {
     "locomotion": 0.1012,
     "rocket": 0.0923,
     "lion": 0.1446,
-    "novelty": 0.056,
+    "novelty": 0.0623,
     "adler": 0.1089,
     "coppernob": 0.1615,
     "met_a": 0.138,
