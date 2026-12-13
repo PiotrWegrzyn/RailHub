@@ -5,7 +5,7 @@ The place is PLACE_SIZE cells a side. The land is drawn on the SQUARE_SIZE squar
 in (row, column) cells of the square; the game plays on the honeycomb of seven lots in the middle
 of the place, like any game (railroads.sim.lots), which holds the whole drawing, and the land
 around it is for sale. Two towns stand on it, Ashford in the west and Brookby in the east, with a
-coal mine in the hills to the north-west and a logging camp in the forest to the north-east. The
+coal field in the hills to the north-west and a logging camp in the forest to the north-east. The
 cells below are cells of the game's map, the honeycomb's window on the place (MAP_TOP, MAP_LEFT).
 """
 
@@ -68,9 +68,10 @@ HOUSE_CHANCE = (1.0, 1.0, 0.8, 0.4)
 CROWDED_FIELD = 8
 # The random numbers that pick which cells are built up, the same every time.
 LAYOUT_SEED = 1066
-# Where the mine, the logging camp and the hamlets beside them stand, on the drawn square, and
-# the peaks the mine sits under, in the hills at their foot.
+# Where the mines, the logging camp and the hamlets beside them stand, on the drawn square, and
+# the peaks the mines sit under, in the hills at their foot.
 MINE = (5, 6)
+MINES = (MINE, (4, 7), (6, 6), (4, 8))
 PEAKS = (2, 4)
 MILL = (6, 24)
 
@@ -82,6 +83,8 @@ CHICKEN_FARMS = ((17, 10), (17, 5), (16, 5))
 # two cells from the station there: out of its reach until it is raised a level.
 HOP_GARDEN = (17, 9)
 BREWERY = on_map((15, 22))
+# Where the tutorial asks for a station for the coal: on the free cell among the mines.
+COALBROOK_STATION = on_map((5, 7))
 
 H, T, F = BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FARM
 
@@ -94,8 +97,8 @@ def _layout() -> dict[Cell, tuple[BuildingKind, ...]]:
     """Ashford: a farming village of a few houses, a bakery and a church, among fields, orchards,
     chicken farms and a hop garden that make more food than it eats. Brookby: a market town of houses and tenements round a free cell,
     thinning out at its edges, with no fields near enough to feed it, so it wants the food
-    trains bring, and a brewery at its edge. A coal mine in the hills under the peaks and a logging camp in the forest, each
-    with a hamlet."""
+    trains bring, and a brewery at its edge. Four coal mines in the hills under the peaks and a logging camp in
+    the forest, with a hamlet at each."""
     grid = _grid()
     rng = np.random.default_rng(LAYOUT_SEED)
     village = {
@@ -130,7 +133,7 @@ def _layout() -> dict[Cell, tuple[BuildingKind, ...]]:
     church = next(cell for cell, steps in town if steps == 2 and cell in layout)
     layout[church] = (BuildingKind.CHURCH,) + layout[church][1:]
     layout[BREWERY] = (BuildingKind.BREWERY,)
-    layout[on_map(MINE)] = (BuildingKind.MINE,)
+    layout |= {on_map(cell): (BuildingKind.MINE,) for cell in MINES}
     layout[on_map((6, 7))] = (H, H)
     layout[on_map(MILL)] = (BuildingKind.LOGGING_CAMP,)
     layout[on_map((7, 23))] = (H,)

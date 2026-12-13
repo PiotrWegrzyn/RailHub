@@ -12,9 +12,16 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from railroads.sim.clock import MONTHS_PER_YEAR, SECONDS_PER_MONTH
-from railroads.sim.constructions import BuildingKind
+from railroads.sim.constructions import BuildingKind, TrackWidth
 from railroads.sim.demolition import DEMOLITION_PER_POINT
-from railroads.sim.finance import LEVEL_PRICES, STATION_UPKEEP, TRACK_PRICE
+from railroads.sim.finance import (
+    LEVEL_PRICES,
+    STATION_UPKEEP,
+    TRACK_PRICE,
+    TRACK_UPKEEP,
+    TRACK_WIDTH_FACTORS,
+    TRACK_WIDTH_UPKEEP_FACTORS,
+)
 from railroads.sim.game import Game
 from railroads.sim.goods import (
     FREIGHT_SHARE,
@@ -32,13 +39,21 @@ from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOTS
 from railroads.sim.points import Points
 from railroads.sim.railway import REACH_LEVEL
 from railroads.sim.reach import LOCAL_REACH
+from railroads.sim.routes import plan_route
 from railroads.sim.schedules import Schedule
 from railroads.sim.station_goods import Moved
 from railroads.sim.tiles import DEMAND_PICKS, SUPPLY_PICKS
 from railroads.sim.trade import BONUS_PER_GOOD, COLLECTION_RADIUS, DELIVERY_RADIUS
-from railroads.sim.trains import ENGINES, FIRST_ENGINE, Cargo, Stop
-from railroads.tutorial.place import ASHFORD_STATION, BREWERY, BROOKBY_STATION, SHOWN_FARM
-from railroads.words import dollars
+from railroads.sim.trains import ENGINES, FIRST_ENGINE, Cargo, Stop, Train
+from railroads.tutorial.place import (
+    ASHFORD_STATION,
+    BREWERY,
+    BROOKBY_STATION,
+    COALBROOK_STATION,
+    MINES,
+    SHOWN_FARM,
+)
+from railroads.words import counted, dollars, times
 
 # How far from the cell the tutorial marks a station may stand and still count.
 NEAR = 2
@@ -53,12 +68,15 @@ LINE_CELLS = BROOKBY_STATION[1] - ASHFORD_STATION[1]
 # What the brewery the tutorial shows makes a month, and the hops each beer takes.
 BREWING = RECIPES[BuildingKind.BREWERY]
 HOPS_A_BEER = BREWING.per_unit[Need.HOPS]
-# The speed it asks for while the brewery waits for its hops, which takes a round or two.
-BREWING_SPEED = 10
+# The speed it asks for while it waits for a train's whole round, as the brewery does for its hops.
+ROUND_SPEED = 10
 # What Ashford has to share a car with its wheat, in the order the tutorial drags it there.
 SHARING = (Good.APPLES, Good.CHICKENS)
 # The tab of the trains window the schedules are on.
 SCHEDULES_TAB = "Schedules"
+# How many coal cars the tutorial asks for, and how much of a car counts as full.
+COAL_CARS = 2
+FULL = 0.95
 
 
 @dataclass(frozen=True)
@@ -79,6 +97,8 @@ class Seen:
     engine: str | None = None
     # How many times as fast as usual time runs, 0 while it stands.
     speed: int = 1
+    # What the track tool lays while it is in hand.
+    laying: TrackWidth | None = None
 
 
 def near(game: Game, cell: Cell) -> list[Cell]:
@@ -124,8 +144,8 @@ def _listed(goods: Iterable[tuple[Good, float]]) -> str:
 
 @dataclass(frozen=True)
 class Line:
-    """A schedule between the two towns: its stops at Ashford and at Brookby, by their place in
-    it, None for one it lacks."""
+    """A schedule from one place to another: its stops there, by their place in it, None for one
+    it lacks."""
 
     schedule: Schedule
     out: int | None
@@ -189,8 +209,11 @@ def cars_back(game: Game) -> bool:
 
 def train_runs(game: Game) -> bool:
     """Whether a train runs between the two towns behind an engine that can get there."""
+    return _runs(game, line(game))
+
+
+def _runs(game: Game, found: Line | None) -> bool:
     schedules = game.railway.schedules
-    found = line(game)
     return (
         found is not None
         and found.complete
@@ -221,7 +244,7 @@ def delivery_told(game: Game) -> str:
     if month is None:
         return ""
     paid = sum(
-        amount * freight_of(good) * game.railway.price_factor(good)
+        _worth(game, good, amount)
         for taken in (month.at_once, month.handed)
         for (_, good), amount in taken.items()
     )
@@ -261,7 +284,7 @@ def mix_told(game: Game) -> str:
     if load is None:
         return ""
     good, amount = load
-    worth = amount * freight_of(good) * game.railway.price_factor(good)
+    worth = _worth(game, good, amount)
     return (
         f"This time it took {amount:,.0f} {good.value}, worth up to {dollars(worth)}. Next time "
         "it may be another."
@@ -325,15 +348,197 @@ def beer_brewed(game: Game) -> float:
 def beer_told(game: Game) -> str:
     """What the brewery made of its hops, and what both are worth."""
 
-    def worth(good: Good, amount: float) -> str:
-        return dollars(amount * freight_of(good) * game.railway.price_factor(good))
-
     beer = beer_brewed(game)
     hops = beer * HOPS_A_BEER
     return (
         f"It brewed {beer:,.0f} beer of {hops:,.0f} hops. The hops earned you "
-        f"{worth(Good.HOPS, hops)}; the beer would earn {worth(Good.BEER, beer)} by train."
+        f"{dollars(_worth(game, Good.HOPS, hops))}; the beer would earn "
+        f"{dollars(_worth(game, Good.BEER, beer))} by train."
     )
+
+
+def coal_station(game: Game) -> Cell | None:
+    """The player's station among the mines."""
+    return next(iter(near(game, COALBROOK_STATION)), None)
+
+
+def coal_joined(game: Game) -> bool:
+    """Whether track joins the station among the mines to the rest of the railway."""
+    return coal_station(game) in game.railway.connected()
+
+
+def coal_cells(game: Game) -> list[Cell]:
+    """Where to build the station among the mines, and then that and Brookby's, to join them."""
+    station = coal_station(game)
+    return [COALBROOK_STATION] if station is None else [station, *near(game, BROOKBY_STATION)[:1]]
+
+
+def price_of_the_coal_line(game: Game) -> float:
+    """What a station among the mines, its track to Brookby and a train cost at most, if there is
+    no such station yet."""
+    towns = near(game, BROOKBY_STATION)
+    if not towns or coal_station(game) is not None:
+        return 0.0
+    route = plan_route(game.constructions, COALBROOK_STATION, towns[0], bridging=game.bridging())
+    track = None if route is None else game.track_quote(route).price
+    station = game.station_quote(COALBROOK_STATION).price
+    return (station or 0.0) + (track or 0.0) + ENGINES[FIRST_ENGINE].price
+
+
+def coal_line(game: Game) -> Line | None:
+    """The schedule calling at the station among the mines."""
+    mines, towns = near(game, COALBROOK_STATION), near(game, BROOKBY_STATION)
+    lines = [
+        Line(schedule, _stop_at(schedule.stops, mines), _stop_at(schedule.stops, towns))
+        for schedule in game.railway.schedules.all
+    ]
+    return max(
+        (each for each in lines if each.out is not None),
+        key=lambda each: (_runs(game, each), each.complete),
+        default=None,
+    )
+
+
+def _coal_trains(game: Game) -> list[Train]:
+    found = coal_line(game)
+    return [] if found is None else game.railway.schedules.trains(found.schedule)
+
+
+def _takes_coal(cargo: Cargo) -> bool:
+    return Good.COAL in (cargo.goods if isinstance(cargo, Mix) else (cargo,))
+
+
+def coal_runs(game: Game) -> bool:
+    """Whether a train with a car for coal runs from the mines to Brookby."""
+    found = coal_line(game)
+    return found is not None and _runs(game, found) and any(map(_takes_coal, found.cars(found.out)))
+
+
+def coal_round(game: Game) -> float | None:
+    """What the last whole round of a train from the mines made, None before the first."""
+    return next(
+        (train.last_round for train in _coal_trains(game) if train.last_round is not None), None
+    )
+
+
+def _held_up(game: Game) -> Train | None:
+    """A train standing at a signal for another."""
+    return next((train for train in game.railway.trains if train.giving_way), None)
+
+
+def shared_track(game: Game) -> list[Cell]:
+    """The ends of the track both trains run on, where they wait for each other: where the lines
+    meet, and Brookby's station."""
+    track = {piece.cell for piece in game.constructions.track()}
+    meeting = [cell for cell in track if len(game.constructions.track_at(cell)) > 1]
+    return [*meeting, *near(game, BROOKBY_STATION)[:1]] if meeting else both_towns(game)
+
+
+def signal_seen(game: Game) -> bool:
+    """Whether a train stands at a signal, or the train from the mines got round without."""
+    return _held_up(game) is not None or coal_round(game) is not None
+
+
+def signal_told(game: Game) -> str:
+    """Which train waits for which."""
+    train = _held_up(game)
+    if train is None:
+        return ""
+    titles = game.railway.titles()
+    name, other = (titles.get(each, each) for each in (train.name, train.giving_way))
+    return f"{name} is waiting for {other}."
+
+
+def doubled(game: Game) -> bool:
+    """Whether half the line between the towns or as much track elsewhere is double or wider."""
+    wide = {track.cell for track in game.constructions.track() if track.width > TrackWidth.SINGLE}
+    return len(wide) >= LINE_CELLS // 2
+
+
+def price_of_a_second_track(game: Game) -> float:
+    """What a second track between the towns costs, if there is none yet."""
+    ends = both_towns(game)
+    if doubled(game) or len(ends) < 2:
+        return 0.0
+    route = plan_route(game.constructions, *ends, TrackWidth.DOUBLE, bridging=game.bridging())
+    return 0.0 if route is None else game.track_quote(route).price or 0.0
+
+
+def coal_ride(game: Game) -> float | None:
+    """What the last ride of a train from the mines to its next stop made, None before one."""
+    found = coal_line(game)
+    if found is None or found.out is None:
+        return None
+    return found.schedule.rides.get(found.out)
+
+
+def ride_told(game: Game) -> str:
+    """What the ride from the mines made."""
+    made = coal_ride(game)
+    if made is None:
+        return ""
+    if made < 0:
+        return (
+            f"The coal train lost {dollars(-made)} on its way to Brookby: it left before the "
+            "station had enough coal to pay for the ride."
+        )
+    return (
+        f"The coal train made {dollars(made)} on its way to Brookby. With both cars full it would "
+        "make more."
+    )
+
+
+def waits_for_coal(game: Game) -> bool:
+    """Whether a train from the mines waits for every car it takes coal in to fill."""
+    found = coal_line(game)
+    if found is None or found.out is None:
+        return False
+    stop = found.schedule.stops[found.out]
+    waits = [
+        wait for cargo, wait in zip(stop.cars, stop.car_waits(), strict=True) if _takes_coal(cargo)
+    ]
+    return bool(waits) and all(waits)
+
+
+def _coal_month(game: Game) -> Moved | None:
+    """The one of the last months trains brought Brookby most coal in."""
+    months = [
+        month
+        for cell in near(game, BROOKBY_STATION)
+        for goods in (game.railway.station_goods(cell),)
+        for month in (goods.moved, *goods.months_moved)
+    ]
+    return max(months, key=lambda month: month.unloaded.get(Good.COAL, 0.0), default=None)
+
+
+def full_load(game: Game) -> bool:
+    """Whether trains brought Brookby in a month as much coal as the coal train's cars carry."""
+    found, month = coal_line(game), _coal_month(game)
+    if found is None or month is None:
+        return False
+    cars = min(sum(map(_takes_coal, found.cars(found.out))), COAL_CARS)
+    full = cars * game.railway.car_capacity(Good.COAL, FIRST_ENGINE)
+    return month.unloaded.get(Good.COAL, 0.0) >= max(FULL * full, 1.0)
+
+
+def full_load_told(game: Game) -> str:
+    """What the full train brought, and what Brookby took of it at once."""
+    month = _coal_month(game)
+    if month is None:
+        return ""
+    amount = month.unloaded.get(Good.COAL, 0.0)
+    taken = sum(some for (_, good), some in month.at_once.items() if good is Good.COAL)
+    left = amount - taken
+    rest = " The rest waits at the station for next month." if left >= 1 else ""
+    return (
+        f"The train brought {amount:,.0f} coal and you earned "
+        f"{dollars(_worth(game, Good.COAL, taken))}.{rest}"
+    )
+
+
+def _worth(game: Game, good: Good, amount: float) -> float:
+    """What this much of a good earns."""
+    return amount * freight_of(good) * game.railway.price_factor(good)
 
 
 type Spots = Callable[[Game, Seen], tuple[str, ...]]
@@ -406,6 +611,58 @@ def _hops_spots(game: Game, seen: Seen) -> tuple[str, ...]:
     return () if found is None or found.out is None else (f"cargo:{found.out}:{Good.HOPS.value}",)
 
 
+def _coal_place_spots(game: Game, seen: Seen) -> tuple[str, ...]:
+    """The tool for the station among the mines, then the one for its track."""
+    return ("tool:Station",) if coal_station(game) is None else ("tool:Track",)
+
+
+def _open_schedule(found: Line, seen: Seen) -> tuple[str, ...]:
+    """What leads to a schedule of several; none once it is open."""
+    return to_schedules(seen) or (
+        () if found.schedule.name == seen.schedule else (f"schedule:{found.schedule.name}",)
+    )
+
+
+def _coal_train_spots(game: Game, seen: Seen) -> tuple[str, ...]:
+    """A new schedule, its stops and cars, and a train for it, one at a time."""
+    if seen.buying_train:
+        return _buy_spots(game, seen)
+    if leading := to_schedules(seen):
+        return leading
+    found = coal_line(game)
+    if found is None:
+        new = any(
+            each.name == seen.schedule and not each.stops for each in game.railway.schedules.all
+        )
+        return _adding(game, COALBROOK_STATION) if new else ("new_schedule",)
+    if leading := _open_schedule(found, seen):
+        return leading
+    if found.back is None:
+        return _adding(game, BROOKBY_STATION)
+    if sum(map(_takes_coal, found.cars(found.out))) < COAL_CARS:
+        return (f"cargo:{found.out}:{Good.COAL.value}",)
+    return ("buy_train",)
+
+
+def _adding(game: Game, place: Cell) -> tuple[str, ...]:
+    """The list of stations, and on it the one by a place."""
+    return ("add_stop", *(f"stop:{game.railway.name_of(cell)}" for cell in near(game, place)[:1]))
+
+
+def _second_track_spots(game: Game, seen: Seen) -> tuple[str, ...]:
+    if seen.laying is None:
+        return ("tool:Track",)
+    return ("width:Double",) if seen.laying == TrackWidth.SINGLE else ()
+
+
+def _full_load_spots(game: Game, seen: Seen) -> tuple[str, ...]:
+    """The way to the lock at the head of the coal train's cars."""
+    found = coal_line(game)
+    if found is None:
+        return to_schedules(seen)
+    return _open_schedule(found, seen) or (f"locks:{found.out}",)
+
+
 def _drag_spots(game: Game, seen: Seen) -> tuple[str, ...]:
     """The next good to share a car with wheat, to load at Ashford, and the car there to drop it
     on."""
@@ -432,7 +689,7 @@ class Step:
     # The cells to click on the map and the buttons to click (railroads.ui.spotlight).
     cells: Callable[[Game], list[Cell]] = lambda game: []
     spots: Spots = lambda game, seen: ()
-    # The cells to take the view to where there is nothing to click on the map.
+    # The cells to take the view to, if not to those to click on the map.
     sights: Callable[[Game], list[Cell]] = lambda game: []
     # Whether the first of its spots is dragged onto the second, with an arrow between them.
     drags: bool = False
@@ -720,9 +977,9 @@ GOODS: tuple[Step, ...] = (
                 f"{BREWING.most:.0f} beer of {BREWING.most * HOPS_A_BEER:.0f} hops a month."
             ),
         ),
-        f"Press x{BREWING_SPEED} and wait until the hops come and the brewery brews.",
+        f"Press x{ROUND_SPEED} and wait until the hops come and the brewery brews.",
         lambda game, seen: beer_brewed(game) >= 1,
-        spots=_at_speed(BREWING_SPEED),
+        spots=_at_speed(ROUND_SPEED),
         sights=both_towns,
         told=beer_told,
     ),
@@ -739,6 +996,118 @@ GOODS: tuple[Step, ...] = (
         lambda game, seen: seen.selected == BREWERY,
         lambda game: [BREWERY],
         opens_card=True,
+    ),
+)
+
+
+TRAINS: tuple[Step, ...] = (
+    Step(
+        "Coal in the hills",
+        (
+            (
+                f"Homes in Brookby have nothing to heat with, and {counted(len(MINES))} mines in the hills "
+                "dig coal no one there takes. New track can join the track you have: trains find "
+                "the shortest way through all of it."
+            ),
+            "You have been given the money for the station, its track and a train.",
+        ),
+        "Build a station on the marked cell, then lay track from it to the Brookby station.",
+        lambda game, seen: coal_joined(game),
+        coal_cells,
+        _coal_place_spots,
+        sights=lambda game: [COALBROOK_STATION, *both_towns(game)],
+        gift=price_of_the_coal_line,
+    ),
+    Step(
+        "A coal train",
+        (
+            (
+                "Every schedule has trains of its own. This one carries coal to Brookby and, to "
+                "keep it simple, comes home with nothing."
+            ),
+        ),
+        f"Open Trains, press New schedule, add Coalbrook and then Brookby, load {COAL_CARS} cars "
+        f"of coal at Coalbrook and buy a {ENGINES[FIRST_ENGINE].title}.",
+        lambda game, seen: coal_runs(game),
+        spots=_coal_train_spots,
+        in_windows=True,
+    ),
+    Step(
+        "Red signals",
+        (
+            (
+                "Trains going opposite ways can't pass on a single track. Signals let one through, "
+                "and the other stands at a red one until the way is clear."
+            ),
+        ),
+        f"Press x{WAITING_SPEED} and watch until one train has to wait for the other.",
+        lambda game, seen: signal_seen(game),
+        spots=_at_speed(WAITING_SPEED),
+        sights=shared_track,
+        told=signal_told,
+    ),
+    Step(
+        "A second track",
+        (
+            (
+                "On double track trains pass each other. It costs "
+                f"{times(TRACK_WIDTH_FACTORS[TrackWidth.DOUBLE])} as much as single and "
+                f"{dollars(TRACK_UPKEEP * TRACK_WIDTH_UPKEEP_FACTORS[TrackWidth.DOUBLE], cents=True)} "
+                f"a cell a month to keep instead of {dollars(TRACK_UPKEEP, cents=True)}, so lay it "
+                "where trains wait, not everywhere. You have been given the money."
+            ),
+        ),
+        "Pick Track (2) and Double beside it, then click the Ashford station and the Brookby "
+        "station.",
+        lambda game, seen: doubled(game),
+        both_towns,
+        _second_track_spots,
+        gift=price_of_a_second_track,
+    ),
+    Step(
+        "What a ride earns",
+        (
+            (
+                "An engine costs the same for every cell it runs, with full cars or empty ones, "
+                "and every car costs a little each time it leaves a stop. Trains shows what each "
+                "train's last ride and whole round made after that, and a loss in red."
+            ),
+        ),
+        f"Press x{ROUND_SPEED} and wait until the coal train gets to Brookby.",
+        lambda game, seen: coal_ride(game) is not None,
+        spots=_at_speed(ROUND_SPEED),
+        sights=lambda game: [*near(game, COALBROOK_STATION)[:1], *both_towns(game)],
+        told=ride_told,
+    ),
+    Step(
+        "Wait for a full load",
+        (
+            (
+                "With its padlocks shut a train stands at the station until its cars are full. "
+                "That suits goods that keep, like coal. Passengers and mail wait only a month, so "
+                "leave theirs open. The big padlock shuts them all, the small ones one car each."
+            ),
+        ),
+        "Open Trains and the coal train's schedule, and click the big padlock before its coal "
+        "cars.",
+        lambda game, seen: waits_for_coal(game),
+        spots=_full_load_spots,
+        in_windows=True,
+    ),
+    Step(
+        "A train that pays",
+        (
+            (
+                "When a train loses money, look for empty cars, a long way home with nothing, or "
+                "time spent at red signals. A second train on the same line earns only if there is "
+                "more to carry."
+            ),
+        ),
+        f"Press x{ROUND_SPEED} and wait until a full coal train comes to Brookby.",
+        lambda game, seen: full_load(game),
+        spots=_at_speed(ROUND_SPEED),
+        sights=lambda game: [*near(game, COALBROOK_STATION)[:1], *both_towns(game)],
+        told=full_load_told,
     ),
 )
 
@@ -838,6 +1207,7 @@ class Chapter:
 CHAPTERS = (
     Chapter("Basics", "Stations, track, a train and its first delivery", 7, BASICS),
     Chapter("Goods", "Who gets what, how far a station reaches and a first chain", 4, GOODS),
+    Chapter("Trains", "A second line, signals, double track and full loads", 6, TRAINS),
     Chapter("The company", "Towns, shares, supply and demand, and more land", 3, COMPANY),
 )
 # Every step, the chapters one after another.

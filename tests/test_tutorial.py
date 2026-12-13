@@ -9,7 +9,7 @@ from test_app_frame import context, frame, shell_frame
 
 from railroads.land import buy_lot_steps
 from railroads.saves import SavedGame, Saves
-from railroads.sim.constructions import Building, BuildingKind
+from railroads.sim.constructions import Building, BuildingKind, TrackWidth
 from railroads.sim.demolition import DEMOLITION_PER_POINT
 from railroads.sim.finance import START_CASH, TRACK_PRICE
 from railroads.sim.game import Game
@@ -30,6 +30,7 @@ from railroads.tutorial.place import (
     BREWERY,
     BROOKBY_STATION,
     BUILDINGS,
+    COALBROOK_STATION,
     MAP_COLS,
     MAP_ROWS,
     SHOWN_FARM,
@@ -103,6 +104,46 @@ def routed(game: Game, train: Train, stops: list[Stop]) -> Schedule:
     schedule.stops[:] = stops
     schedules.settle(schedule, replan=True)
     return schedule
+
+
+def lay_coal_line(game: Game) -> None:
+    game.build_station(COALBROOK_STATION)
+    game.lay_track(COALBROOK_STATION, BROOKBY_STATION)
+
+
+def coal_train(game: Game) -> None:
+    schedules = game.railway.schedules
+    schedule = schedules.new()
+    schedule.stops[:] = [Stop(COALBROOK_STATION, [Good.COAL] * 2), Stop(BROOKBY_STATION)]
+    schedules.settle(schedule, replan=True)
+    game.railway.buy(schedule=schedule)
+
+
+def with_coal_line() -> SavedGame:
+    """The Trains chapter with the mines' station joined to Brookby's."""
+    saved = make_tutorial(2)
+    saved.game.finances.cash = 1_000_000.0
+    lay_coal_line(saved.game)
+    return saved
+
+
+def with_coal_train() -> SavedGame:
+    saved = with_coal_line()
+    coal_train(saved.game)
+    return saved
+
+
+def run_until(saved: SavedGame, done, months: int = 8) -> float:
+    """Runs the trains until this is so, at most for so many months, and returns how many it
+    took."""
+    moves = 300
+    for move in range(months * moves):
+        if done():
+            return move / moves
+        saved.game.time_passed(1 / moves)
+        if move % moves == moves - 1:
+            saved.game.month(saved.rng)
+    raise AssertionError(f"Not within {months} months")
 
 
 def test_the_tutorial_starts_with_the_same_land_and_buildings_every_time() -> None:
@@ -193,6 +234,13 @@ def test_the_tutorial_starts_on_its_first_step_looking_at_ashford() -> None:
         ("What will it take?", lambda: with_train([Mix((Good.WHEAT, Good.APPLES))])),
         ("Making and using goods", lambda: make_tutorial().game),
         ("Satisfaction", lambda: make_tutorial().game),
+        ("Coal in the hills", lambda: make_tutorial(2).game),
+        ("A coal train", lambda: with_coal_line().game),
+        ("Red signals", lambda: with_coal_train().game),
+        ("A second track", lambda: with_coal_train().game),
+        ("What a ride earns", lambda: with_coal_train().game),
+        ("Wait for a full load", lambda: with_coal_train().game),
+        ("A train that pays", lambda: with_coal_train().game),
         ("Passengers and towns", lambda: make_tutorial().game),
         ("Shares", lambda: make_tutorial().game),
         ("Supply and demand", lambda: make_tutorial().game),
@@ -408,6 +456,107 @@ def test_hops_reach_the_brewery_only_once_the_station_is_raised(level: int, brew
 
     assert step("Hops for the brewery").done(game, NOTHING_SEEN)
     assert step("From hops to beer").done(game, NOTHING_SEEN) == brews
+
+
+def test_the_coal_line_costs_no_more_than_the_tutorial_gives_for_it() -> None:
+    game = make_tutorial(2).game
+    cash = game.finances.cash
+    tutorial = Tutorial(step=STEPS.index(step("Coal in the hills")))
+    tutorial.update(game, NOTHING_SEEN)
+
+    game.build_station(COALBROOK_STATION)
+    game.lay_track(COALBROOK_STATION, BROOKBY_STATION)
+    game.railway.buy()
+    tutorial.update(game, NOTHING_SEEN)
+
+    assert tutorial.done
+    assert game.finances.cash >= cash
+
+
+def test_the_second_track_costs_what_the_tutorial_gives_for_it() -> None:
+    game = with_coal_train().game
+    cash = game.finances.cash
+    tutorial = Tutorial(step=STEPS.index(step("A second track")))
+    tutorial.update(game, NOTHING_SEEN)
+
+    game.lay_track(ASHFORD_STATION, BROOKBY_STATION, TrackWidth.DOUBLE)
+    tutorial.update(game, NOTHING_SEEN)
+
+    assert tutorial.done
+    assert game.finances.cash == pytest.approx(cash)
+
+
+def test_only_the_button_to_click_next_is_framed_on_the_way_to_a_coal_train() -> None:
+    saved = with_coal_line()
+    schedules = saved.game.railway.schedules
+    train_step = step("A coal train")
+    open_tab = Seen(trains_tab="Schedules", schedule=schedules.all[0].name)
+    framed = [train_step.spots(saved.game, NOTHING_SEEN), train_step.spots(saved.game, open_tab)]
+    new = schedules.new()
+    shown = replace(open_tab, schedule=new.name)
+
+    for stops in (
+        [],
+        [Stop(COALBROOK_STATION)],
+        [Stop(COALBROOK_STATION), Stop(BROOKBY_STATION)],
+        [Stop(COALBROOK_STATION, [Good.COAL, Good.COAL]), Stop(BROOKBY_STATION)],
+    ):
+        new.stops[:] = stops
+        framed.append(train_step.spots(saved.game, shown))
+    framed.append(train_step.spots(saved.game, open_tab))
+
+    assert framed == [
+        ("trains",),
+        ("new_schedule",),
+        ("add_stop", "stop:Coalbrook"),
+        ("add_stop", "stop:Brookby"),
+        ("cargo:0:coal",),
+        ("buy_train",),
+        (f"schedule:{new.name}",),
+    ]
+
+
+def test_a_train_waits_for_the_other_at_a_signal_on_the_single_track() -> None:
+    saved = with_coal_train()
+    game = saved.game
+    tutorial = Tutorial(step=STEPS.index(step("Red signals")))
+
+    run_until(saved, lambda: tutorial.update(game, NOTHING_SEEN) or tutorial.done, months=2)
+
+    assert " is waiting for " in tutorial.told[tutorial.step]
+
+
+def test_the_first_ride_of_the_coal_train_tells_what_it_lost() -> None:
+    saved = with_coal_train()
+    game = saved.game
+    tutorial = Tutorial(step=STEPS.index(step("What a ride earns")))
+
+    run_until(saved, lambda: tutorial.update(game, NOTHING_SEEN) or tutorial.done)
+
+    made = game.railway.schedules.all[-1].rides[0]
+    assert made < 0
+    assert f"lost {dollars(-made)}" in tutorial.told[tutorial.step]
+
+
+def test_a_coal_train_waiting_for_full_cars_pays() -> None:
+    saved = with_coal_train()
+    game = saved.game
+    schedules = game.railway.schedules
+    schedule = schedules.all[-1]
+    full_load = step("Wait for a full load")
+    tutorial = Tutorial(step=STEPS.index(step("A train that pays")))
+    run_until(saved, lambda: step("What a ride earns").done(game, NOTHING_SEEN))
+    first = schedule.rides[0]
+    framed = full_load.spots(game, Seen(trains_tab="Schedules", schedule=schedule.name))
+
+    schedule.stops[0].wait_for_load = True
+    schedules.settle(schedule)
+    run_until(saved, lambda: tutorial.update(game, NOTHING_SEEN) or tutorial.done)
+
+    assert framed == ("locks:0",)
+    assert full_load.done(game, NOTHING_SEEN)
+    assert tutorial.told[tutorial.step].startswith("The train brought 178 coal and you earned $")
+    assert schedule.rides[0] > 0 > first
 
 
 def test_every_step_is_in_one_chapter_and_a_chapter_starts_at_its_first_step() -> None:
@@ -673,6 +822,13 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
     do_next(lambda: cars(0, three, Good.PASSENGERS, Good.HOPS))
     do_next(months=4)
     do_next(lambda: setattr(view, "selected", BREWERY))
+    do_next(lambda: lay_coal_line(game))
+    do_next(lambda: coal_train(game))
+    do_next(months=4)
+    do_next(lambda: game.lay_track(ASHFORD_STATION, BROOKBY_STATION, TrackWidth.DOUBLE))
+    do_next()
+    do_next(lambda: setattr(schedules.all[1].stops[0], "wait_for_load", True))
+    do_next(months=4)
     do_next(lambda: setattr(view, "lens", Lens.TOWNS))
     do_next(lambda: game.growth.owners.buy(SHOWN_FARM, BuildingKind.FARM))
     do_next(lambda: setattr(app.tiles, "open", True))
@@ -691,7 +847,7 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
 
     assert shown == [step.title for step in STEPS[:-1]]
     assert earned > 0
-    assert app.clock.months == 11
+    assert app.clock.months == 19
     assert tutorial.current is None
     assert tutorial.finished == set(range(1, len(STEPS) - 1))
 
