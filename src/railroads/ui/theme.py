@@ -654,12 +654,12 @@ def good_icon(good: Good | Need, *, framed: bool = False, size: float = ICON_SIZ
 @cache
 def icon_name(good: Good | Need) -> str:
     """What hovering a good's icon says: its name and what one unit of it is, and for a category
-    of goods what is in it."""
+    of goods what is in it, by the alphabet."""
     if isinstance(good, Good):
         return unit_label(good)
     goods = FITS.get(good, ())
     if len(goods) > 1:
-        return f"{good.value}: {', '.join(each.value for each in goods)}"
+        return f"{good.value}: {', '.join(sorted(each.value for each in goods))}"
     return good.value
 
 
