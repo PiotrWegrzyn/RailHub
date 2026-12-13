@@ -433,8 +433,9 @@ The ideas every change to the game should follow.
   bed a little above the ground. It is a model at the scale of the houses, lit by the same sun as the
   buildings: dark timber sleepers on grey-brown ballast of small stones, on a low bank that runs
   out into the ground beside it with no dark rim round it, and thin rails whose heads catch the
-  light. Two tracks side by side lie 5 metres apart, so that two trains passing show both. Where tracks part, long timbers lie under both. From afar its sleepers are drawn two or
-  four as one rather than melt into stripes. On hills and mountains it rises with the ground on
+  light. Two tracks side by side lie 5 metres apart, so that two trains passing show both. Where
+  tracks part, long timbers lie under both. From afar its sleepers are drawn two or four as one
+  rather than melt into stripes. On hills and mountains it rises with the ground on
   a smoothed bed, with no spikes at bends, and runs out onto the plain at their foot with no
   step. A station there stands level, as high as its track runs out of it.
 - Track climbs to a bridge on supports like the bridge's own, never on a bank of earth: on timber
