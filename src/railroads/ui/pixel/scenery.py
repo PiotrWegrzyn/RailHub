@@ -194,12 +194,12 @@ VARIED_SPRITES = {
     BuildingKind.FLATS: "flats",
     BuildingKind.SKYSCRAPER: "skyscraper",
     BuildingKind.FISHERY: "fishery",
+    BuildingKind.MINE: "mine",
 }
 
 
 BUILDING_SPRITES = {
     BuildingKind.FARM: "farm",
-    BuildingKind.MINE: "mine",
     BuildingKind.FACTORY: "factory",
     BuildingKind.BIG_FACTORY: "big_factory",
     BuildingKind.MEGA_FACTORY: "mega_factory",
@@ -2114,12 +2114,13 @@ def lone_trees(sheet: SpriteSheet) -> list[int]:
 
 
 def pictures_of(sheet: SpriteSheet, kind: BuildingKind) -> list[int]:
-    """Every sprite a building of the kind is drawn with: its looks, or its one sprite and its
+    """Every sprite a building of the kind is drawn with: its looks, or its one sprite, and their
     pictures for each way it lies on its half (railroads.ui.pixel.art.layouts)."""
     if kind in VARIED_SPRITES:
-        return sheet.variants(VARIED_SPRITES[kind])
-    first = sheet.index(BUILDING_SPRITES[kind])
-    return sorted({sheet.laid(first, layout) for layout in (None, *LAYOUT_TURNS)})
+        looks = sheet.variants(VARIED_SPRITES[kind])
+    else:
+        looks = [sheet.index(BUILDING_SPRITES[kind])]
+    return sorted({sheet.laid(look, layout) for look in looks for layout in (None, *LAYOUT_TURNS)})
 
 
 def buildings_drawn(
