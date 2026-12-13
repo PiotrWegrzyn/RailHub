@@ -1911,7 +1911,9 @@ for, then one filling at least 70% of its room there, and of goods as full, the 
 which pays best at the next stop. Cars choose from the front, and each takes only a good its engine
 can pull it full of on top of those in front; one with none light enough stays at the station
 (`docs/loading-cars.md`; in the game the Loading cars tab of
-the help and the (?) over a schedule's stops). Trains run through
+the help and the (?) over a schedule's stops). While the player sets up a schedule, from a change of its stops
+or cars, or at once while it has no cars, its trains wait at their stops; Done, leaving the schedule or closing the window
+lets them go. Trains run through
 stations on the way that are not among their stops, and can turn round in any station, but not on open track. Each time a train sets off it takes
 the shortest way to its next stop over all the track there is. Trains keep out of each other's way
 by block signals: semaphores, striped red and white, stand wherever track leaves a station, runs
