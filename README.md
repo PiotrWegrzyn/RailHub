@@ -355,6 +355,13 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     say who walks, what drives and what waits at the kerbs of which roads in which ages and how
     often. All the roads are worked out at once, so that nothing comes twice along one and alike
     things lie far apart, and a road keeps what it has while the town round it changes.
+  - **Level crossings** (`crossings`, `art.level_crossings`): where track crosses such a road on the
+    level, but not on the way up to a bridge, at a buffer stop or before an engine shed, what closes
+    the road goes by the age of the streets and by its surface. Each side of a crossing is a sprite
+    turned along the six ways a road runs, and so is the hut of who minds it, left out where
+    something stands already. What drives there queues before it (`kerbside`). The road rising to
+    the rails and what lies between them are strips of the track's own (`track_ribbons.crossing`),
+    drawn under its rails, so they fit however wide the track is and however it runs.
   - **Gardens, parks, squares and markets** (`town_fillers`, `plots`, `plot_layouts`): what
     fills the empty sixths of town cells, by the people round them. A layout says what stands
     where, in metres, on one sixth of a cell, on two side by side or in the middle of a cell with

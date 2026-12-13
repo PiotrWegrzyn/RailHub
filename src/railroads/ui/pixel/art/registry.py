@@ -132,6 +132,7 @@ from railroads.ui.pixel.art.industry import (
     works,
 )
 from railroads.ui.pixel.art.layouts import HEX_TURN, LAYOUT_TURNS, laid_name
+from railroads.ui.pixel.art.level_crossings import CROSSINGS
 from railroads.ui.pixel.art.lit_scene import Scene, few_colours
 from railroads.ui.pixel.art.luxury_crafts import crystal_glassworks, perfumery, sculptor
 from railroads.ui.pixel.art.luxury_houses import chocolate_factory, fashion_house, piano_factory
@@ -276,6 +277,7 @@ LIT = frozenset(
         *REFINERIES,
         *(laid_name(mine, way) for mine in COAL_MINES for way in LAYOUT_TURNS),
         *STREET_LIFE,
+        *CROSSINGS,
         *PLOT_SPRITES,
         *PLOT_GROUNDS,
         *(f"skyscraper_{BLOCKS + i}" for i in range(len(SLENDER))),
@@ -440,6 +442,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
 MASTER_RESOLUTION = 24
 
 SPRITES |= FACILITIES | PORTS | STATIONS | FENCES | STREET_LIFE | PLOT_SPRITES | PLOT_GROUNDS
+SPRITES |= CROSSINGS
 SPRITES |= {
     f"{name}_{look}": partial(draw, look)
     for name, (draw, looks) in (GROVE_PLANTS | DRY_LAND | MEADOW | PLOT_TREES).items()

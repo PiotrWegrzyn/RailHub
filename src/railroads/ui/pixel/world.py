@@ -27,6 +27,7 @@ from railroads.sim.tilemap import Relief, TileMap
 from railroads.sim.track_rules import TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.crops import FIELD_REACH, crop_sprites, crops_in
+from railroads.ui.pixel.crossings import Crossings, Exits
 from railroads.ui.pixel.drylands import DRY_TALL, DRY_WIDE, dry_land_in, dry_looks
 from railroads.ui.pixel.farm_lands import LAND_REACH, land_sprites, lands_in
 from railroads.ui.pixel.ground import Ground, floor_on
@@ -186,6 +187,12 @@ class PixelWorld:
             tile_map, constructions, self.projection, angle_deg, self.elevation, streets
         )
         yield
+        # Where track leaves its cells, for roads to cross it there
+        # (railroads.ui.pixel.crossings), kept until track or stations change.
+        self._exits: Exits | None = None
+        self._exits_version = -1
+        self._cross()
+        yield
         self.scenery = yield from Scenery.of_steps(
             tile_map,
             constructions,
@@ -195,6 +202,7 @@ class PixelWorld:
             elevation=self.elevation,
             roads=self.ground.road_table,
             streets=self.ground.streets,
+            crossings=self.crossings,
         )
         yield
         self.plots = laid_plots(constructions, self.projection, self.ground.streets.age)
@@ -271,6 +279,8 @@ class PixelWorld:
         self._grade()
         yield from self.ground.refresh_steps()
         yield
+        self._cross()
+        yield
         self.scenery = yield from Scenery.of_steps(
             self.tile_map,
             self.constructions,
@@ -280,6 +290,7 @@ class PixelWorld:
             self.elevation,
             self.ground.road_table,
             self.ground.streets,
+            self.crossings,
         )
         yield
         self.plots = laid_plots(self.constructions, self.projection, self.ground.streets.age)
@@ -287,6 +298,16 @@ class PixelWorld:
         self._mark_yards()
         self.buildings_version += 1
         return self._chunks_around(cells) | self._chunks_resurfaced()
+
+    def _cross(self) -> None:
+        """Finds where town roads cross the track now (railroads.ui.pixel.crossings)."""
+        version = self.constructions.railway_version
+        if self._exits is None or version != self._exits_version:
+            cells = {piece.cell for piece in self.constructions.track()}
+            cells.update(self.constructions.every_station_cell())
+            self._exits, self._exits_version = Exits.of(self.track, cells), version
+        self.crossings = Crossings.of(self._exits, self.ground.road_table, self.ground.streets)
+        self.track.paved = self.crossings.paved
 
     def _grade(self) -> None:
         """Levels terraces for the buildings in the mountains if buildings changed, and grades
@@ -1074,9 +1095,18 @@ class PixelWorld:
         turns: Mapping[Cell, tuple[int, int]] | None = None,
     ) -> FloatArray:
         """Track not laid yet, over `width` by `height` art pixels from (`left`, `top`), drawn
-        as laid track would be, with the stations it turns (TrackArt.planning): lifted with the
-        ground and hidden behind raised ground in front of it."""
+        as laid track would be, with the stations it turns (TrackArt.planning): paved where town
+        roads will cross it, lifted with the ground and hidden behind raised ground in front of
+        it."""
         art = self.track.planning(pieces, turns)
+        cells = {piece.cell for piece in pieces}
+        cells |= {
+            self.tile_map.grid.track_exit(piece.cell, point)[0]
+            for piece in pieces
+            for point in piece.ends
+        }
+        exits = Exits.of(art, cells)
+        art.paved = Crossings.of(exits, self.ground.road_table, self.ground.streets).paved
         raised = self.elevation.area(left, top, width, height + MOST_LIFT)
         if raised is None:
             return art.layer(pieces, left, top, width, height, resolution, stations=False)
