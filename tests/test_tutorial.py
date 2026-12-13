@@ -431,7 +431,8 @@ def test_a_train_bought_with_its_schedule_open_leaves_as_the_next_step_begins(
     app = at_step(replace(saved, game=game), "A train")
     schedule = game.railway.schedules.all[0]
     trains = app.view.build.trains
-    trains.open, trains.tab, trains.chosen_schedule = True, SCHEDULES_TAB, schedule.name
+    trains.open, trains._pick_tab, trains.chosen_schedule = True, SCHEDULES_TAB, schedule.name
+    frame(app)
     frame(app)
     schedule.stops[0].cars.append(Good.WHEAT)
     game.railway.buy(schedule=schedule)
