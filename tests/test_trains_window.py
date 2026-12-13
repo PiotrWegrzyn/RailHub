@@ -2,7 +2,7 @@ from collections.abc import Callable, Iterator
 
 import pytest
 from imgui_bundle import hello_imgui, imgui
-from screens import FakeTexture, gui_context
+from screens import FakeTexture, gui_context, plain_land
 
 from builders import joined_stations
 from railroads.catalogue import engine_figures
@@ -129,7 +129,7 @@ def test_the_buy_button_stays_at_the_top_while_a_long_list_of_trains_scrolls(
     for _ in range(60):
         railway.buy()
     window = TrainsWindow(open=True)
-    ground = (imgui.ImTextureRef(1), railway.constructions.tile_map.grid.size())
+    land = plain_land(railway)
     scrolls: list[float] = []
     button = imgui.button
 
@@ -142,7 +142,7 @@ def test_the_buy_button_stays_at_the_top_while_a_long_list_of_trains_scrolls(
 
     for _ in range(3):
         imgui.new_frame()
-        window.draw(railway, lambda _: {}, lambda: ground, picture)
+        window.draw(railway, lambda _: {}, land, picture)
         imgui.end_frame()
 
     assert scrolls[-1] == 0.0
@@ -155,10 +155,10 @@ def picture(
 
 
 def draw_frames(window: TrainsWindow, railway: Railway, count: int = 2) -> None:
-    ground = (imgui.ImTextureRef(1), railway.constructions.tile_map.grid.size())
+    land = plain_land(railway)
     for _ in range(count):
         imgui.new_frame()
-        window.draw(railway, lambda _: {}, lambda: ground, picture)
+        window.draw(railway, lambda _: {}, land, picture)
         imgui.end_frame()
 
 
@@ -536,7 +536,7 @@ def test_the_buy_button_stays_in_sight_under_the_engines_figures(
     routed(railway, first, [Stop((6, 3)), Stop((6, 20))])
     window = TrainsWindow(open=True)
     window.buy.open_for(railway.schedules.of(first))
-    ground = (imgui.ImTextureRef(1), railway.constructions.tile_map.grid.size())
+    land = plain_land(railway)
     places: list[tuple[float, float]] = []
     button = imgui.button
 
@@ -554,7 +554,7 @@ def test_the_buy_button_stays_in_sight_under_the_engines_figures(
 
     for _ in range(3):
         imgui.new_frame()
-        window.draw(railway, lambda _: {}, lambda: ground, tall_picture)
+        window.draw(railway, lambda _: {}, land, tall_picture)
         imgui.end_frame()
 
     bottom, edge = places[-1]

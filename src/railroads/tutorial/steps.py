@@ -1837,8 +1837,7 @@ class Tutorial:
     given: dict[int, float] = field(default_factory=dict)
     # What each step told once it was done, if it tells anything.
     told: dict[int, str] = field(default_factory=dict)
-    # Whether the player folded the tutorial away to a small plate, and whether it is over.
-    folded: bool = False
+    # Whether it is over.
     closed: bool = False
     # For how many seconds the step has been shown, how many are left until it goes on by itself
     # and of how many; none left to wait for a step that goes on only by a click.
@@ -1876,10 +1875,10 @@ class Tutorial:
         return ("schedule_done",) if self.standing else step.spots(game, seen)
 
     def works(self, game: Game, seen: Seen) -> tuple[str, ...] | None:
-        """The only buttons that open something now, None for all: once the tutorial is over,
-        folded away or at a step that leaves the player free."""
+        """The only buttons that open something now, None for all: once the tutorial is over
+        or at a step that leaves the player free."""
         step = self.current
-        return None if step is None or self.folded or step.free else self.spots(game, seen)
+        return None if step is None or step.free else self.spots(game, seen)
 
     @property
     def station(self) -> Cell | None:

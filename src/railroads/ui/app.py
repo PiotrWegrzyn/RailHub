@@ -442,7 +442,7 @@ class App:
 
     def _point_the_way(self) -> None:
         """Frames what the tutorial's step wants clicked and marks its cells on the map, until
-        its task is done or while it is folded away. As a step begins, the tool in hand is put away,
+        its task is done. As a step begins, the tool in hand is put away,
         so a click too many on Next builds nothing, unless the step came by itself and wants that
         very tool, time slows to its usual speed, so months don't
         pass while the player reads, the view goes to the step's cells, and unless it goes on in
@@ -480,7 +480,7 @@ class App:
             COLUMN if step is not None and self._tutorial_place() == Place.RIGHT else 0.0
         )
         asked = tutorial.asked
-        if asked is None or tutorial.folded or (asked.task and tutorial.done):
+        if asked is None or (asked.task and tutorial.done):
             spotlight.want(())
             self.view.spotlit = {}
             return
