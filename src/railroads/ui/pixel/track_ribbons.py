@@ -2,6 +2,7 @@
 strips along each track, its ribbons (Ribbons), from which the shader works out every sleeper, rail
 and stone itself (railroads.ui.pixel.track_glsl)."""
 
+import itertools
 import math
 from dataclasses import dataclass
 
@@ -99,6 +100,9 @@ FAINTEST_HEAD = 0.42
 # strewn with stones at their foot, the sleepers with their shadows, the shadows of the rails and
 # the rails.
 BED, BANK, SLEEPERS, RAIL_SHADE, RAILS = range(10, 15)
+# And where a town's road crosses the track (railroads.ui.pixel.crossings): the road rising to the
+# rails over the sides of the ballast and between two tracks, and what lies between the rails.
+ROADWAY, PAVED = 15, 16
 # How many floats each vertex holds, as railroads.ui.pixel.track_art.TRIANGLE_FLOATS.
 VERTEX = 9
 
@@ -263,6 +267,78 @@ def rails(lanes: list[Lane]) -> list[Floats]:
 def sleeper_count(metres: float) -> int:
     """How many sleepers lie under a track this long."""
     return max(SLEEPERS_BY, SLEEPERS_BY * round(metres / APART / SLEEPERS_BY))
+
+
+# How far from the middle of a track what lies between and beside its rails reaches where a road
+# crosses it, in metres, and how far on from there the road rises to it.
+PAVED_REACH = 1.62
+RAMP = 2.9
+# What lies there is made of: old sleepers laid along the rails, slabs of concrete, or rubber; and
+# how much that counts in the number its vertices carry beside how far back along the track it
+# reaches.
+PLANKS, SLABS, RUBBER = range(3)
+MADE_OF = 100.0
+
+
+def crossing(
+    lanes: list[Lane],
+    plans: list[Sleepered],
+    forward: bool,
+    back: tuple[float, float],
+    made: int,
+) -> tuple[list[Floats], list[Floats]]:
+    """Where a road crosses these tracks side by side from so many metres `back` from their last
+    point, if `forward`, or their first, to so many: the road rising to the outer ones and lying
+    between them, and what lies between and beside the rails of each, level with their tops. Their
+    vertices carry how far along the track each lies from that end and, in one number, of what it is
+    `made` (MADE_OF) and how far back it reaches."""
+    laid = [_stretch(lane, plan, forward, back) for lane, plan in zip(lanes, plans, strict=True)]
+    roads, paved = [], []
+    for each, from_end, tops in laid:
+        one, other = each.at(PAVED_REACH, tops), each.at(-PAVED_REACH, tops)
+        level = strip(one, other, (PAVED_REACH, -PAVED_REACH), each.sleepers, PAVED, each.seed)
+        paved.append(_marked(level, from_end, made * MADE_OF + back[1]))
+    foot = PAVED_REACH + RAMP
+    for (each, from_end, tops), side in ((laid[0], -1.0), (laid[-1], 1.0)):
+        one, other = each.at(side * PAVED_REACH, tops), each.at(side * foot, each.ground)
+        across = (side * PAVED_REACH, side * foot)
+        ramp = strip(one, other, across, each.sleepers, ROADWAY, each.seed)
+        roads.append(_marked(ramp, from_end, back[1]))
+    for (a, from_end, tops), (b, _, others) in itertools.pairwise(laid):
+        one, other = a.at(PAVED_REACH - 0.02, tops), b.at(0.02 - PAVED_REACH, others)
+        level = strip(one, other, (0.0, 0.0), a.sleepers, ROADWAY, a.seed)
+        roads.append(_marked(level, from_end, back[1]))
+    return roads, paved
+
+
+def made_of(between: Floats) -> int:
+    """What lies between the rails is made of where a road crosses them (crossing)."""
+    return int(between[0, 6] // MADE_OF)
+
+
+def _stretch(
+    lane: Lane, plan: Sleepered, forward: bool, back: tuple[float, float]
+) -> tuple[Lane, Floats, Floats]:
+    """The stretch of a track from so many metres `back` from its last point, or its first unless
+    `forward`, to so many; how far along it from that end each of its points lies, in metres; and
+    how far each is lifted to the tops of the rails."""
+    along = plan.along
+    end = float(along[-1] if forward else along[0])
+    near, far = (metres / APART for metres in back)
+    start, stop = (end - far, end - near) if forward else (end + near, end + far)
+    values = [lane.points, lane.raised, lane.ground, along, lane.out]
+    points, raised, ground, at, out = cut(values, along, start, stop)
+    metre = float(np.hypot(*(out[0] / (1.0, TILT))))
+    tops = raised + (SHAPE.sleeper_high + SHAPE.rail_high) * metre * math.sqrt(1 - TILT**2)
+    return Lane(points, raised, ground, at, out, lane.seed), (at - end) * APART, tops
+
+
+def _marked(made: Floats, from_end: Floats, told: float) -> Floats:
+    """A strip whose vertices carry how far along the track from its end each lies, and `told`."""
+    a, b = from_end[:-1], from_end[1:]
+    made[:, 5] = np.stack([a, b, b, a, b, a], axis=1).reshape(-1)
+    made[:, 6] = told
+    return made
 
 
 # How far past the end of its rails the flat top of the ballast reaches where track ends, in
@@ -467,6 +543,11 @@ FLAT_SIDE: RGB = (118, 109, 95)
 FLAT_TOP: RGB = (124, 114, 97)
 FLAT_DIRT: tuple[int, int, int, int] = (104, 90, 64, 110)
 FLAT_SLEEPER: RGB = (70, 54, 41)
+FLAT_PAVED: dict[int, RGB] = {
+    PLANKS: (112, 101, 88),
+    SLABS: (164, 160, 150),
+    RUBBER: (58, 58, 61),
+}
 FLAT_RUST: RGB = (82, 54, 40)
 FLAT_SHINE: RGB = (226, 228, 230)
 

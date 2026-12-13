@@ -26,6 +26,7 @@ from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.building_spots import laid_out
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel import track_art
+from railroads.ui.pixel.art.crossing_names import SIDE_LOOKS, side_name
 from railroads.ui.pixel.art.fences import FENCE_ANCHORS
 from railroads.ui.pixel.art.layouts import HEX_TURN, LAYOUT_TURNS
 from railroads.ui.pixel.art.painter import WALLS
@@ -123,6 +124,7 @@ def test_every_sprite_stands_on_an_anchor_inside_it(drawn_sheets: DrawnSheets) -
     }
 
     beside_their_spot = {port_quayside(kind, way) for kind in KINDS for way in PORT_HEADINGS}
+    beside_their_spot |= {side_name(look, way) for look in SIDE_LOOKS for way in range(6)}
     assert outside <= beside_their_spot | PORT_GROUNDS.keys() | STATIONS.keys()
 
 

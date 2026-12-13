@@ -3,6 +3,7 @@ run on, and what stations reach over their track with, such as a footbridge. The
 it with everything else (railroads.ui.pixel.scenery), and trains are drawn over all of that
 (railroads.ui.pixel.train_layer), so it is drawn once more over each part of a train it hides."""
 
+import itertools
 import math
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -13,6 +14,7 @@ from imgui_bundle import hello_imgui, imgui
 
 from railroads.sim.grids import Cell, FloatArray, IntArray
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
+from railroads.ui.pixel.art.crossing_names import CROSSING, SIDE_LOOKS, side_heading, side_name
 from railroads.ui.pixel.art.facilities import FACILITIES
 from railroads.ui.pixel.art.lit_scene import CELL_METRES
 from railroads.ui.pixel.art.station_parts import EDGE_FROM_TRACK
@@ -132,6 +134,14 @@ class BeforeTrains:
         for name in STATION_OVERS:
             self._over[sheet.index(name)] = is_over(name)
             self._hiding[sheet.index(name)] = is_over(name)
+        # What closes a road at a crossing stands low along its track, but is tall enough to show
+        # before the wheels of a train.
+        for name in sheet.names:
+            if name.startswith(CROSSING):
+                self._hiding[sheet.index(name)] = True
+        for look, way in itertools.product(SIDE_LOOKS, range(6)):
+            along = math.radians(side_heading(way) - 90)
+            self._slope[sheet.index(side_name(look, way))] = math.tan(along) * TILT
         for look in EVERY_LOOK:
             for line, heading in TURNED_LINES.items():
                 index = sheet.index(station_sprite(look, line))
