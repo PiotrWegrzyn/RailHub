@@ -34,6 +34,7 @@ from railroads.sim.tiles import (
     supply_step,
     unlocks_of,
 )
+from railroads.tutorial.steps import card_spot
 from railroads.ui import kit
 from railroads.ui.ornate import (
     CARD,
@@ -54,6 +55,7 @@ from railroads.ui.palette import (
     WALNUT,
     from_hex,
 )
+from railroads.ui.spotlight import spot
 from railroads.ui.theme import (
     BRASS,
     DOT,
@@ -474,7 +476,8 @@ class TilesWindow:
         start = width - target
         return start + (target - start) * share
 
-    def draw(self, tiles: Tiles) -> None:
+    def draw(self, tiles: Tiles, beside: float = 0.0) -> None:
+        """Draws the boards, leaving so much of the screen free on the right, `beside`."""
         if not (self.open or self.choosing):
             self._drawn = False
             return
@@ -484,7 +487,7 @@ class TilesWindow:
         io = imgui.get_io()
         top = window_top()
         imgui.set_next_window_pos((0.0, top))
-        imgui.set_next_window_size((io.display_size.x, io.display_size.y - top))
+        imgui.set_next_window_size((io.display_size.x - beside, io.display_size.y - top))
         imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*WALNUT))
         imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
         imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(24, 18))
@@ -603,6 +606,8 @@ class TilesWindow:
         clicked = imgui.invisible_button(
             f"##{board.name}{card.tile.name}", (size, size * CARD_TALL)
         )
+        if picking:
+            spot(card_spot(board, card.tile))
         hovered = imgui.is_item_hovered()
         pickable = picking and (card.can_pick or card.picked)
         draw_list = imgui.get_window_draw_list()
@@ -815,9 +820,9 @@ class TilesWindow:
                 ready = can_confirm(tiles, self.board)
                 imgui.set_cursor_pos((pad + (width - BUTTON[0]) / 2, imgui.get_cursor_pos().y))
                 imgui.begin_disabled(not ready)
-                if imgui.button("Confirm", BUTTON) or (
-                    ready and imgui.is_key_pressed(imgui.Key.enter)
-                ):
+                confirmed = imgui.button("Confirm", BUTTON)
+                spot("confirm_cards")
+                if confirmed or (ready and imgui.is_key_pressed(imgui.Key.enter)):
                     self.confirm()
                 imgui.end_disabled()
                 return

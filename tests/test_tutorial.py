@@ -16,14 +16,14 @@ from railroads.sim.constructions import Building, BuildingKind, TrackWidth
 from railroads.sim.demolition import DEMOLITION_PER_POINT
 from railroads.sim.finance import START_CASH, TRACK_PRICE
 from railroads.sim.game import Game
-from railroads.sim.goods import FREIGHT_SHARE, MIX_MOST, Good, Mix
+from railroads.sim.goods import FREIGHT_SHARE, MIX_MOST, Good, Mix, freight_of
 from railroads.sim.ownership import CONTROL, HOLD_MONTHS
 from railroads.sim.points import Points
 from railroads.sim.reach import LOCAL_REACH
 from railroads.sim.schedules import Schedule
 from railroads.sim.steps import finish
 from railroads.sim.tilemap import LAYERS
-from railroads.sim.tiles import activate
+from railroads.sim.tiles import Board, activate
 from railroads.sim.trade import BONUS_PER_GOOD
 from railroads.sim.trains import ENGINES, FIRST_ENGINE, Cargo, Stop, Train
 from railroads.tutorial.game import make_tutorial
@@ -49,6 +49,7 @@ from railroads.tutorial.steps import (
     SCHEDULES_TAB,
     SHORT_ENGINE,
     STEPS,
+    SUGGESTED,
     Seen,
     Step,
     Tutorial,
@@ -302,7 +303,10 @@ def test_the_tutorial_starts_on_its_first_step_looking_at_ashford() -> None:
         ("What it all costs", lambda: make_tutorial().game),
         ("Shares", lambda: make_tutorial().game),
         ("The goal, and debt", lambda: make_tutorial().game),
-        ("Supply and demand", lambda: make_tutorial().game),
+        ("What a good is worth", lambda: make_tutorial().game),
+        ("A new year", lambda: make_tutorial().game),
+        ("Supply cards", lambda: make_tutorial().game),
+        ("A demand card", lambda: make_tutorial().game),
         ("More land", lambda: make_tutorial().game),
     ],
 )
@@ -313,6 +317,222 @@ def test_a_step_is_not_done_before_its_task(title: str, game) -> None:
 
     assert done is not None
     assert not done(played, NOTHING_SEEN)
+
+
+def at_step(saved: SavedGame, title: str) -> App:
+    """The game on the screen with the tutorial at a step."""
+    app = App.from_saved(replace(saved, tutorial=Tutorial(step=STEPS.index(step(title)))))
+    frame(app)
+    frame(app)
+    return app
+
+
+@pytest.mark.parametrize(
+    ("title", "chapter", "cell"),
+    [
+        ("A station", 0, ASHFORD_STATION),
+        ("A second station", 0, BROOKBY_STATION),
+        ("Coal in the hills", 2, COALBROOK_STATION),
+        ("A station in the woods", 3, ELMWOOD_STATION),
+    ],
+)
+def test_a_step_wanting_a_station_lets_it_be_built_only_in_the_marked_cell(
+    context: None, title: str, chapter: int, cell: tuple[int, int]
+) -> None:
+    app = at_step(make_tutorial(chapter), title)
+    game = app.game
+    game.finances.cash = 1_000_000.0
+    standing = game.railway.stations()
+    app.view.build.choose(Tool.STATION)
+
+    app.view.tools.click((cell[0] + 1, cell[1]))
+    refused = game.railway.stations()
+    app.view.tools.click(cell)
+
+    assert refused == standing
+    assert set(game.railway.stations()) - set(standing) == {cell}
+
+
+def test_a_click_past_the_marked_cell_takes_the_view_back_to_it(context: None) -> None:
+    app = at_step(make_tutorial(), "A station")
+    app.view.build.choose(Tool.STATION)
+    app.view.look_at((30, 34))
+    lost = app.view.in_sight(ASHFORD_STATION)
+
+    app.view.tools.click((30, 34))
+
+    assert not lost
+    assert app.view.in_sight(ASHFORD_STATION)
+
+
+def test_a_station_goes_anywhere_once_no_step_wants_one(context: None) -> None:
+    app = at_step(replace(make_tutorial(), game=with_stations()), "Track")
+    app.view.build.choose(Tool.STATION)
+
+    app.view.tools.click((26, 16))
+
+    assert (26, 16) in app.game.railway.stations()
+
+
+def test_the_cell_to_build_in_carries_the_name_of_its_town(context: None) -> None:
+    app = at_step(make_tutorial(), "A second station")
+
+    marked = app.view.spotlit
+
+    assert marked == {BROOKBY_STATION: "Brookby"}
+
+
+def test_wheat_brought_by_a_train_since_left_without_cars_is_no_delivery() -> None:
+    saved = make_tutorial()
+    game = with_train([Good.WHEAT, Good.PASSENGERS])
+    activate(game.railway.tiles)
+    saved = replace(saved, game=game)
+    game.month(saved.rng)
+    schedule = game.railway.schedules.all[0]
+    run_until(saved, lambda: game.railway.trains[0].load.get(Good.WHEAT, 0.0) > 1)
+    tutorial = Tutorial(step=STEPS.index(step("The first delivery")))
+    schedule.stops[0].clear_cars()
+    game.railway.schedules.settle(schedule)
+    run_until(saved, lambda: game.railway.station_goods(BROOKBY_STATION).brought)
+
+    tutorial.update(game, NOTHING_SEEN)
+    counted, asked = tutorial.done, tutorial.asked
+    framed = asked.spots(game, Seen(trains_tab=SCHEDULES_TAB)) if asked else ()
+    schedule.stops[0].cars.append(Good.WHEAT)
+    tutorial.update(game, NOTHING_SEEN)
+
+    assert not counted
+    assert asked is step("Cars") and framed == ("cargo:0:wheat",)
+    assert tutorial.done and tutorial.asked is step("The first delivery")
+
+
+def test_passengers_alone_are_no_first_delivery() -> None:
+    game = with_train([Good.WHEAT, Good.PASSENGERS])
+    game.railway.station_goods(BROOKBY_STATION).moved.unloaded[Good.PASSENGERS] = 30.0
+    riders = step("The first delivery").done(game, NOTHING_SEEN)
+
+    game.railway.station_goods(BROOKBY_STATION).moved.unloaded[Good.WHEAT] = 9.0
+
+    assert not riders
+    assert step("The first delivery").done(game, NOTHING_SEEN)
+
+
+@pytest.mark.parametrize(
+    ("title", "saved", "gone"),
+    [
+        ("A train that pays", with_coal_train, "A coal train"),
+        ("What a ride earns", with_coal_train, "A coal train"),
+        ("The first furniture", with_planks_train, "A train for the planks"),
+        ("From hops to beer", lambda: make_tutorial(1), "A wider station"),
+    ],
+)
+def test_a_step_asks_again_for_what_it_stands_on(title: str, saved, gone: str) -> None:
+    game = saved().game
+    for schedule in game.railway.schedules.all[1:]:
+        schedule.stops[0].clear_cars()
+    tutorial = Tutorial(step=STEPS.index(step(title)))
+
+    tutorial.update(game, NOTHING_SEEN)
+
+    assert not tutorial.done
+    assert tutorial.asked is step(gone)
+
+
+def test_the_steps_a_step_stands_on_come_before_it() -> None:
+    titles = [each.title for each in STEPS]
+
+    wrong = [
+        (each.title, need)
+        for index, each in enumerate(STEPS)
+        for need in each.needs
+        if need not in titles[:index]
+    ]
+
+    assert len(set(titles)) == len(titles)
+    assert wrong == []
+
+
+def test_the_year_turns_without_its_cards_outside_their_lesson(context: None) -> None:
+    app = at_step(make_tutorial(1), "Satisfaction")
+    while app.clock.date != "December 1850":
+        months_turn(app)
+
+    months_turn(app)
+
+    assert not app.tiles.choosing
+    assert app.clock.date == "January 1851"
+
+
+def test_the_cards_come_once_the_tutorial_is_over(context: None) -> None:
+    app = at_step(make_tutorial(1), "Satisfaction")
+    assert app.tutorial is not None
+    app.tutorial.closed = True
+
+    for _ in range(9):
+        months_turn(app)
+
+    assert app.tiles.choosing == 1851
+
+
+@pytest.mark.parametrize("title", ["What a good is worth", "A new year"])
+def test_the_cards_take_their_lesson_to_the_step_on_them(context: None, title: str) -> None:
+    lesson = next(index for index, chapter in enumerate(CHAPTERS) if step(title) in chapter.steps)
+    app = at_step(make_tutorial(lesson), title)
+    app.tiles.open = True
+
+    while not app.tiles.choosing:
+        months_turn(app)
+
+    assert app.tutorial is not None
+    assert app.tutorial.current is step("Supply cards")
+    assert app.tutorial.asked is step("Supply cards")
+    assert not app.tiles.open
+
+
+def test_the_supply_cards_are_asked_for_only_once_the_year_turns() -> None:
+    game = make_tutorial().game
+    tutorial = Tutorial(step=STEPS.index(step("Supply cards")))
+
+    tutorial.update(game, NOTHING_SEEN)
+    waiting = tutorial.asked
+    tutorial.update(game, Seen(cards="supply"))
+
+    assert waiting is step("A new year")
+    assert tutorial.asked is step("Supply cards")
+
+
+def test_the_cards_still_to_pick_are_framed_and_then_confirm() -> None:
+    game = make_tutorial().game
+    tiles = game.railway.tiles
+    seen = Seen(cards="supply")
+    first, second = SUGGESTED[Board.SUPPLY]
+    framed = [step("Supply cards").spots(game, seen)]
+    tiles.pick(Board.SUPPLY, first)
+    framed.append(step("Supply cards").spots(game, seen))
+
+    tiles.pick(Board.SUPPLY, second)
+    framed.append(step("Supply cards").spots(game, seen))
+
+    assert [len(names) for names in framed] == [2, 1, 1]
+    assert framed[2] == ("confirm_cards",)
+
+
+def test_the_demand_card_tells_what_the_new_year_did_to_prices() -> None:
+    saved = make_tutorial()
+    game = saved.game
+    tiles = game.railway.tiles
+    for board in Board:
+        for tile in SUGGESTED[board]:
+            tiles.pick(board, tile)
+    was = freight_of(Good.WHEAT) * tiles.of_year(1850).price(Good.WHEAT)
+
+    tiles.turn(1851)
+    told = step("A demand card").told(game)
+
+    will = freight_of(Good.WHEAT) * tiles.of_year(1851).price(Good.WHEAT)
+    assert will > was
+    assert f"wheat earns ${will:,.2f} instead of ${was:,.2f}" in told
+    assert "New engine for sale" in told
 
 
 def test_building_a_station_at_ashford_does_the_first_step() -> None:
@@ -506,7 +726,7 @@ def test_the_money_a_step_gave_is_taken_back_if_it_is_skipped(title: str) -> Non
     tutorial.update(game, NOTHING_SEEN)
 
     assert given > 0
-    assert game.finances.cash == pytest.approx(cash)
+    assert game.finances.cash == pytest.approx(cash + tutorial.given.get(tutorial.step, 0.0))
 
 
 def test_raising_the_station_does_the_wider_station_step_and_tells_how_far_it_reaches() -> None:
@@ -949,14 +1169,14 @@ def test_a_step_come_by_itself_leaves_the_tool_it_wants_in_hand(context: None) -
 
 
 def test_a_task_done_once_stays_done_when_undone() -> None:
-    tutorial = Tutorial(step=STEPS.index(step("Supply and demand")))
+    tutorial = Tutorial(step=STEPS.index(step("What a good is worth")))
     game = make_tutorial().game
     tutorial.update(game, Seen(boards_open=True))
 
     tutorial.update(game, NOTHING_SEEN)
     tutorial.next()
 
-    assert tutorial.step == STEPS.index(step("More land"))
+    assert tutorial.step == STEPS.index(step("A new year"))
 
 
 def test_a_step_begins_only_once() -> None:
@@ -1085,6 +1305,14 @@ def test_a_chapter_chosen_in_the_menu_opens_on_its_first_step(
     assert shell.app.view.land.wanted is None
 
 
+def months_turn(app: App) -> None:
+    """Ends the month, as far as the cards of a new year if the game waits for them."""
+    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    frame(app)
+    while app._turning is not None:
+        frame(app)
+
+
 def months_pass(app: App, months: int) -> None:
     """Lets months pass on the app's frames as they would in play, the trains running through
     each, picking the lowest tiles a player could on each 1 January the game waits on."""
@@ -1131,6 +1359,17 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
         schedule.stops[index].cars[:] = cargo
         schedules.settle(schedule, replan=True)
 
+    def wait_for_cards() -> None:
+        while not app.tiles.choosing:
+            months_turn(app)
+
+    def choose(board: Board) -> None:
+        for tile in SUGGESTED[board]:
+            game.railway.tiles.pick(board, tile)
+        app.tiles.confirm()
+        while not app.tiles.choosing and (app._waiting or app._turning is not None):
+            frame(app)
+
     wheat_or_apples = Mix((Good.WHEAT, Good.APPLES))
     three = Mix((Good.WHEAT, Good.APPLES, Good.CHICKENS))
     frame(app)
@@ -1172,12 +1411,14 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
     do_next(lambda: cars(0, Good.WHEAT, Good.PASSENGERS, Good.FURNITURE))
     do_next(months=4)
     do_next(lambda: setattr(view, "selected", FURNITURE_WORKS))
+    do_next(lambda: setattr(app.tiles, "open", True))
+    shown.append("A new year")
+    wait_for_cards()
+    do_next(lambda: choose(Board.SUPPLY))
+    do_next(lambda: choose(Board.DEMAND))
     do_next(lambda: setattr(view, "lens", Lens.TOWNS))
     do_next(lambda: setattr(app.reports, "open", True))
     do_next(lambda: game.growth.owners.buy(SHOWN_ORCHARD, BuildingKind.ORCHARD, CONTROL_LOT))
-    do_next(lambda: setattr(app.tiles, "open", True))
-    app.tiles.open = False
-    frame(app)
     assert game.lots is not None
     saved = finish(buy_lot_steps(app.saved(), game.lots.offers[0], report=lambda text: None))
     app = App.from_saved(saved)
@@ -1192,7 +1433,7 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
 
     assert shown == [step.title for step in STEPS[:-1]]
     assert earned > 0
-    assert app.clock.months == 27
+    assert app.clock.months == 36
     assert tutorial.current is None
     assert tutorial.finished == set(range(1, len(STEPS) - 1))
 
