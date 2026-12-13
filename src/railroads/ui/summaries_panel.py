@@ -25,6 +25,7 @@ from railroads.ui.theme import (
     GROWN,
     OVERLAY_FLAGS,
     SIDE_WINDOW_TOP,
+    Rgba,
     bold,
     colored,
     rgba_u32,
@@ -198,7 +199,7 @@ class SummariesPanel:
         high: imgui.ImVec2,
         date: str,
         rows: list[Row],
-        fresh: Color,
+        fresh: Rgba,
     ) -> None:
         """A month's stations, each with the building that changed there, and its date under the
         first."""
@@ -208,9 +209,7 @@ class SummariesPanel:
         for row in rows[:MOST_ROWS]:
             self._draw_picture(draw_list, (x, y), row)
             with bold():
-                draw_list.add_text(
-                    (text_x, y), rgba_u32(fresh), kit.shortened(row.station, room)
-                )
+                draw_list.add_text((text_x, y), rgba_u32(fresh), kit.shortened(row.station, room))
             draw_list.add_text((text_x, y + 17), rgba_u32(BONE), kit.shortened(row.words, room))
             if row is rows[0]:
                 draw_list.add_text((text_x, y + 34), rgba_u32(BONE_DIM), date)

@@ -8,6 +8,7 @@ from railroads.sim import routes
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Facility
 from railroads.sim.demolition import BulldozeFilter
 from railroads.sim.game import Game
+from railroads.sim.summaries import MonthSummary, StationSummary
 from railroads.ui import map_tools
 from railroads.ui.build_menu import Tool
 from railroads.ui.map_view import MapView
@@ -165,3 +166,19 @@ def test_the_bulldozer_notes_and_takes_only_the_track_when_set_to_tracks_only(
     assert "taken down" not in before
     assert view.build.hover_note == "No track to take up here."
     assert view.constructions.buildings_at((8, 12))
+
+
+def test_moving_a_station_takes_the_notices_of_what_was_built_there_along(context: None) -> None:
+    game = Game(Constructions(flat_map(rows=16, cols=30)))
+    game.finances.cash = 1_000_000.0
+    game.build_station((8, 4))
+    view = MapView(game)
+    near = StationSummary((8, 4), {BuildingKind.HOUSE: 1}, ((8, 5),))
+    view.summaries.add(MonthSummary("March 1850", (near,)))
+    view.build.choose(Tool.MOVE_STATION)
+    view.build.moving = (8, 4)
+
+    view.tools.click((8, 7))
+
+    assert view.constructions.main_station((8, 7)) == (8, 7)
+    assert view.summaries.notes[0].summary.stations[0].station == (8, 7)

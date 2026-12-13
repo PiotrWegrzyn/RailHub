@@ -24,9 +24,7 @@ class BuildingPictures:
     def __init__(self) -> None:
         # Each picture by kind and the box it fits, in points: its texture, its size in points and
         # the sheet it was shrunk from, or 0 if a finer one would add nothing.
-        self._made: dict[
-            tuple[BuildingKind, Size], tuple[hello_imgui.TextureGpu, Size, int]
-        ] = {}
+        self._made: dict[tuple[BuildingKind, Size], tuple[hello_imgui.TextureGpu, Size, int]] = {}
 
     def get(self, kind: BuildingKind, box: Size) -> tuple[imgui.ImTextureRef, Size]:
         """A building of the kind shrunk to fit `box`, and its size, in points. It is made again
