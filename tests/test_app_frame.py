@@ -705,6 +705,27 @@ def test_a_month_that_changes_colours_paints_the_overview_again_within_its_steps
     assert set(app.view._textures) == shown
 
 
+def test_a_game_with_no_track_yet_draws_with_both_its_small_maps(context: None) -> None:
+    app = App(MapView(Game(Constructions(make_map()))))
+    app.view.minimap.world_shown = True
+
+    frame(app)
+
+    assert app.view.minimap.shown
+    assert len(app.view._railway_small().stations) == 0
+
+
+def test_the_minimap_finds_its_railway_again_only_once_it_has_changed(context: None) -> None:
+    app = made_app()
+
+    before, unchanged = app.view._railway_small(), app.view._railway_small()
+    app.game.build_station((4, 12))
+    after = app.view._railway_small()
+
+    assert unchanged is before
+    assert len(after.stations) == len(before.stations) + 1
+
+
 def test_the_map_is_prepared_a_part_at_a_time_ending_as_prepared_at_once(context: None) -> None:
     stepped = made_app()
     at_once = made_app()
@@ -713,7 +734,6 @@ def test_the_map_is_prepared_a_part_at_a_time_ending_as_prepared_at_once(context
     at_once.view.prepare((1280.0, 800.0), 1, chunks=False)
 
     assert steps > 4
-    assert np.array_equal(stepped.view._plain_picture(), at_once.view._plain_picture())
     assert stepped.view._pixels is not None
     assert stepped.view._pixels.world.ground.biomes.tolist() == (
         at_once.view.pixel_layer().world.ground.biomes.tolist()

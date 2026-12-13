@@ -21,15 +21,15 @@ from imgui_bundle import icons_fontawesome_4 as fa
 
 from railroads.kept import Kept
 from railroads.sim.clock import QUARTER
-from railroads.sim.constructions import TrackWidth
 from railroads.sim.goods import Good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway
 from railroads.sim.trains import ENGINES, Stop, Train
 from railroads.ui import kit, palette
 from railroads.ui.iso_camera import Vec2
-from railroads.ui.minimap import Panel
+from railroads.ui.minimap import MapFrame, Panel
 from railroads.ui.name_spots import Box, Name, Spot, name_spots, note_spot
+from railroads.ui.paper_land import track_pieces
 from railroads.ui.pixel.paper_shader import DOUBLE, RUN, SINGLE, Way
 from railroads.ui.station_offers import Offer, Supplies, goods_to_load
 from railroads.ui.station_stock import (
@@ -106,54 +106,6 @@ HELP = (
 # the others, and how far from them it keeps.
 TAG_STEP = 4.0
 TAG_APART = 10.0
-
-
-@dataclass(frozen=True, slots=True)
-class MapFrame:
-    """Where the map shows in its panel: the map point at the panel's top-left corner and how
-    many pixels a map unit takes."""
-
-    panel: Panel
-    origin: Vec2
-    scale: float
-
-    @classmethod
-    def of(cls, panel: Panel, map_size: Vec2, zoom: float, focus: Vec2 | None = None) -> MapFrame:
-        """`zoom` times as close as the whole map fitting the panel, centred on `focus` but kept
-        on the map, and centred on the map along a side it doesn't fill."""
-        width, height = map_size
-        scale = min(panel.width / width, panel.height / height) * zoom
-        cx, cy = (width / 2, height / 2) if focus is None else focus
-        return cls(
-            panel,
-            (_start(cx, panel.width / scale, width), _start(cy, panel.height / scale, height)),
-            scale,
-        )
-
-    @property
-    def center(self) -> Vec2:
-        return (
-            self.origin[0] + self.panel.width / self.scale / 2,
-            self.origin[1] + self.panel.height / self.scale / 2,
-        )
-
-    def to_screen(self, x: float, y: float) -> Vec2:
-        return (
-            self.panel.left + (x - self.origin[0]) * self.scale,
-            self.panel.top + (y - self.origin[1]) * self.scale,
-        )
-
-    def to_map(self, screen_x: float, screen_y: float) -> Vec2:
-        return (
-            self.origin[0] + (screen_x - self.panel.left) / self.scale,
-            self.origin[1] + (screen_y - self.panel.top) / self.scale,
-        )
-
-
-def _start(center: float, span: float, length: float) -> float:
-    if span >= length:
-        return (length - span) / 2
-    return min(max(center - span / 2, 0.0), length - span)
 
 
 class Land(Protocol):
@@ -307,33 +259,19 @@ def railway_lines(railway: Railway, train: Train) -> list[Way]:
     """The railway as the map draws it: all its track but where the train's schedule runs, joined
     into as few lines as it makes and running on through the stations, then where it runs."""
     runs = schedule_runs(railway, train)
+    pieces, double = track_pieces(railway.constructions)
     # A way comes to the middle of a cell from one of its sides and leaves it through another.
     run_over = {
         (frozenset((_place(run[at - 1]), _place(run[at + 1]))), _place(run[at]))
         for run in runs
         for at in range(1, len(run) - 1)
     }
-    constructions = railway.constructions
-    grid = constructions.tile_map.grid
-    sides = grid.track_steps() / 2
-    pieces: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
-    double: list[bool] = []
-    joined = set()
-    for piece in constructions.track():
-        middle = np.asarray(grid.center(*piece.cell), dtype=np.float64)
-        start, end = (middle + sides[point] for point in piece.ends)
-        joined |= {_place(start), _place(end)}
-        if (frozenset((_place(start), _place(end))), _place(middle)) not in run_over:
-            pieces.append((start, middle, end))
-            double.append(piece.width >= TrackWidth.DOUBLE)
-    for station in constructions.stations():
-        for cell in constructions.station_cells(station):
-            middle = np.asarray(grid.center(*cell), dtype=np.float64)
-            for side in (middle + sides[point] for point in constructions.station_ends(cell)):
-                if _place(side) in joined:
-                    pieces.append((middle, (middle + side) / 2, side))
-                    double.append(False)
-    lines = track_lines(np.array(pieces).reshape(-1, 3, 2), double)
+    left = [
+        index
+        for index, (start, middle, end) in enumerate(pieces.tolist())
+        if (frozenset((_place(start), _place(end))), _place(middle)) not in run_over
+    ]
+    lines = track_lines(pieces[left], double[left].tolist())
     track = [Way(rounded(points), DOUBLE if wide else SINGLE) for points, wide in lines]
     return track + [Way(rounded(run), RUN) for run in runs]
 
