@@ -435,7 +435,8 @@ The ideas every change to the game should follow.
   out into the ground beside it with no dark rim round it, and thin rails whose heads catch the
   light. Where tracks part, long timbers lie under both. From afar its sleepers are drawn two or
   four as one rather than melt into stripes. On hills and mountains it rises with the ground on
-  a smoothed bed, with no spikes at bends.
+  a smoothed bed, with no spikes at bends, and runs out onto the plain at their foot with no
+  step. A station there stands level, as high as its track runs out of it.
 - Track climbs to a bridge on supports like the bridge's own, never on a bank of earth: on timber
   bents to a wooden one, arches to a stone one, masonry piers to a steel one and concrete piers to a
   concrete one, down to low walls at its foot. Trains cross a bridge inside it: its near railing,

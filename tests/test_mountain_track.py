@@ -33,14 +33,28 @@ def foothills() -> TileMap:
     return flat_map(grid=grid, relief=relief)
 
 
-def line_along(tile_map: TileMap, start: int, end: int) -> np.ndarray:
-    (x0, y0), (x1, y1) = (tile_map.grid.center(ROW, col) for col in (start, end))
+def plain_with_mountains(rows: slice, cols: slice) -> TileMap:
+    grid = HexGrid(rows=16, cols=14, km_per_cell=2.0)
+    relief = np.full(grid.shape, Relief.FLAT, dtype=np.uint8)
+    relief[rows, cols] = Relief.MOUNTAINS
+    return flat_map(grid=grid, relief=relief)
+
+
+def line_along(tile_map: TileMap, start: int, end: int, row: int = ROW) -> np.ndarray:
+    (x0, y0), (x1, y1) = (tile_map.grid.center(row, col) for col in (start, end))
     t = np.linspace(0, 1, 60)
     return np.array([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t])
 
 
 def bumpiness(lifts: np.ndarray) -> float:
     return float(np.abs(np.diff(lifts, 2)).sum())
+
+
+def biggest_step(elevation: Elevation, line: np.ndarray) -> float:
+    """The most a straight line rises or falls at once, in art pixels: between points so close that
+    a slope gives next to nothing and a step all its height."""
+    x, y = np.linspace(line[:, 0], line[:, -1], 2001, axis=1)
+    return float(np.abs(np.diff(elevation.lift(x, y))).max())
 
 
 def world_with(sheet: SpriteSheet, *pieces: Track) -> PixelWorld:
@@ -122,6 +136,47 @@ def test_a_station_on_hills_stands_on_level_ground_with_its_track_level_through_
     assert sloping > 0.1
     assert np.ptp(elevation.lift(x + through, np.full(19, y))) < 1e-3
     assert np.ptp(elevation.lift(np.full(19, x), y - np.abs(through))) < 1e-3
+
+
+@pytest.mark.parametrize("row", (7, 8, 9))
+def test_track_runs_out_from_the_foot_of_mountains_onto_the_plain_with_no_step(row: int) -> None:
+    tile_map = plain_with_mountains(slice(0, 8), slice(6, None))
+    elevation = Elevation(tile_map, PixelProjection.of(tile_map.grid, 0.0, 1.0))
+    line = line_along(tile_map, 1, 11, row)
+
+    elevation.grade([line])
+
+    assert elevation.lift(*line).max() > 3
+    assert biggest_step(elevation, line) < 0.3
+
+
+def test_a_station_beside_a_mountain_stands_level_with_the_plain_its_track_runs_out_to() -> None:
+    tile_map = plain_with_mountains(slice(6, 8), slice(5, 6))
+    elevation = Elevation(tile_map, PixelProjection.of(tile_map.grid, 0.0, 1.0))
+    x, y = (float(v) for v in tile_map.grid.center(ROW, 6))
+    line = np.array([np.linspace(x - 0.5, x + 5, 60), np.full(60, y)])
+
+    elevation.grade([line], [(x, y)])
+
+    assert elevation.lift_at(x, y) < 0.3
+    assert biggest_step(elevation, line) < 0.3
+
+
+def test_tracks_far_apart_lie_as_if_each_were_alone() -> None:
+    tile_map = foothills()
+    projection = PixelProjection.of(tile_map.grid, 0.0, 1.0)
+    lines = [line_along(tile_map, 1, 6, row) for row in (2, 13)]
+    stations = [tuple(float(v) for v in tile_map.grid.center(row, 4)) for row in (2, 13)]
+    alone = []
+    for line, station in zip(lines, stations, strict=True):
+        elevation = Elevation(tile_map, projection)
+        elevation.grade([line], [station])
+        alone.append(elevation.lift(*line))
+    together = Elevation(tile_map, projection)
+
+    together.grade(lines, stations)
+
+    assert [together.lift(*line) for line in lines] == [pytest.approx(lifts) for lifts in alone]
 
 
 def test_laying_track_through_hills_grades_the_ground_under_it(sheet: SpriteSheet) -> None:
