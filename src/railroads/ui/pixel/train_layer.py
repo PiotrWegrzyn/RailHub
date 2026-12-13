@@ -158,6 +158,8 @@ class TrainLayer:
         self._bodies: dict[str, _Body] = {}
         # When each train, by name, first had the pictures of all its parts, to come into sight.
         self._appeared: dict[str, float] = {}
+        # When each look last had no picture to show from up close (_ready), to come into sight.
+        self._unready: dict[object, float] = {}
         # The pieces of maglev guideway by cell, for the railway version they were found for,
         # and their beams as drawn at each zoom.
         self._guideways_kept: tuple[int, dict[Cell, list[Track]]] = (-1, {})
@@ -367,6 +369,8 @@ class TrainLayer:
         fronts = self._fronts(x, y)
         pictures = []
         for k in _in_order(shown, boxes, self.world.projection.matrix):
+            if factor > 1 and not self._ready(shown.looks[k], factor, now):
+                continue
             _, top, _, bottom = boxed[k]
             clips = (shown.noses[k],) if k in shown.noses else ()
             front = fronts[k]
@@ -377,7 +381,10 @@ class TrainLayer:
                     continue
                 if hidden_below is not None:
                     clips += (((-1e9, -1e9), (1e9, hidden_below)),)
-            alpha = min(1.0, (now - self._appeared[shown.trains[k].name]) / TRAIN_FADE)
+            since = max(
+                self._appeared[shown.trains[k].name], self._unready.get(shown.looks[k], -math.inf)
+            )
+            alpha = min(1.0, (now - since) / TRAIN_FADE)
             pictures.append(
                 _Picture(
                     ref=cuts.refs[k],
@@ -577,6 +584,15 @@ class TrainLayer:
                     return False
             self._appeared[train.name] = now
         return True
+
+    def _ready(self, look: object, factor: int, now: float) -> bool:
+        """Whether a part in this look has a picture at this zoom or at another zoom drawn, as a
+        car does not at first when its load or its kind changes: it stays out of sight until then
+        and comes into it over TRAIN_FADE, never shown from the coarse sheet blown up."""
+        if self._page_or_nearest(look, factor)[0] is not None:
+            return True
+        self._unready[look] = now
+        return False
 
     def pages_ready(self, trains: Iterable[Train], camera: IsoCamera) -> bool:
         """Whether every look of these trains has its page as fine as this zoom wants, asking

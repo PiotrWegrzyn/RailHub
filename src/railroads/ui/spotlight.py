@@ -60,7 +60,12 @@ def spot(name: str) -> None:
         return
     if name not in _shown:
         _shown.add(name)
-        imgui.internal.scroll_to_item(imgui.internal.ScrollFlags_.keep_visible_center_y.value)
+        # What is dragged lies just under what it is dropped on, so that one in the middle of its
+        # window leaves both in sight.
+        if not _drag[0]:
+            imgui.internal.scroll_to_item(imgui.internal.ScrollFlags_.keep_visible_center_y.value)
+        elif name == _wanted[1]:
+            imgui.internal.scroll_to_item(imgui.internal.ScrollFlags_.always_center_y.value)
         hello_imgui.request_refresh()
     if not imgui.is_item_visible():
         return
