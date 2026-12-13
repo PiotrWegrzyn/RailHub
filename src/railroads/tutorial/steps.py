@@ -995,7 +995,7 @@ BASICS: tuple[Step, ...] = (
         (
             (
                 f"A station gathers what buildings within {COLLECTION_RADIUS} cells have left over "
-                "(the blue line) and hands goods out to those right around it (shaded). Raising "
+                "(washed blue) and hands goods out to those right around it (yellow). Raising "
                 "its level later widens both."
             ),
             (
@@ -1148,7 +1148,7 @@ BASICS: tuple[Step, ...] = (
             ),
         ),
         f"Open Trains and its {SCHEDULES_TAB} tab. Under Ashford, drag another good, such as "
-        "apples, from Load here onto the wheat car.",
+        "apples, from Ashford supplies onto the wheat car.",
         mixed(2),
         spots=_drag_spots,
         drags=True,
@@ -1256,12 +1256,12 @@ GOODS: tuple[Step, ...] = (
         "Hops for the brewery",
         (
             (
-                "Now that the brewery is within reach, Load here outlines hops in green: Brookby "
+                "Now that the brewery is within reach, Ashford supplies outlines hops in green: Brookby "
                 "wants them. If the train has no place left, click a car you can spare to take "
                 "it off."
             ),
         ),
-        f"Open Trains and its {SCHEDULES_TAB} tab. Under Ashford, click hops in Load here.",
+        f"Open Trains and its {SCHEDULES_TAB} tab. Under Ashford, click hops in Ashford supplies.",
         lambda game, seen: hops_car(game),
         spots=_another_car_spots(Good.HOPS),
         in_windows=True,
@@ -1516,7 +1516,7 @@ WORKS: tuple[Step, ...] = (
             ),
         ),
         "Open Trains and the schedule from Ashford to Brookby. Under Ashford, click furniture in "
-        "Load here.",
+        "Ashford supplies.",
         lambda game, seen: furniture_car(game),
         spots=_another_car_spots(Good.FURNITURE),
         in_windows=True,
