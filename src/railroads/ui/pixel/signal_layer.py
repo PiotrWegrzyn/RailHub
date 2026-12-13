@@ -49,12 +49,12 @@ type Bools = npt.NDArray[np.bool_]
 # How far to the side of the middle of the outer track a signal stands, in cells, clear of its
 # bank; and how far before the edge of the cell its block begins in, short of a street along it
 # and just past the front of a train waiting at it (railroads.sim.signals.SIGNAL_GAP).
-SIDE = 0.068
+SIDE = 0.0495
 BEFORE = 0.13
 # How far before that edge one on a bracket stands, with no street to keep clear of, and how far
 # past it one stands where the cell before it is a tunnel: beside the portal.
-BEFORE_ON_BRACKET = 0.05
-PAST_PORTAL = 0.04
+BEFORE_ON_BRACKET = 0.0364
+PAST_PORTAL = 0.0291
 # How far from the middle of the outer track one on the side of a bridge and of a guideway stands,
 # on its bracket, in cells.
 OFF_BRIDGE = BRIDGE_WIDTH / 2 * TRACK_SIZE + art.BRACKET / CELL_METRES

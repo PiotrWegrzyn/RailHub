@@ -79,6 +79,8 @@ DETAIL = 2
 # painted, to be averaged down to that.
 DRAWN_AT = 24
 PAINTED_FINER = 2
+# How wide the line round a close-up picture is, as a share of the sheet's blown up as much.
+OUTLINED = 0.37
 # How many bytes of drawings, packed, are kept before those not shown lately are let go, and of
 # how many looks drawn lately the faces are kept, as a look is drawn a page of headings at a time.
 DRAWINGS_BUDGET = 32 * 1024 * 1024
@@ -58994,7 +58996,7 @@ DRAWINGS = Drawings()
 
 class FinePainter:
     """Draws a look's pictures `times` as many pixels each way as on the sheet, with all its fine
-    details and an outline about half as wide as the sheet's blown up, one heading at a time: for
+    details and an outline OUTLINED times as wide as the sheet's blown up, one heading at a time: for
     the close zooms and the windows, whose pictures would otherwise be the sheet's blown up. Each
     is shrunk from a drawing DRAWN_AT, or finer for a finer picture, which is kept for the others
     (DRAWINGS)."""
@@ -59006,7 +59008,7 @@ class FinePainter:
         self._make = MODELS[look]
         self._drawn_at = max(DRAWN_AT, times)
         self._smaller = self._drawn_at / times
-        self._outline = max(1, times // 2)
+        self._outline = max(1, round(OUTLINED * times))
 
     @cached_property
     def _sight(self) -> _Sight:
