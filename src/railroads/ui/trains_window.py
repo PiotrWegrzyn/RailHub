@@ -50,7 +50,7 @@ from railroads.ui.palette import (
     Rgba,
 )
 from railroads.ui.route_map import GroundPicture, RouteMap, add_stop, can_stop_at
-from railroads.ui.spotlight import spot, wants_any
+from railroads.ui.spotlight import spot, unlocked, wants_any
 from railroads.ui.station_offers import Offer, Supplies, goods_to_load, only_goes_back
 from railroads.ui.station_stock import (
     CARD_WIDTH,
@@ -347,9 +347,13 @@ class TrainsWindow:
         picture: EnginePicture,
     ) -> None:
         """The table of trains on the left and the chosen train on the right, with a bar
-        between them to drag; or the chosen train alone, filling the window."""
+        between them to drag; or the chosen train alone, filling the window; or with no trains
+        yet, how to get the first."""
         trains = railway.trains
-        if self.chosen is None and trains:
+        if not trains:
+            self._draw_no_trains(railway)
+            return
+        if self.chosen is None:
             self.chosen = trains[0].name
         train = next((t for t in trains if t.name == self.chosen), None)
         if train is None:
@@ -365,12 +369,30 @@ class TrainsWindow:
                 self.list_width = dragged
         imgui.begin_child("train", (0, 0))
         if train is None:
-            _centered_hint("Buy a train, then give its schedule two stations joined by track.")
+            _centered_hint("Pick a train on the left to see it here.")
         else:
             self._draw_maximize()
             imgui.same_line(0, 10)
             self._draw_train(railway, train, supplies, ground, self.map, picture)
         imgui.end_child()
+
+    def _draw_no_trains(self, railway: Railway) -> None:
+        """What to do for the first train, with a button taking the player there."""
+        _centered_hint(
+            "You have no trains yet. A train runs a schedule: make one, give it two stations\n"
+            "joined by track and cars to carry, then buy a train for it there."
+        )
+        schedules = railway.schedules
+        label = "Open the schedules" if schedules.all else "Make a schedule"
+        width = imgui.calc_text_size(label).x + 60.0
+        imgui.spacing()
+        imgui.set_cursor_pos_x(
+            imgui.get_cursor_pos_x() + max(0.0, (imgui.get_content_region_avail().x - width) / 2)
+        )
+        if kit.button(label, (width, 0.0), main=True):
+            if not schedules.all:
+                self.open_schedule(schedules.new().name)
+            self._pick_tab = SCHEDULES
 
     def _draw_schedule_panes(
         self,
@@ -397,7 +419,8 @@ class TrainsWindow:
         imgui.begin_child("schedule", (0, 0))
         if schedule is None:
             _centered_hint(
-                "Buy a train: it runs a schedule of its own, which more trains can join."
+                "Press New schedule, give it two stations joined by track and cars to carry,\n"
+                "then buy a train for it. More trains can run the same schedule."
             )
         else:
             self._draw_schedule(railway, schedule, supplies, ground, picture)
@@ -407,8 +430,9 @@ class TrainsWindow:
         """The buttons making a schedule and buying a train for the one chosen, over a table of
         every schedule: its trains, its stops and what its trains' rides earn."""
         schedules = railway.schedules
-        if imgui.button(f"{fa.ICON_FA_PLUS}  New schedule"):
-            self.chosen_schedule = schedules.new().name
+        with unlocked("new_schedule"):
+            if imgui.button(f"{fa.ICON_FA_PLUS}  New schedule"):
+                self.chosen_schedule = schedules.new().name
         spot("new_schedule")
         imgui.same_line()
         self._buy_button(railway, chosen)
@@ -573,10 +597,12 @@ class TrainsWindow:
     def _buy_button(self, railway: Railway, schedule: Schedule | None, key: str = "") -> None:
         """The button opening the screen to buy a train for the schedule open, greyed out while
         none is."""
-        imgui.begin_disabled(schedule is None)
-        if imgui.button(f"{fa.ICON_FA_SHOPPING_CART}  Buy a train{key}") and schedule is not None:
-            self.buy.open_for(schedule)
-        imgui.end_disabled()
+        with unlocked("buy_train"):
+            imgui.begin_disabled(schedule is None)
+            label = f"{fa.ICON_FA_SHOPPING_CART}  Buy a train{key}"
+            if imgui.button(label) and schedule is not None:
+                self.buy.open_for(schedule)
+            imgui.end_disabled()
         if not key:
             spot("buy_train")
         tip(
