@@ -76,7 +76,11 @@ it a step at a time (`railroads.tutorial.steps`), in six chapters the menu offer
 explains something in a few lines, frames in brass the one thing to click next, on the map or in the
 windows (`railroads.ui.spotlight`), and waits until it is done, however the player did it, or is
 skipped. The cells to click carry their towns' names, and an arrow at the edge of the map points to
-one out of sight. While a step wants a station in a cell, the station tool builds in no other. A
+one out of sight. While a step wants a station in a cell, the station tool builds in no other.
+Every button, key and click on the map that opens or builds something a step doesn't ask for is locked, and
+greyed out, until the tutorial is over, folded away or at its last step; moving and zooming the map, the
+speed, the menu and closing what is open always work. The view flies to the place of the next step, until the
+player moves it. A
 step standing on what earlier ones built, such as a train with a car for wheat, asks for that again
 if it is gone, and is not done until it is back. One that waits for a train sends the
 player to Done first while the train stands for its schedule to be set up. A step done goes on by itself after a second or two, longer if it tells what came of it or
