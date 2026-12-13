@@ -418,9 +418,11 @@ class Model:
             ),
         ]
 
-    def wheels(self, positions: list[float], radius: float, color: RGB, v: float) -> None:
-        """Wheels on both sides `v` out, square blocks far out and round with a steel tyre close
-        up."""
+    def wheels(
+        self, positions: list[float], radius: float, color: RGB, v: float, half: float = 0.012
+    ) -> None:
+        """Wheels on both sides `v` out, `half` as thick either side of there, square blocks far out
+        and round with a steel tyre close up."""
         if self.skipping:
             return
         with self.coarse():
@@ -428,7 +430,7 @@ class Model:
                 for side in (v, -v):
                     self.box(
                         (u - radius, u + radius),
-                        (side - 0.012, side + 0.012),
+                        (side - half, side + half),
                         (0.0, 2 * radius),
                         color,
                     )
@@ -437,9 +439,7 @@ class Model:
         with self.fine():
             for u in positions:
                 for side in (v, -v):
-                    self.cylinder_across(
-                        u, radius, radius, (side - 0.012, side + 0.012), TYRE, color
-                    )
+                    self.cylinder_across(u, radius, radius, (side - half, side + half), TYRE, color)
 
     def roof(
         self,
