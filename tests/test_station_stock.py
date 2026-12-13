@@ -6,9 +6,11 @@ from railroads.sim.demand import StationDemand
 from railroads.sim.goods import Good, Need
 from railroads.sim.station_goods import StationGoods
 from railroads.ui import glyphs, station_stock
-from railroads.ui.palette import MADE_FILL
+from railroads.ui.glyphs import Glyph
+from railroads.ui.palette import BONE, MADE_FILL
 from railroads.ui.station_stock import (
     CARD_HEIGHT,
+    HEAD_HEIGHT,
     LEAST_FILL,
     OTHERS,
     Flow,
@@ -95,6 +97,43 @@ def test_a_little_still_shows_in_a_bar_and_nothing_leaves_it_empty() -> None:
     assert nothing == 0.0
     assert little == LEAST_FILL
     assert half == CARD_HEIGHT / 2
+
+
+def test_a_full_half_of_a_goods_card_fills_it_to_the_top_of_its_head() -> None:
+    tall = HEAD_HEIGHT + CARD_HEIGHT
+
+    full, half = fill_height(1.0, tall), fill_height(0.5, tall)
+
+    assert (full, half) == (tall, tall / 2)
+
+
+@pytest.mark.parametrize(("held", "white"), [(0.0, 0.0), (50.0, 0.0), (100.0, 1.0)])
+def test_the_warehouse_over_a_stockpile_is_white_once_the_filling_is_behind_it(
+    monkeypatch: pytest.MonkeyPatch, held: float, white: float
+) -> None:
+    shares: dict[int, float] = {}
+
+    def watched(
+        draw: imgui.ImDrawList, _: Glyph, at: tuple[float, float], size: float, colour: int
+    ) -> None:
+        low, high = draw.get_clip_rect_min().y, draw.get_clip_rect_max().y
+        shares[colour] = max(0.0, min(high, at[1] + size) - max(low, at[1])) / size
+
+    monkeypatch.setattr(station_stock, "draw_glyph", watched)
+    monkeypatch.setattr(station_stock, "draw_good_icon", lambda *_: None)
+    coal = Flow(Good.COAL, held, 100.0, room=100.0)
+
+    with gui_context():
+        imgui.new_frame()
+        imgui.set_next_window_size((300.0, 300.0))
+        imgui.begin("window")
+        draw_flow(coal, MADE_FILL)
+        bone = station_stock.color_u32(BONE)
+        imgui.end()
+        imgui.render()
+
+    assert shares.pop(bone) == pytest.approx(white)
+    assert list(shares.values()) == [pytest.approx(1.0 - white)]
 
 
 def test_demand_fills_by_what_was_met_of_the_most_wanted() -> None:
