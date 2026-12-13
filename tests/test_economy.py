@@ -526,15 +526,18 @@ def test_a_brewery_takes_its_hops_and_its_beer_quenches_houses() -> None:
     assert drunk[position(trade, economy, (8, 9))] == HOUSE_NEEDS[Need.ALCOHOL]
 
 
-@pytest.mark.parametrize(("barrels", "beer"), [(0.0, 6.0), (0.3, 9.0), (0.6, 12.0), (9.0, 12.0)])
-def test_barrels_let_a_brewery_make_up_to_twice_the_beer_from_its_hops(
-    barrels: float, beer: float
+@pytest.mark.parametrize(
+    ("barrels", "coal", "beer"),
+    [(0.0, 0.0, 6.0), (0.6, 0.0, 9.0), (0.0, 1.5, 9.0), (0.6, 1.5, 12.0), (9.0, 9.0, 12.0)],
+)
+def test_barrels_and_fuel_let_a_brewery_make_up_to_twice_the_beer_from_its_hops(
+    barrels: float, coal: float, beer: float
 ) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.BREWERY, 1))
 
-    trade = economy.trade(placed, holding(100.0, HOPS=2.0, BARRELS=barrels))
+    trade = economy.trade(placed, holding(100.0, HOPS=2.0, BARRELS=barrels, COAL=coal))
 
     made = trade.gathered[STATION].get(Good.BEER, 0.0)
     assert made == pytest.approx(beer)
