@@ -2,8 +2,7 @@
 real ones: the open-topped bus of 1910, the coach of the 1940s, the double-decker of the 1950s and
 60s, the square bus of the 1970s and 80s and the electric one of today.
 
-Each stands on its own middle facing along u, v running to its right, at its true size: whoever
-sets it down draws it MOTOR times that."""
+Each stands on its own middle facing along u, v running to its right, at its true size."""
 
 import itertools
 import math

@@ -417,7 +417,7 @@ def _tan_dray(p: Painter, u: float, v: float) -> None:
         wx, wy = lit.at(s, 0.55, 0.1)
         p.ellipse(wx - 0.55 * M, wy - 0.55 * M, wx + 0.55 * M, wy + 0.55 * M, (70, 52, 40))
         p.ellipse(wx - 0.38 * M, wy - 0.38 * M, wx + 0.38 * M, wy + 0.38 * M, (128, 92, 60))
-    hx, hy = f.at(u - 2.4, v - 0.2)
+    hx, hy = f.at(u - 1.7, v - 0.2)
     _saddle_horse(p, hx, hy, SADDLER_BAY, -1, None)
 
 

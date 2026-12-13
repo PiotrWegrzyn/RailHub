@@ -366,7 +366,7 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     between them lush, with bushes and small trees.
   - **Everything on the ground rises with it:** track, fields, trees, buildings, trains, the
     planned-track preview, cell outlines, station names and reach, and the cell the mouse picks.
-  - **Track** (`track_art`, `track_ribbons`, `track_glsl`): a model at the trains' scale, in
+  - **Track** (`track_art`, `track_ribbons`, `track_glsl`): a model at the scale of the houses, in
     metres, lit by the same sun as the buildings: dark timber sleepers, whole fours of them to a
     piece, on grey-brown ballast of small stones, on a low bank that runs out into the ground
     beside it, grass creeping over its foot where the ground is green, and thin rails with rusty

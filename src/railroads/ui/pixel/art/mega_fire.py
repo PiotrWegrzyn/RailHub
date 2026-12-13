@@ -520,8 +520,8 @@ def _mfire_dray(
     for du in (0.6, long - 0.6):
         _wheel(p, f, (u + du, v - half - 0.05, 0.6), 0.6, (96, 70, 48))
     for dv in (-0.45, 0.45):
-        _rod3(p, f, (u + long, v + dv, 0.95), (u + long + 2.4, v + dv, 1.3), 0.07, (110, 82, 56))
-    _horse(p, f, u + long + 2.0, v, horse, socks=True)
+        _rod3(p, f, (u + long, v + dv, 0.95), (u + long + 2.1, v + dv, 1.05), 0.07, (110, 82, 56))
+    _horse(p, f, u + long + 1.75, v, horse, socks=True)
 
 
 # The mega foundry.

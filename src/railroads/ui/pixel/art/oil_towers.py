@@ -508,51 +508,48 @@ def _drums(s: Scene) -> None:
 def lorry(s: Scene, tank: Paint, cab: Paint) -> None:
     """A tank lorry of the 1930s, its bonnet towards u: a long oval tank in three parts behind an
     upright cab, round wings over its wheels."""
-    with s.placed(scale=1.15):
-        dark = Paint((46, 46, 50))
-        s.box((-4.2, 3.0), (-0.5, 0.5), (0.62, 0.86), dark)
-        for at in (-2.9, 2.1):
-            for side in (-0.92, 0.92):
-                with s.placed(at, side, 0.55, roll=-90):
-                    s.lathe(
-                        [(-0.16, 0.55), (0.16, 0.55)],
-                        Paint((38, 36, 38)),
-                        Paint((58, 54, 54)),
-                        sides=14,
-                    )
-                    s.lathe(
-                        [(0.16, 0.26), (0.19, 0.26)],
-                        Paint((196, 60, 46)),
-                        Paint((196, 60, 46)),
-                        sides=10,
-                    )
-        ring = [(math.cos(2 * math.pi * k / 20), math.sin(2 * math.pi * k / 20)) for k in range(21)]
-        sections = [
-            [(at, 1.02 * wide * c, 1.72 + 0.74 * wide * n) for c, n in ring]
-            for at, wide in ((-4.4, 0.72), (-4.25, 0.94), (-4.0, 1.0), (0.35, 1.0), (0.55, 0.92))
-        ]
-        s.skin(sections, tank, (0.0, 1.72))
-        s.face(
-            [(u - 0.01, v, z) for u, v, z in sections[0][:-1]],
-            tank.toned(0.86),
-            (-1, 0, 0),
-            (0, 1, 0),
-        )
-        for at in (-2.9, -1.4):
-            band = [[(at + d, 1.05 * c, 1.72 + 0.77 * n) for c, n in ring] for d in (-0.06, 0.06)]
-            s.skin(band, Paint((232, 230, 220)), (0.0, 1.72))
-        for at in (-3.4, -2.1, -0.6):
-            s.lathe([(2.4, 0.26), (2.62, 0.26)], dark, dark, at=(at, 0.0), sides=10)
-        s.box((0.75, 2.05), (-0.95, 0.95), (0.8, 1.5), cab)
-        s.box((0.75, 1.85), (-0.9, 0.9), (1.5, 2.3), Paint((206, 222, 230), Stuff.WINDOW, 1, 1))
-        s.box((0.65, 2.0), (-1.0, 1.0), (2.3, 2.44), cab.toned(1.05))
-        s.box((2.05, 3.45), (-0.5, 0.5), (0.8, 1.55), cab, cab.toned(1.12))
-        s.box((3.45, 3.53), (-0.48, 0.48), (0.82, 1.55), Paint((196, 200, 204)))
-        for side in (-0.95, 0.95):
-            s.box((1.4, 2.9), (side - 0.22, side + 0.22), (1.06, 1.2), cab.toned(0.8))
-            s.lathe(
-                [(1.2, 0.15), (1.46, 0.15)], Paint((240, 226, 170)), at=(3.3, side * 0.72), sides=8
-            )
+    dark = Paint((46, 46, 50))
+    s.box((-4.2, 3.0), (-0.5, 0.5), (0.62, 0.86), dark)
+    for at in (-2.9, 2.1):
+        for side in (-0.92, 0.92):
+            with s.placed(at, side, 0.55, roll=-90):
+                s.lathe(
+                    [(-0.16, 0.55), (0.16, 0.55)],
+                    Paint((38, 36, 38)),
+                    Paint((58, 54, 54)),
+                    sides=14,
+                )
+                s.lathe(
+                    [(0.16, 0.26), (0.19, 0.26)],
+                    Paint((196, 60, 46)),
+                    Paint((196, 60, 46)),
+                    sides=10,
+                )
+    ring = [(math.cos(2 * math.pi * k / 20), math.sin(2 * math.pi * k / 20)) for k in range(21)]
+    sections = [
+        [(at, 1.02 * wide * c, 1.72 + 0.74 * wide * n) for c, n in ring]
+        for at, wide in ((-4.4, 0.72), (-4.25, 0.94), (-4.0, 1.0), (0.35, 1.0), (0.55, 0.92))
+    ]
+    s.skin(sections, tank, (0.0, 1.72))
+    s.face(
+        [(u - 0.01, v, z) for u, v, z in sections[0][:-1]],
+        tank.toned(0.86),
+        (-1, 0, 0),
+        (0, 1, 0),
+    )
+    for at in (-2.9, -1.4):
+        band = [[(at + d, 1.05 * c, 1.72 + 0.77 * n) for c, n in ring] for d in (-0.06, 0.06)]
+        s.skin(band, Paint((232, 230, 220)), (0.0, 1.72))
+    for at in (-3.4, -2.1, -0.6):
+        s.lathe([(2.4, 0.26), (2.62, 0.26)], dark, dark, at=(at, 0.0), sides=10)
+    s.box((0.75, 2.05), (-0.95, 0.95), (0.8, 1.5), cab)
+    s.box((0.75, 1.85), (-0.9, 0.9), (1.5, 2.3), Paint((206, 222, 230), Stuff.WINDOW, 1, 1))
+    s.box((0.65, 2.0), (-1.0, 1.0), (2.3, 2.44), cab.toned(1.05))
+    s.box((2.05, 3.45), (-0.5, 0.5), (0.8, 1.55), cab, cab.toned(1.12))
+    s.box((3.45, 3.53), (-0.48, 0.48), (0.82, 1.55), Paint((196, 200, 204)))
+    for side in (-0.95, 0.95):
+        s.box((1.4, 2.9), (side - 0.22, side + 0.22), (1.06, 1.2), cab.toned(0.8))
+        s.lathe([(1.2, 0.15), (1.46, 0.15)], Paint((240, 226, 170)), at=(3.3, side * 0.72), sides=8)
 
 
 def _canopy(s: Scene) -> None:

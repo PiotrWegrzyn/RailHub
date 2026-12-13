@@ -3,7 +3,7 @@ real ones: landaus, broughams and gigs, hansom cabs, omnibuses, mail coaches and
 engine.
 
 Each stands on the middle of its whole length, horses and all, facing along u, v running to its
-right, at its true size: whoever sets it down draws it DRAWN times that."""
+right, at its true size."""
 
 import itertools
 import math

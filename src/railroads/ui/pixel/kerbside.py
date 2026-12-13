@@ -607,7 +607,7 @@ def _made_roster(sheet: SpriteSheet, who: tuple[Comes, ...], road: int, age: int
     return _Roster(
         until,
         np.array(looks),
-        np.array([one.ahead * one.size for one in passers]),
-        np.array([one.aside * one.size for one in passers]),
+        np.array([one.ahead for one in passers]),
+        np.array([one.aside for one in passers]),
         sprites,
     )

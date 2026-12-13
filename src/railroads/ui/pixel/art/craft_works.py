@@ -173,7 +173,7 @@ def big_saddler() -> Sprite:
 
     def post_and_horse() -> None:
         _bar(p, f.at(-6.2, 4.4), f.at(-6.2, 4.4, 1.6), 0.16 * M, SADDLER_SIGN)
-        _saddle_horse(p, *f.at(-4.0, 4.0), SADDLER_BAY, -1, SADDLE, M)
+        _saddle_horse(p, *f.at(-4.0, 4.0), SADDLER_BAY, -1, SADDLE)
 
     in_depth(
         [
@@ -182,8 +182,8 @@ def big_saddler() -> Sprite:
             (-5.0, 7.5, lambda: _saddle_rack(p, (-9.5, -2.5), 7.5, 4)),
             (-4.5, 4.0, post_and_horse),
             (5.0, 6.5, lambda: _saddle_trough(p, *f.at(5.0, 6.5))),
-            (6.6, 4.8, lambda: _saddle_horse(p, *f.at(6.6, 4.8), (40, 34, 32), -1, None, M)),
-            (1.0, 1.5, lambda: _saddle_carriage(p, *f.at(1.0, 1.5), SADDLER_LACQUER, M)),
+            (6.6, 4.8, lambda: _saddle_horse(p, *f.at(6.6, 4.8), (40, 34, 32), -1, None)),
+            (1.0, 1.5, lambda: _saddle_carriage(p, *f.at(1.0, 1.5), SADDLER_LACQUER)),
             (-2.0, 1.0, lambda: _cs_person(p, -2.0, 1.0, (70, 60, 50), apron=(150, 96, 60))),
             (0.0, -4.4, lambda: _saddle_ring(p, 0.0, -4.4, 4.2, rng)),
             (-8.5, -2.0, lambda: _lamp_post(p, *f.at(-8.5, -2.0), 4.2, 2)),

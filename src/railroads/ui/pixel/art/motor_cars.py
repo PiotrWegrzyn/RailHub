@@ -3,8 +3,7 @@
 pressed steel through cross sections, glass set in their pillars, wheels in their arches, chrome,
 lamps, seams and number plates.
 
-Each stands on its own middle facing along u, v running to its right, at its true size: whoever
-sets it down draws it MOTOR times that."""
+Each stands on its own middle facing along u, v running to its right, at its true size."""
 
 import itertools
 import math

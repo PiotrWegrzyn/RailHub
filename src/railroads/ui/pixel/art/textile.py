@@ -649,11 +649,11 @@ def _textile_tenter(
 def _textile_hand(
     p: Painter, f: Frame, u: float, v: float, look: int = 0, woman: bool = True
 ) -> None:
-    """A mill hand standing at (u, v), a touch over true size: a woman in a long dark skirt and a
+    """A mill hand standing at (u, v): a woman in a long dark skirt and a
     white apron with a shawl over her head and shoulders, or a man in a jacket and a flat cap."""
     coat, wrap = TEXTILE_CLOTHES[look % len(TEXTILE_CLOTHES)]
     x, y = f.at(u, v)
-    s = 1.15 * M
+    s = M
 
     def poly(points: list[tuple[float, float]], colour: RGB) -> None:
         p.polygon([(x + a * s, y - b * s) for a, b in points], colour)

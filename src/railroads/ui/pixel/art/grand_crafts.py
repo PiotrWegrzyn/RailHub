@@ -41,7 +41,6 @@ from railroads.ui.pixel.art.painter import (
     shade,
 )
 from railroads.ui.pixel.art.parts import (
-    BEAST,
     METRE,
     _bar,
     _iso,
@@ -261,7 +260,7 @@ def _leather_gin(p: Painter, x: float, y: float) -> None:
         ],
         (52, 40, 34),
     )
-    hx, hy = _iso(x, y, 1.0 * m, -4.6 * m)
+    hx, hy = _iso(x, y, -1.0 * m, -4.6 * m)
     _bar(p, (x + 0.6 * r, y - 1.2 * m), (hx, hy - 1.4 * m), 0.18 * m, shade(TAN_OAK, 1.2))
     _saddle_horse(p, hx - 0.4 * m, hy, (96, 70, 52), -1, None)
 
@@ -341,8 +340,8 @@ def _leather_front(
 def _leather_van(p: Painter, x: float, y: float, body: RGB) -> None:
     """A closed delivery van of the shoe works standing at (x, y), side on and heading left, a
     horse in harness before it, its box body painted `body` with a gilt band along it, on big
-    spoked wheels; drawn twice its size like its horse (BEAST)."""
-    m = BEAST
+    spoked wheels."""
+    m = METRE
 
     def at(s: float, h: float) -> Point:
         return x + s * m, y - h * m
@@ -357,7 +356,7 @@ def _leather_van(p: Painter, x: float, y: float, body: RGB) -> None:
     _spoked_wheel(p, *at(-0.6, 0.45), 0.45 * m)
     _spoked_wheel(p, *at(0.75, 0.55), 0.55 * m)
     _bar(p, at(-1.0, 0.8), at(-1.7, 1.05), 0.06 * m, (40, 36, 34))
-    _saddle_horse(p, *at(-2.8, 0), SADDLER_BAY, -1, None, m)
+    _saddle_horse(p, *at(-2.8, 0), SADDLER_BAY, -1, None)
 
 
 SHOE_CONCRETE: RGB = (214, 208, 196)

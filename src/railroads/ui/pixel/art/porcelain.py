@@ -1585,7 +1585,7 @@ def _porcelain_hand(
     (`board` of greenware, `china` of glazed china) or a saggar on his head (`saggar`)."""
     coat, apron = PORCELAIN_CLOTHES[look % len(PORCELAIN_CLOTHES)]
     x, y = f.at(u, v)
-    s = 1.1 * M
+    s = M
 
     def poly(points: list[tuple[float, float]], colour: RGB) -> None:
         p.polygon([(x + a * s, y - b * s) for a, b in points], colour)
@@ -1609,10 +1609,10 @@ def _porcelain_hand(
         p.blob(x - 0.15 * s, y - 1.8 * s, x + 0.16 * s, y - 1.65 * s, (64, 60, 58))
     if carry in ("board", "china"):
         colour = PORCELAIN_GREENWARE if carry == "board" else PORCELAIN_CHINA
-        _porcelain_board(p, f, (u - 0.9, v + 0.05, 1.62), 1.8, (1, 0), colour, rng)
+        _porcelain_board(p, f, (u - 0.9, v + 0.05, 1.47), 1.8, (1, 0), colour, rng)
         _bar(p, (x + 0.18 * s, y - 1.35 * s), (x + 0.3 * s, y - 1.62 * s), 0.12 * s, PORCELAIN_SKIN)
     elif carry == "saggar":
-        top = 1.78 if not woman else 1.74
+        top = 1.62 if not woman else 1.58
         _cylinder(
             p,
             f,

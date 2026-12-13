@@ -41,10 +41,6 @@ COATS = (
 TROUSERS = (Paint((62, 58, 58)), Paint((92, 78, 62)), Paint((54, 62, 80)))
 DECK = Paint((178, 152, 114), Stuff.PLANKS, 0.24)
 
-# How much bigger than their true size people and horses are drawn, as those walking the streets
-# round are (railroads.ui.pixel.art.parts.BEAST): at their true size they would be specks.
-FIGURE = 1.45
-
 
 # What any quay has.
 
@@ -238,19 +234,18 @@ def lamp(s: Scene, high: float = 4.4) -> None:
 def person(s: Scene, look: int = 0, load: bool = False) -> None:
     """Someone at work on the quay, facing along u, with a sack on their shoulder if asked."""
     coat, trousers = COATS[look % len(COATS)], TROUSERS[look % len(TROUSERS)]
-    with s.placed(scale=FIGURE):
-        for side in (-0.1, 0.1):
-            step = 0.10 if side > 0 else -0.06
-            s.box((step - 0.08, step + 0.10), (side - 0.075, side + 0.075), (0.0, 0.82), trousers)
-        s.box((-0.13, 0.15), (-0.22, 0.22), (0.78, 1.42), coat)
-        for side in (-0.27, 0.27):
-            s.box((-0.06, 0.09), (side - 0.06, side + 0.06), (0.84, 1.38), coat.toned(0.88))
-        s.lathe([(1.42, 0.09), (1.5, 0.13), (1.64, 0.13), (1.7, 0.08)], SKIN, SKIN, sides=8)
-        cap = (Paint((60, 56, 58)), Paint((196, 170, 112)), Paint((46, 58, 88)))[look % 3]
-        s.lathe([(1.62, 0.17), (1.66, 0.15), (1.76, 0.12)], cap, cap, sides=8)
-        if load:
-            with s.placed(-0.05, 0.18, 1.5, 8):
-                sack(s)
+    for side in (-0.1, 0.1):
+        step = 0.10 if side > 0 else -0.06
+        s.box((step - 0.08, step + 0.10), (side - 0.075, side + 0.075), (0.0, 0.82), trousers)
+    s.box((-0.13, 0.15), (-0.22, 0.22), (0.78, 1.42), coat)
+    for side in (-0.27, 0.27):
+        s.box((-0.06, 0.09), (side - 0.06, side + 0.06), (0.84, 1.38), coat.toned(0.88))
+    s.lathe([(1.42, 0.09), (1.5, 0.13), (1.64, 0.13), (1.7, 0.08)], SKIN, SKIN, sides=8)
+    cap = (Paint((60, 56, 58)), Paint((196, 170, 112)), Paint((46, 58, 88)))[look % 3]
+    s.lathe([(1.62, 0.17), (1.66, 0.15), (1.76, 0.12)], cap, cap, sides=8)
+    if load:
+        with s.placed(-0.05, 0.18, 1.5, 8):
+            sack(s)
 
 
 def handcart(s: Scene, load: Callable[[Scene], None] | None = None) -> None:
@@ -333,36 +328,34 @@ def horse(s: Scene, look: int = 0) -> None:
 
 def dray(s: Scene, look: int = 0, load: Callable[[Scene], None] | None = None) -> None:
     """A horse drawing a long flat four-wheeled dray with `load` on it."""
-    with s.placed(scale=1.2):
-        bed = Paint((154, 112, 70), Stuff.PLANKS, 0.24)
-        s.box((-2.9, 0.7), (-0.85, 0.85), (0.86, 1.0), bed, ends=OAK)
-        for side in (-0.85, 0.85):
-            s.box((-2.9, 0.7), (side - 0.05, side + 0.05), (1.0, 1.12), OAK)
-        for u, r in ((-2.2, 0.56), (0.1, 0.44)):
-            for side in (-0.72, 0.72):
-                wheel(s, u, side, r, 10, Paint((150, 52, 42)))
-        s.box((0.5, 0.9), (-0.6, 0.6), (1.0, 1.36), OAK)
-        for side in (-0.36, 0.36):
-            s.bar((0.7, side, 0.82), (3.4, side, 1.08), 0.07, OAK)
-        with s.placed(2.5, 0.0):
-            horse(s, look)
-        s.lathe([(1.02, 0.34), (1.30, 0.34)], Paint((58, 42, 34)), at=(2.98, 0.0), sides=8)
-        if load is not None:
-            with s.placed(-1.15, 0.0, 1.0):
-                load(s)
-    with s.placed(0.9, 0.0, 1.15 * 1.2):
+    bed = Paint((154, 112, 70), Stuff.PLANKS, 0.24)
+    s.box((-2.9, 0.7), (-0.85, 0.85), (0.86, 1.0), bed, ends=OAK)
+    for side in (-0.85, 0.85):
+        s.box((-2.9, 0.7), (side - 0.05, side + 0.05), (1.0, 1.12), OAK)
+    for u, r in ((-2.2, 0.56), (0.1, 0.44)):
+        for side in (-0.72, 0.72):
+            wheel(s, u, side, r, 10, Paint((150, 52, 42)))
+    s.box((0.5, 0.9), (-0.6, 0.6), (1.0, 1.36), OAK)
+    for side in (-0.36, 0.36):
+        s.bar((0.7, side, 0.82), (3.4, side, 1.08), 0.07, OAK)
+    with s.placed(2.5, 0.0):
+        horse(s, look)
+    s.lathe([(1.02, 0.34), (1.30, 0.34)], Paint((58, 42, 34)), at=(2.98, 0.0), sides=8)
+    if load is not None:
+        with s.placed(-1.15, 0.0, 1.0):
+            load(s)
+    with s.placed(0.75, 0.0, 1.18):
         _seated(s, 3)
 
 
 def _seated(s: Scene, look: int) -> None:
     """Someone sitting, facing along u."""
     coat, trousers = COATS[look % len(COATS)], TROUSERS[look % len(TROUSERS)]
-    with s.placed(scale=FIGURE):
-        s.box((-0.05, 0.42), (-0.18, 0.18), (0.18, 0.34), trousers)
-        s.box((0.34, 0.46), (-0.18, 0.18), (-0.2, 0.2), trousers.toned(0.9))
-        s.box((-0.14, 0.14), (-0.22, 0.22), (0.3, 0.92), coat)
-        s.lathe([(0.92, 0.09), (1.0, 0.13), (1.14, 0.13), (1.2, 0.08)], SKIN, SKIN, sides=8)
-        s.lathe([(1.12, 0.2), (1.15, 0.15), (1.26, 0.12)], Paint((70, 62, 56)), Paint((70, 62, 56)))
+    s.box((-0.05, 0.42), (-0.18, 0.18), (0.18, 0.34), trousers)
+    s.box((0.34, 0.46), (-0.18, 0.18), (-0.2, 0.2), trousers.toned(0.9))
+    s.box((-0.14, 0.14), (-0.22, 0.22), (0.3, 0.92), coat)
+    s.lathe([(0.92, 0.09), (1.0, 0.13), (1.14, 0.13), (1.2, 0.08)], SKIN, SKIN, sides=8)
+    s.lathe([(1.12, 0.2), (1.15, 0.15), (1.26, 0.12)], Paint((70, 62, 56)), Paint((70, 62, 56)))
 
 
 def tree(s: Scene, high: float, seed: int, leaves: tuple[int, int, int] = (92, 124, 58)) -> None:
