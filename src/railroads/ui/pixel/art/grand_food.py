@@ -1,9 +1,9 @@
 """Parts of the works of the food and drink trades drawn in painter units, which the big works
 (food_works, drink_works) and the mega ones are built from: cannery halls and tin shops, the
 belts that carry their tins, sugar refinery blocks, char houses and loaf stores, slaughter halls,
-cold stores and cattle lairs, a château's house, round tower, press shed and cellar, brewhouses,
-brew towers and malt kilns, malt barns, still houses and bonds, sake kura and shops, cooperages
-and their steam shops, a pork butcher's house and curing hall."""
+cold stores and cattle lairs, a château's house, round tower, press shed and cellar, malt kilns and
+malt barns, still houses and bonds, sake kura and shops, cooperages and their steam shops, a pork
+butcher's house and curing hall."""
 
 import itertools
 import math
@@ -37,7 +37,6 @@ from railroads.ui.pixel.art.crafts import (
     OAK as CRAFT_OAK,
 )
 from railroads.ui.pixel.art.industry import (
-    BREW_BRICK,
     CHARRED,
     COLD_TILE,
     COOPER_ROOF,
@@ -55,10 +54,8 @@ from railroads.ui.pixel.art.industry import (
     FOOD_STEEL,
     FOOD_TIN,
     GILT,
-    HOP,
     KETTLE,
     LATTICE,
-    MALT_TILE,
     MILL_GLASS,
     MILL_SLATE,
     NORTH_LIGHT,
@@ -80,16 +77,13 @@ from railroads.ui.pixel.art.industry import (
     WHISKY,
     WINE,
     WINE_ROOF,
-    _brew_louvres,
     _brew_wheel,
-    _brew_window,
     _cask,
     _cask_at,
     _cask_rack,
     _cask_stack,
     _cask_straw,
     _cold_door,
-    _drink_mug,
     _food_sign,
     _food_wheel,
     _food_window,
@@ -1324,11 +1318,6 @@ STEEL: RGB = (176, 178, 184)
 WAGON_GREEN: RGB = (62, 98, 60)
 
 
-def _drink_up(x: float, y: float, z: float) -> Point:
-    """The point `z` metres above (x, y)."""
-    return x, y - z * METRE
-
-
 def _drink_pyramid(p: Painter, top: Top, rise: float, roof: RGB) -> Point:
     """A pyramid roof `rise` high on a square block's top, coursed across its two sides in
     sight; returns its apex."""
@@ -1443,182 +1432,6 @@ def _drink_kiln(
         _still_pagoda(p, apex[0], apex[1] + 1.4 * m)
     else:
         _drink_cowl(p, apex[0], apex[1] + 0.8 * m)
-
-
-def _drink_brewhouse(
-    p: Painter, x: float, y: float, length: float, depth: float, high: float, kettles: int
-) -> Top:
-    """A brewhouse of honey brick `length` by `depth` metres and `high` to its eaves on (x, y),
-    under a cream cornice and a malt-brown tiled roof: a hop-green arched door, `kettles` tall
-    arched windows with copper kettles gleaming through them between pilasters, two storeys of
-    windows at its end, and a copper vapour stack trailing steam on its ridge."""
-    m = METRE
-    length, depth, high = length * m, depth * m, high * m
-    top = p.hall(x, y, length, depth, high, BREW_BRICK, None)
-    left, front, right, _ = top
-    _plinth(p, top, high, BREW_BRICK, 0.7 * m)
-    for a, b in ((left, front), (front, right)):
-        _bar(p, _on_wall(a, b, 0, 0.22 * m), _on_wall(a, b, 1, 0.22 * m), 0.45 * m, FOAM)
-        _bar(p, _on_wall(a, b, 0, 1.0 * m), _on_wall(a, b, 1, 1.0 * m), 0.15 * m, shade(FOAM, 0.9))
-    bays = kettles + 2
-    for k in range(bays + 1):
-        _bar(
-            p,
-            _on_wall(left, front, k / bays, 0.45 * m),
-            _on_wall(left, front, k / bays, high - 0.7 * m),
-            0.5 * m,
-            shade(BREW_BRICK, 0.88),
-        )
-    for k in range(1, kettles + 1):
-        _brew_window(p, left, front, length, (k + 0.5) / bays, 2.3 * m, (1.6 * m, high - 1.2 * m))
-    t = 0.5 / bays
-    p.polygon(_round_head(left, front, length, t, 2.8 * m, high - 4.7 * m, high), FOAM)
-    p.polygon(_round_head(left, front, length, t, 2.3 * m, high - 4.4 * m, high), HOP)
-    _bar(
-        p,
-        _on_wall(left, front, t, high - 4.4 * m),
-        _on_wall(left, front, t, high),
-        0.08 * m,
-        shade(HOP, 0.6),
-    )
-    ox, oy = _on_wall(left, front, t, 2.6 * m)
-    p.ellipse(ox - 0.9 * m, oy - 0.9 * m, ox + 0.9 * m, oy + 0.9 * m, FOAM)
-    p.ellipse(ox - 0.6 * m, oy - 0.6 * m, ox + 0.6 * m, oy + 0.6 * m, MILL_GLASS)
-    t = (bays - 0.5) / bays
-    for drop in ((1.6 * m, high / 2 - 1.2 * m), (high / 2 + 0.6 * m, high - 1.4 * m)):
-        _mill_window(p, left, front, length, t, 1.4 * m, drop)
-    for t in (0.3, 0.7):
-        _mill_window(
-            p,
-            front,
-            right,
-            depth,
-            t,
-            1.3 * m,
-            (1.6 * m, high / 2 - 1.2 * m),
-            shade(MILL_GLASS, 0.85),
-        )
-        _mill_window(
-            p,
-            front,
-            right,
-            depth,
-            t,
-            1.3 * m,
-            (high / 2 + 0.6 * m, high - 1.4 * m),
-            shade(MILL_GLASS, 0.85),
-        )
-    rise = 0.4 * depth
-    p.gable(top, rise, MALT_TILE, BREW_BRICK)
-    _roof_rows(p, top, rise, MALT_TILE, (0.25, 0.5, 0.75))
-    vx, vy = _on_roof(top, rise, 0.55, 1)
-    _turned(p, vx, vy + 0.5 * m, [(0, 0.45 * m), (3.2 * m, 0.4 * m)], KETTLE)
-    _turned(p, vx, vy - 3 * m, [(0, 0.95 * m), (0.7 * m, 0)], shade(KETTLE, 0.9))
-    _drink_steam(p, vx, vy - 3.4 * m)
-    return top
-
-
-def _drink_tower(
-    p: Painter, x: float, y: float, wide: float, deep: float, tall: float, mug: float
-) -> Point:
-    """A brew tower of honey brick `wide` by `deep` metres and `tall` to its eaves on (x, y):
-    cream quoins and string courses, a window on every floor, a louvred cooling floor at its top,
-    a hop-green cask door at its foot, and a pyramid of malt-brown tiles crowned by a gilt ball,
-    with a mug of beer `mug` metres tall on it if `mug`. Returns the apex."""
-    m = METRE
-    wide_u, deep_u, tall_u = wide * m, deep * m, tall * m
-    top = p.hall(x, y, wide_u, deep_u, tall_u, BREW_BRICK, None)
-    left, front, right, _ = top
-    _plinth(p, top, tall_u, BREW_BRICK, 0.7 * m)
-    floors = [3.6 + 4 * k for k in range(int((tall - 4.6) // 4))]
-    for a, b in ((left, front), (front, right)):
-        for t in (0.03, 0.97):
-            _bar(p, _on_wall(a, b, t, 0), _on_wall(a, b, t, tall_u - 0.7 * m), 0.4 * m, FOAM)
-        for drop in (0.22, *floors):
-            _bar(p, _on_wall(a, b, 0, drop * m), _on_wall(a, b, 1, drop * m), 0.3 * m, FOAM)
-        _brew_louvres(p, a, b, (0.24, 0.76), (1 * m, 3 * m))
-    for drop in floors[:-1]:
-        head = (drop + 0.9) * m
-        _mill_window(p, left, front, wide_u, 0.5, 1.3 * m, (head, head + 2.3 * m))
-        if drop + 4 < tall - 5:
-            _mill_window(
-                p,
-                front,
-                right,
-                deep_u,
-                0.5,
-                1.2 * m,
-                (head, head + 2.3 * m),
-                shade(MILL_GLASS, 0.85),
-            )
-    p.polygon(_round_head(front, right, deep_u, 0.5, 3.2 * m, tall_u - 4.4 * m, tall_u), FOAM)
-    p.polygon(
-        _round_head(front, right, deep_u, 0.5, 2.7 * m, tall_u - 4.1 * m, tall_u), shade(HOP, 0.8)
-    )
-    _bar(
-        p,
-        _on_wall(front, right, 0.5, tall_u - 4.1 * m),
-        _on_wall(front, right, 0.5, tall_u),
-        0.08 * m,
-        shade(HOP, 0.5),
-    )
-    apex = _drink_pyramid(p, top, max(3.5, wide * 0.6) * m, MALT_TILE)
-    p.ellipse(apex[0] - 0.35 * m, apex[1] - 0.6 * m, apex[0] + 0.35 * m, apex[1] + 0.1 * m, GILT)
-    if mug:
-        _drink_mug(p, apex[0], apex[1] - 0.3 * m, mug * m)
-    return apex
-
-
-def _drink_copper_dome(p: Painter, x: float, y: float, r: float) -> None:
-    """The gleaming copper hood of a brew kettle `r` metres round standing up through a roof at
-    (x, y), with a dark seam, a light on its shoulder and a vent pipe on its crown letting off
-    steam."""
-    m = METRE
-    profile = [
-        (0, r),
-        (0.3 * r, 0.97 * r),
-        (0.6 * r, 0.82 * r),
-        (0.85 * r, 0.52 * r),
-        (r, 0.12 * r),
-    ]
-    _turned(p, x, y, [(h * m, w * m) for h, w in profile], KETTLE)
-    arc = np.linspace(0.1, math.pi - 0.1, 9)
-    for a0, a1 in itertools.pairwise(arc):
-        _bar(
-            p,
-            (x + r * m * math.cos(a0), y - 0.15 * r * m + r * m / 2 * math.sin(a0)),
-            (x + r * m * math.cos(a1), y - 0.15 * r * m + r * m / 2 * math.sin(a1)),
-            0.12 * m,
-            shade(KETTLE, 0.62),
-        )
-    p.blob(
-        x - 0.62 * r * m, y - 0.82 * r * m, x - 0.2 * r * m, y - 0.5 * r * m, shade(KETTLE, 1.35)
-    )
-    _turned(p, x, y - r * m, [(0, 0.22 * m), (1.6 * m, 0.2 * m)], shade(KETTLE, 0.95))
-    _turned(p, x, y - r * m - 1.8 * m, [(0, 0.5 * m), (0.4 * m, 0)], shade(KETTLE, 0.85))
-    _drink_steam(p, x, y - r * m - 2.2 * m, 2)
-
-
-def _drink_cupola(p: Painter, x: float, y: float, mug: float) -> None:
-    """A cream cupola on a tower's apex at (x, y): a round drum of arched openings on a moulded
-    base under a copper dome, carrying a great mug of beer `mug` metres tall on a gilt ball."""
-    m = METRE
-    _turned(p, x, y + 0.6 * m, [(0, 2.2 * m), (0.7 * m, 2.2 * m)], shade(FOAM, 0.9), FOAM)
-    _turned(p, x, y, [(0, 1.8 * m), (3 * m, 1.8 * m)], FOAM)
-    for a in np.linspace(0.4, math.pi - 0.4, 5):
-        ox, oy = x + 1.8 * m * math.cos(a), y + 0.9 * m * math.sin(a)
-        _bar(p, (ox, oy - 0.6 * m), (ox, oy - 2.4 * m), 0.45 * m, (60, 46, 36))
-    _turned(p, x, y - 3 * m, [(0, 2.1 * m), (0.35 * m, 2.05 * m)], shade(FOAM, 0.92), FOAM)
-    _turned(
-        p,
-        x,
-        y - 3.35 * m,
-        [(0, 1.85 * m), (0.8 * m, 1.65 * m), (1.5 * m, 1.15 * m), (2 * m, 0.45 * m), (2.2 * m, 0)],
-        KETTLE,
-    )
-    p.blob(x - 1.2 * m, y - 4.8 * m, x - 0.5 * m, y - 4.1 * m, shade(KETTLE, 1.35))
-    p.ellipse(x - 0.45 * m, y - 6.1 * m, x + 0.45 * m, y - 5.2 * m, GILT)
-    _drink_mug(p, x, y - 5.7 * m, mug * m)
 
 
 def _drink_clock(p: Painter, a: Point, b: Point, t: float, drop: float, r: float) -> None:

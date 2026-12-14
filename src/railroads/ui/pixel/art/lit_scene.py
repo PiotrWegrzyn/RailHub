@@ -84,6 +84,8 @@ CAST = 0.36
 MIRRORED = 0.97
 OWN_COLOUR = 0.24
 STANDS_OUT = 0.5
+# How bright what stands in lamplight is at least.
+LAMPLIGHT = 0.84
 # How much darker corners and feet are for what stands within this many metres round them.
 HOLLOWS = ((0.9, 0.17), (3.2, 0.15))
 # The dark line round what stands out before something further off, and the softer one where two
@@ -137,6 +139,7 @@ class Stuff(IntEnum):
     PLATES = auto()
     PAINTED = auto()
     HAY = auto()
+    PANE = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,9 +163,10 @@ class Paint:
 
 
 # How a face is drawn: lying on the ground; too thin for lines round it; casting no shadow, as
-# water and what is painted on the ground do not; and standing for the map's own ground, which is
-# not drawn but hides what lies lower behind it, as a quay's edge hides the foot of a ship.
-LYING, THIN, SHADELESS, UNSEEN = 1, 2, 4, 8
+# water and what is painted on the ground do not; standing for the map's own ground, which is not
+# drawn but hides what lies lower behind it, as a quay's edge hides the foot of a ship; of clear
+# glass, which what stands behind it shows through; and in lamplight, as what stands in a hall.
+LYING, THIN, SHADELESS, UNSEEN, CLEAR, LAMPLIT = 1, 2, 4, 8, 16, 32
 
 
 @dataclass
@@ -280,6 +284,19 @@ class Scene:
     def shadeless(self) -> Iterator[None]:
         """What is built within casts no shadow."""
         with self._flagged(SHADELESS):
+            yield
+
+    @contextmanager
+    def clear(self) -> Iterator[None]:
+        """What is built within, in Stuff.PANE, is clear glass: what stands behind it shows through
+        what it gives back of the sky, and it casts no shadow."""
+        with self._flagged(CLEAR | SHADELESS | THIN):
+            yield
+
+    @contextmanager
+    def lamplit(self) -> Iterator[None]:
+        """What is built within stands in lamplight, so no shade dims it further than LAMPLIGHT."""
+        with self._flagged(LAMPLIT):
             yield
 
     @contextmanager
@@ -1072,8 +1089,10 @@ def _plaster(p: _Spots) -> Floats:
 
 def _setts(p: _Spots) -> Floats:
     """Setts in rows across the view, as in the ground of the towns round (fillers), each domed
-    and lit from the upper left, with moss and dirt in the joints."""
+    and lit from the upper left, with moss and dirt in the joints, `high` telling how much they
+    stand out from one another if it is given: less where they are worn smooth."""
     long, deep = 0.71, 0.99
+    rough = np.where(p.measure[:, 1] > 0, p.measure[:, 1], np.float32(1))
     row = np.floor(p.y / deep)
     along = p.x / long + 0.5 * (row % 2) + 0.3 * (table_hash(row.astype(np.int64), 3, 91) - 0.5)
     one = np.floor(along)
@@ -1084,7 +1103,9 @@ def _setts(p: _Spots) -> Floats:
     bevel = np.clip((edge - 0.45) / 0.35, 0, 1)
     tone = table_hash(one.astype(np.int64), row.astype(np.int64), 92)
     warm = table_hash(one.astype(np.int64), row.astype(np.int64), 93) - np.float32(0.5)
-    lit = (0.83 + 0.25 * tone) * (1 + bevel * facing * 0.26 + (1 - edge) * 0.05)
+    level = 0.83 + 0.25 * tone
+    level = level + (0.955 - level) * (1 - rough)
+    lit = level * (1 + bevel * facing * 0.26 * rough + (1 - edge) * 0.05 * rough)
     worn = noise(p.x, p.y, 5.5, 94) - 0.5
     out = _tint(p.colour, lit * (1 + 0.20 * worn))
     out[:, 0] *= 1 + 0.08 * warm
@@ -1092,7 +1113,7 @@ def _setts(p: _Spots) -> Floats:
     joint = np.clip((edge - 0.80) / 0.08, 0, 1)
     moss = np.clip(noise(p.x, p.y, 3.0, 95) * 2.2 - 1.05, 0, 1)
     between = _mixed(_tint(p.colour, np.full(len(p.s), 0.5)), (84, 92, 56), moss)
-    out = _mixed(out, between, joint)
+    out = _mixed(out, between, joint * rough)
     worn_out = p.measure[:, 0]
     if not worn_out.any():
         return out
@@ -1564,6 +1585,24 @@ def _painted_boards(p: _Spots) -> Floats:
     return _tint(out, 1 - 0.34 * _line(gap, 0.012, 0.045))
 
 
+def _pane(p: _Spots) -> Floats:
+    """The sky a pane of clear glass gives back, paler towards its top."""
+    up = p.t / np.maximum(p.size[:, 1], 0.1)
+    return _mixed(_like(p.colour, (166, 190, 204)), (232, 240, 244), 0.25 + 0.6 * up)
+
+
+def _sheen(p: _Spots) -> Floats:
+    """How much of what is behind a pane of clear glass the sky it gives back covers: a little all
+    over, and more along streaks of light that run slanting from pane to pane, each hung a little
+    its own way; `wide` is how much at most."""
+    most = np.where(p.measure[:, 0] > 0, p.measure[:, 0], np.float32(0.4))
+    hung = table_hash(p.face, p.face // 7, 431)
+    across = 0.80 * p.x + 0.60 * p.z + 0.9 * hung
+    streak = noise(across, 0.10 * (p.z - p.x), 1.5, 432)
+    bright = np.clip((streak - 0.60) / 0.14, 0, 1) * (0.45 + 0.55 * hung)
+    return most * (0.10 + 0.12 * hung + 0.78 * bright)
+
+
 _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.PLAIN: _plain,
     Stuff.BRICK: _brick,
@@ -1605,6 +1644,7 @@ _LOOKS: dict[Stuff, Callable[[_Spots], Floats]] = {
     Stuff.PLATES: _plates,
     Stuff.PAINTED: _painted_boards,
     Stuff.HAY: _hay,
+    Stuff.PANE: _pane,
 }
 
 
@@ -1759,8 +1799,8 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
     times = SUPERSAMPLED if pixels >= 8 else 2 * SUPERSAMPLED
     k = pixels * PIXEL_CELL_WIDTH / CELL_METRES * times
     faces = lighting.faces
-    on_ground = (faces.flags & LYING) != 0
-    shown = np.flatnonzero(on_ground) if lying else np.arange(len(on_ground))
+    on_ground, clear = (faces.flags & LYING) != 0, (faces.flags & CLEAR) != 0
+    shown = np.flatnonzero(on_ground if lying else ~clear)
     ax, ay = round(stand[0] * pixels) * times, round(stand[1] * pixels) * times
     shadows = lying or whole or lighting.covered is not None
     sight = _picture(faces, shown, k, times, shadows, (ax, ay))
@@ -1788,6 +1828,8 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
         normal[leafy] = _ruffled(normal[leafy], x[leafy], y[leafy], z[leafy])
     light = _light(normal, sunlit, sky, lighting.bounce)
     light[shining] = np.maximum(light[shining], MIRRORED)
+    lamplit = np.flatnonzero((faces.flags[face] & LAMPLIT) != 0)
+    light[lamplit] = np.maximum(light[lamplit], LAMPLIGHT)
     colour *= light
     for level in np.unique(faces.origin[face[still], 2]).tolist():
         at = still[faces.origin[face[still], 2] == level]
@@ -1805,7 +1847,24 @@ def drawn(lighting: Lighting, part: Part, stand: tuple[int, int] = (0, 0)) -> Sp
         picture[~_parted(found, ~on_ground, lighting.past, part, times)] = 0.0
         if part is Part.SHORT and lighting.covered is not None:
             _cast_past(picture, lighting, sight, lighting.covered)
+    if whole and clear.any():
+        _glaze(picture, faces, np.flatnonzero(clear), near, sight)
     return _shrunk(picture, times, (ax - sight.left, ay - sight.top))
+
+
+def _glaze(picture: Floats, faces: _Faces, panes: Ints, near: Floats, sight: _Sight) -> None:
+    """Lays the sky each of the clear `panes` gives back over what shows through it, where nothing
+    stands `near` before it."""
+    ahead, found = _seen(faces, panes, sight, both_sides=False)
+    rows, cols = np.nonzero(ahead > near)
+    face = found[rows, cols].astype(np.int64)
+    colour, share = _painted(faces, face, *_spots_at(sight, rows, cols, ahead[rows, cols]))
+    behind = picture[rows, cols]
+    kept = behind[:, 3] * (1 - share)
+    total = share + kept
+    mixed = colour * share[:, None] + behind[:, :3] * kept[:, None]
+    picture[rows, cols, :3] = mixed / np.maximum(total, 1e-6)[:, None]
+    picture[rows, cols, 3] = total
 
 
 def _given_back(
@@ -1966,6 +2025,8 @@ def _painted(faces: _Faces, face: Ints, x: Floats, y: Floats, z: Floats) -> tupl
             alpha[at] *= np.where(aside > 0, np.clip(beside, 0, 1), 1)
         elif kind == Stuff.YARD:
             alpha[at] = _frayed(spots)
+        elif kind == Stuff.PANE:
+            alpha[at] = _sheen(spots)
     return colour, alpha
 
 
