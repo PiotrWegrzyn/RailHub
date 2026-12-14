@@ -588,22 +588,37 @@ def button_height() -> float:
 
 
 def round_button(
-    icon: str, key: str, what: str = "", size: float = ROUND, on: bool = False
+    icon: str,
+    key: str,
+    what: str = "",
+    size: float = ROUND,
+    on: bool = False,
+    room: float = 0.0,
+    letter: float = 1.0,
 ) -> bool:
     """A small round gunmetal button with a bronze ring and a bone icon, lit bronze with a
-    gunmetal icon while `on`, faded while disabled, saying `what` it does on hover."""
+    gunmetal icon while `on`, faded while disabled, saying `what` it does on hover. One too small
+    to hit easily takes clicks over a square `room` wide, standing in its middle, and its icon is
+    `letter` times as big as the text."""
     low = imgui.get_cursor_screen_pos()
-    clicked = imgui.invisible_button(key, (size, size))
+    room = max(room, size)
+    clicked = imgui.invisible_button(key, (room, room))
     hovered = imgui.is_item_hovered()
     fade = imgui.get_style().alpha
     draw = imgui.get_window_draw_list()
-    centre = (low.x + size / 2, low.y + size / 2)
+    centre = (low.x + room / 2, low.y + room / 2)
     draw.add_circle_filled(centre, size / 2, _faded(BRONZE_DARK if on else BRONZE, fade), 28)
     face = (BRONZE_LIGHT if hovered else BRONZE) if on else GUNMETAL_LIGHT if hovered else GUNMETAL
     draw.add_circle_filled(centre, size / 2 - 1.5, _faded(face, fade), 28)
     glyph = imgui.calc_text_size(icon)
     letters = _faded(GUNMETAL if on else BONE, fade)
-    draw.add_text((centre[0] - glyph.x / 2, centre[1] - glyph.y / 2), letters, icon)
+    draw.add_text(
+        imgui.get_font(),
+        imgui.get_font_size() * letter,
+        (centre[0] - glyph.x * letter / 2, centre[1] - glyph.y * letter / 2),
+        letters,
+        icon,
+    )
     if what:
         tip(what, disabled=True)
     return clicked

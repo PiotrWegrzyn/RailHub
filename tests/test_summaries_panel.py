@@ -7,6 +7,7 @@ from screens import FakeTexture, gui_context
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.grids import Cell
 from railroads.sim.happenings import Headline
+from railroads.sim.ports import Tier
 from railroads.sim.summaries import MonthSummary, NewBuildings, StationSummary
 from railroads.ui import building_pictures
 from railroads.ui.building_pictures import building_thumb
@@ -18,10 +19,12 @@ from railroads.ui.summaries_panel import (
     FADES_OVER,
     GLOWS_FOR,
     MOST_CARDS,
+    TILE,
     Row,
     SummariesPanel,
     card_rows,
 )
+from railroads.ui.theme import rarity_rgba
 
 NAMES = {(10, 10): "Kutno", (10, 14): "Konin", (3, 3): "Turek"}
 
@@ -128,7 +131,7 @@ def click(panel: SummariesPanel, x: float, y: float) -> None:
 def test_the_cross_takes_only_its_card_away_and_opens_nothing(context: None) -> None:
     panel = panel_of_news(3)
 
-    click(panel, RIGHT - 21, CARDS_TOP + CARD_SIZE[1] / 2)
+    click(panel, RIGHT - 14, CARDS_TOP + 14)
 
     assert [note.summary.date for note in panel.notes] == ["May 1851", "May 1850"]
     assert panel.open is None
@@ -200,3 +203,32 @@ def test_taking_a_card_away_puts_its_buildings_out() -> None:
     panel.dismiss(panel.notes[0])
 
     assert panel.glowing() == []
+
+
+class Frames:
+    """A draw list keeping only the colours of the rectangles drawn, as RGBA from 0 to 1."""
+
+    def __init__(self) -> None:
+        self.colours: list[imgui.ImVec4] = []
+
+    def add_rect(self, low: object, high: object, colour: int, *_: object, **__: object) -> None:
+        self.colours.append(imgui.color_convert_u32_to_float4(colour))
+
+    def add_rect_filled(self, *_: object) -> None: ...
+
+    def add_image(self, *_: object) -> None: ...
+
+
+@pytest.mark.parametrize("gone", [False, True])
+def test_a_picture_is_framed_in_the_colour_of_its_buildings_rarity_fainter_when_gone(
+    context: None, monkeypatch: pytest.MonkeyPatch, gone: bool
+) -> None:
+    monkeypatch.setattr(building_pictures, "blown_up_texture", lambda *_: FakeTexture())
+    frames = Frames()
+
+    SummariesPanel()._draw_picture(frames, (0.0, 0.0), TILE, BuildingKind.RAILWAY_WORKS, gone)
+
+    strongest = max(frames.colours, key=lambda colour: colour.w)
+    drawn = (strongest.x, strongest.y, strongest.z)
+    assert drawn == pytest.approx(rarity_rgba(Tier.LEGENDARY)[:3], abs=0.01)
+    assert (strongest.w < 1.0) == gone
