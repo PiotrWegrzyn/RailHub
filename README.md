@@ -1652,7 +1652,7 @@ at normal speed.
 
 ### Churches
 
-Churches go up in towns (15 population points in the neighbourhood) where no other church of
+Churches never die out: one with no wax waits for it, however long it takes. Churches go up in towns (15 population points in the neighbourhood) where no other church of
 any rank stands within 4 hexes. They do not merge but rise with the town: a church becomes a
 basilica in a city (35), and a basilica a cathedral in a big city (65). The first cathedral in a
 metropolis (100) becomes the map's one St. Peter's Basilica. St. Peter's works miracles (`MIRACLES`): whatever
