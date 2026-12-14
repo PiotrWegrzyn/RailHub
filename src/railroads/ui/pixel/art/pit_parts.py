@@ -303,26 +303,37 @@ OPEN_WAGONS = (
 )
 
 
+# How far from its middle a wagon's frame reaches along u, and how high over the ground its floor is.
+WAGON_HALF, WAGON_FLOOR = 3.0, 1.12
+
+
+def wagon_frame(s: Scene) -> None:
+    """What a wagon on four wheels stands on: its wheels, the black frame over them and the buffers
+    at its ends."""
+    truck_wheels(s, 3.1, 0.5)
+    for side in (-0.95, 0.95):
+        s.box(
+            (-WAGON_HALF, WAGON_HALF),
+            (side - 0.09, side + 0.09),
+            (0.82, WAGON_FLOOR),
+            WAGON_IRON.toned(1.3),
+        )
+    for way in (-1.0, 1.0):
+        end = way * WAGON_HALF
+        s.box((end - 0.08, end + 0.08), (-1.2, 1.2), (0.80, WAGON_FLOOR), WAGON_IRON)
+        for side in (-0.88, 0.88):
+            buffer = ((end, side, 0.98), (end + way * 0.42, side, 0.98))
+            pipe(s, buffer, 0.09, BLACK, sides=8)
+            face = [(end + way * 0.43, side + 0.2 * c, 0.98 + 0.2 * n) for c, n in _disc(12)]
+            s.face(face, WAGON_IRON.toned(1.7), (way, 0, 0))
+
+
 def open_wagon(s: Scene, load: float = 0.5, look: int = 0) -> None:
     """An open wagon for coal, its sides of planks between posts of iron on a black frame, heaped
     `load` metres over its rim, with buffers at its ends."""
-    half_u, half_v, floor, high = 3.0, 1.25, 1.12, 2.32
+    half_u, half_v, floor, high = WAGON_HALF, 1.25, WAGON_FLOOR, 2.32
     body = OPEN_WAGONS[look % len(OPEN_WAGONS)]
-    truck_wheels(s, 3.1, 0.5)
-    for side in (-0.95, 0.95):
-        s.box((-half_u, half_u), (side - 0.09, side + 0.09), (0.82, floor), WAGON_IRON.toned(1.3))
-    for way in (-1.0, 1.0):
-        s.box((way * half_u - 0.08, way * half_u + 0.08), (-1.2, 1.2), (0.80, floor), WAGON_IRON)
-        for side in (-0.88, 0.88):
-            pipe(
-                s,
-                ((way * half_u, side, 0.98), (way * (half_u + 0.42), side, 0.98)),
-                0.09,
-                BLACK,
-                sides=8,
-            )
-            face = [(way * (half_u + 0.43), side + 0.2 * c, 0.98 + 0.2 * n) for c, n in _disc(12)]
-            s.face(face, WAGON_IRON.toned(1.7), (way, 0, 0))
+    wagon_frame(s)
     s.thing()
     s.box((-half_u, half_u), (-half_v, half_v), (floor, high), body, WAGON.toned(0.6))
     posts = [-half_u + 0.06, -1.55, -0.55, 0.55, 1.55, half_u - 0.06]
