@@ -84,16 +84,17 @@ from railroads.ui.map_overlays import (
     visible_area,
 )
 from railroads.ui.map_tools import MapTools
-from railroads.ui.minimap import FRAME_PAD, Minimap, MinimapLayout, view_corners
+from railroads.ui.minimap import FRAME_PAD, Minimap, MinimapLayout, Network, view_corners
 from railroads.ui.ornate import keep_in_front
 from railroads.ui.palette import WALNUT
-from railroads.ui.paper_land import PaperLand
+from railroads.ui.paper_land import PaperLand, track_pieces
 from railroads.ui.pixel.dots_shader import DotShader, dot_vertices, icon_looks
 from railroads.ui.pixel.engine_pictures import EnginePictures
 from railroads.ui.pixel.far_relief import FarRelief, far_relief
 from railroads.ui.pixel.far_shader import FarShader, cell_kinds
 from railroads.ui.pixel.ground_shader import GroundShader, TintLayer
 from railroads.ui.pixel.layer import PixelLayer
+from railroads.ui.pixel.paper_shader import PLAIN, Way
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.road_surfaces import Streets
 from railroads.ui.pixel.scenery import buildings_drawn, owned_tops
@@ -144,8 +145,6 @@ FLIGHT_A_CELL = 0.06
 FLIGHT_MOST = 1.8
 # Slopes are lit from the top-left of the screen.
 LIGHT_ON_SCREEN = (-1.0, -1.0)
-# Population points a cell needs to show as a town on the minimap.
-MINIMAP_TOWN_POINTS = 12
 # How far above the minimap, or the map's corner without one, the lens buttons sit.
 LENS_GAP = 8.0
 # How thick the outline is round a cell the tutorial wants clicked.
@@ -286,9 +285,7 @@ class MapView:
         self.game = game
         tile_map = game.tile_map
         self._satisfaction = self.growth.satisfaction()
-        self.minimap = Minimap(
-            tile_map, maps.world_land() if world is None else world, self._town_cells()
-        )
+        self.minimap = Minimap(tile_map, maps.world_land() if world is None else world)
         self._spots_kept: BuildingSpots | None = None
         # What is left of showing what the last month changed (show_month).
         self._showing: Steps[None] | None = None
@@ -316,6 +313,9 @@ class MapView:
         self._ground_version = 0
         # The land under the trains window's map.
         self._paper = PaperLand(self.growth, lambda: self._ground_version)
+        # The same land under the minimap, and the railway on it, found again as track changes.
+        self._small_paper = self._paper.another()
+        self._network: Kept[Network] = Kept()
         # The pixel map's ground as the graphics card draws it (railroads.ui.pixel.shaded_ground),
         # and how many times the cells' colours have changed, so it takes them up again.
         self._shaded: ShadedGround | None = None
@@ -852,7 +852,6 @@ class MapView:
         yield
         self._spots_kept = BuildingSpots.of(self.constructions)
         yield
-        self.minimap.show_towns(self._town_cells())
         if self.search.open:
             self.search.refresh(self.growth)
         if self._pixels is not None:
@@ -876,10 +875,16 @@ class MapView:
                 play("grow", at=(float(at[0]), float(at[1])))
                 return
 
-    def _town_cells(self) -> list[Cell]:
-        """Cells big enough to show as towns on the minimap."""
-        town = self.growth.points() >= MINIMAP_TOWN_POINTS
-        return [(int(row), int(col)) for row, col in np.argwhere(town)]
+    def _railway_small(self) -> Network:
+        """The railway as the minimap shows it."""
+        constructions = self.constructions
+
+        def network() -> Network:
+            pieces, _ = track_pieces(constructions)
+            centres = (constructions.tile_map.grid.center(*c) for c in constructions.stations())
+            return Network([Way(pieces, PLAIN)], [(float(x), float(y)) for x, y in centres])
+
+        return self._network.get((constructions, constructions.railway_version), network)
 
     def _ground_layout(self) -> GroundLayout:
         if self._layout is None:
@@ -892,11 +897,6 @@ class MapView:
                 self._ground_layout(), self.tile_map.relief, self.tile_map.grid
             )
         return self._pictures
-
-    def _plain_picture(self) -> Pixels:
-        """The ground picture without grid lines, in the cells' colours now."""
-        light = self.camera.map_direction(*LIGHT_ON_SCREEN)
-        return self._ground_pictures().picture(self._ground_colors(), light, False)
 
     def _ground_texture(self, with_lines: bool) -> hello_imgui.TextureGpu:
         """The smooth ground picture used when zoomed out, with or without grid lines."""
@@ -921,7 +921,7 @@ class MapView:
         top_left = (origin.x, origin.y)
         bottom_right = (origin.x + size.x, origin.y + size.y)
         self._map_rect = (top_left, bottom_right)
-        map_size = self._ground_layout().size
+        map_size = self.tile_map.grid.size()
         shown, world_shown = self.minimap.shown, self.minimap.world_shown
         minimap = (
             MinimapLayout.of(
@@ -1085,9 +1085,8 @@ class MapView:
         self._draw_status(draw_list, top_left, bottom_right)
         if minimap is not None:
             corners = view_corners(self.camera, center, top_left, bottom_right)
-            ground = imgui.ImTextureRef(self._ground_texture(False).texture_id())
-            textures = (self.minimap.world_texture(), ground)
-            self.minimap.draw(draw_list, minimap, textures, corners)
+            network = self._railway_small()
+            self.minimap.draw(draw_list, minimap, self._small_paper, network, corners)
             draw_found_on_overview(draw_list, self.tile_map.grid, self.search, minimap)
         draw_list.pop_clip_rect()
 
@@ -1534,10 +1533,9 @@ class MapView:
 
     def prepare(self, size: Vec2, density: int, chunks: bool = True) -> None:
         """Builds what the map needs before its first frame, in a window of `size` screen pixels
-        with `density` device pixels to each, so that work can run while a game loads: the
-        ground picture with and without grid lines, the hills and mountains of the zoomed-out
-        board, the pixel world, the trains' sprites and, with `chunks`, the chunks the first frame
-        shows. Nothing here touches the graphics card."""
+        with `density` device pixels to each, so that work can run while a game loads: the hills
+        and mountains of the zoomed-out board, the pixel world, the trains' sprites and, with
+        `chunks`, the chunks the first frame shows. Nothing here touches the graphics card."""
         finish(self.prepare_steps(size, density, chunks))
 
     def prepare_steps(self, size: Vec2, density: int, chunks: bool = True) -> Steps[None]:
@@ -1546,11 +1544,6 @@ class MapView:
             self._spots_kept = BuildingSpots.of(self.constructions)
         yield
         self._far_relief = far_relief(self.tile_map)
-        yield
-        self._plain_picture()
-        yield
-        light = self.camera.map_direction(*LIGHT_ON_SCREEN)
-        self._ground_pictures().picture(self._ground_colors(), light, True)
         yield
         if self._pixels is None:
             yield from self._pixel_layer_steps()
@@ -1596,7 +1589,6 @@ class MapView:
         """Shows buildings, track and stations that changed outside the monthly growth."""
         self.show_month()
         self._spots_kept = BuildingSpots.of(self.constructions)
-        self.minimap.show_towns(self._town_cells())
         if self.search.open:
             self.search.refresh(self.growth)
         if self._pixels is not None:

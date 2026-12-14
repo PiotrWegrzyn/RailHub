@@ -236,8 +236,11 @@ Drag the map or hold the arrow keys to move round it. Esc cancels track, a stati
 facility being placed; with none half built it puts away the tool in hand, and with no tool in hand it closes every open window. The tutorial
 stays, and an open question keeps Esc for itself.
 
-In the corner of the view, a minimap (M to show or hide) shows where the map lies in the world
-and the whole map from above with the part on screen outlined; click or drag on it to look there, and scroll over it to zoom it in to x2, x4 or x8 around the view.
+In the corner of the view, a minimap (M to show or hide) printed on paper shows the whole map: its
+land, with what you have not bought fainter, your track and stations, and the part on screen in a
+frame with the rest lightly shaded. Click or drag on it to look there, and scroll over it to zoom it
+in to x2, x4 or x8 around the view. Beside it, the world map (W) shows where the map lies in the
+world.
 
 Run the tests and linter:
 
@@ -476,11 +479,13 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
   the Shift satisfaction tint), `supply_lines` (what the building looked at traded with whom last
   month) and `top_bar`.
 - `railroads.ui.minimap`: the world with the map marked on it, from a quarter-degree picture of
-  the world's land baked into `src/railroads/maps/world-land.npz`, next to the whole map.
+  the world's land baked into `src/railroads/maps/world-land.npz`, next to the whole map with the
+  railway, on the same paper as the map beside a schedule.
 - `railroads.ui.route_map`: the map beside a schedule or a train, like a railway map printed on
   paper. The graphics card draws the land and the railway on it (`pixel.paper_shader`, fed by
   `paper_land`) from a few bytes for every cell, working every pixel out from the cells round it, so
-  it is as sharp at every zoom, or with no OpenGL the railway alone on plain paper. `name_spots`
+  it is as sharp at every zoom, or with no OpenGL the railway alone on plain paper. The minimap has
+  a shader of its own by the same programs (`PaperLand.another`). `name_spots`
   finds each station's name a place clear of the other names, the stations and the track, with room
   by it for a hovered good's amounts; one with no room by its station stands further off, tied to it
   by a thin line, or is left out unless the schedule stops there.
@@ -892,7 +897,7 @@ window (H) lists the same.
 | Brickworks | 26 bricks | 111.8 clay | 26 heating |
 | Cement works (era 3) | 9 cement | 45 limestone | 9 heating |
 | Glassworks | 40 glass | 20 sand | 10 heating, 10 limestone |
-| Brewery | 22 beer | 7.333 hops | 2.2 barrels (from wood demand 4), 0.09625 building materials |
+| Brewery | 22 beer | 7.333 hops | 2.2 barrels (from wood demand 4), 5.5 heating, 0.09625 building materials |
 | Distillery (1600) | 2 vodka | 10 potatoes | 0.8 glass, 0.16 building materials |
 | Sake brewery | 10 sake | 20 rice | 0.1065 building materials |
 | Tannery | 25 leather | 12.5 livestock | 6.25 limestone, 0.4344 building materials |
@@ -956,8 +961,8 @@ window (H) lists the same.
 | Mega cement works (era 3) | 84.38 cement | 421.9 limestone | 84.38 heating |
 | Big glassworks | 150 glass | 75 sand | 37.5 heating, 37.5 limestone |
 | Mega glassworks | 375 glass | 187.5 sand | 93.75 heating, 93.75 limestone |
-| Big brewery | 82.5 beer | 27.5 hops | 8.25 barrels (from wood demand 4), 0.3609 building materials |
-| Mega brewery | 206.2 beer | 68.75 hops | 20.62 barrels (from wood demand 4), 0.9023 building materials |
+| Big brewery | 82.5 beer | 27.5 hops | 8.25 barrels (from wood demand 4), 20.62 heating, 0.3609 building materials |
+| Mega brewery | 206.2 beer | 68.75 hops | 20.62 barrels (from wood demand 4), 51.56 heating, 0.9023 building materials |
 | Big distillery (1600) | 7.5 vodka | 37.5 potatoes | 3 glass, 0.6 building materials |
 | Mega distillery (1600) | 18.75 vodka | 93.75 potatoes | 7.5 glass, 1.5 building materials |
 | Big sake brewery | 37.5 sake | 75 rice | 0.3994 building materials |
@@ -1073,7 +1078,7 @@ one to take its steel keeps its iron ore and coal waiting. Needs are handed out 
 the chain, coal, logs and planks, then steel, then wheat, then fruit, then food, then goods, so bakeries
 take their wheat and canneries their fruit before houses eat what is left. Within a need, the most
 valuable good goes first (`HANDED_OUT`), so meat feeds a house before wheat does. A processor's
-second inputs are mostly boosts: a brickworks works on clay alone and makes more with coal, a
+second inputs are mostly boosts: a brickworks works on clay alone and makes more with coal, as a brewery on hops, a
 bakery more with refined sugar. An input that does not exist yet is left out of
 a recipe until its year: a big factory works on steel alone until copper's era (about 1901), and
 a mega factory needs machinery only from the third era (about 1873). Breweries take their wheat with the bakeries, distilleries
