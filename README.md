@@ -419,11 +419,13 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
   - **Models** (`models`): trains are small models of boxes, cylinders and roofs, drawn with the
     map's own projection, shaded by the light and outlined.
   - **Lit scenes** (`art.lit_scene`): ports, fisheries, stations, the mirror works, the oil well
-    (`art.oil_field`), the oil refineries (`art.oil_refinery`), the coal mines (`art.coal_mines`)
-    and the farmsteads of wheat, sugar and hops (`art.lit_farmsteads`) are whole scenes of models
-    in metres under one sun with its shadows, the ports, stations, mirror works, oil well,
-    refineries and coal mines after real ones. Mirrors give back the sky, and still water and oil
-    what stands round them. Smoke, steam and flames are drawn apart and laid over the model
+    (`art.oil_field`), the oil refineries (`art.oil_refinery`), the coal mines (`art.coal_mines`),
+    the breweries (`art.breweries`) and the farmsteads of wheat, sugar and hops
+    (`art.lit_farmsteads`) are whole scenes of models in metres under one sun with its shadows, the
+    ports, stations, mirror works, oil well, refineries, coal mines and breweries after real ones.
+    Mirrors give back the sky, and still water and oil what stands round them. Through clear glass
+    (`Scene.clear`) shows what stands behind it, such as the kettles of a brewery in the lamplight
+    of their hall (`Scene.lamplit`). Smoke, steam and flames are drawn apart and laid over the model
     (`art.oil_parts`), and name boards spell real words. What goes along the roads
     (`art.street_life`) is drawn the same way, each thing turned along the six ways a road runs:
     people put together from a list of what they wear (`art.figures`, `art.street_folk`),
