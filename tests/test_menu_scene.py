@@ -158,7 +158,7 @@ class PaintedOnTheThirdFrame:
         self.asked: list[str] = []
         self.frames = 0
         self.game = SimpleNamespace(railway=SimpleNamespace(run=lambda months: None, trains=[]))
-        self.ground = SimpleNamespace(draw=lambda *_: True, stand=None)
+        self.ground = SimpleNamespace(draw=lambda *_: True, stand=None, draw_again=None)
         self.pixels = SimpleNamespace(
             draw=self._draw_map, waiting=lambda: 0, draw_near_sides=None, draw_again=None
         )

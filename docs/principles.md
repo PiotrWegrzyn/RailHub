@@ -457,7 +457,13 @@ The ideas every change to the game should follow.
   read at their true size, are drawn bigger. The arm rises as its light turns from red to green. It
   keeps its size beside everything round it at every zoom, and from far off only its lamp shows. On
   a maglev guideway signals are colour lights on slim posts.
-- Of what is underground, only the entrances are drawn: tunnel portals.
+- Of what is underground, only the entrances are drawn: tunnel portals, set into the rock, which
+  rises right behind them. They are models of a real one, of the tunnel at Łupków, at their true
+  size: pale ashlar round an arch between wing walls, two arches for quadruple track, and over it a
+  hood of concrete for a maglev guideway. Track runs in level and straight and goes on into the dark,
+  and trains grow dark with it. A portal on the far side of a mountain is seen from behind, as the
+  top of its wall over the rock, and trains go in behind it. Track running straight across the
+  picture has its portal turned a little to the viewer, so that its arch shows.
 - The perspective is consistent, as in Railroad Tycoon 2: track lies under the trees and stations
   stand turned along their track. What stands before track, such as a skyscraper, hides it and the
   trains passing behind; nothing is drawn across its front. The art is our own.

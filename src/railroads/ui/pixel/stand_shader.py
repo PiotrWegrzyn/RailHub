@@ -38,7 +38,6 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
-from railroads.ui.iso_camera import TILT
 from railroads.ui.pixel import relief, track_ribbons
 from railroads.ui.pixel.gl_util import (
     GL,
@@ -309,24 +308,33 @@ void main() {
 # taking those round it blended by how near each is, as a picture blown up smoothly is (`blown`
 # pixels of the chunk to one laid out, one where they are as many); shown only where the art pixel
 # under it lies on the map and the raised ground showing there lies no further down the map than
-# the track is lifted, by more than HIDDEN_BEYOND (PixelWorld._lay_lifted_track).
+# the track is lifted, by more than HIDDEN_BEYOND (PixelWorld._lay_lifted_track): how far short of
+# that it lies, or past it, is blended between the art pixels round the pixel, each counting half a
+# row at most, so the edge of a rock cuts the track without steps, OVER_EDGE further than half way
+# from the last art pixel it shows in to the first behind the rock, so that no ground shows between.
+OVER_EDGE = 0.25
 TRACK = """out vec4 colour;
 uniform ivec2 drawn_origin;
 uniform float blown;
 uniform int quality;
 uniform int scale;
 uniform ivec2 chunk_origin;
-uniform ivec2 relief_origin;
 uniform ivec2 woods_origin;
-uniform float metres_per_pixel;
 uniform highp sampler2D fine;
 uniform highp sampler2D heights;
-uniform highp sampler2D relief;
+uniform highp sampler2D sources;
 uniform highp sampler2D wooded;
 
-float lift_at(ivec2 art) {
-    float rise = texelFetch(relief, art - relief_origin, 0).x;
-    return clamp(rise / metres_per_pixel * @EXAGGERATION@ * @TILT@, 0.0, @MOST_LIFT@);
+float clear_by(vec2 art, float reach) {
+    vec2 c = art - 0.5;
+    ivec2 c0 = ivec2(floor(c));
+    vec2 t = c - vec2(c0);
+    float rows[4];
+    for (int n = 0; n < 4; n++) {
+        ivec2 there = c0 + ivec2(n % 2, n / 2) + 1;
+        rows[n] = clamp(reach - texelFetch(sources, there, 0).x, -0.5, 0.5);
+    }
+    return mix(mix(rows[0], rows[1], t.x), mix(rows[2], rows[3], t.x), t.y);
 }
 
 void main() {
@@ -351,14 +359,12 @@ void main() {
         }
     }
     if (sum.a == 0.0) discard;
-    ivec2 art = chunk_origin + pixel / scale;
-    int offset = 0;
-    for (int d = 1; d <= @MOST_LIFT_ROWS@; d++) {
-        if (floor(lift_at(art + ivec2(0, d))) >= float(d)) offset = d;
-    }
-    bool inside = texelFetch(wooded, art + ivec2(0, offset) - woods_origin, 0).b > 0.5;
-    bool seen = float(offset) <= lift * @MOST_LIFT@ + @HIDDEN_BEYOND@;
-    colour = inside && seen ? sum / float(quality * quality) : vec4(0.0);
+    ivec2 art = pixel / scale;
+    int rows = int(texelFetch(sources, art + 1, 0).x + 0.5);
+    bool inside = texelFetch(wooded, chunk_origin + art + ivec2(0, rows) - woods_origin, 0).b > 0.5;
+    float by = clear_by((vec2(pixel) + 0.5) / float(scale), lift * @MOST_LIFT@ + @HIDDEN_BEYOND@);
+    float seen = inside ? clamp((by + @OVER_EDGE@) * float(scale) + 0.5, 0.0, 1.0) : 0.0;
+    colour = sum / float(quality * quality) * seen;
 }
 """
 
@@ -376,11 +382,9 @@ void main() {
 
 def fill_names(source: str) -> str:
     names = {
-        "EXAGGERATION": glsl_number(relief.EXAGGERATION),
-        "TILT": glsl_number(TILT),
         "MOST_LIFT": glsl_number(relief.MOST_LIFT),
-        "MOST_LIFT_ROWS": str(relief.MOST_LIFT),
         "HIDDEN_BEYOND": glsl_number(HIDDEN_BEYOND),
+        "OVER_EDGE": glsl_number(OVER_EDGE),
         "MIST": "vec3({}, {}, {})".format(*(glsl_number(c / 255) for c in MIST)),
         "MIST_SHARE": glsl_number(MIST_SHARE),
         "MIST_SHOWS": glsl_number(MIST_SHOWS),
@@ -914,15 +918,13 @@ class StandShader:
                 "quality": ("1i", (q,)),
                 "scale": ("1i", (span // CHUNK,)),
                 "chunk_origin": ("2i", inputs.chunk_origin),
-                "relief_origin": ("2i", inputs.relief_origin),
                 "woods_origin": ("2i", inputs.woods_origin),
-                "metres_per_pixel": ("1f", (inputs.metres_per_pixel,)),
                 "fine": ("1i", (0,)),
                 "heights": ("1i", (1,)),
-                "relief": ("1i", (2,)),
+                "sources": ("1i", (2,)),
                 "wooded": ("1i", (3,)),
             }
-            textures = (self._fine.texture, self._heights.texture, inputs.relief, inputs.wooded)
+            textures = (self._fine.texture, self._heights.texture, inputs.sources, inputs.wooded)
             self._draw(
                 FrameBuffer(self._made.framebuffer, (span, span)),
                 (left, top, width, height),

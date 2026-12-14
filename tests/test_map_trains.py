@@ -489,9 +489,7 @@ def standing(
     """Parts of trains standing on the map, each of its train with its middle there, running a
     heading in degrees and so many art pixels over the ground, which rises `lift` art pixels for
     each cell east."""
-    world = SimpleNamespace(
-        projection=PROJECTION, elevation=SimpleNamespace(lift=lambda x, _: np.asarray(x) * lift)
-    )
+    world = SimpleNamespace(projection=PROJECTION, rail_lifts=lambda x, _: np.asarray(x) * lift)
     ends = []
     for way in (BOGIES * HALF, -BOGIES * HALF):
         points = [
@@ -502,7 +500,7 @@ def standing(
     trains = [train for train, *_ in parts]
     count = len(parts)
     return _Shown.of(
-        world, trains, [None] * count, [False] * count, np.full(count, HALF), *ends, {}
+        world, trains, [None] * count, [False] * count, np.full(count, HALF), *ends, {}, {}
     )
 
 
@@ -626,7 +624,11 @@ def test_the_near_sides_of_bridges_are_drawn_over_trains_on_the_rails_and_under_
     def part(name: str, guided: bool) -> SimpleNamespace:
         place = SimpleNamespace(rise=BRIDGE_RISE, cell=(10, 8))
         return SimpleNamespace(
-            guided=guided, box=(0, 0, 1, 1), place=place, draw=lambda _: order.append(name)
+            guided=guided,
+            box=(0, 0, 1, 1),
+            place=place,
+            portal=None,
+            draw=lambda _: order.append(name),
         )
 
     parts = [part("train", False), part("maglev", True)]
@@ -666,7 +668,12 @@ def test_a_flyover_hides_trains_on_the_ground_under_any_of_its_deck_but_not_thos
         place = SimpleNamespace(rise=rise, cell=(10, 8))
         level = SimpleNamespace(seen_from=lambda *_: StoodOn(50.0, 0.0, 0.0, 100.0))
         return SimpleNamespace(
-            guided=False, box=box, place=place, stood_on=level, draw=lambda _: drawn.append(name)
+            guided=False,
+            box=box,
+            place=place,
+            stood_on=level,
+            portal=None,
+            draw=lambda _: drawn.append(name),
         )
 
     deck = np.array([[[-15.0, 0.0], [15.0, 0.0], [15.0, 100.0], [-15.0, 100.0]]])

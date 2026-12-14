@@ -298,9 +298,15 @@ float downs(vec2 p) {
 }"""
 
 
+# How many metres higher than the land's own the rock raised over the mouth of a tunnel is to be all
+# bare, and how many over the track the land's own rock, snow and grass show again, from where to
+# where.
+CUT_RAISED = 150.0
+CUT_OVER = (400.0, 650.0)
 # The raised ground of each art pixel from the rasters of railroads.ui.pixel.relief.Elevation, as
 # Elevation._rise works it out: how many metres it rises above its valley, how mountainous and
-# how hilly it is, and the valley floor's height.
+# how hilly it is, less than 0 down to -0.5 where it is bare rock over the mouth of a tunnel, and
+# the valley floor's height.
 RELIEF = """out vec4 colour;
 uniform ivec2 art_origin;
 uniform mat2 to_plane;
@@ -340,7 +346,7 @@ void main() {
     float h = bed.x;
     float rise = 0.0;
     vec2 terrace = terraced(p);
-    if (m > 0.0 || h > 0.0 || terrace.x > 0.0) {
+    if (m > 0.0 || h > 0.0 || terrace.x > 0.0 || bed.w > 0.0) {
         rise = clamp(m + h, 0.0, 1.0) * max(here.x - here.y, 0.0) * 0.5;
         if (m > 0.0) {
             rise += pow(m, 1.6) * (@MOUNTAIN_FLOOR@ + @MOUNTAIN_RIDGES@ * ridges(p));
@@ -348,7 +354,22 @@ void main() {
         float rolls = h * (1.0 - m) * @HILL_ROLL@;
         if (rolls != 0.0) rise += rolls * downs(p);
         rise = mix(rise, terrace.y, terrace.x);
-        rise = rise * (1.0 - bed.y) + bed.z;
+        float level = rise * (1.0 - bed.y) + bed.z;
+        if (bed.y > 0.0) {
+            float even = smoothstep(-@MOUTH_NEAR@, 0.0, bed.w) * smoothstep(@MOUTH_LEVEL@, bed.y);
+            level = mix(level, bed.z / bed.y, even);
+        }
+        if (bed.w > 0.0) {
+            float crag = min(max(rise, level + @CRAG@ * bed.y), level + @CLIFF@ * bed.w);
+            if (bed.y > 0.0) {
+                float cut = max(clamp((crag - rise) / @CUT_RAISED@, 0.0, 1.0),
+                                1.0 - smoothstep(@CUT_OVER@, crag - bed.z / bed.y));
+                h = mix(h, -0.5, cut);
+                m = 1.0;
+            }
+            level = crag;
+        }
+        rise = level;
     }
     colour = vec4(rise, m, h, here.y);
 }
@@ -627,8 +648,10 @@ vec3 meadow_raised(vec3 c, vec4 raised, ivec2 art, vec2 p, bool alpine) {
     vec2 a = vec2(art);
     float edge = (n2(a, 1.7, 861) - 0.5) * 0.5 + (n2(a, 0.55, 862) - 0.5) * 0.35;
     float treeline = @TREELINE@ + @TREELINE_SPREAD@ * n2(p, 0.7, 8);
+    float cut = clamp(-2.0 * h, 0.0, 1.0);
     float bare = ((above - treeline) / 260.0 + (0.6 * steep + 0.4 * wide.y) * 1.5 - 0.5) * m
         + 0.5 * edge - 0.6 * (1.0 - smoothstep(0.0, 0.35, m));
+    bare = mix(bare, max(bare, 0.5 + 0.5 * edge), cut);
     meadow_bare = bare;
     float rocks = smoothstep(0.1, 0.14, bare);
     c = tone(c, -0.35 * smoothstep(-0.2, 0.1, bare));
@@ -640,7 +663,7 @@ vec3 meadow_raised(vec3 c, vec4 raised, ivec2 art, vec2 p, bool alpine) {
     }
     float snowline = @SNOWLINE@ + @SNOWLINE_SPREAD@ * n2(p, 0.6, 9) - 140.0 * (1.0 - s);
     float lying = 1.75 - (0.5 * steep + 0.5 * wide.y) * 2.4;
-    float snow = min((above - snowline) / 200.0, lying) + 0.8 * edge;
+    float snow = min((above - snowline) / 200.0, lying) + 0.8 * edge - cut;
     meadow_snow = snow;
     float white = smoothstep(0.3, 0.34, snow);
     c = mix(c, c * @MEADOW_SNOW_SHADOW@, (1.0 - white) * smoothstep(0.1, 0.3, snow) * 0.5);
@@ -1764,9 +1787,11 @@ vec4 mountain_at(vec2 g, vec2 a, vec2 p, vec4 up, out vec3 n, out vec3 wide) {
     float treeline = @TREELINE@ + @TREELINE_SPREAD@ * n2(p, 0.7, 8);
     float bare = ((above - treeline) / 260.0 + (0.6 * steep + 0.4 * (1.0 - wide.z)) * 1.5 - 0.5)
         * m + 0.5 * edge - 0.6 * (1.0 - smoothstep(0.0, 0.35, m));
+    float cut = clamp(-2.0 * up.z, 0.0, 1.0);
+    bare = mix(bare, max(bare, 0.5 + 0.5 * edge), cut);
     float snowline = @SNOWLINE@ + @SNOWLINE_SPREAD@ * n2(p, 0.6, 9) - 140.0 * (1.0 - s);
     float lying = 1.75 - (0.5 * steep + 0.5 * (1.0 - wide.z)) * 2.4;
-    float snow = min((above - snowline) / 200.0, lying) + 0.8 * edge;
+    float snow = min((above - snowline) / 200.0, lying) + 0.8 * edge - cut;
     return vec4(bare, snow, s, dot(wide, LIGHT));
 }
 vec3 rock_face(vec2 a, vec2 p, float s, float bare) {
@@ -2922,6 +2947,12 @@ def relief_source() -> str:
         "MOUNTAIN_FLOOR": glsl_number(relief.MOUNTAIN_FLOOR),
         "MOUNTAIN_RIDGES": glsl_number(relief.MOUNTAIN_RIDGES),
         "HILL_ROLL": glsl_number(relief.HILL_ROLL),
+        "CLIFF": glsl_number(relief.CLIFF),
+        "CRAG": glsl_number(relief.CRAG),
+        "MOUTH_NEAR": glsl_number(relief.MOUTH_NEAR),
+        "MOUTH_LEVEL": ", ".join(map(glsl_number, relief.MOUTH_LEVEL)),
+        "CUT_RAISED": glsl_number(CUT_RAISED),
+        "CUT_OVER": ", ".join(map(glsl_number, CUT_OVER)),
         "W_25_11": _noise(2.5, 11),
         "W_25_12": _noise(2.5, 12),
         "R_26_1": _noise(2.6, 1, "w"),
