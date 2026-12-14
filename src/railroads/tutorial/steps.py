@@ -411,7 +411,7 @@ def reach_told(game: Game) -> str:
 def hops_car(game: Game) -> bool:
     """Whether a car out of Ashford takes hops."""
     found = line(game)
-    return found is not None and _cars_for(found, Good.HOPS) > 0
+    return found is not None and _pulled_for(game, found, Good.HOPS)
 
 
 def beer_brewed(game: Game) -> float:
@@ -510,6 +510,24 @@ def _takes(cargo: Cargo, good: Good) -> bool:
 def _cars_for(found: Line, good: Good) -> int:
     """How many cars take a good where a line starts."""
     return sum(_takes(cargo, good) for cargo in found.cars(found.out))
+
+
+def _pulled(game: Game, found: Line) -> int:
+    """How many of the cars a line's first stop asks for all its trains take: a schedule may ask for
+    more than their engines pull, and those stay behind."""
+    schedules = game.railway.schedules
+    cars = found.cars(found.out)
+    if found.out is None:
+        return 0
+    stop = found.schedule.stops[found.out]
+    trains = schedules.trains(found.schedule)
+    return min((schedules.taken(train, stop) for train in trains), default=len(cars))
+
+
+def _pulled_for(game: Game, found: Line, good: Good) -> bool:
+    """Whether a car for a good where a line starts is one its trains take along."""
+    cars = found.cars(found.out)[: _pulled(game, found)]
+    return any(_takes(cargo, good) for cargo in cars)
 
 
 def coal_runs(game: Game) -> bool:
@@ -692,7 +710,7 @@ def furniture_told(game: Game) -> str:
 def furniture_car(game: Game) -> bool:
     """Whether a car out of Ashford takes furniture."""
     found = line(game)
-    return found is not None and _cars_for(found, Good.FURNITURE) > 0
+    return found is not None and _pulled_for(game, found, Good.FURNITURE)
 
 
 def furniture_brought(game: Game) -> bool:
@@ -847,12 +865,16 @@ def _at_speed(speed: int) -> Spots:
 
 
 def _another_car_spots(good: Good) -> Spots:
-    """The way to a good to load at Ashford on the train to Brookby."""
+    """The way to a good to load at Ashford on the train to Brookby, and once it has a car the train
+    has no room for, to the last one it takes, for the player to make room."""
 
     def way(game: Game, seen: Seen) -> tuple[str, ...]:
         found = line(game, seen)
         if found is None or found.out is None:
             return to_schedules(seen)
+        pulled = _pulled(game, found)
+        if pulled and _cars_for(found, good) and not _pulled_for(game, found, good):
+            return _open_schedule(found, seen) or (f"car:{found.out}:{pulled - 1}",)
         return _open_schedule(found, seen) or (f"cargo:{found.out}:{good.value}",)
 
     return way
