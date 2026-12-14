@@ -358,7 +358,9 @@ class TrainTable:
         imgui.end_table()
         if not shown:
             imgui.text_disabled(
-                "This schedule has no trains." if rows else "You have no trains yet."
+                "You have no trains yet."
+                if schedules and not rows
+                else "This schedule has no trains."
             )
         return clicked, twice
 

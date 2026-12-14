@@ -89,6 +89,19 @@ def test_wheat_wanted_by_homes_for_food_and_by_a_bakery_is_marked_with_what_both
     assert marks == {(6, 3): Marks(wanted=400.0)}
 
 
+def test_a_station_is_marked_with_what_it_was_left_wanting_a_month_on_average() -> None:
+    _, railway = joined_stations()
+    demand = railway.station_demand((6, 3))
+    demand.capacity = {Need.COAL: 300.0}
+    for met in (300.0, 180.0, 60.0):
+        demand.use(Need.COAL, met)
+        demand.turn_month({Need.COAL: 300.0})
+
+    marks = marks_at(railway, Good.COAL, {})
+
+    assert marks == {(6, 3): Marks(wanted=pytest.approx(120.0))}
+
+
 def test_mail_wanted_and_sent_at_a_station_is_marked_as_wanted_and_coming_there() -> None:
     _, railway = joined_stations()
     demand = railway.station_demand((6, 3))

@@ -1950,8 +1950,9 @@ or cars, or at once while it has no cars, its trains wait at their stops; Done, 
 lets them go. The map beside its stops shows where it runs as a broad line, its stops numbered in
 the order the trains call at them and a disc for each of its trains; clicking a station adds it as
 a stop, and resting the mouse on one shows its supply and demand. Pointing at a good to load or a
-car shows by every station how much of it comes there a month, in blue, and how much is wanted
-there, in brown. Trains run through
+car shows by every station how much of it comes there a month, in blue, and how much is still
+wanted there, in brown, both on average over the last three months. While a schedule has only its
+first stop, its card shows what that station has to send on, to look for where it is wanted. Trains run through
 stations on the way that are not among their stops, and can turn round in any station, but not on open track. Each time a train sets off it takes
 the shortest way to its next stop over all the track there is. Trains keep out of each other's way
 by block signals: semaphores, striped red and white, stand wherever track leaves a station, runs

@@ -355,8 +355,7 @@ def demand_flows(goods: StationGoods, demand: StationDemand) -> list[Flow]:
     for need, most in demand.capacity.items():
         if most >= SHOWN_AMOUNT:
             car = goods.car(Good(need.value)) if need.value in GOOD_NAMES else 0.0
-            counted = any(need in month for month in demand.months)
-            usual = demand.short(need, QUARTER) if counted else most
+            usual = demand.usually_short(need)
             last = demand.short(need, 1) if need in demand.last_month else most
             top = max(most, usual, last)
             left = demand.record(need).left

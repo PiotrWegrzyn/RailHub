@@ -1119,7 +1119,9 @@ class TrainsWindow:
                 self._folded[key] = opened
             if removed:
                 self._folded = {k: v for k, v in self._folded.items() if k[0] != train.name}
-            elif opened and len(train.stops) > 1:
+            elif opened and len(train.stops) == 1:
+                self._draw_first_supply(railway, train, stop)
+            elif opened:
                 following = train.stops[train.onward(index)]
                 if self._draw_refuel(railway, stop, following):
                     return removed
@@ -1139,6 +1141,26 @@ class TrainsWindow:
                 flows = [flow for need in needs for flow in wants if flow.key == need]
                 draw_flows(flows, MET_FILL, demand_tip, "none", gap=OFFER_GAP)
         return removed
+
+    def _draw_first_supply(self, railway: Railway, train: Train, stop: Stop) -> None:
+        """What the only stop so far has to send on, on the cards its station's window shows it on:
+        one pointed at shows on the map where it is wanted, for the player to choose the next stop
+        by."""
+        imgui.align_text_to_frame_padding()
+        _town_label(railway.name_of(stop.cell), "supplies", CARD_LABEL)
+        imgui.same_line(CARD_LABEL)
+
+        def point_at(card: Flow) -> None:
+            self._shown_map.good = Good(card.key.value)
+            supply_tip(card)
+
+        cards = self._supply_cards(railway, stop.cell)
+        loads = [card for good, card in cards.items() if railway.can_carry(train, good)]
+        imgui.begin_group()
+        if loads:
+            imgui.text_disabled("Point at a good to see on the map where it is wanted")
+        draw_flows(loads, MADE_FILL, point_at, "nothing made or waiting here yet", gap=OFFER_GAP)
+        imgui.end_group()
 
     def _fuel_engine(self, train: Train) -> str:
         """The engine whose fuel the stop cards warn of: of the schedule's trains the one with

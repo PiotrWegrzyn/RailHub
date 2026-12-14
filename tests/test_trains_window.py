@@ -411,6 +411,25 @@ def test_the_cargo_line_says_goods_earn_freight_for_what_buildings_take() -> Non
     assert "the rest waits at the station" in tip
 
 
+def test_a_schedules_only_stop_shows_what_its_station_has_to_send_on(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    railway.station_goods((6, 3)).stockpile = {Good.COAL: 200.0, Good.WHEAT: 50.0}
+    schedule = railway.schedules.new()
+    schedule.stops.append(Stop((6, 3)))
+    window = TrainsWindow(open=True, chosen_schedule=schedule.name)
+    window._pick_tab = SCHEDULES
+    shown: list[list[object]] = []
+    monkeypatch.setattr(
+        trains_window, "draw_flows", lambda flows, *_, **__: shown.append([f.key for f in flows])
+    )
+
+    draw_frames(window, railway)
+
+    assert shown[-1] == [Good.COAL, Good.WHEAT]
+
+
 def test_a_stop_card_stays_open_when_its_first_car_is_added(gui: None) -> None:
     _, railway = joined_stations()
     train = railway.buy()

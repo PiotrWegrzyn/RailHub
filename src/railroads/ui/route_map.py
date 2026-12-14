@@ -99,8 +99,8 @@ PALE = 0.5
 SHADOW = (0.2, 0.13, 0.08, 0.28)
 HELP = (
     "The stops are numbered in the order the trains call at them. Point at a good beside the map "
-    "to see how much of it comes to each station a month, in blue, and how much is wanted there, "
-    "in brown."
+    "to see how much of it comes to each station a month, in blue, and how much is still wanted "
+    "there a month, in brown, both on average over the last three months."
 )
 # How far, in pixels, a tag summing up the stations off the map slides at a time to get clear of
 # the others, and how far from them it keeps.
@@ -147,8 +147,9 @@ def edge_spot(panel: Panel, x: float, y: float, inset: float) -> Vec2:
 
 @dataclass(frozen=True)
 class Marks:
-    """How much of a good the buildings around a station want a month, and how much of it comes to
-    the station a month, if more than LEAST_MADE did over the last quarter."""
+    """How much of a good the buildings around a station are left wanting a month, on average over the
+    last quarter as on its demand card, and how much of it comes to the station a month, if more than
+    LEAST_MADE did over the last quarter."""
 
     wanted: float = 0.0
     comes: float = 0.0
@@ -168,7 +169,7 @@ def marks_at(railway: Railway, good: Good, made: Mapping[Cell, Offer]) -> dict[C
     """The stations a good is wanted at or comes to, given where a train can load it."""
     found = {}
     for station in railway.stations():
-        wanted = sum(railway.station_demand(station).wanted_by(good))
+        wanted = railway.station_demand(station).usual_want(good)
         offer = made.get(station)
         comes = offer.gathered if offer is not None and offer.gathered > LEAST_MADE else 0.0
         marks = Marks(wanted, comes / QUARTER)
