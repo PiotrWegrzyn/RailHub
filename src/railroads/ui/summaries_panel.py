@@ -36,7 +36,7 @@ from railroads.ui.theme import (
 )
 from railroads.words import times_over
 
-CARD_SIZE = (258.0, 50.0)
+CARD_SIZE = (262.0, 50.0)
 CARD_GAP = 6.0
 CARD_ROUNDING = 8.0
 # How far down the map the button over the cards stands, clear of the compass, how tall it is and
@@ -44,11 +44,11 @@ CARD_ROUNDING = 8.0
 CLEAR_TOP = 56.0
 CLEAR_HEIGHT = 28.0
 CARDS_TOP = CLEAR_TOP + CLEAR_HEIGHT + CARD_GAP
-# How far from a card's right edge its cross stands, how far down a month's card, and how close to
-# it the words run.
-CROSS_MARGIN = 7.0
-CROSS_DOWN = 28.0
-CROSS_GAP = 2.0
+# The cross in a card's top right corner: how big it is, how wide a square of the corner takes its
+# clicks, and how close to it the words beside it run.
+CROSS = kit.ROUND * 2 / 3
+CROSS_ROOM = 26.0
+CROSS_GAP = 1.0
 MOST_CARDS = 5
 # A month's card: how many of its stations it shows, each in a row of its own, how high a row and
 # the line counting the rest are, and the tile a building's picture stands on.
@@ -226,13 +226,17 @@ class SummariesPanel:
         high = imgui.ImVec2(low.x + size[0], low.y + size[1])
         draw_list = imgui.get_window_draw_list()
         kit.wood_rect(draw_list, low, high, CARD_ROUNDING, fill=True)
-        # The cross comes before the card, so a click on it never reaches the card under it. On a
-        # month's card it stands beside the two lower lines, leaving the station's name the width.
-        down = CROSS_DOWN if note.rows else (size[1] - kit.ROUND) / 2
-        cross = (high.x - CROSS_MARGIN - kit.ROUND, low.y + down)
-        imgui.set_cursor_screen_pos(cross)
+        # The cross comes before the card, so a click on it never reaches the card under it.
+        imgui.set_cursor_screen_pos((high.x - CROSS_ROOM, low.y))
         dismissed = kit.pressed(
-            kit.round_button(fa.ICON_FA_TIMES, f"##dismiss{index}", "Take this card away")
+            kit.round_button(
+                fa.ICON_FA_TIMES,
+                f"##dismiss{index}",
+                "Take this card away",
+                CROSS,
+                room=CROSS_ROOM,
+                letter=2 / 3,
+            )
         )
         crossing = imgui.is_item_hovered()
         imgui.set_cursor_screen_pos(low)
@@ -240,7 +244,7 @@ class SummariesPanel:
         dismissed |= imgui.is_item_clicked(imgui.MouseButton_.right.value)
         hovered = imgui.is_item_hovered() and not crossing
         picked = summary is self.open
-        room = cross[0] - CROSS_GAP
+        beside = high.x - (CROSS_ROOM + CROSS) / 2 - CROSS_GAP
         if hovered or picked:
             draw_list.add_rect(low, high, rgba_u32(BRONZE_LIGHT), CARD_ROUNDING, thickness=2.0)
         if not note.seen:
@@ -249,7 +253,7 @@ class SummariesPanel:
             )
         fresh = BRONZE_LIGHT if not note.seen else BONE
         if note.rows:
-            self._draw_rows(draw_list, low, high, summary.date, note.rows, fresh, room)
+            self._draw_rows(draw_list, low, high, summary.date, note.rows, fresh, beside)
         elif isinstance(summary, Headline):
             draw_list.add_text(
                 (low.x + 16, low.y + 7),
@@ -259,7 +263,7 @@ class SummariesPanel:
             draw_list.add_text(
                 (low.x + 16, low.y + 27),
                 rgba_u32(BONE_DIM),
-                kit.shortened(summary.title, room - low.x - 16),
+                kit.shortened(summary.title, CARD_SIZE[0] - 25),
             )
         if hovered:
             imgui.set_tooltip("Click to see what changed; right click to dismiss")
@@ -277,17 +281,20 @@ class SummariesPanel:
         date: str,
         rows: list[Row],
         fresh: Rgba,
-        right: float,
+        beside: float,
     ) -> None:
         """A month's stations, each with the building that changed there, and its date under the
-        first, what stands beside the cross ending by `right`."""
+        first, the line beside the cross ending by `beside`."""
         x, y = low.x + 12, low.y + 7
-        text_x = x + TILE[0] + 8
-        wide, room = high.x - 9 - text_x, right - text_x
+        text_x = x + TILE[0] + 7
+        room = high.x - 9 - text_x
         for row in rows[:MOST_ROWS]:
             self._draw_picture(draw_list, (x, y), TILE, row.kind, row.gone)
+            name_room = beside - text_x if row is rows[0] else room
             with bold():
-                draw_list.add_text((text_x, y), rgba_u32(fresh), kit.shortened(row.station, wide))
+                draw_list.add_text(
+                    (text_x, y), rgba_u32(fresh), kit.shortened(row.station, name_room)
+                )
             draw_list.add_text((text_x, y + 17), rgba_u32(BONE), kit.shortened(row.words, room))
             if row is rows[0]:
                 draw_list.add_text((text_x, y + 34), rgba_u32(BONE_DIM), date)

@@ -131,7 +131,7 @@ def click(panel: SummariesPanel, x: float, y: float) -> None:
 def test_the_cross_takes_only_its_card_away_and_opens_nothing(context: None) -> None:
     panel = panel_of_news(3)
 
-    click(panel, RIGHT - 21, CARDS_TOP + CARD_SIZE[1] / 2)
+    click(panel, RIGHT - 14, CARDS_TOP + 14)
 
     assert [note.summary.date for note in panel.notes] == ["May 1851", "May 1850"]
     assert panel.open is None
