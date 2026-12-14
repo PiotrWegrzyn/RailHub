@@ -14,7 +14,7 @@ from imgui_bundle import imgui
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.grids import Cell
 from railroads.sim.happenings import Headline
-from railroads.sim.summaries import MonthSummary
+from railroads.sim.summaries import MonthSummary, NewBuildings
 from railroads.ui import kit
 from railroads.ui.building_pictures import BuildingPictures
 from railroads.ui.iso_camera import Vec2
@@ -59,6 +59,8 @@ WINDOW_GAP = 10.0
 # How solid the picture of a building pulled down is.
 GONE_SOLID = 0.45
 KEPT = 24
+# The last part of the month new buildings are marked for, over which their marks fade.
+FADES_OVER = 0.25
 CARDS_FLAGS = (
     OVERLAY_FLAGS | imgui.WindowFlags_.no_move.value | imgui.WindowFlags_.no_background.value
 )
@@ -102,6 +104,9 @@ class Note:
     seen: bool = False
     # What a month's card shows, worked out when it is first drawn and kept: no name on it changes.
     rows: list[Row] | None = None
+    # The buildings the month put up, marked on the map for as much of a month as is `left`.
+    built: tuple[NewBuildings, ...] = ()
+    left: float = 1.0
 
 
 @dataclass
@@ -111,9 +116,25 @@ class SummariesPanel:
     open: MonthSummary | Headline | None = None
     pictures: BuildingPictures = field(default_factory=BuildingPictures)
 
-    def add(self, summary: MonthSummary | Headline) -> None:
-        self.notes.insert(0, Note(summary))
+    def add(self, summary: MonthSummary | Headline, built: tuple[NewBuildings, ...] = ()) -> None:
+        self.notes.insert(0, Note(summary, built=built))
         del self.notes[KEPT:]
+
+    def time_passed(self, months: float) -> None:
+        """Lets the marks of new buildings fade by this much of a month."""
+        for note in self.notes:
+            if note.built:
+                note.left -= months
+                if note.left <= 0:
+                    note.built = ()
+
+    def marked(self) -> tuple[tuple[NewBuildings, ...], float] | None:
+        """The buildings marked as new, with how strongly, fading over the last part of their
+        month."""
+        for note in self.notes:
+            if note.built:
+                return note.built, min(1.0, note.left / FADES_OVER)
+        return None
 
     def dismiss(self, note: Note) -> None:
         """Takes one card away, and closes its window."""
