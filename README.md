@@ -806,7 +806,7 @@ window (H) lists the same.
 | House |  | 6 food, 2 heating, 0.5 building materials, 1 common goods, 1.5 fuel (from vehicles demand 14) | 6 food, 2 heating, 0.5 building materials, 1 common goods, 1.5 fuel (from vehicles demand 14), 0.9 alcohol, 0.3 soy sauce, 0.6 newspapers (from 1600), 0.3 refined sugar (from 1800), 0.3 wax, 0.6 cola (from food and drink demand 13), 0.05 cars (from vehicles demand 14), 0.1 appliances (from modern goods demand 15), 1 faith, 0.5 entertainment |
 | Tenement |  | 31.5 food, 12 heating, 16 building materials, 10 common goods, 2 luxury goods (from 1700), 9 fuel (from vehicles demand 13) | 31.5 food, 12 heating, 16 building materials, 10 common goods, 2 luxury goods (from 1700), 9 fuel (from vehicles demand 13), 7.9 alcohol, 3 soy sauce, 6 salt, 3.8 goods, 6 hot drinks (from 1700), 1.9 tools (from era 3), 6 refined sugar (from 1800), 6 newspapers (from 1600), 3 wax, 2 furniture, 6 cola (from food and drink demand 13), 0.3 cars (from vehicles demand 13), 0.5 appliances (from modern goods demand 14), 5 faith, 6 entertainment |
 | Block of flats |  | 112.5 food, 50 heating, 50 building materials, 50 common goods, 15 luxury goods (from 1700), 60 fuel (from vehicles demand 1) | 112.5 food, 50 heating, 50 building materials, 50 common goods, 15 luxury goods (from 1700), 60 fuel (from vehicles demand 1), 31 alcohol, 10 soy sauce, 20 salt, 14 goods, 20 hot drinks (from 1700), 6 tools (from era 3), 2 cars (from era 4), 20 newspapers (from 1600), 3 appliances (from era 6), 20 refined sugar (from 1800), 6.7 furniture, 30 cola (from food and drink demand 13), 10 faith, 32 entertainment |
-| Farm | 10 wheat |  | 3 machinery (from machines and tools demand 10), 6 limestone (from ore and stone demand 3), 3 fertiliser (from chemicals and building demand 10), 1.75 fuel (from oil and fuel demand 11) |
+| Farm | 10 wheat |  | 3 machinery (from machines and tools demand 10), 6 limestone (from stone demand 3), 3 fertiliser (from chemicals and building demand 10), 1.75 fuel (from oil and fuel demand 11) |
 | Orchard | 5 apples |  |  |
 | Date palms | 5 dates |  |  |
 | Orange farm | 5 oranges |  |  |
@@ -1306,7 +1306,7 @@ takes 125 and still makes 50 at +25% demand for what it takes.
 
 Every level a supply tile goes up, picked or not and in the years before play too, also puts up
 buildings drawn from its pool, the makers of its goods (`SUPPLY_ORDERS`), each in a cell drawn by
-its chances there, as a yearly top-up is: five farms, four of ore and stone, three of wood, two of
+its chances there, as a yearly top-up is: five farms, four of stone, three of wood, two of
 animals and of mail and press, one big works of food and drink and one of basic goods
 (or two small ones where no big one fits, and two of a kind with no big works), one of every
 other tile, none for passengers. How likely each kind is to be drawn is set by hand, in percent
