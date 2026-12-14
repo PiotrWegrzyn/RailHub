@@ -45,7 +45,7 @@ from railroads.sim.year_caches import forget, year_cached
 
 class Tile(Keyed):
     COAL = "coal"
-    ORE = "ore and stone"
+    ORE = "stone"
     WOOD = "wood"
     FARMING = "farming"
     ANIMALS = "animals"
@@ -392,7 +392,7 @@ class Orders:
 COAL_WINDS_DOWN = 31
 
 # What a supply level of each tile puts up and the odds of every kind in its pool, in percent, set
-# by hand: a coal mine until coal winds down, four of the raw producers of ore and stone, three of
+# by hand: a coal mine until coal winds down, four of the raw producers of stone, three of
 # wood, five farms, two herds, two mail works, one big food or household works and one of every
 # other tile's. Where some can't come up on a map, the others share their odds (Orders.shares).
 SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
@@ -514,8 +514,8 @@ def ordered_kinds() -> frozenset[BuildingKind]:
     return frozenset(kind for orders in SUPPLY_ORDERS.values() for kind in orders.pool)
 
 
-# The tile level on a board each kind of bridge after wood is built from: stone once ore and stone
-# are wanted at level 8, about 1869, steel and the flyovers it brings once steel and metals are
+# The tile level on a board each kind of bridge after wood is built from: stone once stone
+# is wanted at level 8, about 1869, steel and the flyovers it brings once steel and metals are
 # wanted at level 8, about 1879, and concrete once chemicals and building materials are wanted
 # at level 11, about 1925.
 BRIDGES_OPENED_BY: Mapping[Bridge, tuple[Board, Tile, int]] = MappingProxyType(
