@@ -112,7 +112,7 @@ def _stowage(s: Scene, long: float, deep: float) -> None:
     s.bar((0.0, hv - 0.6, eaves + 0.65), (0.0, hv + 1.35, eaves + 0.65), 0.2, OAK, 0.26)
     s.rope((0.0, hv + 1.2, eaves + 0.55), (0.0, hv + 1.2, 3.9), 0.08, POLE)
     with s.placed(0.0, hv + 1.2, 2.0):
-        _pocket(s)
+        pocket(s)
 
 
 # The farmer's house.
@@ -142,15 +142,15 @@ def _farmhouse(s: Scene, long: float, deep: float) -> None:
     size = (-hu, hu), (-hv, hv), (eaves, ridge)
     gabled(s, *size, BROWN_TILES, HUNG_TILES, 0.4, 0.3, BROWN_TILES.toned(0.85), CREAM, 0.24)
     chimney(s, hu - 1.0, 0.0, (ridge - 0.8, ridge + 1.6), (0.5, 0.42), DARK_AMBER, FOOTING, 2)
-    _bine(
+    bine(
         front,
         [(hu - 1.05, 0.0), (hu - 1.1, 2.55), (hu, 2.85), (hu + 1.1, 2.55), (hu + 1.05, 0.0)],
         3,
     )
-    _bine(front, [(hu - 1.1, 2.6), (hu - 2.6, 2.75), (0.4, 2.7)], 5)
+    bine(front, [(hu - 1.1, 2.6), (hu - 2.6, 2.75), (0.4, 2.7)], 5)
 
 
-def _bine(wall: Wall, way: list[Flat], seed: int) -> None:
+def bine(wall: Wall, way: list[Flat], seed: int) -> None:
     """Hops trained along `way`, points along a wall and up it: leaves, and bunches of pale
     cones."""
     rng = random.Random(seed)
@@ -168,7 +168,7 @@ def _bine(wall: Wall, way: list[Flat], seed: int) -> None:
 # What stands about the yard.
 
 
-def _pocket(s: Scene) -> None:
+def pocket(s: Scene) -> None:
     """A hop pocket, the long sack the dried hops are pressed into, stood on its end and stencilled
     with the grower's mark."""
     s.lathe(
@@ -180,7 +180,7 @@ def _pocket(s: Scene) -> None:
     mark.patch((0.04, 0.40), (0.75, 1.25), STENCIL, 0.02)
 
 
-def _bin(s: Scene) -> None:
+def hop_bin(s: Scene) -> None:
     """A hop bin: a cradle of sacking slung in a frame of poles, heaped with picked hops."""
     for u in (-1.5, 1.5):
         s.bar((u, -0.75, 0.0), (u, 0.55, 1.25), 0.12, POLE)
@@ -246,10 +246,10 @@ def _farm(s: Scene) -> None:
     with s.placed(5.2, 8.2, 0.0, 12):
         _wain(s)
     with s.placed(-3.4, 8.0, 0.0, -24):
-        _bin(s)
+        hop_bin(s)
     for x, y in ((-0.2, 2.2), (0.7, 2.5), (-0.9, 2.9)):
         with s.placed(x, y, 0.0, 30):
-            _pocket(s)
+            pocket(s)
     for x, y in ((8.9, 7.2), (9.9, 7.7)):
         with s.placed(x, y):
             barrel(s, 1.6)

@@ -1,4 +1,5 @@
 import math
+from contextlib import nullcontext
 
 import numpy as np
 import pytest
@@ -146,6 +147,40 @@ def test_the_back_of_a_face_shows_only_well_before_what_faces_the_viewer(
     red, _, blue, _ = middle_of(scene)
 
     assert (blue > red) == back_shows
+
+
+def test_what_stands_behind_clear_glass_shows_through_it_in_the_sun() -> None:
+    def wall(glazed: bool) -> np.ndarray:
+        scene = Scene()
+        scene.face([(-3, -1, 0), (3, -1, 0), (3, -1, 6), (-3, -1, 6)], BLUE, (0, 1, 0))
+        if glazed:
+            pane = Paint((176, 198, 210), Stuff.PANE, 0.3)
+            with scene.clear():
+                scene.face([(-3, 0, 0), (3, 0, 0), (3, 0, 6), (-3, 0, 6)], pane, (0, 1, 0))
+        return middle_of(scene)
+
+    bare, behind_glass = wall(False), wall(True)
+
+    assert behind_glass[2] > behind_glass[0]
+    assert (behind_glass[:3] > bare[:3]).all()
+    assert (behind_glass[:3] - bare[:3]).max() < 60
+
+
+def test_lamplight_keeps_the_shade_from_dimming_what_stands_in_it() -> None:
+    def shaded_wall(lamplit: bool) -> np.ndarray:
+        scene = Scene()
+        scene.box((-9.0, -5.0), (-2.0, 8.0), (0.0, 12.0), BLUE)
+        with scene.lamplit() if lamplit else nullcontext():
+            scene.face([(-2, 0, 0), (2, 0, 0), (2, 0, 4), (-2, 0, 4)], CREAM, (0, 1, 0))
+        with drawn_at(8):
+            sprite = drawn(lit(scene, 0), Part.WHOLE)
+        k = 8 * PIXEL_CELL_WIDTH / CELL_METRES
+        up = round(2.0 * math.sqrt(1 - TILT**2) * k)
+        return np.asarray(sprite.image)[sprite.anchor[1] - up, sprite.anchor[0], :3].astype(int)
+
+    dim, bright = shaded_wall(False), shaded_wall(True)
+
+    assert bright.sum() > 1.15 * dim.sum()
 
 
 def test_faces_found_all_at_once_make_the_same_picture_as_found_one_by_one(

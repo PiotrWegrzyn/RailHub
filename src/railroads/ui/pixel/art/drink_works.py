@@ -1,8 +1,8 @@
-"""The big winery, brewery, distillery, sake brewery and cooperage, each taking half its cell and
-laid out in metres round its anchor so it can lie on either half or stand turned
-(railroads.ui.pixel.art.half_works): a château among its vines, a honey-brick brewery under a
-brew tower crowned with a mug of beer, a whitewashed distillery of pagoda kiln, still house and
-bond, white kura of a sake brewery, and a cooperage of stave cribs and cask pyramids."""
+"""The big winery, distillery, sake brewery and cooperage, each taking half its cell and laid out in
+metres round its anchor so it can lie on either half or stand turned
+(railroads.ui.pixel.art.half_works): a château among its vines, a whitewashed distillery of pagoda
+kiln, still house and bond, white kura of a sake brewery, and a cooperage of stave cribs and cask
+pyramids."""
 
 from railroads.ui.pixel.art.grand_food import (
     BAMBOO,
@@ -10,7 +10,6 @@ from railroads.ui.pixel.art.grand_food import (
     _drink_bales,
     _drink_boiler,
     _drink_bond,
-    _drink_brewhouse,
     _drink_cellar,
     _drink_chateau,
     _drink_cooper_shed,
@@ -24,18 +23,12 @@ from railroads.ui.pixel.art.grand_food import (
     _drink_sake_shop,
     _drink_steam_shop,
     _drink_still_house,
-    _drink_tower,
 )
 from railroads.ui.pixel.art.half_works import in_depth, lay_yard, site
 from railroads.ui.pixel.art.homes import Frame
 from railroads.ui.pixel.art.industry import (
-    BREW_BRICK,
-    HOP,
-    MALT_TILE,
     STILL_SLATE,
     WHISKY,
-    _brew_dray,
-    _brew_sign,
     _cask,
     _cask_hoops,
     _cask_rack,
@@ -90,48 +83,6 @@ def big_winery() -> Sprite:
             (1.0, -5.5, lambda: _wine_cart(p, *f.at(1.0, -5.5))),
             (7.0, -8.0, lambda: _wine_cart(p, *f.at(7.0, -8.0))),
             (12.0, -6.5, puddle),
-        ]
-    )
-    return p.sprite()
-
-
-def big_brewery() -> Sprite:
-    """A brewery grown into a works of honey brick: a long brewhouse with four copper kettles
-    gleaming through its tall arched windows and a vapour stack steaming on its ridge, a brew
-    tower 20 m high crowned with a great mug of beer foaming over its rim, a square malt kiln
-    under a white cowl, a hop-green sign by the door, two drays loaded with casks in the cobbled
-    yard, and a cooperage yard with a cooper's shop, casks being raised and long stacks of oak
-    casks."""
-    p, f = site(62, 26)
-    _yards(p, f, [[(-21, -12), (18, -12), (21, -2), (21, 12), (-21, 12)]], "setts", 23)
-
-    def brewhouse() -> None:
-        house = _drink_brewhouse(p, *f.at(-3.0, 5.5), 20, 9, 11, 4)
-        _brew_sign(p, *_on_wall(house[0], house[1], 0.012, 2.4 * M))
-
-    in_depth(
-        [
-            (
-                -16.5,
-                5.5,
-                lambda: _drink_kiln(
-                    p, *f.at(-16.5, 5.5), 6, 8, BREW_BRICK, MALT_TILE, HOP, pagoda=False
-                ),
-            ),
-            (-3.0, 5.5, brewhouse),
-            (16.0, 6.5, lambda: _drink_cooper_shed(p, *f.at(16.0, 6.5), 7, 5, 4.5)),
-            (10.5, 5.0, lambda: _drink_tower(p, *f.at(10.5, 5.0), 6.0, 6.5, 20, 4.0)),
-            (13.0, 0.5, lambda: _cask_staves(p, *f.at(13.0, 0.5), 8)),
-            (13.0, 2.0, lambda: _cask_staves(p, *f.at(13.0, 2.0), 6)),
-            (15.5, 1.5, lambda: _cask_raised(p, *f.at(15.5, 1.5))),
-            (17.5, 0.2, lambda: _cask_raised(p, *f.at(17.5, 0.2))),
-            (19.0, 2.4, lambda: _cask_raised(p, *f.at(19.0, 2.4), fire=True)),
-            (10.0, -3.5, lambda: _cask_stack(p, *f.at(10.0, -3.5), (8, 7, 6))),
-            (11.5, -6.8, lambda: _cask_stack(p, *f.at(11.5, -6.8), (7, 6))),
-            (-12.0, -5.0, lambda: _brew_dray(p, *f.at(-12.0, -5.0))),
-            (-2.0, -7.4, lambda: _brew_dray(p, *f.at(-2.0, -7.4))),
-            (-15.0, -7.0, lambda: _cask(p, *f.at(-15.0, -7.0), "up")),
-            (-14.0, -7.8, lambda: _cask(p, *f.at(-14.0, -7.8), "up")),
         ]
     )
     return p.sprite()
