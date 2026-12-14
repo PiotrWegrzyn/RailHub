@@ -43,7 +43,7 @@ from railroads.sim.clock import GameClock
 from railroads.sim.game import Game
 from railroads.sim.happenings import Headline
 from railroads.sim.steps import Steps, finish
-from railroads.sim.summaries import MonthSummary
+from railroads.sim.summaries import MonthSummary, NewBuildings
 
 if TYPE_CHECKING:
     from railroads.tutorial.steps import Tutorial
@@ -105,6 +105,9 @@ class SavedGame:
     tutorial: Tutorial | None = None
     # Which game this is, the same in every save of it: its milestones are found by it.
     game_id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    # The buildings that glow as new on the map: which of the summaries put them up, and for how
+    # many more months they glow.
+    glowing: tuple[tuple[int, tuple[NewBuildings, ...], float], ...] = ()
 
 
 @dataclass(frozen=True)

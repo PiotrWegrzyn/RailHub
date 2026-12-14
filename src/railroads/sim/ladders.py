@@ -667,7 +667,7 @@ def _works(
 RESOURCES = (
     _resource(BuildingKind.GOLD_MINE, Deposit.GOLD, chance=200),
     _resource(BuildingKind.DIAMOND_MINE, Deposit.DIAMONDS, chance=3600),
-    _resource(BuildingKind.OIL_WELL, Deposit.OIL, 0, 27_000),
+    _resource(BuildingKind.OIL_WELL, Deposit.OIL, 0, 27_000, most_nearby=2),
     # Salt is panned from the sea and salt lakes as well as mined, so water helps a little.
     _resource(
         BuildingKind.SALT_WORKS,

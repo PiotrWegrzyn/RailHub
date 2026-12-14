@@ -334,3 +334,22 @@ def test_a_schedules_train_takes_along_cars_that_may_turn_out_light_enough() -> 
     taken = [len(stop.cars) for stop in train.stops]
 
     assert taken == [3, 2]
+
+
+def test_a_copied_car_stands_behind_its_own_with_its_generation_and_lock() -> None:
+    stop = Stop((1, 1), [Good.COAL, Good.MAIL], [True, False], generations=[2, 0])
+
+    copied = stop.copy_car(0, most=3)
+
+    assert copied
+    assert stop.asked() == [(Good.COAL, 2), (Good.COAL, 2), (Good.MAIL, 0)]
+    assert stop.car_waits() == [True, True, False]
+
+
+def test_no_car_is_copied_once_the_stop_has_the_most_it_takes() -> None:
+    stop = Stop((1, 1), [Good.COAL, Good.MAIL])
+
+    copied = stop.copy_car(0, most=2)
+
+    assert not copied
+    assert stop.cars == [Good.COAL, Good.MAIL]

@@ -710,7 +710,7 @@ def test_aircraft_factories_want_electronics_once_their_era_comes(year: int, pla
     economy.year = year
     placed = counts(tile_map, ((8, 8), BuildingKind.PLANE_FACTORY, 1))
 
-    trade = economy.trade(placed, holding(100.0, STEEL=6.0, COPPER=2.0, FUEL=2.0, ELECTRONICS=1.0))
+    trade = economy.trade(placed, holding(100.0, STEEL=6.0, COPPER=2.0, FUEL=20.0, ELECTRONICS=1.0))
 
     assert trade.gathered[STATION][Good.PLANES] == pytest.approx(planes)
 

@@ -201,6 +201,9 @@ class App:
         for summary, seen in reversed(saved.summaries):
             view.summaries.add(summary)
             view.summaries.notes[0].seen = seen
+        for card, built, left in saved.glowing:
+            note = view.summaries.notes[card]
+            note.built, note.left = built, left
         if saved.camera is not None:
             x, y, zoom = saved.camera
             view.camera.center_x, view.camera.center_y, view.camera.zoom_level = x, y, zoom
@@ -234,6 +237,11 @@ class App:
             (camera.center_x, camera.center_y, camera.zoom_level),
             self.tutorial,
             self.game_id,
+            tuple(
+                (card, note.built, note.left)
+                for card, note in enumerate(self.view.summaries.notes)
+                if note.built
+            ),
         )
 
     def tell(self, notice: str) -> None:
@@ -364,7 +372,11 @@ class App:
         self.view.gui()
         self.help.draw()
         step = None if self.tutorial is None else self.tutorial.current
-        self.tiles.draw(self.view.railway.tiles, 0.0 if step is None else COLUMN)
+        self.tiles.draw(
+            self.view.railway.tiles,
+            0.0 if step is None else COLUMN,
+            self.view.growth.order_shares,
+        )
         if self.reports.open:
             growth = self.view.growth
             railway = self.view.railway

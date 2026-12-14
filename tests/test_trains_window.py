@@ -519,6 +519,24 @@ def test_a_good_dropped_on_an_empty_place_makes_a_car_of_it(
     assert stops[0].cars == [Good.COAL]
 
 
+def test_the_plus_over_a_car_adds_another_like_it(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    mix = Mix((Good.COAL, Good.WHEAT))
+    stops = routed(railway, train, [Stop((6, 3), [mix, Good.MAIL], [True, False]), Stop((6, 20))])
+    window = showing_schedule(train)
+    clicked = iter([True])
+    monkeypatch.setattr(trains_window, "_copy_over", lambda: next(clicked, False))
+
+    draw_frames(window, railway)
+
+    assert stops[0].cars == [mix, mix, Good.MAIL]
+    assert stops[0].car_waits() == [True, True, False]
+
+
 def test_what_follows_a_stops_cars_stays_put_when_its_first_car_is_added(
     gui: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -41,7 +41,13 @@ from railroads.sim.move import Move
 from railroads.sim.railway import MAX_LEVEL, PLATFORM_LEVEL, PLATFORM_REACH, QUADRUPLE_ERA, Railway
 from railroads.sim.stats import History
 from railroads.sim.steps import Steps, finish
-from railroads.sim.summaries import MonthSummary, Reach, summarize
+from railroads.sim.summaries import (
+    MonthSummary,
+    NewBuildings,
+    Reach,
+    new_buildings,
+    summarize,
+)
 from railroads.sim.tilemap import TileMap
 from railroads.sim.tiles import Tiles, activate, bridge_opened_from
 from railroads.sim.track_rules import BRIDGES, Bridge
@@ -80,6 +86,8 @@ class Month:
     summary: MonthSummary | None
     # The news of history it brought (railroads.sim.happenings).
     headlines: tuple[Headline, ...] = ()
+    # The buildings the summary counts as built, and where.
+    built: tuple[NewBuildings, ...] = ()
 
 
 def place_names(tile_map: TileMap) -> StationNames:
@@ -177,7 +185,12 @@ class Game:
         self.goal.news += [News("A new era", news) for news in railway.tile_news]
         railway.tile_news.clear()
         summary = summarize(date, self.growth.rule.points, reach, changes)
-        return Month(changed, summary, headlines)
+        built = (
+            ()
+            if summary is None
+            else new_buildings(summary, changes, lambda cell, kind: int(growth.counts[kind][cell]))
+        )
+        return Month(changed, summary, headlines, built)
 
     def simulate(self, years: int, rng: np.random.Generator) -> None:
         """Lets a stand-in player build stations and serve the towns for `years`, printing the
