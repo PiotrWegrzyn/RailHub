@@ -248,7 +248,7 @@ def test_stream_water_lies_along_the_line_between_linked_cells() -> None:
     assert gap[2] == NONE_NEAR
 
 
-def test_the_minimap_tints_cells_with_a_minor_river_blue() -> None:
+def test_the_ground_picture_tints_cells_with_a_minor_river_blue() -> None:
     tile_map = stream_map([(4, 5)])
 
     colours = cell_colors(tile_map)

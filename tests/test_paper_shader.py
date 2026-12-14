@@ -10,6 +10,7 @@ from railroads.ui.pixel import paper_shader
 from railroads.ui.pixel.paper_shader import (
     LINKS,
     LOCKED,
+    PLAIN,
     RUN,
     TINTS,
     PaperShader,
@@ -83,3 +84,18 @@ def test_lines_are_joined_by_triangles_of_no_size_and_one_of_no_length_draws_not
     assert (corners[5] == corners[4]).all()
     assert (corners[6] == corners[7]).all()
     assert len(way_corners([])) == 0
+
+
+def test_a_table_of_lines_makes_the_strips_they_would_make_one_by_one() -> None:
+    table = np.array(
+        [
+            [(0.0, 0.0), (1.0, 0.0), (1.5, 1.0)],
+            [(4.0, 4.0), (4.0, 5.0), (4.0, 6.5)],
+            [(7.0, 2.0), (6.0, 2.0), (5.5, 3.0)],
+        ]
+    )
+
+    together = way_corners([Way(table, PLAIN)])
+
+    assert np.array_equal(together, way_corners([Way(line, PLAIN) for line in table]))
+    assert len(way_corners([Way(table[:0], PLAIN)])) == 0
