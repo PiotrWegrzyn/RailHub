@@ -7,7 +7,7 @@ from screens import FakeTexture, gui_context
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.grids import Cell
 from railroads.sim.happenings import Headline
-from railroads.sim.summaries import MonthSummary, StationSummary
+from railroads.sim.summaries import MonthSummary, NewBuildings, StationSummary
 from railroads.ui import building_pictures
 from railroads.ui.building_pictures import building_thumb
 from railroads.ui.summaries_panel import (
@@ -15,6 +15,8 @@ from railroads.ui.summaries_panel import (
     CARDS_TOP,
     CLEAR_HEIGHT,
     CLEAR_TOP,
+    FADES_OVER,
+    GLOWS_FOR,
     MOST_CARDS,
     Row,
     SummariesPanel,
@@ -169,3 +171,32 @@ def test_a_months_window_pictures_every_kind_that_changed(
         draw(panel)
 
     assert len(made) - on_the_card == len(changes)
+
+
+def month_with_a_house() -> tuple[MonthSummary, tuple[NewBuildings, ...]]:
+    summary = MonthSummary("March 1850", (near((10, 10), {BuildingKind.HOUSE: 1}),))
+    return summary, (NewBuildings((10, 12), BuildingKind.HOUSE, 1),)
+
+
+def test_new_buildings_glow_until_their_time_is_over_fading_at_the_end() -> None:
+    panel = SummariesPanel()
+    summary, built = month_with_a_house()
+    panel.add(summary, built)
+
+    at_first = panel.glowing()
+    panel.time_passed(GLOWS_FOR - FADES_OVER / 2)
+    near_the_end = panel.glowing()
+    panel.time_passed(FADES_OVER)
+
+    assert at_first == [(built, 1.0)]
+    assert near_the_end == [(built, 0.5)]
+    assert panel.glowing() == []
+
+
+def test_taking_a_card_away_puts_its_buildings_out() -> None:
+    panel = SummariesPanel()
+    panel.add(*month_with_a_house())
+
+    panel.dismiss(panel.notes[0])
+
+    assert panel.glowing() == []

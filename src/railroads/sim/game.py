@@ -185,7 +185,11 @@ class Game:
         self.goal.news += [News("A new era", news) for news in railway.tile_news]
         railway.tile_news.clear()
         summary = summarize(date, self.growth.rule.points, reach, changes)
-        built = () if summary is None else new_buildings(summary, changes)
+        built = (
+            ()
+            if summary is None
+            else new_buildings(summary, changes, lambda cell, kind: int(growth.counts[kind][cell]))
+        )
         return Month(changed, summary, headlines, built)
 
     def simulate(self, years: int, rng: np.random.Generator) -> None:

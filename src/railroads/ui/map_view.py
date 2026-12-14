@@ -31,7 +31,6 @@ from railroads.sim.lots import Lots
 from railroads.sim.railway import Railway
 from railroads.sim.station_trade import StationPreview
 from railroads.sim.steps import Steps, finish
-from railroads.sim.summaries import NewBuildings
 from railroads.sim.tilemap import TileMap
 from railroads.sim.year_caches import boards_changed
 from railroads.ui import kit
@@ -95,7 +94,7 @@ from railroads.ui.pixel.far_relief import FarRelief, far_relief
 from railroads.ui.pixel.far_shader import FarShader, cell_kinds
 from railroads.ui.pixel.ground_shader import GroundShader, TintLayer
 from railroads.ui.pixel.layer import PixelLayer
-from railroads.ui.pixel.new_marks import NewMarks, draw_on_board
+from railroads.ui.pixel.new_marks import BoardMarks, Marked, NewMarks
 from railroads.ui.pixel.paper_shader import PLAIN, Way
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.road_surfaces import Streets
@@ -324,8 +323,9 @@ class MapView:
         self._colors_version = 0
         # The shader drawing the building dots zoomed out, once tried.
         self._dots: DotShader | None = None
-        # What marks new buildings close up, once any are.
+        # The glow round new buildings close up, once any are, and on the board.
         self._new_marks: NewMarks | None = None
+        self._board_marks = BoardMarks()
         self._dots_tried = False
         # The shader drawing the zoomed-out ground as a board of cells, once tried, and the hills
         # and mountains standing on it.
@@ -973,8 +973,8 @@ class MapView:
                 self._picture_engines()
         else:
             self._draw_smooth_map(draw_list, center, top_left, bottom_right)
-        if (marked := self.summaries.marked()) is not None:
-            self._draw_new(draw_list, center, (top_left, bottom_right), *marked)
+        if marked := self.summaries.glowing():
+            self._draw_new(draw_list, center, (top_left, bottom_right), marked)
         lots = self.game.lots
         if lots is not None:
             world = self.minimap.world_texture()
@@ -1158,18 +1158,17 @@ class MapView:
         draw_list: imgui.ImDrawList,
         center: Vec2,
         clip: tuple[Vec2, Vec2],
-        new: tuple[NewBuildings, ...],
-        shows: float,
+        marked: Marked,
     ) -> None:
-        """Marks the buildings the month just over put up near a station."""
+        """Lights up the buildings the year behind put up near the stations."""
         if not self.camera.pixel_scale:
-            draw_on_board(draw_list, self.constructions, self.camera, new, center, shows)
+            self._board_marks.draw(draw_list, self.constructions, self.camera, marked, center, clip)
             return
         layer = self.pixel_layer()
         if self._new_marks is None:
             self._new_marks = NewMarks(layer.world)
         origin, scale, density = layer.drawn_from(self.camera, center, clip)
-        if not self._new_marks.draw(draw_list, new, origin, scale, density, clip, shows):
+        if not self._new_marks.draw(draw_list, marked, origin, scale, density, clip):
             hello_imgui.request_refresh()
 
     def _draw_board(

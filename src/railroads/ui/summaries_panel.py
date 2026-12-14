@@ -59,8 +59,9 @@ WINDOW_GAP = 10.0
 # How solid the picture of a building pulled down is.
 GONE_SOLID = 0.45
 KEPT = 24
-# The last part of the month new buildings are marked for, over which their marks fade.
-FADES_OVER = 0.25
+# How many months new buildings glow on the map, and over how many of the last their glow fades.
+GLOWS_FOR = 12.0
+FADES_OVER = 3.0
 CARDS_FLAGS = (
     OVERLAY_FLAGS | imgui.WindowFlags_.no_move.value | imgui.WindowFlags_.no_background.value
 )
@@ -104,9 +105,9 @@ class Note:
     seen: bool = False
     # What a month's card shows, worked out when it is first drawn and kept: no name on it changes.
     rows: list[Row] | None = None
-    # The buildings the month put up, marked on the map for as much of a month as is `left`.
+    # The buildings the month put up, which glow on the map for the months `left`.
     built: tuple[NewBuildings, ...] = ()
-    left: float = 1.0
+    left: float = GLOWS_FOR
 
 
 @dataclass
@@ -121,20 +122,17 @@ class SummariesPanel:
         del self.notes[KEPT:]
 
     def time_passed(self, months: float) -> None:
-        """Lets the marks of new buildings fade by this much of a month."""
+        """Lets the glow of new buildings go on for this many months."""
         for note in self.notes:
             if note.built:
                 note.left -= months
                 if note.left <= 0:
                     note.built = ()
 
-    def marked(self) -> tuple[tuple[NewBuildings, ...], float] | None:
-        """The buildings marked as new, with how strongly, fading over the last part of their
-        month."""
-        for note in self.notes:
-            if note.built:
-                return note.built, min(1.0, note.left / FADES_OVER)
-        return None
+    def glowing(self) -> list[tuple[tuple[NewBuildings, ...], float]]:
+        """The buildings that glow on the map, month by month, the newest first, and how
+        strongly, from 0 to 1."""
+        return [(note.built, min(1.0, note.left / FADES_OVER)) for note in self.notes if note.built]
 
     def dismiss(self, note: Note) -> None:
         """Takes one card away, and closes its window."""
