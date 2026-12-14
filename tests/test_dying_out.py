@@ -118,8 +118,16 @@ def test_a_steel_mill_with_coal_but_no_iron_is_unsatisfied_however_full_its_stoc
     assert share[mill] == 0.0
 
 
-@pytest.mark.parametrize("kind", [BuildingKind.RAILWAY_WORKS, BuildingKind.CHURCH])
-def test_one_off_buildings_and_churches_wait_for_what_they_need_however_long_it_takes(
+@pytest.mark.parametrize(
+    "kind",
+    [
+        BuildingKind.RAILWAY_WORKS,
+        BuildingKind.CHURCH,
+        BuildingKind.CAR_FACTORY,
+        BuildingKind.JEWELLER,
+    ],
+)
+def test_one_off_rare_buildings_and_churches_wait_for_what_they_need_however_long_it_takes(
     kind: BuildingKind,
 ) -> None:
     growth = standing(((5, 5), kind))
@@ -137,3 +145,11 @@ def test_a_steel_mill_with_coal_but_no_iron_lives_on_its_stockpile() -> None:
 
     assert growth.counts[BuildingKind.STEEL_MILL].sum() == 1
     assert growth.died_out == 0
+
+
+def test_blocks_of_flats_die_out_as_every_home_does() -> None:
+    growth = standing(((5, 5), BuildingKind.FLATS))
+
+    run(growth, HOMES_DIE_AFTER_MONTHS)
+
+    assert growth.counts[BuildingKind.FLATS].sum() == 0

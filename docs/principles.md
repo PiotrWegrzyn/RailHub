@@ -229,7 +229,8 @@ The ideas every change to the game should follow.
 - A building's rarity is how many of its kind stand on a typical map, measured on the land it can
   stand on, and sets its target in the weighing; a building more than three quarters of a doubling
   off its target is put right, by its price by at most a quarter and the rest by its amounts.
-- Epic and legendary buildings never die out: once up, they wait for what they need.
+- Epic and legendary buildings never die out: once up, they wait for what they need. Only blocks
+  of flats go as every home does, once they have starved for ten years.
 - Wheat and rice are what towns grow on: the most food for the least money, best baked into bread
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three works of a kind become a big one and two big ones a mega one. A big
