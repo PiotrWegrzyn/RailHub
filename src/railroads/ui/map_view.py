@@ -94,6 +94,7 @@ from railroads.ui.pixel.far_relief import FarRelief, far_relief
 from railroads.ui.pixel.far_shader import FarShader, cell_kinds
 from railroads.ui.pixel.ground_shader import GroundShader, TintLayer
 from railroads.ui.pixel.layer import PixelLayer
+from railroads.ui.pixel.new_marks import BoardMarks, Marked, NewMarks
 from railroads.ui.pixel.paper_shader import PLAIN, Way
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.road_surfaces import Streets
@@ -322,6 +323,9 @@ class MapView:
         self._colors_version = 0
         # The shader drawing the building dots zoomed out, once tried.
         self._dots: DotShader | None = None
+        # The glow round new buildings close up, once any are, and on the board.
+        self._new_marks: NewMarks | None = None
+        self._board_marks = BoardMarks()
         self._dots_tried = False
         # The shader drawing the zoomed-out ground as a board of cells, once tried, and the hills
         # and mountains standing on it.
@@ -714,11 +718,13 @@ class MapView:
     def time_passed(self, months: float) -> None:
         """Moves the trains on by this much of a month."""
         self._time_passes = months > 0
+        self.summaries.time_passed(months)
         self.game.time_passed(months)
 
     def trains_roll(self, months: float) -> None:
         """Moves the trains under way on while a month goes on (Game.trains_roll)."""
         self._time_passes = months > 0
+        self.summaries.time_passed(months)
         self.game.trains_roll(months)
 
     def _draw_details(self) -> None:
@@ -807,7 +813,7 @@ class MapView:
             self._shown()
         month = yield from self.game.month_steps(rng, date)
         if month.summary is not None:
-            self.summaries.add(month.summary)
+            self.summaries.add(month.summary, month.built)
         for headline in month.headlines:
             self.summaries.add(headline)
         self._satisfaction = self.growth.satisfaction()
@@ -967,6 +973,8 @@ class MapView:
                 self._picture_engines()
         else:
             self._draw_smooth_map(draw_list, center, top_left, bottom_right)
+        if marked := self.summaries.glowing():
+            self._draw_new(draw_list, center, (top_left, bottom_right), marked)
         lots = self.game.lots
         if lots is not None:
             world = self.minimap.world_texture()
@@ -1145,6 +1153,24 @@ class MapView:
         if not self._draw_shaded_dots(draw_list, center, top_left, bottom_right):
             clip = (top_left, bottom_right)
             draw_building_dots(draw_list, self.camera, center, clip, self._spots)
+
+    def _draw_new(
+        self,
+        draw_list: imgui.ImDrawList,
+        center: Vec2,
+        clip: tuple[Vec2, Vec2],
+        marked: Marked,
+    ) -> None:
+        """Lights up the buildings the year behind put up near the stations."""
+        if not self.camera.pixel_scale:
+            self._board_marks.draw(draw_list, self.constructions, self.camera, marked, center, clip)
+            return
+        layer = self.pixel_layer()
+        if self._new_marks is None:
+            self._new_marks = NewMarks(layer.world)
+        origin, scale, density = layer.drawn_from(self.camera, center, clip)
+        if not self._new_marks.draw(draw_list, marked, origin, scale, density, clip):
+            hello_imgui.request_refresh()
 
     def _draw_board(
         self, draw_list: imgui.ImDrawList, center: Vec2, top_left: Vec2, bottom_right: Vec2

@@ -27,6 +27,7 @@ from railroads.sim.grids import HexGrid
 from railroads.sim.happenings import Headline
 from railroads.sim.lots import Lots
 from railroads.sim.steps import Steps
+from railroads.sim.summaries import MonthSummary, NewBuildings, StationSummary
 from railroads.sim.tilemap import Terrain, TileMap
 from railroads.sim.trains import Mix, Stop
 from railroads.ui import app as app_module
@@ -1160,6 +1161,51 @@ def test_a_news_card_and_its_story_draw_beside_the_map(context: None) -> None:
 
     assert app.view.summaries.open is headline
     assert app.view.summaries.outlined() == ()
+
+
+def app_with_a_new_house() -> App:
+    app = made_app()
+    app.view.build.trains.open = False
+    near = StationSummary((10, 6), {BuildingKind.HOUSE: 1}, ((10, 10),))
+    built = (NewBuildings((10, 10), BuildingKind.HOUSE, 1, 3),)
+    app.view.summaries.add(MonthSummary("March 1850", (near,)), built)
+    return app
+
+
+@pytest.mark.parametrize("zoom", range(len(ZOOM_CELL_WIDTHS)))
+def test_a_new_building_glows_at_every_zoom_until_its_card_goes(
+    context: None, monkeypatch: pytest.MonkeyPatch, zoom: int
+) -> None:
+    app = app_with_a_new_house()
+    app.view.camera.zoom_level = zoom
+    app.view.look_at((10, 10))
+    lit: list[bool] = []
+    plain = map_view.MapView._draw_new
+    monkeypatch.setattr(
+        map_view.MapView, "_draw_new", lambda *given: lit.append(True) or plain(*given)
+    )
+    for _ in range(4):
+        frame(app)
+    while_shown = len(lit)
+
+    app.view.summaries.clear()
+    frame(app)
+
+    assert while_shown == 4
+    assert len(lit) == while_shown
+
+
+def test_new_buildings_still_glow_after_loading(context: None, tmp_path: Path) -> None:
+    app = app_with_a_new_house()
+    app.view.summaries.time_passed(2.0)
+    before = app.view.summaries.notes[0]
+    saves = Saves(tmp_path)
+    saves.save("glowing", app.saved())
+
+    loaded = App.from_saved(saves.load("glowing"))
+
+    (note,) = loaded.view.summaries.notes
+    assert (note.built, note.left) == (before.built, before.left)
 
 
 def press_escape(app: App) -> None:

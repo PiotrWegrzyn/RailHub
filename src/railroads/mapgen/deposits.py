@@ -35,7 +35,7 @@ DEPOSITS: dict[Deposit, DepositRule] = {
     Deposit.RUBBER: DepositRule(40_000, (5, 12)),
     Deposit.COFFEE: DepositRule(40_000, (5, 12)),
     Deposit.COTTON: DepositRule(30_000, (6, 14)),
-    Deposit.OIL: DepositRule(45_000, (5, 12)),
+    Deposit.OIL: DepositRule(20_000, (5, 12)),
     Deposit.COPPER: DepositRule(45_000, (4, 10)),
     Deposit.SALT: DepositRule(40_000, (5, 10)),
     Deposit.GRAPES: DepositRule(30_000, (5, 12)),

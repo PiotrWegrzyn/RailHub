@@ -49,7 +49,7 @@ from railroads.sim.ports import (
     monthly,
 )
 from railroads.sim.railway import MIXED_CARS_ERA
-from railroads.sim.rarity import DRAW_CAPS, DRAW_WEIGHTS, WEIGHT_TARGETS
+from railroads.sim.rarity import WEIGHT_TARGETS
 from railroads.sim.tilemap import START_SHARE
 from railroads.sim.trains import GENERATIONS
 from railroads.ui import kit
@@ -204,12 +204,9 @@ RARITY_HELP = (
         " concentrator such as a distillery about three times as much."
     ),
     (
-        "When a supply level puts up buildings, each kind in its pool is drawn by its rarity's"
-        " weight, "
-        + ", ".join(f"{tier.value} {weight:g}" for tier, weight in DRAW_WEIGHTS.items())
-        + ". Rarer ones together take no more than their share of the draws, "
-        + ", ".join(f"{tier.value} {share_of(cap)}" for tier, cap in DRAW_CAPS.items())
-        + ", the rest going to the commoner ones. Big and mega works are as rare as the works they grew from."
+        "Each supply level puts up buildings on the map, drawn by the odds its card shows on its"
+        " (?). What can't come up on this map leaves its odds to the rest, and what has newly"
+        " opened comes up for sure. Big and mega works are as rare as the works they grew from."
     ),
 )
 BUILDINGS_NOTE = (

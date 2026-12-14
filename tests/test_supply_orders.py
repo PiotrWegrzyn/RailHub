@@ -9,9 +9,7 @@ from railroads.sim.constructions import BuildingKind, Constructions
 from railroads.sim.events import orders_ended
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import LADDERS
-from railroads.sim.ports import Tier
-from railroads.sim.rarity import RARITY, colour_shares
-from railroads.sim.tiles import COAL_WINDS_DOWN, SUPPLY_ORDERS, Tile, of_year
+from railroads.sim.tiles import COAL_WINDS_DOWN, SUPPLY_ORDERS, Orders, Tile, of_year
 
 (MINES,) = [ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.MINE]
 UNLIKELY_MINES = replace(MINES, base=1e-9, from_year=0)
@@ -51,22 +49,32 @@ def test_land_bought_puts_up_only_its_share_of_what_supply_levels_order() -> Non
     assert grown == 0
 
 
-def test_a_tile_draws_mostly_commons_and_never_gives_a_rarer_colour_more_than_its_cap() -> None:
-    shares = colour_shares(SUPPLY_ORDERS[Tile.LUXURIES].pool)
+@pytest.mark.parametrize("tile", [tile for tile, orders in SUPPLY_ORDERS.items() if orders.each])
+def test_the_odds_of_a_tiles_buildings_make_up_the_whole(tile: Tile) -> None:
+    orders = SUPPLY_ORDERS[tile]
 
-    assert shares[Tier.COMMON] > 0.5
-    assert shares[Tier.RARE] <= 0.3 and shares[Tier.EPIC] <= 0.07 and shares[Tier.LEGENDARY] <= 0.03
-    assert sum(shares.values()) == pytest.approx(1.0)
+    total = sum(orders.odds.values())
+
+    assert total == pytest.approx(100)
 
 
-def test_each_rare_crop_comes_up_less_often_than_each_common_one() -> None:
-    pool = SUPPLY_ORDERS[Tile.FARMING].pool
-    shares = colour_shares(pool)
-    many = {tier: sum(1 for kind in pool if RARITY[kind] == tier) for tier in shares}
+def test_what_cannot_come_up_leaves_its_odds_to_the_rest() -> None:
+    orders = Orders(
+        1, {BuildingKind.OIL_WELL: 50, BuildingKind.REFINERY: 30, BuildingKind.MINE: 20}
+    )
 
-    each = {tier: shares[tier] / many[tier] for tier in shares}
+    shares = orders.shares([BuildingKind.REFINERY, BuildingKind.MINE])
 
-    assert each[Tier.COMMON] > each[Tier.RARE] > each[Tier.EPIC]
+    assert shares == pytest.approx({BuildingKind.REFINERY: 0.6, BuildingKind.MINE: 0.4})
+
+
+def test_a_map_without_oil_has_no_odds_of_an_oil_well() -> None:
+    growth = Growth(Constructions(flat_map()), start_year=1900)
+
+    shares = growth.order_shares(Tile.OIL)
+
+    assert shares[BuildingKind.OIL_WELL] == 0
+    assert list(shares)[-1] == BuildingKind.OIL_WELL
 
 
 def test_coal_levels_close_two_mines_instead_of_putting_one_up_once_coal_winds_down() -> None:

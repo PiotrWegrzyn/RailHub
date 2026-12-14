@@ -1109,6 +1109,23 @@ def test_the_furniture_goes_on_the_train_to_brookby_not_on_the_one_with_the_plan
     assert framed == (f"schedule:{first.name}",)
 
 
+def test_a_car_for_furniture_the_train_leaves_behind_asks_for_room_on_it_first() -> None:
+    saved = with_planks_train()
+    game = saved.game
+    first = game.railway.schedules.all[0]
+    first.stops[0].cars[:] = [Good.WHEAT, Good.PASSENGERS, Good.HOPS, Good.FURNITURE]
+    asked = step("The last stage")
+    seen = Seen(trains_tab=SCHEDULES_TAB, schedule=first.name)
+
+    behind = asked.done(game, seen)
+    framed = asked.spots(game, seen)
+    first.stops[0].remove_car(2)
+
+    assert not behind
+    assert framed == ("car:0:2",)
+    assert asked.done(game, seen)
+
+
 def test_furniture_made_of_the_planks_earns_far_more_than_they_did() -> None:
     saved = with_planks_train()
     game = saved.game

@@ -14,7 +14,8 @@ from imgui_bundle import imgui
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.grids import Cell
 from railroads.sim.happenings import Headline
-from railroads.sim.summaries import MonthSummary
+from railroads.sim.rarity import RARITY
+from railroads.sim.summaries import MonthSummary, NewBuildings
 from railroads.ui import kit
 from railroads.ui.building_pictures import BuildingPictures
 from railroads.ui.iso_camera import Vec2
@@ -29,11 +30,13 @@ from railroads.ui.theme import (
     Rgba,
     bold,
     colored,
+    page_colour,
+    rarity_rgba,
     rgba_u32,
 )
 from railroads.words import times_over
 
-CARD_SIZE = (258.0, 50.0)
+CARD_SIZE = (262.0, 50.0)
 CARD_GAP = 6.0
 CARD_ROUNDING = 8.0
 # How far down the map the button over the cards stands, clear of the compass, how tall it is and
@@ -41,11 +44,11 @@ CARD_ROUNDING = 8.0
 CLEAR_TOP = 56.0
 CLEAR_HEIGHT = 28.0
 CARDS_TOP = CLEAR_TOP + CLEAR_HEIGHT + CARD_GAP
-# How far from a card's right edge its cross stands, how far down a month's card, and how close to
-# it the words run.
-CROSS_MARGIN = 7.0
-CROSS_DOWN = 28.0
-CROSS_GAP = 2.0
+# The cross in a card's top right corner: how big it is, how wide a square of the corner takes its
+# clicks, and how close to it the words beside it run.
+CROSS = kit.ROUND * 2 / 3
+CROSS_ROOM = 26.0
+CROSS_GAP = 1.0
 MOST_CARDS = 5
 # A month's card: how many of its stations it shows, each in a row of its own, how high a row and
 # the line counting the rest are, and the tile a building's picture stands on.
@@ -53,12 +56,19 @@ MOST_ROWS = 2
 ROW_HEIGHT = 58.0
 REST_HEIGHT = 18.0
 TILE = (66.0, 52.0)
+TILE_ROUNDING = 5.0
+# The frame round a tile in the colour of its building's rarity, glowing a little outwards: how far
+# outside the tile each of its lines runs, how strong it is and how wide.
+FRAME = ((2.2, 0.16, 2.0), (1.0, 0.3, 2.0), (0.0, 1.0, 2.2))
 # The tile in the window a month opens, and how far its count and name stand from it and each other.
 WINDOW_TILE = (46.0, 36.0)
 WINDOW_GAP = 10.0
 # How solid the picture of a building pulled down is.
 GONE_SOLID = 0.45
 KEPT = 24
+# How many months new buildings glow on the map, and over how many of the last their glow fades.
+GLOWS_FOR = 12.0
+FADES_OVER = 3.0
 CARDS_FLAGS = (
     OVERLAY_FLAGS | imgui.WindowFlags_.no_move.value | imgui.WindowFlags_.no_background.value
 )
@@ -102,6 +112,9 @@ class Note:
     seen: bool = False
     # What a month's card shows, worked out when it is first drawn and kept: no name on it changes.
     rows: list[Row] | None = None
+    # The buildings the month put up, which glow on the map for the months `left`.
+    built: tuple[NewBuildings, ...] = ()
+    left: float = GLOWS_FOR
 
 
 @dataclass
@@ -111,9 +124,22 @@ class SummariesPanel:
     open: MonthSummary | Headline | None = None
     pictures: BuildingPictures = field(default_factory=BuildingPictures)
 
-    def add(self, summary: MonthSummary | Headline) -> None:
-        self.notes.insert(0, Note(summary))
+    def add(self, summary: MonthSummary | Headline, built: tuple[NewBuildings, ...] = ()) -> None:
+        self.notes.insert(0, Note(summary, built=built))
         del self.notes[KEPT:]
+
+    def time_passed(self, months: float) -> None:
+        """Lets the glow of new buildings go on for this many months."""
+        for note in self.notes:
+            if note.built:
+                note.left -= months
+                if note.left <= 0:
+                    note.built = ()
+
+    def glowing(self) -> list[tuple[tuple[NewBuildings, ...], float]]:
+        """The buildings that glow on the map, month by month, the newest first, and how
+        strongly, from 0 to 1."""
+        return [(note.built, min(1.0, note.left / FADES_OVER)) for note in self.notes if note.built]
 
     def dismiss(self, note: Note) -> None:
         """Takes one card away, and closes its window."""
@@ -200,13 +226,17 @@ class SummariesPanel:
         high = imgui.ImVec2(low.x + size[0], low.y + size[1])
         draw_list = imgui.get_window_draw_list()
         kit.wood_rect(draw_list, low, high, CARD_ROUNDING, fill=True)
-        # The cross comes before the card, so a click on it never reaches the card under it. On a
-        # month's card it stands beside the two lower lines, leaving the station's name the width.
-        down = CROSS_DOWN if note.rows else (size[1] - kit.ROUND) / 2
-        cross = (high.x - CROSS_MARGIN - kit.ROUND, low.y + down)
-        imgui.set_cursor_screen_pos(cross)
+        # The cross comes before the card, so a click on it never reaches the card under it.
+        imgui.set_cursor_screen_pos((high.x - CROSS_ROOM, low.y))
         dismissed = kit.pressed(
-            kit.round_button(fa.ICON_FA_TIMES, f"##dismiss{index}", "Take this card away")
+            kit.round_button(
+                fa.ICON_FA_TIMES,
+                f"##dismiss{index}",
+                "Take this card away",
+                CROSS,
+                room=CROSS_ROOM,
+                letter=2 / 3,
+            )
         )
         crossing = imgui.is_item_hovered()
         imgui.set_cursor_screen_pos(low)
@@ -214,16 +244,16 @@ class SummariesPanel:
         dismissed |= imgui.is_item_clicked(imgui.MouseButton_.right.value)
         hovered = imgui.is_item_hovered() and not crossing
         picked = summary is self.open
-        room = cross[0] - CROSS_GAP
+        beside = high.x - (CROSS_ROOM + CROSS) / 2 - CROSS_GAP
         if hovered or picked:
             draw_list.add_rect(low, high, rgba_u32(BRONZE_LIGHT), CARD_ROUNDING, thickness=2.0)
         if not note.seen:
             draw_list.add_rect_filled(
-                (low.x + 5, low.y + 9), (low.x + 8, high.y - 9), rgba_u32(BRONZE_LIGHT), 2.0
+                (low.x + 5, low.y + 9), (low.x + 8, high.y - 9), rgba_u32(BONE), 2.0
             )
         fresh = BRONZE_LIGHT if not note.seen else BONE
         if note.rows:
-            self._draw_rows(draw_list, low, high, summary.date, note.rows, fresh, room)
+            self._draw_rows(draw_list, low, high, summary.date, note.rows, fresh, beside)
         elif isinstance(summary, Headline):
             draw_list.add_text(
                 (low.x + 16, low.y + 7),
@@ -233,7 +263,7 @@ class SummariesPanel:
             draw_list.add_text(
                 (low.x + 16, low.y + 27),
                 rgba_u32(BONE_DIM),
-                kit.shortened(summary.title, room - low.x - 16),
+                kit.shortened(summary.title, CARD_SIZE[0] - 25),
             )
         if hovered:
             imgui.set_tooltip("Click to see what changed; right click to dismiss")
@@ -251,17 +281,20 @@ class SummariesPanel:
         date: str,
         rows: list[Row],
         fresh: Rgba,
-        right: float,
+        beside: float,
     ) -> None:
         """A month's stations, each with the building that changed there, and its date under the
-        first, what stands beside the cross ending by `right`."""
+        first, the line beside the cross ending by `beside`."""
         x, y = low.x + 12, low.y + 7
-        text_x = x + TILE[0] + 8
-        wide, room = high.x - 9 - text_x, right - text_x
+        text_x = x + TILE[0] + 7
+        room = high.x - 9 - text_x
         for row in rows[:MOST_ROWS]:
             self._draw_picture(draw_list, (x, y), TILE, row.kind, row.gone)
+            name_room = beside - text_x if row is rows[0] else room
             with bold():
-                draw_list.add_text((text_x, y), rgba_u32(fresh), kit.shortened(row.station, wide))
+                draw_list.add_text(
+                    (text_x, y), rgba_u32(fresh), kit.shortened(row.station, name_room)
+                )
             draw_list.add_text((text_x, y + 17), rgba_u32(BONE), kit.shortened(row.words, room))
             if row is rows[0]:
                 draw_list.add_text((text_x, y + 34), rgba_u32(BONE_DIM), date)
@@ -273,15 +306,25 @@ class SummariesPanel:
     def _draw_picture(
         self, draw_list: imgui.ImDrawList, low: Vec2, size: Vec2, kind: BuildingKind, gone: bool
     ) -> None:
-        """A building on a tile, faint if it was pulled down."""
+        """A building on a tile framed in the colour of its rarity, faint if it was pulled
+        down."""
         high = (low[0] + size[0], low[1] + size[1])
-        draw_list.add_rect_filled(low, high, rgba_u32(BEIGE), 5.0)
+        draw_list.add_rect_filled(low, high, rgba_u32(BEIGE), TILE_ROUNDING)
         texture, (wide, tall) = self.pictures.get(kind, (size[0] - 6, size[1] - 5))
         left, foot = low[0] + (size[0] - wide) / 2, high[1] - 3
         tint = rgba_u32((1.0, 1.0, 1.0, GONE_SOLID if gone else 1.0))
         draw_list.add_image(
             texture, (left, foot - tall), (left + wide, foot), (0.0, 0.0), (1.0, 1.0), tint
         )
+        red, green, blue, _ = page_colour(rarity_rgba(RARITY[kind]))
+        for out, share, thick in FRAME:
+            draw_list.add_rect(
+                (low[0] - out, low[1] - out),
+                (high[0] + out, high[1] + out),
+                rgba_u32((red, green, blue, share * (GONE_SOLID if gone else 1.0))),
+                TILE_ROUNDING + out,
+                thickness=thick,
+            )
 
     def _draw_change(self, kind: BuildingKind, count: int, count_width: float) -> None:
         """A line of the window: the building, how many more or fewer of it stand, ending where
