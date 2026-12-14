@@ -851,15 +851,15 @@ window (H) lists the same.
 | Big fish drying shed | 150 dried fish | 60 fish, 15 salt | 1.451 building materials |
 | Mega fish drying shed | 375 dried fish | 150 fish, 37.5 salt | 3.628 building materials |
 | Mine (1700) | 20 coal |  | 6 planks (from wood demand 2), 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
-| Iron mine (era 2) | 15 iron ore |  | 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
+| Iron mine (era 2) | 22.5 iron ore |  | 1.5 machinery (from machines and tools demand 8), 3 fuel (from oil and fuel demand 11) |
 | Copper mine (era 4) | 19 copper |  | 3 fuel (from oil and fuel demand 11) |
 | Gold mine | 6 gold |  | 1.2 fuel (from oil and fuel demand 11) |
 | Diamond mine | 2 diamonds |  | 1.2 fuel (from oil and fuel demand 11) |
 | Silver mine | 8 silver |  |  |
 | Salt works | 36 salt |  | 3 fuel (from oil and fuel demand 11) |
-| Clay pit | 45 clay |  | 3 fuel (from oil and fuel demand 11) |
+| Clay pit | 30 clay |  | 3 fuel (from oil and fuel demand 11) |
 | Limestone quarry | 20 limestone |  | 3 fuel (from oil and fuel demand 11) |
-| Sand pit | 20 sand |  | 3 fuel (from oil and fuel demand 11) |
+| Sand pit | 10 sand |  | 3 fuel (from oil and fuel demand 11) |
 | Oil well (era 2) | 50 oil, 15 gas |  |  |
 | Logging camp | 24 logs |  | 3 machinery (from era 3), 2 fuel (from oil and fuel demand 11) |
 | Port |  |  | 6 fuel (from era 2) |
@@ -1936,7 +1936,8 @@ At each stop a train unloads its cars, takes on that stop's cars and fills them 
 stockpile. Cars can be dragged into another order, and a good dragged onto an empty place makes a
 car of it there, as clicking the good does. From the second era a good dragged onto a car
 lets it take that good too, up to three goods of any supply tiles, such as wheat and apples or
-coal and grain, and such a car takes whichever of its goods pays best at the next stop. A lock over
+coal and grain, and such a car takes whichever of its goods pays best at the next stop. A plus over
+each car adds another like it behind it, with its goods and its lock. A lock over
 each car says whether the train waits there for that car to fill; a big lock at the head of the cars
 locks or frees them all, and all are free at first. A train with locked cars waits until they are
 full, topping them up and the free ones too as the station gathers more, and a locked car of several
