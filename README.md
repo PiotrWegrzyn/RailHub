@@ -1073,7 +1073,7 @@ waits for another input, and works from it. A processor dies out only once nothi
 for thirty years (brickworks, breweries, distilleries, potters, glassworks, textile mills,
 coopers, gasworks, tile works, carpet weavers, saddlers, gun factories, sculptors, perfumeries,
 chocolate factories and crystal glassworks 250, the other rare crafts 50) and its stockpile is empty, so a steel mill with
-coal but no iron stands on. Nothing is made that has nowhere to go: a building makes only what a
+coal but no iron stands on. Epic and legendary ones never die out. Nothing is made that has nowhere to go: a building makes only what a
 buyer takes, and a processor uses up only the inputs for what it made, so a steel mill with no
 one to take its steel keeps its iron ore and coal waiting. Needs are handed out in the order of
 the chain, coal, logs and planks, then steel, then wheat, then fruit, then food, then goods, so bakeries
