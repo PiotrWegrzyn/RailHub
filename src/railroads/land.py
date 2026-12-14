@@ -173,20 +173,20 @@ def _joined(
     owned locked."""
     base = place.window(*lots.window())
     layers = {layer: getattr(base, layer).copy() for layer in LAYERS}
-    deposits = np.zeros(base.grid.shape, dtype=np.uint8)
+    garrisons = np.zeros(base.grid.shape, dtype=bool)
     everywhere = np.ones(old.grid.shape, dtype=bool)
     for part, (row, col), keep in ((old, old_at, everywhere), (lot, lot_at, inside)):
         rows, cols = part.grid.shape
         area = slice(row, row + rows), slice(col, col + cols)
         for layer in LAYERS:
             layers[layer][area] = np.where(keep, getattr(part, layer), layers[layer][area])
-        if part.deposits is not None:
-            deposits[area] = np.where(keep, part.deposits, deposits[area])
+        if part.garrisons is not None:
+            garrisons[area] = np.where(keep, part.garrisons, garrisons[area])
     return replace(
         old,
         grid=base.grid,
         bounds=base.bounds,
-        deposits=deposits,
+        garrisons=garrisons,
         locked=lots.locked(),
         **layers,
     )

@@ -66,7 +66,6 @@ class ShadedGround:
             ground = world.ground
             info = cell_info(
                 ground.biomes,
-                world.tile_map.deposits,
                 ground.hills,
                 ground.mountains,
                 ground.streams,

@@ -2,7 +2,7 @@
 from the art pixel under it the way railroads.ui.pixel.ground does on the CPU (Ground.render):
 which hex cell it lies in, the cell's biome and its ramp of shades picked by noise, meadows,
 savanna, tundra and desert with blades, flowers and dunes, tufts, water deep or shallow with
-waves and glints and soft sandy shores, the light on the slopes and the signs of deposits. Hills and mountains rise as railroads.ui.pixel.relief raises
+waves and glints and soft sandy shores and the light on the slopes. Hills and mountains rise as railroads.ui.pixel.relief raises
 them: the heights worked out from the same rasters, lit by their slopes and coloured with
 foothills, bare rock and snow, then lifted, each art pixel showing the nearest ground below raised
 up to it. The noise reads the same table of random numbers as the CPU's, so both draw the same
@@ -90,7 +90,7 @@ SHADE_REACH = (
 )
 
 # How many art pixels round what is blown up of the ground are worked out with it, as far as
-# BLOW_UP looks round a pixel: to the sign of a deposit, or the slope it lies on.
+# BLOW_UP looks round a pixel: to the slope it lies on.
 MARGIN = 8
 # The rows below a view where ground lifted into it may lie.
 REACH = relief.MOST_LIFT + 2
@@ -105,18 +105,15 @@ GL_ONE_MINUS_SRC_ALPHA = 0x0303
 
 def cell_info(
     biomes: npt.NDArray[np.integer],
-    deposits: npt.NDArray[np.integer] | None,
     hills: npt.NDArray[np.bool_],
     mountains: npt.NDArray[np.bool_] | None = None,
     streams: npt.NDArray[np.uint8] | None = None,
 ) -> npt.NDArray[np.uint8]:
-    """What the shader needs of each cell, as (rows, cols, 4) bytes: its biome, its deposit, and 1
-    on hills and 2 on mountains with its links along a minor river (streams.stream_links) four
-    times over."""
+    """What the shader needs of each cell, as (rows, cols, 4) bytes: its biome, nothing, and 1 on
+    hills and 2 on mountains with its links along a minor river (streams.stream_links) four times
+    over."""
     info = np.zeros((*biomes.shape, 4), dtype=np.uint8)
     info[..., 0] = biomes
-    if deposits is not None:
-        info[..., 1] = deposits
     info[..., 2] = hills
     if mountains is not None:
         info[..., 2] |= mountains.astype(np.uint8) << 1

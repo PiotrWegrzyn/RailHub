@@ -8,7 +8,7 @@ from railroads.sim.growth import Growth
 from railroads.sim.happenings import NEW_GARRISONS, WAR_GUN_FACTORIES, Happenings
 from railroads.sim.ladders import MILITARY, GrowthRule
 from railroads.sim.novelties import NOVELTIES
-from railroads.sim.tilemap import Deposit, Terrain
+from railroads.sim.tilemap import Terrain
 
 QUIET = GrowthRule(ladders=(), forests=None)
 
@@ -16,11 +16,11 @@ QUIET = GrowthRule(ladders=(), forests=None)
 def grown(
     year: int, buildings: dict[tuple[int, int], tuple[BuildingKind, int]], sea: bool = False
 ) -> Growth:
-    deposits = np.zeros((40, 40), dtype=np.uint8)
+    garrisons = np.zeros((40, 40), dtype=bool)
     terrain = np.full((40, 40), Terrain.LAND, dtype=np.uint8)
     if sea:
         terrain[0] = Terrain.SEA
-    constructions = Constructions(flat_map(40, 40, deposits=deposits, terrain=terrain))
+    constructions = Constructions(flat_map(40, 40, garrisons=garrisons, terrain=terrain))
     for cell, (kind, many) in buildings.items():
         for _ in range(many):
             constructions.build(Building(cell, kind))
@@ -47,16 +47,16 @@ def test_the_year_before_a_war_new_garrisons_go_up_with_a_base_and_two_outposts(
 
     happen(growth, 1913)
 
-    deposits = growth.constructions.tile_map.deposits
-    assert deposits is not None and (deposits == Deposit.GARRISON).sum() >= 2 * NEW_GARRISONS
+    garrisons = growth.constructions.tile_map.garrisons
+    assert garrisons is not None and garrisons.sum() >= 2 * NEW_GARRISONS
     assert len(standing(growth, (BuildingKind.BASE,))) == NEW_GARRISONS
     assert len(standing(growth, (BuildingKind.OUTPOST,))) == 2 * NEW_GARRISONS
 
 
 def test_new_garrisons_let_the_military_grow_there() -> None:
-    deposits = np.zeros((40, 40), dtype=np.uint8)
+    garrisons = np.zeros((40, 40), dtype=bool)
     growth = Growth(
-        Constructions(flat_map(40, 40, deposits=deposits)),
+        Constructions(flat_map(40, 40, garrisons=garrisons)),
         GrowthRule(ladders=(MILITARY,), forests=None),
         start_year=1913,
     )

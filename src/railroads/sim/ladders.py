@@ -31,7 +31,7 @@ from railroads.sim.goods import POTATO_YEAR, merged_works, merging
 from railroads.sim.ladder_types import Ladder, Merge, Rise, TownLevel
 from railroads.sim.points import Points
 from railroads.sim.surroundings import Land
-from railroads.sim.tilemap import Deposit, Relief, Temperature, Terrain, Vegetation
+from railroads.sim.tilemap import Relief, Temperature, Terrain, Vegetation
 
 # Farms and every other grower of food (not the works that make food from it) with this many
 # population points around them or more are pulled down, and none grow there.
@@ -618,28 +618,6 @@ SHIPYARDS = Ladder(
 )
 
 
-def _resource(
-    kind: BuildingKind,
-    deposit: Deposit,
-    from_year: int = 0,
-    chance: float = 4000,
-    crowded_at: int | None = None,
-    most_nearby: int = 1,
-    water: Mapping[Terrain, float] | None = None,
-) -> Ladder:
-    """Something dug, drilled or grown on its own deposit, and nowhere else; what is grown there
-    for food gives way to towns, as fields do (`crowded_at`)."""
-    return Ladder(
-        kinds=(kind,),
-        land=Land(deposit=deposit, water=water or {}),
-        base=chance,
-        most_per_cell=1,
-        most_nearby=most_nearby,
-        from_year=from_year,
-        crowded_at=crowded_at,
-    )
-
-
 def _works(
     kind: BuildingKind,
     needs: Mapping[Points, int],
@@ -663,24 +641,103 @@ def _works(
     )
 
 
-# Rare resources, each on the deposits a map was given.
+# Oil lies under plains and low hills away from water, most under deserts and steppes.
+OIL_WELLS = Ladder(
+    kinds=(BuildingKind.OIL_WELL,),
+    land=Land(
+        vegetation={Vegetation.BARREN: 5.0, Vegetation.FOREST: 0.3},
+        relief={Relief.HILLS: 0.5, Relief.MOUNTAINS: 0.0},
+        water={Terrain.RIVER: 0.0, Terrain.LAKE: 0.0, Terrain.SEA: 0.0},
+    ),
+    base=0.2,
+    most_per_cell=1,
+    most_nearby=2,
+)
+# Salt is panned from the sea and salt lakes and mined in hills and mountains.
+SALT_WORKS = Ladder(
+    kinds=(BuildingKind.SALT_WORKS,),
+    land=Land(
+        water={Terrain.SEA: 3.0, Terrain.LAKE: 1.5},
+        temperature={Temperature.HOT: 1.5},
+        inland_plain=0.0,
+    ),
+    base=0.2,
+    most_per_cell=1,
+    most_nearby=1,
+)
+# Gold and diamonds are dug on mining land as silver is, far less often.
+GOLD_MINES = Ladder(
+    kinds=(BuildingKind.GOLD_MINE,),
+    land=MINING_LAND,
+    base=0.1,
+    most_per_cell=1,
+    most_nearby=1,
+)
+DIAMOND_MINES = Ladder(
+    kinds=(BuildingKind.DIAMOND_MINE,),
+    land=MINING_LAND,
+    base=0.03,
+    most_per_cell=1,
+    most_nearby=1,
+)
+# Cotton grows on hot open plains, best watered by a river.
+COTTON_FIELDS = Ladder(
+    kinds=(BuildingKind.COTTON_FIELD,),
+    crowded_at=FARMS_CROWDED_OUT,
+    land=Land(
+        vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.0},
+        relief={Relief.HILLS: 0.0, Relief.MOUNTAINS: 0.0},
+        temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
+        water={Terrain.RIVER: 2.0, Terrain.LAKE: 1.5},
+    ),
+    base=2,
+)
+# Coffee grows on hot hills, in the shade of the forest as well as in the open.
+COFFEE_PLANTATIONS = Ladder(
+    kinds=(BuildingKind.COFFEE_PLANTATION,),
+    crowded_at=FARMS_CROWDED_OUT,
+    land=Land(
+        vegetation={Vegetation.BARREN: 0.0},
+        relief={Relief.FLAT: 0.0, Relief.MOUNTAINS: 0.0},
+        temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
+    ),
+    base=1.0,
+    from_year=1700,
+)
+# Rubber trees are tapped in the jungle, off the mountains.
+RUBBER_PLANTATIONS = Ladder(
+    kinds=(BuildingKind.RUBBER_PLANTATION,),
+    land=Land(
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.GRASS: 0.0},
+        relief={Relief.MOUNTAINS: 0.0},
+        temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
+    ),
+    base=0.5,
+    most_per_cell=1,
+    most_nearby=2,
+)
+# Incense trees stand in hot deserts, best on their hills.
+INCENSE_GROVES = Ladder(
+    kinds=(BuildingKind.INCENSE_GROVE,),
+    land=Land(
+        vegetation={Vegetation.GRASS: 0.0, Vegetation.FOREST: 0.0},
+        relief={Relief.HILLS: 3.0, Relief.MOUNTAINS: 0.0},
+        temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
+    ),
+    base=0.2,
+    most_per_cell=1,
+    most_nearby=1,
+)
+# Rare resources, each where the land suits it.
 RESOURCES = (
-    _resource(BuildingKind.GOLD_MINE, Deposit.GOLD, chance=200),
-    _resource(BuildingKind.DIAMOND_MINE, Deposit.DIAMONDS, chance=3600),
-    _resource(BuildingKind.OIL_WELL, Deposit.OIL, 0, 27_000, most_nearby=2),
-    # Salt is panned from the sea and salt lakes as well as mined, so water helps a little.
-    _resource(
-        BuildingKind.SALT_WORKS,
-        Deposit.SALT,
-        chance=3600,
-        water={Terrain.SEA: 1.5, Terrain.LAKE: 1.5},
-    ),
-    _resource(BuildingKind.COTTON_FIELD, Deposit.COTTON, chance=3600),
-    _resource(
-        BuildingKind.COFFEE_PLANTATION, Deposit.COFFEE, 1700, 3600, crowded_at=FARMS_CROWDED_OUT
-    ),
-    _resource(BuildingKind.RUBBER_PLANTATION, Deposit.RUBBER, 0, 27_000),
-    _resource(BuildingKind.INCENSE_GROVE, Deposit.INCENSE, chance=15_000),
+    GOLD_MINES,
+    DIAMOND_MINES,
+    OIL_WELLS,
+    SALT_WORKS,
+    COTTON_FIELDS,
+    COFFEE_PLANTATIONS,
+    RUBBER_PLANTATIONS,
+    INCENSE_GROVES,
 )
 
 POP, IND = Points.POPULATION, Points.INDUSTRY

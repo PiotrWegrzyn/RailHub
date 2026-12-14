@@ -32,7 +32,6 @@ from railroads.sim.ledger import Takings
 from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOT, LOTS, SHARES
 from railroads.sim.points import Points
 from railroads.sim.station_trade import MEETS
-from railroads.sim.tilemap import Deposit, TileMap
 from railroads.sim.track_rules import bed_name
 from railroads.sim.trade import Satisfaction, Trade
 from railroads.sim.yearly import (
@@ -235,7 +234,6 @@ def describe(
                 tile.vegetation.name.lower(),
                 f"{tile.temperature.name.lower()} climate",
                 f"{tile.height_m} m",
-                *_deposit_note(tile_map, cell),
             )
         ),
         cell=cell,
@@ -425,13 +423,6 @@ def explain(
         f"Of what it must have, weighed by how much each matters, it got {base:.0%}: {terms}."
         f"{bonuses} Satisfied {percent:.0%}."
     )
-
-
-def _deposit_note(tile_map: TileMap, cell: Cell) -> tuple[str, ...]:
-    """Names the deposit under a cell, if there is one."""
-    if tile_map.deposits is None or tile_map.deposits[cell] in (Deposit.NONE, Deposit.GARRISON):
-        return ()
-    return (f"{Deposit(int(tile_map.deposits[cell])).name.lower()} deposit",)
 
 
 def _stock(growth: Growth, kind: BuildingKind, flat: int) -> list[tuple[Need, float]]:

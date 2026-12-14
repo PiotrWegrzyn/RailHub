@@ -27,7 +27,7 @@ from railroads.sim.growth import Growth
 from railroads.sim.ladder_types import TownLevel, town_needed
 from railroads.sim.move import Move
 from railroads.sim.points import Points
-from railroads.sim.tilemap import REFERENCE_LAND, Deposit, Relief, Terrain, TileMap
+from railroads.sim.tilemap import REFERENCE_LAND, Relief, Terrain, TileMap
 
 NOVELTIES_PER_GAME = (2, 3)
 RAILWAY_WORKS_PER_GAME = (2, 3)
@@ -168,10 +168,9 @@ def place_space_center(growth: Growth, kind: BuildingKind, rng: np.random.Genera
     """Anywhere on flat land, much likelier near military ground."""
     tile_map = growth.constructions.tile_map
     flat_land = _land(tile_map) & (tile_map.relief == Relief.FLAT)
-    deposits = tile_map.deposits
-    military = np.zeros(tile_map.grid.shape, dtype=bool)
-    if deposits is not None:
-        military = deposits == Deposit.GARRISON
+    military = tile_map.garrisons
+    if military is None:
+        military = np.zeros(tile_map.grid.shape, dtype=bool)
     near = _spread(tile_map, military, MILITARY_STEPS)
     weights = np.where(flat_land, np.where(near, NEAR_MILITARY, 1.0), 0.0)
     return _pick(growth, kind, weights.ravel(), rng)
@@ -205,11 +204,10 @@ def place_royal_palace(growth: Growth, kind: BuildingKind, rng: np.random.Genera
 def place_salt_cathedral(
     growth: Growth, kind: BuildingKind, rng: np.random.Generator
 ) -> Cell | None:
-    """On a salt deposit."""
-    deposits = growth.constructions.tile_map.deposits
-    if deposits is None:
-        return None
-    return _pick(growth, kind, (deposits == Deposit.SALT).ravel().astype(float), rng)
+    """In the hills and mountains, where salt is mined."""
+    tile_map = growth.constructions.tile_map
+    rocky = _land(tile_map) & (tile_map.relief != Relief.FLAT)
+    return _pick(growth, kind, rocky.ravel().astype(float), rng)
 
 
 def place_spa(growth: Growth, kind: BuildingKind, rng: np.random.Generator) -> Cell | None:
@@ -237,7 +235,7 @@ def _by_town(least: int) -> str:
 
 NOVELTIES = (
     Novelty(BuildingKind.ROYAL_PALACE, 1850, place_royal_palace, "by the biggest town"),
-    Novelty(BuildingKind.SALT_CATHEDRAL, 1850, place_salt_cathedral, "on a salt deposit"),
+    Novelty(BuildingKind.SALT_CATHEDRAL, 1850, place_salt_cathedral, "in hills or mountains"),
     Novelty(BuildingKind.SPA_RESORT, 1850, place_spa, "in hills beside a river or a lake"),
     Novelty(
         BuildingKind.WORLDS_FAIR,

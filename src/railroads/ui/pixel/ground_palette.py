@@ -1,6 +1,6 @@
 """The colours and tuning numbers the pixel ground is drawn with, on the CPU
 (railroads.ui.pixel.ground) and on the graphics card (railroads.ui.pixel.ground_glsl): water and
-shores, relief, fields, grass, woods, clearings and deposits."""
+shores, relief, fields, grass, woods and clearings."""
 
 import math
 from dataclasses import dataclass
@@ -150,29 +150,6 @@ HERD_KINDS = (
     BuildingKind.SHEEP_FARM,
     BuildingKind.CHICKEN_FARM,
     BuildingKind.PIG_FARM,
-)
-
-
-# The colour of each deposit's ore, in the order of Deposit, shown in the rocks marking it.
-DEPOSIT_SPECKS = np.array(
-    [
-        (0, 0, 0),
-        (172, 96, 70),
-        (206, 130, 76),
-        (255, 214, 60),
-        (196, 240, 255),
-        (24, 22, 28),
-        (240, 240, 244),
-        (120, 176, 210),
-        (236, 230, 212),
-        (116, 58, 136),
-        (248, 248, 244),
-        (92, 58, 38),
-        (58, 62, 54),
-        (0, 0, 0),
-        (226, 196, 128),
-    ],
-    dtype=np.float64,
 )
 
 
@@ -500,11 +477,3 @@ LINE_LEAST = 0.35
 DASH = 3.0
 DASH_EVERY = 6.0
 PATCH = (2.6, 1.8)
-
-
-# Deposits show in one in DEPOSIT_SIGNS of the 12 by 12 blocks over them: a sheep on wool land,
-# elsewhere a rock with a vein of its ore.
-DEPOSIT_SIGNS = 0.18
-SHEEP = np.array((240, 236, 226), dtype=np.float32)
-SHEEP_DARK = np.array((40, 36, 34), dtype=np.float32)
-ORE_ROCK = np.array((112, 106, 98), dtype=np.float32)
