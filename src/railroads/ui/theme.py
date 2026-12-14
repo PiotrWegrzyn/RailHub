@@ -598,16 +598,90 @@ class IconAtlas:
     places: Mapping[str, tuple[tuple[float, float], tuple[float, float]]]
 
 
+# The categories whose little icon stands in the corner of their goods' icons, the first a good
+# belongs to for one in several: what it says most about it first.
+BADGES = (
+    Need.FRUIT,
+    Need.FOOD,
+    Need.LUXURIES,
+    Need.COMMON,
+    Need.ALCOHOL,
+    Need.HOT_DRINKS,
+    Need.HEATING,
+    Need.MATERIALS,
+    Need.FIBRE,
+    Need.LIVESTOCK,
+    Need.PRECIOUS,
+    Need.BOILER_FUEL,
+)
+# How big that icon is, as a share of the good's, how many pixels big it is drawn on the sheet for
+# every size it shows at, and the least a good's icon has one at.
+BADGE_SHARE = 0.375
+BADGE_PIXELS = (12, 16, 20, 24, 32)
+BADGED_FROM = 18.0
+
+
+@cache
+def badge_of(good: Good | Need) -> Need | None:
+    """The category a good's icon shows in its corner; none for a category itself or a good of the same
+    name, whose icon is the category's own."""
+    if not isinstance(good, Good):
+        return None
+    found = next((need for need in BADGES if good in FITS[need]), None)
+    return None if found is not None and found.value == good.value else found
+
+
 @cache
 def _icon_atlas() -> IconAtlas:
-    with Image.open(ICONS_PNG) as sheet:
-        rgba = np.asarray(sheet.convert("RGBA"), dtype=np.uint8)
-    height, width = rgba.shape[:2]
-    places = {
-        name: ((x / width, y / height), ((x + ICON_PIXELS) / width, (y + ICON_PIXELS) / height))
-        for name, (x, y) in json.loads(ICONS_INDEX.read_text()).items()
+    """The goods' icons, and under them the BADGES shrunk to BADGE_PIXELS, as the graphics card would
+    shrink them that far with a shimmer."""
+    with Image.open(ICONS_PNG) as opened:
+        icons = opened.convert("RGBA")
+    spots = {
+        name: (x, y, ICON_PIXELS) for name, (x, y) in json.loads(ICONS_INDEX.read_text()).items()
     }
-    return IconAtlas(blown_up_texture(rgba, 1), places)
+    sheet = Image.new("RGBA", (icons.width, icons.height + sum(BADGE_PIXELS)))
+    sheet.paste(icons, (0, 0))
+    top = icons.height
+    for pixels in BADGE_PIXELS:
+        for index, need in enumerate(BADGES):
+            x, y, side = spots[need.value]
+            small = icons.crop((x, y, x + side, y + side)).resize(
+                (pixels, pixels), Image.Resampling.LANCZOS
+            )
+            sheet.paste(small, (index * pixels, top))
+            spots[f"{need.value} {pixels}"] = (index * pixels, top, pixels)
+        top += pixels
+    places = {
+        name: (
+            (x / sheet.width, y / sheet.height),
+            ((x + side) / sheet.width, (y + side) / sheet.height),
+        )
+        for name, (x, y, side) in spots.items()
+    }
+    return IconAtlas(blown_up_texture(np.asarray(sheet, dtype=np.uint8), 1), places)
+
+
+def _draw_badge(
+    draw_list: imgui.ImDrawList, need: Need, top_left: tuple[float, float], size: float
+) -> None:
+    """A category's little icon in the top right corner of a good's icon `size` big."""
+    atlas = _icon_atlas()
+    side = size * BADGE_SHARE
+    device = side * imgui.get_io().display_framebuffer_scale.x
+    pixels = next((each for each in BADGE_PIXELS if each >= device - 0.5), BADGE_PIXELS[-1])
+    low, high = atlas.places[f"{need.value} {pixels}"]
+    right, top = top_left[0] + size, top_left[1]
+    faded = imgui.get_color_u32(imgui.ImVec4(1.0, 1.0, 1.0, 1.0))
+    corner = (right - side, top)
+    draw_list.add_image(
+        imgui.ImTextureRef(atlas.texture.texture_id()),
+        corner,
+        (corner[0] + side, corner[1] + side),
+        low,
+        high,
+        faded,
+    )
 
 
 def draw_good_icon(
@@ -639,6 +713,8 @@ def draw_good_icon(
     draw_list.add_image(
         imgui.ImTextureRef(atlas.texture.texture_id()), top_left, bottom_right, low, high, faded
     )
+    if size >= BADGED_FROM and (badge := badge_of(good)) is not None:
+        _draw_badge(draw_list, badge, top_left, size)
 
 
 def good_icon(good: Good | Need, *, framed: bool = False, size: float = ICON_SIZE) -> None:

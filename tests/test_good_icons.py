@@ -6,7 +6,7 @@ from PIL import Image
 
 from railroads.sim.goods import Good, Need
 from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG
-from railroads.ui.theme import GOOD_COLORS, icon_name
+from railroads.ui.theme import GOOD_COLORS, badge_of, icon_name
 
 
 @pytest.mark.parametrize("good", [*Good, *Need], ids=lambda good: good.value)
@@ -42,3 +42,22 @@ def test_no_two_goods_share_a_colour() -> None:
     shared = len(colours) - len(set(colours))
 
     assert shared == 0
+
+
+@pytest.mark.parametrize(
+    ("good", "category"),
+    [
+        (Good.BREAD, Need.FOOD),
+        (Good.APPLES, Need.FRUIT),
+        (Good.COAL, Need.HEATING),
+        (Good.PLANKS, None),
+        (Good.LUXURIES, None),
+        (Need.FOOD, None),
+    ],
+)
+def test_a_goods_icon_shows_the_category_it_belongs_to(
+    good: Good | Need, category: Need | None
+) -> None:
+    shown = badge_of(good)
+
+    assert shown == category
