@@ -588,7 +588,8 @@ class MenuScene:
         if self._laid:
             if not self._pictured:
                 self._pictured = layout.trains.pages_ready(railway.trains, camera)
-            over = layout.pixels.draw_near_sides, layout.pixels.draw_again
+            pixels, ground = layout.pixels, layout.ground
+            over = pixels.draw_near_sides, pixels.draw_again, ground.draw_again
             layout.trains.draw(draw_list, railway, camera, center, *over)
         layout.signals.draw(draw_list, railway, camera, center, near=True)
         if self._shown < 1.0:

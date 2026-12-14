@@ -181,18 +181,14 @@ def screen_of(
 @dataclass(frozen=True)
 class ChunkInputs:
     """What the ground shader worked out for a chunk that what stands on it reads: where the
-    chunk starts, its raised ground (RELIEF) and where its first art pixel lies, which of it each
-    art pixel shows (SHOWN), one more of them round the chunk, whether each art pixel lies on the
-    map (WOODS, its third channel) and where its first lies, and the metres an art pixel of lift
-    stands for."""
+    chunk starts, which raised ground each art pixel shows (SHOWN), one more of them round the
+    chunk, and whether each art pixel lies on the map (WOODS, its third channel) and where its
+    first lies."""
 
     chunk_origin: tuple[int, int]
-    relief: int
-    relief_origin: tuple[int, int]
     sources: int
     wooded: int
     woods_origin: tuple[int, int]
-    metres_per_pixel: float
 
 
 @dataclass(frozen=True)
@@ -421,7 +417,7 @@ class GroundShader:
 
     def set_bed(
         self,
-        bed: tuple[FloatArray, FloatArray] | None,
+        bed: relief.Bed | None,
         version: int,
         terraces: FloatArray | None = None,
         hills: FloatArray | None = None,
@@ -808,18 +804,14 @@ class GroundShader:
         self._run(target, self._programs.dress, uniforms, inputs, region, over=paving)
 
     def chunk_inputs(self, chunk: tuple[int, int]) -> ChunkInputs:
-        """What `lay_surfaces` last worked out that what stands on a chunk reads: its raised
-        ground, which of it each art pixel shows and whether each lies on the map, with where
-        each starts."""
+        """What `lay_surfaces` last worked out that what stands on a chunk reads: which raised
+        ground each art pixel shows and whether each lies on the map, with where that starts."""
         left, top = chunk[0] * CHUNK, chunk[1] * CHUNK
         return ChunkInputs(
             (left, top),
-            self._chunk_relief.texture,
-            (left - WOODS_MARGIN, top - WOODS_MARGIN),
             self._sources.texture,
             self._wooded.texture,
             (left - WOODS_MARGIN, top - WOODS_MARGIN),
-            self._heights.metres_per_pixel,
         )
 
     def _plane_uniforms(self) -> dict[str, tuple[str, tuple]]:
@@ -945,15 +937,15 @@ def _relief_origin(view: View) -> tuple[int, int]:
     return view.left - SHADE_REACH[0], view.top - SHADE_REACH[1]
 
 
-def _beds(
-    hills: FloatArray, bed: tuple[FloatArray, FloatArray] | None, part: relief.Box
-) -> npt.NDArray[np.float32]:
+def _beds(hills: FloatArray, bed: relief.Bed | None, part: relief.Box) -> npt.NDArray[np.float32]:
     """How hilly each step of a part of the rasters is, how fully it is graded into the bed for
-    track and how high that rises there, four floats to a step."""
+    track, how high that rises there and how far into the rock over a tunnel it lies, four floats to
+    a step."""
     values = np.zeros((*hills[part].shape, 4), dtype=np.float32)
     values[..., 0] = hills[part]
     if bed is not None:
-        values[..., 1], values[..., 2] = (raster[part] for raster in bed)
+        graded = bed.share, bed.rise, bed.inside
+        values[..., 1], values[..., 2], values[..., 3] = (raster[part] for raster in graded)
     return values
 
 

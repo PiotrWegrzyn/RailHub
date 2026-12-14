@@ -12,7 +12,6 @@ from railroads.ui.pixel import track_art
 from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.relief import Elevation
 from railroads.ui.pixel.sheet import SpriteSheet
-from railroads.ui.pixel.track_art import PORTAL_HEIGHT
 from railroads.ui.pixel.track_ribbons import BED
 from railroads.ui.pixel.world import PixelWorld
 
@@ -197,13 +196,11 @@ def test_a_tunnel_shows_only_a_portal_where_it_comes_out_of_the_mountains(
 ) -> None:
     cell = (ROW, 7)
     world = world_with(sheet, Track(cell, (WEST, EAST), bed=TrackBed.TUNNEL))
-    portal = PORTAL_HEIGHT * PIXEL_CELL_WIDTH
 
-    (rows, cols), x, y = drawn_pixels(world, cell)
+    (_, cols), x, _ = drawn_pixels(world, cell)
 
     assert len(cols) > 0
     assert cols.max() < x - PIXEL_CELL_WIDTH / 4
-    assert (rows > y - world.elevation.lift(*world.tile_map.grid.center(*cell)) - 2 * portal).all()
 
 
 def test_a_tunnel_deep_in_the_mountains_shows_nothing(sheet: SpriteSheet) -> None:

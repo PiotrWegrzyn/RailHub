@@ -59,6 +59,7 @@ from railroads.ui.pixel.road_surfaces import NO_STREETS, Streets
 from railroads.ui.pixel.scenery import Scenery, farmstead_feet, laid_plots, pictures_of
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
 from railroads.ui.pixel.track_art import Layer, TrackArt, no_track
+from railroads.ui.pixel.tunnels import Tunnels
 from railroads.ui.pixel.woods import TREE_TALL, TREE_WIDE, tree_looks, trees_in
 
 # How far in art pixels a sprite can reach from where it stands.
@@ -93,8 +94,8 @@ TRACK_FINEST = 24
 class PixelWorld:
     """Draws chunks of one map as pixel art."""
 
-    # The mountain cells track tunnels through, with the railway version they were found for.
-    _tunnels: tuple[int, frozenset[Cell]] = (-1, frozenset())
+    # Where tunnels run, with the railway version they were found for.
+    _tunnels: tuple[int, Tunnels] = (-1, Tunnels(frozenset(), {}, {}))
 
     def __init__(
         self,
@@ -348,7 +349,11 @@ class PixelWorld:
             if found[1]:
                 beds.append(line)
         self._raised_lines = raised
-        self.elevation.grade(beds, self._stations_raised())
+        tunnels = [
+            [(mouth.x, mouth.y, *mouth.facing, *mouth.way) for mouth in mouths]
+            for mouths in self.tunnels.mouths.values()
+        ]
+        self.elevation.grade(beds, self._stations_raised(), tunnels)
         self._graded_version = version
 
     def _stations_raised(self) -> list[tuple[float, float]]:
@@ -529,37 +534,43 @@ class PixelWorld:
                     chunks.add((cx, cy))
         return chunks
 
+    @property
+    def tunnels(self) -> Tunnels:
+        """Where tunnels run and open, found again only when the track changes."""
+        version = self.constructions.railway_version
+        if self._tunnels[0] != version:
+            self._tunnels = version, Tunnels.of(self.tile_map, self.constructions.track())
+        return self._tunnels[1]
+
     def underground(self, x: float, y: float) -> bool:
-        """Whether a plane point lies in a tunnel: in a mountain cell its track tunnels through,
-        where trains go out of sight until they come out of a portal."""
-        grid = self.tile_map.grid
-        row, col = (int(v) for v in grid.cell_at(x, y))
-        if not grid.contains(row, col) or self.tile_map.relief[row, col] != Relief.MOUNTAINS:
-            return False
-        return any(
-            piece.bed == TrackBed.TUNNEL for piece in self.constructions.track_at((row, col))
-        )
+        """Whether a plane point of track lies in a tunnel, where trains go out of sight until they
+        come out of a portal."""
+        row, col = (int(v) for v in self.tile_map.grid.cell_at(x, y))
+        return self.tunnels.under((row, col), x, y)
 
     def underground_all(self, xs: list[float], ys: list[float]) -> list[bool]:
         """Whether each of many plane points lies in a tunnel (underground), all found at once,
         as trains ask for every engine and car each frame."""
-        tunnels = self._tunnel_cells()
-        if not tunnels or not xs:
+        tunnels = self.tunnels
+        if not tunnels.cells or not xs:
             return [False] * len(xs)
-        rows, cols = self.tile_map.grid.cell_at(np.array(xs), np.array(ys))
-        return [cell in tunnels for cell in zip(rows.tolist(), cols.tolist(), strict=True)]
+        return [tunnels.under(*point) for point in zip(self._cells_of(xs, ys), xs, ys, strict=True)]
 
-    def _tunnel_cells(self) -> frozenset[Cell]:
-        version = self.constructions.railway_version
-        if self._tunnels[0] != version:
-            relief = self.tile_map.relief
-            cells = frozenset(
-                piece.cell
-                for piece in self._track_pieces()
-                if piece.bed == TrackBed.TUNNEL and relief[piece.cell] == Relief.MOUNTAINS
-            )
-            self._tunnels = (version, cells)
-        return self._tunnels[1]
+    def rail_lifts(self, xs: list[float], ys: list[float]) -> FloatArray:
+        """How many art pixels the ground under the rails is lifted at plane points of track: where
+        they run into a tunnel as high as at its mouth, not as the rock over it."""
+        if not xs:
+            return np.zeros(0)
+        lifts = self.elevation.lift(np.array(xs), np.array(ys))
+        tunnels = self.tunnels
+        if tunnels.near:
+            for k, mouth in tunnels.behind(self._cells_of(xs, ys), xs, ys):
+                lifts[k] = self.elevation.lift_at(mouth.x, mouth.y)
+        return lifts
+
+    def _cells_of(self, xs: list[float], ys: list[float]) -> list[Cell]:
+        rows, cols = self.tile_map.grid.cell_at(np.array(xs), np.array(ys))
+        return list(zip(rows.tolist(), cols.tolist(), strict=True))
 
     def rises(self, chunk_x: int, chunk_y: int) -> bool:
         """Whether any hills or mountains rise in a chunk, or in the ground below it that it

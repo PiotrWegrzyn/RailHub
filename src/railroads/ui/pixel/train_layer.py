@@ -5,6 +5,7 @@ the ground where hills and mountains rise, with puffs of smoke from the chimney,
 in tunnels. They are drawn back to front by the ground they stand on, so a train is drawn over
 whatever stands behind it round every bend."""
 
+import itertools
 import math
 import pickle
 import time
@@ -46,6 +47,7 @@ from railroads.ui.pixel.track_art import (
     BridgeCover,
     GuidewayCover,
 )
+from railroads.ui.pixel.track_ribbons import METRE
 from railroads.ui.pixel.train_scale import COUPLING, SCALE
 from railroads.ui.pixel.trains import (
     DETAIL,
@@ -61,6 +63,7 @@ from railroads.ui.pixel.trains import (
     page_of,
     turned,
 )
+from railroads.ui.pixel.tunnels import Meeting
 from railroads.ui.pixel.wagons import PLANE_PARTS, SECTION_GOODS, SECTION_HALF, car_half
 
 type Pixels = npt.NDArray[np.uint8]
@@ -99,6 +102,19 @@ PART_ROOM = 8.0
 # How far round the way out of a stall's door the front of an engine standing in it shows, in
 # cells: the rest is inside, cut away.
 NOSE_ROUND = 0.025
+# How far either side of the rails, where its arch is wide enough, and how high over them a part of a
+# train running into a tunnel still shows at the front of its portal, in art pixels, and how far down
+# the picture from the middle of one seen from behind; how many times as far as it shows aside the
+# dark inside takes to swallow it, in as many steps as this or fewer, each some points wide; how much
+# of a way must run across the picture, or up or down it, for the portal to cut a train off there;
+# and a place on the screen past all it shows.
+MOUTH_ASIDE = 0.65
+MOUTH_TALL = 1.9
+BEFORE_PORTAL = 0.4
+DUSK = 1.7
+DUSK_STEPS, DUSK_STEP = 6, 2.0
+ACROSS = 0.1
+OFF_SCREEN = 1e9
 PUFFS = 5
 # The radius in points of the biggest puff below which smoke is left out: zoomed far out, where
 # it would be a faint smudge under a pixel across.
@@ -115,6 +131,8 @@ COVERS_KEPT = 512
 ON_THE_GROUND = RAIL_TOP + BED_HEIGHT + RAMP_FROM
 
 
+# Draws again over a train what the map shows within shapes on the screen.
+type Again = Callable[[imgui.ImDrawList, FloatArray], None]
 # A page of one look's pictures: the look, how many times as fine as the sheet it is drawn, and how
 # many of BETWEEN steps on from HEADINGS its pictures run.
 type PageKey = tuple[object, int, int]
@@ -181,12 +199,14 @@ class TrainLayer:
         camera: IsoCamera,
         center: Vec2,
         near_sides: Callable[[imgui.ImDrawList], None] = lambda draw_list: None,
-        again: Callable[[imgui.ImDrawList, FloatArray], None] = lambda draw_list, shapes: None,
+        again: Again = lambda draw_list, shapes: None,
+        ground_again: Again = lambda draw_list, shapes: None,
     ) -> None:
         """Draws the trains, those on the rails before the `near_sides` of bridges
-        (PixelLayer.draw_near_sides) and the maglevs, which run high over them, after; and over
-        those passing under a flyover what the map shows of it, drawn `again`
-        (PixelLayer.draw_again)."""
+        (PixelLayer.draw_near_sides) and the maglevs, which run high over them, after; over those
+        passing under a flyover what the map shows of it, drawn `again` (PixelLayer.draw_again);
+        and over those running into a tunnel behind its portal that and the rock it stands in, the
+        ground under both drawn `ground_again` first (ShadedGround.draw_again)."""
         projection = self.world.projection
         scale = camera.pixel_scale or camera.cell_width / PIXEL_CELL_WIDTH
         density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
@@ -221,6 +241,9 @@ class TrainLayer:
                 self._bridge(draw_list, railway, picture, again, high, origin, scale, density)
             elif place.rise >= HIGH and not picture.guided:
                 high.append(picture)
+            if picture.portal is not None:
+                for drawn in (ground_again, again):
+                    self._portal(draw_list, picture, picture.portal, drawn, origin, scale, density)
             self._before.draw_over(draw_list, box, place, origin, scale, density)
             if place.rise < GUIDEWAY_LIFT:
                 under.append(picture)
@@ -284,7 +307,7 @@ class TrainLayer:
         looks = [look for body in bodies for look in body.looks]
         leads = [k == 0 for body in bodies for k in range(len(body.looks))]
         if not looks:
-            return _Shown.of(self.world, [], [], [], np.zeros(0), NO_POINTS, NO_POINTS, {})
+            return _Shown.of(self.world, [], [], [], np.zeros(0), NO_POINTS, NO_POINTS, {}, {})
         fronts = [train.along for train in trains]
         halves = [body.halves for body in bodies]
         stood = stand(lines, fronts, [body.middles for body in bodies], halves)
@@ -297,12 +320,15 @@ class TrainLayer:
         lowest = size.y + (MOST_LIFT + FLYOVER_RISE) * scale
         on_screen = (sx > -room) & (sx < size.x + room) & (sy > -room) & (sy < lowest + room)
         seen = np.flatnonzero(stood.out & on_screen).tolist()
-        hidden = self.world.underground_all(x[seen].tolist(), y[seen].tolist())
+        places = stood.ahead[:2, seen], stood.behind[:2, seen], half[seen]
+        meetings = {}
+        for k, hidden, meeting in zip(seen, *self._at_mouths(*places), strict=True):
+            if not hidden:
+                meetings[k] = meeting
         seen = [
             k
-            for k, in_tunnel in zip(seen, hidden, strict=True)
-            if not in_tunnel
-            and (k in noses or not _in_shed(railway, owners[k], (float(x[k]), float(y[k]))))
+            for k in meetings
+            if k in noses or not _in_shed(railway, owners[k], (float(x[k]), float(y[k])))
         ]
         return _Shown.of(
             self.world,
@@ -313,7 +339,31 @@ class TrainLayer:
             stood.ahead[:, seen],
             stood.behind[:, seen],
             {n: noses[k] for n, k in enumerate(seen) if k in noses},
+            {n: meeting for n, k in enumerate(seen) if (meeting := meetings[k]) is not None},
         )
+
+    def _at_mouths(
+        self,
+        ahead: npt.NDArray[np.float64],
+        behind: npt.NDArray[np.float64],
+        halves: npt.NDArray[np.float64],
+    ) -> tuple[list[bool], list[Meeting | None]]:
+        """Of parts on the rails at the points `ahead` of their middles and `behind` them whether
+        each lies in a tunnel from end to end, and where else it meets the mouth of one."""
+        tunnels = self.world.tunnels
+        if not tunnels.cells or not len(halves):
+            return [False] * len(halves), [None] * len(halves)
+        middle, way = (ahead + behind) / 2, ahead - behind
+        way = way / np.maximum(np.hypot(*way), 1e-9) * halves
+        ends = [end.tolist() for end in (middle + way, middle - way)]
+        hidden = [
+            front and back
+            for front, back in zip(*(self.world.underground_all(*end) for end in ends), strict=True)
+        ]
+        cells = zip(*(v.tolist() for v in self.world.tile_map.grid.cell_at(*middle)), strict=True)
+        noses, tails = (list(zip(*end, strict=True)) for end in ends)
+        meetings = [tunnels.meeting(*part) for part in zip(cells, noses, tails, strict=True)]
+        return hidden, meetings
 
     def _fronts(
         self, x: npt.NDArray[np.float64], y: npt.NDArray[np.float64]
@@ -366,17 +416,30 @@ class TrainLayer:
         guided, rises = shown.guided.tolist(), shown.rises.tolist()
         cells = np.stack(self.world.tile_map.grid.cell_at(*shown.points)).T.tolist()
         middles = shown.middles.T.tolist()
-        fronts = self._fronts(x, y)
+        # Of a part running into a tunnel only what is still outside may be hidden by the ground in
+        # front of it, which over the rest is the rock the tunnel runs through.
+        seen_x, seen_y, seen_at = x.copy(), y.copy(), at_y.copy()
+        for k, meeting in shown.meetings.items():
+            seen_x[k], seen_y[k] = self._picture_of(meeting.outside)
+            seen_at[k] += (seen_y[k] - y[k]) * scale
+        fronts = self._fronts(seen_x, seen_y)
         pictures = []
         for k in _in_order(shown, boxes, self.world.projection.matrix):
             if factor > 1 and not self._ready(shown.looks[k], factor, now):
                 continue
             _, top, _, bottom = boxed[k]
             clips = (shown.noses[k],) if k in shown.noses else ()
+            portal, dusk = None, ()
+            if k in shown.meetings:
+                mouth = shown.meetings[k].mouth
+                portal = mouth.cell if mouth.from_behind else None
+                lift, rise = float(shown.lifts[k]), float(shown.rises[k])
+                clip, dark = self._before_portal(shown.meetings[k], lift, rise, origin, scale)
+                clips, dusk = (*clips, clip), _dusk(clip, dark)
             front = fronts[k]
             if front is not None:
-                ground = (origin[1] + float(y[k]) * scale, front * scale)
-                hidden_below = _hidden_below(ground, float(at_y[k]), bottom, scale)
+                ground = (origin[1] + float(seen_y[k]) * scale, front * scale)
+                hidden_below = _hidden_below(ground, float(seen_at[k]), bottom, scale)
                 if hidden_below is not None and hidden_below <= top:
                     continue
                 if hidden_below is not None:
@@ -397,9 +460,42 @@ class TrainLayer:
                     guided=guided[k],
                     stood_on=StoodOn(*grounds[k]),
                     place=Place((cells[k][0], cells[k][1]), *middles[k], rises[k]),
+                    portal=portal,
+                    dusk=dusk,
                 )
             )
         return pictures
+
+    def _picture_of(self, point: Vec2) -> Vec2:
+        x, y = self.world.projection.to_pixels(*point)
+        return float(x), float(y)
+
+    def _before_portal(
+        self,
+        meeting: Meeting,
+        lift: float,
+        rise: float,
+        origin: tuple[int, int],
+        scale: float,
+    ) -> tuple[tuple[Vec2, Vec2], float]:
+        """The part of the screen in which a part of a train at the mouth of a tunnel shows, its
+        ground lifted `lift` art pixels and its rails `rise` over that: before the front of the
+        portal, no higher there than a train stands, or before a portal seen from behind; and over
+        how many points the dark swallows it there."""
+        x, y = self._picture_of(meeting.at)
+        mouth = meeting.mouth
+        if mouth.from_behind:
+            bottom = origin[1] + (y - lift - rise + BEFORE_PORTAL) * scale
+            return ((-OFF_SCREEN, -OFF_SCREEN), (OFF_SCREEN, bottom)), 0.0
+        out_x, out_y = (-v for v in mouth.way)
+        # The side of the arch lies as much nearer across the picture as the portal turns from it.
+        room = mouth.room * METRE * PIXEL_CELL_WIDTH * abs(mouth.facing[1])
+        aside = min(MOUTH_ASIDE, room) * scale
+        left = origin[0] + x * scale - aside if out_x > ACROSS else -OFF_SCREEN
+        right = origin[0] + x * scale + aside if out_x < -ACROSS else OFF_SCREEN
+        top = origin[1] + (y - lift - rise - MOUTH_TALL) * scale
+        shows = (left, top if out_y > ACROSS else -OFF_SCREEN), (right, OFF_SCREEN)
+        return shows, DUSK * aside
 
     def _cuts(self, shown: _Shown, factor: int) -> _Cuts:
         """Which picture of its look each part shows at this zoom, from the pages its look has
@@ -487,7 +583,7 @@ class TrainLayer:
         draw_list: imgui.ImDrawList,
         railway: Railway,
         picture: _Picture,
-        again: Callable[[imgui.ImDrawList, FloatArray], None],
+        again: Again,
         high: list[_Picture],
         origin: tuple[int, int],
         scale: float,
@@ -520,6 +616,28 @@ class TrainLayer:
                 for part in high:
                     if _meet(part.box, picture.box):
                         part.draw(draw_list)
+                draw_list.pop_clip_rect()
+
+    def _portal(
+        self,
+        draw_list: imgui.ImDrawList,
+        picture: _Picture,
+        cell: Cell,
+        again: Again,
+        origin: tuple[int, int],
+        scale: float,
+        density: int,
+    ) -> None:
+        """Draws `again` the portals of the tunnel in a cell that are seen from behind over a part of
+        a train running into them, just drawn."""
+        left, top, right, bottom = picture.box
+        for piece in self.lanes.track.constructions.track_at(cell):
+            if piece.bed != TrackBed.TUNNEL:
+                continue
+            shapes = overlapping(self._decked(piece, scale, density).shapes + origin, picture.box)
+            if len(shapes):
+                draw_list.push_clip_rect((left, top), (right, bottom), True)
+                again(draw_list, shapes)
                 draw_list.pop_clip_rect()
 
     def _flyovers(self, railway: Railway) -> dict[Cell, list[Track]]:
@@ -723,7 +841,9 @@ class TrainLayer:
         smoking = [
             k
             for k, (train, lead) in enumerate(zip(shown.trains, shown.leads, strict=True))
-            if lead and ENGINES[train.engine].chimney is not None
+            if lead
+            and ENGINES[train.engine].chimney is not None
+            and not (k in shown.meetings and shown.meetings[k].nose_in)
         ]
         if not smoking:
             return
@@ -980,6 +1100,12 @@ def _see_through(alpha: float) -> int:
     return imgui.color_convert_float4_to_u32(imgui.ImVec4(1.0, 1.0, 1.0, alpha))
 
 
+def _dimmed(white: int, light: float) -> int:
+    """The white a picture is drawn in (_see_through) with only so much light on it."""
+    grey = round(255 * light)
+    return (white & 0xFF000000) | grey << 16 | grey << 8 | grey
+
+
 def _u32(colour: tuple[int, int, int]) -> int:
     red, green, blue = colour
     return imgui.color_convert_float4_to_u32(imgui.ImVec4(red / 255, green / 255, blue / 255, 1.0))
@@ -1067,7 +1193,7 @@ class _Shown:
     how the ground it stands on lies across the picture (StoodOn: its slope and its reach); and
     whether it is a maglev's, on a guideway. And of those that are engines in the stalls of
     engine sheds the part of the screen their fronts show in (TrainLayer._nose), by their place
-    among the rest."""
+    among the rest, and where those at the mouth of a tunnel meet it."""
 
     trains: list[Train]
     looks: list[object]
@@ -1083,6 +1209,7 @@ class _Shown:
     stood_on: npt.NDArray[np.float64]
     guided: npt.NDArray[np.bool_]
     noses: dict[int, tuple[Vec2, Vec2]]
+    meetings: dict[int, Meeting]
 
     @classmethod
     def of(
@@ -1095,13 +1222,14 @@ class _Shown:
         ahead: npt.NDArray[np.float64],
         behind: npt.NDArray[np.float64],
         noses: dict[int, tuple[Vec2, Vec2]],
+        meetings: dict[int, Meeting],
     ) -> _Shown:
         """Parts standing on the rails at the points `ahead` of their middles and `behind` them
-        (lanes.Stand): a stiff body between the two, each lifted with the ground under it."""
+        (lanes.Stand): a stiff body between the two, each lifted with the rails under it."""
         count = len(looks)
         xs, ys = (np.concatenate((ahead[k], behind[k])) for k in (0, 1))
         px, py = world.projection.to_pixels(xs, ys)
-        lifts = world.elevation.lift(xs, ys) if count else np.zeros(0)
+        lifts = world.rail_lifts(xs.tolist(), ys.tolist())
         guided = np.array([sim_trains.ENGINES[train.engine].maglev for train in trains], bool)
         rises = (ahead[2] + behind[2]) / 2 + GUIDEWAY_LIFT * guided
         picture = np.stack([px, py])
@@ -1127,6 +1255,7 @@ class _Shown:
             np.stack([way[1] / way[0], np.abs(way[0])]),
             guided,
             noses,
+            meetings,
         )
 
 
@@ -1337,7 +1466,8 @@ class _Picture:
     screen clockwise from its top left and where in the texture they lie, whether it is drawn
     just as it lies there, the colour it is drawn in, the box it covers on the screen, the
     rectangles it is clipped to, whether the part is a maglev's, the ground it stands on on the
-    screen and where on the map it is."""
+    screen, where on the map it is, the cell of a tunnel whose portal may stand before it and the
+    strips of the screen it grows dark in as it runs into one (_dusk)."""
 
     ref: imgui.ImTextureRef
     corners: list[Vec2]
@@ -1349,19 +1479,48 @@ class _Picture:
     guided: bool
     stood_on: StoodOn
     place: Place
+    portal: Cell | None
+    dusk: tuple[tuple[float, float, float], ...]
 
     def draw(self, draw_list: imgui.ImDrawList) -> None:
-        left, top, right, bottom = self.uv
-        one, two, three, four = self.corners
         for clip in self.clips:
             draw_list.push_clip_rect(*clip, True)
-        if self.as_drawn:
-            draw_list.add_image(self.ref, one, three, (left, top), (right, bottom), self.color)
+        if self.dusk:
+            for left, right, light in self.dusk:
+                draw_list.push_clip_rect((left, -OFF_SCREEN), (right, OFF_SCREEN), True)
+                self._draw(draw_list, _dimmed(self.color, light))
+                draw_list.pop_clip_rect()
         else:
-            uvs = (left, top), (right, top), (right, bottom), (left, bottom)
-            draw_list.add_image_quad(self.ref, one, two, three, four, *uvs, self.color)
+            self._draw(draw_list, self.color)
         for _ in self.clips:
             draw_list.pop_clip_rect()
+
+    def _draw(self, draw_list: imgui.ImDrawList, color: int) -> None:
+        left, top, right, bottom = self.uv
+        one, two, three, four = self.corners
+        if self.as_drawn:
+            draw_list.add_image(self.ref, one, three, (left, top), (right, bottom), color)
+        else:
+            uvs = (left, top), (right, top), (right, bottom), (left, bottom)
+            draw_list.add_image_quad(self.ref, one, two, three, four, *uvs, color)
+
+
+def _dusk(clip: tuple[Vec2, Vec2], dark: float) -> tuple[tuple[float, float, float], ...]:
+    """The strips of the screen a part of a train running into a tunnel is drawn in, from the light
+    over `dark` points into the dark behind the side of `clip` it is cut off at: where each starts
+    and ends and how much light falls there; none where it is not cut off at a side or too small for
+    it to show."""
+    (left, _), (right, _) = clip
+    steps = min(DUSK_STEPS, int(dark / DUSK_STEP))
+    if steps < 2 or (left == -OFF_SCREEN) == (right == OFF_SCREEN):
+        return ()
+    end, into = (left, -1.0) if right == OFF_SCREEN else (right, 1.0)
+    edges = [round(end - into * dark * (1 - k / steps)) for k in range(steps)]
+    edges = [-into * OFF_SCREEN, *edges, into * OFF_SCREEN]
+    return tuple(
+        (min(a, b), max(a, b), 1 - k / (steps + 1))
+        for k, (a, b) in enumerate(itertools.pairwise(edges))
+    )
 
 
 def _in_order(

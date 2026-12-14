@@ -24,6 +24,7 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import Enum, auto
+from functools import lru_cache
 from typing import NamedTuple, Protocol, Self
 
 import numpy as np
@@ -36,7 +37,7 @@ from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, TileMap
 from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
-from railroads.ui.pixel import track_ends, track_ribbons
+from railroads.ui.pixel import track_ends, track_ribbons, tunnel_portals
 from railroads.ui.pixel.ground_palette import ASPHALT_HALF, PAVEMENT
 from railroads.ui.pixel.projection import RGB, Path, PixelProjection, Point
 from railroads.ui.pixel.relief import MOST_LIFT, Elevation
@@ -52,13 +53,10 @@ BANK = 2 * track_ribbons.SHAPE.bank_foot * track_ribbons.METRE
 TRACK_BED = 2 * track_ribbons.SHAPE.bank_top * track_ribbons.METRE
 GAUGE = track_ribbons.SHAPE.gauge * track_ribbons.METRE
 BRIDGE_WIDTH = 0.0729
-PORTAL = 0.0583
-# How tall a tunnel portal stands, in cells; how narrow it looks from the side, as a share of its
-# width seen from the front; and how far its track may run away from the viewer into it, as the
-# share of the way up the picture, for it to be seen.
-PORTAL_HEIGHT = 0.0655
-PORTAL_NARROWEST = 0.6
-PORTAL_FACING = 0.5
+# How much higher than a portal stands, in art pixels, the ground before it must rise to hide it: one
+# facing the viewer, one seen from behind, over the rock that rises from it, and the hood over the
+# mouth of a guideway seen from there, which reaches out of that.
+PORTAL_SHOWS, BEHIND_SHOWS, HOOD_SHOWS = 1.0, -1.4, 0.0
 SHADOW_REACH = (track_ribbons.SHAPE.apron - track_ribbons.SHAPE.bank_foot) * track_ribbons.METRE
 DOUBLE_SPACING = 0.0684
 # How far the outer tracks of quadruple track lie from its middle, in cells: as far from the inner
@@ -276,10 +274,6 @@ TRUSS_IN = 0.95
 # stands high, and how dark a flyover's shadow on the track under it is, from 0 to 255.
 CAST = (0.7, 0.35)
 FLYOVER_SHADE = 60
-PORTAL_STONE: RGB = (118, 112, 104)
-PORTAL_LIT: RGB = (168, 160, 148)
-PORTAL_EDGE: RGB = (58, 54, 50)
-PORTAL_DARK: RGB = (20, 18, 18)
 MAST: RGB = (184, 198, 210)
 MAST_SHADE: RGB = (96, 110, 124)
 GUIDEWAY: RGB = (196, 194, 188)
@@ -289,6 +283,17 @@ GUIDEWAY_SIDE: RGB = (150, 148, 142)
 PILLAR: RGB = (176, 174, 168)
 PILLAR_SHADED: RGB = (128, 126, 120)
 GUIDEWAY_SHADE = 70
+# A guideway's beams in metres, as they run into the mouth of a tunnel.
+UP_METRE = track_ribbons.METRE * PIXEL_CELL_WIDTH * track_ends.RISE
+GUIDEWAY_AT_MOUTHS = tunnel_portals.Guided(
+    lanes=(),
+    top=GUIDEWAY_LIFT / UP_METRE,
+    depth=GUIDEWAY_DEPTH / UP_METRE,
+    half=GUIDEWAY_WIDTH / 2 / track_ribbons.METRE,
+    rim=GUIDEWAY_RIM / track_ribbons.METRE,
+    groove=LOOK.rail * GAUGE / track_ribbons.METRE,
+    paints=(GUIDEWAY, GUIDEWAY_EDGE, GUIDEWAY_GROOVE, GUIDEWAY_SIDE),
+)
 WIRE: RGB = (40, 40, 46)
 
 
@@ -1261,7 +1266,7 @@ class TrackArt:
         s = k * smoothing
         laid = self._laid_near(pieces, left, top, width, height, stations, lifted)
         if layer is Layer.GUIDEWAYS:
-            laid = [each for each in laid if is_guided(each)]
+            laid = [each for each in laid if each.piece.maglev]
         if not laid:
             empty = np.zeros((height * k, width * k, 4), dtype=np.float32)
             return empty, np.zeros((height * k, width * k), dtype=np.float32)
@@ -1302,7 +1307,7 @@ class TrackArt:
         rest = (left, top, s, quality, lifted)
         self._lay_out(shapes, shapes.shadow, shapes.heights, laid, *rest, Layer.GROUND, True, blown)
         shapes.start_guideways()
-        guided = [each for each in laid if is_guided(each)]
+        guided = [each for each in laid if each.piece.maglev]
         self._lay_out(
             shapes, shapes.shadow, _Nothing(), guided, *rest, Layer.GUIDEWAYS, True, blown
         )
@@ -1423,10 +1428,23 @@ class TrackArt:
                 _shade_guideway(paint, beams, wide, s)
         if layer is Layer.GROUND:
             return
+        mouths = [
+            portal
+            for each, line, lanes, lifts in drawn
+            if each.piece.maglev and each.piece.bed == TrackBed.TUNNEL
+            for portal in self._portals(each, line, lanes, lifts, cell)
+        ]
+        # Beams run in before the front of a hood and come out from behind one seen from behind.
+        for portal in mouths:
+            if not portal.from_behind:
+                _lay_portal(paint, portal, portal.stood.hood)
         for held, beams in guided:
             _lay_piers(paint, beams, held, wide, s)
             _lay_guideway(paint, beams, wide, rail, s)
             _end_guideway(paint, beams, wide, s)
+        for portal in mouths:
+            if portal.from_behind:
+                _lay_portal(paint, portal, portal.stood.hood)
 
     def _lay_ground(
         self,
@@ -1529,6 +1547,11 @@ class TrackArt:
                     _build_ramp(parts, _Deck(*along, cell, wide, s), bridge, railed)
         parts.draw(paint, FAR, TOP)
         if isinstance(paint, _Solid):
+            for each, line, lanes, lifts in drawn:
+                if each.piece.bed == TrackBed.TUNNEL:
+                    for portal in self._portals(each, line, lanes, lifts, cell):
+                        for shape in portal.hiding():
+                            paint.polygon(shape, fill=(0, 0, 0, 255))
             self._wire(paint, self._railed(ground, beds, s), cell, wide, s, smoothing)
         elif isinstance(paint, _Recorder):
             self._lay_ribbons(paint, parts, drawn, ground, beds, cell, wide, s, smoothing)
@@ -1572,7 +1595,7 @@ class TrackArt:
         for each, line, lanes, lifts in drawn:
             if each.piece.bed == TrackBed.TUNNEL:
                 for portal in self._portals(each, line, lanes, lifts, cell):
-                    _lay_portal(paint, portal, s)
+                    _lay_portal(paint, portal, portal.stood.track)
         self._wire(paint, railed, cell, wide, s, smoothing)
 
     def _lay_flat(
@@ -1675,7 +1698,7 @@ class TrackArt:
         for each, line, lanes, lifts in drawn:
             if each.piece.bed == TrackBed.TUNNEL:
                 for portal in self._portals(each, line, lanes, lifts, cell):
-                    _lay_portal(paint, portal, s)
+                    _lay_portal(paint, portal, portal.stood.track)
         self._wire(paint, railed, cell, wide, s, smoothing)
 
     def _railed(
@@ -2068,13 +2091,13 @@ class TrackArt:
         up, each pixel by how high it stands over the ground there."""
         if laid.piece.bed == TrackBed.TUNNEL:
             for portal in self._portals(laid, line, lanes, lifts, cell):
-                measure.polygon(_arch(portal, s), fill=portal.lift / s)
+                _measure_portal(measure, portal, s)
             return
         widest = max(STREWN, max(BANK, BRIDGE_WIDTH) / 2)
         half = (widest + _lane_spread(lanes, cell) + SHADOW_REACH) * cell
         rises: tuple[float, ...] = (0, (MAST_HEIGHT + 1) * s) if laid.piece.electric else (0,)
         if laid.piece.maglev:
-            rises = (*rises, GUIDEWAY_LIFT * s)
+            rises = (*rises, GUIDEWAY_LIFT / 2 * s, GUIDEWAY_LIFT * s)
         if laid.piece.electric:
             half += MAST_SIDE * cell
         if any(laid.ended) or laid.piece.maglev:
@@ -2376,7 +2399,8 @@ class TrackArt:
         `density` screen pixels to a point: what of it stands high over the ground, its deck and
         what stands on it, without the piers standing on the ground and its shadow, and the line
         along the ground under it and the track running on from it, for trains passing under it
-        to be drawn under it (railroads.ui.pixel.train_layer)."""
+        to be drawn under it (railroads.ui.pixel.train_layer); or of a tunnel its portals seen from
+        behind, for trains running into them."""
         laid = self._laid(piece)
         ground = []
         ramps = [other for point in piece.ends for other in self._joined_at(piece, point)]
@@ -2813,27 +2837,34 @@ class TrackArt:
     def _portals(
         self, laid: _Laid, line: Path, lanes: list[Path], lifts: list[float], cell: float
     ) -> list[_Portal]:
-        """The portals of a tunnel piece, at each end where it comes out of the mountains, that
-        face the viewer enough to be seen: those facing away open behind the hill in front."""
+        """The portals of a tunnel piece, at each end where it comes out of the mountains."""
         grid = self.tile_map.grid
         piece = laid.piece
-        mx, my = line[len(line) // 2]
-        width = (PORTAL / 2 + _lane_spread(lanes, cell)) * cell
+        metre = track_ribbons.METRE * cell
+        beams = self._beams(laid, line, lanes, lifts, cell, cell).lanes if piece.maglev else []
         portals = []
         for point, index in zip(piece.ends, (0, -1), strict=True):
             beyond, _ = grid.track_exit(piece.cell, point)
             if not grid.contains(*beyond) or self.tile_map.relief[beyond] == Relief.MOUNTAINS:
                 continue
+            gx, gy = _way_out(line[::-1] if index == 0 else line, 0.0)
             ex, ey = line[index]
-            length = math.hypot(ex - mx, ey - my) or 1.0
-            ux, uy = (ex - mx) / length, (ey - my) / length
-            if uy < -PORTAL_FACING:
-                continue
-            # The portal stands on the near edge of the track's end, as wide as the track is
-            # across the picture there.
-            base = (ex, ey - lifts[index] + abs(ux) * width)
-            half = width * (PORTAL_NARROWEST + (1 - PORTAL_NARROWEST) * abs(uy))
-            portals.append(_Portal(base, half, PORTAL_HEIGHT * cell, lifts[index]))
+
+            def aside(
+                some: list[Path], at: int = index, way: Point = (gx, gy)
+            ) -> tuple[float, ...]:
+                """How many metres to the right of the middle these run in there."""
+                x0, y0 = line[at]
+                rights = (
+                    ((x - x0) * way[1] - (y - y0) / TILT * way[0]) / metre
+                    for x, y in (lane[at] for lane in some)
+                )
+                return tuple(sorted(round(v, 2) for v in rights))
+
+            guided = GUIDEWAY_AT_MOUTHS._replace(lanes=aside(beams)) if beams else None
+            rails = aside(lanes) if piece.rails else ()
+            stood = tunnel_portals.stood(rails, -gx, -gy, guided)
+            portals.append(_Portal((ex, ey - lifts[index]), metre, lifts[index], stood))
         return portals
 
     def wire_stops(self, piece: Track) -> tuple[bool, bool]:
@@ -3018,35 +3049,81 @@ def _lay_stop(
 
 @dataclass(frozen=True)
 class _Portal:
-    """A tunnel portal as drawn: the middle of its foot in the picture, its half width and its
-    height in the picture's pixels, and how far it is lifted with the track."""
+    """A tunnel's portal as drawn: the middle of its foot in the picture, how many of the picture's
+    pixels a metre of it takes, how far it is lifted with the track and how it looks from there
+    (railroads.ui.pixel.tunnel_portals)."""
 
-    base: Point
-    half: float
-    height: float
+    foot: Point
+    metre: float
     lift: float
+    stood: tunnel_portals.Stood
+
+    @property
+    def from_behind(self) -> bool:
+        return bool(self.stood.hiding)
+
+    def placed(self, points: FloatArray) -> FloatArray:
+        """Where points of it lie in the picture, a row each."""
+        return points * self.metre + self.foot
+
+    def hiding(self) -> list[Path]:
+        """What of it stands before trains running into it."""
+        return [[(x, y) for x, y in self.placed(np.array(s)).tolist()] for s in self.stood.hiding]
 
 
-def _arch(portal: _Portal, s: int, inset: float = 0.0) -> Path:
-    """The outline of a portal standing upright, straight sides under a round top, or of the
-    opening `inset` pixels inside it."""
-    (x, y), half, height = portal.base, portal.half - inset, portal.height - inset
-    round_by = min(half, height * 0.6)
-    shoulder = y - (height - round_by)
-    top = [
-        (x + half * math.cos(angle), shoulder - round_by * math.sin(angle))
-        for angle in (math.pi * (1 - k / 8) for k in range(9))
-    ]
-    return [(x - half, y), *top, (x + half, y)]
+def _measure_portal(measure: Canvas, portal: _Portal, s: int) -> None:
+    """Marks how far a portal is lifted over all it covers, each pixel as much more as it stands
+    over the portal's foot, so ground nearer the viewer than that hides it and the rock it stands in
+    does not."""
+    x, y = portal.foot
+    slope = portal.stood.slope
+    for drawn, behind in ((portal.stood.track, BEHIND_SHOWS), (portal.stood.hood, HOOD_SHOWS)):
+        if not drawn.shapes:
+            continue
+        shows = behind if portal.from_behind else PORTAL_SHOWS
+        xs, ys = portal.placed(drawn.corners[:, :2]).T
+        over = y + slope * (xs - x) - ys
+        low, high = float(over.min()), float(over.max())
+        bands = [(0.0, low, 0.0)]
+        for k in range(math.ceil(high / s) + 1):
+            bands.append((k * s, (k + 1) * s, max(0.0, k + shows)))
+        (ax, ay), (bx, by) = (
+            (px, y + slope * (px - x)) for px in (float(xs.min()), float(xs.max()))
+        )
+        for up, top, more in bands:
+            band = [(ax, ay - up), (bx, by - up), (bx, by - top), (ax, ay - top)]
+            measure.polygon(band, fill=portal.lift / s + more)
 
 
-def _lay_portal(paint: Paint, portal: _Portal, s: int) -> None:
-    """A stone arch round a dark opening, lit along its top."""
-    stone = max(portal.half * 0.3, float(s))
-    outline = _arch(portal, s)
-    paint.polygon(outline, fill=(*PORTAL_STONE, 255), outline=(*PORTAL_EDGE, 255), width=s)
-    paint.line(outline[1:-1], fill=(*PORTAL_LIT, 255), width=s)
-    paint.polygon(_arch(portal, s, stone), fill=(*PORTAL_DARK, 255))
+def _lay_portal(paint: Paint, portal: _Portal, drawn: tunnel_portals.Drawn) -> None:
+    """Draws these shapes of a portal: of the mouth of its track or of the hood over its guideway."""
+    if isinstance(paint, _Recorder):
+        block = _portal_triangles(drawn).copy()
+        block[:, :2] = portal.placed(block[:, :2])
+        paint.lay(block)
+        return
+    points = [(x, y) for x, y in portal.placed(drawn.corners[:, :2]).tolist()]
+    for shape in drawn.shapes:
+        if shape.material is None and shape.colour[3] == 255:
+            paint.polygon([points[k] for k in shape.places], fill=shape.colour)
+
+
+@lru_cache(64)
+def _portal_triangles(drawn: tunnel_portals.Drawn) -> FloatArray:
+    """Shapes of a portal as triangles (TrackShapes), in metres, worked out once for every mouth
+    that looks alike."""
+    paint = _Painted(1 / (track_ribbons.METRE * PIXEL_CELL_WIDTH))
+    blocks = []
+    for shape in drawn.shapes:
+        if shape.flat:
+            continue
+        corners = drawn.corners[shape.places.start : shape.places.stop]
+        if shape.material is None:
+            points = [(x, y) for x, y in corners[:, :2].tolist()]
+            paint.polygon(points, fill=shape.colour, made=SHOULDER if shape.stones else PLAIN)
+        else:
+            blocks += [paint.taken(), track_ribbons.fan(corners, shape.material)]
+    return np.concatenate([*blocks, paint.taken()])
 
 
 # The layers bridges and the ramps up to them are drawn in, each back to front: their far
@@ -4055,10 +4132,14 @@ class _Recorder(_Painted):
         pixels of the picture, from `origin` on."""
         if not strips:
             return
-        self._flush()
         block = np.concatenate(strips)
         block[:, 0] = (block[:, 0] - origin[0]) * self._s
         block[:, 1] = (block[:, 1] - origin[1]) * self._s
+        self.lay(block)
+
+    def lay(self, block: FloatArray) -> None:
+        """Draws triangles that lie in the picture already."""
+        self._flush()
         self._blocks.append(block)
         self._blocked += len(block)
 

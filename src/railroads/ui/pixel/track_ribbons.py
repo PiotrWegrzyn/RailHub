@@ -185,6 +185,18 @@ def strip(
     return quads.reshape(count * 6, VERTEX)
 
 
+def fan(corners: Floats, material: int) -> Floats:
+    """The vertices of the triangles filling a convex piece of a strip, its corners a row each, x, y,
+    how many sleepers along the track and how many metres to its left they lie."""
+    rows = np.zeros((len(corners), VERTEX))
+    rows[:, :4] = corners
+    rows[:, 5] = 1.0
+    rows[:, 7] = 0.5
+    rows[:, 8] = material
+    places = [(0, k, k + 1) for k in range(1, len(corners) - 1)]
+    return rows[np.array(places).reshape(-1)]
+
+
 def outline(made: Floats) -> Floats:
     """The outline of a strip (strip): along its first line, then back along its other."""
     quads = made.reshape(-1, 6, VERTEX)[..., :2]
