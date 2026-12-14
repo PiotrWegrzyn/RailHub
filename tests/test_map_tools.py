@@ -168,6 +168,34 @@ def test_the_bulldozer_notes_and_takes_only_the_track_when_set_to_tracks_only(
     assert view.constructions.buildings_at((8, 12))
 
 
+def test_a_stations_window_is_away_while_the_player_picks_where_it_moves(context: None) -> None:
+    game = Game(Constructions(flat_map(rows=16, cols=30)))
+    game.finances.cash = 1_000_000.0
+    game.build_station((8, 4))
+    view = MapView(game)
+    view.open_station((8, 4))
+
+    view.tools.start_moving((8, 4))
+    picking = view.station_window_shown
+    view.tools.click((8, 7))
+
+    assert not picking
+    assert view.station_window_shown
+    assert view.station_window.station == (8, 7)
+
+
+def test_a_stations_window_is_back_when_moving_it_is_given_up(context: None) -> None:
+    game = Game(Constructions(flat_map(rows=16, cols=30)))
+    game.build_station((8, 4))
+    view = MapView(game)
+    view.open_station((8, 4))
+    view.tools.start_moving((8, 4))
+
+    view.build.choose(Tool.NONE)
+
+    assert view.station_window_shown
+
+
 def test_moving_a_station_takes_the_notices_of_what_was_built_there_along(context: None) -> None:
     game = Game(Constructions(flat_map(rows=16, cols=30)))
     game.finances.cash = 1_000_000.0

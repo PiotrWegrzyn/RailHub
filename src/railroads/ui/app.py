@@ -403,7 +403,7 @@ class App:
 
     def _window_over_map(self) -> bool:
         """Whether the trains window or a station's covers the map."""
-        return self.view.build.trains.open or self.view.station_window.station is not None
+        return self.view.build.trains.open or self.view.station_window_shown
 
     def _tutorial_place(self) -> Place:
         """Where the tutorial stands: clear of the windows open and what the step is about."""

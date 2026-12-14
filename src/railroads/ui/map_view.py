@@ -443,17 +443,18 @@ class MapView:
             self._engine_pictures.get,
         )
         self.build.stations.draw(self.railway, self.visit, self.open_station)
-        self.station_window.draw(
-            self.railway,
-            self.visit,
-            self.growth.station_trade.measure_demand,
-            self.tools.start_moving,
-            self._built_station_preview,
-            self.tools.start_adding_platform,
-            self.tools.start_adding_facility,
-            self.buildings_changed,
-            self.show_trains_at,
-        )
+        if self.station_window_shown:
+            self.station_window.draw(
+                self.railway,
+                self.visit,
+                self.growth.station_trade.measure_demand,
+                self.tools.start_moving,
+                self._built_station_preview,
+                self.tools.start_adding_platform,
+                self.tools.start_adding_facility,
+                self.buildings_changed,
+                self.show_trains_at,
+            )
         self.port_window.draw(self.growth, self.visit, self.open_shares)
         self.summaries.draw(*self._map_rect, self.look_at, self.railway.name_of)
         self.search.draw(self.growth, self.visit, self._view_center, self._good_picked)
@@ -671,6 +672,12 @@ class MapView:
             self.build.toggle_trains()
         self.build.trains.show_calling_at(station)
         self.station_window.station = None
+
+    @property
+    def station_window_shown(self) -> bool:
+        """Whether a station's window covers the map: not while the player picks on the map where
+        the station, or what is added to it, goes, after which it is back, done or given up."""
+        return self.station_window.station is not None and self.build.moving is None
 
     def open_station(self, station: Cell) -> None:
         """Opens a station's details in place of any cell's."""
