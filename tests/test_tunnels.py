@@ -12,7 +12,16 @@ from railroads.sim.track_rules import TrackBed
 from railroads.ui.pixel import track_ribbons
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.train_layer import OFF_SCREEN, _dusk
-from railroads.ui.pixel.tunnel_portals import ARCHES, TURNED, Guided, facing, room, stood
+from railroads.ui.pixel.tunnel_portals import (
+    ARCHES,
+    TURNED,
+    Guided,
+    facing,
+    plane,
+    room,
+    shows_until,
+    stood,
+)
 from railroads.ui.pixel.tunnels import Mouth
 from railroads.ui.pixel.world import PixelWorld
 
@@ -195,3 +204,12 @@ def test_only_a_portal_seen_from_behind_hides_the_trains_running_into_it() -> No
 
     assert towards.hiding
     assert not away.hiding
+
+
+def test_a_wire_runs_up_to_the_front_of_a_portal_and_ends_behind_one_seen_from_behind() -> None:
+    facing_us, away = (0.5, -math.sqrt(0.75)), (0.5, math.sqrt(0.75))
+
+    to_the_front, over_the_wall = (shows_until(0.0, 5.3, 1, way) for way in (facing_us, away))
+
+    assert to_the_front == plane(*facing_us).along(0.0)
+    assert over_the_wall < to_the_front - 3.0

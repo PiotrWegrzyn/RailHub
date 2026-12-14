@@ -766,6 +766,33 @@ def facing(gx: float, gy: float) -> tuple[float, float]:
     return math.copysign(math.cos(turn), gx), -math.sin(turn)
 
 
+def plane(gx: float, gy: float) -> Plane:
+    """Where the front of the portal cuts track running in the way (`gx`, `gy`)."""
+    into = facing(gx, gy)
+    square = gx * into[0] + gy * into[1]
+    return Plane(-FRONT / square, (gy * into[0] - gx * into[1]) / square)
+
+
+def shows_until(v: float, high: float, tracks: int, way: Span) -> float:
+    """How many metres past the middle of the mouth what runs in this `way` beside `tracks`, so far
+    right of their middle and so `high`, still shows: up to the front of the portal, or as far as
+    the coping on one seen from behind covers it."""
+    gx, gy = way
+    until = plane(gx, gy).along(v)
+    if facing(gx, gy)[1] <= 0:
+        return until
+    arches, beside = ARCHES[tracks]
+    half = arches[-1].middle + arches[-1].half + beside
+    top = arches[0].crown + OVER_CROWN + COPING
+    # Where it goes down behind the coping in the picture is further along that than right over it.
+    per_metre = RISE * gy / TILT
+    covered = max(0.0, top - high) * per_metre
+    if abs(v + covered * gx / gy) < half * ATTIC_WIDE:
+        covered += ATTIC * per_metre
+    # Up onto the edge of the coping, so that no gap shows before it.
+    return until - covered + 2 * COPING
+
+
 # Faces of a portal with the way the u of their corners runs, and the openings they show through, if
 # only there.
 type Part = tuple[Span, Iterable[Face], list[list[Span]] | None]
@@ -777,7 +804,7 @@ def stood(lanes: tuple[float, ...], gx: float, gy: float, guided: Guided | None 
     (`gx`, `gy`), none if only a maglev guideway runs in, `guided`."""
     into = facing(gx, gy)
     square = gx * into[0] + gy * into[1]
-    plane = Plane(-FRONT / square, (gy * into[0] - gx * into[1]) / square)
+    front = plane(gx, gy)
     behind = into[1] > 0
     parts: list[Part] = []
     over: list[Part] = []
@@ -789,21 +816,21 @@ def stood(lanes: tuple[float, ...], gx: float, gy: float, guided: Guided | None 
         half = arches[-1].middle + arches[-1].half + beside
         attic = 0.0 if guided else half * ATTIC_WIDE
         high = arches[0].crown + 0.2
-        front = _front(arches, half, attic)
+        wall = _front(arches, half, attic)
         if behind:
             hiding += _covered(arches, half, attic, high)
             parts.append((into, [*_wings(half, high, BACK, IN), *_back(arches, half, attic)], None))
-            parts.append((into, front, None))
+            parts.append((into, wall, None))
         else:
-            parts.append(((gx, gy), _laid_track(lanes, arches, plane, inside=False), None))
+            parts.append(((gx, gy), _laid_track(lanes, arches, front, inside=False), None))
             for arch in arches:
                 # Through each arch only what runs in by it and its own walls.
                 ring = arch.outline()
                 seen = [_placed([(-FRONT, v, z) for v, z in ring], into)]
                 own = tuple(v for v in lanes if abs(v - arch.middle) < arch.half)
                 parts.append((into, _inside(ring), seen))
-                parts.append(((gx, gy), _laid_track(own, (arch,), plane, inside=True), seen))
-            parts.append((into, [*_wings(half, high, -FRONT + 0.25, OUT), *front], None))
+                parts.append(((gx, gy), _laid_track(own, (arch,), front, inside=True), seen))
+            parts.append((into, [*_wings(half, high, -FRONT + 0.25, OUT), *wall], None))
         foot = arches[0].crown + OVER_CROWN + COPING
     if guided is not None:
         hood = _Hood.over(guided, foot, 1 / square, behind)
@@ -814,9 +841,9 @@ def stood(lanes: tuple[float, ...], gx: float, gy: float, guided: Guided | None 
             opening = hood.opening()
             seen = [_placed([(-FRONT, v, z) for v, z in opening], into)]
             over.append((into, _inside(opening), seen))
-            over.append(((gx, gy), _beams(guided, plane, inside=True), seen))
+            over.append(((gx, gy), _beams(guided, front, inside=True), seen))
             over.append((into, hood.collar(), None))
-            over.append(((gx, gy), _beams(guided, plane, inside=False), None))
+            over.append(((gx, gy), _beams(guided, front, inside=False), None))
     covered = tuple(tuple(_placed(shape, into)) for shape in hiding)
     return Stood(_drawn(parts), _drawn(over), -into[0] / into[1] * TILT, covered)
 

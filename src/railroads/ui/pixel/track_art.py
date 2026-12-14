@@ -1735,7 +1735,16 @@ class TrackArt:
             if each.piece.electric:
                 stops = self.wire_stops(each.piece)
                 wires = (paint, line, lanes, lifts, (cell, wide), s, smoothing, stops)
-                self._hang_wires(*wires, each.platform, self._stopped(each))
+                first, second = (self._at_mouth(each.piece, point) for point in each.piece.ends)
+                rest = each.platform, self._stopped(each), (first, second)
+                self._hang_wires(*wires, *rest)
+
+    def _at_mouth(self, piece: Track, point: int) -> bool:
+        """Whether a piece on the ground runs into a tunnel at this end."""
+        beyond, entry = self.tile_map.grid.track_exit(piece.cell, point)
+        return piece.bed != TrackBed.TUNNEL and any(
+            other.bed == TrackBed.TUNNEL and entry in other.ends for other in self._track_at(beyond)
+        )
 
     def _ribbons(self, laid: _Laid, bedded: bool, factor: float) -> _Ribbons:
         """A piece's track as the graphics card draws it, in art pixels of the picture, its
@@ -2900,13 +2909,15 @@ class TrackArt:
         stops: tuple[bool, bool] = (False, False),
         platform: Point | None = None,
         at_stops: tuple[bool, bool] = (False, False),
+        at_mouths: tuple[bool, bool] = (False, False),
     ) -> None:
         """A wire over each track, and masts at even steps along the piece on the far side of
         it from the viewer, each with an arm reaching over the track to hold the wires, or none
         through a station, its `platform` on the side given, where they run from the masts either
         side of it; at an end where the wires stop (`stops`), they are pulled down onto an anchor
         mast held by a stay, or where the track ends (`at_stops`) onto one beside its buffer
-        stop, on the side away from a station's platform.
+        stop, on the side away from a station's platform; and at the mouth of a tunnel (`at_mouths`)
+        each runs up to the front of its portal.
         `cells` holds a cell's width on the picture and the width track's parts are measured
         by."""
         cell, wide = cells
@@ -2963,6 +2974,9 @@ class TrackArt:
         for lane in lanes:
             scale = _lengths(lane)[-1] / length
             hung, raised = _part(lane, lifts, start * scale, stop * scale)
+            for end, at_mouth in enumerate(at_mouths):
+                if at_mouth:
+                    hung, raised = _up_to_portal(hung, raised, line, end, cell, len(lanes))
             paint.line(
                 [
                     (x, y - lift - WIRE_HEIGHT * s)
@@ -2998,6 +3012,28 @@ class TrackArt:
                     width=wire,
                 )
             stand(foot, top, anchor)
+
+
+def _up_to_portal(
+    lane: Path, lifts: list[float], line: Path, end: int, cell: float, tracks: int
+) -> tuple[Path, list[float]]:
+    """The wire over a lane of a piece of so many `tracks` with the middle `line` running into a
+    tunnel at this end, on the ground under it, and how far it is lifted, carried on or cut short to
+    end where the portal hides it, which may stand askew to it."""
+    if end == 0:
+        out, raised = _up_to_portal(lane[::-1], lifts[::-1], line[::-1], 1, cell, tracks)
+        return out[::-1], raised[::-1]
+    metre = track_ribbons.METRE * cell
+    (x, y), (ex, ey) = lane[-1], line[-1]
+    gx, gy = _way_out(line, 0.0)
+    aside = ((y - ey) / TILT * gx - (x - ex) * gy) / metre
+    further = metre * tunnel_portals.shows_until(aside, WIRE_HEIGHT / UP_METRE, tracks, (gx, gy))
+    if further > 0:
+        return [*lane, (x + gx * further, y + gy * further * TILT)], [*lifts, lifts[-1]]
+    ground = _lengths(_ground(lane))
+    drawn = _lengths(lane)
+    until = float(np.interp(ground[-1] + further, ground, drawn))
+    return _part(lane, lifts, 0.0, until)
 
 
 def _running_out(
