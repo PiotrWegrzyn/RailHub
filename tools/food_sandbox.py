@@ -11,19 +11,16 @@ With --html PATH it also writes a page that shows the map at every line, to clic
 import argparse
 import json
 import time
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
 from railroads import maps
-from railroads.mapgen.deposits import place_deposits
 from railroads.sim.clock import HISTORY_START, MONTHS_PER_YEAR
 from railroads.sim.constructions import BuildingKind, Constructions
 from railroads.sim.goods import Need
 from railroads.sim.growth import Growth
 from railroads.sim.sandbox import FOOD_ONLY, SANDBOX_SIZE, small_map
-from railroads.sim.tilemap import Deposit
 from railroads.sim.trade import Satisfaction
 
 KINDS = (
@@ -98,7 +95,7 @@ def write_page(path: Path, tile_map, frames: list[dict], lines: list[str]) -> No
         "cols": tile_map.grid.cols,
         "terrain": tile_map.terrain.ravel().tolist(),
         "vegetation": tile_map.vegetation.ravel().tolist(),
-        "fish": (tile_map.deposits == Deposit.FISH).ravel().astype(int).tolist(),
+        "fish": [0] * tile_map.terrain.size,
         "frames": frames,
         "lines": lines,
         "title": tile_map.name,
@@ -121,9 +118,7 @@ def main() -> None:
     args = parser.parse_args()
     rng = np.random.default_rng(args.seed)
     tile_map = small_map(maps.load(args.map, "hex"), args.size)
-    tile_map = replace(tile_map, deposits=place_deposits(tile_map, rng))
-    fishing = int((tile_map.deposits == Deposit.FISH).sum())
-    print(f"{tile_map.name}: {tile_map.grid.shape}, {fishing} fishing ground cells")
+    print(f"{tile_map.name}: {tile_map.grid.shape}")
     growth = Growth(Constructions(tile_map), FOOD_ONLY, start_year=HISTORY_START)
     header = (
         " year houses farms orchards fisheries potatoes bakeries   fed hungry"

@@ -9,7 +9,7 @@ from dataclasses import replace
 import numpy as np
 import numpy.typing as npt
 
-from railroads.mapgen.deposits import place_deposits
+from railroads.mapgen.garrisons import place_garrisons
 from railroads.sim.clock import HISTORY_START, MONTHS_PER_YEAR
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.grids import Cell, Grid
@@ -17,7 +17,7 @@ from railroads.sim.growth import MONTHS_BEFORE_PLAY, Growth
 from railroads.sim.ladders import GROWTH, MILITARY, GrowthRule
 from railroads.sim.stats import History
 from railroads.sim.steps import Steps, finish
-from railroads.sim.tilemap import Deposit, TileMap
+from railroads.sim.tilemap import TileMap
 
 # Before play, the map grows this many years at a step: goods are shared out, forests change and
 # buildings come up once a step, at the chances of every month of it, to seed quickly.
@@ -67,7 +67,7 @@ def seed_growth_steps(
 ) -> Steps[Growth]:
     """seed_steps, ending with the growth that grew the buildings, its constructions theirs."""
     tile_map = replace(
-        tile_map, vegetation=tile_map.vegetation.copy(), deposits=place_deposits(tile_map, rng)
+        tile_map, vegetation=tile_map.vegetation.copy(), garrisons=place_garrisons(tile_map, rng)
     )
     constructions = Constructions(tile_map)
     rule = replace(growth, trade_every_months=HISTORY_STEP, forests_every_months=HISTORY_STEP)
@@ -87,9 +87,9 @@ def muster_garrisons(constructions: Constructions, year: int, rng: np.random.Gen
     """Gives every patch of military ground one base and STARTING_OUTPOSTS outposts around it,
     beside whatever military grew elsewhere, when play begins once the military has come
     (MILITARY.from_year); they grow from there in play."""
-    if year < MILITARY.from_year or constructions.tile_map.deposits is None:
+    garrison = constructions.tile_map.garrisons
+    if year < MILITARY.from_year or garrison is None:
         return
-    garrison = constructions.tile_map.deposits == Deposit.GARRISON
     wanted = (BuildingKind.BASE,) + (BuildingKind.OUTPOST,) * STARTING_OUTPOSTS
     for patch in _patches(garrison, constructions.tile_map.grid):
         free = iter(rng.permutation(len(patch)))

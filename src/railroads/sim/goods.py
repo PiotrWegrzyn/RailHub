@@ -1568,7 +1568,7 @@ PIPELINE: tuple[Need | BuildingKind, ...] = tuple(
 
 
 # Needs buildings can do without but that raise their satisfaction: every special resource
-# (railroads.mapgen.deposits), beer, newspapers, furniture and cola, the wheat or maize animals
+# (railroads.sim.ladders.RESOURCES), beer, newspapers, furniture and cola, the wheat or maize animals
 # are fed and the planks mines prop their shafts with. Wool, cotton and fish meet needs that
 # ordinary goods meet too (fibre and food), so those stay demands.
 BONUS_NEEDS = frozenset(

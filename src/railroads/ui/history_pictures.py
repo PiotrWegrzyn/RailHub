@@ -35,13 +35,12 @@ OPENING_SCALE = 1
 @dataclass(frozen=True)
 class GroundLook:
     """What of a map's ground the graphics card needs that stays as it is through history: where
-    map points land in the pixel map, the map's size in cells, each cell's deposit and hills, and
+    map points land in the pixel map, the map's size in cells, each cell's hills, and
     the light on its slopes with the water and mountains round it (Ground.shading), its mountain
     cells and the heights its hills and mountains rise to (Elevation.heights)."""
 
     projection: PixelProjection
     shape: tuple[int, int]
-    deposits: npt.NDArray[np.integer] | None
     hills: npt.NDArray[np.bool_]
     shading: FloatArray
     mountains: npt.NDArray[np.bool_]
@@ -141,7 +140,6 @@ class HistoryPictures:
             ground = GroundLook(
                 world.projection,
                 tile_map.grid.shape,
-                tile_map.deposits,
                 world.ground.hills,
                 world.ground.shading,
                 world.ground.mountains,

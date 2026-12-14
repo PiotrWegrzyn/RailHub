@@ -54,5 +54,5 @@ def small_map(tile_map: TileMap, size: int = SANDBOX_SIZE) -> TileMap:
         height_m=tile_map.height_m[rows, cols].copy(),
         relief=tile_map.relief[rows, cols].copy(),
         stream=tile_map.stream[rows, cols].copy(),
-        deposits=None,
+        garrisons=None,
     )

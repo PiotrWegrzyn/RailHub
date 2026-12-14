@@ -4,14 +4,13 @@ import numpy as np
 import pytest
 
 from builders import square_map
-from railroads.mapgen.deposits import place_deposits
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.economy import Economy
 from railroads.sim.goods import NEEDS, ST_PETERS_FAITH, Good, Need
 from railroads.sim.growth import Growth
 from railroads.sim.ladder_types import TownLevel
 from railroads.sim.ladders import CHURCHES, FARMS, ORCHARDS, POINTS
-from railroads.sim.tilemap import Deposit, Relief
+from railroads.sim.tilemap import Relief
 from railroads.sim.trade import StationOrder
 
 RANKS = (
@@ -186,13 +185,6 @@ def test_honey_feeds_houses_and_wax_lights_churches_once_homes_have_electric_lig
 
     assert trade.goods_got[(BuildingKind.HOUSE, Need.FOOD)][0].sum() == 2.0
     assert trade.goods_got[(BuildingKind.CHURCH, Need.WAX)][0].sum() == 1.0
-
-
-@pytest.mark.parametrize("seed", range(6))
-def test_incense_lies_in_only_a_handful_of_cells(seed: int) -> None:
-    layer = place_deposits(square_map(400), np.random.default_rng(seed))
-
-    assert int((layer == Deposit.INCENSE).sum()) <= 12
 
 
 def test_hills_favour_orchards_over_farms() -> None:
