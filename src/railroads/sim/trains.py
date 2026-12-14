@@ -1925,6 +1925,15 @@ class Stop:
         if index < len(self.waits):
             self.waits.pop(index)
 
+    def copy_car(self, index: int, most: int = MAX_CARS) -> bool:
+        """Puts another car just like the one at `index` behind it, with its goods, generation and
+        lock, unless the stop has `most` already."""
+        cargo, generation, wait = self.cars[index], self.generation_at(index), self.waits_for(index)
+        if not self.add_car(cargo, most, generation, wait):
+            return False
+        self.move_car(len(self.cars) - 1, index + 1)
+        return True
+
     def move_car(self, index: int, to: int) -> None:
         """Moves the car at `index` to stand at `to` among the stop's cars, with its generation
         and lock."""

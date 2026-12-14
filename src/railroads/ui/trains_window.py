@@ -150,6 +150,9 @@ DRAG_ICON = 20.0
 # lock over each of them.
 BIG_LOCK = 26.0
 LOCK_ROW = 14.0
+# The room over the locks for the plus over each car that adds another like it, and how big it is.
+COPY_ROW = 15.0
+COPY_ICON = 11.0
 # Where a stop card's rows start, after their labels.
 CARD_LABEL = 130.0
 # How wide the list of generations of cars under the label of the goods to load is.
@@ -1308,7 +1311,7 @@ class TrainsWindow:
     def _draw_cars(
         self, railway: Railway, train: Train, index: int, stop: Stop, onward: str
     ) -> None:
-        imgui.dummy((1, LOCK_ROW))
+        imgui.dummy((1, COPY_ROW + LOCK_ROW))
         imgui.align_text_to_frame_padding()
         _text_before(f"Cars to {onward}", CARD_LABEL, dim=True)
         imgui.same_line(CARD_LABEL)
@@ -1326,7 +1329,7 @@ class TrainsWindow:
                 imgui.same_line(0, 4)
             elif slot:
                 caption_room()
-                imgui.dummy((1, LOCK_ROW))
+                imgui.dummy((1, COPY_ROW + LOCK_ROW))
                 imgui.set_cursor_pos_x(left)
 
         for car_index, (cargo, asked) in enumerate(stop.asked()):
@@ -1362,10 +1365,15 @@ class TrainsWindow:
             spot(f"car:{index}:{car_index}")
             caption_under(f"{tonnes_text(tonnes)} t")
             _car_lock(stop, car_index)
+            copied = len(stop.cars) < self._most_cars(railway, train) and _copy_over()
             if imgui.is_item_hovered() and isinstance(cargo, Good):
                 self._shown_map.good = cargo
             if moved is not None:
                 stop.move_car(*moved)
+                train.cars_changed(index)
+                break
+            if copied:
+                stop.copy_car(car_index, self._most_cars(railway, train))
                 train.cars_changed(index)
                 break
             if removed:
@@ -2032,6 +2040,23 @@ def _car_lock(stop: Stop, car: int) -> None:
     )
     if clicked:
         stop.set_wait(car, not locked)
+
+
+def _copy_over() -> bool:
+    """A small plus over the lock of the car chip just drawn; returns whether it was clicked, to add
+    another car like it."""
+    low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+    foot = low.y - LOCK_ROW - 3
+    top, bottom = (low.x, foot - COPY_ROW), (high.x, foot - 1)
+    hovered = imgui.is_window_hovered() and imgui.is_mouse_hovering_rect(top, bottom)
+    draw = imgui.get_window_draw_list()
+    middle = ((low.x + high.x) / 2, foot - COPY_ROW / 2)
+    if hovered:
+        draw.add_circle_filled(middle, COPY_ROW / 2, color_u32(BRONZE), 20)
+        imgui.set_tooltip("Add another car like this one")
+    colour = GUNMETAL if hovered else (*MUTED[:3], 0.8)
+    _centred_glyph(draw, fa.ICON_FA_PLUS, middle, COPY_ICON, colour)
+    return hovered and imgui.is_mouse_clicked(0)
 
 
 def _lock_over(locked: bool, what: str = "") -> bool:
