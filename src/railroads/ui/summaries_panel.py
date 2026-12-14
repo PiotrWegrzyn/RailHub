@@ -53,6 +53,9 @@ MOST_ROWS = 2
 ROW_HEIGHT = 58.0
 REST_HEIGHT = 18.0
 TILE = (66.0, 52.0)
+# The tile in the window a month opens, and how far its count and name stand from it and each other.
+WINDOW_TILE = (46.0, 36.0)
+WINDOW_GAP = 10.0
 # How solid the picture of a building pulled down is.
 GONE_SOLID = 0.45
 KEPT = 24
@@ -60,7 +63,6 @@ CARDS_FLAGS = (
     OVERLAY_FLAGS | imgui.WindowFlags_.no_move.value | imgui.WindowFlags_.no_background.value
 )
 WINDOW_WIDTH = 360.0
-WINDOW_MAX_HEIGHT = 520.0
 
 
 @dataclass(frozen=True)
@@ -257,7 +259,7 @@ class SummariesPanel:
         text_x = x + TILE[0] + 8
         wide, room = high.x - 9 - text_x, right - text_x
         for row in rows[:MOST_ROWS]:
-            self._draw_picture(draw_list, (x, y), row)
+            self._draw_picture(draw_list, (x, y), TILE, row.kind, row.gone)
             with bold():
                 draw_list.add_text((text_x, y), rgba_u32(fresh), kit.shortened(row.station, wide))
             draw_list.add_text((text_x, y + 17), rgba_u32(BONE), kit.shortened(row.words, room))
@@ -268,16 +270,35 @@ class SummariesPanel:
             rest = f"and near {len(rows) - MOST_ROWS} more"
             draw_list.add_text((x + 2, high.y - 22), rgba_u32(BONE_DIM), rest)
 
-    def _draw_picture(self, draw_list: imgui.ImDrawList, low: Vec2, row: Row) -> None:
-        """The row's building on its tile, faint if it was pulled down."""
-        high = (low[0] + TILE[0], low[1] + TILE[1])
+    def _draw_picture(
+        self, draw_list: imgui.ImDrawList, low: Vec2, size: Vec2, kind: BuildingKind, gone: bool
+    ) -> None:
+        """A building on a tile, faint if it was pulled down."""
+        high = (low[0] + size[0], low[1] + size[1])
         draw_list.add_rect_filled(low, high, rgba_u32(BEIGE), 5.0)
-        texture, (wide, tall) = self.pictures.get(row.kind, (TILE[0] - 6, TILE[1] - 5))
-        left, foot = low[0] + (TILE[0] - wide) / 2, high[1] - 3
-        tint = rgba_u32((1.0, 1.0, 1.0, GONE_SOLID if row.gone else 1.0))
+        texture, (wide, tall) = self.pictures.get(kind, (size[0] - 6, size[1] - 5))
+        left, foot = low[0] + (size[0] - wide) / 2, high[1] - 3
+        tint = rgba_u32((1.0, 1.0, 1.0, GONE_SOLID if gone else 1.0))
         draw_list.add_image(
             texture, (left, foot - tall), (left + wide, foot), (0.0, 0.0), (1.0, 1.0), tint
         )
+
+    def _draw_change(self, kind: BuildingKind, count: int, count_width: float) -> None:
+        """A line of the window: the building, how many more or fewer of it stand, ending where
+        every other line's count does, and its name."""
+        low = imgui.get_cursor_screen_pos()
+        self._draw_picture(
+            imgui.get_window_draw_list(), (low.x, low.y), WINDOW_TILE, kind, count < 0
+        )
+        line = low.y + (WINDOW_TILE[1] - imgui.get_text_line_height()) / 2
+        text = f"{count:+d}"
+        ends = low.x + WINDOW_TILE[0] + WINDOW_GAP + count_width
+        imgui.set_cursor_screen_pos((ends - imgui.calc_text_size(text).x, line))
+        colored(GROWN if count > 0 else GONE, text)
+        imgui.set_cursor_screen_pos((ends + WINDOW_GAP, line))
+        imgui.text(kind.value)
+        imgui.set_cursor_screen_pos(low)
+        imgui.dummy(WINDOW_TILE)
 
     def _draw_window(self, look_at: Callable[[Cell], None], name_of: Callable[[Cell], str]) -> None:
         summary = self.open
@@ -286,7 +307,7 @@ class SummariesPanel:
         imgui.set_next_window_pos(
             (display.x - CARDS_WIDTH - 12, SIDE_WINDOW_TOP), imgui.Cond_.appearing.value, (1.0, 0.0)
         )
-        imgui.set_next_window_size_constraints((WINDOW_WIDTH, 0), (WINDOW_WIDTH, WINDOW_MAX_HEIGHT))
+        imgui.set_next_window_size_constraints((WINDOW_WIDTH, 0), (WINDOW_WIDTH, 1e6))
         flags = imgui.WindowFlags_.always_auto_resize.value
         if isinstance(summary, Headline):
             expanded, still_open = kit.begin_window(
@@ -303,6 +324,11 @@ class SummariesPanel:
         )
         if expanded:
             imgui.text_disabled("Outlined on the map. What changed within reach of:")
+            count_width = max(
+                imgui.calc_text_size(f"{count:+d}").x
+                for station in summary.stations
+                for count in station.changes.values()
+            )
             for station in summary.stations:
                 imgui.push_id(str(station.station))
                 imgui.separator()
@@ -311,10 +337,7 @@ class SummariesPanel:
                 imgui.same_line()
                 look_at_button(station.station, look_at)
                 for kind, count in sorted(station.changes.items(), key=lambda kc: -kc[1]):
-                    color = GROWN if count > 0 else GONE
-                    colored(color, f"   {count:+d}")
-                    imgui.same_line()
-                    imgui.text(kind.value)
+                    self._draw_change(kind, count, count_width)
                 imgui.pop_id()
         kit.end_window()
         if not still_open:

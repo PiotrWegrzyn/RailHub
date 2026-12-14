@@ -2,12 +2,13 @@ from collections.abc import Iterator
 
 import pytest
 from imgui_bundle import imgui
-from screens import gui_context
+from screens import FakeTexture, gui_context
 
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.grids import Cell
 from railroads.sim.happenings import Headline
 from railroads.sim.summaries import MonthSummary, StationSummary
+from railroads.ui import building_pictures
 from railroads.ui.building_pictures import building_thumb
 from railroads.ui.summaries_panel import (
     CARD_SIZE,
@@ -108,14 +109,18 @@ def panel_of_news(count: int) -> SummariesPanel:
     return panel
 
 
+def draw(panel: SummariesPanel) -> None:
+    imgui.new_frame()
+    panel.draw((0.0, 0.0), SCREEN, lambda _: None, NAMES.__getitem__)
+    imgui.render()
+
+
 def click(panel: SummariesPanel, x: float, y: float) -> None:
     io = imgui.get_io()
     for down in (False, False, True, True, False, False):
         io.add_mouse_pos_event(x, y)
         io.add_mouse_button_event(0, down)
-        imgui.new_frame()
-        panel.draw((0.0, 0.0), SCREEN, lambda _: None, NAMES.__getitem__)
-        imgui.render()
+        draw(panel)
 
 
 def test_the_cross_takes_only_its_card_away_and_opens_nothing(context: None) -> None:
@@ -144,3 +149,23 @@ def test_the_button_over_the_cards_takes_the_older_ones_away_too(context: None) 
 
     assert panel.notes == []
     assert panel.open is None
+
+
+def test_a_months_window_pictures_every_kind_that_changed(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made: list[object] = []
+    monkeypatch.setattr(
+        building_pictures, "blown_up_texture", lambda *_: made.append(1) or FakeTexture()
+    )
+    panel = SummariesPanel()
+    changes = {BuildingKind.HOUSE: -15, BuildingKind.TENEMENT: 3, BuildingKind.BAKERY: 1}
+    panel.add(MonthSummary("March 1850", (near((10, 10), changes),)))
+    draw(panel)
+    on_the_card = len(made)
+
+    panel.open = panel.notes[0].summary
+    for _ in range(3):
+        draw(panel)
+
+    assert len(made) - on_the_card == len(changes)
