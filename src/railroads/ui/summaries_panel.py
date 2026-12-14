@@ -1,21 +1,23 @@
 """Monthly summaries along the right edge of the map: a card for each month that changed
-something within reach of a station, and one for each piece of news history brings
-(railroads.sim.happenings). Clicking a month opens what was built and pulled down there, station
+something within reach of a station, with the station's name and a picture of the building, and one
+for each piece of news history brings (railroads.sim.happenings). Clicking a month opens what was built and pulled down there, station
 by station, and outlines those cells on the map; clicking news opens its story and what it
 changes."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.grids import Cell
 from railroads.sim.happenings import Headline
 from railroads.sim.summaries import MonthSummary
 from railroads.ui import kit
+from railroads.ui.building_pictures import BuildingPictures
 from railroads.ui.iso_camera import Vec2
-from railroads.ui.palette import BONE, BONE_DIM, BRONZE_LIGHT
+from railroads.ui.palette import BEIGE, BONE, BONE_DIM, BRONZE_LIGHT
 from railroads.ui.stations_window import look_at_button
 from railroads.ui.theme import (
     CARDS_WIDTH,
@@ -23,24 +25,68 @@ from railroads.ui.theme import (
     GROWN,
     OVERLAY_FLAGS,
     SIDE_WINDOW_TOP,
+    Rgba,
+    bold,
     colored,
     rgba_u32,
 )
+from railroads.words import times_over
 
 CARD_SIZE = (250.0, 50.0)
 CARD_GAP = 6.0
 CARD_ROUNDING = 8.0
 CARDS_TOP = 70.0
 MOST_CARDS = 5
+# A month's card: how many of its stations it shows, each in a row of its own, how high a row and
+# the line counting the rest are, and the tile a building's picture stands on.
+MOST_ROWS = 2
+ROW_HEIGHT = 58.0
+REST_HEIGHT = 18.0
+TILE = (66.0, 52.0)
+# How solid the picture of a building pulled down is.
+GONE_SOLID = 0.45
 KEPT = 24
 WINDOW_WIDTH = 360.0
 WINDOW_MAX_HEIGHT = 520.0
+
+
+@dataclass(frozen=True)
+class Row:
+    """What changed near one station, as a month's card shows it."""
+
+    station: str
+    # The building pictured, whether it was pulled down rather than built, and what it is called.
+    kind: BuildingKind
+    gone: bool
+    words: str
+
+
+def card_rows(summary: MonthSummary, name_of: Callable[[Cell], str]) -> list[Row]:
+    """A month's rows, a station each; stations that saw the same buildings change share one. Each
+    pictures one kind, one built before one pulled down, and counts the others."""
+    names: dict[tuple[tuple[tuple[BuildingKind, int], ...], tuple[Cell, ...]], list[str]] = {}
+    for station in summary.stations:
+        kinds = tuple(sorted(station.changes.items(), key=lambda changed: changed[1] < 0))
+        names.setdefault((kinds, station.cells), []).append(name_of(station.station))
+    rows = []
+    for (kinds, _), near in names.items():
+        kind, count = kinds[0]
+        words = times_over(kind.value, abs(count))
+        words = words[0].upper() + words[1:]
+        if count < 0:
+            words += " gone"
+        if len(kinds) > 1:
+            words += f" +{len(kinds) - 1}"
+        rows.append(Row(", ".join(near), kind, count < 0, words))
+    return rows
 
 
 @dataclass
 class Note:
     summary: MonthSummary | Headline
     seen: bool = False
+    # What a month's card shows, worked out when it is first drawn and kept: no name on it changes.
+    rows: list[Row] | None = None
 
 
 @dataclass
@@ -48,10 +94,27 @@ class SummariesPanel:
     notes: list[Note] = field(default_factory=list)
     # The summary whose window is open.
     open: MonthSummary | Headline | None = None
+    pictures: BuildingPictures = field(default_factory=BuildingPictures)
 
     def add(self, summary: MonthSummary | Headline) -> None:
         self.notes.insert(0, Note(summary))
         del self.notes[KEPT:]
+
+    def station_moved(self, old: Cell, new: Cell) -> None:
+        """Keeps the months of a station that moved its own, by its name."""
+        for note in self.notes:
+            if not isinstance(note.summary, MonthSummary):
+                continue
+            moved = replace(
+                note.summary,
+                stations=tuple(
+                    replace(station, station=new) if station.station == old else station
+                    for station in note.summary.stations
+                ),
+            )
+            if note.summary is self.open:
+                self.open = moved
+            note.summary = moved
 
     def outlined(self) -> tuple[Cell, ...]:
         """The cells to outline on the map: those that changed in the open summary."""
@@ -67,11 +130,13 @@ class SummariesPanel:
         name_of: Callable[[Cell], str],
     ) -> None:
         if self.notes:
-            self._draw_cards(top_left, bottom_right)
+            self._draw_cards(top_left, bottom_right, name_of)
         if self.open is not None:
             self._draw_window(look_at, name_of)
 
-    def _draw_cards(self, top_left: Vec2, bottom_right: Vec2) -> None:
+    def _draw_cards(
+        self, top_left: Vec2, bottom_right: Vec2, name_of: Callable[[Cell], str]
+    ) -> None:
         imgui.set_next_window_pos(
             (bottom_right[0] - 12, top_left[1] + CARDS_TOP), imgui.Cond_.always.value, (1.0, 0.0)
         )
@@ -84,15 +149,17 @@ class SummariesPanel:
         imgui.push_style_var(imgui.StyleVar_.item_spacing.value, imgui.ImVec2(0, CARD_GAP))
         imgui.begin("##summaries", flags=flags)
         for index, note in enumerate(list(self.notes[:MOST_CARDS])):
-            self._draw_card(index, note)
+            self._draw_card(index, note, name_of)
         if len(self.notes) > MOST_CARDS:
             imgui.text_disabled(f"  {len(self.notes) - MOST_CARDS} older")
         imgui.end()
         imgui.pop_style_var(2)
 
-    def _draw_card(self, index: int, note: Note) -> None:
+    def _draw_card(self, index: int, note: Note, name_of: Callable[[Cell], str]) -> None:
         summary = note.summary
-        clicked = imgui.invisible_button(f"card{index}", CARD_SIZE)
+        if isinstance(summary, MonthSummary) and note.rows is None:
+            note.rows = card_rows(summary, name_of)
+        clicked = imgui.invisible_button(f"card{index}", (CARD_SIZE[0], _card_height(note.rows)))
         dismissed = imgui.is_item_clicked(imgui.MouseButton_.right.value)
         hovered = imgui.is_item_hovered()
         low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
@@ -105,13 +172,16 @@ class SummariesPanel:
             draw_list.add_rect_filled(
                 (low.x + 5, low.y + 9), (low.x + 8, high.y - 9), rgba_u32(BRONZE_LIGHT), 2.0
             )
-        icon, line = _card_lines(summary)
-        draw_list.add_text(
-            (low.x + 16, low.y + 7),
-            rgba_u32(BRONZE_LIGHT if not note.seen else BONE),
-            f"{icon}  {summary.date}",
-        )
-        draw_list.add_text((low.x + 16, low.y + 27), rgba_u32(BONE_DIM), line)
+        fresh = BRONZE_LIGHT if not note.seen else BONE
+        if note.rows:
+            self._draw_rows(draw_list, low, high, summary.date, note.rows, fresh)
+        elif isinstance(summary, Headline):
+            draw_list.add_text(
+                (low.x + 16, low.y + 7),
+                rgba_u32(fresh),
+                f"{fa.ICON_FA_NEWSPAPER}  {summary.date}",
+            )
+            draw_list.add_text((low.x + 16, low.y + 27), rgba_u32(BONE_DIM), summary.title)
         if hovered:
             imgui.set_tooltip("Click to see what changed; right click to dismiss")
         if clicked:
@@ -121,6 +191,43 @@ class SummariesPanel:
             self.notes.remove(note)
             if picked:
                 self.open = None
+
+    def _draw_rows(
+        self,
+        draw_list: imgui.ImDrawList,
+        low: imgui.ImVec2,
+        high: imgui.ImVec2,
+        date: str,
+        rows: list[Row],
+        fresh: Rgba,
+    ) -> None:
+        """A month's stations, each with the building that changed there, and its date under the
+        first."""
+        x, y = low.x + 14, low.y + 7
+        text_x = x + TILE[0] + 8
+        room = high.x - 9 - text_x
+        for row in rows[:MOST_ROWS]:
+            self._draw_picture(draw_list, (x, y), row)
+            with bold():
+                draw_list.add_text((text_x, y), rgba_u32(fresh), kit.shortened(row.station, room))
+            draw_list.add_text((text_x, y + 17), rgba_u32(BONE), kit.shortened(row.words, room))
+            if row is rows[0]:
+                draw_list.add_text((text_x, y + 34), rgba_u32(BONE_DIM), date)
+            y += ROW_HEIGHT
+        if len(rows) > MOST_ROWS:
+            rest = f"and near {len(rows) - MOST_ROWS} more"
+            draw_list.add_text((x + 2, high.y - 22), rgba_u32(BONE_DIM), rest)
+
+    def _draw_picture(self, draw_list: imgui.ImDrawList, low: Vec2, row: Row) -> None:
+        """The row's building on its tile, faint if it was pulled down."""
+        high = (low[0] + TILE[0], low[1] + TILE[1])
+        draw_list.add_rect_filled(low, high, rgba_u32(BEIGE), 5.0)
+        texture, (wide, tall) = self.pictures.get(row.kind, (TILE[0] - 6, TILE[1] - 5))
+        left, foot = low[0] + (TILE[0] - wide) / 2, high[1] - 3
+        tint = rgba_u32((1.0, 1.0, 1.0, GONE_SOLID if row.gone else 1.0))
+        draw_list.add_image(
+            texture, (left, foot - tall), (left + wide, foot), (0.0, 0.0), (1.0, 1.0), tint
+        )
 
     def _draw_window(self, look_at: Callable[[Cell], None], name_of: Callable[[Cell], str]) -> None:
         summary = self.open
@@ -164,18 +271,11 @@ class SummariesPanel:
             self.open = None
 
 
-def _card_lines(summary: MonthSummary | Headline) -> tuple[str, str]:
-    """The icon by a card's date, and the line under it."""
-    if isinstance(summary, Headline):
-        return fa.ICON_FA_NEWSPAPER, summary.title
-    stations = len(summary.stations)
-    where = "1 station" if stations == 1 else f"{stations} stations"
-    parts = []
-    if summary.built:
-        parts.append(f"{summary.built} built")
-    if summary.pulled_down:
-        parts.append(f"{summary.pulled_down} pulled down")
-    return fa.ICON_FA_HOME, f"{', '.join(parts)} near {where}"
+def _card_height(rows: list[Row] | None) -> float:
+    if not rows:
+        return CARD_SIZE[1]
+    rest = REST_HEIGHT if len(rows) > MOST_ROWS else 0.0
+    return 8 + ROW_HEIGHT * min(len(rows), MOST_ROWS) + rest
 
 
 def _draw_headline(headline: Headline) -> None:
