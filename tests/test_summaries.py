@@ -7,7 +7,7 @@ from railroads.sim.grids import HexGrid
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
 from railroads.sim.routes import build_station
-from railroads.sim.summaries import Reach, summarize
+from railroads.sim.summaries import NewBuildings, Reach, new_buildings, summarize
 from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
 from railroads.sim.trade import COLLECTION_RADIUS
 
@@ -112,3 +112,20 @@ def test_the_clock_names_any_month_since_the_start() -> None:
     dates = [clock.date_of(months) for months in (0, 2, 13)]
 
     assert dates == ["January 1850", "March 1850", "February 1851"]
+
+
+def test_new_buildings_are_those_built_near_a_station_after_the_ones_already_there() -> None:
+    growth = make_growth()
+    put_up(growth, (10, 12), BuildingKind.HOUSE)
+    put_up(growth, (11, 10), BuildingKind.FARM)
+    reach = Reach(growth.constructions.tile_map.grid).of([(10, 10)], lambda _: COLLECTION_RADIUS)
+    with growth.log_changes() as changes:
+        put_up(growth, (10, 12), BuildingKind.HOUSE)
+        put_up(growth, (10, 25), BuildingKind.HOUSE)
+        growth.take_down(Building((11, 10), BuildingKind.FARM))
+    summary = summarize("August 1850", growth.rule.points, reach, changes)
+    assert summary is not None
+
+    built = new_buildings(summary, changes, lambda cell, kind: int(growth.counts[kind][cell]))
+
+    assert built == (NewBuildings((10, 12), BuildingKind.HOUSE, 1, 1),)

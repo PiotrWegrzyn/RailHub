@@ -37,18 +37,22 @@ class MonthSummary:
 
 @dataclass(frozen=True, slots=True)
 class NewBuildings:
-    """How many buildings of a kind a month put up in a cell."""
+    """How many buildings of a kind a month put up in a cell, and how many `stood` there before
+    them."""
 
     cell: Cell
     kind: BuildingKind
     count: int
+    stood: int = 0
 
 
 def new_buildings(
-    summary: MonthSummary, logged: Mapping[tuple[Cell, BuildingKind], int]
+    summary: MonthSummary,
+    logged: Mapping[tuple[Cell, BuildingKind], int],
+    standing: Callable[[Cell, BuildingKind], int],
 ) -> tuple[NewBuildings, ...]:
     """The buildings the month's summary counts as built, cell by cell, from the changes it was
-    worked out from."""
+    worked out from and how many of a kind are `standing` in a cell now."""
     built = {
         (cell, kind)
         for station in summary.stations
@@ -57,7 +61,7 @@ def new_buildings(
         for cell in station.cells
     }
     return tuple(
-        NewBuildings(cell, kind, count)
+        NewBuildings(cell, kind, count, standing(cell, kind) - count)
         for (cell, kind), count in logged.items()
         if count > 0 and (cell, kind) in built
     )

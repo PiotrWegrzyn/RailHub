@@ -603,6 +603,9 @@ The ideas every change to the game should follow.
 - What the map marks, such as a station's reach or how satisfied buildings are, is a light wash
   that what stands there shows through, glowing towards a thin line along its border; cells
   marked alike run together with no lines between them.
+- A building that came up near a station glows in the colour of its rarity for a year, fading over
+  the last three months, or until the card that told of it is taken away: a light round its shape
+  that hides neither it nor anything before it, and zoomed out to the board a ring round its badge.
 - A building the player right-clicks shows what it traded last month as see-through lines low over
   the ground: red from every place that brought it anything it needs or takes as a bonus, green to
   every place that took what it made, other buildings and the player's stations alike; what came by
