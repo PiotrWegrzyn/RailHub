@@ -2,7 +2,8 @@
 something within reach of a station, with the station's name and a picture of the building, and one
 for each piece of news history brings (railroads.sim.happenings). Clicking a month opens what was built and pulled down there, station
 by station, and outlines those cells on the map; clicking news opens its story and what it
-changes."""
+changes. The cross on a card takes it away, and the button over them takes away all of them, the
+older ones it only counts too."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -32,10 +33,19 @@ from railroads.ui.theme import (
 )
 from railroads.words import times_over
 
-CARD_SIZE = (250.0, 50.0)
+CARD_SIZE = (258.0, 50.0)
 CARD_GAP = 6.0
 CARD_ROUNDING = 8.0
-CARDS_TOP = 70.0
+# How far down the map the button over the cards stands, clear of the compass, how tall it is and
+# where the cards begin under it.
+CLEAR_TOP = 56.0
+CLEAR_HEIGHT = 28.0
+CARDS_TOP = CLEAR_TOP + CLEAR_HEIGHT + CARD_GAP
+# How far from a card's right edge its cross stands, how far down a month's card, and how close to
+# it the words run.
+CROSS_MARGIN = 7.0
+CROSS_DOWN = 28.0
+CROSS_GAP = 2.0
 MOST_CARDS = 5
 # A month's card: how many of its stations it shows, each in a row of its own, how high a row and
 # the line counting the rest are, and the tile a building's picture stands on.
@@ -46,6 +56,9 @@ TILE = (66.0, 52.0)
 # How solid the picture of a building pulled down is.
 GONE_SOLID = 0.45
 KEPT = 24
+CARDS_FLAGS = (
+    OVERLAY_FLAGS | imgui.WindowFlags_.no_move.value | imgui.WindowFlags_.no_background.value
+)
 WINDOW_WIDTH = 360.0
 WINDOW_MAX_HEIGHT = 520.0
 
@@ -100,6 +113,17 @@ class SummariesPanel:
         self.notes.insert(0, Note(summary))
         del self.notes[KEPT:]
 
+    def dismiss(self, note: Note) -> None:
+        """Takes one card away, and closes its window."""
+        self.notes.remove(note)
+        if note.summary is self.open:
+            self.open = None
+
+    def clear(self) -> None:
+        """Takes every card away, those only counted as older too, and closes the open window."""
+        self.notes.clear()
+        self.open = None
+
     def station_moved(self, old: Cell, new: Cell) -> None:
         """Keeps the months of a station that moved its own, by its name."""
         for note in self.notes:
@@ -130,9 +154,24 @@ class SummariesPanel:
         name_of: Callable[[Cell], str],
     ) -> None:
         if self.notes:
+            self._draw_clear(top_left, bottom_right)
             self._draw_cards(top_left, bottom_right, name_of)
         if self.open is not None:
             self._draw_window(look_at, name_of)
+
+    def _draw_clear(self, top_left: Vec2, bottom_right: Vec2) -> None:
+        """The button over the cards, in a window just as big, so the map beside it stays open to
+        clicks."""
+        imgui.set_next_window_pos(
+            (bottom_right[0] - 12, top_left[1] + CLEAR_TOP), imgui.Cond_.always.value, (1.0, 0.0)
+        )
+        imgui.push_style_var(imgui.StyleVar_.window_padding.value, imgui.ImVec2(0, 0))
+        imgui.begin("##clear summaries", flags=CARDS_FLAGS)
+        with kit.wood_buttons():
+            if kit.pressed(imgui.button(f"{fa.ICON_FA_TIMES}  Clear all", (0.0, CLEAR_HEIGHT))):
+                self.clear()
+        imgui.end()
+        imgui.pop_style_var()
 
     def _draw_cards(
         self, top_left: Vec2, bottom_right: Vec2, name_of: Callable[[Cell], str]
@@ -140,14 +179,9 @@ class SummariesPanel:
         imgui.set_next_window_pos(
             (bottom_right[0] - 12, top_left[1] + CARDS_TOP), imgui.Cond_.always.value, (1.0, 0.0)
         )
-        flags = (
-            OVERLAY_FLAGS
-            | imgui.WindowFlags_.no_move.value
-            | imgui.WindowFlags_.no_background.value
-        )
         imgui.push_style_var(imgui.StyleVar_.window_padding.value, imgui.ImVec2(0, 0))
         imgui.push_style_var(imgui.StyleVar_.item_spacing.value, imgui.ImVec2(0, CARD_GAP))
-        imgui.begin("##summaries", flags=flags)
+        imgui.begin("##summaries", flags=CARDS_FLAGS)
         for index, note in enumerate(list(self.notes[:MOST_CARDS])):
             self._draw_card(index, note, name_of)
         if len(self.notes) > MOST_CARDS:
@@ -159,13 +193,26 @@ class SummariesPanel:
         summary = note.summary
         if isinstance(summary, MonthSummary) and note.rows is None:
             note.rows = card_rows(summary, name_of)
-        clicked = imgui.invisible_button(f"card{index}", (CARD_SIZE[0], _card_height(note.rows)))
-        dismissed = imgui.is_item_clicked(imgui.MouseButton_.right.value)
-        hovered = imgui.is_item_hovered()
-        low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
+        low = imgui.get_cursor_screen_pos()
+        size = (CARD_SIZE[0], _card_height(note.rows))
+        high = imgui.ImVec2(low.x + size[0], low.y + size[1])
         draw_list = imgui.get_window_draw_list()
-        picked = summary is self.open
         kit.wood_rect(draw_list, low, high, CARD_ROUNDING, fill=True)
+        # The cross comes before the card, so a click on it never reaches the card under it. On a
+        # month's card it stands beside the two lower lines, leaving the station's name the width.
+        down = CROSS_DOWN if note.rows else (size[1] - kit.ROUND) / 2
+        cross = (high.x - CROSS_MARGIN - kit.ROUND, low.y + down)
+        imgui.set_cursor_screen_pos(cross)
+        dismissed = kit.pressed(
+            kit.round_button(fa.ICON_FA_TIMES, f"##dismiss{index}", "Take this card away")
+        )
+        crossing = imgui.is_item_hovered()
+        imgui.set_cursor_screen_pos(low)
+        clicked = imgui.invisible_button(f"card{index}", size)
+        dismissed |= imgui.is_item_clicked(imgui.MouseButton_.right.value)
+        hovered = imgui.is_item_hovered() and not crossing
+        picked = summary is self.open
+        room = cross[0] - CROSS_GAP
         if hovered or picked:
             draw_list.add_rect(low, high, rgba_u32(BRONZE_LIGHT), CARD_ROUNDING, thickness=2.0)
         if not note.seen:
@@ -174,23 +221,25 @@ class SummariesPanel:
             )
         fresh = BRONZE_LIGHT if not note.seen else BONE
         if note.rows:
-            self._draw_rows(draw_list, low, high, summary.date, note.rows, fresh)
+            self._draw_rows(draw_list, low, high, summary.date, note.rows, fresh, room)
         elif isinstance(summary, Headline):
             draw_list.add_text(
                 (low.x + 16, low.y + 7),
                 rgba_u32(fresh),
                 f"{fa.ICON_FA_NEWSPAPER}  {summary.date}",
             )
-            draw_list.add_text((low.x + 16, low.y + 27), rgba_u32(BONE_DIM), summary.title)
+            draw_list.add_text(
+                (low.x + 16, low.y + 27),
+                rgba_u32(BONE_DIM),
+                kit.shortened(summary.title, room - low.x - 16),
+            )
         if hovered:
             imgui.set_tooltip("Click to see what changed; right click to dismiss")
         if clicked:
             note.seen = True
             self.open = None if picked else summary
         if dismissed:
-            self.notes.remove(note)
-            if picked:
-                self.open = None
+            self.dismiss(note)
 
     def _draw_rows(
         self,
@@ -200,16 +249,17 @@ class SummariesPanel:
         date: str,
         rows: list[Row],
         fresh: Rgba,
+        right: float,
     ) -> None:
         """A month's stations, each with the building that changed there, and its date under the
-        first."""
-        x, y = low.x + 14, low.y + 7
+        first, what stands beside the cross ending by `right`."""
+        x, y = low.x + 12, low.y + 7
         text_x = x + TILE[0] + 8
-        room = high.x - 9 - text_x
+        wide, room = high.x - 9 - text_x, right - text_x
         for row in rows[:MOST_ROWS]:
             self._draw_picture(draw_list, (x, y), row)
             with bold():
-                draw_list.add_text((text_x, y), rgba_u32(fresh), kit.shortened(row.station, room))
+                draw_list.add_text((text_x, y), rgba_u32(fresh), kit.shortened(row.station, wide))
             draw_list.add_text((text_x, y + 17), rgba_u32(BONE), kit.shortened(row.words, room))
             if row is rows[0]:
                 draw_list.add_text((text_x, y + 34), rgba_u32(BONE_DIM), date)
