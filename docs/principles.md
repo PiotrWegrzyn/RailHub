@@ -126,18 +126,13 @@ The ideas every change to the game should follow.
   supply level new engines, each at the level the world reaches about when it came about in
   history, such as nitrogen works when farms start to want fertiliser and gas for coal at steel
   mills in the 1950s. Nothing opens by the calendar alone.
-- Every supply level puts up buildings drawn from its tile's pool, the makers of its goods, a
-  kind listed twice twice as likely: five farms, four of ore and stone, three of wood, two of
-  animals and mail, one big food or household works rather than two small ones and one of every
-  other tile. Each building weighs by its
-  rarity, a common one 10, a rare one 4, an epic one 1 and a legendary one 0.4, but rare ones
-  together take no more than 30% of the draws, epic ones 7% and legendary ones 3%, the rest going
-  to the commoner ones. Within a colour the land decides: a kind is drawn by how likely it is to
-  come up on the map, and goes up where it is likeliest. A kind that can't come up gives its
-  chance to the others of its colour, a colour with none to the commoner ones, and a kind that
-  has newly opened is put up for sure by its tile's next level. Where it goes up follows where
-  its kind would first come up, never where its kind breeds, so supply levels do not crowd into
-  the works the player feeds.
+- Every supply level puts up buildings drawn from its tile's pool, the makers of its goods: five
+  farms, four of ore and stone, three of wood, two of animals and mail, one big food or household
+  works rather than two small ones and one of every other tile. How likely each building is to be
+  drawn is set by hand, in percent, and shown on the tile's card. What can't come up on the map
+  leaves its odds to the rest, and a kind that has newly opened is put up for sure by its tile's
+  next level. The land decides where it goes up: where its kind would first come up, never where its
+  kind breeds, so supply levels do not crowd into the works the player feeds.
 - Coal winds down from about 2000: from coal supply level 31 every level closes two coal mines
   instead of opening one and makes less coal, so coal earns more.
 - Supply raises only what a building makes and demand only what it takes, never both: more supply

@@ -395,25 +395,25 @@ DIESEL_BOOST = 0.5
 MOTOR_BOAT_YEAR = 1910
 DIESEL_USERS: Mapping[BuildingKind, tuple[float, int]] = MappingProxyType(
     {
-        BuildingKind.FARM: (1.2, 0),
-        BuildingKind.POTATO_FARM: (1.2, 0),
-        BuildingKind.RICE_PADDY: (1.2, 0),
-        BuildingKind.SOY_FIELD: (1.2, 0),
-        BuildingKind.MAIZE_FIELD: (1.2, 0),
-        BuildingKind.MINE: (3.0, 0),
-        BuildingKind.IRON_MINE: (3.0, 0),
-        BuildingKind.COPPER_MINE: (3.0, 0),
-        BuildingKind.GOLD_MINE: (1.2, 0),
-        BuildingKind.DIAMOND_MINE: (1.2, 0),
-        BuildingKind.SALT_WORKS: (3.0, 0),
-        BuildingKind.CLAY_PIT: (3.0, 0),
-        BuildingKind.LIMESTONE_QUARRY: (3.0, 0),
-        BuildingKind.SAND_PIT: (3.0, 0),
-        BuildingKind.LOGGING_CAMP: (2.0, 0),
-        BuildingKind.FISHERY: (1.2, MOTOR_BOAT_YEAR),
-        BuildingKind.PORT: (6.0, MOTOR_BOAT_YEAR),
-        BuildingKind.BIG_PORT: (12.0, MOTOR_BOAT_YEAR),
-        BuildingKind.MEGA_PORT: (25.0, MOTOR_BOAT_YEAR),
+        BuildingKind.FARM: (1.75, 0),
+        BuildingKind.POTATO_FARM: (1.75, 0),
+        BuildingKind.RICE_PADDY: (1.75, 0),
+        BuildingKind.SOY_FIELD: (1.75, 0),
+        BuildingKind.MAIZE_FIELD: (1.75, 0),
+        BuildingKind.MINE: (35.0, 0),
+        BuildingKind.IRON_MINE: (35.0, 0),
+        BuildingKind.COPPER_MINE: (35.0, 0),
+        BuildingKind.GOLD_MINE: (35.0, 0),
+        BuildingKind.DIAMOND_MINE: (35.0, 0),
+        BuildingKind.SALT_WORKS: (30.0, 0),
+        BuildingKind.CLAY_PIT: (30.0, 0),
+        BuildingKind.LIMESTONE_QUARRY: (30.0, 0),
+        BuildingKind.SAND_PIT: (30.0, 0),
+        BuildingKind.LOGGING_CAMP: (20.0, 0),
+        BuildingKind.FISHERY: (12.0, MOTOR_BOAT_YEAR),
+        BuildingKind.PORT: (60.0, MOTOR_BOAT_YEAR),
+        BuildingKind.BIG_PORT: (120.0, MOTOR_BOAT_YEAR),
+        BuildingKind.MEGA_PORT: (250.0, MOTOR_BOAT_YEAR),
     }
 )
 # Boosts of what makes goods from the land that make up to so much more each, whatever else
@@ -793,6 +793,9 @@ PLANT_BURNS: Mapping[BuildingKind, tuple[Need, float]] = MappingProxyType(
 SAWMILL_MOST = 25
 LOGS_A_CHIP = 5
 
+# What a car, tank or aircraft factory burns a month making its twelve.
+FACTORY_FUEL = 100.0
+
 RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
     _with_merged(
         {
@@ -841,9 +844,13 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.SADDLER: Recipe(Good.LUXURIES, 3, {Need.LEATHER: 4.0}),
             BuildingKind.GUN_FACTORY: Recipe(Good.GUNS, 60, {Need.STEEL: 0.54, Need.PLANKS: 0.27}),
-            BuildingKind.TANK_FACTORY: Recipe(Good.TANKS, 12, {Need.STEEL: 6, Need.FUEL: 2}),
+            BuildingKind.TANK_FACTORY: Recipe(
+                Good.TANKS, 12, {Need.STEEL: 6, Need.FUEL: FACTORY_FUEL / 12}
+            ),
             BuildingKind.PLANE_FACTORY: Recipe(
-                Good.PLANES, 12, {Need.STEEL: 3, Need.COPPER: 1, Need.FUEL: 1, Need.ELECTRONICS: 1}
+                Good.PLANES,
+                12,
+                {Need.STEEL: 3, Need.COPPER: 1, Need.FUEL: FACTORY_FUEL / 12, Need.ELECTRONICS: 1},
             ),
             BuildingKind.FOOD_PLANT: Recipe(Good.CANS, 200, {Need.FRUIT: 0.3, Need.STEEL: 0.1}),
             BuildingKind.BAKERY: Recipe(
@@ -921,7 +928,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.CAR_FACTORY: Recipe(
                 Good.CARS,
                 12,
-                {Need.STEEL: 3.3, Need.FUEL: 1.36},
+                {Need.STEEL: 3.3, Need.FUEL: FACTORY_FUEL / 12},
                 {Need.LEATHER: 1.0, Need.CASTINGS: 0.2},
                 boost_most=SEATS_BOOST + CASTINGS_BOOST,
             ),
@@ -1037,7 +1044,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 {Need.WAX: 3, Need.LUXURIES: 1},
             ),
             BuildingKind.AMUSEMENT_PARK: _serves(
-                Good.ENTERTAINMENT, 1_065, {Need.FOOD: 120, Need.BEER: 60, Need.FUEL: 30}
+                Good.ENTERTAINMENT, 1_065, {Need.FOOD: 120, Need.BEER: 60}
             ),
             BuildingKind.OLYMPIC_STADIUM: _serves(
                 Good.ENTERTAINMENT, 1_365, {Need.FOOD: 300, Need.BEER: 120}
@@ -1046,7 +1053,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.PLANKS,
                 SAWMILL_MOST,
                 {Need.LOGS: 1.0},
-                {Need.MACHINERY: 3 / SAWMILL_MOST, Need.FUEL: 2 / SAWMILL_MOST},
+                {Need.MACHINERY: 3 / SAWMILL_MOST, Need.FUEL: 20 / SAWMILL_MOST},
                 takes_more={Need.MACHINERY: 1.0, Need.FUEL: DIESEL_BOOST},
                 also={Good.WOOD_CHIPS: 1 / LOGS_A_CHIP},
             ),
@@ -1164,7 +1171,7 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.HEATING: 2,
             Need.MATERIALS: 0.5,
             Need.COMMON: 1,
-            Need.FUEL: 0.5,
+            Need.FUEL: 1.5,
         },
         BuildingKind.TENEMENT: {
             Need.FOOD: 31.5,
@@ -1172,7 +1179,7 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.MATERIALS: 16,
             Need.COMMON: 10,
             Need.LUXURIES: 2,
-            Need.FUEL: 3,
+            Need.FUEL: 9,
         },
         BuildingKind.FLATS: {
             Need.FOOD: 112.5,
@@ -1180,7 +1187,7 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.MATERIALS: 50,
             Need.COMMON: 50,
             Need.LUXURIES: 15,
-            Need.FUEL: 20,
+            Need.FUEL: 60,
         },
         BuildingKind.SKYSCRAPER: {
             Need.FOOD: 337.5,
@@ -1188,7 +1195,7 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.MATERIALS: 300,
             Need.COMMON: 150,
             Need.LUXURIES: 90,
-            Need.FUEL: 60,
+            Need.FUEL: 180,
             Need.APPLIANCES: 9,
         },
     }
@@ -1293,7 +1300,7 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         BuildingKind.RAILWAY_WORKS: {Need.STEEL: 120, Need.CASTINGS: 4},
         BuildingKind.SPACE_CENTER: {
             Need.ELECTRONICS: 200,
-            Need.FUEL: 600,
+            Need.FUEL: 29,
             Need.PLANES: 2,
             Need.FOOD: 200,
         },
@@ -1365,7 +1372,7 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.HEATING: 54,
             Need.COMMON: 200,
         },
-        BuildingKind.AIRPORT: {Need.FUEL: 25},
+        BuildingKind.AIRPORT: {Need.FUEL: 118},
         BuildingKind.ST_PETERS: {
             Need.WAX: 120,
             Need.INCENSE: 70,

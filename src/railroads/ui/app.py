@@ -372,7 +372,11 @@ class App:
         self.view.gui()
         self.help.draw()
         step = None if self.tutorial is None else self.tutorial.current
-        self.tiles.draw(self.view.railway.tiles, 0.0 if step is None else COLUMN)
+        self.tiles.draw(
+            self.view.railway.tiles,
+            0.0 if step is None else COLUMN,
+            self.view.growth.order_shares,
+        )
         if self.reports.open:
             growth = self.view.growth
             railway = self.view.railway

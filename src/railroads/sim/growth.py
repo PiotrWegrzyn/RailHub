@@ -70,7 +70,6 @@ A new map runs this for MONTHS_BEFORE_PLAY before play starts; in play it carrie
 every few minutes.
 """
 
-from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -119,10 +118,9 @@ from railroads.sim.ledger import Ledger
 from railroads.sim.move import Move
 from railroads.sim.ownership import Owners
 from railroads.sim.points import Points
-from railroads.sim.ports import Ports, Tier
+from railroads.sim.ports import Ports
 from railroads.sim.power_plants import build_power_plants
 from railroads.sim.railway import Railway
-from railroads.sim.rarity import COMMONEST_FIRST, RARITY, colour_shares
 from railroads.sim.reach import around
 from railroads.sim.room import Room
 from railroads.sim.station_trade import StationTrade
@@ -1294,14 +1292,13 @@ class Growth:
 
     def _put_up(self, tile: Tile, many: int, big: bool, rng: np.random.Generator) -> set[Cell]:
         """Puts up `many` buildings of a supply tile's pool: first a kind of it that has opened
-        since its last level, for sure, then the rest drawn by rarity (colour_shares), within a
-        colour by how likely each kind is on the map, in a cell drawn by its chances there. A kind
-        that can't come up gives its chance to the others of its colour, or a colour none of
-        whose kinds can to the commoner ones. With `big`, a kind that has a big works comes up
+        since its last level, for sure, then the rest drawn by their odds
+        (railroads.sim.tiles.Orders), in a cell drawn by its chances there. The kinds that can't
+        come up leave their odds to the others. With `big`, a kind that has a big works comes up
         as one big works, or two small ones where none fits. On land bought, each comes up only
         at the rule's share (GrowthRule.orders_share). Returns the cells that changed."""
-        pool = SUPPLY_ORDERS[tile].pool
-        places = {kind: place for kind in pool if (place := self._orderable(kind)) is not None}
+        orders = SUPPLY_ORDERS[tile]
+        places = self._orderable_of(tile)
         changed: set[Cell] = set()
         if tile not in self._ordering_tiles:
             self._ordering_tiles |= {tile}
@@ -1313,10 +1310,9 @@ class Growth:
             if put is not None:
                 many -= 1
                 changed |= put
-        shares = colour_shares(pool)
-        copies = Counter(pool)
         while many > 0 and places:
-            kind = _drawn_kind(shares, copies, places, rng)
+            shares = orders.shares(places)
+            kind = list(shares)[int(rng.choice(len(shares), p=list(shares.values())))]
             put = self._ordered(places[kind], big, rng)
             if put is None:
                 del places[kind]
@@ -1324,6 +1320,21 @@ class Growth:
             many -= 1
             changed |= put
         return changed
+
+    def _orderable_of(self, tile: Tile) -> dict[BuildingKind, _Place]:
+        """The kinds of a supply tile's pool that can come up now, each with its ladder's place."""
+        pool = SUPPLY_ORDERS[tile].pool
+        return {kind: place for kind in pool if (place := self._orderable(kind)) is not None}
+
+    def order_shares(self, tile: Tile) -> dict[BuildingKind, float]:
+        """The share of a supply tile's draws each kind of its pool has on this map now, the
+        likeliest first and those that can't come up last, at nothing."""
+        orders = SUPPLY_ORDERS[tile]
+        shares = orders.shares(self._orderable_of(tile))
+        return {
+            kind: shares.get(kind, 0.0)
+            for kind in sorted(orders.pool, key=lambda kind: -shares.get(kind, 0.0))
+        }
 
     def _ordered(self, place: _Place, big: bool, rng: np.random.Generator) -> set[Cell] | None:
         """Puts up a building a supply level ordered where it is likeliest, or with `big` its big
@@ -1759,39 +1770,6 @@ class Growth:
         for place in growth._places:
             place.highest = float(place.chances.max()) if place.chances.size else 0.0
         return growth
-
-
-def _drawn_kind(
-    shares: Mapping[Tier, float],
-    copies: Counter[BuildingKind],
-    places: Mapping[BuildingKind, _Place],
-    rng: np.random.Generator,
-) -> BuildingKind:
-    """A kind of a supply tile's pool drawn by rarity among those that can come up: a colour by
-    its share, a colour with none of them giving its share to the nearest commoner colour with
-    some (or the nearest rarer), then a kind of it by how many times the pool lists it and how
-    likely it is on the map."""
-    by_colour: dict[Tier, list[BuildingKind]] = {}
-    for kind in places:
-        by_colour.setdefault(RARITY[kind], []).append(kind)
-    held = {tier: 0.0 for tier in by_colour}
-    for tier, share in shares.items():
-        at = COMMONEST_FIRST.index(tier)
-        nearest = sorted(
-            by_colour,
-            key=lambda t: (COMMONEST_FIRST.index(t) > at, abs(COMMONEST_FIRST.index(t) - at)),
-        )
-        held[nearest[0]] += share
-    tiers = list(held)
-    weights = np.array([held[tier] for tier in tiers])
-    tier = tiers[int(rng.choice(len(tiers), p=weights / weights.sum()))]
-    kinds = by_colour[tier]
-    fits = np.array(
-        [copies[kind] * float(places[kind].chances[places[kind].cells].sum()) for kind in kinds]
-    )
-    if fits.sum() <= 0:
-        fits = np.array([float(copies[kind]) for kind in kinds])
-    return kinds[int(rng.choice(len(kinds), p=fits / fits.sum()))]
 
 
 def _on_land(

@@ -4,6 +4,7 @@ import pytest
 from imgui_bundle import hello_imgui, imgui
 from screens import FakeTexture, gui_context
 
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import Good, Need, freight_of
 from railroads.sim.level_perks import perks
 from railroads.sim.tiles import COAL_WINDS_DOWN, ERAS, Board, Tile, Tiles
@@ -24,6 +25,7 @@ from railroads.ui.tiles_window import (
     mark_levels,
     mark_tip,
     next_unlock,
+    odds_rows,
     orders_line,
 )
 
@@ -206,7 +208,7 @@ def test_a_mark_tells_what_its_level_adds_and_brings() -> None:
 def test_a_wood_card_tells_its_next_level_puts_up_three_drawn_from_its_kinds() -> None:
     line = orders_line(Tile.WOOD, 12)
 
-    assert line == "Puts up 3 drawn by rarity from 3 kinds"
+    assert line == "Puts up 3 drawn from 3 kinds"
 
 
 def test_a_card_shows_the_need_its_goods_meet_where_they_are_one() -> None:
@@ -244,3 +246,11 @@ def test_the_animals_card_shows_its_animals_not_the_food_they_make() -> None:
     shown = card_icons(Tile.ANIMALS)
 
     assert Good.CATTLE in shown
+
+
+def test_the_odds_list_only_what_can_come_up_to_a_tenth_under_one_percent() -> None:
+    shares = {BuildingKind.REFINERY: 0.7, BuildingKind.MINE: 0.004, BuildingKind.OIL_WELL: 0.0}
+
+    rows = odds_rows(shares)
+
+    assert rows == [(BuildingKind.REFINERY, "70%"), (BuildingKind.MINE, "0.4%")]
