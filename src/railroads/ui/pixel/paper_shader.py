@@ -82,6 +82,9 @@ TREES_APART, SAND_APART, TUFTS_APART = 4.0, 2.6, 4.5
 # them is fine detail, and how bright and how dark their slopes are: calm enough to read names on.
 RIDGES_APART = (2.4, 24.0)
 SLOPES = (0.2, 0.3)
+# How many pixels wide a cell is from which slopes show in full, and how much of them shows at the
+# least, further out, where most of what rises is too small to tell.
+SLOPES_FROM, SLOPES_LEAST = 6.0, 0.35
 # How wide minor rivers are, in cells and at least in points on the screen.
 BROOK_WIDE = (0.2, 1.1)
 # How faint land not bought yet is.
@@ -90,6 +93,8 @@ NOT_OWNED = 0.42
 # stand, how far they reach to a side and how wide they are.
 TRACK_INK = (92, 72, 56)
 TRACK_WIDE = (1.7, 2.6)
+# And how wide track is on a small map, where it has no ticks.
+PLAIN_WIDE = 1.5
 TICKS_APART, TICK_REACH, TICK_WIDE = 7.0, 3.2, 1.3
 # Where the schedule runs, from the bottom up: a light edge, the line and its bright middle, with
 # their colours, how opaque they are and how wide.
@@ -99,7 +104,7 @@ ROUTE = (
     (tuple(round(255 * part) for part in palette.BRONZE_LIGHT[:3]), 1.0, 3.0),
 )
 # What a line on the map is (Way).
-SINGLE, DOUBLE, RUN = range(3)
+SINGLE, DOUBLE, RUN, PLAIN = range(4)
 # What a cell's third byte tells the shader (paper_cells): the links of the minor river through it
 # (railroads.ui.pixel.streams), and land not bought yet.
 LINKS, LOCKED = 0x3F, 0x40
@@ -374,6 +379,7 @@ void main() {
         float here = height_at(p);
         float slope = (height_at(p + vec2(step_wide, 0.0)) - here
                        + height_at(p + vec2(0.0, step_wide)) - here) / step_wide;
+        slope *= clamp(ppc / @SLOPES_FROM@, @SLOPES_LEAST@, 1.0);
         rgb = mix(rgb, @LIT@, clamp(@LIT_SLOPE@ * slope, 0.0, 0.55));
         rgb = mix(rgb, @ROCK@, clamp(-@DARK_SLOPE@ * slope, 0.0, 0.75));
     }
@@ -439,11 +445,13 @@ float drawn(float wide, float away) {
 }
 
 void main() {
-    bool route = kind > 1.5;
+    bool route = kind > 1.5 && kind < 2.5;
     if (route != (layer > 0)) discard;
     if (route) {
         colour = ROUTE[layer - 1];
         colour.a *= drawn(ROUTE_WIDE[layer - 1], abs(off));
+    } else if (kind > 2.5) {
+        colour = vec4(@TRACK_INK@, drawn(@PLAIN_WIDE@, abs(off)));
     } else {
         float tick = abs(fract(run / @TICKS_APART@) - 0.5) * @TICKS_APART@;
         float across = drawn(@TICK_WIDE@, tick) * drawn(2.0 * @TICK_REACH@, abs(off));
@@ -463,8 +471,9 @@ CORNER = 7
 
 @dataclass(frozen=True, eq=False)
 class Way:
-    """A line on the map through these points, in cells: SINGLE or DOUBLE track, or the RUN of the
-    schedule."""
+    """A line on the map through these points, in cells, or many lines of as many points each, a
+    table of points for every one: SINGLE or DOUBLE track, where a schedule may RUN, or PLAIN track
+    on a small map."""
 
     points: npt.NDArray[np.float64]
     kind: int = SINGLE
@@ -488,24 +497,30 @@ def way_corners(ways: Sequence[Way]) -> npt.NDArray[np.float32]:
     triangles of no size."""
     strips = [np.zeros((0, CORNER))]
     for way in ways:
-        points = np.asarray(way.points, dtype=np.float64)
-        steps = np.diff(points, axis=0)
-        long = np.hypot(steps[:, 0], steps[:, 1])
-        points, steps, long = points[np.append(True, long > 0)], steps[long > 0], long[long > 0]
-        if not len(steps):
+        lines = np.asarray(way.points, dtype=np.float64)
+        if lines.ndim == 2:
+            onward = np.hypot(*np.diff(lines, axis=0).T) > 0
+            lines = lines[np.append(True, onward)][None]
+        count, points = lines.shape[:2]
+        if not count or points < 2:
             continue
-        sides = np.stack([-steps[:, 1], steps[:, 0]], axis=1) / long[:, None]
-        before, after = np.vstack([sides[:1], sides]), np.vstack([sides, sides[-1:]])
-        # Halfway between the sides of the steps meeting there, and as much longer as it takes to
-        # keep the strip as wide round the bend.
-        middle = before + after
-        middle *= (2 / np.maximum((middle**2).sum(axis=1), 0.5))[:, None]
-        strip = np.zeros((2 * len(points), CORNER))
-        for side, corners in ((-1.0, strip[0::2]), (1.0, strip[1::2])):
-            corners[:, :2], corners[:, 2:4] = points, middle
-            corners[:, 4], corners[:, 5] = side, np.append(0.0, np.cumsum(long))
-            corners[:, 6] = way.kind
-        strips.append(np.concatenate([strip[:1], strip, strip[-1:]]))
+        steps = np.diff(lines, axis=1)
+        long = np.hypot(steps[..., 0], steps[..., 1])
+        sides = np.stack([-steps[..., 1], steps[..., 0]], axis=-1) / long[..., None]
+        # Halfway between the sides of the steps meeting at a point, and as much longer as it takes
+        # to keep the strip as wide round the bend.
+        middle = np.concatenate([sides[:, :1], sides], axis=1)
+        middle = middle + np.concatenate([sides, sides[:, -1:]], axis=1)
+        middle *= (2 / np.maximum((middle**2).sum(axis=-1), 0.5))[..., None]
+        strip = np.zeros((count, points, 2, CORNER))
+        strip[..., :2], strip[..., 2:4] = lines[:, :, None], middle[:, :, None]
+        strip[..., 4] = (-1.0, 1.0)
+        strip[:, 1:, :, 5] = np.cumsum(long, axis=1)[..., None]
+        strip[..., 6] = way.kind
+        strip = strip.reshape(count, 2 * points, CORNER)
+        strips.append(
+            np.concatenate([strip[:, :1], strip, strip[:, -1:]], axis=1).reshape(-1, CORNER)
+        )
     return np.concatenate(strips).astype(np.float32)
 
 
@@ -542,6 +557,8 @@ def land_source() -> str:
         "RIDGES_POINTS": glsl_number(RIDGES_APART[1]),
         "LIT_SLOPE": glsl_number(SLOPES[0]),
         "DARK_SLOPE": glsl_number(SLOPES[1]),
+        "SLOPES_FROM": glsl_number(SLOPES_FROM),
+        "SLOPES_LEAST": glsl_number(SLOPES_LEAST),
         "BROOK_CELLS": glsl_number(BROOK_WIDE[0]),
         "BROOK_POINTS": glsl_number(BROOK_WIDE[1]),
         "NOT_OWNED": glsl_number(NOT_OWNED),
@@ -565,6 +582,7 @@ def lines_sources() -> tuple[str, str]:
         "TICK_WIDE": glsl_number(TICK_WIDE),
         "SINGLE_WIDE": glsl_number(TRACK_WIDE[0]),
         "DOUBLE_WIDE": glsl_number(TRACK_WIDE[1]),
+        "PLAIN_WIDE": glsl_number(PLAIN_WIDE),
         "TRACK_INK": _vec3(TRACK_INK),
         "ROUTE": ", ".join(f"vec4({_vec3(rgb)}, {glsl_number(a)})" for rgb, a, _ in ROUTE),
         "ROUTE_WIDE": ", ".join(glsl_number(wide) for _, _, wide in ROUTE),
@@ -620,6 +638,10 @@ class PaperShader:
     def __del__(self) -> None:
         let_go(self._cells)
 
+    def another(self) -> PaperShader:
+        """Another map by the same programs, told its land and railway anew."""
+        return PaperShader(self._land, self._lines)
+
     def set_land(self, cells: npt.NDArray[np.uint8], version: object) -> None:
         """Takes what every cell holds (paper_cells), as it is at `version`."""
         rows, cols = cells.shape[:2]
@@ -642,24 +664,30 @@ class PaperShader:
         self._drawn = None
 
     def draw(
-        self, size: tuple[int, int], origin: tuple[float, float], ppc: float, density: float
+        self,
+        size: tuple[int, int],
+        origin: tuple[float, float],
+        ppc: float,
+        density: float,
+        fine: float = 1.0,
     ) -> int:
         """The texture of the map `size` device pixels big, the map point `origin` at its top left
-        corner, `ppc` of those pixels a cell wide and `density` of them to a point. Drawn again
-        only if any of these, the land or the railway changed."""
-        key = (size, origin, ppc, density)
+        corner, `ppc` of those pixels a cell wide and `density` of them to a point, the trees and
+        all else on the land `fine` times their size. Drawn again only if any of these, the land or
+        the railway changed."""
+        key = (size, origin, ppc, density, fine)
         if self._target.fit(*size) or self._drawn != key:
-            shared = {
-                "origin": ("2f", origin),
-                "ppc": ("1f", (ppc,)),
-                "density": ("1f", (density,)),
-            }
+            shared = {"origin": ("2f", origin), "ppc": ("1f", (ppc,))}
             with gl_state_kept():
                 GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, self._target.framebuffer)
                 GL.glViewport(0, 0, *size)
                 GL.glDisable(GL.GL_SCISSOR_TEST)
                 GL.glDisable(GL.GL_BLEND)
-                whole = {"cells": ("1i", (0,)), "cells_size": ("2i", self._cells_size)}
+                whole = {
+                    "density": ("1f", (density * fine,)),
+                    "cells": ("1i", (0,)),
+                    "cells_size": ("2i", self._cells_size),
+                }
                 use(self._land, {**shared, **whole}, (self._cells,))
                 GL.glBindVertexArray(self._whole)
                 GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4)
@@ -670,7 +698,11 @@ class PaperShader:
                     )
                     GL.glBindVertexArray(self._strips)
                     for layer in range(len(ROUTE) + 1):
-                        own = {"size": ("2f", size), "layer": ("1i", (layer,))}
+                        own = {
+                            "density": ("1f", (density,)),
+                            "size": ("2f", size),
+                            "layer": ("1i", (layer,)),
+                        }
                         use(self._lines, {**shared, **own}, ())
                         GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, self._count)
             self._drawn = key

@@ -13,7 +13,7 @@ from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station
 from railroads.sim.trains import Stop, Train
 from railroads.ui import palette
-from railroads.ui.minimap import Panel
+from railroads.ui.minimap import MapFrame, Panel
 from railroads.ui.pixel.paper_shader import RUN
 from railroads.ui.route_map import (
     EDGE_INSET,
@@ -23,7 +23,6 @@ from railroads.ui.route_map import (
     LEAST_WANTED,
     MOST_ZOOM,
     TOOLTIP_DELAY,
-    MapFrame,
     Marks,
     RouteMap,
     add_stop,

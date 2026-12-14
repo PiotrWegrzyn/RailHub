@@ -642,8 +642,12 @@ The ideas every change to the game should follow.
 - What a window can open beside it, such as a station's facilities, slides out of its side as a
   drawer, level with its top, like the next page of a book.
 - A figure that needs explaining gets a (?) beside it that explains it on hover.
+- The notice of a month in which something was built near a station shows a picture of the building
+  as it stands on the map, its name and the station's.
 - The map beside a schedule is a railway map printed on paper, as of old: pale woods of little
   trees, hills and mountains softly shaded, rivers, towns as the blocks of their houses, land not
   bought yet fainter. Track is a thin ticked line and where the schedule runs a broad bronze one,
   its stops numbered; it shows all of where the schedule runs, or every station while it has no
-  stops. Names on it never run into each other, a station or the track.
+  stops. Names on it never run into each other, a station or the track. The small map in the corner
+  and the world map beside it are printed on the same paper: the land drawn finer, track a plain
+  thin line, stations rings, and what the view shows framed, with the rest a little shaded.

@@ -138,9 +138,11 @@ class MapTools:
         if build.moving is None:
             build.say("The station can't go there.")
             return
-        done = view.game.move_station(build.moving, cell, self.station_ends(cell))
+        moving = build.moving
+        done = view.game.move_station(moving, cell, self.station_ends(cell))
         if not self._said(done, "station"):
             return
+        view.summaries.station_moved(moving, cell)
         build.choose(Tool.NONE)
         view.station_window.station = cell
         view.buildings_changed(done.changed)
