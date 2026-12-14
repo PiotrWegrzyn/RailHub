@@ -4,7 +4,8 @@ glowing brass with corner brackets and titles in spaced capitals between fading 
 shows a tile, its level, what its next level adds, the icon of the need its goods meet or of the
 goods themselves with a triangle for the way their prices go once picked, hovered for what a unit
 of each earns now and then, on supply what the next level puts up on the map and on demand the
-buyer it opens next; hovering a demand card lists every buyer it opens under it. Above every card a row of marks stands for its levels, reached and
+buyer it opens next; hovering a demand card lists every buyer it opens under it, and the (?) on a
+supply card the odds of every building its levels can put up on this map. Above every card a row of marks stands for its levels, reached and
 ahead, from where the lowest on its board stood when the era came: a mark for a level that brings
 more than its share (railroads.sim.level_perks) shows what, and hovering one tells of it. The
 cards grow as large as the screen lets them.
@@ -16,12 +17,16 @@ Y, it shows the same two boards to look at, a slide apart."""
 
 import math
 import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from imgui_bundle import hello_imgui, imgui
+from imgui_bundle import icons_fontawesome_4 as fa
 
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import Good, Need, freight_of
 from railroads.sim.level_perks import Perk, opened_at, perks
+from railroads.sim.rarity import RARITY
 from railroads.sim.tiles import (
     ERAS,
     MOST_APART,
@@ -66,6 +71,7 @@ from railroads.ui.theme import (
     color_u32,
     colored,
     draw_good_icon,
+    rarity_rgba,
     window_top,
 )
 from railroads.words import dollars
@@ -227,7 +233,17 @@ def orders_line(tile: Tile, level: int) -> str:
     if len(kinds) == 1:
         return f"Puts up {kinds[0]}" if many == 1 else f"Puts up {many} × {kinds[0]}"
     big = " big works" if orders.big else ""
-    return f"Puts up {many}{big} drawn by rarity from {len(kinds)} kinds"
+    return f"Puts up {many}{big} drawn from {len(kinds)} kinds"
+
+
+def odds_rows(shares: Mapping[BuildingKind, float]) -> list[tuple[BuildingKind, str]]:
+    """Every building a tile's supply levels can put up now with its odds, the likeliest first,
+    to a tenth of a percent under one."""
+    return [
+        (kind, f"{share:.1%}" if share < 0.01 else f"{share:.0%}")
+        for kind, share in shares.items()
+        if share > 0
+    ]
 
 
 def level_line(board: Board, tile: Tile, level: int) -> str:
@@ -438,6 +454,8 @@ class TilesWindow:
         self._slid_at = 0.0
         # Whether the screen was drawn on the frame before, to bring it to the front as it opens.
         self._drawn = False
+        # The odds of every building a supply tile can put up on the map in play.
+        self._odds: Callable[[Tile], Mapping[BuildingKind, float]] | None = None
 
     def must_choose(self, year: int) -> bool:
         """Whether the game must wait on the picks for a year; begins waiting on them if so."""
@@ -476,8 +494,15 @@ class TilesWindow:
         start = width - target
         return start + (target - start) * share
 
-    def draw(self, tiles: Tiles, beside: float = 0.0) -> None:
-        """Draws the boards, leaving so much of the screen free on the right, `beside`."""
+    def draw(
+        self,
+        tiles: Tiles,
+        beside: float = 0.0,
+        odds: Callable[[Tile], Mapping[BuildingKind, float]] | None = None,
+    ) -> None:
+        """Draws the boards, leaving so much of the screen free on the right, `beside`, with the
+        `odds` of every building a supply tile can put up on the map in play."""
+        self._odds = odds
         if not (self.open or self.choosing):
             self._drawn = False
             return
@@ -651,13 +676,60 @@ class TilesWindow:
             self._draw_unlock(draw_list, card, low, high, max(y + small * 1.5, floor), small)
         if picking and not pickable:
             draw_list.add_rect_filled(low, high, color_u32(SHADE), 6.0)
-        if hovered and not on_arrow:
+        on_mark = board == Board.SUPPLY and self._draw_odds(
+            draw_list, card, low, high, font, hovered
+        )
+        if hovered and not on_arrow and not on_mark:
             self._tip(card, board, low, high)
         if clicked and picking:
             if card.picked:
                 tiles.unpick(board, card.tile)
             elif card.can_pick:
                 tiles.pick(board, card.tile)
+
+    def _draw_odds(
+        self,
+        draw_list: imgui.ImDrawList,
+        card: Card,
+        low: imgui.ImVec2,
+        high: imgui.ImVec2,
+        size: float,
+        hovered: bool,
+    ) -> bool:
+        """The (?) under a supply card's title, listing on hover the odds of every building its
+        next level can put up on this map; returns whether it is hovered."""
+        orders = SUPPLY_ORDERS[card.tile]
+        many = orders.draws(card.number + 1)
+        if self._odds is None or not many or len(orders.pool) < 2:
+            return False
+        side = size * 1.15
+        corner = imgui.ImVec2(high.x - side - 8, low.y + 10 + size * 1.4)
+        far = imgui.ImVec2(corner.x + side, corner.y + side)
+        draw_list.add_text(
+            imgui.get_font(), side, corner, color_u32(BRASS), fa.ICON_FA_QUESTION_CIRCLE
+        )
+        if not (hovered and imgui.is_mouse_hovering_rect(corner, far)):
+            return False
+        shares = self._odds(card.tile)
+        self._beside(low, high)
+        imgui.begin_tooltip()
+        colored(BRASS, f"Level {card.number + 1} puts up {many}, drawn by these odds")
+        if imgui.begin_table("odds", 2, imgui.TableFlags_.sizing_fixed_fit.value):
+            for kind, share in odds_rows(shares):
+                imgui.table_next_row()
+                imgui.table_next_column()
+                colored(rarity_rgba(RARITY[kind]), kind.value)
+                imgui.table_next_column()
+                imgui.text(share)
+            imgui.end_table()
+        imgui.push_text_wrap_pos(size * 24)
+        none = [kind.value for kind, share in shares.items() if not share]
+        if none:
+            colored(TEXT_DIM, f"Can't come up on this map now: {', '.join(none)}.")
+        colored(TEXT_DIM, "A building that has newly opened comes up for sure on the next level.")
+        imgui.pop_text_wrap_pos()
+        imgui.end_tooltip()
+        return True
 
     @staticmethod
     def _draw_marks(tiles: Tiles, board: Board, card: Card, marks: range, size: float) -> None:
@@ -787,10 +859,9 @@ class TilesWindow:
         draw_list.pop_clip_rect()
 
     @staticmethod
-    def _tip(card: Card, board: Board, low: imgui.ImVec2, high: imgui.ImVec2) -> None:
-        """What a card stands for, beside it on the side with more room, so it stays on the
-        screen and leaves the cards in the next row to be seen: on supply what its next level
-        puts up, on demand every buyer it opens."""
+    def _beside(low: imgui.ImVec2, high: imgui.ImVec2) -> None:
+        """Puts the next tooltip beside a card on the side with more room, so it stays on the
+        screen and leaves the cards in the next row to be seen."""
         screen = imgui.get_io().display_size
         right = (low.x + high.x) / 2 < screen.x / 2
         lower = (low.y + high.y) / 2 > screen.y / 2
@@ -798,6 +869,12 @@ class TilesWindow:
             (high.x + 4 if right else low.x - 4, high.y if lower else low.y),
             pivot=(0.0 if right else 1.0, 1.0 if lower else 0.0),
         )
+
+    @staticmethod
+    def _tip(card: Card, board: Board, low: imgui.ImVec2, high: imgui.ImVec2) -> None:
+        """What a card stands for, beside it: on supply what its next level puts up, on demand
+        every buyer it opens."""
+        TilesWindow._beside(low, high)
         imgui.begin_tooltip()
         colored(BRASS, f"Level {card.number + 1}: +{card.step:.0%} {WORDS[board]}")
         orders = level_line(board, card.tile, card.number + 1)
