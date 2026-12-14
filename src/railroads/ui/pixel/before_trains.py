@@ -234,7 +234,7 @@ class BeforeTrains:
         key = (sprite, fine)
         kept = self._pictures.get(key)
         if kept is None:
-            pixels, (ax, ay) = _pixels(sprite, fine)
+            pixels, (ax, ay) = sprite_pixels(sprite, fine)
             texture = hello_imgui.create_texture_gpu_from_rgba_data(np.ascontiguousarray(pixels))
             size = (pixels.shape[1], pixels.shape[0])
             kept = self._pictures[key] = _Shown(texture, (-int(ax), -int(ay)), size)
@@ -244,7 +244,7 @@ class BeforeTrains:
         return kept
 
 
-def _pixels(sprite: int, fine: int) -> tuple[np.ndarray, np.ndarray]:
+def sprite_pixels(sprite: int, fine: int) -> tuple[np.ndarray, np.ndarray]:
     """A sprite's RGBA bytes drawn `fine` pixels to an art pixel, and its anchor: from the sheets
     every map holds, or from a zip of sprites, which unpacks this one alone."""
     if fine not in SHEETS:
