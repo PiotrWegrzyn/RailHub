@@ -103,7 +103,8 @@ The ideas every change to the game should follow.
   kept 80% satisfied from 1850 grows into a mega one by about 2000. Heavy industry, kept away by
   the people beside it, breeds as much more strongly, so it grows as fast at the edge of a town.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
-  them. Homes starving for ten years die out, everything else after thirty.
+  them. Churches stand too, whatever they go without. Homes starving for ten years die out,
+  everything else after thirty.
 - A processor is satisfied only by what it makes and sells and by the bonus goods it builds
   with, the building materials every works takes but those that make them, never by a full
   stockpile.

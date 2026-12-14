@@ -118,13 +118,16 @@ def test_a_steel_mill_with_coal_but_no_iron_is_unsatisfied_however_full_its_stoc
     assert share[mill] == 0.0
 
 
-def test_one_off_buildings_wait_for_what_they_need_however_long_it_takes() -> None:
-    growth = standing(((5, 5), BuildingKind.RAILWAY_WORKS))
+@pytest.mark.parametrize("kind", [BuildingKind.RAILWAY_WORKS, BuildingKind.CHURCH])
+def test_one_off_buildings_and_churches_wait_for_what_they_need_however_long_it_takes(
+    kind: BuildingKind,
+) -> None:
+    growth = standing(((5, 5), kind))
 
     run(growth, DIE_AFTER_MONTHS + 12)
 
-    assert BuildingKind.RAILWAY_WORKS in UNDYING
-    assert growth.counts[BuildingKind.RAILWAY_WORKS][5, 5] == 1
+    assert kind in UNDYING
+    assert growth.counts[kind][5, 5] == 1
 
 
 def test_a_steel_mill_with_coal_but_no_iron_lives_on_its_stockpile() -> None:
