@@ -978,7 +978,7 @@ HOP_GARDENS = Ladder(
         temperature={Temperature.COLD: 0.3, Temperature.HOT: 0.2},
         open_field=OPEN_FIELD,
     ),
-    base=0.054,
+    base=0.081,
     crowded_at=FARMS_CROWDED_OUT,
 )
 
@@ -1102,7 +1102,7 @@ WORKS = (
     _works(BuildingKind.TANK_FACTORY, {IND: 9}, 0, 40_000, base=40),
     _works(BuildingKind.BRICKWORKS, {}, base=0.72, starving_years=250),
     _works(BuildingKind.GLASSWORKS, {}, base=0.324, starving_years=250),
-    _works(BuildingKind.BREWERY, {POP: TownLevel.VILLAGE}, base=8.5, starving_years=250),
+    _works(BuildingKind.BREWERY, {POP: TownLevel.VILLAGE}, base=4.6, starving_years=250),
     _works(BuildingKind.DISTILLERY, {POP: TownLevel.VILLAGE}, 1600, base=5.715, starving_years=250),
     SAKE_BREWERIES,
     SOY_SAUCE_BREWERIES,
