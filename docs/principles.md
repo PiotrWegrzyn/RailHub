@@ -585,7 +585,7 @@ The ideas every change to the game should follow.
   scale of its own. Coaches and the longest engines are a little shortened along, as on a layout.
   Only farm animals are drawn bigger, twice their size, and what stands in gardens and on squares
   for people to use, half as big again.
-- A building's colours follow what it makes and its tier: amber and copper for beer, white and
+- A building's colours follow what it makes and its tier: red copper for beer, white and
   blue for milk, glowing metal and steel grey for steel, each touched with the colour of its tier,
   the tier of what it makes. Homes show theirs in their roofs: grey and green houses, blue
   tenements, purple blocks of flats and gold skyscrapers.

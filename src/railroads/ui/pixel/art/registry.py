@@ -28,6 +28,7 @@ from railroads.ui.pixel.art import (
     aircraft,
     appliances,
     arms_and_rails,
+    breweries,
     cars,
     cement,
     chemical,
@@ -120,7 +121,6 @@ from railroads.ui.pixel.art.homes import TOWERS, flats, house, skyscraper, tenem
 from railroads.ui.pixel.art.homesteads import flax_farm, potato_farm, vineyard_farm
 from railroads.ui.pixel.art.hop_farm import hop_farm
 from railroads.ui.pixel.art.industry import (
-    brewery,
     brickworks,
     distillery,
     glassworks,
@@ -250,6 +250,11 @@ LIT_FARMS: dict[str, Callable[[], Sprite]] = {
     "hop_garden": hop_farm,
 }
 REFINERIES = {"refinery", "big_refinery", "mega_refinery"}
+BREWERIES = {
+    "brewery",
+    "mega_brewery",
+    *(laid_name("big_brewery", way) for way in LAYOUT_TURNS),
+}
 # The slender skyscrapers, built as lit models, and every look of a skyscraper: these among the
 # painted ones, after the modern blocks and before the famous towers of glass.
 SLENDER: tuple[Callable[[Scene], None], ...] = (
@@ -275,6 +280,7 @@ LIT = frozenset(
         *MIRROR_WORKS,
         *LIT_FARMS,
         *REFINERIES,
+        *BREWERIES,
         *(laid_name(mine, way) for mine in COAL_MINES for way in LAYOUT_TURNS),
         *STREET_LIFE,
         *CROSSINGS,
@@ -406,7 +412,7 @@ SPRITES: dict[str, Callable[[], Sprite]] = {
     "brickworks": brickworks,
     "cement_works": cement_works,
     "glassworks": glassworks,
-    "brewery": brewery,
+    "brewery": breweries.brewery,
     "distillery": distillery,
     "sake_brewery": sake_brewery,
     "tannery": tannery,
@@ -482,6 +488,7 @@ for _module in (
     cement,
     mega_cellars,
     mega_drinks,
+    breweries,
     mega_fire,
     mega_soy_factory,
     mega_leather,
