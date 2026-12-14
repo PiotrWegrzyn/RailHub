@@ -9,6 +9,7 @@ from railroads.sim.constructions import BuildingKind, Constructions
 from railroads.sim.events import orders_ended
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import LADDERS
+from railroads.sim.tilemap import Relief
 from railroads.sim.tiles import COAL_WINDS_DOWN, SUPPLY_ORDERS, Orders, Tile, of_year
 
 (MINES,) = [ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.MINE]
@@ -68,8 +69,9 @@ def test_what_cannot_come_up_leaves_its_odds_to_the_rest() -> None:
     assert shares == pytest.approx({BuildingKind.REFINERY: 0.6, BuildingKind.MINE: 0.4})
 
 
-def test_a_map_without_oil_has_no_odds_of_an_oil_well() -> None:
-    growth = Growth(Constructions(flat_map()), start_year=1900)
+def test_a_map_all_of_mountains_has_no_odds_of_an_oil_well() -> None:
+    mountains = np.full((12, 30), Relief.MOUNTAINS, dtype=np.uint8)
+    growth = Growth(Constructions(flat_map(relief=mountains)), start_year=1900)
 
     shares = growth.order_shares(Tile.OIL)
 

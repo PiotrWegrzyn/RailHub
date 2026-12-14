@@ -291,7 +291,7 @@ def place_map() -> TileMap:
         temperature=np.full(shape, Temperature.NORMAL, dtype=np.uint8),
         height_m=height,
         relief=relief,
-        deposits=np.zeros(shape, dtype=np.uint8),
+        garrisons=np.zeros(shape, dtype=bool),
     )
 
 

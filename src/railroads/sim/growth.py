@@ -1085,23 +1085,6 @@ class Growth:
                 self._reckon(place, cells, doublings)
                 place.highest = max(place.highest, float(place.chances[cells].max()))
 
-    def reweigh_deposits(self, cells: FlatIndices) -> None:
-        """Weighs the land again in these flat cells, sorted, for the ladders that grow only over a
-        deposit, once the deposits there changed (railroads.sim.happenings)."""
-        tile_map = self.constructions.tile_map
-        surroundings = Surroundings(tile_map, cells, self._near)
-        weighed: set[int] = set()
-        for place in self._places:
-            land = place.ladder.land
-            if land.deposit is None:
-                continue
-            if id(place.land) not in weighed:
-                weighed.add(id(place.land))
-                place.land[cells] = _unlocked(tile_map, cells, land.weights_in(surroundings))
-            place.cells = _allowed(place.cells, cells[place.land[cells] > 0], place.land)
-            self._reckon(place, cells)
-            place.highest = max(place.highest, float(place.chances[cells].max()))
-
     def run(self, months: int, rng: np.random.Generator, step: int = 1) -> None:
         """Grows these many months, `step` months at a time and what is left at the end."""
         for _ in range(months // step):
