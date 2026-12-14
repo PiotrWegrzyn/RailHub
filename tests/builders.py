@@ -49,7 +49,7 @@ def flat_map(
     temperature: npt.NDArray[np.uint8] | None = None,
     height_m: npt.NDArray[np.int16] | None = None,
     relief: npt.NDArray[np.uint8] | None = None,
-    deposits: npt.NDArray[np.uint8] | None = None,
+    garrisons: npt.NDArray[np.bool_] | None = None,
 ) -> TileMap:
     """A map of `rows` by `cols` hexagons 2 km across (or the grid given), flat temperate
     grassland at sea level wherever a layer is not given."""
@@ -64,7 +64,7 @@ def flat_map(
         temperature=layer(rows, cols, Temperature.NORMAL) if temperature is None else temperature,
         height_m=np.zeros((rows, cols), dtype=np.int16) if height_m is None else height_m,
         relief=layer(rows, cols, Relief.FLAT) if relief is None else relief,
-        deposits=deposits,
+        garrisons=garrisons,
     )
 
 
@@ -213,9 +213,9 @@ def grows_as(saved: SavedGame) -> Callable[..., SavedGame]:
     return made
 
 
-def square_map(size: int = 40, deposits: npt.NDArray[np.uint8] | None = None) -> TileMap:
+def square_map(size: int = 40, **layers: npt.NDArray[Any]) -> TileMap:
     """flat_map, as many cells across as down."""
-    return flat_map(size, size, deposits=deposits)
+    return flat_map(size, size, **layers)
 
 
 def make_game(cash: float = 1_000_000.0) -> Game:

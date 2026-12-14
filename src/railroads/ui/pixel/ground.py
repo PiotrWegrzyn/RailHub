@@ -1,7 +1,7 @@
 """The ground of the pixel map, worked out at one pixel per art pixel: broad soft patches of a few
 shades per biome, meadow, savanna, tundra and desert blended from their own kinds of ground,
 water shallow by the shore and deep away from it with lit waves, soft sandy shores, slopes lit from
-the top left by the land's real heights, small signs of deposits (sheep grazing wool land, rocks showing their ore elsewhere), fields of crops ploughed
+the top left by the land's real heights, fields of crops ploughed
 into the ground under farms and rows of trees under orchards. Hills and mountains are raised, lit
 and coloured by railroads.ui.pixel.relief. Textures come from noise over the map's plane and from
 each pixel's place, so chunks meet without seams and look the same each time they are drawn."""
@@ -15,7 +15,7 @@ import numpy.typing as npt
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.grids import Cell, FloatArray, Grid, HexGrid, IntArray
 from railroads.sim.steps import Steps, finish
-from railroads.sim.tilemap import Deposit, Relief, Terrain, TileMap
+from railroads.sim.tilemap import Relief, Terrain, TileMap
 from railroads.ui.biomes import Biome, biome_grid
 from railroads.ui.building_spots import (
     FARMSTEAD_HEADLAND,
@@ -44,8 +44,6 @@ from railroads.ui.pixel.ground_palette import (
     CLEARING_FRAY,
     CLEARING_WOBBLE,
     DEEP_WATER,
-    DEPOSIT_SIGNS,
-    DEPOSIT_SPECKS,
     DEPTH_FROM,
     DEPTH_SPAN,
     DESERT_GRAVEL,
@@ -96,7 +94,6 @@ from railroads.ui.pixel.ground_palette import (
     MEADOW_SHADE,
     MEADOWS,
     OPEN_WATER,
-    ORE_ROCK,
     PLAINS_SPAN,
     PLAINS_TINT,
     PLOT_FEATHER,
@@ -118,8 +115,6 @@ from railroads.ui.pixel.ground_palette import (
     SAVANNA_EARTH,
     SAVANNA_GRASS,
     SHALLOW,
-    SHEEP,
-    SHEEP_DARK,
     SHORE_MIX,
     SHORE_WATER,
     SLOPE_LIGHT,
@@ -399,8 +394,6 @@ class Ground:
             rgb[natural] *= self._natural(x[natural], y[natural])
         self._draw_streams(rgb, x, y, r, c, land, left, top)
         self._shores(rgb, water, rows, inside)
-        if self.tile_map.deposits is not None:
-            _sign_deposits(rgb, self.tile_map.deposits[r, c], left, top, wet)
         alpha = inside.astype(np.float32)
         if raised is not None:
             over = raised.top(rows)
@@ -1309,37 +1302,6 @@ def _over(under: FloatArray, colour: FloatArray, cover: FloatArray) -> None:
     cover = cover[..., None]
     under[..., :3] = under[..., :3] * (1 - cover) + colour * cover
     under[..., 3:] = under[..., 3:] * (1 - cover) + cover
-
-
-def _sign_deposits(
-    rgb: FloatArray,
-    deposit: npt.NDArray[np.uint8],
-    left: int,
-    top: int,
-    water: npt.NDArray[np.bool_],
-) -> None:
-    """Marks deposits with a few small signs: sheep grazing wool land, rocks with a vein of their
-    ore elsewhere; `rgb` is the ground from art pixel (`left`, `top`)."""
-    down, across = np.nonzero((deposit > 0) & (deposit != Deposit.GARRISON) & ~water)
-    if not len(down):
-        return
-    ix, iy = left + across, top + down
-    deposit = deposit[down, across]
-    colour = rgb[down, across]
-    lx, ly = ix % 12, iy % 12
-    here = table_hash(ix // 12, iy // 12, 71) > 1 - DEPOSIT_SIGNS
-    sheep = here & (deposit == Deposit.WOOL)
-    colour[sheep & (lx >= 4) & (lx <= 7) & (ly >= 5) & (ly <= 7)] = SHEEP
-    colour[sheep & (lx == 3) & (ly == 5)] = SHEEP_DARK
-    colour[sheep & ((lx == 4) | (lx == 7)) & (ly == 8)] = SHEEP_DARK
-    colour[sheep & (lx >= 4) & (lx <= 7) & (ly == 9)] *= 0.7
-    rock = here & (deposit != Deposit.WOOL)
-    stone = rock & (lx >= 4) & (lx <= 7) & (ly >= 6) & (ly <= 8) & ~((lx == 7) & (ly == 6))
-    colour[stone] = ORE_ROCK
-    vein = rock & (lx == 5) & (ly == 7)
-    colour[vein] = DEPOSIT_SPECKS[deposit[vein]]
-    colour[rock & (lx >= 4) & (lx <= 8) & (ly == 9)] *= 0.72
-    rgb[down, across] = colour
 
 
 def _round_share(woods: BoolArray, k: int) -> FloatArray:

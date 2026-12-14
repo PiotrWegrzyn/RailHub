@@ -8,7 +8,6 @@ from collections.abc import Sequence
 import numpy as np
 
 from railroads.sim.constructions import CELL_SPACE
-from railroads.sim.tilemap import Deposit
 from railroads.ui import building_spots
 from railroads.ui.biomes import Biome
 from railroads.ui.building_spots import farmstead_turn
@@ -31,10 +30,8 @@ PLOT_REACH = 32
 
 # The ground FRAGMENT lays itself, as BLOW_UP details it, by the kind it writes into its params'
 # red as kind / KINDS: 0 anything else, 1 desert, 2 jungle, 3 meadow, 4 savanna, 5 tundra,
-# 6 taiga and 7 badlands. On laid ground it marks a deposit's sign by writing that red SIGN_MARK 255ths lower, for
-# BLOW_UP to lay the sign there as a model.
+# 6 taiga and 7 badlands.
 KINDS = 8
-SIGN_MARK = 10
 
 # From how mountainous ground on the slope of a mountain hides the water and shores under it.
 BURIED = 0.4
@@ -946,75 +943,6 @@ vec3 jungle_detail(vec3 rgb, vec2 a, vec2 p) {
     }
     return rgb;
 }
-// A deposit's sign as a model lying on the ground: a boulder of rock with a vein of the deposit's
-// ore across it and two stones beside it, in the middle of the block of 12 art pixels where
-// FRAGMENT marked one (its params a little under their kind, the deposit in their green). `g` is
-// the art pixel point, `rgb` the ground there from 0 to 1.
-vec3 deposit_sign(vec3 rgb, vec2 g) {
-    ivec2 block = ivec2(floor(g / 12.0));
-    vec2 l = g - vec2(block) * 12.0;
-    if (l.x < 2.4 || l.x > 10.4 || l.y < 5.0 || l.y > 10.6) return rgb;
-    ivec2 at = block * 12 + ivec2(5, 7) - art_origin;
-    ivec2 size = textureSize(params, 0);
-    if (at.x < 0 || at.y < 0 || at.x >= size.x || at.y >= size.y) return rgb;
-    vec4 mark = texelFetch(params, at, 0);
-    float kind = round(mark.r * float(@KINDS@));
-    if (mark.r * 255.0 - kind * 255.0 / float(@KINDS@) > -0.5 * @SIGN_MARK_BYTES@) return rgb;
-    vec3 vein = VEINS[clamp(int(round(mark.g * 255.0)), 0, @SPECK_COUNT@ - 1)];
-    vec2 jiggle = vec2(mhash(block.x, block.y, 1301), mhash(block.x, block.y, 1302)) - 0.5;
-    vec2 middles[3] = vec2[3](vec2(6.1, 7.5) + 0.4 * jiggle, vec2(3.7, 8.6) - 0.3 * jiggle,
-                              vec2(8.7, 8.7) + vec2(0.3, -0.2) * jiggle.yx);
-    vec2 radii[3] = vec2[3](vec2(2.0, 1.4), vec2(0.8, 0.58), vec2(0.62, 0.46));
-    float shadow = 0.0;
-    for (int i = 0; i < 3; i++) {
-        vec2 under = (l - middles[i]) / radii[i] - vec2(0.5, 0.42);
-        shadow = max(shadow, smoothstep(1.2, 0.55, length(under)));
-    }
-    rgb = tone(rgb, -0.5 * shadow);
-    vec3 rock = mix(mix(@ORE_ROCK@, @MEADOW_ROCK@, 0.45), @MEADOW_ROCK_WARM@,
-                    0.4 * mhash(block.x, block.y, 1303));
-    float edge = 0.7 / max(scale, 1.0);
-    vec2 w = l + vec2(block) * 12.0;
-    for (int i = 2; i >= 0; i--) {
-        vec2 d = (l - middles[i]) / radii[i];
-        float turn = atan(d.y, d.x);
-        float rim = 1.0 + 0.13 * sin(turn * 3.0 + 6.2832 * mhash(block.x, block.y, 1310 + i))
-            + 0.07 * sin(turn * 5.0 + 6.2832 * mhash(block.x, block.y, 1320 + i));
-        float out_ = length(d) / rim;
-        float cover = 1.0 - smoothstep(1.0 - edge / radii[i].y, 1.0, out_);
-        if (cover <= 0.0) continue;
-        vec2 top = d + vec2(0.2, 0.32);
-        float facets = i == 0 ? 6.0 : 4.0;
-        float spin = mhash(block.x, block.y, 1330 + i);
-        float turned = (atan(top.y, top.x) / 6.2832 + spin) * facets;
-        float part = floor(turned);
-        float mid = (part + 0.5) / facets - spin;
-        vec2 way = vec2(cos(mid * 6.2832), sin(mid * 6.2832));
-        float crown = smoothstep(0.38, 0.5, length(top));
-        vec2 slope = mix(vec2(0.0), way * (0.55 + 0.35 * mhash(int(part) + block.x * 7, block.y + i, 1341)),
-                         crown) + 0.45 * d * smoothstep(0.55, 1.0, out_);
-        float k = 0.1 - 1.1 * (0.6 * slope.x + 0.8 * slope.y)
-            + 0.18 * (mhash(int(part) + block.x * 7, block.y + i, 1340) - 0.5);
-        k -= 0.55 * smoothstep(0.78, 1.0, out_) * smoothstep(-0.2, 0.6, d.y);
-        k += seen(0.3) * 0.3 * (n2(w, 0.3, 1342 + i) - 0.5) + seen(0.1) * 0.25 * (n2(w, 0.09, 1345) - 0.5);
-        float crack = min(abs(fract(turned) - 0.0), abs(fract(turned) - 1.0)) * length(top) * 6.2832
-            / facets * radii[i].y;
-        k -= seen(0.15) * 0.5 * crown * (1.0 - smoothstep(0.0, max(0.07, 0.6 / max(scale, 1.0)), crack));
-        vec3 here = tone(rock, clamp(k, -0.95, 0.5));
-        float lump = n2(w, 0.35, 1352);
-        if (i == 0) {
-            float a = 0.6 * (mhash(block.x, block.y, 1350) - 0.5);
-            float across = dot(l - middles[0], vec2(-sin(a), cos(a))) + 0.25 * (n2(w, 0.8, 1353) - 0.5);
-            float wide = max(0.09 + 0.07 * lump, 0.75 / max(scale, 1.0));
-            float seam = 1.0 - smoothstep(wide, wide + edge, abs(across));
-            seam *= 1.0 - smoothstep(0.82, 0.97, out_);
-            float glint = smoothstep(0.55, 0.8, n2(w, 0.08, 1354)) * seen(0.1);
-            here = mix(here, tone(vein, clamp(k * 1.1 + 0.1 + 0.6 * glint, -0.85, 1.0)), 0.85 * seam);
-        }
-        rgb = mix(rgb, here, cover);
-    }
-    return rgb;
-}
 // Small round heads, such as cotton grass, one in a share of the boxes 0.3 art pixels across: how
 // much of the pixel they cover.
 float heads(vec2 a, float share, float size, int seed) {
@@ -1238,7 +1166,6 @@ uniform int params_out;
 @TERRACE@
 const vec3 RAMPS[@RAMP_COUNT@] = vec3[@RAMP_COUNT@](@RAMPS@);
 const float BAYER[16] = float[16](@BAYER@);
-const vec3 SPECKS[@SPECK_COUNT@] = vec3[@SPECK_COUNT@](@SPECKS@);
 
 int fdiv(int a, int b) {
     return a >= 0 ? a / b : -((-a + b - 1) / b);
@@ -1477,41 +1404,13 @@ void main() {
     vec3 dry = rgb;
     if (!buried) rgb = shore(rgb, art, water);
     if (rgb != dry) grassy = 0.0;
-    uint deposit = info.g;
-    uint sign = 0u;
-    if (!water && deposit > 0u && deposit != @GARRISON@u
-            && hash(fdiv(ix, 12), fdiv(iy, 12), 71) > @SIGNS_ABOVE@) {
-        int lx = fmod(ix, 12), ly = fmod(iy, 12);
-        if (laid && grassy > 0.0 && deposit != @WOOL@u) {
-            if (lx == 5 && ly == 7) sign = deposit;
-        } else if (lx >= 3 && lx <= 8 && ly >= 5 && ly <= 9) {
-            grassy = 0.0;
-        }
-    }
-    if (sign == 0u && !water && deposit > 0u && deposit != @GARRISON@u && !(laid && grassy > 0.0)
-            && hash(fdiv(ix, 12), fdiv(iy, 12), 71) > @SIGNS_ABOVE@) {
-        int lx = fmod(ix, 12), ly = fmod(iy, 12);
-        if (deposit == @WOOL@u) {
-            if (lx >= 4 && lx <= 7 && ly >= 5 && ly <= 7) rgb = @SHEEP@;
-            if (lx == 3 && ly == 5) rgb = @SHEEP_DARK@;
-            if ((lx == 4 || lx == 7) && ly == 8) rgb = @SHEEP_DARK@;
-            if (lx >= 4 && lx <= 7 && ly == 9) rgb *= 0.7;
-        } else {
-            if (lx >= 4 && lx <= 7 && ly >= 6 && ly <= 8 && !(lx == 7 && ly == 6)) {
-                rgb = @ORE_ROCK@;
-            }
-            if (lx == 5 && ly == 7) rgb = SPECKS[deposit];
-            if (lx >= 4 && lx <= 8 && ly == 9) rgb *= 0.72;
-        }
-    }
     if (raised.y > 0.0 || raised.z > 0.0) {
         rgb = laid && grassy > 0.0
             ? terraced_colour(meadow_raised(rgb / 255.0, raised, art, p, meadow) * 255.0, raised, art, p)
             : raised_colour(rgb, raised, art, p, rocky);
     }
     if (params_out == 1) {
-        colour = vec4(sign > 0u ? grassy - @SIGN_MARK@ : grassy,
-                      sign > 0u ? float(sign) / 255.0 : meadow_lush,
+        colour = vec4(grassy, meadow_lush,
                       clamp((meadow_bare + 0.4) / 0.8, 0.0, 1.0),
                       clamp((meadow_snow + 0.2) / 0.8, 0.0, 1.0));
         return;
@@ -1718,7 +1617,6 @@ uniform float metres_per_unit;
 uniform int with_params;
 uniform mat2 to_plane;
 uniform vec2 projection_origin;
-const vec3 VEINS[@SPECK_COUNT@] = vec3[@SPECK_COUNT@](@VEINS@);
 @NOISE@
 @TEXTURE@
 @MEADOW_DETAIL@
@@ -1841,7 +1739,7 @@ vec4 raised_ground(vec2 p) {
     int kind = 0;
     for (int k = 1; k < @KINDS@; k++) if (most[k] > most[kind]) kind = k;
     if (kind == 0) {
-        colour.rgb = deposit_sign(detailed(colour.rgb, p, scale), g);
+        colour.rgb = detailed(colour.rgb, p, scale);
         return colour;
     }
     vec4 same = vec4(equal(kinds, ivec4(kind)));
@@ -1878,7 +1776,6 @@ vec4 raised_ground(vec2 p) {
     }
     if (rocks > 0.0) colour.rgb = mix(colour.rgb, rock_face(p, plane_at, hill.z, bare), rocks);
     if (white > 0.0) colour.rgb = mix(colour.rgb, snowed(p, hill.z, hill.w), white);
-    colour.rgb = deposit_sign(colour.rgb, g);
     return colour;
 }
 void main() {
@@ -2817,8 +2714,6 @@ def fragment_source() -> str:
             "RAMP_COUNT": str(len(ramps)),
             "RAMPS": ", ".join(ramps),
             "BAYER": ", ".join(glsl_number(v) for v in cpu.BAYER.ravel()),
-            "SPECK_COUNT": str(len(cpu.DEPOSIT_SPECKS)),
-            "SPECKS": ", ".join(_vec3(s) for s in cpu.DEPOSIT_SPECKS),
             "LAST_WATER": str(max(int(b) for b in cpu.WATER)),
             "STEPS": glsl_number(cpu.RELIEF_STEPS_PER_CELL),
             "HILL_LIFT": glsl_number(cpu.HILL_LIFT),
@@ -2853,12 +2748,6 @@ def fragment_source() -> str:
             "BEACH_NEAR": glsl_number(cpu.BEACH[0]),
             "BEACH_FAR": glsl_number(cpu.BEACH[1]),
             "SAND": _vec3(cpu.SAND),
-            "GARRISON": str(int(Deposit.GARRISON)),
-            "WOOL": str(int(Deposit.WOOL)),
-            "SIGNS_ABOVE": glsl_number(1 - cpu.DEPOSIT_SIGNS),
-            "SHEEP": _vec3(cpu.SHEEP),
-            "SHEEP_DARK": _vec3(cpu.SHEEP_DARK),
-            "ORE_ROCK": _vec3(cpu.ORE_ROCK),
             "N_24_41": _noise(2.4, 41),
             "N_75_42": _noise(0.75, 42),
             "N_22_43": _noise(0.22, 43),
@@ -2958,9 +2847,6 @@ def blow_up_source() -> str:
             "TREELINE_SPREAD": glsl_number(relief.TREELINE_SPREAD),
             "SNOWLINE": glsl_number(relief.SNOWLINE),
             "SNOWLINE_SPREAD": glsl_number(relief.SNOWLINE_SPREAD),
-            "SPECK_COUNT": str(len(cpu.DEPOSIT_SPECKS)),
-            "VEINS": ", ".join(_vec3(np.asarray(s) / 255) for s in cpu.DEPOSIT_SPECKS),
-            "ORE_ROCK": _vec3(np.asarray(cpu.ORE_ROCK) / 255),
         }
         | _meadow_names()
         | _laid_names()
@@ -2970,11 +2856,9 @@ def blow_up_source() -> str:
 
 def _laid_names() -> dict[str, str]:
     """How FRAGMENT tells BLOW_UP what it laid: the kind of ground in its params' red, out of
-    KINDS, and a deposit's sign SIGN_MARK under it."""
+    KINDS."""
     return {
         "KINDS": str(KINDS),
-        "SIGN_MARK": glsl_number(SIGN_MARK / 255),
-        "SIGN_MARK_BYTES": glsl_number(SIGN_MARK),
     }
 
 

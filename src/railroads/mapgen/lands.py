@@ -12,8 +12,8 @@ mountains, another patch of hills, a lake and a bay of the sea, plains for the r
 rivers, one running down from the mountains and one west from the lake. The lots around the
 square go on as the land beside them, plains and the big rivers only.
 
-Only the ragged edges are made with noise, the same every time; a game's seed still decides the
-deposits and everything that grows.
+Only the ragged edges are made with noise, the same every time; a game's seed still decides
+everything that grows.
 """
 
 import itertools

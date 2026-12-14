@@ -39,23 +39,6 @@ class Vegetation(IntEnum):
     FOREST = 2
 
 
-class Deposit(IntEnum):
-    NONE = 0
-    COPPER = 2
-    GOLD = 3
-    DIAMONDS = 4
-    OIL = 5
-    SALT = 6
-    WOOL = 8
-    GRAPES = 9
-    COTTON = 10
-    COFFEE = 11
-    RUBBER = 12
-    # Hidden ground where military outposts can open.
-    GARRISON = 13
-    INCENSE = 14
-
-
 class Temperature(IntEnum):
     COLD = 0
     NORMAL = 1
@@ -91,8 +74,8 @@ class TileMap:
     height_m: npt.NDArray[np.int16]
     relief: npt.NDArray[np.uint8]
     sources: tuple[str, ...] = ()
-    # Each cell's Deposit, placed when a game starts (railroads.mapgen.deposits).
-    deposits: npt.NDArray[np.uint8] | None = None
+    # Hidden military ground, placed when a game starts (railroads.mapgen.garrisons).
+    garrisons: npt.NDArray[np.bool_] | None = None
     # The cells on land next to the player's that the player has not bought (railroads.sim.lots),
     # where nothing grows or is built; None while there are none.
     locked: npt.NDArray[np.bool_] | None = None
@@ -203,7 +186,7 @@ class TileMap:
                 north=float(north),
                 mid_lat=self.bounds.projection_lat,
             ),
-            deposits=None if self.deposits is None else cut(self.deposits, Deposit.NONE),
+            garrisons=None if self.garrisons is None else cut(self.garrisons, 0).astype(bool),
             locked=None if self.locked is None else cut(self.locked, 1).astype(bool),
             **layers,
         )

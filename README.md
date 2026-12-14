@@ -349,8 +349,7 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
     palms of the deserts (`drylands`). Single trees stand only out on open land.
     Savanna is drawn like meadow in its own grasses: golden grass, greener damp patches and
     bare red earth. The ground under groves is worked out at the zoom's full resolution, like the
-    sprites, with strips of soil under rows of vines, hops, coffee and tea. Deposits show as small
-    signs: sheep grazing wool land, and rocks with a vein of their ore elsewhere.
+    sprites, with strips of soil under rows of vines, hops, coffee and tea.
   - **Roads of villages and towns** (`town_roads`, `road_surfaces`): a dirt track where few people
     live round a road, setts where more do, and streets with pavements in the middles of towns,
     asphalt once homes want cars. What goes along them (`kerbside`) goes by the surface and by the
@@ -633,14 +632,14 @@ than dry land unless a row names it:
 | Cannery, big cannery, mega cannery | 0.00000014 + 0.00000014 per doubling + 0.0019 per satisfied point (cannery x0.5) | population, ore x2, industry, trade x4, military | 1 food | from 1810 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Steel mill, big steel mill, mega steel mill | 0.00000052 + 0.00000052 per doubling + 0.005 per satisfied point (steel mill x0.333333) | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  |  | forest x0.2, hills x0.8, none in mountains, by river x1.5, by lake x1.2, by sea x1.2 |
 | Shipyard | 0.0000037 + 0.0000037 per doubling + 0.000015 per satisfied point (shipyard x10, industry x0.1) | population, ore x2, industry, trade x4, military | 1 trade |  | hills x0.3, none in mountains, never away from water, by sea x1, by lake x0.4, by river x0.3 |
-| Gold mine | 0.000015 + 0.000015 per doubling + 0.00006 per satisfied point | ore, industry |  | 1 a cell, 1 a neighbourhood | only over gold deposits |
-| Diamond mine | 0.00027 + 0.00027 per doubling + 0.0011 per satisfied point | ore, industry |  | 1 a cell, 1 a neighbourhood | only over diamonds deposits |
-| Oil well | 0.002 + 0.002 per doubling + 0.0081 per satisfied point | oil, industry |  | 1 a cell, 2 a neighbourhood | only over oil deposits |
-| Salt works | 0.00027 + 0.00027 per doubling + 0.0011 per satisfied point | ore, industry |  | 1 a cell, 1 a neighbourhood | by sea x1.5, by lake x1.5, only over salt deposits |
-| Cotton field | 0.00027 + 0.00027 per doubling + 0.0011 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 1 a neighbourhood | only over cotton deposits |
-| Coffee plantation | 0.00027 + 0.00027 per doubling + 0.0011 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1700, 1 a cell, 1 a neighbourhood | only over coffee deposits |
-| Rubber plantation | 0.002 + 0.002 per doubling + 0.0081 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 1 a neighbourhood | only over rubber deposits |
-| Incense grove | 0.0011 + 0.0011 per doubling + 0.0045 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 1 a neighbourhood | only over incense deposits |
+| Gold mine | 0.0000000075 + 0.0000000075 per doubling + 0.00000003 per satisfied point | ore, industry |  | 1 a cell, 1 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
+| Diamond mine | 0.0000000022 + 0.0000000022 per doubling + 0.000000009 per satisfied point | ore, industry |  | 1 a cell, 1 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
+| Oil well | 0.000000015 + 0.000000015 per doubling + 0.00000006 per satisfied point | oil, industry |  | 1 a cell, 2 a neighbourhood | barren x5, forest x0.3, hills x0.5, none in mountains, never by river, never by lake, never by sea |
+| Salt works | 0.000000015 + 0.000000015 per doubling + 0.00000006 per satisfied point | ore, industry |  | 1 a cell, 1 a neighbourhood | hot x1.5, by sea x3, by lake x1.5, none on flat land away from the sea and lakes |
+| Cotton field | 0.00000015 + 0.00000015 per doubling + 0.0000006 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, none on forest, none in hills, none in mountains, none in the cold, none in the mild, by river x2, by lake x1.5 |
+| Coffee plantation | 0.000000075 + 0.000000075 per doubling + 0.0000003 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1700 | none on barren, none in flat, none in mountains, none in the cold, none in the mild |
+| Rubber plantation | 0.000000037 + 0.000000037 per doubling + 0.00000015 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 2 a neighbourhood | none on barren, none on grass, none in mountains, none in the cold, none in the mild |
+| Incense grove | 0.000000015 + 0.000000015 per doubling + 0.00000006 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 1 a neighbourhood | none on grass, none on forest, hills x3, none in mountains, none in the cold, none in the mild |
 | Sawmill | 0.00000022 + 0.00000022 per doubling + 0.0000009 per satisfied point (sawmill x10, industry x0.1) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Textile mill, big textile mill, mega textile mill | 0.00000012 + 0.00000012 per doubling + 0.0019 per satisfied point (textile mill x0.5) | population, ore x2, industry, trade x4, military |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Furniture maker, big furniture maker, mega furniture maker | 0.000000074 + 0.000000074 per doubling + 0.0019 per satisfied point (furniture maker x0.5) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
@@ -1179,18 +1178,13 @@ neighbourhood, a little likelier the more people live around.
 
 ### Rare resources and eras
 
-Every new map gets deposits from its own geography and seed (`railroads.mapgen.deposits`), shown
-as coloured specks on the ground and named in the hex details: copper, gold and diamonds
-in mountains and the hills beside them; oil on inland plains; salt on sea coasts, hills and
-mountains; grapes on mild hills; cotton on hot plains; coffee on hot hills; rubber in hot
-forest; and, very rarely, incense on any land off the mountains. A map gets a number of clusters for its land, spread apart, closer together where little
-land allows them; those that do not fit are left out, and a map without the land for a resource
-has none. Each resource is worked only on its own deposit, at most once per neighbourhood.
-Deposits stay where the map put them, but they are being phased out: iron, copper and silver
-are dug on any mining land, and sheep farms and vineyards grow where the land suits them,
-whatever the deposits. What the
-deposits give are bonus goods to the buildings that use them as they are, such as salt and
-coffee for homes or incense for churches, and demands to the processors that work them up.
+Rare resources (`RESOURCES` in `railroads.sim.ladders`) come up where the land suits them, as every
+raw producer does: gold and diamonds on mining land, in mountains and the hills beside them; oil
+under plains and low hills away from water, most under deserts; salt on sea coasts and by lakes, in
+hills and in mountains; cotton on hot open plains; coffee on hot hills; rubber in the jungle; and
+incense in hot deserts. A map without the land for one has none. What they give are bonus goods to
+the buildings that use them as they are, such as salt and coffee for homes or incense for churches,
+and demands to the processors that work them up.
 
 Other works open anywhere by chance, a little likelier where people and industry are, whether
 or not their inputs are near, so their inputs usually have to be brought from far away. But a
@@ -1233,7 +1227,7 @@ that good exists.
 
 Outposts open from 1800 anywhere off the mountains, six times likelier in the forest, and breed
 from there, a little faster the more military points are around. Every map also gets 1 to 3
-hidden patches of military ground, 10 to 18 cells each and far apart (`Deposit.GARRISON`), and a
+hidden patches of military ground, 10 to 18 cells each and far apart (`railroads.mapgen.garrisons`), and a
 game that begins after 1800 starts with one base and two outposts on each patch besides those
 (`muster_garrisons` in `src/railroads/mapgen/seeding.py`). Three outposts in
 a neighbourhood become a base and two bases a headquarters. They are
@@ -1262,7 +1256,7 @@ picks under its buildings, each with its chance and, where none can come up now,
 | Novelty | From | Where | Wants each month | Sends |
 |---|---|---|---|---|
 | Royal palace | 1850 | by the biggest town, best on a hill or a river | 200 food, 50 wine, 20 porcelain, 20 furniture, 20 wax | 300 passengers |
-| Salt mine cathedral | 1850 | on a salt deposit | | 200 salt, 200 passengers |
+| Salt mine cathedral | 1850 | in hills or mountains | | 200 salt, 200 passengers |
 | Spa resort | 1850 | hills beside a river or lake | 100 food, 20 wine, 20 beer, 20 newspapers | 300 passengers |
 | World's Fair hall | 1880 to 1940 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 goods, 100 glass, 100 steel | 1,000 passengers |
 | Film studio | 1920 | by the biggest town, once it is a metropolis (100 population points nearby) | 50 chemicals, 50 clothes, 30 electronics (from 1960) | 200 passengers |
@@ -1666,7 +1660,7 @@ it gets, every month it hands out 213,769 faith and 100 wine made of water, and 
 3,000 bread and 2,000 fish from the 5 loaves and 2 fish it takes, and it is always satisfied. Each point of worship sends and wants 0.6 passengers
 (church 5, basilica 20, cathedral 50, St. Peter's Basilica 2137), and half as much mail like any
 other building. Honey counts as food; wax comes only from beekeepers and incense only from groves
-on its own rare deposits. Churches burn wax to make faith; homes take a little as a bonus until electric
+in hot deserts. Churches burn wax to make faith; homes take a little as a bonus until electric
 light in 1882, and theatres, the royal palace and hospitals always do, while furniture makers and
 shoe works make up to a quarter more with it.
 

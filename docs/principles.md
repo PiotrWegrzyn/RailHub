@@ -553,7 +553,6 @@ The ideas every change to the game should follow.
 - The badlands are a dry steppe: straw-coloured tussocks, low grey sage, gravel and here and there a
   small pan of cracked clay, flat and calm, so track and buildings lie on it as on any land.
   Cold mountains rise from tundra, and mountains hide the rivers their slopes rise over.
-- A deposit shows here and there as a model lying on the ground: a boulder with a vein of its ore.
 - Every kind of building is recognisable at a glance from a middle zoom and never looks like a
   house or like another kind: it shows what it is by its shape and by one subtle sign, such as a
   gilt diamond on a jeweller's roof, never by a cottage with a sign on it.

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from builders import flat_map
-from railroads.mapgen.deposits import place_deposits
+from railroads.mapgen.garrisons import place_garrisons
 from railroads.mapgen.seeding import (
     HISTORY_STEP,
     play_begins,
@@ -80,7 +80,7 @@ def history() -> Grown:
     tile_map = make_country()
     rng = np.random.default_rng(1)
     tile_map = replace(
-        tile_map, vegetation=tile_map.vegetation.copy(), deposits=place_deposits(tile_map, rng)
+        tile_map, vegetation=tile_map.vegetation.copy(), garrisons=place_garrisons(tile_map, rng)
     )
     constructions = Constructions(tile_map)
     rule = replace(BUSY, trade_every_months=HISTORY_STEP, forests_every_months=HISTORY_STEP)
