@@ -646,7 +646,8 @@ The ideas every change to the game should follow.
   drawer, level with its top, like the next page of a book.
 - A figure that needs explaining gets a (?) beside it that explains it on hover.
 - The notice of a month in which something was built near a station shows a picture of the building
-  as it stands on the map, its name and the station's.
+  as it stands on the map, framed in the colour of its rarity, its name and the station's; the
+  window it opens frames its pictures alike.
 - The map beside a schedule is a railway map printed on paper, as of old: pale woods of little
   trees, hills and mountains softly shaded, rivers, towns as the blocks of their houses, land not
   bought yet fainter. Track is a thin ticked line and where the schedule runs a broad bronze one,

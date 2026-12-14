@@ -14,6 +14,7 @@ from imgui_bundle import imgui
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.grids import Cell
 from railroads.sim.happenings import Headline
+from railroads.sim.rarity import RARITY
 from railroads.sim.summaries import MonthSummary, NewBuildings
 from railroads.ui import kit
 from railroads.ui.building_pictures import BuildingPictures
@@ -29,6 +30,8 @@ from railroads.ui.theme import (
     Rgba,
     bold,
     colored,
+    page_colour,
+    rarity_rgba,
     rgba_u32,
 )
 from railroads.words import times_over
@@ -53,6 +56,10 @@ MOST_ROWS = 2
 ROW_HEIGHT = 58.0
 REST_HEIGHT = 18.0
 TILE = (66.0, 52.0)
+TILE_ROUNDING = 5.0
+# The frame round a tile in the colour of its building's rarity, glowing a little outwards: how far
+# outside the tile each of its lines runs, how strong it is and how wide.
+FRAME = ((2.2, 0.16, 2.0), (1.0, 0.3, 2.0), (0.0, 1.0, 2.2))
 # The tile in the window a month opens, and how far its count and name stand from it and each other.
 WINDOW_TILE = (46.0, 36.0)
 WINDOW_GAP = 10.0
@@ -238,7 +245,7 @@ class SummariesPanel:
             draw_list.add_rect(low, high, rgba_u32(BRONZE_LIGHT), CARD_ROUNDING, thickness=2.0)
         if not note.seen:
             draw_list.add_rect_filled(
-                (low.x + 5, low.y + 9), (low.x + 8, high.y - 9), rgba_u32(BRONZE_LIGHT), 2.0
+                (low.x + 5, low.y + 9), (low.x + 8, high.y - 9), rgba_u32(BONE), 2.0
             )
         fresh = BRONZE_LIGHT if not note.seen else BONE
         if note.rows:
@@ -292,15 +299,25 @@ class SummariesPanel:
     def _draw_picture(
         self, draw_list: imgui.ImDrawList, low: Vec2, size: Vec2, kind: BuildingKind, gone: bool
     ) -> None:
-        """A building on a tile, faint if it was pulled down."""
+        """A building on a tile framed in the colour of its rarity, faint if it was pulled
+        down."""
         high = (low[0] + size[0], low[1] + size[1])
-        draw_list.add_rect_filled(low, high, rgba_u32(BEIGE), 5.0)
+        draw_list.add_rect_filled(low, high, rgba_u32(BEIGE), TILE_ROUNDING)
         texture, (wide, tall) = self.pictures.get(kind, (size[0] - 6, size[1] - 5))
         left, foot = low[0] + (size[0] - wide) / 2, high[1] - 3
         tint = rgba_u32((1.0, 1.0, 1.0, GONE_SOLID if gone else 1.0))
         draw_list.add_image(
             texture, (left, foot - tall), (left + wide, foot), (0.0, 0.0), (1.0, 1.0), tint
         )
+        red, green, blue, _ = page_colour(rarity_rgba(RARITY[kind]))
+        for out, share, thick in FRAME:
+            draw_list.add_rect(
+                (low[0] - out, low[1] - out),
+                (high[0] + out, high[1] + out),
+                rgba_u32((red, green, blue, share * (GONE_SOLID if gone else 1.0))),
+                TILE_ROUNDING + out,
+                thickness=thick,
+            )
 
     def _draw_change(self, kind: BuildingKind, count: int, count_width: float) -> None:
         """A line of the window: the building, how many more or fewer of it stand, ending where
