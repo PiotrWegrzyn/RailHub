@@ -85,3 +85,9 @@ of the 1850s still stands by the line in 2000 if nobody ever raised it. Raised o
 
 People split into two kinds, workers and travellers, instead of passengers all alike. What each
 kind does and where it goes is not decided yet. Raised on 2026-12-14.
+
+## More at the turn of the year
+
+The end of a year gets more than the choice of cards: a summary of the year and its reports, and
+last of all, once the cards are picked, what buildings they drew. What the summary holds is not
+decided yet. Raised on 2026-12-14.
