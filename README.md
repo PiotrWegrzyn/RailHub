@@ -856,12 +856,12 @@ window (H) lists the same.
 | Gold mine | 6 gold |  | 35 fuel (from oil and fuel demand 11) |
 | Diamond mine | 2 diamonds |  | 35 fuel (from oil and fuel demand 11) |
 | Silver mine | 8 silver |  |  |
-| Salt works | 36 salt |  | 30 fuel (from oil and fuel demand 11) |
-| Clay pit | 30 clay |  | 30 fuel (from oil and fuel demand 11) |
-| Limestone quarry | 20 limestone |  | 30 fuel (from oil and fuel demand 11) |
-| Sand pit | 10 sand |  | 30 fuel (from oil and fuel demand 11) |
+| Salt works | 36 salt |  | 35 fuel (from oil and fuel demand 11) |
+| Clay pit | 30 clay |  | 35 fuel (from oil and fuel demand 11) |
+| Limestone quarry | 20 limestone |  | 35 fuel (from oil and fuel demand 11) |
+| Sand pit | 10 sand |  | 35 fuel (from oil and fuel demand 11) |
 | Oil well (era 2) | 50 oil, 15 gas |  |  |
-| Logging camp | 24 logs |  | 3 machinery (from era 3), 20 fuel (from oil and fuel demand 11) |
+| Logging camp | 24 logs |  | 3 machinery (from era 3), 17.5 fuel (from oil and fuel demand 11) |
 | Port |  |  | 60 fuel (from era 2) |
 | Big port |  |  | 120 fuel (from era 2) |
 | Mega port |  |  | 250 fuel (from era 2) |
