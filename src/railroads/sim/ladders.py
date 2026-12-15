@@ -1054,7 +1054,6 @@ CLAY_PITS = Ladder(
     base=0.54,
     own_pull=PITS_PULL,
     most_per_cell=1,
-    most_nearby=2,
 )
 
 LIMESTONE_QUARRIES = Ladder(
@@ -1066,7 +1065,6 @@ LIMESTONE_QUARRIES = Ladder(
     base=0.4,
     own_pull=PITS_PULL,
     most_per_cell=1,
-    most_nearby=2,
 )
 
 SAND_PITS = Ladder(
@@ -1079,7 +1077,6 @@ SAND_PITS = Ladder(
     base=0.675,
     own_pull=PITS_PULL,
     most_per_cell=1,
-    most_nearby=2,
 )
 
 # Taverns pour a lot of beer and vodka, one to a neighbourhood, in villages (TownLevel), and come up
