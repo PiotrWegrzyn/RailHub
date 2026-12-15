@@ -1381,7 +1381,7 @@ around it before anything is handed out, and the stations buy it from the player
 price as it goes in; it then pays freight like any cargo when buildings take it out of a
 station, the one it went into or another a train carried it to. A train of the player's waiting
 at the station for a full load gets as much of it as it has room for before the station hands
-any out. Where the player controls a building, the shares drawer has a Reserved goods switch:
+any out, the train that came first filling up before the next. Where the player controls a building, the shares drawer has a Reserved goods switch:
 their part of what it makes then waits at the stations for their trains alone and is never
 handed out to the buildings around, and trains load it before anything else there. A building
 with no station near pays nothing. A station hands what it has to the player's own buildings before anyone else's,

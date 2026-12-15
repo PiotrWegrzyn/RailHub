@@ -299,7 +299,8 @@ The ideas every change to the game should follow.
   is taken goes back to its platform and leaves the other way.
 - Waiting for a full load is set car by car: every car has its own lock, and one lock at the head
   of the train shuts or opens them all. A train waits for its locked cars until they are full or
-  its engine pulls no more.
+  its engine pulls no more. Trains waiting at one station load in the order they came: the first
+  fills up before the next takes any of the same goods.
 - Changing a train's cargo or route does not break off its run; the change applies from its next
   visit.
 - What a train's cars and goods weigh slows it, but never makes it cost more to run or shortens

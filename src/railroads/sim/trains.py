@@ -1975,6 +1975,9 @@ class Train:
     arrivals: int = 0
     # How much longer it will wait at the stop it is leaving for its cars to fill, in months.
     waiting: float = 0.0
+    # Its place in the queue of trains waiting to load at that stop, the lowest first; 0 for one
+    # that hasn't waited there.
+    queued: int = 0
     # The station whose cars it pulls, where they were filled.
     loaded_at: Cell | None = None
     path: list[Point] = field(default_factory=list)
@@ -2142,6 +2145,7 @@ class Train:
         self.called = False
         self.arrivals = 0
         self.waiting = 0.0
+        self.queued = 0
         self.refuelling = 0.0
         self.path = []
         self.pace = 0.0
