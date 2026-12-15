@@ -28,7 +28,15 @@ from railroads.ui.palette import (
     MUTED,
     Rgba,
 )
-from railroads.ui.theme import bold, bold_font, color_u32, draw_good_icon, draw_wagon, tip
+from railroads.ui.theme import (
+    badged_width,
+    bold,
+    bold_font,
+    color_u32,
+    draw_badged_icon,
+    draw_wagon,
+    tip,
+)
 from railroads.words import plural
 
 # The least of a good the station holds for it to show.
@@ -625,7 +633,8 @@ def _draw_amount(
     """A good's or need's icon with an amount of it, big and bold, under its middle, in a card's
     half `width` wide."""
     draw = imgui.get_window_draw_list()
-    draw_good_icon(draw, flow.key, (low[0] + (width - CARD_ICON) / 2, low[1] + 3), CARD_ICON)
+    left = low[0] + (width - badged_width(flow.key, CARD_ICON)) / 2
+    draw_badged_icon(draw, flow.key, (left, low[1] + 3), CARD_ICON)
     big, text = imgui.get_font_size() * MONTH_SCALE, short_amount(amount)
     with bold():
         wide = text_width(text, big)
