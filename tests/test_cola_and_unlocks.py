@@ -54,7 +54,7 @@ def test_tenements_take_cars_and_appliances_a_demand_level_before_houses(
     assert taken == [True, False]
 
 
-def test_cola_bottling_plants_come_up_only_once_homes_want_cola() -> None:
+def test_cola_bottling_plants_come_up_only_once_manors_want_cola() -> None:
     activate(Tiles.until(2050))
     opened = first_year_at(Tile.FOOD, 13)
     ladder = next(ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.COLA_BOTTLER)
@@ -62,6 +62,25 @@ def test_cola_bottling_plants_come_up_only_once_homes_want_cola() -> None:
     states = [ladder_open(ladder, year) for year in (opened - 1, opened)]
 
     assert states == [False, True]
+
+
+@pytest.mark.parametrize(
+    ("packaging", "bottled"),
+    [({}, False), ({"GLASS": 50.0}, True), ({"PLASTICS": 50.0}, True), ({"STEEL": 10.0}, True)],
+)
+def test_a_cola_plant_must_have_glass_plastic_or_steel_to_bottle_in(
+    packaging: dict[str, float], bottled: bool
+) -> None:
+    activate(Tiles.until(2050))
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    economy.year = 2020
+    placed = counts(tile_map, ((8, 8), BuildingKind.COLA_BOTTLER, 1))
+    syrup = {"REFINED_SUGAR": 100.0, "CHEMICALS": 100.0, "COFFEE": 100.0}
+
+    trade = economy.trade(placed, holding(1000.0, **syrup, **packaging))
+
+    assert (trade.gathered.get(STATION, {}).get(Good.COLA, 0.0) > 0) == bottled
 
 
 def test_limestone_lets_a_chemical_works_make_up_to_half_as_much_again() -> None:

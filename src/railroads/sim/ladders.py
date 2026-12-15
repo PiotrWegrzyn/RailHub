@@ -475,7 +475,7 @@ MINING_LAND = Land(
 MINES = Ladder(
     kinds=(BuildingKind.MINE,),
     land=MINING_LAND,
-    base=25.2,
+    base=20.16,
     most_per_cell=2,
     most_nearby=8,
     from_year=1700,
@@ -484,7 +484,7 @@ MINES = Ladder(
 COPPER_MINES = Ladder(
     kinds=(BuildingKind.COPPER_MINE,),
     land=MINING_LAND,
-    base=3.15,
+    base=2.52,
     most_per_cell=1,
     most_nearby=2,
 )
@@ -492,14 +492,14 @@ COPPER_MINES = Ladder(
 SILVER_MINES = Ladder(
     kinds=(BuildingKind.SILVER_MINE,),
     land=MINING_LAND,
-    base=0.25,
+    base=0.2,
     most_per_cell=1,
     most_nearby=1,
 )
 IRON_MINES = Ladder(
     kinds=(BuildingKind.IRON_MINE,),
     land=MINING_LAND,
-    base=0.54,
+    base=0.432,
     most_per_cell=1,
     most_nearby=2,
 )
@@ -570,7 +570,7 @@ FISHERIES = Ladder(
 FACTORIES = Ladder(
     kinds=(BuildingKind.FACTORY, BuildingKind.BIG_FACTORY, BuildingKind.MEGA_FACTORY),
     land=FACTORY_LAND,
-    base=5,
+    base=4,
     merges={
         BuildingKind.FACTORY: Merge(needed=merging(1), pulled_down=merging(1)),
         BuildingKind.BIG_FACTORY: Merge(needed=merging(2), pulled_down=merging(2)),
@@ -585,7 +585,7 @@ FOOD_PLANTS = _merges(
     Ladder(
         kinds=(BuildingKind.FOOD_PLANT,),
         land=FACTORY_LAND,
-        base=1.8,
+        base=1.44,
         needs={Points.FOOD: 1},
         from_year=1810,
     )
@@ -602,7 +602,7 @@ STEEL_MILLS = _merges(
             relief={Relief.HILLS: 0.8, Relief.MOUNTAINS: 0.0},
             water={Terrain.RIVER: 1.5, Terrain.LAKE: 1.2, Terrain.SEA: 1.2},
         ),
-        base=7,
+        base=5.6,
     )
 )
 
@@ -613,7 +613,7 @@ SHIPYARDS = Ladder(
         relief={Relief.HILLS: 0.3, Relief.MOUNTAINS: 0.0},
         water={Terrain.LAND: 0.0, Terrain.SEA: 1.0, Terrain.LAKE: 0.4, Terrain.RIVER: 0.3},
     ),
-    base=50,
+    base=40,
     needs={Points.TRADE: 1},
 )
 
@@ -669,14 +669,14 @@ SALT_WORKS = Ladder(
 GOLD_MINES = Ladder(
     kinds=(BuildingKind.GOLD_MINE,),
     land=MINING_LAND,
-    base=0.1,
+    base=0.08,
     most_per_cell=1,
     most_nearby=1,
 )
 DIAMOND_MINES = Ladder(
     kinds=(BuildingKind.DIAMOND_MINE,),
     land=MINING_LAND,
-    base=0.03,
+    base=0.024,
     most_per_cell=1,
     most_nearby=1,
 )
@@ -799,7 +799,7 @@ GASWORKS = _merges(
     Ladder(
         kinds=(BuildingKind.GASWORKS,),
         land=FACTORY_LAND,
-        base=1.35,
+        base=1.08,
         from_year=1820,
         starving_years=250,
     )
@@ -810,7 +810,7 @@ GASWORKS = _merges(
 _BAKERY = Ladder(
     kinds=(BuildingKind.BAKERY,),
     land=TOWN_LAND,
-    base=16,
+    base=12.8,
     needs={Points.POPULATION: TownLevel.VILLAGE},
 )
 
@@ -818,7 +818,7 @@ BAKERIES = _merges(_BAKERY)
 
 # Butchers open in villages from 1600, the likelier the more people live around, like bakeries but
 # less often, about one to five bakeries.
-BUTCHERS = _merges(replace(_BAKERY, kinds=(BuildingKind.MEAT_FACTORY,), base=10, from_year=1600))
+BUTCHERS = _merges(replace(_BAKERY, kinds=(BuildingKind.MEAT_FACTORY,), base=8, from_year=1600))
 
 # Town crafts that come up, like bakeries, the likelier the more people live around: potters and
 # dairies as often as other crafts; tile works, foundries and sausage makers, which need two
@@ -847,24 +847,24 @@ def _town_craft(
 
 
 TOWN_CRAFTS = (
-    _town_craft(BuildingKind.POTTER, 8.01, least_people=TownLevel.VILLAGE, starving_years=250),
-    _town_craft(BuildingKind.DAIRY, 1.5, least_people=TownLevel.VILLAGE),
-    _town_craft(BuildingKind.TILE_WORKS, 0.324, 0, TownLevel.TOWN, 250),
-    _town_craft(BuildingKind.FOUNDRY, 1.8, 1800, starving_years=50),
-    _town_craft(BuildingKind.SAUSAGE_MAKER, 6, 1850, TownLevel.TOWN, 50),
-    _town_craft(BuildingKind.TOFU_MAKER, 4.5, least_people=TownLevel.VILLAGE),
-    _town_craft(BuildingKind.MISO_MAKER, 4.5, least_people=TownLevel.VILLAGE),
-    _town_craft(BuildingKind.FISH_DRYER, 9, least_people=TownLevel.VILLAGE),
-    _town_craft(BuildingKind.JUICE_WORKS, 3, 1870, starving_years=50),
-    _town_craft(BuildingKind.COLA_BOTTLER, 0.9, starving_years=50),
-    _town_craft(BuildingKind.CARPET_WEAVER, 1.8, 1700, TownLevel.TOWN, 250),
-    _town_craft(BuildingKind.SCULPTOR, 6, 0, TownLevel.TOWN, 250),
-    _town_craft(BuildingKind.PERFUMERY, 1.8, 1700, TownLevel.CITY, 250),
-    _town_craft(BuildingKind.CHOCOLATE_FACTORY, 4, 1830, TownLevel.TOWN, 250),
-    _town_craft(BuildingKind.CRYSTAL_GLASSWORKS, 1.8, 1700, TownLevel.CITY, 250),
-    _town_craft(BuildingKind.CLOCK_MAKER, 9, 1880, TownLevel.CITY, 50),
-    _town_craft(BuildingKind.MIRROR_MAKER, 9, 1700, TownLevel.CITY, 50),
-    _town_craft(BuildingKind.SADDLER, 1.8, 0, TownLevel.TOWN, 250),
+    _town_craft(BuildingKind.POTTER, 6.408, least_people=TownLevel.VILLAGE, starving_years=250),
+    _town_craft(BuildingKind.DAIRY, 1.2, least_people=TownLevel.VILLAGE),
+    _town_craft(BuildingKind.TILE_WORKS, 0.2592, 0, TownLevel.TOWN, 250),
+    _town_craft(BuildingKind.FOUNDRY, 1.44, 1800, starving_years=50),
+    _town_craft(BuildingKind.SAUSAGE_MAKER, 4.8, 1850, TownLevel.TOWN, 50),
+    _town_craft(BuildingKind.TOFU_MAKER, 3.6, least_people=TownLevel.VILLAGE),
+    _town_craft(BuildingKind.MISO_MAKER, 3.6, least_people=TownLevel.VILLAGE),
+    _town_craft(BuildingKind.FISH_DRYER, 7.2, least_people=TownLevel.VILLAGE),
+    _town_craft(BuildingKind.JUICE_WORKS, 2.4, 1870, starving_years=50),
+    _town_craft(BuildingKind.COLA_BOTTLER, 0.72, starving_years=50),
+    _town_craft(BuildingKind.CARPET_WEAVER, 1.44, 1700, TownLevel.TOWN, 250),
+    _town_craft(BuildingKind.SCULPTOR, 4.8, 0, TownLevel.TOWN, 250),
+    _town_craft(BuildingKind.PERFUMERY, 1.44, 1700, TownLevel.CITY, 250),
+    _town_craft(BuildingKind.CHOCOLATE_FACTORY, 3.2, 1830, TownLevel.TOWN, 250),
+    _town_craft(BuildingKind.CRYSTAL_GLASSWORKS, 1.44, 1700, TownLevel.CITY, 250),
+    _town_craft(BuildingKind.CLOCK_MAKER, 7.2, 1880, TownLevel.CITY, 50),
+    _town_craft(BuildingKind.MIRROR_MAKER, 7.2, 1700, TownLevel.CITY, 50),
+    _town_craft(BuildingKind.SADDLER, 1.44, 0, TownLevel.TOWN, 250),
 )
 
 # Buildings that only buy: manors in cities, theatres and hospitals, from 1850, in big cities
@@ -1131,62 +1131,62 @@ HOTELS = Ladder(
 SAKE_BREWERIES = _works(
     BuildingKind.SAKE_BREWERY,
     {POP: TownLevel.VILLAGE},
-    base=27,
+    base=21.6,
 )
 
 # Soy sauce breweries open in towns as distilleries do, once soy grows on the map.
 SOY_SAUCE_BREWERIES = _works(
     BuildingKind.SOY_SAUCE_BREWERY,
     {POP: TownLevel.VILLAGE},
-    base=27,
+    base=21.6,
 )
 
 # Works that open by people and industry alone: their inputs must be brought to them.
 # Works whose inputs seldom come together before the railway last starving_years long enough
 # that the land holds about as many in 1850 as it gains by 2040 when well served.
 WORKS = (
-    _works(BuildingKind.SAWMILL, {}, base=3),
+    _works(BuildingKind.SAWMILL, {}, base=2.4),
     # Textile mills open three times as often as they once did.
-    _works(BuildingKind.TEXTILE_MILL, {}, 1780, base=1.62, starving_years=250),
-    _works(BuildingKind.FURNITURE_MAKER, {}, base=0.99),
-    _works(BuildingKind.WINERY, {}, base=0.4),
-    _works(BuildingKind.BARREL_MAKER, {}, base=0.25, starving_years=250),
-    _works(BuildingKind.TOOL_WORKS, {IND: 3}, 0, base=1.62),
-    _works(BuildingKind.CHEMICAL_WORKS, {IND: 4}, 0, 20_000, base=3.6),
+    _works(BuildingKind.TEXTILE_MILL, {}, 1780, base=1.296, starving_years=250),
+    _works(BuildingKind.FURNITURE_MAKER, {}, base=0.792),
+    _works(BuildingKind.WINERY, {}, base=0.32),
+    _works(BuildingKind.BARREL_MAKER, {}, base=0.2, starving_years=250),
+    _works(BuildingKind.TOOL_WORKS, {IND: 3}, 0, base=1.296),
+    _works(BuildingKind.CHEMICAL_WORKS, {IND: 4}, 0, 20_000, base=2.88),
     # Nitrogen works fix the air's nitrogen with gas into fertiliser, once farms want it
     # (railroads.sim.tiles.KIND_OPENED_BY).
-    _works(BuildingKind.NITROGEN_WORKS, {IND: 4}, 0, 8_000, base=12),
-    _works(BuildingKind.REFINERY, {}, 0, 10_000, base=3.15),
-    _works(BuildingKind.CAR_FACTORY, {IND: 9}, 0, 40_000, base=36),
-    _works(BuildingKind.ELECTRONICS_PLANT, {IND: 4}, 0, 30_000, base=3.6),
-    _works(BuildingKind.PLANE_FACTORY, {IND: 9}, 0, 40_000, base=90),
-    _works(BuildingKind.TANK_FACTORY, {IND: 9}, 0, 40_000, base=40),
-    _works(BuildingKind.BRICKWORKS, {}, base=0.72, starving_years=250),
-    _works(BuildingKind.GLASSWORKS, {}, base=0.324, starving_years=250),
-    _works(BuildingKind.BREWERY, {POP: TownLevel.VILLAGE}, base=4.6, starving_years=250),
-    _works(BuildingKind.DISTILLERY, {POP: TownLevel.VILLAGE}, 1600, base=5.715, starving_years=250),
+    _works(BuildingKind.NITROGEN_WORKS, {IND: 4}, 0, 8_000, base=9.6),
+    _works(BuildingKind.REFINERY, {}, 0, 10_000, base=2.52),
+    _works(BuildingKind.CAR_FACTORY, {IND: 9}, 0, 40_000, base=28.8),
+    _works(BuildingKind.ELECTRONICS_PLANT, {IND: 4}, 0, 30_000, base=2.88),
+    _works(BuildingKind.PLANE_FACTORY, {IND: 9}, 0, 40_000, base=72),
+    _works(BuildingKind.TANK_FACTORY, {IND: 9}, 0, 40_000, base=32),
+    _works(BuildingKind.BRICKWORKS, {}, base=0.576, starving_years=250),
+    _works(BuildingKind.GLASSWORKS, {}, base=0.2592, starving_years=250),
+    _works(BuildingKind.BREWERY, {POP: TownLevel.VILLAGE}, base=3.68, starving_years=250),
+    _works(BuildingKind.DISTILLERY, {POP: TownLevel.VILLAGE}, 1600, base=4.572, starving_years=250),
     SAKE_BREWERIES,
     SOY_SAUCE_BREWERIES,
-    _works(BuildingKind.TANNERY, {}, base=0.45),
-    _works(BuildingKind.SHOE_FACTORY, {POP: TownLevel.VILLAGE}, 1850, base=0.8),
-    _works(BuildingKind.PAPER_MILL, {}, 1150, base=1.35),
-    _works(BuildingKind.PRINTING_WORKS, {}, 1600, PRINTING_CELLS, base=3.6),
-    _works(BuildingKind.SUGAR_REFINERY, {}, 1800, base=0.81),
-    _works(BuildingKind.PORCELAIN_WORKS, {}, 1710, base=1),
-    _works(BuildingKind.MACHINE_WORKS, {IND: 3}, 0, base=18),
-    _works(BuildingKind.CEMENT_WORKS, {}, 1840, base=1.8),
-    _works(BuildingKind.PLASTICS_WORKS, {IND: 4}, 0, 30_000, base=3.6),
-    _works(BuildingKind.APPLIANCE_FACTORY, {IND: 4}, 0, 30_000, base=3.6),
+    _works(BuildingKind.TANNERY, {}, base=0.36),
+    _works(BuildingKind.SHOE_FACTORY, {POP: TownLevel.VILLAGE}, 1850, base=0.64),
+    _works(BuildingKind.PAPER_MILL, {}, 1150, base=1.08),
+    _works(BuildingKind.PRINTING_WORKS, {}, 1600, PRINTING_CELLS, base=2.88),
+    _works(BuildingKind.SUGAR_REFINERY, {}, 1800, base=0.648),
+    _works(BuildingKind.PORCELAIN_WORKS, {}, 1710, base=0.8),
+    _works(BuildingKind.MACHINE_WORKS, {IND: 3}, 0, base=14.4),
+    _works(BuildingKind.CEMENT_WORKS, {}, 1840, base=1.44),
+    _works(BuildingKind.PLASTICS_WORKS, {IND: 4}, 0, 30_000, base=2.88),
+    _works(BuildingKind.APPLIANCE_FACTORY, {IND: 4}, 0, 30_000, base=2.88),
 )
 
 # The only source of guns when play begins.
-GUN_FACTORIES = _works(BuildingKind.GUN_FACTORY, {}, 1800, 26_000, base=2.7, starving_years=250)
+GUN_FACTORIES = _works(BuildingKind.GUN_FACTORY, {}, 1800, 26_000, base=2.16, starving_years=250)
 
 AIRPORTS = _works(BuildingKind.AIRPORT, {POP: TownLevel.BIG_CITY}, 1920, 20_000, base=10)
 
 # Buyers found only in big cities, a handful to a map, each far from the others.
 JEWELLERS = replace(
-    _works(BuildingKind.JEWELLER, {POP: TownLevel.BIG_CITY}, land_cells_each=26_000, base=500),
+    _works(BuildingKind.JEWELLER, {POP: TownLevel.BIG_CITY}, land_cells_each=26_000, base=400),
     apart=JEWELLERS_APART,
 )
 
@@ -1201,13 +1201,13 @@ MINTS = replace(
 # each, in big cities, the dearest luxuries a town can buy.
 PIANO_FACTORIES = replace(
     _works(
-        BuildingKind.PIANO_FACTORY, {POP: TownLevel.BIG_CITY}, 1820, land_cells_each=40_000, base=40
+        BuildingKind.PIANO_FACTORY, {POP: TownLevel.BIG_CITY}, 1820, land_cells_each=40_000, base=32
     ),
     apart=JEWELLERS_APART,
 )
 FASHION_HOUSES = replace(
     _works(
-        BuildingKind.FASHION_HOUSE, {POP: TownLevel.BIG_CITY}, 1858, land_cells_each=40_000, base=40
+        BuildingKind.FASHION_HOUSE, {POP: TownLevel.BIG_CITY}, 1858, land_cells_each=40_000, base=32
     ),
     apart=JEWELLERS_APART,
 )

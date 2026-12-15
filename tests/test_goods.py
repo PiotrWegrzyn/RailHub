@@ -16,7 +16,6 @@ from railroads.sim.yearly import (
 
 FLATS_MUST_HAVE = (
     Need.FOOD,
-    Need.WORK,
     Need.HEATING,
     Need.MATERIALS,
     Need.COMMON,
@@ -24,14 +23,7 @@ FLATS_MUST_HAVE = (
     Need.FUEL,
 )
 MUST_HAVE = {
-    BuildingKind.HOUSE: (
-        Need.FOOD,
-        Need.WORK,
-        Need.HEATING,
-        Need.MATERIALS,
-        Need.COMMON,
-        Need.FUEL,
-    ),
+    BuildingKind.HOUSE: (Need.FOOD, Need.HEATING, Need.MATERIALS, Need.COMMON, Need.FUEL),
     BuildingKind.TENEMENT: FLATS_MUST_HAVE,
     BuildingKind.FLATS: FLATS_MUST_HAVE,
     BuildingKind.SKYSCRAPER: (*FLATS_MUST_HAVE, Need.APPLIANCES),
@@ -69,7 +61,7 @@ def test_nothing_that_can_open_needs_what_nothing_open_makes_yet() -> None:
 
 
 @pytest.mark.parametrize("kind", list(MUST_HAVE))
-def test_homes_must_have_food_work_heating_materials_and_common_goods_and_the_rest_as_bonus(
+def test_homes_must_have_food_heating_materials_and_common_goods_and_take_the_rest_as_bonus(
     kind: BuildingKind,
 ) -> None:
     demands = demands_of(kind, 2000)

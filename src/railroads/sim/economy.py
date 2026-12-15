@@ -654,8 +654,8 @@ class MonthOfTrade:
     def _serve_work(self) -> None:
         """Lets the work the buildings make (WORK_MADE), by how much each worked this month
         (_worked), reach the homes wanting it by wire, as faith does: the nearest first, up to
-        WIRED_REACH cells away, each taking at most its WIRED_SHARES of a maker's month, and what
-        they must have before the part they take only as a bonus. No station gathers it."""
+        WIRED_REACH cells away, each taking at most its WIRED_SHARES of a maker's month. No station
+        gathers it."""
         wants = self._wants(Need.WORK)
         if not wants:
             return
@@ -663,17 +663,13 @@ class MonthOfTrade:
         for kind, worked in self._worked().items():
             made += self.count[kind] * WORK_MADE[kind] * worked
         demand = self._sum(wants)
-        musts = self._musts(Need.WORK, wants)
         received = self.zero.copy()
         if (made > EPSILON).any():
             sellers, buyers, bounds, shares = self._ring_pairs(made > 0, WIRED_REACH, WIRED_SHARES)
-            spare = made.copy()
+            left = demand.copy()
             used = np.zeros(sellers.size)
-            for target in [demand] if musts is None else [self._sum(musts), demand]:
-                left = target - received
-                went, sent = distribute(sellers, buyers, bounds, spare, left, (made, shares), used)
-                used[went] += sent
-                received[:] = target - left
+            distribute(sellers, buyers, bounds, made.copy(), left, (made, shares), used)
+            received = demand - left
         met = ratio(received, demand)
         for kind, want in wants.items():
             self.received[(kind, Need.WORK)] = met * want

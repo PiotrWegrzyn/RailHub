@@ -888,9 +888,13 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.COLA_BOTTLER: Recipe(
                 Good.COLA,
                 150,
-                {Need.REFINED_SUGAR: 0.2, Need.CHEMICALS: 0.2, Need.COFFEE: 1 / 15},
-                {Need.GLASS: 1 / 3},
-                boost_most=0.5,
+                {
+                    Need.REFINED_SUGAR: 0.2,
+                    Need.CHEMICALS: 0.2,
+                    Need.COFFEE: 1 / 15,
+                    Need.GLASS: 1 / 3,
+                },
+                swaps={Need.PLASTICS: (Need.GLASS, 1.0), Need.STEEL: (Need.GLASS, 5.0)},
             ),
             BuildingKind.FACTORY: Recipe(
                 Good.GOODS,
@@ -1332,7 +1336,6 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
     {
         BuildingKind.HOUSE: {
             Need.FOOD: 10,
-            Need.WORK: 1,
             Need.HEATING: 2,
             Need.MATERIALS: 1,
             Need.COMMON: 1,
@@ -1340,7 +1343,6 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         },
         BuildingKind.TENEMENT: {
             Need.FOOD: 70,
-            Need.WORK: 6,
             Need.HEATING: 14,
             Need.MATERIALS: 10,
             Need.COMMON: 10,
@@ -1349,7 +1351,6 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         },
         BuildingKind.FLATS: {
             Need.FOOD: 280,
-            Need.WORK: 18,
             Need.HEATING: 55,
             Need.MATERIALS: 50,
             Need.COMMON: 50,
@@ -1358,7 +1359,6 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         },
         BuildingKind.SKYSCRAPER: {
             Need.FOOD: 337.5,
-            Need.WORK: 54,
             Need.HEATING: 300,
             Need.MATERIALS: 300,
             Need.COMMON: 150,
@@ -1372,6 +1372,7 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
 HOME_BONUSES: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
     {
         BuildingKind.HOUSE: {
+            Need.WORK: 2,
             Need.ALCOHOL: 1,
             Need.NEWSPAPERS: 2,
             Need.WAX: 0.3,
@@ -1381,6 +1382,7 @@ HOME_BONUSES: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.ENTERTAINMENT: 0.5,
         },
         BuildingKind.TENEMENT: {
+            Need.WORK: 12,
             Need.ALCOHOL: 10,
             Need.NEWSPAPERS: 6,
             Need.WAX: 3,
@@ -1390,6 +1392,7 @@ HOME_BONUSES: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.ENTERTAINMENT: 5,
         },
         BuildingKind.FLATS: {
+            Need.WORK: 36,
             Need.ALCOHOL: 40,
             Need.CARS: 2,
             Need.NEWSPAPERS: 24,
@@ -1398,6 +1401,7 @@ HOME_BONUSES: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.ENTERTAINMENT: 25,
         },
         BuildingKind.SKYSCRAPER: {
+            Need.WORK: 108,
             Need.CARS: 6,
             Need.NEWSPAPERS: 60,
             Need.ELECTRONICS: 20,

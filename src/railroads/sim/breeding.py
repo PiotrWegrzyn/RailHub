@@ -32,8 +32,8 @@ SERVED_CATEGORY_SHARE = 0.1
 # Works that merge into big and mega ones breed alike, whatever points they give: each satisfied
 # one of their kind in a cell, a big one counting as the works it merged from, adds WORKS_PULL
 # (in CHANCE_UNITs) times the square of its satisfaction, so that a single works kept 80%
-# satisfied from 1850 grows into a mega one by about 2000 where nothing keeps it away.
-WORKS_PULL = 26_000.0
+# satisfied from 1850 grows into a mega one by about 2040 where nothing keeps it away.
+WORKS_PULL = 20_800.0
 # Heavy industry is kept away by the people beside it (DRAWN_BY), so it breeds as much more
 # strongly as EDGE_OF_TOWN people beside it take off, and grows as fast at the edge of a town.
 EDGE_OF_TOWN = 2
