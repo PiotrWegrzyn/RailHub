@@ -910,9 +910,9 @@ window (H) lists the same.
 | Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone, 0.095 building materials |
 | Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating, 0.3655 building materials |
 | Butcher (1600) | 300 meat | 50 cattle, 80 pigs, 133.3 sheep, 285.7 chickens | 2.5 building materials |
-| Power plant (era 3) | 1,500 electricity | 150 coal (from 1700) | 0.9 building materials |
-| Diesel power plant (era 5) | 3,000 electricity | 600 fuel (from era 2) | 4.35 building materials |
-| Gas power plant (era 6) | 3,000 electricity | 400 gas (from era 2) | 2.35 building materials |
+| Power plant (era 3) | 1,500 electricity | 150 coal (from 1700) | 2.025 building materials |
+| Diesel power plant (era 5) | 3,000 electricity | 600 fuel (from era 2) | 6.6 building materials |
+| Gas power plant (era 6) | 3,000 electricity | 400 gas (from era 2) | 4.6 building materials |
 | Battery gigafactory |  | 120 steel (from era 2), 120 electronics (from era 6), 200 chemicals (from era 3) | 200 copper (from era 4) |
 | Juice works (1870) | 150 juice | 100 fruit, 50 glass, 50 plastics (from era 6) | 30 refined sugar (from 1800), 2.825 building materials |
 | Big juice works (1870) | 562.5 juice | 375 fruit, 187.5 glass, 187.5 plastics (from era 6) | 112.5 refined sugar (from 1800), 10.59 building materials |
@@ -1024,15 +1024,15 @@ window (H) lists the same.
 | Cathedral | 2,512 faith | 40 wax | 25 incense, 100 bread, 10 wine, 3.112 building materials |
 | St. Peter's Basilica | 2.138e+05 faith, 100 wine, 3,000 bread, 2,000 fish | 120 wax, 70 incense, 5 bread, 2 fish |  |
 | Salt mine cathedral | 100 faith, 150 salt |  |  |
-| Theatre | 561 entertainment | 6 clothes (from 1780), 3 glass, 3 paper (from 1150) | 3 wax, 1 luxury goods (from 1700), 0.7155 building materials |
+| Theatre | 561 entertainment | 6 clothes (from 1780), 3 glass, 3 paper (from 1150) | 3 wax, 1 luxury goods (from 1700), 2.959 building materials |
 | Spa resort |  | 60 food, 12 alcohol, 20 luxury goods (from 1700) | 12 beer, 12 newspapers (from 1600) |
 | Film studio |  | 30 clothes (from 1780), 20 electronics (from era 6), 30 chemicals (from era 3) |  |
-| Amusement park | 1,000 entertainment | 120 food, 60 beer | 1.45 building materials |
-| Olympic stadium | 1,000 entertainment | 300 food, 120 beer | 1.99 building materials |
-| Tavern | 100 entertainment | 50 alcohol | 50 food, 0.325 building materials |
+| Amusement park | 1,000 entertainment | 120 food, 60 beer | 5.45 building materials |
+| Olympic stadium | 1,000 entertainment | 300 food, 120 beer | 5.99 building materials |
+| Tavern | 100 entertainment | 50 alcohol | 50 food, 0.725 building materials |
 | Hotel (1900) |  | 200 food, 40 alcohol | 40 furniture, 5 newspapers (from 1600), 3 luxury goods (from 1700) |
-| Club (1900) | 250 entertainment | 50 alcohol | 3 chemicals (from era 3), 0.475 building materials |
-| Sushi hut | 250 entertainment | 50 fish, 50 rice | 10 soy sauce, 0.6 building materials |
+| Club (1900) | 250 entertainment | 50 alcohol | 3 chemicals (from era 3), 1.475 building materials |
+| Sushi hut | 250 entertainment | 50 fish, 50 rice | 10 soy sauce, 1.6 building materials |
 <!-- end table -->
 
 #### Ports
