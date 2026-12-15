@@ -299,6 +299,8 @@ _DIESEL = (
     K.LOGGING_CAMP,
     K.SAWMILL,
 )
+# The food and drink demand level from which cola is bottled and manors drink it.
+COLA_OPENS = (T.FOOD, 13)
 UNLOCKS: Mapping[tuple[BuildingKind, Need], tuple[Tile, int]] = MappingProxyType(
     {
         (K.MINE, Need.PLANKS): (T.WOOD, 2),
@@ -317,7 +319,7 @@ UNLOCKS: Mapping[tuple[BuildingKind, Need], tuple[Tile, int]] = MappingProxyType
         (K.FARM, Need.FERTILISER): (T.CHEMICALS, 10),
         **{(kind, Need.FUEL): (T.OIL, 11) for kind in _DIESEL},
         **{(kind, Need.PAPER): (T.MAIL, 10) for kind in (K.FACTORY, K.BIG_FACTORY, K.MEGA_FACTORY)},
-        **{(kind, Need.COLA): (T.FOOD, 13) for kind in (K.HOUSE, K.TENEMENT, K.FLATS, K.MANOR)},
+        (K.MANOR, Need.COLA): COLA_OPENS,
         (K.TENEMENT, Need.CARS): (T.VEHICLES, 13),
         (K.HOUSE, Need.CARS): (T.VEHICLES, 14),
         (K.TENEMENT, Need.FUEL): (T.VEHICLES, 13),
@@ -340,12 +342,12 @@ UNLOCKS: Mapping[tuple[BuildingKind, Need], tuple[Tile, int]] = MappingProxyType
         },
     }
 )
-# The demand level of a tile from which a kind of works comes up: cola bottling plants once homes
+# The demand level of a tile from which a kind of works comes up: cola bottling plants once manors
 # start to want cola, saddlers once homes want more of what is made of textiles and leather,
 # nitrogen works once farms start to want fertiliser.
 KIND_OPENED_BY: Mapping[BuildingKind, tuple[Tile, int]] = MappingProxyType(
     {
-        K.COLA_BOTTLER: UNLOCKS[(K.HOUSE, Need.COLA)],
+        K.COLA_BOTTLER: COLA_OPENS,
         K.SADDLER: (T.HOUSEHOLD, 7),
         K.NITROGEN_WORKS: UNLOCKS[(K.FARM, Need.FERTILISER)],
     }
@@ -392,16 +394,15 @@ class Orders:
 COAL_WINDS_DOWN = 31
 
 # What a supply level of each tile puts up and the odds of every kind in its pool, in percent, set
-# by hand: a coal mine until coal winds down, four of the raw producers of stone, three of
-# wood, five farms, two herds, two mail works, one big food or household works and one of every
-# other tile's. Where some can't come up on a map, the others share their odds (Orders.shares).
+# by hand: a coal mine until coal winds down, three farms and one of every other tile's. Where
+# some can't come up on a map, the others share their odds (Orders.shares).
 SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
     {
         T.COAL: Orders(1, {K.MINE: 100}, closes_from=COAL_WINDS_DOWN, closes=2),
-        T.ORE: Orders(4, {K.CLAY_PIT: 32, K.LIMESTONE_QUARRY: 30, K.SAND_PIT: 30, K.SALT_WORKS: 8}),
-        T.WOOD: Orders(3, {K.LOGGING_CAMP: 56, K.SAWMILL: 32, K.BARREL_MAKER: 12}),
+        T.ORE: Orders(1, {K.CLAY_PIT: 32, K.LIMESTONE_QUARRY: 30, K.SAND_PIT: 30, K.SALT_WORKS: 8}),
+        T.WOOD: Orders(1, {K.LOGGING_CAMP: 56, K.SAWMILL: 32, K.BARREL_MAKER: 12}),
         T.FARMING: Orders(
-            5,
+            3,
             {
                 K.FARM: 20,
                 K.POTATO_FARM: 14,
@@ -422,7 +423,7 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
             },
         ),
         T.ANIMALS: Orders(
-            2,
+            1,
             {
                 K.FISHERY: 36,
                 K.CATTLE_RANCH: 20,
@@ -452,7 +453,6 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
                 K.MISO_MAKER: 2,
                 K.SOY_SAUCE_BREWERY: 2,
             },
-            big=True,
         ),
         T.HOUSEHOLD: Orders(
             1,
@@ -470,10 +470,9 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
                 K.SHOE_FACTORY: 3,
                 K.SHIPYARD: 2,
             },
-            big=True,
         ),
         T.PASSENGERS: Orders(0, {}),
-        T.MAIL: Orders(2, {K.PRINTING_WORKS: 60, K.PAPER_MILL: 40}),
+        T.MAIL: Orders(1, {K.PRINTING_WORKS: 60, K.PAPER_MILL: 40}),
         T.LUXURIES: Orders(
             1,
             {
@@ -908,8 +907,9 @@ def good_era(good: Good) -> int:
 
 @cache
 def need_era(need: Need) -> int:
-    """The era a need comes in: that of the first good meeting it."""
-    return min(good_era(good) for good in FITS[need])
+    """The era a need comes in: that of the first good meeting it, the first for work, which no
+    good meets."""
+    return min((good_era(good) for good in FITS[need]), default=1)
 
 
 @cache

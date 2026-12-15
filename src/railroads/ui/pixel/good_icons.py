@@ -9,3 +9,5 @@ ICONS_PNG = ICON_DIR / "good_icons.png"
 ICONS_INDEX = ICON_DIR / "good_icons.json"
 ICON_PIXELS = 64
 COLUMNS = 8
+# Needs with no picture of their own, and the picture they show instead: work shows tools.
+STAND_INS = {"work": "tools"}

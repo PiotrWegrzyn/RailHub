@@ -132,7 +132,7 @@ def test_a_factory_without_planks_makes_none_of_the_most_it_could() -> None:
 
     details = describe(growth, (5, 5))
 
-    assert details.buildings[0].gave == [Flow(Good.GOODS, 0.0, 20.0)]
+    assert details.buildings[0].gave == [Flow(Good.GOODS, 0.0, 10.0)]
 
 
 def test_a_building_shows_its_mood_with_its_satisfaction_as_a_percentage() -> None:

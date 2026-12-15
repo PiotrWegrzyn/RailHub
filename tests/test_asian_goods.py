@@ -62,13 +62,13 @@ def test_tea_likes_hillsides_five_times_as_much_as_plains() -> None:
     assert hills / plains == pytest.approx(5.0)
 
 
-def test_tea_coffee_and_cocoa_all_meet_the_need_for_hot_drinks() -> None:
-    drinks = FITS[Need.HOT_DRINKS]
+def test_tea_coffee_and_cocoa_meet_a_homes_need_for_food() -> None:
+    foods = FITS[Need.FOOD]
 
     tenement = needs_of(BuildingKind.TENEMENT, 1850)
 
-    assert set(drinks) == {Good.COFFEE, Good.TEA, Good.COCOA}
-    assert Need.HOT_DRINKS in tenement and Need.COFFEE not in tenement
+    assert {Good.COFFEE, Good.TEA, Good.COCOA} <= set(foods)
+    assert Need.FOOD in tenement and Need.COFFEE not in tenement
 
 
 @pytest.mark.parametrize(
@@ -109,10 +109,13 @@ def test_a_house_eats_the_tofu_a_station_brings() -> None:
 
 
 @pytest.mark.parametrize("kind", [BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS])
-def test_soy_sauce_is_a_bonus_for_homes(kind: BuildingKind) -> None:
+def test_soy_sauce_meets_a_homes_need_for_food_and_is_no_bonus_of_its_own(
+    kind: BuildingKind,
+) -> None:
     bonus = bonus_of(kind, 1850)
 
-    assert Need.SOY_SAUCE in bonus
+    assert Good.SOY_SAUCE in FITS[Need.FOOD]
+    assert Need.SOY_SAUCE not in bonus
 
 
 def test_soy_sauce_lets_a_sushi_hut_make_more_but_never_stands_in_for_its_fish_and_rice() -> None:

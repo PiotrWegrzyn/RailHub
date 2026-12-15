@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 from imgui_bundle import hello_imgui, imgui
 from imgui_bundle import icons_fontawesome_4 as fa
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import FITS, Good, Mix, Need
@@ -23,7 +23,7 @@ from railroads.sim.ports import TIER_COLOURS, Tier
 from railroads.sim.rarity import RARITY
 from railroads.sim.trains import car_size, unit_label
 from railroads.ui import palette
-from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG
+from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG, STAND_INS
 from railroads.ui.pixel.layer import blown_up_texture
 from railroads.ui.sound import play
 
@@ -606,7 +606,6 @@ BADGES = (
     Need.LUXURIES,
     Need.COMMON,
     Need.ALCOHOL,
-    Need.HOT_DRINKS,
     Need.HEATING,
     Need.MATERIALS,
     Need.FRUIT,
@@ -633,6 +632,26 @@ def badges_of(good: Good | Need) -> tuple[Need, ...]:
     return tuple(found[:2])
 
 
+BADGE_EDGE = True
+BADGE_LOW = True
+
+
+def _edged(icon: Image.Image, pixels: int) -> Image.Image:
+    """An icon shrunk to so many pixels across with a thin light edge round it, so that it stands out
+    on the good it lies over."""
+    edge = max(1, round(pixels / 14)) if BADGE_EDGE else 0
+    inner = pixels - 2 * edge
+    small = Image.new("RGBA", (pixels, pixels))
+    small.paste(icon.resize((inner, inner), Image.Resampling.LANCZOS), (edge, edge))
+    if not edge:
+        return small
+    reach = small.getchannel("A").point(lambda a: 255 if a > 90 else 0)
+    light = Image.new("RGBA", small.size, (*(round(255 * c) for c in palette.CREAM[:3]), 255))
+    light.putalpha(reach.filter(ImageFilter.MaxFilter(2 * edge + 1)))
+    light.alpha_composite(small)
+    return light
+
+
 @cache
 def _icon_atlas() -> IconAtlas:
     """The goods' icons, and under them the BADGES shrunk to BADGE_PIXELS, as the graphics card would
@@ -642,15 +661,14 @@ def _icon_atlas() -> IconAtlas:
     spots = {
         name: (x, y, ICON_PIXELS) for name, (x, y) in json.loads(ICONS_INDEX.read_text()).items()
     }
+    spots.update((name, spots[shown]) for name, shown in STAND_INS.items())
     sheet = Image.new("RGBA", (icons.width, icons.height + sum(BADGE_PIXELS)))
     sheet.paste(icons, (0, 0))
     top = icons.height
     for pixels in BADGE_PIXELS:
         for index, need in enumerate(BADGES):
             x, y, side = spots[need.value]
-            small = icons.crop((x, y, x + side, y + side)).resize(
-                (pixels, pixels), Image.Resampling.LANCZOS
-            )
+            small = _edged(icons.crop((x, y, x + side, y + side)), pixels)
             sheet.paste(small, (index * pixels, top))
             spots[f"{need.value} {pixels}"] = (index * pixels, top, pixels)
         top += pixels
@@ -678,7 +696,10 @@ def _draw_badge(
     pixels = next((each for each in BADGE_PIXELS if each >= device - 0.5), BADGE_PIXELS[-1])
     low, high = atlas.places[f"{need.value} {pixels}"]
     faded = imgui.get_color_u32(imgui.ImVec4(1.0, 1.0, 1.0, 1.0))
-    corner = (top_left[0] + (size - side if on_right else 0.0), top_left[1])
+    corner = (
+        top_left[0] + (size - side if on_right else 0.0),
+        top_left[1] + (size - side if BADGE_LOW else 0.0),
+    )
     draw_list.add_image(
         imgui.ImTextureRef(atlas.texture.texture_id()),
         corner,

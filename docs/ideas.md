@@ -83,8 +83,30 @@ of the 1850s still stands by the line in 2000 if nobody ever raised it. Raised o
 
 ## Workers and travellers
 
-People split into two kinds, workers and travellers, instead of passengers all alike. What each
-kind does and where it goes is not decided yet. Raised on 2026-12-14.
+People split into two kinds, workers and travellers, instead of passengers all alike. Raised on
+2026-12-14, worked out on 2026-12-15:
+
+- Passengers as they are now go.
+- Every home sends out 2 people looking for work a month.
+- Every works needs them in its recipe: without them it makes nothing. Once it has made its goods
+  it sends the same people back home, and every home takes as many back a month as it sent, 2.
+- People walk to work and home within 10 cells; they get no further on foot.
+- Those who find no work go to a station and become passengers. If no train takes them, they are
+  gone after a month.
+- Those a train takes to another town become workers there for a month and are handed out to its
+  works.
+
+## Work and wealth
+
+Two new things homes want, raised on 2026-12-15:
+
+- Work: every home needs it, weighed about as heavily as heating. Everything that is not a home, a
+  church or a maker of entertainment makes some: farms and bakeries a little, factories and the
+  like a lot. It counts a little towards a building's weight in the balance, but not towards what
+  it makes: it adds nothing to its worth or the price of its shares. How much each makes and needs
+  is not decided yet.
+- Wealth: a bonus homes take. The mint would make it for now; later offices, a bank and more
+  buildings like them would too.
 
 ## More at the turn of the year
 

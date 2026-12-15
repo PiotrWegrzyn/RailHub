@@ -127,10 +127,9 @@ The ideas every change to the game should follow.
   supply level new engines, each at the level the world reaches about when it came about in
   history, such as nitrogen works when farms start to want fertiliser and gas for coal at steel
   mills in the 1950s. Nothing opens by the calendar alone.
-- Every supply level puts up buildings drawn from its tile's pool, the makers of its goods: five
-  farms, four of stone, three of wood, two of animals and mail, one big food or household
-  works rather than two small ones and one of every other tile. How likely each building is to be
-  drawn is set by hand, in percent, and shown on the tile's card. What can't come up on the map
+- Every supply level puts up buildings drawn from its tile's pool, the makers of its goods: three
+  farms and one of every other tile. How likely each building is to be drawn is set by hand, in
+  percent, and shown on the tile's card. What can't come up on the map
   leaves its odds to the rest, and a kind that has newly opened is put up for sure by its tile's
   next level. The land decides where it goes up: where its kind would first come up, never where its
   kind breeds, so supply levels do not crowd into the works the player feeds.
@@ -151,15 +150,20 @@ The ideas every change to the game should follow.
   demand, and someone to sell large amounts to.
 - Most money comes from the needs of grown homes, not from food or passengers.
 - Goods fall into categories of need: food, common goods, heating, building materials and drink.
-  Any kind of good in a category meets that need. Planks belong to none, so that they are left
-  for the works that make things of them.
+  Any kind of good in a category meets that need: sugar, salt, coffee, tea, cocoa and cola are
+  food, goods and tools common goods, and homes want them only as that. Planks belong to none, so
+  that they are left for the works that make things of them.
 - Base goods are needed; comforts and novelties, such as newspapers, chairs or beer, are only a
-  bonus. Every home must have food, heating, building materials and common goods, tenements and
-  blocks of flats luxury goods too, and diesel for their cars once cars come; drink, faith,
-  entertainment and the rest are bonuses.
+  bonus. Every home must have food, work, heating, building materials and common goods,
+  tenements and blocks of flats luxury goods too, and diesel for their cars once cars come;
+  drink, faith, entertainment and the rest are bonuses.
 - What a building must have counts by how much it matters to it: its needs in order of
   importance weigh 8, 5, 3 and 2, by the Fibonacci numbers, and each one after them 1. A home
-  weighs its food most, then heating, building materials and common goods.
+  weighs its food most, then work, heating, building materials and common goods.
+- Every home needs work. Everything but homes, churches and what makes entertainment makes some,
+  farms and bakeries a little and factories a lot, and hands it to the homes up to eight cells
+  around by wire, like faith. Work adds a little to a building's weight, a quarter of a doubling
+  for every five a month, but nothing to its worth or the price of its shares.
 - What buildings must have is handed out before any bonus, both by buildings on their own and by
   stations, so nearby homes don't thrive on extras while those further off go short. Homes want
   twice what they must have; the second half is a bonus.
@@ -178,10 +182,9 @@ The ideas every change to the game should follow.
   short, well-managed trains pay. A newer generation of car costs more by the Fibonacci numbers,
   1, 2, 3, 5, 8, 13 and 21 times the first's: cheap at the start, dear at the end.
 - A home that grows wants more of everything: its reward for growing is that it uses more.
-- Blocks of flats are the reward: they take a lot of the late goods, such as cars, appliances and
-  cola; tenements take the same things, but less for each person living there.
-- So a demand level brings something more than its share: cola for every home, cars and
-  appliances first for tenements and a level later for houses, leather for furniture makers'
+- Blocks of flats are the reward: they take a lot of the late goods, such as cars and appliances;
+  tenements take the same things, but less for each person living there.
+- So a demand level brings something more than its share: cars and appliances first for tenements and a level later for houses, leather for furniture makers'
   upholstery and later for car seats.
 - A bonus input raises output but never replaces the main input.
 - A works that can make by more than one recipe shares one month between them, as a textile mill
@@ -204,9 +207,10 @@ The ideas every change to the game should follow.
   as much again (sawmills, sugar refineries, steel mills); concentrators take a lot and make a
   little, worth much more, in few dense cars (distilleries, wineries, jewellers).
 - A work is weighed by what it makes against what it takes, in doublings: three quarters of those
-  in how many more units it makes, counted only where each unit meets a need on its own (food,
-  drink, heating, common goods), plus those in how much more they are worth, plus half of those in
-  how many fewer cars they fill, plus a quarter of those in how far its trade (below) is above
+  in how many more units it makes than its inputs that meet a need on their own, counted only where
+  each unit made does too (food, drink, heating, common goods, faith, entertainment), plus those in
+  how much more they are worth, plus half of those in how many fewer cars they fill (what goes by
+  wire fills none), plus a quarter of those in how far its trade (below) is above
   $1,330 a month, or minus where it is below. A common work gets about one doubling, a rare one
   two, an epic one three and a legendary one four: a multiplier earns a little more than it takes,
   a concentrator about three times as much.
@@ -235,7 +239,8 @@ The ideas every change to the game should follow.
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three works of a kind become a big one and two big ones a mega one. A big
   works takes at least half its hex and a mega one the whole hex. A big works gives three times
-  the points and output of a small one and a mega one six times, each size a quarter more on top.
+  the points and output of a small one and a mega one six times, each size a quarter more on top,
+  and a rarity rarer: a big works one and a mega one two, at most legendary.
 - Whatever way a building comes up, once it stands it looks at what stands within two hexes:
   where enough of its kind stand with it, they make the next size up, as many taken in as the
   merge says, and the new one looks again, up the whole chain, homes, works and fisheries
