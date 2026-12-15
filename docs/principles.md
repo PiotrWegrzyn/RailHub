@@ -199,7 +199,7 @@ The ideas every change to the game should follow.
 - Power plants turn their fuel into electricity and hand it out to the buildings around them as
   heating, like any good. Electricity goes only by wire: no station stores it and no train carries
   it, so bringing a power plant its fuel warms the town around it, up to eight cells away.
-- A butcher cuts from every animal its worth in meat, half as much again: far more from a head of
+- A butcher cuts from every animal its worth in meat, three times over: far more from a head of
   cattle or a pig than from a chicken.
 - A boost of a works either makes more from the same inputs or lets it take in more of them, as
   machinery and diesel let a sawmill saw more logs, still a plank from every log.

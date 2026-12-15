@@ -910,7 +910,7 @@ window (H) lists the same.
 | Printing works (1600) | 300 newspapers | 60 paper (from 1150) | 2.4 building materials |
 | Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone, 0.095 building materials |
 | Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating, 0.3655 building materials |
-| Butcher (1600) | 300 meat | 50 cattle, 80 pigs, 133.3 sheep, 285.7 chickens | 2.5 building materials |
+| Butcher (1600) | 300 meat | 25 cattle, 40 pigs, 66.67 sheep, 142.9 chickens | 2 building materials |
 | Power plant (era 3) | 1,500 electricity | 150 coal (from 1700) | 2.025 building materials |
 | Diesel power plant (era 5) | 3,000 electricity | 600 fuel (from era 2) | 6.6 building materials |
 | Gas power plant (era 6) | 3,000 electricity | 400 gas (from era 2) | 4.6 building materials |
@@ -973,8 +973,8 @@ window (H) lists the same.
 | Mega soy sauce brewery | 159.4 soy sauce | 47.81 soybeans, 47.81 wheat, 19.12 salt | 1.516 building materials |
 | Big tannery | 93.75 leather | 46.88 livestock | 23.44 limestone, 1.289 building materials |
 | Mega tannery | 234.4 leather | 117.2 livestock | 58.59 limestone, 3.223 building materials |
-| Big butcher (1600) | 1,125 meat | 187.5 cattle, 300 pigs, 500 sheep, 1,071 chickens | 9.375 building materials |
-| Mega butcher (1600) | 2,812 meat | 468.8 cattle, 750 pigs, 1,250 sheep, 2,679 chickens | 23.44 building materials |
+| Big butcher (1600) | 1,125 meat | 93.75 cattle, 150 pigs, 250 sheep, 535.7 chickens | 7.5 building materials |
+| Mega butcher (1600) | 2,812 meat | 234.4 cattle, 375 pigs, 625 sheep, 1,339 chickens | 18.75 building materials |
 | Big shoe factory (1850) | 45 shoes | 54 leather | 22.5 wax, 1.215 building materials |
 | Mega shoe factory (1850) | 112.5 shoes | 135 leather | 56.25 wax, 3.038 building materials |
 | Big plastics works (era 6) | 225 plastics | 78.75 oil (from era 2), 78.75 chemicals (from era 3) | 5.344 building materials |
@@ -1098,8 +1098,8 @@ entertainment belong to no supply or demand tile, so
 what they are worth and how much of them is made and wanted never change (`UNTILED`). A station hands out the dearest heating first, as it
 does for every need. Cattle ranches and sheep farms eat a lot of wheat, alongside the bakeries and
 breweries, and their cattle and sheep go to tanneries and butchers. A butcher cuts from every
-animal its worth in meat, half as much again (`MEAT_WORTH`): ten units from a head of cattle, seven
-and a half from a pig, a little more from a sheep and two from a chicken. Meat feeds houses like any
+animal its worth in meat, three times over (`MEAT_WORTH`): twelve units from a head of cattle, seven
+and a half from a pig, four and a half from a sheep and two from a chicken. Meat feeds houses like any
 food, and so do chickens as they are. Furs are no luxury goods for homes: they trim a fashion
 house's coats, making it make up to half as much again, and warm a manor as a bonus.
 

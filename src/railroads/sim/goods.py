@@ -772,9 +772,9 @@ def _with_merged(recipes: dict[BuildingKind, Recipe]) -> dict[BuildingKind, Reci
     return merged
 
 
-# A butcher cuts from every animal its worth in meat, MEAT_WORTH times over: ten units from a
+# A butcher cuts from every animal its worth in meat, MEAT_WORTH times over: twelve units from a
 # head of cattle, seven and a half from a pig, two from a chicken; up to BUTCHER_MOST a month.
-MEAT_WORTH = 1.5
+MEAT_WORTH = 3.0
 BUTCHER_MOST = 300
 
 
