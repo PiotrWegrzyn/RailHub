@@ -216,7 +216,8 @@ PAGE_COLOURS.update(
     {CAR_EMPTY: palette.from_hex("#D9CAB4"), CAR_LOADED: (*palette.BRONZE[:3], 0.75)}
 )
 CHIP_SIZE = (24.0, 28.0)
-CHIP_ICON = 20.0
+CHIP_ICON = 18.5
+CHIP_BADGE = 7.0
 # The icon of a good still gathering for a car, and the letters of how much of it there is.
 GATHERING_ICON = 15.0
 GATHERING_FONT = 11.5
@@ -598,37 +599,41 @@ class IconAtlas:
     places: Mapping[str, tuple[tuple[float, float], tuple[float, float]]]
 
 
-# The categories whose little icon stands in the corner of their goods' icons, the first a good
-# belongs to for one in several: what it says most about it first.
+# The categories whose little icons stand beside their goods' icons, at most two to a good and the
+# first a good belongs to on top, so that what homes live on comes before what works make things of.
+# Bullion is left out, being precious metals over again.
 BADGES = (
-    Need.FRUIT,
     Need.FOOD,
     Need.LUXURIES,
     Need.COMMON,
     Need.ALCOHOL,
-    Need.HOT_DRINKS,
     Need.HEATING,
     Need.MATERIALS,
+    Need.FRUIT,
     Need.FIBRE,
     Need.LIVESTOCK,
     Need.PRECIOUS,
     Need.BOILER_FUEL,
+    Need.FEED,
 )
-# How big that icon is, as a share of the good's, how many pixels big it is drawn on the sheet for
-# every size it shows at, and the least a good's icon has one at.
+# How big that icon is, as a share of the good's, how far it keeps from it and from the next, and how
+# many pixels big it is drawn on the sheet for every size it shows at.
 BADGE_SHARE = 0.375
+BADGE_GAP = 1.0
 BADGE_PIXELS = (12, 16, 20, 24, 32)
-BADGED_FROM = 18.0
 
 
 @cache
-def badge_of(good: Good | Need) -> Need | None:
-    """The category a good's icon shows in its corner; none for a category itself or a good of the same
-    name, whose icon is the category's own."""
-    if not isinstance(good, Good):
-        return None
-    found = next((need for need in BADGES if good in FITS[need]), None)
-    return None if found is not None and found.value == good.value else found
+def badges_of(good: Good | Need) -> tuple[Need, ...]:
+    """The categories shown beside the icon of a good, or of a need only that good meets, at most
+    two; none for a category itself or the one of the good's own name, whose icon is the good's."""
+    if isinstance(good, Need):
+        goods = FITS.get(good, ())
+        if len(goods) != 1:
+            return ()
+        good = goods[0]
+    found = [need for need in BADGES if good in FITS[need] and need.value != good.value]
+    return tuple(found[:2])
 
 
 @cache
@@ -663,26 +668,66 @@ def _icon_atlas() -> IconAtlas:
     return IconAtlas(blown_up_texture(np.asarray(sheet, dtype=np.uint8), 1), places)
 
 
-def _draw_badge(
-    draw_list: imgui.ImDrawList, need: Need, top_left: tuple[float, float], size: float
+def _draw_badges_over(
+    draw_list: imgui.ImDrawList, good: Good, low: imgui.ImVec2, high: imgui.ImVec2
 ) -> None:
-    """A category's little icon in the top right corner of a good's icon `size` big."""
+    """The small icons of a good's categories side by side along the top of its car's chip, from the
+    right, over the good."""
+    atlas = _icon_atlas()
+    white = imgui.get_color_u32(imgui.ImVec4(1.0, 1.0, 1.0, 1.0))
+    pixels = badge_pixels(CHIP_BADGE)
+    right = high.x - 2.0
+    for need in badges_of(good):
+        corner = (right - CHIP_BADGE, low.y + 1.5)
+        place = atlas.places[f"{need.value} {pixels}"]
+        far = (right, corner[1] + CHIP_BADGE)
+        texture = imgui.ImTextureRef(atlas.texture.texture_id())
+        draw_list.add_image(texture, corner, far, *place, white)
+        right -= CHIP_BADGE + BADGE_GAP
+
+
+def badge_pixels(side: float) -> int:
+    """The size on the sheet to draw a category's small icon `side` points big from."""
+    device = side * imgui.get_io().display_framebuffer_scale.x
+    return next((each for each in BADGE_PIXELS if each >= device - 0.5), BADGE_PIXELS[-1])
+
+
+def with_badges(size: float) -> float:
+    """How wide an icon `size` big is with the room for categories beside it."""
+    return size + BADGE_GAP + size * BADGE_SHARE
+
+
+def icon_width(cargo: Good | Need | Mix, size: float) -> float:
+    """How wide the icon of a good, a need or a car of several `size` big is with its categories."""
+    return with_badges(size) if not isinstance(cargo, Mix) and badges_of(cargo) else size
+
+
+def draw_badged_icon(
+    draw_list: imgui.ImDrawList, good: Good | Need, top_left: tuple[float, float], size: float
+) -> Need | None:
+    """A good's icon `size` big with the small icons of the categories it belongs to one under the
+    other on its right, clear of it; returns the category the mouse is on, if any."""
+    pointed = None
+    draw_good_icon(draw_list, good, top_left, size)
     atlas = _icon_atlas()
     side = size * BADGE_SHARE
-    device = side * imgui.get_io().display_framebuffer_scale.x
-    pixels = next((each for each in BADGE_PIXELS if each >= device - 0.5), BADGE_PIXELS[-1])
-    low, high = atlas.places[f"{need.value} {pixels}"]
-    right, top = top_left[0] + size, top_left[1]
+    pixels = badge_pixels(side)
     faded = imgui.get_color_u32(imgui.ImVec4(1.0, 1.0, 1.0, 1.0))
-    corner = (right - side, top)
-    draw_list.add_image(
-        imgui.ImTextureRef(atlas.texture.texture_id()),
-        corner,
-        (corner[0] + side, corner[1] + side),
-        low,
-        high,
-        faded,
-    )
+    left, top = top_left[0] + size + BADGE_GAP, top_left[1]
+    for need in badges_of(good):
+        low, high = atlas.places[f"{need.value} {pixels}"]
+        draw_list.add_image(
+            imgui.ImTextureRef(atlas.texture.texture_id()),
+            (left, top),
+            (left + side, top + side),
+            low,
+            high,
+            faded,
+        )
+        if imgui.is_mouse_hovering_rect((left, top), (left + side, top + side + BADGE_GAP)):
+            pointed = need
+        top += side + BADGE_GAP
+    return pointed
 
 
 def draw_good_icon(
@@ -714,18 +759,25 @@ def draw_good_icon(
     draw_list.add_image(
         imgui.ImTextureRef(atlas.texture.texture_id()), top_left, bottom_right, low, high, faded
     )
-    if size >= BADGED_FROM and (badge := badge_of(good)) is not None:
-        _draw_badge(draw_list, badge, top_left, size)
 
 
-def good_icon(good: Good | Need, *, framed: bool = False, size: float = ICON_SIZE) -> None:
-    """A good's icon, inline and named on hover with what a category holds, centred on the
-    line's text; `framed` is for lines lined up with buttons by align_text_to_frame_padding."""
+def good_icon(
+    good: Good | Need,
+    *,
+    framed: bool = False,
+    size: float = ICON_SIZE,
+    column: bool = False,
+) -> None:
+    """A good's icon with its categories beside it, inline and named on hover with what a category
+    holds, centred on the line's text; `framed` is for lines lined up with buttons by
+    align_text_to_frame_padding, and `column` for names under one another, some after icons with
+    categories, which then all leave room for them."""
     height = imgui.get_frame_height() if framed else imgui.get_text_line_height()
-    imgui.dummy((size, height))
+    imgui.dummy((with_badges(size) if column else icon_width(good, size), height))
     low = imgui.get_item_rect_min()
-    draw_good_icon(imgui.get_window_draw_list(), good, (low.x, low.y + (height - size) / 2), size)
-    tip(icon_name(good))
+    corner = (low.x, low.y + (height - size) / 2)
+    pointed = draw_badged_icon(imgui.get_window_draw_list(), good, corner, size)
+    tip(icon_name(good if pointed is None else pointed))
 
 
 @cache
@@ -777,7 +829,9 @@ def car_chip(
         draw_list.add_text(bold_font(), size, corner, color_u32(palette.INK), text)
     else:
         icon = CHIP_ICON
-        top = low.y + (CHIP_SIZE[1] - CHIP_ICON) / 2
+        top = high.y - CHIP_ICON - 1
+        if isinstance(good, Good):
+            _draw_badges_over(draw_list, good, low, high)
     draw_good_icon(draw_list, good, (low.x + (CHIP_SIZE[0] - icon) / 2, top), icon)
     _chip_edge(draw_list, low, high, tooltip)
     return clicked
