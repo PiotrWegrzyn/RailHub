@@ -1403,10 +1403,11 @@ def test_the_pause_plate_shows_over_the_trains_window_hanging_above_where_it_ope
     assert trains.pos.y >= pause_plate(*drawn[0])[1][1]
 
 
-def test_a_new_game_begins_with_time_standing_still() -> None:
+def test_a_new_game_begins_on_30_january_with_time_standing_still() -> None:
     saved = make_game(Settings(seed=5, map=MapChoice.POLAND), report=lambda _: None)
 
     assert saved.clock.paused
+    assert (saved.clock.date, saved.clock.day) == ("January 1850", 30)
 
 
 def test_a_station_preview_is_kept_apart_from_the_track_preview_and_worked_out_once_per_cell(

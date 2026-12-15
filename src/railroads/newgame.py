@@ -60,6 +60,11 @@ def world_maps_available() -> bool:
     return world_files.world() is not None
 
 
+# The day of January a new game begins on: late, so that its first month turns soon after the player
+# sets time going.
+START_DAY = 30
+
+
 @dataclass(frozen=True)
 class NewGame:
     seed: int
@@ -187,4 +192,5 @@ def make_game_steps(
         game.simulate(played, np.random.default_rng(seed + 2))
         title += ", simulated"
     clock = GameClock(first_year=game.growth.year, paused=True)
+    clock.turn_to_day(START_DAY)
     return SavedGame(game, clock, np.random.default_rng(seed + 1), title, settings)
