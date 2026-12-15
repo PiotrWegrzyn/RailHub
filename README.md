@@ -997,7 +997,7 @@ window (H) lists the same.
 | Mint |  | 100 bullion | 150 copper (from era 4), 1,000 paper (from 1150) |
 | Sculptor | 1 luxury goods | 15 limestone | 0.1663 building materials |
 | Fashion house (1858) | 4 luxury goods | 0.6 clothes (from 1780), 0.3 shoes (from 1850) | 2 furs, 0.5135 building materials |
-| Perfumery (1700) | 3 luxury goods | 30 fruit, 30 chemicals (from era 3), 30 glass | 1.395 building materials |
+| Perfumery (1700) | 4 luxury goods | 30 fruit, 30 chemicals (from era 3), 30 glass | 1.52 building materials |
 | Carpet weaver (1700) | 3 luxury goods | 12 fibre | 0.465 building materials |
 | Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass | 0.15 precious metals, 0.522 building materials |
 | Mirror maker (1700) | 3 luxury goods | 7.2 glass | 0.15 precious metals, 0.4398 building materials |
