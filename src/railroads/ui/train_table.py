@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
-from railroads.sim.goods import Good
+from railroads.sim.goods import Good, Mix
 from railroads.sim.grids import Cell
 from railroads.sim.railway import NO_WAY_ON, Railway
 from railroads.sim.train_names import Category, category
@@ -27,9 +27,11 @@ from railroads.ui.theme import (
     TEXT_DIM,
     color_u32,
     colored,
+    draw_badged_icon,
     draw_good_icon,
     draw_small_car,
     gathered,
+    icon_width,
     tip,
 )
 from railroads.words import dollars, plural, tonnes_text
@@ -458,8 +460,12 @@ def draw_cargo_counts(cars: list[tuple[Cargo, int]], hint: str) -> Cargo | None:
         if number:
             imgui.same_line(0, 6)
         imgui.set_cursor_pos_y(top)
-        imgui.dummy((CAR_ICON, CAR_ICON))
-        draw_good_icon(imgui.get_window_draw_list(), cargo, imgui.get_item_rect_min(), CAR_ICON)
+        low = imgui.get_cursor_screen_pos()
+        imgui.dummy((icon_width(cargo, CAR_ICON), CAR_ICON))
+        if isinstance(cargo, Mix):
+            draw_good_icon(imgui.get_window_draw_list(), cargo, low, CAR_ICON)
+        else:
+            draw_badged_icon(imgui.get_window_draw_list(), cargo, low, CAR_ICON)
         if imgui.is_item_hovered():
             hovered = cargo
         tip(f"{cargo.value}: {count} {plural('car', count)} {hint}")

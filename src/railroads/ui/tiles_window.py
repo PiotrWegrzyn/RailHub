@@ -62,6 +62,8 @@ from railroads.ui.palette import (
 )
 from railroads.ui.spotlight import spot
 from railroads.ui.theme import (
+    BADGE_GAP,
+    BADGE_SHARE,
     BRASS,
     DOT,
     GROWN,
@@ -70,9 +72,11 @@ from railroads.ui.theme import (
     Rgba,
     color_u32,
     colored,
+    draw_badged_icon,
     draw_good_icon,
     rarity_rgba,
     window_top,
+    with_badges,
 )
 from railroads.words import dollars
 
@@ -668,7 +672,7 @@ class TilesWindow:
         y += small * 1.6
         _centred(draw_list, middle, y, f"+{card.step:.0%} {WORDS[board]}", color_u32(edge), small)
         y += small * 1.5
-        on_arrow = self._draw_icons(draw_list, card, board, middle, y, icon)
+        on_arrow = self._draw_icons(draw_list, card, board, middle, y, icon, high.x - low.x - 24)
         y += icon + 10 * scale
         if orders:
             _wrapped(draw_list, low.x + 8, high.x - 8, y, orders, color_u32(TEXT_DIM), small * 0.9)
@@ -783,21 +787,26 @@ class TilesWindow:
         middle: float,
         top: float,
         icon: float,
+        room: float,
     ) -> bool:
         """The icons of a card's tile (card_icons) side by side and beside them the way its
         prices go once picked, as on a stock exchange: a red triangle down for supply, a green
         one up for demand. Hovering the triangle tells what carrying each of its goods earns
-        now and once picked; returns whether it is hovered."""
+        now and once picked; returns whether it is hovered. The icons shrink to fit in `room`."""
         shown = card_icons(card.tile)
         if len(shown) > 1:
             icon *= 0.7
+        # What each icon with its categories and gap, and the triangle after them, take for a point
+        # of the icon.
+        icon = min(icon, room / (len(shown) * (1.2 + BADGE_SHARE) + 0.7) - BADGE_GAP)
         gap = icon * 0.2
         arrow = icon * 0.7
-        width = len(shown) * (icon + gap) + arrow
+        pitch = with_badges(icon) + gap
+        width = len(shown) * pitch + arrow
         left = middle - width / 2
         for index, good in enumerate(shown):
-            draw_good_icon(draw_list, good, (left + index * (icon + gap), top), icon)
-        x = left + len(shown) * (icon + gap)
+            draw_badged_icon(draw_list, good, (left + index * pitch, top), icon)
+        x = left + len(shown) * pitch
         y = top + (icon - arrow) / 2
         if board == Board.SUPPLY:
             points = (

@@ -6,7 +6,7 @@ from PIL import Image
 
 from railroads.sim.goods import Good, Need
 from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG, STAND_INS
-from railroads.ui.theme import GOOD_COLORS, badge_of, icon_name
+from railroads.ui.theme import GOOD_COLORS, badges_of, icon_name
 
 
 @pytest.mark.parametrize("good", [*Good, *Need], ids=lambda good: good.value)
@@ -45,19 +45,19 @@ def test_no_two_goods_share_a_colour() -> None:
 
 
 @pytest.mark.parametrize(
-    ("good", "category"),
+    ("good", "categories"),
     [
-        (Good.BREAD, Need.FOOD),
-        (Good.APPLES, Need.FRUIT),
-        (Good.COAL, Need.HEATING),
-        (Good.PLANKS, None),
-        (Good.LUXURIES, None),
-        (Need.FOOD, None),
+        (Good.BREAD, (Need.FOOD,)),
+        (Good.APPLES, (Need.FOOD, Need.FRUIT)),
+        (Good.COAL, (Need.HEATING, Need.BOILER_FUEL)),
+        (Good.PLANKS, ()),
+        (Good.LUXURIES, ()),
+        (Need.FOOD, ()),
     ],
 )
-def test_a_goods_icon_shows_the_category_it_belongs_to(
-    good: Good | Need, category: Need | None
+def test_a_goods_icon_shows_the_categories_it_belongs_to(
+    good: Good | Need, categories: tuple[Need, ...]
 ) -> None:
-    shown = badge_of(good)
+    shown = badges_of(good)
 
-    assert shown == category
+    assert shown == categories

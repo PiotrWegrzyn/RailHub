@@ -108,7 +108,7 @@ def test_a_station_shows_who_waits_there_and_then_its_goods_the_most_held_first(
     drawn: list[str] = []
     for module in (station_stock, stations_window):
         monkeypatch.setattr(
-            module, "draw_good_icon", lambda _list, good, *_: drawn.append(good.value)
+            module, "draw_badged_icon", lambda _list, good, *_: drawn.append(good.value)
         )
     window = StationsWindow(open=True)
 
