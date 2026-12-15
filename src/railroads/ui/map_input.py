@@ -117,6 +117,8 @@ class MapInput:
     def _right_click(self) -> None:
         view = self._view
         hovered = view.hovered
+        if view.build.tool == Tool.NONE and hovered is not None and view.opens(hovered):
+            view.glanced = None
         if view.build.tool != Tool.NONE:
             view.build.choose(Tool.NONE)
             view.build.say("Building cancelled.")
