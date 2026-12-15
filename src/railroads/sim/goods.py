@@ -1061,7 +1061,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.ENTERTAINMENT, 100, {Need.ALCOHOL: 50}, {Need.FOOD: 50}
             ),
             BuildingKind.CLUB: _serves(
-                Good.ENTERTAINMENT, 250, {Need.ALCOHOL: 50}, {Need.CHEMICALS: 3}
+                Good.ENTERTAINMENT, 250, {Need.ALCOHOL: 50}, {Need.CHEMICALS: 8}
             ),
             BuildingKind.SUSHI_HUT: _serves(
                 Good.ENTERTAINMENT, 250, {Need.FISH: 50, Need.RICE: 50}, {Need.SOY_SAUCE: 10}
