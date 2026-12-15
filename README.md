@@ -880,7 +880,7 @@ window (H) lists the same.
 | Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver, 2.376 building materials |
 | Car factory (era 4) | 10 cars | 50 steel (from era 2), 100 fuel (from era 2) | 15 leather (from vehicles demand 12), 15 castings (from 1800), 6 tools (from era 3), 30 chemicals (from era 3), 17.6 building materials |
 | Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand | 0.3019 building materials |
-| Piano factory (1820) | 4 luxury goods | 2.28 planks, 1.12 castings (from 1800), 0.56 fibre | 0.5571 building materials |
+| Piano factory (1820) | 5 luxury goods | 30 planks, 10 castings (from 1800), 10 fibre, 3 chemicals (from era 3) | 1.29 building materials |
 | Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk | 0.147 building materials |
 | Gun factory (era 2) | 60 guns | 32.4 steel (from era 2), 16.2 planks | 2.143 building materials |
 | Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 100 fuel (from era 2) | 303.5 building materials |
@@ -889,7 +889,7 @@ window (H) lists the same.
 | Shipyard | 20 goods | 10.8 steel (from era 2), 5.4 planks | 0.7144 building materials |
 | Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 20 fuel (from oil and fuel demand 11), 0.275 building materials |
 | Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt | 0.1617 building materials |
-| Gasworks (era 2) | 40 gas | 20 coal (from 1700) | 0.23 building materials |
+| Gasworks (era 2) | 60 gas | 20 coal (from 1700) | 0.31 building materials |
 | Potter | 25 pots | 12.5 clay | 0.2844 building materials |
 | Tile works | 20 stove tiles | 10 clay, 5 sand, 10 heating | 0.3013 building materials |
 | Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand | 0.1871 building materials |
@@ -902,7 +902,7 @@ window (H) lists the same.
 | Brewery | 20 beer | 10 hops | 10 barrels (from wood demand 4), 10 heating, 0.165 building materials |
 | Distillery (1600) | 5 vodka | 20 potatoes | 5 glass, 0.13 building materials |
 | Sake brewery | 10 sake | 20 rice | 0.11 building materials |
-| Tannery | 25 leather | 12.5 livestock | 6.25 limestone, 0.3438 building materials |
+| Tannery | 37.5 leather | 12.5 cattle, 18.75 sheep | 6.25 limestone, 0.625 building materials |
 | Shoe factory (1850) | 12 shoes | 14.4 leather | 6 wax, 0.324 building materials |
 | Plastics works (era 6) | 60 plastics | 21 oil (from era 2), 21 chemicals (from era 3) | 1.425 building materials |
 | Appliance factory (era 6) | 20 appliances | 6.4 steel (from era 2), 3.2 copper (from era 4), 3.2 plastics (from era 6), 1.6 electronics (from era 6) | 2.464 building materials |
@@ -971,8 +971,8 @@ window (H) lists the same.
 | Mega sake brewery | 93.75 sake | 187.5 rice | 1.031 building materials |
 | Big soy sauce brewery | 63.75 soy sauce | 19.12 soybeans, 19.12 wheat, 7.65 salt | 0.6063 building materials |
 | Mega soy sauce brewery | 159.4 soy sauce | 47.81 soybeans, 47.81 wheat, 19.12 salt | 1.516 building materials |
-| Big tannery | 93.75 leather | 46.88 livestock | 23.44 limestone, 1.289 building materials |
-| Mega tannery | 234.4 leather | 117.2 livestock | 58.59 limestone, 3.223 building materials |
+| Big tannery | 140.6 leather | 46.88 cattle, 70.31 sheep | 23.44 limestone, 2.344 building materials |
+| Mega tannery | 351.6 leather | 117.2 cattle, 175.8 sheep | 58.59 limestone, 5.859 building materials |
 | Big butcher (1600) | 1,125 meat | 93.75 cattle, 150 pigs, 250 sheep, 535.7 chickens | 37.5 chemicals (from era 3), 7.5 building materials |
 | Mega butcher (1600) | 2,812 meat | 234.4 cattle, 375 pigs, 625 sheep, 1,339 chickens | 93.75 chemicals (from era 3), 18.75 building materials |
 | Big shoe factory (1850) | 45 shoes | 54 leather | 22.5 wax, 1.215 building materials |
@@ -987,8 +987,8 @@ window (H) lists the same.
 | Mega printing works (1600) | 2,812 newspapers | 562.5 paper (from 1150) | 22.5 building materials |
 | Big sugar refinery (1800) | 37.5 refined sugar | 33.75 sugar | 25 heating, 3.75 paper (from 1150), 3.75 limestone, 0.3563 building materials |
 | Mega sugar refinery (1800) | 93.75 refined sugar | 84.38 sugar | 62.5 heating, 9.375 paper (from 1150), 9.375 limestone, 0.8906 building materials |
-| Big gasworks (era 2) | 150 gas | 75 coal (from 1700) | 0.8625 building materials |
-| Mega gasworks (era 2) | 375 gas | 187.5 coal (from 1700) | 2.156 building materials |
+| Big gasworks (era 2) | 225 gas | 75 coal (from 1700) | 1.163 building materials |
+| Mega gasworks (era 2) | 562.5 gas | 187.5 coal (from 1700) | 2.906 building materials |
 | Big porcelain works (1710) | 75 porcelain | 157.5 clay | 18.75 heating, 1.371 building materials |
 | Mega porcelain works (1710) | 187.5 porcelain | 393.8 clay | 46.88 heating, 3.427 building materials |
 | Skyscraper |  | 337.5 food, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 180 fuel (from vehicles demand 1), 9 appliances (from era 6) | 337.5 food, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 180 fuel (from vehicles demand 1), 9 appliances (from era 6), 108 work, 6 cars (from era 4), 60 newspapers (from 1600), 20 electronics (from era 6), 12 paper (from 1150), 24 faith, 144 entertainment |
@@ -997,7 +997,7 @@ window (H) lists the same.
 | Mint |  | 100 bullion | 150 copper (from era 4), 1,000 paper (from 1150) |
 | Sculptor | 1 luxury goods | 15 limestone | 0.1663 building materials |
 | Fashion house (1858) | 4 luxury goods | 0.6 clothes (from 1780), 0.3 shoes (from 1850) | 2 furs, 0.5135 building materials |
-| Perfumery (1700) | 2 luxury goods | 1.1 incense, 1.1 chemicals (from era 3), 1.1 glass | 0.2957 building materials |
+| Perfumery (1700) | 3 luxury goods | 30 fruit, 30 chemicals (from era 3), 30 glass | 1.395 building materials |
 | Carpet weaver (1700) | 3 luxury goods | 12 fibre | 0.465 building materials |
 | Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass | 0.15 precious metals, 0.522 building materials |
 | Mirror maker (1700) | 3 luxury goods | 7.2 glass | 0.15 precious metals, 0.4398 building materials |
@@ -1099,7 +1099,8 @@ what they are worth and how much of them is made and wanted never change (`UNTIL
 does for every need. Cattle ranches and sheep farms eat a lot of wheat, alongside the bakeries and
 breweries, and their cattle and sheep go to tanneries and butchers. A butcher cuts from every
 animal its worth in meat, three times over (`MEAT_WORTH`): twelve units from a head of cattle, seven
-and a half from a pig, four and a half from a sheep and two from a chicken. Meat feeds houses like any
+and a half from a pig, four and a half from a sheep and two from a chicken. A tannery makes three
+leather from a head of cattle and two from a sheep. Meat feeds houses like any
 food, and so do chickens as they are. Furs are no luxury goods for homes: they trim a fashion
 house's coats, making it make up to half as much again, and warm a manor as a bonus.
 

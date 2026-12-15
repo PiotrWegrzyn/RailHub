@@ -52,7 +52,7 @@ def test_machinery_lets_a_mine_dig_up_to_half_as_much_again(
 
 
 @pytest.mark.parametrize(
-    ("made", "wanted", "gas"), [(1.0, 1.0, 30.0), (1.5, 1.0, 45.0), (1.0, 1.25, 24.0)]
+    ("made", "wanted", "gas"), [(1.0, 1.0, 45.0), (1.5, 1.0, 67.5), (1.0, 1.25, 36.0)]
 )
 def test_supply_makes_a_works_make_more_from_its_inputs_and_demand_take_more_for_as_much(
     made: float, wanted: float, gas: float
