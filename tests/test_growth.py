@@ -949,9 +949,7 @@ def test_a_served_sawmill_breeds_sawmills_and_no_works_that_merge() -> None:
         growth.chances(ladder)[5, 5] - before
         for ladder, before in zip(ladders, unserved, strict=True)
     )
-    own_and_category = SERVED_OWN_TIMES + SERVED_CATEGORY_SHARE
-    value = POINTS[BuildingKind.SAWMILL][1]
-    assert sawmill == pytest.approx(breeding_of(sawmills, POINTS).pull * own_and_category * value)
+    assert sawmill == pytest.approx(breeding_of(sawmills, POINTS).pull)
     assert other == 0
 
 
