@@ -23,7 +23,6 @@ from railroads.sim.goods import (
     FITS,
     HOMES,
     NEEDS,
-    OWNED_BOOSTS,
     PIPELINE,
     RECIPES,
     TRAVELLERS,
@@ -412,9 +411,6 @@ class StationTrade:
             if need not in wants_of(kind, growth.year) and not at_port:
                 continue
             n = count.ravel()[cells].astype(np.float64)
-            if (kind, need) in OWNED_BOOSTS:
-                taking = growth.owners.taking(kind, need)
-                n = np.zeros(cells.size) if taking is None else taking[cells]
             if not n.any():
                 continue
             taken = taken_by.get((kind, need), {})
@@ -732,8 +728,7 @@ class StationTrade:
         self, counts: Mapping[BuildingKind, int], cells: Callable[[], npt.NDArray[np.intp]]
     ) -> dict[Need, float]:
         """What these many buildings of each kind in the `cells` they stand in need in a month;
-        of a boost only the player's own take (OWNED_BOOSTS), what theirs there take; of a
-        processor's input, no more than the room left in its stockpile, so one stocked up on
+        of a processor's input, no more than the room left in its stockpile, so one stocked up on
         coal while it waits for iron ore wants none. `cells` is asked for only when needed."""
         year = self._growth.year
         needs: dict[Need, float] = {}
@@ -749,17 +744,7 @@ class StationTrade:
             for need, amount in needs_of(kind, year, self._growth.economy.east).items():
                 if need in BY_WIRE:
                     continue
-                if (kind, need) in OWNED_BOOSTS:
-                    taking = self._growth.owners.taking(kind, need)
-                    if taking is None:
-                        continue
-                    ring = cells() if ring is None else ring
-                    many = float(taking[ring].sum())
-                else:
-                    many = float(count)
-                if many <= 0:
-                    continue
-                wanted = many * amount
+                wanted = count * amount
                 if (kind, need) in STOCKED:
                     ring = cells() if ring is None else ring
                     wanted = min(wanted, self._stock_room(kind, need, ring))

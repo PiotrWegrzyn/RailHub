@@ -70,7 +70,6 @@ from railroads.sim.goods import (
     MAKES,
     MIRACLES,
     NEEDS,
-    OWNED_BOOSTS,
     PIPELINE,
     RANK_WEIGHT_REST,
     RECIPES,
@@ -519,9 +518,9 @@ class MonthOfTrade:
                     input_stock(kind, need, self.economy.year) * n - self.stock[(kind, need)], 0.0
                 )
             else:
-                wants[kind] = self.monthly[(kind, need)] = self._count_for(
+                wants[kind] = self.monthly[(kind, need)] = self.count[kind] * self._amount(
                     kind, need
-                ) * self._amount(kind, need)
+                )
                 if kind in self.by_cell and need in self.cell_stores:
                     wants[kind] = wants[kind] + n * self.cell_stores[need]
         return wants
@@ -542,15 +541,6 @@ class MonthOfTrade:
             return made
         return {**made, **self.cell_makes}
 
-    def _owned_of_taking(self, kind: BuildingKind) -> FloatArray:
-        """The player's part of the buildings of a kind in each cell taking the boosts only their
-        own take: all of them, unless the player controls more than they own."""
-        share = self.owned[kind]
-        if share.taking is None:
-            return np.ones(self.cells.size)
-        taking = share.taking[self.cells]
-        return np.minimum(divided(share.owned[self.cells], taking), 1.0)
-
     def _owned_part(self, kind: BuildingKind) -> FloatArray:
         """The share of the buildings of a kind in each cell that are the player's, as they
         trade."""
@@ -564,23 +554,12 @@ class MonthOfTrade:
     def _first_part(self, kind: BuildingKind) -> FloatArray:
         """The share of the buildings of a kind in each cell that stations serve before anyone
         else's: the player's part of them (_owned_part), or all of them where the player
-        controls them (OwnedShare.taking)."""
+        controls them (OwnedShare.controlled)."""
         share = self.owned.get(kind)
-        if share is None or share.taking is None:
+        if share is None or share.controlled is None:
             return self._owned_part(kind)
-        controlled = np.minimum(divided(share.taking[self.cells], self.count[kind]), 1.0)
+        controlled = np.minimum(divided(share.controlled[self.cells], self.count[kind]), 1.0)
         return np.maximum(self._owned_part(kind), controlled)
-
-    def _count_for(self, kind: BuildingKind, need: Need) -> FloatArray:
-        """How many buildings of a kind in each cell want a need: all of them, but for a boost
-        only the player's own take (OWNED_BOOSTS), only theirs or those they control, once their
-        tile opens it."""
-        if (kind, need) not in OWNED_BOOSTS:
-            return self.count[kind]
-        share = self.owned.get(kind)
-        if share is None or need not in share.takes:
-            return self.zero
-        return (share.owned if share.taking is None else share.taking)[self.cells]
 
     def _taken(self, kind: BuildingKind, need: Need) -> FloatArray:
         """What buildings of a kind took of a need this month as goods reached their station."""
@@ -699,7 +678,7 @@ class MonthOfTrade:
         musts: dict[BuildingKind, FloatArray] = {}
         for kind, want in wants.items():
             extra = bonus_part(kind, need, self.economy.year, self.economy.east)
-            spare = 0.0 if extra is None else self._count_for(kind, need) * extra
+            spare = 0.0 if extra is None else self.count[kind] * extra
             musts[kind] = np.maximum(want - spare, 0.0)
         return musts
 
@@ -779,37 +758,27 @@ class MonthOfTrade:
     def _boost_from_land(self, kind: BuildingKind, need: Need, got: FloatArray) -> None:
         """Lets what a kind making goods from the land got of one of its boosts make it make more
         of each of its goods, before any of them is sold: up to its own KIND_BOOST_MOST or
-        LAND_BOOST_MOST more, or its part of BOOST_MOST shared with the other boosts; a boost only
-        the player's own take makes only those make up to its OWNED_BOOSTS more, for the
-        player."""
+        LAND_BOOST_MOST more, or its part of BOOST_MOST shared with the other boosts."""
         boosts = boosts_of(kind, self.economy.year)
         if need not in boosts:
             return
-        taking = self._count_for(kind, need)
-        wanted = taking * boosts[need]
+        count = self.count[kind]
+        wanted = count * boosts[need]
         share = np.minimum(ratio(got, wanted), 1.0)
         shared = [
             boost
             for boost in boosts
-            if boost not in LAND_BOOST_MOST
-            and (kind, boost) not in KIND_BOOST_MOST
-            and (kind, boost) not in OWNED_BOOSTS
+            if boost not in LAND_BOOST_MOST and (kind, boost) not in KIND_BOOST_MOST
         ]
-        most = OWNED_BOOSTS.get(
-            (kind, need),
-            KIND_BOOST_MOST.get(
-                (kind, need), LAND_BOOST_MOST.get(need, BOOST_MOST / max(len(shared), 1))
-            ),
+        most = KIND_BOOST_MOST.get(
+            (kind, need), LAND_BOOST_MOST.get(need, BOOST_MOST / max(len(shared), 1))
         )
-        owned_only = (kind, need) in OWNED_BOOSTS
         for good, amount in self._makes(kind).items():
-            more = taking * amount * most * share
+            more = count * amount * most * share
             self.offers[(kind, good)] = self.offers[(kind, good)] + more
             self.offered[good] = self.offered[good] + more
             if kind in self.owned:
-                mine = more * (
-                    self._owned_of_taking(kind) if owned_only else self._owned_part(kind)
-                )
+                mine = more * self._owned_part(kind)
                 self.owned_made[(kind, good)] = self.owned_made.get((kind, good), self.zero) + mine
 
     def _sell_nearby(
@@ -1133,7 +1102,7 @@ class MonthOfTrade:
         for (kind, need), received in self.received.items():
             wanted = self.monthly.get((kind, need))
             if wanted is None:
-                wanted = self._count_for(kind, need) * self._amount(kind, need)
+                wanted = self.count[kind] * self._amount(kind, need)
             stored = self.zero
             if kind in self.by_cell and need in self.cell_stores:
                 stored = self.count[kind] * self.cell_stores[need]
@@ -1146,7 +1115,7 @@ class MonthOfTrade:
                 continue
             extra = bonus_part(kind, need, self.economy.year, self.economy.east)
             if extra is not None:
-                spare = self._count_for(kind, need) * extra
+                spare = self.count[kind] * extra
                 wanted = wanted - spare
                 over = np.clip(received - wanted, 0.0, spare)
                 part = divided(over, spare)

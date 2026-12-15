@@ -429,7 +429,7 @@ DIESEL_USERS: Mapping[BuildingKind, tuple[float, int]] = MappingProxyType(
 # Boosts of what makes goods from the land that make up to so much more each, whatever else
 # boosts it; its other boosts share BOOST_MOST between them.
 LAND_BOOST_MOST: Mapping[Need, float] = MappingProxyType({Need.FUEL: DIESEL_BOOST})
-# Boosts a kind of building that makes goods from the land takes, everyone's alike, and the most
+# Boosts a kind of building that makes goods from the land takes, and the most
 # more each makes it make, whatever else boosts it: machinery lets a logging camp fell twice the
 # logs.
 KIND_BOOST_MOST: Mapping[tuple[BuildingKind, Need], float] = MappingProxyType(
@@ -437,20 +437,13 @@ KIND_BOOST_MOST: Mapping[tuple[BuildingKind, Need], float] = MappingProxyType(
         (BuildingKind.LOGGING_CAMP, Need.MACHINERY): 1.0,
         (BuildingKind.MINE, Need.MACHINERY): 0.5,
         (BuildingKind.IRON_MINE, Need.MACHINERY): 0.5,
+        (BuildingKind.FARM, Need.LIMESTONE): 0.5,
+        (BuildingKind.FARM, Need.MACHINERY): 2.0,
         (BuildingKind.FARM, Need.FERTILISER): 0.5,
+        (BuildingKind.SHEEP_FARM, Need.MACHINERY): 1.0,
         (BuildingKind.PIG_FARM, Need.POTATOES): 0.5,
     }
 )
-# Boosts only the buildings the player controls take, once their tile opens them
-# (railroads.sim.tiles.UNLOCKS), and the most more each makes them make.
-OWNED_BOOSTS: Mapping[tuple[BuildingKind, Need], float] = MappingProxyType(
-    {
-        (BuildingKind.FARM, Need.LIMESTONE): 0.5,
-        (BuildingKind.FARM, Need.MACHINERY): 2.0,
-        (BuildingKind.SHEEP_FARM, Need.MACHINERY): 1.0,
-    }
-)
-
 # The year potatoes come to Europe, and pig farms are fed them (railroads.sim.ladders.POTATO_FARMS).
 POTATO_YEAR = 1600
 KIND_NEED_YEARS: Mapping[tuple[BuildingKind, Need], int] = MappingProxyType(

@@ -19,7 +19,6 @@ from railroads.sim.goods import (
     MIRACLES,
     NEED_RANKS,
     NEEDS,
-    OWNED_BOOSTS,
     RANK_WEIGHT_REST,
     RANK_WEIGHTS,
     RECIPES,
@@ -75,13 +74,6 @@ def need_open(kind: BuildingKind, need: Need, year: int) -> bool:
     return need_year(kind, need) <= year and need_exists(need, year) and opens(kind, need, year)
 
 
-def owned_boosts(kind: BuildingKind, year: int) -> frozenset[Need]:
-    """The boosts only the player's own buildings of a kind take that are open in a year."""
-    return frozenset(
-        need for taker, need in OWNED_BOOSTS if taker == kind and need_open(kind, need, year)
-    )
-
-
 @year_cached
 def needs_of(kind: BuildingKind, year: int, east: bool = False) -> Mapping[Need, float]:
     """What a kind of building needs in a month in a given year, on a map in the old Eastern Bloc
@@ -128,7 +120,6 @@ def boosts_of(kind: BuildingKind, year: int) -> Mapping[Need, float]:
             if need in BONUS_NEEDS
             or need in LAND_BOOST_MOST
             or (kind, need) in KIND_BOOST_MOST
-            or (kind, need) in OWNED_BOOSTS
             or need in added_needs(kind, year)
         }
     )

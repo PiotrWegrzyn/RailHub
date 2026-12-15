@@ -80,8 +80,8 @@ The ideas every change to the game should follow.
   era's cars for that good, so stations hold more as cars grow.
 - The player can buy shares of buildings, a thousand to a building, traded 100, 200 or 600 at a
   time. With 60% of a building's shares the player controls it: a big gold dollar hangs over it and
-  only then do limestone and machinery work on it, on all of it; more
-  shares only raise their part. A whole
+  stations serve all of it first; more shares only raise their part. No bonus good asks who owns a
+  building: limestone and machinery work on every farm alike. A whole
   building costs ten years of all it makes at full satisfaction, two thirds of that at none
   and twice at 200%, by how satisfied it was over the last quarter, and shares bought can be sold
   only five years later. The player's part of what it makes goes into the stations around it
