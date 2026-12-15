@@ -4,7 +4,7 @@ from trading import counts, holding, make_map, position
 from builders import joined_stations
 from railroads.sim.constructions import Building, BuildingKind
 from railroads.sim.economy import Economy
-from railroads.sim.goods import Need
+from railroads.sim.goods import WORK_MADE, Need
 
 WORKS = BuildingKind.RAILWAY_WORKS
 
@@ -17,7 +17,7 @@ def work_got(economy: Economy, trade: object, cell: tuple[int, int]) -> float:
 def test_houses_beside_a_works_get_work_and_are_more_satisfied_than_houses_with_none() -> None:
     house = (8, 9)
     tile_map = make_map()
-    fed = holding(FISH=1000, COAL=1000, BRICKS=1000, POTS=1000)
+    fed = holding(FISH=1000, COAL=1000, BRICKS=1000, POTS=1000, STEEL=1000, CASTINGS=1000)
     with_works = Economy(tile_map)
     without_works = Economy(tile_map)
     near = counts(tile_map, (house, BuildingKind.HOUSE, 3), ((8, 7), WORKS, 1))
@@ -39,7 +39,13 @@ def test_work_reaches_houses_up_to_eight_cells_away_and_no_further(
 ) -> None:
     tile_map = make_map(size=24)
     economy = Economy(tile_map)
-    placed = counts(tile_map, (house, BuildingKind.HOUSE, 1), ((8, 4), WORKS, 1))
+    farm = (8, 4)
+    placed = counts(
+        tile_map,
+        (house, BuildingKind.HOUSE, 1),
+        (farm, BuildingKind.FARM, 1),
+        (farm, BuildingKind.CATTLE_RANCH, 1),
+    )
 
     trade = economy.trade(placed)
 
@@ -64,3 +70,31 @@ def test_no_station_asks_for_work() -> None:
     growth.trade_goods()
 
     assert Need.WORK not in railway.station_demand((6, 20)).capacity
+
+
+def test_a_works_makes_work_by_how_satisfied_it_is() -> None:
+    house, works = (8, 9), (8, 7)
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    placed = counts(tile_map, (house, BuildingKind.FLATS, 1), (works, WORKS, 1))
+
+    trade = economy.trade(placed, holding(STEEL=60))
+
+    [satisfied] = trade.share((WORKS,))[[position(trade, economy, works)]]
+    got, _ = trade.goods_got[(BuildingKind.FLATS, Need.WORK)]
+    assert 0 < satisfied < 1
+    assert got[position(trade, economy, house)] == pytest.approx(satisfied * WORK_MADE[WORKS])
+
+
+def test_the_work_a_home_got_is_known_by_the_works_it_came_from() -> None:
+    house, works = (8, 9), (8, 7)
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    placed = counts(tile_map, (house, BuildingKind.HOUSE, 1), (works, WORKS, 1))
+
+    trade = economy.trade(placed, holding(STEEL=1000, CASTINGS=1000))
+
+    cols = tile_map.grid.cols
+    assert trade.hand_outs is not None
+    came = trade.hand_outs.into_cell(house[0] * cols + house[1])
+    assert (Need.WORK, works[0] * cols + works[1], False) in [row[:3] for row in came]
