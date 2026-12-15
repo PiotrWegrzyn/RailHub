@@ -838,7 +838,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.JEWELLER: Recipe(Good.LUXURIES, 10, {Need.PRECIOUS: 1.0}),
             BuildingKind.SCULPTOR: Recipe(Good.LUXURIES, 1, {Need.LIMESTONE: 15.0}),
             BuildingKind.PERFUMERY: Recipe(
-                Good.LUXURIES, 2, {Need.INCENSE: 0.55, Need.CHEMICALS: 0.55, Need.GLASS: 0.55}
+                Good.LUXURIES, 3, {Need.FRUIT: 10, Need.CHEMICALS: 10, Need.GLASS: 10}
             ),
             BuildingKind.CHOCOLATE_FACTORY: Recipe(
                 Good.LUXURIES, 1, {Need.COCOA: 2.2, Need.REFINED_SUGAR: 1.1, Need.MILK: 1.1}
@@ -847,7 +847,9 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.LUXURIES, 2, {Need.GLASS: 2.5, Need.SAND: 1.25}
             ),
             BuildingKind.PIANO_FACTORY: Recipe(
-                Good.LUXURIES, 4, {Need.PLANKS: 0.57, Need.CASTINGS: 0.28, Need.FIBRE: 0.14}
+                Good.LUXURIES,
+                5,
+                {Need.PLANKS: 6, Need.CASTINGS: 2, Need.FIBRE: 2, Need.CHEMICALS: 0.6},
             ),
             BuildingKind.FASHION_HOUSE: Recipe(
                 Good.LUXURIES,
@@ -994,7 +996,11 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.FISH_DRYER: Recipe(Good.DRIED_FISH, 40, {Need.FISH: 0.4, Need.SALT: 0.1}),
             BuildingKind.TANNERY: Recipe(
-                Good.LEATHER, 25, {Need.LIVESTOCK: 0.5}, {Need.LIMESTONE: 0.25}
+                Good.LEATHER,
+                37.5,
+                {Need.CATTLE: 1 / 3},
+                {Need.LIMESTONE: 1 / 6},
+                swaps={Need.SHEEP: (Need.CATTLE, 2 / 3)},
             ),
             BuildingKind.MEAT_FACTORY: Recipe(
                 Good.MEAT,
@@ -1033,7 +1039,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 {Need.SUGAR: 0.9},
                 {Need.HEATING: 40 / 60, Need.PAPER: 0.1, Need.LIMESTONE: 0.1},
             ),
-            BuildingKind.GASWORKS: Recipe(Good.GAS, 40, {Need.COAL: 0.5}),
+            BuildingKind.GASWORKS: Recipe(Good.GAS, 60, {Need.COAL: 1 / 3}),
             **{
                 plant: Recipe(Good.ELECTRICITY, made, {fuel: burnt / made})
                 for plant, (fuel, burnt, made) in PLANT_BURNS.items()
@@ -1594,6 +1600,10 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.CASTINGS,
     Need.WHEAT,
     Need.FEED,
+    Need.CATTLE,
+    Need.PIGS,
+    Need.SHEEP,
+    Need.FRUIT,
     Need.LIVESTOCK,
     Need.HOPS,
     BuildingKind.STEEL_MILL,
@@ -1682,9 +1692,6 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     BuildingKind.SUGAR_REFINERY,
     Need.REFINED_SUGAR,
     BuildingKind.BAKERY,
-    Need.CATTLE,
-    Need.PIGS,
-    Need.SHEEP,
     Need.CHICKENS,
     BuildingKind.MEAT_FACTORY,
     Need.MEAT,
@@ -1692,7 +1699,6 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.MILK,
     BuildingKind.CHOCOLATE_FACTORY,
     BuildingKind.DAIRY,
-    Need.FRUIT,
     BuildingKind.FOOD_PLANT,
     BuildingKind.JUICE_WORKS,
     BuildingKind.COLA_BOTTLER,

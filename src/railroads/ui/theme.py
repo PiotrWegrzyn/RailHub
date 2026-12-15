@@ -611,7 +611,6 @@ BADGES = (
     Need.MATERIALS,
     Need.FRUIT,
     Need.FIBRE,
-    Need.LIVESTOCK,
     Need.PRECIOUS,
     Need.BOILER_FUEL,
     Need.FEED,
