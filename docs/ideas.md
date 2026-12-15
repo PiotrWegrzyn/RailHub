@@ -83,8 +83,18 @@ of the 1850s still stands by the line in 2000 if nobody ever raised it. Raised o
 
 ## Workers and travellers
 
-People split into two kinds, workers and travellers, instead of passengers all alike. What each
-kind does and where it goes is not decided yet. Raised on 2026-12-14.
+People split into two kinds, workers and travellers, instead of passengers all alike. Raised on
+2026-12-14, worked out on 2026-12-15:
+
+- Passengers as they are now go.
+- Every home sends out 2 people looking for work a month.
+- Every works needs them in its recipe: without them it makes nothing. Once it has made its goods
+  it sends the same people back home, and every home takes as many back a month as it sent, 2.
+- People walk to work and home within 10 cells; they get no further on foot.
+- Those who find no work go to a station and become passengers. If no train takes them, they are
+  gone after a month.
+- Those a train takes to another town become workers there for a month and are handed out to its
+  works.
 
 ## More at the turn of the year
 
