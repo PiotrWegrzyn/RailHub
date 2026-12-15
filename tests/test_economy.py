@@ -1018,13 +1018,14 @@ def test_any_common_good_meets_a_homes_need_for_common_goods(good: str) -> None:
 @pytest.mark.parametrize(
     ("held", "juice"),
     [
-        ({"APPLES": 2.0, "GLASS": 1.0}, 3.0),
-        ({"APPLES": 2.0, "PLASTICS": 1.0}, 3.0),
-        ({"APPLES": 2.0, "GLASS": 1.0, "REFINED_SUGAR": 5.0}, 4.5),
-        ({"APPLES": 2.0, "PLASTICS": 1.0, "REFINED_SUGAR": 5.0}, 4.5),
+        ({"APPLES": 2.0, "GLASS": 1.0}, 4.0),
+        ({"APPLES": 2.0, "PLASTICS": 1.0}, 4.0),
+        ({"APPLES": 2.0, "GLASS": 1.0, "REFINED_SUGAR": 5.0}, 6.0),
+        ({"APPLES": 2.0, "PLASTICS": 1.0, "REFINED_SUGAR": 5.0}, 6.0),
+        ({"APPLES": 2.0, "GLASS": 1.0, "REFINED_SUGAR": 5.0, "CHEMICALS": 5.0}, 8.0),
     ],
 )
-def test_a_juice_works_bottles_fruit_in_glass_or_plastic_and_more_with_sugar(
+def test_a_juice_works_bottles_fruit_in_glass_or_plastic_and_more_with_sugar_and_chemicals(
     held: dict[str, float], juice: float
 ) -> None:
     tile_map = make_map()
@@ -1048,10 +1049,8 @@ def test_plastic_bottles_only_once_there_is_plastic_in_its_era() -> None:
     assert trade.gathered[STATION].get(Good.JUICE, 0.0) == 0.0
 
 
-@pytest.mark.parametrize(("sweets", "bread"), [(0.0, 15.0), (1.0, 22.5)])
-def test_refined_sugar_and_cocoa_let_a_bakery_bake_half_as_much_bread_again(
-    sweets: float, bread: float
-) -> None:
+@pytest.mark.parametrize(("sweets", "bread"), [(0.0, 15.0), (1.0, 26.25)])
+def test_refined_sugar_and_cocoa_let_a_bakery_bake_more_bread(sweets: float, bread: float) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.BAKERY, 1))

@@ -625,8 +625,10 @@ BOOST_MOST = 1.0
 # them (railroads.sim.tiles.UNLOCKS), and make up to PACKAGING_MOST more for them.
 PACKAGING_MOST = 0.5
 # Furniture makers polish and shoe works blacken with wax, which makes them make up to this
-# much more; furniture makers share it with the leather they upholster with.
+# much more; furniture makers varnish with chemicals and upholster with leather too, and make up to
+# FURNITURE_BOOST more for all three.
 WAX_BOOST = 0.25
+FURNITURE_BOOST = 0.375
 # Car works upholster their seats with leather, which makes them make up to this much more.
 SEATS_BOOST = 0.25
 # Machine and car works build on cast frames and engine blocks, which make them make up to this
@@ -874,16 +876,16 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.BREAD,
                 70,
                 {Need.WHEAT: 1 / 3},
-                {Need.REFINED_SUGAR: 3 / 70, Need.COCOA: 3 / 70},
-                boost_most=0.5,
+                {Need.REFINED_SUGAR: 3 / 70, Need.COCOA: 3 / 70, Need.CHEMICALS: 1 / 70},
+                boost_most=0.75,
             ),
             BuildingKind.JUICE_WORKS: Recipe(
                 Good.JUICE,
-                150,
-                {Need.FRUIT: 2 / 3, Need.GLASS: 1 / 3},
-                {Need.REFINED_SUGAR: 0.2},
+                200,
+                {Need.FRUIT: 0.5, Need.GLASS: 0.15},
+                {Need.REFINED_SUGAR: 0.1, Need.CHEMICALS: 0.1},
                 swaps={Need.PLASTICS: (Need.GLASS, 1.0)},
-                boost_most=0.5,
+                boost_most=1.0,
             ),
             BuildingKind.COLA_BOTTLER: Recipe(
                 Good.COLA,
@@ -934,8 +936,8 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.FURNITURE,
                 12,
                 {Need.PLANKS: 1.1},
-                {Need.WAX: 0.5, Need.LEATHER: 0.5},
-                boost_most=WAX_BOOST,
+                {Need.WAX: 0.5, Need.LEATHER: 0.5, Need.CHEMICALS: 0.25},
+                boost_most=FURNITURE_BOOST,
             ),
             BuildingKind.TOOL_WORKS: Recipe(Good.TOOLS, 50, {Need.STEEL: 1.0}),
             BuildingKind.BARREL_MAKER: Recipe(Good.BARRELS, 25, {Need.PLANKS: 0.49}),
@@ -993,6 +995,8 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.MEAT,
                 BUTCHER_MOST,
                 {Need.CATTLE: 1 / meat_from(Good.CATTLE)},
+                {Need.CHEMICALS: 10 / BUTCHER_MOST},
+                boost_most=0.25,
                 swaps={
                     Need(animal.value): (Need.CATTLE, meat_from(animal) / meat_from(Good.CATTLE))
                     for animal in (Good.PIGS, Good.SHEEP, Good.CHICKENS)

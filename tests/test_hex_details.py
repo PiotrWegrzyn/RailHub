@@ -429,7 +429,7 @@ def test_each_bonus_good_makes_its_share_more_and_all_of_them_together_the_most_
     recipe = RECIPES[BuildingKind.BAKERY]
     bonuses = len(recipe.boosts)
 
-    formulas = recipe_formulas(BuildingKind.BAKERY, 1850)[0]
+    formulas = recipe_formulas(BuildingKind.BAKERY, 1900)[0]
 
     base, *each, every = (formula.outputs[0][0] for formula in formulas)
     assert len(each) == bonuses
