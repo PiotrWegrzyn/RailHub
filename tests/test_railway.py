@@ -174,6 +174,44 @@ def test_a_train_waiting_for_a_full_load_leaves_once_its_engine_pulls_no_more() 
     assert train.status == "Running"
 
 
+@pytest.mark.parametrize("good", [Good.PASSENGERS, Good.WHEAT])
+@pytest.mark.parametrize("first", [0, 1])
+def test_of_two_trains_waiting_for_a_load_the_one_that_came_first_fills_up_before_the_next(
+    good: Good, first: int
+) -> None:
+    _, railway = joined_stations()
+    trains = [railway.buy(), railway.buy()]
+    for index in (first, 1 - first):
+        trains[index].stops = [Stop((6, 3), [good], waits=[True]), Stop((6, 20))]
+        railway.run(0.01)
+    came, after = trains[first], trains[1 - first]
+    room = came.cars[0].capacity
+    stockpile = railway.station_goods((6, 3)).stockpile
+
+    stockpile[good] = 0.75 * room
+    railway.run(0.01)
+    early = came.cars[0].load, after.cars[0].load
+    stockpile[good] = stockpile.get(good, 0.0) + 0.75 * room
+    railway.run(0.01)
+
+    assert early == (pytest.approx(0.75 * room), 0.0)
+    assert came.cars[0].load == pytest.approx(room)
+    assert after.cars[0].load == pytest.approx(0.5 * room)
+
+
+def test_a_train_calling_takes_nothing_one_waiting_there_for_a_load_still_has_room_for() -> None:
+    _, railway = joined_stations()
+    waiting, passing = railway.buy(), railway.buy()
+    waiting.stops = [Stop((6, 3), [Good.WHEAT], waits=[True]), Stop((6, 20))]
+    railway.run(0.01)
+    railway.station_goods((6, 3)).stockpile[Good.WHEAT] = 0.5 * waiting.cars[0].capacity
+
+    passing.stops = [Stop((6, 3), [Good.WHEAT]), Stop((6, 20))]
+    railway.calls.arrive(passing, passing.stops[0])
+
+    assert passing.cars[0].load == 0.0
+
+
 def test_a_train_stops_waiting_as_soon_as_its_stop_no_longer_waits_for_a_full_load() -> None:
     _, railway = joined_stations()
     train = railway.buy()

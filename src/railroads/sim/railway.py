@@ -208,6 +208,8 @@ class Railway:
     # How many times a train has had to queue for the way on at a signal: the next to queue
     # takes the next number (railroads.sim.signals).
     asks: int = 0
+    # The last place given in the queues of trains waiting to load (Train.queued).
+    queue: int = 0
     # The buildings the player owns (railroads.sim.ownership), which make running engines a
     # little cheaper; set by the game, None until then.
     owners: Owners | None = None
@@ -1139,6 +1141,7 @@ class Railway:
             train.path, train.speeds = way
             train.along = 0.0
             train.pace = 0.0
+            train.queued = 0
             train.status = "Running"
             train.leg_length = 0.0
             train.reroute_marks = 0
