@@ -135,6 +135,17 @@ def test_autosaves_keep_only_the_newest_few_newest_first(tmp_path: Path) -> None
     assert kept == dates[:-4:-1]
 
 
+def test_autosaves_past_the_number_kept_go_with_the_next_one(tmp_path: Path) -> None:
+    autosaved(Saves(tmp_path, autosaves=4), 4)
+
+    autosaved(Saves(tmp_path, autosaves=2), 1)
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "autosave 1.save",
+        "autosave 2.save",
+    ]
+
+
 def test_autosaves_leave_named_saves_alone(tmp_path: Path) -> None:
     saves = Saves(tmp_path, autosaves=2)
     saves.save("Keep me", played_game(months=0))

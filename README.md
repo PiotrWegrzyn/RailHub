@@ -167,8 +167,9 @@ the desktop, and in a web worker in the browser (`railroads.ui.web_setup`).
 
 In play, the floppy-disk button in the top bar (or F5) opens the saves window. Save the game under
 a name of your own, or over an older save, and load any save. The house button goes back to the
-main menu, after asking. At the start of every month the game saves itself as "autosave 1". The
-autosave before it moves to "autosave 2", and so on, keeping the last 3 (`AUTOSAVES` in
+main menu, after asking. At the start of every year the game saves itself as "autosave 1", behind the
+screen the year's supply and demand tiles are picked on, which a game loaded from it opens on. The
+autosave before it moves to "autosave 2", keeping the last 2 (`AUTOSAVES` in
 `src/railroads/saves.py`), so one bad save can't lose the game. Autosaves are written on a
 background thread, so play doesn't stutter; in a browser, which has no threads, they are written a
 little on each frame.
@@ -473,7 +474,7 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
   - **Month turns** touch only what changed: building spots and field plots are kept per cell
     (`ui.building_spots`), the smooth ground picture is touched up only in cells whose colour
     changed (`ui.ground`) and painted again during the turn only if the last frame showed it, and
-    the autosave starts on the frame after the turn, or once the last one is written if it still is.
+    the year's autosave is taken over the frames after the tiles' screen opens.
 - `railroads.ui.map_view`: the map view, which owns the layers and the order they draw in. Beside it:
   `map_input` (mouse and keys), `map_tools` (what clicks do with each build tool), `map_overlays`
   (outlines, grid lines, station names, compass, search marks, the status strip, hover card and
