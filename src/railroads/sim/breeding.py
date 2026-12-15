@@ -34,6 +34,9 @@ SERVED_CATEGORY_SHARE = 0.1
 # (in CHANCE_UNITs) times the square of its satisfaction, so that a single works kept 80%
 # satisfied from 1850 grows into a mega one by about 2040 where nothing keeps it away.
 WORKS_PULL = 20_800.0
+# Sawmills don't merge, but breed as those works do and twice as fast, a satisfied one bringing
+# another about every 25 years, as planks go into so much.
+SAWMILLS_PULL = 2 * WORKS_PULL
 # Clay and sand pits: one all of whose clay or sand goes brings another by the water near it about
 # every 20 years, three times as often as a bakery, so that they come up where their stone is
 # fetched and the works wanting it can be fed. Only their own kind satisfied breeds them, no other
@@ -198,9 +201,9 @@ def breeding_of(ladder: Ladder, points: Mapping[BuildingKind, tuple[Points, int]
         pull = CHANCE_UNIT * (HEAVY_PULL if kind in HEAVY_INDUSTRY else WORKS_PULL)
     elif own == Points.INDUSTRY:
         served_by = {kind: SERVED_OWN_TIMES, own: SERVED_CATEGORY_SHARE}
-    if kind in PITS:
+    if kind in PITS or kind == BuildingKind.SAWMILL:
         served_by = {kind: 1 / points[kind][1]}
-        pull = CHANCE_UNIT * PITS_PULL
+        pull = CHANCE_UNIT * (PITS_PULL if kind in PITS else SAWMILLS_PULL)
     elif ladder.own_pull is not None:
         pull = CHANCE_UNIT * ladder.own_pull
     breeding = Breeding(
