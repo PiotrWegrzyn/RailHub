@@ -210,7 +210,7 @@ def test_an_unfolded_card_stands_the_ones_after_it_aside(monkeypatch: pytest.Mon
             imgui.same_line(0, 10)
             starts.append(imgui.get_cursor_screen_pos().x)
             draw_flow(food, MADE_FILL)
-            room = station_stock.unfold_room()
+            room = station_stock.unfold_room(coal)
             imgui.end()
             imgui.render()
 
