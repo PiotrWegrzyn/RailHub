@@ -365,7 +365,7 @@ class HelpWindow:
                 continue
             imgui.table_next_row()
             imgui.table_next_column()
-            good_icon(row.good)
+            good_icon(row.good, column=True)
             imgui.same_line(0, 6)
             imgui.text(row.good.value)
             imgui.table_next_column()
@@ -424,7 +424,7 @@ class HelpWindow:
                 continue
             imgui.table_next_row()
             imgui.table_next_column()
-            good_icon(row.good)
+            good_icon(row.good, column=True)
             imgui.same_line(0, 6)
             imgui.text(row.good.value)
             imgui.table_next_column()

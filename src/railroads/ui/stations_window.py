@@ -36,7 +36,7 @@ from railroads.ui.station_stock import (
     unfold_room,
     with_travellers,
 )
-from railroads.ui.theme import LIST_TABLE_FLAGS, draw_good_icon, tip, window_top
+from railroads.ui.theme import LIST_TABLE_FLAGS, draw_badged_icon, icon_width, tip, window_top
 from railroads.words import plural
 
 ROW_HEIGHT = 70.0
@@ -167,7 +167,10 @@ def draw_good_counts(goods: Mapping[Good | Need, float], empty: str, hint: str) 
     left, top = imgui.get_cursor_pos()
     frame = imgui.get_frame_height()
     text = imgui.get_text_line_height()
-    widths = [GOOD_ICON + AMOUNT_GAP + imgui.calc_text_size(f"{n}").x for _, n in shown]
+    widths = [
+        icon_width(good, GOOD_ICON) + AMOUNT_GAP + imgui.calc_text_size(f"{n}").x
+        for good, n in shown
+    ]
     room = imgui.get_content_region_avail().x
     fitting = fitting_on_a_line(widths, room)
     draw_list = imgui.get_window_draw_list()
@@ -175,11 +178,13 @@ def draw_good_counts(goods: Mapping[Good | Need, float], empty: str, hint: str) 
         shown[:fitting], places(widths[:fitting], room), strict=True
     ):
         y = top + line * (max(frame, GOOD_ICON) + LINE_GAP)
-        imgui.set_cursor_pos((left + x + GOOD_ICON + AMOUNT_GAP, y + (frame - text) / 2))
+        imgui.set_cursor_pos(
+            (left + x + icon_width(good, GOOD_ICON) + AMOUNT_GAP, y + (frame - text) / 2)
+        )
         imgui.text_disabled(f"{count}")
         imgui.set_cursor_pos((left + x, y + (frame - GOOD_ICON) / 2))
-        imgui.dummy((GOOD_ICON, GOOD_ICON))
-        draw_good_icon(draw_list, good, imgui.get_item_rect_min(), GOOD_ICON)
+        imgui.dummy((icon_width(good, GOOD_ICON), GOOD_ICON))
+        draw_badged_icon(draw_list, good, imgui.get_item_rect_min(), GOOD_ICON)
         tip(f"{good.value}: {count} {hint}")
     if fitting < len(shown):
         x = sum(widths[:fitting]) + GOOD_GAP * fitting

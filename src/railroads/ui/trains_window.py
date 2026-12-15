@@ -82,8 +82,10 @@ from railroads.ui.theme import (
     colored,
     danger_button,
     dining_chip,
+    draw_badged_icon,
     draw_good_icon,
     empty_car_slot,
+    icon_width,
     mixed_chip,
     next_good_slot,
     tip,
@@ -486,7 +488,7 @@ class TrainsWindow:
             else:
                 imgui.text(title)
             imgui.table_next_column()
-            draw_cargo_counts(carries(schedule), "taken on over its round")
+            draw_cargo_counts(carries(schedule, most=3), "taken on over its round")
             for number, text in ((2, f"{len(trains)}"), (3, f"{len(schedule.own_stops())}")):
                 imgui.table_set_column_index(number)
                 imgui.set_cursor_pos_y(top + (ROW_HEIGHT - imgui.get_text_line_height()) / 2)
@@ -1932,10 +1934,13 @@ def inline_cars(cars: list[tuple[Cargo, int]]) -> None:
     """Cargos on the line after the item just drawn, each as its icon and how many cars of it."""
     for cargo, count in cars:
         imgui.same_line(0, 8)
-        imgui.dummy((CAR_ICON, imgui.get_text_line_height()))
+        imgui.dummy((icon_width(cargo, CAR_ICON), imgui.get_text_line_height()))
         low = imgui.get_item_rect_min()
-        top = low.y + (imgui.get_text_line_height() - CAR_ICON) / 2
-        draw_good_icon(imgui.get_window_draw_list(), cargo, (low.x, top), CAR_ICON)
+        corner = (low.x, low.y + (imgui.get_text_line_height() - CAR_ICON) / 2)
+        if isinstance(cargo, Mix):
+            draw_good_icon(imgui.get_window_draw_list(), cargo, corner, CAR_ICON)
+        else:
+            draw_badged_icon(imgui.get_window_draw_list(), cargo, corner, CAR_ICON)
         imgui.same_line(0, 2)
         imgui.text_disabled(f"{count}")
 

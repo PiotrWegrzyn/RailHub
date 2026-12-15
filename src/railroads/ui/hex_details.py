@@ -2,7 +2,7 @@
 what it makes, demands and takes as bonus goods, and how last month's trade went for it, what it
 must get apart from the bonus goods and boosts it can do without."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
@@ -34,14 +34,16 @@ from railroads.ui.theme import (
     ICON_SIZE,
     TEXT_DIM,
     Rgba,
+    badges_of,
     building_name,
     color_u32,
     colored,
-    draw_good_icon,
+    draw_badged_icon,
     good_amount,
     good_icon,
     icon_name,
     tip,
+    with_badges,
 )
 from railroads.words import dollars
 
@@ -251,7 +253,9 @@ def _draw_recipes(row: BuildingRow) -> None:
             if line < len(recipe.inputs):
                 part = recipe.inputs[line]
                 imgui.table_set_column_index(1)
-                _draw_name(part, "or " if part.instead else "")
+                _draw_name(
+                    part, "or " if part.instead else "", _badged((*recipe.inputs, *recipe.boosts))
+                )
                 imgui.table_set_column_index(2)
                 _draw_amount(part, starved(part))
             imgui.table_set_column_index(3)
@@ -263,7 +267,7 @@ def _draw_recipes(row: BuildingRow) -> None:
             if line < len(recipe.outputs):
                 part = recipe.outputs[line]
                 imgui.table_set_column_index(4)
-                _draw_name(part)
+                _draw_name(part, column=_badged(recipe.outputs))
                 imgui.table_set_column_index(5)
                 _draw_amount(part, unsold(part))
         _draw_joint(arrow_x, centres)
@@ -284,7 +288,7 @@ def _draw_recipes(row: BuildingRow) -> None:
                         imgui.TableBgTarget_.row_bg0.value, color_u32(RECIPE_SHADE)
                     )
                 imgui.table_set_column_index(1)
-                _draw_name(part)
+                _draw_name(part, column=_badged((*recipe.inputs, *recipe.boosts)))
                 tip("It can do without this; with it, it makes more")
                 imgui.table_set_column_index(2)
                 _draw_amount(part, False)
@@ -480,13 +484,19 @@ def _draw_joint(x: float, centres: list[float]) -> None:
     draw_list.add_triangle_filled((tip_x - 8, top - 5), (tip_x, top), (tip_x - 8, top + 5), colour)
 
 
-def _draw_name(part: Part, before: str = "") -> None:
-    """A good's icon and name in a table cell, after `before`."""
+def _badged(parts: Iterable[Part]) -> bool:
+    """Whether a category stands beside the icon of any of these goods (badges_of)."""
+    return any(badges_of(part.good) for part in parts)
+
+
+def _draw_name(part: Part, before: str = "", column: bool = False) -> None:
+    """A good's icon and name in a table cell, after `before`; in a `column` with goods of
+    categories every name leaves room for theirs."""
     imgui.align_text_to_frame_padding()
     if before:
         imgui.text_disabled(before)
         imgui.same_line(0, 2)
-    good_icon(part.good)
+    good_icon(part.good, column=column)
     imgui.same_line(0, 4)
     imgui.text(part.good.value)
 
@@ -532,9 +542,10 @@ def _draw_goods(
         imgui.table_setup_column("name", fixed, 0.0)
         imgui.table_setup_column(measure, stretch, 1.0)
     fill = MADE_FILL if measure == "taken" else MET_FILL
+    badged = any(badges_of(flow.good) for flow in flows)
     for flow in flows:
         imgui.table_next_column()
-        _draw_name(Part(flow.good, flow.wanted, flow))
+        _draw_name(Part(flow.good, flow.wanted, flow), column=badged)
         weight = None if weights is None else weights.get(flow.good)  # type: ignore[call-overload]
         if weight is not None:
             imgui.same_line(0, 4)
@@ -561,14 +572,14 @@ def _draw_bonus_strip(flows: list[Flow]) -> None:
     imgui.text_disabled("Bonus")
     tip(f"Last month: {BONUS_TIP}")
     room = imgui.get_content_region_avail().x
-    per_row = max(1, int((room + BONUS_GAP) // (BONUS_ICON + BONUS_GAP)))
+    per_row = max(1, int((room + BONUS_GAP) // (with_badges(BONUS_ICON) + BONUS_GAP)))
     draw_list = imgui.get_window_draw_list()
     for index, flow in enumerate(flows):
         if index % per_row:
             imgui.same_line(0, BONUS_GAP)
-        imgui.dummy((BONUS_ICON, BONUS_ICON + BONUS_BAR + 2))
+        imgui.dummy((with_badges(BONUS_ICON), BONUS_ICON + BONUS_BAR + 2))
         low = imgui.get_item_rect_min()
-        draw_good_icon(draw_list, flow.good, (low.x, low.y), BONUS_ICON)
+        draw_badged_icon(draw_list, flow.good, (low.x, low.y), BONUS_ICON)
         top = low.y + BONUS_ICON + 2
         share = min(1.0, flow.done / flow.wanted) if flow.wanted else 0.0
         draw_list.add_rect_filled(
