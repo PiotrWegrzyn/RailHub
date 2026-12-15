@@ -1091,7 +1091,9 @@ electricity, 3,000 units a month each (`POWER_PLANT_OUTPUT`), whatever they burn
 only by wire (`WIRED`): a power plant hands it out as heating to the buildings around it like any
 good, the nearest first and further (`WIRED_SHARES`), but no station gathers or stores it, so no train carries it; bringing a
 power plant its fuel warms the town around it. Faith and entertainment go the same way, from the
-churches and venues that make them to the homes around, and belong to no supply or demand tile, so
+churches and venues that make them to the homes around, and so does work, which every building but
+homes and churches makes by how satisfied it is, all of it at 100% (`WORK_MADE`). Faith and
+entertainment belong to no supply or demand tile, so
 what they are worth and how much of them is made and wanted never change (`UNTILED`). A station hands out the dearest heating first, as it
 does for every need. Cattle ranches and sheep farms eat a lot of wheat, alongside the bakeries and
 breweries, and their cattle and sheep go to tanneries and butchers. A butcher cuts from every

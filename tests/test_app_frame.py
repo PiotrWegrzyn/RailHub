@@ -22,7 +22,7 @@ from railroads.sim.clock import MONTHS_PER_YEAR
 from railroads.sim.company import News
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.game import Game
-from railroads.sim.goods import Good
+from railroads.sim.goods import Good, Need
 from railroads.sim.grids import HexGrid
 from railroads.sim.happenings import Headline
 from railroads.sim.lots import Lots
@@ -138,7 +138,7 @@ def test_the_building_looked_at_shows_whom_it_traded_with_until_its_window_close
     frame(app)
 
     [[line]] = drawn
-    assert (line.goods, line.brings) == ((Good.WHEAT,), False)
+    assert (line.goods, line.brings) == ((Good.WHEAT, Need.WORK), False)
 
 
 @pytest.fixture

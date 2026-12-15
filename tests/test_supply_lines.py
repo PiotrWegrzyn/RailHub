@@ -8,7 +8,7 @@ from screens import FakeTexture, gui_context
 
 from builders import flat_map, joined_stations
 from railroads.sim.constructions import Building, BuildingKind, Constructions
-from railroads.sim.goods import Good
+from railroads.sim.goods import Good, Need
 from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth, GrowthRule
 from railroads.ui.iso_camera import ZOOM_CELL_WIDTHS, IsoCamera
@@ -61,7 +61,7 @@ def test_a_line_runs_from_the_farm_to_the_home_it_fed_whichever_of_them_is_looke
 
     assert line.start[:2] == middle(growth, FARM)
     assert line.end[:2] == middle(growth, HOUSE)
-    assert (line.goods, line.brings) == ((Good.WHEAT,), brings)
+    assert (line.goods, line.brings) == ((Good.WHEAT, Need.WORK), brings)
 
 
 def test_what_a_train_brought_comes_from_the_station_that_handed_it_out() -> None:

@@ -10,6 +10,7 @@ from imgui_bundle import imgui
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import Good, Need
 from railroads.sim.ownership import CONTROL, LOT, LOTS
+from railroads.sim.reach import WIRED_REACH
 from railroads.sim.trade import Satisfaction
 from railroads.ui import kit
 from railroads.ui.hex_rows import (
@@ -145,6 +146,8 @@ def _draw_card_inside(row: BuildingRow) -> bool:
             _draw_goods("Makes", "taken", MADE_TIP, row.gave)
         if row.needs or row.got:
             _draw_goods("Needs", "got", GOT_TIP, row.got, row.weights)
+    if row.work is not None:
+        _draw_work(row.work)
     boosting = {part.good for recipe in row.recipes for part in recipe.boosts}
     extras = [flow for flow in row.bonus_got if flow.good not in boosting]
     if extras:
@@ -555,6 +558,27 @@ def _draw_goods(
         kit.bar(flow.done, flow.wanted, fill)
         tip(f"{amount_text(flow.done, flow.wanted)} a month")
     imgui.end_table()
+
+
+WORK_HELP = (
+    "Buildings make work when they are satisfied: all of it at 100%. "
+    f"It goes to the homes up to {WIRED_REACH} cells around."
+)
+# How wide the bar of the work a building made is.
+WORK_BAR = 150.0
+
+
+def _draw_work(work: Flow) -> None:
+    """The work a building made last month of all it can make, and what it makes it by."""
+    imgui.align_text_to_frame_padding()
+    imgui.text_disabled("Produces")
+    imgui.same_line(0, 8)
+    _draw_name(Part(work.good, work.wanted, work))
+    imgui.same_line(0, 8)
+    made = amount_text(work.done, work.wanted)
+    kit.meter(work.done / work.wanted, MADE_FILL, made, WORK_BAR)
+    tip("What it made last month, of all it can make in one")
+    kit.help_mark(WORK_HELP)
 
 
 # How big a bonus good's icon is in a card's strip of them, the gap between two, and how tall

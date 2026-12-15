@@ -36,6 +36,7 @@ from railroads.sim.goods import (
     RANK_WEIGHT_REST,
     RANK_WEIGHTS,
     Good,
+    Need,
     merged_works,
 )
 from railroads.sim.lots import AROUND, FIRST_FOR_SALE, START_LOTS, land_price
@@ -631,10 +632,14 @@ def _draw_makes(row: BuildingHelp) -> None:
         return
     if row.kind in PORT_KINDS:
         imgui.text_disabled("goods drawn by tier, see Ports")
+        if row.work:
+            imgui.same_line(0, 10)
+            good_amount(Need.WORK, amount_text(row.work))
         return
-    if not row.makes:
+    made = [*row.makes, *([(Need.WORK, row.work)] if row.work else [])]
+    if not made:
         imgui.text_disabled("-")
-    for index, (good, amount) in enumerate(row.makes):
+    for index, (good, amount) in enumerate(made):
         if index:
             imgui.same_line(0, 10)
         good_amount(good, amount_text(amount))

@@ -16,13 +16,12 @@ from functools import cached_property
 import numpy as np
 
 from railroads.sim.constructions import PORT_KINDS, BuildingKind
-from railroads.sim.goods import Good
+from railroads.sim.goods import WORK_MADE, Good, Need
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth
-from railroads.sim.station_trade import MEETS
 from railroads.sim.trade import STOCKED
 from railroads.sim.yearly import makes_of
-from railroads.ui.hex_rows import needs_taken
+from railroads.ui.hex_rows import needs_met_by, needs_taken
 
 # Where a line ends: a place on the map and how high over it, in cells.
 type End = tuple[float, float, float]
@@ -56,7 +55,7 @@ class SupplyLine:
 
     start: End
     end: End
-    goods: tuple[Good, ...]
+    goods: tuple[Good | Need, ...]
     brings: bool
     goods_at: float = MIDDLE
 
@@ -91,8 +90,8 @@ def supply_lines(growth: Growth, cell: Cell, ends: Ends) -> list[SupplyLine]:
         return []
     cols = growth.grid.cols
     flat = cell[0] * cols + cell[1]
-    came: dict[Cell, list[Good]] = {}
-    went: dict[Cell, list[Good]] = {}
+    came: dict[Cell, list[Good | Need]] = {}
+    went: dict[Cell, list[Good | Need]] = {}
     for by_place, rows in (
         (came, trade.hand_outs.into_cell(flat)),
         (went, trade.hand_outs.from_cell(flat)),
@@ -121,7 +120,9 @@ def supply_lines(growth: Growth, cell: Cell, ends: Ends) -> list[SupplyLine]:
     return lines
 
 
-def _trading(growth: Growth, cell: Cell, goods: list[Good], taking: bool, ends: Ends) -> list[End]:
+def _trading(
+    growth: Growth, cell: Cell, goods: list[Good | Need], taking: bool, ends: Ends
+) -> list[End]:
     """Where a line may end in a cell: on any building there that takes, or else makes, some of the
     goods, or wherever one may where none does, as at a station."""
     found = ends(cell)
@@ -131,13 +132,15 @@ def _trading(growth: Growth, cell: Cell, goods: list[Good], taking: bool, ends: 
 
 
 def _trades(
-    growth: Growth, cell: Cell, kind: BuildingKind | None, goods: list[Good], taking: bool
+    growth: Growth, cell: Cell, kind: BuildingKind | None, goods: list[Good | Need], taking: bool
 ) -> bool:
     """Whether the buildings of a kind in a cell take, or else make, any of these goods."""
     if kind is None:
         return False
     if taking:
-        needs = tuple({need for good in goods for need in MEETS[good]})
+        needs = tuple({need for good in goods for need in needs_met_by(good)})
         return needs_taken(growth, cell, kind, needs, growth.year)
+    if Need.WORK in goods and kind in WORK_MADE:
+        return True
     made = growth.ports.gives_at(cell) if kind in PORT_KINDS else makes_of(kind, growth.year)
     return not made.keys().isdisjoint(goods)

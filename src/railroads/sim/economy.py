@@ -409,9 +409,9 @@ class MonthOfTrade:
         self.pairs: dict[Good, tuple[*_Pairs, tuple[float, ...]]] = {}
         # Per good, what went from cell to cell, from cells into stations and from stations to
         # cells, first what their buildings took as trains brought it (HandOuts).
-        self.to_cells: dict[Good, list[Sent]] = {}
+        self.to_cells: dict[Good | Need, list[Sent]] = {}
         self.to_stations: dict[Good, list[Sent]] = {}
-        self.from_stations: dict[Good, list[Sent]] = {}
+        self.from_stations: dict[Good | Need, list[Sent]] = {}
         # What of it met needs some processors keep in stock (StockSources).
         self.into_stock: list[Rows] = []
         for (need, good), came in (economy.taken_from or {}).items():
@@ -506,7 +506,6 @@ class MonthOfTrade:
         for good in Good:
             self._gather_owned(good)
         self._gather()
-        self._serve_work()
         yield
 
     def _wants(self, need: Need) -> dict[BuildingKind, FloatArray]:
@@ -651,56 +650,34 @@ class MonthOfTrade:
             else:
                 self._boost_from_land(kind, need, in_all)
 
-    def _serve_work(self) -> None:
-        """Lets the work the buildings make (WORK_MADE), by how much each worked this month
-        (_worked), reach the homes wanting it by wire, as faith does: the nearest first, up to
-        WIRED_REACH cells away, each taking at most its WIRED_SHARES of a maker's month. No station
-        gathers it."""
+    def _serve_work(self, worked: Mapping[BuildingKind, FloatArray]) -> FloatArray:
+        """Lets the work the buildings make (WORK_MADE), by how much each `worked` this month,
+        reach the homes wanting it by wire, as faith does: the nearest first, up to WIRED_REACH
+        cells away, each taking at most its WIRED_SHARES of a maker's month. No station gathers
+        it. Returns the share of what they want of it that the homes in each cell got."""
         wants = self._wants(Need.WORK)
         if not wants:
-            return
+            return self.zero
         made = self.zero.copy()
-        for kind, worked in self._worked().items():
-            made += self.count[kind] * WORK_MADE[kind] * worked
+        for kind, part in worked.items():
+            made += self.count[kind] * WORK_MADE[kind] * part
         demand = self._sum(wants)
         received = self.zero.copy()
         if (made > EPSILON).any():
             sellers, buyers, bounds, shares = self._ring_pairs(made > 0, WIRED_REACH, WIRED_SHARES)
             left = demand.copy()
             used = np.zeros(sellers.size)
-            distribute(sellers, buyers, bounds, made.copy(), left, (made, shares), used)
+            went, sent = distribute(
+                sellers, buyers, bounds, made.copy(), left, (made, shares), used
+            )
+            left_from, reached = self.cells[sellers[went]], self.cells[buyers[went]]
+            self._note_sent(self.to_cells, Need.WORK, Need.WORK, left_from, reached, sent)
             received = demand - left
         met = ratio(received, demand)
         for kind, want in wants.items():
             self.received[(kind, Need.WORK)] = met * want
         self.local[Need.WORK] = received
-
-    def _worked(self) -> dict[BuildingKind, FloatArray]:
-        """How much of its month each kind of building making work worked in each cell: the share
-        of all it could make that went, to buildings or stations, as its satisfaction counts it;
-        all of it for one that makes no goods."""
-        gave: dict[BuildingKind, FloatArray] = {}
-        could: dict[BuildingKind, FloatArray] = {}
-        for (kind, good), offer in self.offers.items():
-            if kind not in WORK_MADE:
-                continue
-            given = offer * self._went(good)
-            recipe = RECIPES.get(kind)
-            if recipe is not None and recipe.other is not None and good == recipe.other.makes:
-                gave[kind] = gave.get(kind, self.zero) + given * recipe.most / recipe.other.most
-                continue
-            gave[kind] = gave.get(kind, self.zero) + given
-            most = self.count[kind] * self._makes(kind).get(good, 0.0)
-            could[kind] = could.get(kind, self.zero) + most
-        return {
-            kind: np.where(
-                could.get(kind, self.zero) > 0,
-                np.minimum(ratio(gave.get(kind, self.zero), could.get(kind, self.zero)), 1.0),
-                1.0,
-            )
-            for kind in WORK_MADE
-            if kind in self.count
-        }
+        return met
 
     def _sum(self, amounts: Mapping[BuildingKind, FloatArray]) -> FloatArray:
         return sum(amounts.values(), start=self.zero.copy())
@@ -757,9 +734,9 @@ class MonthOfTrade:
 
     def _note_sent(
         self,
-        by_good: dict[Good, list[Sent]],
+        by_good: dict[Good | Need, list[Sent]],
         need: Need,
-        good: Good,
+        good: Good | Need,
         left: npt.NDArray[np.integer],
         reached: npt.NDArray[np.integer],
         amounts: FloatArray,
@@ -768,7 +745,7 @@ class MonthOfTrade:
         from."""
         sent = sent_between(left, reached, amounts)
         by_good.setdefault(good, []).append(sent)
-        if need in STOCKED_AT:
+        if need in STOCKED_AT and isinstance(good, Good):
             self.into_stock.append(rows_of(need, good, sent))
 
     def _station_pairs(self) -> _Pairs:
@@ -1186,14 +1163,6 @@ class MonthOfTrade:
         yield
         for kind, (score, weights) in weighed.items():
             got[kind] = needed[kind] * divided(score, weights)
-        for kind in HOME_MUSTS:
-            if kind not in self.count or Need.FOOD not in NEEDS.get(kind, {}):
-                continue
-            food = self.received.get((kind, Need.FOOD), self.zero)
-            hungry = (self.count[kind] > 0) & (food <= 0)
-            got[kind] = np.where(hungry, 0.0, got[kind])
-            if kind in bonus:
-                bonus[kind] = np.where(hungry, 0.0, bonus[kind])
         goods_gave = {}
         goods_left = {}
         shares: dict[Good, FloatArray] = {}
@@ -1219,6 +1188,30 @@ class MonthOfTrade:
             got[kind] = needed[kind].copy()
             gave[kind] = could_make[kind].copy()
             bonus.pop(kind, None)
+        # A building makes work by how satisfied it is, all of it at 100% (Trade.share). No home
+        # makes any, so it can be handed out once everything else is settled.
+        worked = {
+            kind: np.minimum(
+                ratio(got[kind] + gave[kind], needed[kind] + could_make[kind], empty=1.0)
+                * (1.0 + self.economy.bonus_per_good * bonus.get(kind, self.zero)),
+                1.0,
+            )
+            for kind in WORK_MADE
+            if kind in self.count
+        }
+        met = self._serve_work(worked)
+        for kind in self.wanting.get(Need.WORK, ()):
+            wanted = self.monthly[(kind, Need.WORK)]
+            goods_got[(kind, Need.WORK)] = (met * wanted, wanted)
+            bonus[kind] = bonus.get(kind, self.zero) + met
+        for kind in HOME_MUSTS:
+            if kind not in self.count or Need.FOOD not in NEEDS.get(kind, {}):
+                continue
+            food = self.received.get((kind, Need.FOOD), self.zero)
+            hungry = (self.count[kind] > 0) & (food <= 0)
+            got[kind] = np.where(hungry, 0.0, got[kind])
+            if kind in bonus:
+                bonus[kind] = np.where(hungry, 0.0, bonus[kind])
         yield
         stockpiles = self.economy.stock
         left_over = np.zeros((len(STOCKED_NEEDS), self.cells.size))

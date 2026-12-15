@@ -24,7 +24,7 @@ from railroads.sim.constructions import (
     Station,
     Track,
 )
-from railroads.sim.goods import HANDED_OUT
+from railroads.sim.goods import HANDED_OUT, Need
 from railroads.sim.grids import HEX_RADIUS, HEX_ROW_STEP, Cell, FloatArray, Grid
 from railroads.sim.growth import Growth
 from railroads.sim.railway import Railway
@@ -591,7 +591,7 @@ def draw_hovered_buildings(
                     imgui.same_line(0, 8)
                     colored(MOODS[row.satisfaction], mood_text(row))
                 for goods, label in (
-                    (row.makes, "makes"),
+                    ([*row.makes, *([(Need.WORK, 0.0)] if row.work else [])], "makes"),
                     (row.needs, "needs"),
                     (row.bonus, "bonus"),
                 ):
