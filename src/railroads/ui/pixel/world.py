@@ -398,7 +398,7 @@ class PixelWorld:
         while next(begun[1], self) is not self:
             if time.perf_counter() >= until:
                 return False
-        del self._standing[chunk]
+        self._standing.pop(chunk, None)
         return True
 
     def _scenery_steps(self, chunk_x: int, chunk_y: int) -> Steps[Scenery]:

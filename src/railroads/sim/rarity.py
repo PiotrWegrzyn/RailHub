@@ -2,8 +2,8 @@
 rarity everywhere in the game (railroads.sim.ports.Tier): green common, blue rare, purple epic,
 gold legendary. A rarer works' goods are worth more over what it takes, it trades more a month
 and supply levels put it up less often. Measured on the maps of 1950 (docs/proposals) with a few
-set by hand; big and mega works are as rare as the works they grew from, one-off buildings
-legendary."""
+set by hand; big works are a rarity rarer than the works they grew from and mega works two, and
+one-off buildings legendary unless set otherwise."""
 
 from collections.abc import Mapping
 from types import MappingProxyType
@@ -75,8 +75,8 @@ _RARITY: dict[B, Tier] = {
     B.HEADQUARTERS: L,
     B.GUN_FACTORY: R,
     B.TANK_FACTORY: E,
-    B.PLANE_FACTORY: E,
-    B.AIRPORT: L,
+    B.PLANE_FACTORY: L,
+    B.AIRPORT: E,
     B.STEEL_MILL: C,
     B.SHIPYARD: E,
     B.LOGGING_CAMP: C,
@@ -107,7 +107,7 @@ _RARITY: dict[B, Tier] = {
     B.CLOCK_MAKER: R,
     B.MIRROR_MAKER: R,
     B.SADDLER: R,
-    B.MANOR: L,
+    B.MANOR: E,
     B.THEATRE: R,
     B.HOSPITAL: E,
     B.FLAX_FIELD: R,
@@ -138,15 +138,27 @@ _RARITY: dict[B, Tier] = {
     B.JUICE_WORKS: R,
     B.COLA_BOTTLER: R,
     B.BIG_FACTORY: R,
-    B.MEGA_FACTORY: R,
+    B.MEGA_FACTORY: E,
     B.BIG_PORT: E,
     B.MEGA_PORT: L,
+    B.SPA_RESORT: E,
+    B.RAILWAY_WORKS: E,
 }
 
+TIERS = (C, R, E, L)
+
+
+def grown_rarity(grown: B, kind: B) -> Tier:
+    """A big works is a rarity rarer than the works it grew from and a mega one two, at most
+    legendary."""
+    steps = 1 if grown.name.startswith("BIG_") else 2
+    return TIERS[min(TIERS.index(_RARITY[kind]) + steps, len(TIERS) - 1)]
+
+
 RARITY: Mapping[B, Tier] = MappingProxyType(
-    _RARITY
-    | {grown: _RARITY[kind] for grown, kind in GREW_FROM.items()}
-    | dict.fromkeys(ONE_OFFS, L)
+    dict.fromkeys(ONE_OFFS, L)
+    | {grown: grown_rarity(grown, kind) for grown, kind in GREW_FROM.items()}
+    | _RARITY
 )
 
 # The weight in doublings each rarity aims at when its buildings are weighed (docs/principles.md,

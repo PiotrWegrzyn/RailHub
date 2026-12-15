@@ -1039,7 +1039,11 @@ HOP_GARDENS = Ladder(
     crowded_at=FARMS_CROWDED_OUT,
 )
 
-# Clay is dug in river lowlands, limestone cut from hills, sand dug by the sea and rivers.
+# Clay is dug in river lowlands, limestone cut from hills, sand dug by the sea and rivers. A served
+# pit or quarry breeds a little faster than a farm (PITS_PULL), so that stone comes up where it is
+# fetched rather than by the stone tile's levels.
+PITS_PULL = 15.0
+
 CLAY_PITS = Ladder(
     kinds=(BuildingKind.CLAY_PIT,),
     land=Land(
@@ -1048,8 +1052,8 @@ CLAY_PITS = Ladder(
         water={Terrain.LAND: 0.1, Terrain.RIVER: 4.0, Terrain.LAKE: 2.0},
     ),
     base=0.54,
+    own_pull=PITS_PULL,
     most_per_cell=1,
-    most_nearby=2,
 )
 
 LIMESTONE_QUARRIES = Ladder(
@@ -1059,8 +1063,8 @@ LIMESTONE_QUARRIES = Ladder(
         relief={Relief.FLAT: 0.02, Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.4},
     ),
     base=0.4,
+    own_pull=PITS_PULL,
     most_per_cell=1,
-    most_nearby=2,
 )
 
 SAND_PITS = Ladder(
@@ -1071,8 +1075,8 @@ SAND_PITS = Ladder(
         water={Terrain.LAND: 0.1, Terrain.SEA: 4.0, Terrain.RIVER: 3.0, Terrain.LAKE: 2.0},
     ),
     base=0.675,
+    own_pull=PITS_PULL,
     most_per_cell=1,
-    most_nearby=2,
 )
 
 # Taverns pour a lot of beer and vodka, one to a neighbourhood, in villages (TownLevel), and come up

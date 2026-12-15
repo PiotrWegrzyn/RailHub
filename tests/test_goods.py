@@ -1,7 +1,7 @@
 import pytest
 
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import FITS, RANK_WEIGHT_REST, RANK_WEIGHTS, Good, Need
+from railroads.sim.goods import FITS, RANK_WEIGHT_REST, RANK_WEIGHTS, WORK_MADE, Good, Need
 from railroads.sim.growth import ladder_open
 from railroads.sim.ladders import LADDERS
 from railroads.sim.tiles import Tiles, activate
@@ -16,6 +16,7 @@ from railroads.sim.yearly import (
 
 FLATS_MUST_HAVE = (
     Need.FOOD,
+    Need.WORK,
     Need.HEATING,
     Need.MATERIALS,
     Need.COMMON,
@@ -23,7 +24,14 @@ FLATS_MUST_HAVE = (
     Need.FUEL,
 )
 MUST_HAVE = {
-    BuildingKind.HOUSE: (Need.FOOD, Need.HEATING, Need.MATERIALS, Need.COMMON, Need.FUEL),
+    BuildingKind.HOUSE: (
+        Need.FOOD,
+        Need.WORK,
+        Need.HEATING,
+        Need.MATERIALS,
+        Need.COMMON,
+        Need.FUEL,
+    ),
     BuildingKind.TENEMENT: FLATS_MUST_HAVE,
     BuildingKind.FLATS: FLATS_MUST_HAVE,
     BuildingKind.SKYSCRAPER: (*FLATS_MUST_HAVE, Need.APPLIANCES),
@@ -49,18 +57,19 @@ def test_nothing_that_can_open_needs_what_nothing_open_makes_yet() -> None:
     for year in range(850, 2051, 5):
         opened = {kind for ladder in LADDERS if ladder_open(ladder, year) for kind in ladder.kinds}
         made = {good for kind in opened for good in makes_of(kind, year)}
+        employs = not opened.isdisjoint(WORK_MADE)
         unmet += [
             (kind, need, year)
             for kind in opened
             for need in needs_of(kind, year)
-            if not any(good in made for good in FITS[need])
+            if not any(good in made for good in FITS[need]) and not (need == Need.WORK and employs)
         ]
 
     assert unmet == []
 
 
 @pytest.mark.parametrize("kind", list(MUST_HAVE))
-def test_homes_must_have_food_heating_materials_and_common_goods_and_take_the_rest_as_bonus(
+def test_homes_must_have_food_work_heating_materials_and_common_goods_and_the_rest_as_bonus(
     kind: BuildingKind,
 ) -> None:
     demands = demands_of(kind, 2000)

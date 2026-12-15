@@ -63,8 +63,11 @@ TOWN_NEAR = 2
 # How many stations settling a month's trade counts in a step.
 STATIONS_STEP = 12
 # The needs each good meets, in the order a month's trade hands them out.
-# Needs met only by goods that go by wire (WIRED), which no train brings to a station.
-BY_WIRE = frozenset(need for need, goods in FITS.items() if goods and set(goods) <= WIRED)
+# Needs met only by goods that go by wire (WIRED), which no train brings to a station, and work,
+# which goes only by wire too.
+BY_WIRE = frozenset(
+    {Need.WORK, *(need for need, goods in FITS.items() if goods and set(goods) <= WIRED)}
+)
 MEETS: dict[Good, tuple[Need, ...]] = {
     good: tuple(step for step in PIPELINE if isinstance(step, Need) and good in FITS[step])
     for good in Good

@@ -112,16 +112,16 @@ def test_the_internet_ends_the_printing_works_mail_levels_put_up() -> None:
     assert (before, after) == (False, True)
 
 
-def test_a_farming_level_puts_up_five_farms() -> None:
+def test_a_farming_level_puts_up_three_farms() -> None:
     orders = SUPPLY_ORDERS[Tile.FARMING]
 
     many = orders.draws(11)
 
-    assert many == 5
+    assert many == 3
 
 
-def test_food_and_household_levels_put_up_one_big_works() -> None:
+def test_food_and_household_levels_put_up_one_small_works() -> None:
     food, household = SUPPLY_ORDERS[Tile.FOOD], SUPPLY_ORDERS[Tile.HOUSEHOLD]
 
-    assert (food.draws(12), food.big) == (1, True)
-    assert (household.draws(12), household.big) == (1, True)
+    assert (food.draws(12), food.big) == (1, False)
+    assert (household.draws(12), household.big) == (1, False)

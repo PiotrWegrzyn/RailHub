@@ -205,10 +205,10 @@ def test_a_mark_tells_what_its_level_adds_and_brings() -> None:
     assert lines == ["Level 12: +9% supply", "New engine for sale: Metropolitan A Class"]
 
 
-def test_a_wood_card_tells_its_next_level_puts_up_three_drawn_from_its_kinds() -> None:
-    line = orders_line(Tile.WOOD, 12)
+def test_a_farming_card_tells_its_next_level_puts_up_three_drawn_from_its_kinds() -> None:
+    line = orders_line(Tile.FARMING, 12)
 
-    assert line == "Puts up 3 drawn from 3 kinds"
+    assert line == "Puts up 3 drawn from 16 kinds"
 
 
 def test_a_card_shows_the_need_its_goods_meet_where_they_are_one() -> None:
