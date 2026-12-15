@@ -813,7 +813,7 @@ window (H) lists the same.
 | Orange farm | 5 oranges |  |  |
 | Banana plantation | 6 bananas |  |  |
 | Sugar field | 2 sugar |  |  |
-| Bakery | 70 bread | 23.33 wheat | 3 refined sugar (from 1800), 3 cocoa, 0.175 building materials |
+| Bakery | 70 bread | 23.33 wheat | 3 refined sugar (from 1800), 3 cocoa, 1 chemicals (from era 3), 0.175 building materials |
 | Fishery | 5 fish |  | 12 fuel (from era 2) |
 | Sheep farm | 2.1 wool, 1 sheep |  | 11 feed (from farming demand 2), 0.5 machinery (from machines and tools demand 10) |
 | Cotton field | 25 cotton |  |  |
@@ -842,8 +842,8 @@ window (H) lists the same.
 | Hop garden | 11 hops |  |  |
 | Big sausage maker (1850) | 562.5 sausages | 225 meat, 112.5 salt | 5.681 building materials |
 | Mega sausage maker (1850) | 1,406 sausages | 562.5 meat, 281.2 salt | 14.2 building materials |
-| Big bakery | 262.5 bread | 87.5 wheat | 11.25 refined sugar (from 1800), 11.25 cocoa, 0.6562 building materials |
-| Mega bakery | 656.2 bread | 218.8 wheat | 28.12 refined sugar (from 1800), 28.12 cocoa, 1.641 building materials |
+| Big bakery | 262.5 bread | 87.5 wheat | 11.25 refined sugar (from 1800), 11.25 cocoa, 3.75 chemicals (from era 3), 0.6562 building materials |
+| Mega bakery | 656.2 bread | 218.8 wheat | 28.12 refined sugar (from 1800), 28.12 cocoa, 9.375 chemicals (from era 3), 1.641 building materials |
 | Big tofu maker | 150 tofu | 60 soybeans | 0.84 building materials |
 | Mega tofu maker | 375 tofu | 150 soybeans | 2.1 building materials |
 | Big miso maker | 150 miso | 27 soybeans, 16.5 rice, 10.95 salt | 1.103 building materials |
@@ -870,7 +870,7 @@ window (H) lists the same.
 | Mega factory (1780) | 60 goods | 60 planks, 30 steel (from era 2) | 48 copper (from era 4), 96 paper (from mail and press demand 10), 40 rubber (from era 4), 20 plastics (from era 6), 50 machinery (from era 3), 2.31 building materials |
 | Cannery (1810) | 200 cans | 60 fruit, 20 steel (from era 2) | 3.6 building materials |
 | Textile mill (1780) | 37.5 clothes, 6 luxury goods | 93.75 fibre, 9 silk | 1.266 building materials |
-| Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from basic goods demand 9), 0.8592 building materials |
+| Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from basic goods demand 9), 3 chemicals (from era 3), 0.8592 building materials |
 | Tool works (era 3) | 50 tools | 50 steel (from era 2) | 2.75 building materials |
 | Winery | 1.8 wine | 14.4 grapes | 3.6 barrels, 0.1377 building materials |
 | Barrel maker | 25 barrels | 12.25 planks | 0.261 building materials |
@@ -910,14 +910,14 @@ window (H) lists the same.
 | Printing works (1600) | 300 newspapers | 60 paper (from 1150) | 2.4 building materials |
 | Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone, 0.095 building materials |
 | Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating, 0.3655 building materials |
-| Butcher (1600) | 300 meat | 25 cattle, 40 pigs, 66.67 sheep, 142.9 chickens | 2 building materials |
+| Butcher (1600) | 300 meat | 25 cattle, 40 pigs, 66.67 sheep, 142.9 chickens | 10 chemicals (from era 3), 2 building materials |
 | Power plant (era 3) | 1,500 electricity | 150 coal (from 1700) | 2.025 building materials |
 | Diesel power plant (era 5) | 3,000 electricity | 600 fuel (from era 2) | 6.6 building materials |
 | Gas power plant (era 6) | 3,000 electricity | 400 gas (from era 2) | 4.6 building materials |
 | Battery gigafactory |  | 120 steel (from era 2), 120 electronics (from era 6), 200 chemicals (from era 3) | 200 copper (from era 4) |
-| Juice works (1870) | 150 juice | 100 fruit, 50 glass, 50 plastics (from era 6) | 30 refined sugar (from 1800), 2.825 building materials |
-| Big juice works (1870) | 562.5 juice | 375 fruit, 187.5 glass, 187.5 plastics (from era 6) | 112.5 refined sugar (from 1800), 10.59 building materials |
-| Mega juice works (1870) | 1,406 juice | 937.5 fruit, 468.8 glass, 468.8 plastics (from era 6) | 281.2 refined sugar (from 1800), 26.48 building materials |
+| Juice works (1870) | 200 juice | 100 fruit, 30 glass, 30 plastics (from era 6) | 20 refined sugar (from 1800), 20 chemicals (from era 3), 3.27 building materials |
+| Big juice works (1870) | 750 juice | 375 fruit, 112.5 glass, 112.5 plastics (from era 6) | 75 refined sugar (from 1800), 75 chemicals (from era 3), 12.26 building materials |
+| Mega juice works (1870) | 1,875 juice | 937.5 fruit, 281.2 glass, 281.2 plastics (from era 6) | 187.5 refined sugar (from 1800), 187.5 chemicals (from era 3), 30.66 building materials |
 | Cola bottling plant | 150 cola | 30 refined sugar (from 1800), 30 chemicals (from era 3), 10 coffee (from 1700), 50 glass, 50 plastics (from era 6), 10 steel (from era 2) | 3.48 building materials |
 | Big steel mill (era 2) | 112.5 steel | 140.6 iron ore (from era 2), 281.2 coal (from 1700), 281.2 gas (from oil and fuel demand 13) | 6.188 building materials |
 | Mega steel mill (era 2) | 281.2 steel | 351.6 iron ore (from era 2), 703.1 coal (from 1700), 703.1 gas (from oil and fuel demand 13) | 15.47 building materials |
@@ -939,8 +939,8 @@ window (H) lists the same.
 | Mega cannery (1810) | 1,875 cans | 562.5 fruit, 187.5 steel (from era 2) | 33.75 building materials |
 | Big textile mill (1780) | 140.6 clothes, 22.5 luxury goods | 351.6 fibre, 33.75 silk | 4.746 building materials |
 | Mega textile mill (1780) | 351.6 clothes, 56.25 luxury goods | 878.9 fibre, 84.38 silk | 11.87 building materials |
-| Big furniture maker | 45 furniture | 49.5 planks | 22.5 wax, 22.5 leather (from basic goods demand 9), 3.222 building materials |
-| Mega furniture maker | 112.5 furniture | 123.8 planks | 56.25 wax, 56.25 leather (from basic goods demand 9), 8.055 building materials |
+| Big furniture maker | 45 furniture | 49.5 planks | 22.5 wax, 22.5 leather (from basic goods demand 9), 11.25 chemicals (from era 3), 3.222 building materials |
+| Mega furniture maker | 112.5 furniture | 123.8 planks | 56.25 wax, 56.25 leather (from basic goods demand 9), 28.12 chemicals (from era 3), 8.055 building materials |
 | Big tool works (era 3) | 187.5 tools | 187.5 steel (from era 2) | 10.31 building materials |
 | Mega tool works (era 3) | 468.8 tools | 468.8 steel (from era 2) | 25.78 building materials |
 | Big barrel maker | 93.75 barrels | 45.94 planks | 0.9788 building materials |
@@ -973,8 +973,8 @@ window (H) lists the same.
 | Mega soy sauce brewery | 159.4 soy sauce | 47.81 soybeans, 47.81 wheat, 19.12 salt | 1.516 building materials |
 | Big tannery | 93.75 leather | 46.88 livestock | 23.44 limestone, 1.289 building materials |
 | Mega tannery | 234.4 leather | 117.2 livestock | 58.59 limestone, 3.223 building materials |
-| Big butcher (1600) | 1,125 meat | 93.75 cattle, 150 pigs, 250 sheep, 535.7 chickens | 7.5 building materials |
-| Mega butcher (1600) | 2,812 meat | 234.4 cattle, 375 pigs, 625 sheep, 1,339 chickens | 18.75 building materials |
+| Big butcher (1600) | 1,125 meat | 93.75 cattle, 150 pigs, 250 sheep, 535.7 chickens | 37.5 chemicals (from era 3), 7.5 building materials |
+| Mega butcher (1600) | 2,812 meat | 234.4 cattle, 375 pigs, 625 sheep, 1,339 chickens | 93.75 chemicals (from era 3), 18.75 building materials |
 | Big shoe factory (1850) | 45 shoes | 54 leather | 22.5 wax, 1.215 building materials |
 | Mega shoe factory (1850) | 112.5 shoes | 135 leather | 56.25 wax, 3.038 building materials |
 | Big plastics works (era 6) | 225 plastics | 78.75 oil (from era 2), 78.75 chemicals (from era 3) | 5.344 building materials |
