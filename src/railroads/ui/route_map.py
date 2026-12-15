@@ -882,27 +882,37 @@ def _draw_buttons(panel: Panel) -> int:
 def track_lines(pieces: np.ndarray, double: list[bool]) -> list[tuple[np.ndarray, bool]]:
     """Pieces of track, each as its three points from end to middle to end, joined into as few
     lines as they make, so the map draws a line where it drew many pieces: a line runs on
-    through a point where it meets just one other piece of the same width. Each line comes as
-    its points and whether it is double."""
-    ends: dict[tuple[float, float, bool], list[int]] = {}
+    through a point where it meets just one other piece, of the same width, that a train could run
+    on along. Where more meet, as the sides of a triangle do at a station, or the two would turn
+    sharply back, every line ends in that point, as its bends are cut round (rounded) and one
+    there would leave what joins it hanging. Each line comes as its points and whether it is
+    double."""
+    ends: dict[tuple[float, float], list[int]] = {}
 
-    def key(index: int, side: int) -> tuple[float, float, bool]:
+    def key(index: int, side: int) -> tuple[float, float]:
         x, y = pieces[index, 0 if side == 0 else 2]
-        return round(float(x), 4), round(float(y), 4), double[index]
+        return round(float(x), 4), round(float(y), 4)
 
     for index in range(len(pieces)):
         for side in (0, 1):
             ends.setdefault(key(index, side), []).append(index)
     used = [False] * len(pieces)
 
+    def way_out(index: int, side: int) -> npt.NDArray[np.float64]:
+        """The way out of a piece over its end at `side`."""
+        return pieces[index, 0 if side == 0 else 2] - pieces[index, 1]
+
     def onward(index: int, side: int) -> tuple[int, int] | None:
         meeting = ends[key(index, side)]
         if len(meeting) != 2:
             return None
         other = meeting[0] if meeting[1] == index else meeting[1]
-        if other == index or used[other]:
+        if other == index or used[other] or double[other] != double[index]:
             return None
-        return other, 0 if key(other, 0) == key(index, side) else 1
+        entry = 0 if key(other, 0) == key(index, side) else 1
+        if float(way_out(index, side) @ way_out(other, entry)) >= 0:
+            return None
+        return other, entry
 
     def walk(index: int, side: int) -> list[list[float]]:
         """The points of the pieces a line runs on through, out of a piece's end at `side`."""
