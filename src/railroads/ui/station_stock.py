@@ -482,6 +482,10 @@ CARD_WIDTH = sum(LEAST_HALVES) + BARS_GAP
 LABELS = ("last", "avg", "max")
 LABEL_FONT = 11.5
 LABEL_GAP = 6.0
+# The gap between how many full cars its amount makes and the wagon after it, shown there too, and
+# the widest such number there is room for on a line of cards.
+WAGON_GAP = 3.0
+MOST_CARS = "00"
 # How many seconds the cursor rests on such a card before it unfolds, how long it takes to, and how
 # long a break makes it start over.
 REST_SECONDS = 2.0
@@ -524,10 +528,26 @@ class Rest:
 _rest = Rest()
 
 
-def unfold_room() -> float:
-    """How much wider a card of supply or demand is unfolded, which those drawing a line of them
-    keep free at its end."""
+def labels_room() -> float:
+    """How much wider the right half of a card is unfolded, for the words by its numbers."""
     return max(text_width(text, LABEL_FONT) for text in LABELS) + LABEL_GAP
+
+
+def cars_room(cars: str) -> float:
+    """How much wider the left half of a card is unfolded, for how many full cars it makes."""
+    return text_width(cars, SIDE_FONT) + WAGON_GAP + CARD_WAGON + CARD_INSET
+
+
+def unfold_room(flow: Flow | None = None) -> float:
+    """How much wider a card of supply or demand is unfolded: that of `flow`, or the most of any,
+    which those drawing a line of them keep free at its end."""
+    if flow is None:
+        return labels_room() + cars_room(MOST_CARS)
+    return labels_room() + (cars_room(_cars(flow)) if flow.car else 0.0)
+
+
+def _cars(flow: Flow) -> str:
+    return str(full_cars(flow.amount, flow.car))
 
 
 def fill_height(share: float, tall: float = CARD_HEIGHT) -> float:
@@ -567,13 +587,15 @@ def _draw_halves(
         draw.pop_clip_rect()
 
 
-def _draw_head(corner: imgui.ImVec2, now: float, month: float, filled: tuple[float, float]) -> None:
+def _draw_head(
+    corner: imgui.ImVec2, now: float, start: float, month: float, filled: tuple[float, float]
+) -> None:
     """A good's card's head: a warehouse at the top of the half `now` wide saying what the station
-    holds, and works at that of the one `month` wide saying what comes to it, each white as far
-    as its half is `filled` from that height on the screen down."""
+    holds, and works at that of the one `month` wide from `start` on the screen saying what comes
+    to it, each white as far as its half is `filled` from that height on the screen down."""
     draw, font = imgui.get_window_draw_list(), imgui.get_font()
     top, foot = corner.y + HEAD_INSET, corner.y + HEAD_HEIGHT + HEAD_INSET
-    start, works = corner.x + now + BARS_GAP, fa.ICON_FA_INDUSTRY
+    works = fa.ICON_FA_INDUSTRY
     house = (corner.x + (now - HEAD_ICON) / 2, top)
     chimney = (start + (month - text_width(works, HEAD_ICON)) / 2, top)
     for shade, warehouse, work in (
@@ -597,19 +619,21 @@ def _draw_bars(
     most it can, grey, cherry once that is all, and of a need what was met this month. The right
     one is last month, in `fill`: what came of the most that could, or what was met, with little
     triangles at the height of the average. Beside it from the top stand the most, the average and
-    last month's number, each with its word as far as the card has `unfolded`."""
+    last month's number, each with its word as far as the card has `unfolded`, and by now how many
+    full cars it makes."""
     draw = imgui.get_window_draw_list()
     now, month = _bar_widths(flow)
-    month += unfolded * unfold_room()
-    start = corner.x + now + BARS_GAP
+    month += unfolded * labels_room()
+    wide = now + (unfolded * cars_room(_cars(flow)) if flow.car else 0.0)
+    start = corner.x + wide + BARS_GAP
     low, top = (corner.x, corner.y), corner.y + flow.head
     bottom, tall = top + CARD_HEIGHT, flow.head + CARD_HEIGHT
     high = (start + month, bottom)
-    _draw_halves(low, high, now, BEIGE, corner.y)
+    _draw_halves(low, high, wide, BEIGE, corner.y)
     present = fill if flow.met else CHERRY if flow.full else STOCK_FILL
     held, came = (bottom - fill_height(share, tall) for share in (flow.share, flow.lately))
     for left, right, level, colour in (
-        (corner.x, corner.x + now, held, present),
+        (corner.x, corner.x + wide, held, present),
         (start, high[0], came, fill),
     ):
         tint = color_u32((*colour[:3], colour[3] * FILL_ALPHA))
@@ -617,7 +641,7 @@ def _draw_bars(
         draw.add_rect_filled(low, high, tint, 7.0)
         draw.pop_clip_rect()
     if flow.head:
-        _draw_head(corner, now, month, (held, came))
+        _draw_head(corner, now, start, month, (held, came))
     level = bottom - tall * flow.usual
     for edge, inward in ((start, 1), (high[0], -1)):
         draw.add_triangle_filled(
@@ -641,6 +665,14 @@ def _draw_bars(
             at = (start + CARD_INSET + 4, line + SIDE_FONT - LABEL_FONT)
             shade = color_u32((*INK[:3], 0.7 * unfolded))
             draw.add_text(font, LABEL_FONT, at, shade, label)
+    if unfolded > 0 and flow.car:
+        shade = (*INK[:3], 0.7 * unfolded)
+        right = start - BARS_GAP - CARD_INSET
+        draw.push_clip_rect((corner.x + now - CARD_INSET, corner.y), (start, bottom), True)
+        draw_wagon(draw, (right - CARD_WAGON, last + 2), CARD_WAGON)
+        at = (right - CARD_WAGON - WAGON_GAP - text_width(_cars(flow), SIDE_FONT), last)
+        draw.add_text(font, SIDE_FONT, at, color_u32(shade), _cars(flow))
+        draw.pop_clip_rect()
     if outline is not None:
         draw.add_rect(low, high, color_u32(outline), 7.0, 2.5)
 
@@ -736,7 +768,7 @@ def draw_flow(
     now = imgui.get_time()
     card = imgui.get_id(f"{'demand' if flow.met else 'supply'} {flow.key.value}")
     unfolded = _rest.unfolded(card, now) if bars else 0.0
-    size = (width + unfolded * unfold_room() if unfolded else width, height)
+    size = (width + unfolded * unfold_room(flow) if unfolded else width, height)
     clicked = False
     if button is None:
         imgui.dummy(size)

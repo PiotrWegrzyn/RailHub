@@ -69,7 +69,7 @@ class MapTools:
                 if station is None and annex is not None:
                     station = annex.station
                 if station is not None:
-                    view.open_station(station)
+                    view.glance_at(station)
                 else:
                     view.open_cell(cell)
             case Tool.TRACK if build.track_only is not None and cell not in build.track_only:
