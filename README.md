@@ -1216,7 +1216,8 @@ wants electricity (`railroads.sim.power_plants`): coal ones with the third era (
 diesel ones with the fifth (about 1933) and gas ones with the sixth (about 1957). Once a year, if the plants standing would make less than the electrified homes
 and factories want, one more goes up, by whichever of the 12 biggest towns with no plant within 6
 cells has the most of a plant's fuel made within 10 cells, burning that fuel, or by the biggest of
-them burning coal where none has any. Coal plants count as 5 industry points and the others as 4,
+them burning coal where none has any. Levels of the oil and fuel tile draw power plants too, each kind
+once it has opened and something on the map makes its fuel. Coal plants count as 5 industry points and the others as 4,
 so factories gather around them. A map has only a few printing
 works too, one per 20,000 land cells, each printing up to 300 newspapers a month from paper. Jewellers also keep at least 10
 hexes from one another, so they spread over the towns rather than clumping in one. Mints, piano factories and fashion houses keep 10

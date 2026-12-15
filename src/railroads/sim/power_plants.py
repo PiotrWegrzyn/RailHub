@@ -7,7 +7,9 @@ of ELECTRIFICATION to all at its end. Whenever the plants standing would make le
 electrified homes and factories want, one more goes up, at most one a year, the first of each kind
 as soon as it opens: by whichever of the
 PLANT_TOWNS biggest towns with none within PLANT_APART cells has the most fuel made within FUEL_REACH
-cells of it, burning that fuel; by the biggest of them, burning coal, where none has any."""
+cells of it, burning that fuel; by the biggest of them, burning coal, where none has any. Levels of
+the oil and fuel tile put up more (railroads.sim.tiles.SUPPLY_ORDERS), each by whichever of those
+towns has the most of its fuel around (order_plant)."""
 
 from typing import TYPE_CHECKING
 
@@ -96,6 +98,27 @@ def build_power_plants(growth: Growth) -> set[Cell]:
         return set()
     growth.build(Building(cell, kind))
     return {cell}
+
+
+def plant_orderable(growth: Growth, kind: BuildingKind) -> bool:
+    """Whether a supply level can put up this kind of plant: it has opened and something on the
+    map makes its fuel."""
+    goods = FITS[PLANT_FUEL[kind]]
+    return era_come(kind_era(kind), growth.year) and any(
+        count.any() and any(good in MAKES.get(maker, {}) for good in goods)
+        for maker, count in growth.counts.items()
+    )
+
+
+def order_plant(growth: Growth, kind: BuildingKind) -> Cell | None:
+    """Where a plant of a kind a supply level orders goes up: by whichever of the biggest towns
+    with no plant near has the most of its fuel made near it; None where there is none or no
+    room."""
+    towns = _towns_without_plant(growth, plants(growth))
+    if not towns:
+        return None
+    town = max(towns, key=lambda found: _fuel_near(growth, found, kind))
+    return growth.constructions.nearest_free(kind, town, PLACE_STEPS)
 
 
 def _first_of(growth: Growth, kind: BuildingKind, standing: np.ndarray) -> set[Cell]:

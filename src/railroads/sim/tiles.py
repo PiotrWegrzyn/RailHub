@@ -495,7 +495,17 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
                 K.FASHION_HOUSE: 1,
             },
         ),
-        T.OIL: Orders(1, {K.REFINERY: 35, K.GASWORKS: 35, K.OIL_WELL: 30}),
+        T.OIL: Orders(
+            1,
+            {
+                K.REFINERY: 30,
+                K.GASWORKS: 25,
+                K.OIL_WELL: 25,
+                K.POWER_PLANT: 10,
+                K.DIESEL_POWER_PLANT: 5,
+                K.GAS_POWER_PLANT: 5,
+            },
+        ),
         T.STEEL: Orders(1, {K.STEEL_MILL: 60, K.IRON_MINE: 30, K.SILVER_MINE: 5, K.GOLD_MINE: 5}),
         T.MACHINES: Orders(1, {K.MACHINE_WORKS: 60, K.TOOL_WORKS: 22, K.GUN_FACTORY: 18}),
         T.CHEMICALS: Orders(1, {K.CHEMICAL_WORKS: 40, K.NITROGEN_WORKS: 30, K.CEMENT_WORKS: 30}),
