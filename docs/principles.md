@@ -154,12 +154,16 @@ The ideas every change to the game should follow.
   food, goods and tools common goods, and homes want them only as that. Planks belong to none, so
   that they are left for the works that make things of them.
 - Base goods are needed; comforts and novelties, such as newspapers, chairs or beer, are only a
-  bonus. Every home must have food, heating, building materials and common goods, tenements and
-  blocks of flats luxury goods too, and diesel for their cars once cars come; drink, faith,
-  entertainment and the rest are bonuses.
+  bonus. Every home must have food, work, heating, building materials and common goods,
+  tenements and blocks of flats luxury goods too, and diesel for their cars once cars come;
+  drink, faith, entertainment and the rest are bonuses.
 - What a building must have counts by how much it matters to it: its needs in order of
   importance weigh 8, 5, 3 and 2, by the Fibonacci numbers, and each one after them 1. A home
-  weighs its food most, then heating, building materials and common goods.
+  weighs its food most, then work, heating, building materials and common goods.
+- Every home needs work. Everything but homes, churches and what makes entertainment makes some,
+  farms and bakeries a little and factories a lot, and hands it to the homes up to eight cells
+  around by wire, like faith. Work adds a little to a building's weight, a quarter of a doubling
+  for every five a month, but nothing to its worth or the price of its shares.
 - What buildings must have is handed out before any bonus, both by buildings on their own and by
   stations, so nearby homes don't thrive on extras while those further off go short. Homes want
   twice what they must have; the second half is a bonus.

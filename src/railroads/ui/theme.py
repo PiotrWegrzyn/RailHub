@@ -23,7 +23,7 @@ from railroads.sim.ports import TIER_COLOURS, Tier
 from railroads.sim.rarity import RARITY
 from railroads.sim.trains import car_size, unit_label
 from railroads.ui import palette
-from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG
+from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG, STAND_INS
 from railroads.ui.pixel.layer import blown_up_texture
 from railroads.ui.sound import play
 
@@ -640,6 +640,7 @@ def _icon_atlas() -> IconAtlas:
     spots = {
         name: (x, y, ICON_PIXELS) for name, (x, y) in json.loads(ICONS_INDEX.read_text()).items()
     }
+    spots.update((name, spots[shown]) for name, shown in STAND_INS.items())
     sheet = Image.new("RGBA", (icons.width, icons.height + sum(BADGE_PIXELS)))
     sheet.paste(icons, (0, 0))
     top = icons.height

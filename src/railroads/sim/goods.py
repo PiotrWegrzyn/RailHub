@@ -142,6 +142,7 @@ GOOD_AT = {good: at for at, good in enumerate(GOODS)}
 
 class Need(Keyed):
     FOOD = "food"
+    WORK = "work"
     BREAD = "bread"
     MATERIALS = "building materials"
     FAITH = "faith"
@@ -374,6 +375,7 @@ FITS: Mapping[Need, tuple[Good, ...]] = MappingProxyType(
         Need.HEATING: (Good.LOGS, Good.COAL, Good.GAS, Good.ELECTRICITY),
         Need.MATERIALS: (Good.BRICKS, Good.CEMENT, Good.GLASS, Good.LIMESTONE),
         Need.BOILER_FUEL: (Good.COAL, Good.OIL, Good.GAS),
+        Need.WORK: (),
     }
 )
 
@@ -1180,6 +1182,148 @@ WORKS_BONUSES: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
     }
 )
 
+# The work every building but homes, churches and venues makes a month, which homes need
+# (HOME_MUSTS): no good meets it and nothing carries it. It goes only by wire, as faith does, to
+# the homes up to railroads.sim.reach.WIRED_REACH cells around, by how much its maker worked that
+# month (railroads.sim.economy), and earns nothing. Big and mega works make as much more as their
+# recipes do (_with_merged).
+_WORK_MADE: Mapping[BuildingKind, float] = {
+    BuildingKind.FARM: 5,
+    BuildingKind.MINE: 10,
+    BuildingKind.FACTORY: 32,
+    BuildingKind.BIG_FACTORY: 57,
+    BuildingKind.MEGA_FACTORY: 108,
+    BuildingKind.ORCHARD: 5,
+    BuildingKind.DATE_PALMS: 5,
+    BuildingKind.ORANGE_FARM: 5,
+    BuildingKind.BANANAS: 5,
+    BuildingKind.SUGAR: 3,
+    BuildingKind.FOOD_PLANT: 50,
+    BuildingKind.BAKERY: 5,
+    BuildingKind.FISHERY: 5,
+    BuildingKind.SHEEP_FARM: 6,
+    BuildingKind.COTTON_FIELD: 14,
+    BuildingKind.VINEYARD: 5,
+    BuildingKind.COFFEE_PLANTATION: 13,
+    BuildingKind.RUBBER_PLANTATION: 15,
+    BuildingKind.IRON_MINE: 11,
+    BuildingKind.COPPER_MINE: 15,
+    BuildingKind.GOLD_MINE: 20,
+    BuildingKind.DIAMOND_MINE: 20,
+    BuildingKind.SILVER_MINE: 14,
+    BuildingKind.OIL_WELL: 20,
+    BuildingKind.SALT_WORKS: 15,
+    BuildingKind.TEXTILE_MILL: 43,
+    BuildingKind.FURNITURE_MAKER: 26,
+    BuildingKind.TOOL_WORKS: 68,
+    BuildingKind.WINERY: 20,
+    BuildingKind.BARREL_MAKER: 16,
+    BuildingKind.BEEKEEPER: 6,
+    BuildingKind.INCENSE_GROVE: 14,
+    BuildingKind.REFINERY: 95,
+    BuildingKind.CHEMICAL_WORKS: 38,
+    BuildingKind.NITROGEN_WORKS: 25,
+    BuildingKind.ELECTRONICS_PLANT: 49,
+    BuildingKind.CAR_FACTORY: 152,
+    BuildingKind.CAR_DEALER: 1,
+    BuildingKind.JEWELLER: 40,
+    BuildingKind.MINT: 95,
+    BuildingKind.SCULPTOR: 13,
+    BuildingKind.CRYSTAL_GLASSWORKS: 19,
+    BuildingKind.PIANO_FACTORY: 24,
+    BuildingKind.FASHION_HOUSE: 24,
+    BuildingKind.TRAPPER: 5,
+    BuildingKind.MINK_FARM: 5,
+    BuildingKind.SILK_FARM: 11,
+    BuildingKind.COCOA_PLANTATION: 5,
+    BuildingKind.PERFUMERY: 18,
+    BuildingKind.CHOCOLATE_FACTORY: 13,
+    BuildingKind.OUTPOST: 43,
+    BuildingKind.BASE: 76,
+    BuildingKind.HEADQUARTERS: 126,
+    BuildingKind.GUN_FACTORY: 64,
+    BuildingKind.TANK_FACTORY: 494,
+    BuildingKind.PLANE_FACTORY: 708,
+    BuildingKind.AIRPORT: 607,
+    BuildingKind.STEEL_MILL: 38,
+    BuildingKind.SHIPYARD: 40,
+    BuildingKind.LOGGING_CAMP: 8,
+    BuildingKind.SAWMILL: 25,
+    BuildingKind.PORT: 1,
+    BuildingKind.BIG_PORT: 1,
+    BuildingKind.MEGA_PORT: 1,
+    BuildingKind.CLAY_PIT: 7,
+    BuildingKind.LIMESTONE_QUARRY: 7,
+    BuildingKind.SAND_PIT: 5,
+    BuildingKind.POTATO_FARM: 4,
+    BuildingKind.RICE_PADDY: 4,
+    BuildingKind.SOY_FIELD: 4,
+    BuildingKind.MAIZE_FIELD: 4,
+    BuildingKind.TEA_PLANTATION: 6,
+    BuildingKind.SOY_SAUCE_BREWERY: 12,
+    BuildingKind.TOFU_MAKER: 13,
+    BuildingKind.MISO_MAKER: 16,
+    BuildingKind.FISH_DRYER: 18,
+    BuildingKind.CATTLE_RANCH: 12,
+    BuildingKind.PIG_FARM: 9,
+    BuildingKind.CHICKEN_FARM: 7,
+    BuildingKind.GASWORKS: 16,
+    BuildingKind.POTTER: 10,
+    BuildingKind.TILE_WORKS: 16,
+    BuildingKind.FOUNDRY: 10,
+    BuildingKind.DAIRY: 19,
+    BuildingKind.SAUSAGE_MAKER: 34,
+    BuildingKind.CARPET_WEAVER: 22,
+    BuildingKind.CLOCK_MAKER: 23,
+    BuildingKind.MIRROR_MAKER: 23,
+    BuildingKind.SADDLER: 30,
+    BuildingKind.MANOR: 13,
+    BuildingKind.HOSPITAL: 31,
+    BuildingKind.RAILWAY_WORKS: 63,
+    BuildingKind.FLAX_FIELD: 14,
+    BuildingKind.HOP_GARDEN: 7,
+    BuildingKind.MACHINE_WORKS: 56,
+    BuildingKind.BRICKWORKS: 32,
+    BuildingKind.CEMENT_WORKS: 38,
+    BuildingKind.GLASSWORKS: 20,
+    BuildingKind.BREWERY: 13,
+    BuildingKind.DISTILLERY: 20,
+    BuildingKind.SAKE_BREWERY: 9,
+    BuildingKind.TANNERY: 19,
+    BuildingKind.SHOE_FACTORY: 32,
+    BuildingKind.PLASTICS_WORKS: 41,
+    BuildingKind.APPLIANCE_FACTORY: 61,
+    BuildingKind.PAPER_MILL: 26,
+    BuildingKind.PRINTING_WORKS: 36,
+    BuildingKind.SUGAR_REFINERY: 14,
+    BuildingKind.PORCELAIN_WORKS: 16,
+    BuildingKind.MEAT_FACTORY: 25,
+    BuildingKind.POWER_PLANT: 30,
+    BuildingKind.DIESEL_POWER_PLANT: 74,
+    BuildingKind.GAS_POWER_PLANT: 47,
+    BuildingKind.SPACE_CENTER: 23,
+    BuildingKind.PEAR_HQ: 19,
+    BuildingKind.GIGAFACTORY: 62,
+    BuildingKind.ROYAL_PALACE: 105,
+    BuildingKind.SALT_CATHEDRAL: 33,
+    BuildingKind.SPA_RESORT: 18,
+    BuildingKind.WORLDS_FAIR: 87,
+    BuildingKind.FILM_STUDIO: 30,
+    BuildingKind.HOTEL: 44,
+    BuildingKind.JUICE_WORKS: 59,
+    BuildingKind.COLA_BOTTLER: 61,
+}
+WORK_MADE: Mapping[BuildingKind, float] = MappingProxyType(
+    {
+        **_WORK_MADE,
+        **{
+            grown: _WORK_MADE[kind] * merged_works(step) * MERGE_BONUS**step
+            for kind, sizes in MERGED.items()
+            for step, grown in enumerate(sizes, start=1)
+        },
+    }
+)
+
 # What homes must have a month, the most important first (NEED_RANKS): they want as much again of
 # each as a bonus (BONUS_PART). A skyscraper houses as many as three blocks of flats and takes what
 # they do, but no drink, and as much again heating, building materials, luxuries and appliances
@@ -1188,6 +1332,7 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
     {
         BuildingKind.HOUSE: {
             Need.FOOD: 10,
+            Need.WORK: 1,
             Need.HEATING: 2,
             Need.MATERIALS: 1,
             Need.COMMON: 1,
@@ -1195,6 +1340,7 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         },
         BuildingKind.TENEMENT: {
             Need.FOOD: 70,
+            Need.WORK: 6,
             Need.HEATING: 14,
             Need.MATERIALS: 10,
             Need.COMMON: 10,
@@ -1203,6 +1349,7 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         },
         BuildingKind.FLATS: {
             Need.FOOD: 280,
+            Need.WORK: 18,
             Need.HEATING: 55,
             Need.MATERIALS: 50,
             Need.COMMON: 50,
@@ -1211,6 +1358,7 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         },
         BuildingKind.SKYSCRAPER: {
             Need.FOOD: 337.5,
+            Need.WORK: 54,
             Need.HEATING: 300,
             Need.MATERIALS: 300,
             Need.COMMON: 150,
