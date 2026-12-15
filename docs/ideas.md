@@ -96,6 +96,18 @@ People split into two kinds, workers and travellers, instead of passengers all a
 - Those a train takes to another town become workers there for a month and are handed out to its
   works.
 
+## Work and wealth
+
+Two new things homes want, raised on 2026-12-15:
+
+- Work: every home needs it, weighed about as heavily as heating. Everything that is not a home, a
+  church or a maker of entertainment makes some: farms and bakeries a little, factories and the
+  like a lot. It counts a little towards a building's weight in the balance, but not towards what
+  it makes: it adds nothing to its worth or the price of its shares. How much each makes and needs
+  is not decided yet.
+- Wealth: a bonus homes take. The mint would make it for now; later offices, a bank and more
+  buildings like them would too.
+
 ## More at the turn of the year
 
 The end of a year gets more than the choice of cards: a summary of the year and its reports, and
