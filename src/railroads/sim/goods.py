@@ -838,7 +838,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.JEWELLER: Recipe(Good.LUXURIES, 10, {Need.PRECIOUS: 1.0}),
             BuildingKind.SCULPTOR: Recipe(Good.LUXURIES, 1, {Need.LIMESTONE: 15.0}),
             BuildingKind.PERFUMERY: Recipe(
-                Good.LUXURIES, 3, {Need.FRUIT: 10, Need.CHEMICALS: 10, Need.GLASS: 10}
+                Good.LUXURIES, 4, {Need.FRUIT: 7.5, Need.CHEMICALS: 7.5, Need.GLASS: 7.5}
             ),
             BuildingKind.CHOCOLATE_FACTORY: Recipe(
                 Good.LUXURIES, 1, {Need.COCOA: 2.2, Need.REFINED_SUGAR: 1.1, Need.MILK: 1.1}
