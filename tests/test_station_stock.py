@@ -120,7 +120,7 @@ def test_the_warehouse_over_a_stockpile_is_white_once_the_filling_is_behind_it(
         shares[colour] = max(0.0, min(high, at[1] + size) - max(low, at[1])) / size
 
     monkeypatch.setattr(station_stock, "draw_glyph", watched)
-    monkeypatch.setattr(station_stock, "draw_good_icon", lambda *_: None)
+    monkeypatch.setattr(station_stock, "draw_badged_icon", lambda *_: None)
     coal = Flow(Good.COAL, held, 100.0, room=100.0)
 
     with gui_context():
@@ -189,7 +189,7 @@ def test_a_break_makes_the_cursors_rest_start_over() -> None:
 
 
 def test_an_unfolded_card_stands_the_ones_after_it_aside(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(station_stock, "draw_good_icon", lambda *_: None)
+    monkeypatch.setattr(station_stock, "draw_badged_icon", lambda *_: None)
     monkeypatch.setattr(glyphs, "_texture", lambda *_: FakeTexture())
     monkeypatch.setattr(station_stock, "REST_SECONDS", 0.0)
     monkeypatch.setattr(station_stock, "UNFOLD_SECONDS", 0.01)
@@ -215,3 +215,26 @@ def test_an_unfolded_card_stands_the_ones_after_it_aside(monkeypatch: pytest.Mon
             imgui.render()
 
     assert starts[-1] - starts[0] == pytest.approx(room, abs=1.0)
+
+
+@pytest.mark.parametrize(
+    ("on_category", "said"),
+    [(Need.FRUIT, ["Fruit"]), (None, ["Apples"])],
+)
+def test_a_cards_tooltip_tells_of_the_category_whose_icon_the_mouse_is_on(
+    monkeypatch: pytest.MonkeyPatch, on_category: Need | None, said: list[str]
+) -> None:
+    texts: list[str] = []
+    monkeypatch.setattr(imgui, "text", texts.append)
+    monkeypatch.setattr(imgui, "is_item_hovered", lambda *_: True)
+    monkeypatch.setattr(station_stock, "draw_badged_icon", lambda *_: on_category)
+    monkeypatch.setattr(glyphs, "_texture", lambda *_: FakeTexture())
+
+    with gui_context():
+        imgui.new_frame()
+        imgui.begin("cards")
+        draw_flow(Flow(Good.APPLES, 5.0, 10.0), MADE_FILL, lambda: imgui.text("Apples"))
+        imgui.end()
+        imgui.end_frame()
+
+    assert texts == said

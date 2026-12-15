@@ -56,6 +56,7 @@ from railroads.ui.station_stock import (
     CARD_WIDTH,
     TAG_ROOM,
     Flow,
+    category_tip,
     demand_flows,
     demand_tip,
     draw_flow,
@@ -1712,6 +1713,9 @@ def _offer_tip(card: Flow, pay: float, tonnes: float, before: str, home: str) ->
     the next stop's name if all of it came from there."""
     place_tip(gap=24.0)
     imgui.begin_tooltip()
+    if category_tip():
+        imgui.end_tooltip()
+        return
     if card.only_by_train:
         imgui.text(card.key.value.capitalize())
         imgui.text_disabled("None at this station")
