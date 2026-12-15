@@ -1032,7 +1032,7 @@ window (H) lists the same.
 | Olympic stadium | 1,000 entertainment | 300 food, 120 beer | 5.99 building materials |
 | Tavern | 100 entertainment | 50 alcohol | 50 food, 0.725 building materials |
 | Hotel (1900) |  | 200 food, 40 alcohol | 40 furniture, 5 newspapers (from 1600), 3 luxury goods (from 1700) |
-| Club (1900) | 250 entertainment | 50 alcohol | 3 chemicals (from era 3), 1.475 building materials |
+| Club (1900) | 250 entertainment | 50 alcohol | 8 chemicals (from era 3), 1.475 building materials |
 | Sushi hut | 250 entertainment | 50 fish, 50 rice | 10 soy sauce, 1.6 building materials |
 <!-- end table -->
 
