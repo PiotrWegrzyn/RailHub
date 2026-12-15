@@ -111,7 +111,8 @@ def _draw_top_bar(app: App) -> None:
         draw_view_controls(app.view)
     padding = imgui.get_style().window_padding.x
     buttons = 6 if app.saves is not None else 4
-    right = imgui.get_window_width() - padding - buttons * WINDOW_BUTTON_WIDTH - (buttons - 1) * 4
+    edge = imgui.get_window_width() - padding - imgui.calc_text_size(frame_rate(100.0)).x
+    right = edge - 8 - buttons * WINDOW_BUTTON_WIDTH - (buttons - 1) * 4
     title = app.title.upper()
     imgui.same_line(0, 8)
     room = right - imgui.get_cursor_pos_x() - 24
@@ -158,6 +159,15 @@ def _draw_top_bar(app: App) -> None:
             imgui.open_popup(LEAVE_POPUP)
         spot("menu")
         draw_leave_popup(app)
+    rate = frame_rate(imgui.get_io().framerate)
+    imgui.same_line(imgui.get_window_width() - padding - imgui.calc_text_size(rate).x)
+    colored(BRASS, rate)
+    tip("Frames drawn a second; with nothing moving the game draws only about 10 to save power")
+
+
+def frame_rate(rate: float) -> str:
+    """How many frames are drawn a second, in words."""
+    return f"{rate:.0f} FPS"
 
 
 PAUSE_TEXT = f"{fa.ICON_FA_PAUSE}  PAUSED  -  Space to go on"
