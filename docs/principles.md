@@ -127,10 +127,9 @@ The ideas every change to the game should follow.
   supply level new engines, each at the level the world reaches about when it came about in
   history, such as nitrogen works when farms start to want fertiliser and gas for coal at steel
   mills in the 1950s. Nothing opens by the calendar alone.
-- Every supply level puts up buildings drawn from its tile's pool, the makers of its goods: five
-  farms, four of stone, three of wood, two of animals and mail, one big food or household
-  works rather than two small ones and one of every other tile. How likely each building is to be
-  drawn is set by hand, in percent, and shown on the tile's card. What can't come up on the map
+- Every supply level puts up buildings drawn from its tile's pool, the makers of its goods: three
+  farms and one of every other tile. How likely each building is to be drawn is set by hand, in
+  percent, and shown on the tile's card. What can't come up on the map
   leaves its odds to the rest, and a kind that has newly opened is put up for sure by its tile's
   next level. The land decides where it goes up: where its kind would first come up, never where its
   kind breeds, so supply levels do not crowd into the works the player feeds.

@@ -392,16 +392,15 @@ class Orders:
 COAL_WINDS_DOWN = 31
 
 # What a supply level of each tile puts up and the odds of every kind in its pool, in percent, set
-# by hand: a coal mine until coal winds down, four of the raw producers of stone, three of
-# wood, five farms, two herds, two mail works, one big food or household works and one of every
-# other tile's. Where some can't come up on a map, the others share their odds (Orders.shares).
+# by hand: a coal mine until coal winds down, three farms and one of every other tile's. Where
+# some can't come up on a map, the others share their odds (Orders.shares).
 SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
     {
         T.COAL: Orders(1, {K.MINE: 100}, closes_from=COAL_WINDS_DOWN, closes=2),
-        T.ORE: Orders(4, {K.CLAY_PIT: 32, K.LIMESTONE_QUARRY: 30, K.SAND_PIT: 30, K.SALT_WORKS: 8}),
-        T.WOOD: Orders(3, {K.LOGGING_CAMP: 56, K.SAWMILL: 32, K.BARREL_MAKER: 12}),
+        T.ORE: Orders(1, {K.CLAY_PIT: 32, K.LIMESTONE_QUARRY: 30, K.SAND_PIT: 30, K.SALT_WORKS: 8}),
+        T.WOOD: Orders(1, {K.LOGGING_CAMP: 56, K.SAWMILL: 32, K.BARREL_MAKER: 12}),
         T.FARMING: Orders(
-            5,
+            3,
             {
                 K.FARM: 20,
                 K.POTATO_FARM: 14,
@@ -422,7 +421,7 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
             },
         ),
         T.ANIMALS: Orders(
-            2,
+            1,
             {
                 K.FISHERY: 36,
                 K.CATTLE_RANCH: 20,
@@ -452,7 +451,6 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
                 K.MISO_MAKER: 2,
                 K.SOY_SAUCE_BREWERY: 2,
             },
-            big=True,
         ),
         T.HOUSEHOLD: Orders(
             1,
@@ -470,10 +468,9 @@ SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
                 K.SHOE_FACTORY: 3,
                 K.SHIPYARD: 2,
             },
-            big=True,
         ),
         T.PASSENGERS: Orders(0, {}),
-        T.MAIL: Orders(2, {K.PRINTING_WORKS: 60, K.PAPER_MILL: 40}),
+        T.MAIL: Orders(1, {K.PRINTING_WORKS: 60, K.PAPER_MILL: 40}),
         T.LUXURIES: Orders(
             1,
             {
