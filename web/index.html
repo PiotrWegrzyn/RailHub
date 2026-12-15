@@ -269,7 +269,7 @@ Query parameters:
     // as railroads.ui.waiting_screen.TIPS.
     const TIPS = [
         "Hexagons are bestagons!",
-        "Goods earn only when buildings take them out of your stations.",
+        "Goods lying in a station earn no freight until a building takes them out.",
         "Freight earns 20% of a good's market price for every unit buildings take out of your stations.",
         "Stations hand out to your own buildings first.",
         "Buildings hand out their goods on their own up to 6 cells away, 8 by wire, the nearest first.",
@@ -285,19 +285,24 @@ Query parameters:
         "Homes left starving for 10 years die out.",
         "Farms, mines and other producers of what the land gives never starve to death.",
         "Passengers only ride between stations of different towns.",
-        "Passengers and mail wait only a month, so fast trains pay.",
+        "Passengers and mail wait at a station for a month, and unmet demand for them lasts 3 months.",
         "Short trains of full cars pay best: every car costs a trip.",
         "A train always takes the shortest way through your track and may turn round at a station.",
         "Every 100 shares put 10% of a building's output into your stations, paid at market price.",
         "Buy shares cheap where a building starves, then feed it.",
         "A thriving building's shares are worth up to 3 times a starving one's.",
-        "With 60% of a building's shares you control it; only then do boosts like machinery work.",
+        "With 60% of a building's shares you control it and can keep its goods for your own trains.",
         "Shares bought can be sold only 5 years later.",
         "Every year you pick 2 supply tiles and 1 demand tile to go up a level.",
         "Begin 6 months in a row with your cash below zero and the company goes bankrupt.",
         "Station upkeep rises 2% a year, and far more with each level.",
         "Moving buildings out of the way of track costs more the angrier people are with you.",
         "Land past the map's edge shows before you buy it.",
+        "Workplaces give work to the homes up to 8 cells around, more of it the more satisfied they are.",
+        "3 small works of a kind close together merge into a big one, and 2 big ones into a mega one.",
+        "Trains waiting at a station fill up in the order they came, one before the next.",
+        "Left-click a station for its summary; right-click a building to see where its goods come from and go.",
+        "Supply levels put up buildings and bring new engines; demand levels open new kinds of building.",
     ];
     const TIP_MS = 8000;
     const tips = shuffled(TIPS);
