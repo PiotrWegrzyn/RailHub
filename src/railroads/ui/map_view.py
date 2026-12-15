@@ -113,7 +113,12 @@ from railroads.ui.search import BuildingSearch
 from railroads.ui.sound import SOUND, heard_on_screen, play
 from railroads.ui.spotlight import pulsing_brass, spot, unlocked
 from railroads.ui.station_preview import draw_station_preview
-from railroads.ui.station_window import StationWindow, draw_station_card
+from railroads.ui.station_window import (
+    CARD_WIDTH,
+    StationWindow,
+    draw_station_card,
+    draw_station_summary,
+)
 from railroads.ui.summaries_panel import SummariesPanel
 from railroads.ui.supply_lines import End, Runs, SupplyLine, line_width, supply_lines
 from railroads.ui.theme import (
@@ -123,6 +128,7 @@ from railroads.ui.theme import (
     SIDE_WINDOW_POS,
     legend,
     rgba_u32,
+    tip,
     toggle_button,
 )
 from railroads.ui.wires_lens import WIRES_HELP, WIRES_LEGEND, WIRES_TITLE, draw_wires, wires_of
@@ -383,6 +389,8 @@ class MapView:
         self._resting: tuple[Cell, float] | None = None
         self.summaries = SummariesPanel()
         self.station_window = StationWindow()
+        # The station whose summary a left click opened (_draw_glance).
+        self.glanced: Cell | None = None
         self.port_window = PortWindow()
         self.search = BuildingSearch()
         # The growth window and the kind the growth lens shows (railroads.ui.growth_window).
@@ -436,6 +444,7 @@ class MapView:
         self._fly()
         self._draw_map()
         self._draw_details()
+        self._draw_glance()
         self.build.maglev_open = self.railway.maglev_open
         self.build.electric_open = self.railway.electric_open
         self.build.quadruple_open = self.railway.quadruple_open
@@ -663,6 +672,7 @@ class MapView:
         self.build.trains.open = self.build.trains.buy.open = False
         self.build.stations.open = False
         self.station_window.station = None
+        self.glanced = None
         self.port_window.cell = None
         self.selected = None
         self.shares_of = None
@@ -688,7 +698,13 @@ class MapView:
     def open_station(self, station: Cell) -> None:
         """Opens a station's details in place of any cell's."""
         self.station_window.station = station
-        self.selected = None
+        self.selected = self.glanced = None
+
+    def glance_at(self, station: Cell) -> None:
+        """Opens a station's summary in place of any other window beside the map, or closes it
+        where it is open already."""
+        self.glanced = None if self.glanced == station else station
+        self.station_window.station = self.port_window.cell = self.selected = None
 
     def open_cell(self, cell: Cell) -> None:
         """Opens what a left click on a cell with no station shows: a port's window, or the
@@ -699,7 +715,7 @@ class MapView:
         else:
             self.selected = cell
             self.port_window.cell = None
-        self.station_window.station = None
+        self.station_window.station = self.glanced = None
 
     def open_shares(self, cell: Cell, kind: BuildingKind) -> None:
         """Opens a cell's details with the shares window of a kind of building there."""
@@ -762,6 +778,37 @@ class MapView:
             return
         if expanded:
             self._draw_shares(details, beside)
+
+    def _draw_glance(self) -> None:
+        """The summary of the station left clicked, the same as its card shows once the mouse
+        rests on it (draw_station_card), in a window of its own with a button opening all of
+        the station; gone with the station."""
+        station = self.glanced
+        if station is None or self.covered or self.build.trains.open or self.build.stations.open:
+            return
+        if self.constructions.main_station(station) != station:
+            self.glanced = None
+            return
+        imgui.set_next_window_pos(SIDE_WINDOW_POS, imgui.Cond_.first_use_ever.value)
+        imgui.set_next_window_size_constraints((CARD_WIDTH, 0), (CARD_WIDTH, 1e6))
+        expanded, still_open = kit.begin_window(
+            f"{self.railway.name_of(station)}###glance",
+            fa.ICON_FA_BUILDING,
+            imgui.WindowFlags_.always_auto_resize.value,
+            buttons=[(fa.ICON_FA_CROSSHAIRS, "Look at it on the map", lambda: self.visit(station))],
+        )
+        keep_in_front()
+        opened = False
+        if expanded:
+            draw_station_summary(self.railway, station)
+            imgui.spacing()
+            opened = kit.button("Open the station", (-1, 0), main=True)
+            tip("Its level, storage, facilities and trains; a right click on it opens this too")
+        kit.end_window()
+        if opened:
+            self.open_station(station)
+        elif not still_open:
+            self.glanced = None
 
     def _draw_shares(self, details: HexDetails, beside: tuple[imgui.ImVec2, imgui.ImVec2]) -> None:
         """The shares of the kind of building in the selected cell whose Shares button was
@@ -1048,7 +1095,7 @@ class MapView:
                 self._draw_reach(
                     draw_list, marks, center, top_left, bottom_right, station, stations
                 )
-        opened = self.station_window.station
+        opened = self.station_window.station or self.glanced
         if (
             opened is not None
             and (
@@ -1498,10 +1545,11 @@ class MapView:
             draw_hovered_buildings(self.growth, self.hovered, below, self._satisfaction)
 
     def _side_window_open(self) -> bool:
-        """Whether a window stands where the hovered cell's card would go: a station's, a
-        port's or a cell's details."""
+        """Whether a window stands where the hovered cell's card would go: a station's or its
+        summary, a port's or a cell's details."""
         return (
             self.station_window.station is not None
+            or self.glanced is not None
             or self.port_window.cell is not None
             or self.selected is not None
         )
