@@ -886,6 +886,16 @@ def test_bakeries_give_food_points_but_breed_like_works_that_merge() -> None:
     assert bread.served_by == {BuildingKind.BAKERY: 1 / POINTS[BuildingKind.BAKERY][1]}
 
 
+def test_a_satisfied_sawmill_breeds_sawmills_more_strongly_than_works_that_merge() -> None:
+    ladders = {ladder.kinds[0]: ladder for ladder in LADDERS}
+
+    sawmills = breeding_of(ladders[BuildingKind.SAWMILL], POINTS)
+    bakeries = breeding_of(ladders[BuildingKind.BAKERY], POINTS)
+
+    assert set(sawmills.served_by) == {BuildingKind.SAWMILL}
+    assert sawmills.pull > bakeries.pull
+
+
 @pytest.mark.parametrize(
     "kind", [BuildingKind.TEXTILE_MILL, BuildingKind.BREWERY, BuildingKind.CLOCK_MAKER]
 )

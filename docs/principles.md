@@ -102,6 +102,7 @@ The ideas every change to the game should follow.
   counting as the works it merged from, adds the same chance of another, so that a single works
   kept 80% satisfied from 1850 grows into a mega one by about 2040. Heavy industry, kept away by
   the people beside it, breeds as much more strongly, so it grows as fast at the edge of a town.
+  Sawmills don't merge, but breed as those works do and twice as fast, as planks go into so much.
 - Clay and sand pits breed three times as fast as works, one whose clay or sand all goes bringing
   another by the water near it about every 20 years, so that the works wanting it can be fed where
   it is fetched, and into the cells beside their own.
