@@ -907,8 +907,9 @@ def good_era(good: Good) -> int:
 
 @cache
 def need_era(need: Need) -> int:
-    """The era a need comes in: that of the first good meeting it."""
-    return min(good_era(good) for good in FITS[need])
+    """The era a need comes in: that of the first good meeting it, the first for work, which no
+    good meets."""
+    return min((good_era(good) for good in FITS[need]), default=1)
 
 
 @cache

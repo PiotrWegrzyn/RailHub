@@ -803,9 +803,9 @@ window (H) lists the same.
 <!-- table: buildings -->
 | Building | Makes a month at most | Must get a month | Bonus goods and boosts a month |
 |---|---|---|---|
-| House |  | 10 food, 2 heating, 1 building materials, 1 common goods, 1.5 fuel (from vehicles demand 14) | 10 food, 2 heating, 1 building materials, 1 common goods, 1.5 fuel (from vehicles demand 14), 1 alcohol, 2 newspapers (from 1600), 0.3 wax, 0.05 cars (from vehicles demand 14), 0.1 appliances (from modern goods demand 15), 1 faith, 0.5 entertainment |
-| Tenement |  | 70 food, 14 heating, 10 building materials, 10 common goods, 2.5 luxury goods (from 1700), 15 fuel (from vehicles demand 13) | 70 food, 14 heating, 10 building materials, 10 common goods, 2.5 luxury goods (from 1700), 15 fuel (from vehicles demand 13), 10 alcohol, 6 newspapers (from 1600), 3 wax, 0.5 cars (from vehicles demand 13), 1 appliances (from modern goods demand 14), 5 faith, 5 entertainment |
-| Block of flats |  | 280 food, 55 heating, 50 building materials, 50 common goods, 12.5 luxury goods (from 1700), 60 fuel (from vehicles demand 1) | 280 food, 55 heating, 50 building materials, 50 common goods, 12.5 luxury goods (from 1700), 60 fuel (from vehicles demand 1), 40 alcohol, 2 cars (from era 4), 24 newspapers (from 1600), 5 appliances (from era 6), 15 faith, 25 entertainment |
+| House |  | 10 food, 1 work, 2 heating, 1 building materials, 1 common goods, 1.5 fuel (from vehicles demand 14) | 10 food, 1 work, 2 heating, 1 building materials, 1 common goods, 1.5 fuel (from vehicles demand 14), 1 alcohol, 2 newspapers (from 1600), 0.3 wax, 0.05 cars (from vehicles demand 14), 0.1 appliances (from modern goods demand 15), 1 faith, 0.5 entertainment |
+| Tenement |  | 70 food, 6 work, 14 heating, 10 building materials, 10 common goods, 2.5 luxury goods (from 1700), 15 fuel (from vehicles demand 13) | 70 food, 6 work, 14 heating, 10 building materials, 10 common goods, 2.5 luxury goods (from 1700), 15 fuel (from vehicles demand 13), 10 alcohol, 6 newspapers (from 1600), 3 wax, 0.5 cars (from vehicles demand 13), 1 appliances (from modern goods demand 14), 5 faith, 5 entertainment |
+| Block of flats |  | 280 food, 18 work, 55 heating, 50 building materials, 50 common goods, 12.5 luxury goods (from 1700), 60 fuel (from vehicles demand 1) | 280 food, 18 work, 55 heating, 50 building materials, 50 common goods, 12.5 luxury goods (from 1700), 60 fuel (from vehicles demand 1), 40 alcohol, 2 cars (from era 4), 24 newspapers (from 1600), 5 appliances (from era 6), 15 faith, 25 entertainment |
 | Farm | 10 wheat |  | 3 machinery (from machines and tools demand 10), 6 limestone (from stone demand 3), 3 fertiliser (from chemicals and building demand 10), 1.75 fuel (from oil and fuel demand 11) |
 | Orchard | 5 apples |  |  |
 | Date palms | 5 dates |  |  |
@@ -990,7 +990,7 @@ window (H) lists the same.
 | Mega gasworks (era 2) | 375 gas | 187.5 coal (from 1700) | 2.156 building materials |
 | Big porcelain works (1710) | 75 porcelain | 157.5 clay | 18.75 heating, 1.371 building materials |
 | Mega porcelain works (1710) | 187.5 porcelain | 393.8 clay | 46.88 heating, 3.427 building materials |
-| Skyscraper |  | 337.5 food, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 180 fuel (from vehicles demand 1), 9 appliances (from era 6) | 337.5 food, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 180 fuel (from vehicles demand 1), 9 appliances (from era 6), 6 cars (from era 4), 60 newspapers (from 1600), 20 electronics (from era 6), 12 paper (from 1150), 24 faith, 144 entertainment |
+| Skyscraper |  | 337.5 food, 54 work, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 180 fuel (from vehicles demand 1), 9 appliances (from era 6) | 337.5 food, 54 work, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 180 fuel (from vehicles demand 1), 9 appliances (from era 6), 6 cars (from era 4), 60 newspapers (from 1600), 20 electronics (from era 6), 12 paper (from 1150), 24 faith, 144 entertainment |
 | Car dealer | 50 entertainment | 10 cars (from era 4) | 10 rubber (from era 4) |
 | Jeweller | 10 luxury goods | 10 precious metals | 1.575 building materials |
 | Mint |  | 100 bullion | 150 copper (from era 4), 1,000 paper (from 1150) |

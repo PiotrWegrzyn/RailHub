@@ -42,6 +42,7 @@ from railroads.sim.goods import (
     NEEDS,
     RECIPES,
     WIRED,
+    WORK_MADE,
     Good,
     Need,
     Recipe,
@@ -165,6 +166,8 @@ BUILDING_COLUMNS = [
 # weighing counts them in, as docs/principles.md does.
 NEEDS_YEAR = 2000
 WEIGHED_IN = 1850
+# How much work a month adds a quarter of a doubling to a building's weight.
+WORK_STEP = 5
 # The goods a unit of which meets a need of people on its own: food, drink, heating, common goods,
 # faith and entertainment.
 NEEDED = {
@@ -210,8 +213,21 @@ def kinds_penalty(kinds: int) -> float:
     return -0.5 * log2(kinds) if kinds > 1 else 0.0
 
 
+def work_weight(kind: BuildingKind) -> float:
+    """What the work a building makes adds to its weight: a quarter of a doubling for every
+    WORK_STEP a month."""
+    return WORK_MADE.get(kind, 0.0) / WORK_STEP * 0.25
+
+
 def weight(kind: BuildingKind) -> float | None:
-    """A building's weight in doublings, by the rules of docs/principles.md."""
+    """A building's weight in doublings, by the rules of docs/principles.md, with what the work
+    it makes adds (work_weight)."""
+    weighed = trade_weight(kind)
+    return None if weighed is None else weighed + work_weight(kind)
+
+
+def trade_weight(kind: BuildingKind) -> float | None:
+    """A building's weight in doublings by what it trades."""
     recipe = RECIPES.get(kind)
     if recipe is not None:
         return works_weight(recipe)
