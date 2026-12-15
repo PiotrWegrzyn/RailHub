@@ -387,52 +387,56 @@
   0,
   768
  ],
- "building materials": [
+ "work": [
   64,
+  768
+ ],
+ "building materials": [
+  128,
   768
  ],
  "feed": [
-  128,
+  192,
   768
  ],
  "fruit": [
-  192,
+  256,
   768
  ],
  "fibre": [
-  256,
-  768
- ],
- "precious metals": [
   320,
   768
  ],
- "bullion": [
+ "precious metals": [
   384,
   768
  ],
- "hot drinks": [
+ "bullion": [
   448,
   768
  ],
- "livestock": [
+ "hot drinks": [
   0,
   832
  ],
- "heating": [
+ "livestock": [
   64,
   832
  ],
- "boiler fuel": [
+ "heating": [
   128,
   832
  ],
- "common goods": [
+ "boiler fuel": [
   192,
   832
  ],
- "alcohol": [
+ "common goods": [
   256,
+  832
+ ],
+ "alcohol": [
+  320,
   832
  ]
 }

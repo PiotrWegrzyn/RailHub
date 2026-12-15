@@ -1,16 +1,19 @@
-"""What churches, venues and builders hand out or take: faith, entertainment and building
-materials."""
+"""What churches, venues, works and builders hand out or take: faith, entertainment, work and
+building materials."""
 
+import itertools
 import math
 import random
 
 import bmesh
+import bpy
 from lib import (
     bevel,
     box,
     bsdf,
     cylinder,
     give,
+    lathe,
     lin,
     material,
     mesh_object,
@@ -19,6 +22,7 @@ from lib import (
     stage,
     tube,
 )
+from mathutils import Matrix
 from models import pine
 from models_minerals import extruded, sack_shape, shiny_world
 
@@ -172,6 +176,120 @@ def entertainment():
     return objs
 
 
+# ---------------------------------------------------------------- work
+
+
+def _hard_hat():
+    """A yellow hard hat at the origin, its peak towards the front, with three ridges over it."""
+    shell = material("shell", (246, 186, 28), rough=0.32, spec=0.5, coat=0.35)
+    long, high = 1.16, 0.68
+    turn = [math.pi / 2 * k / 20 for k in range(21)]
+    crown = [(0.5, 0.0)] + [(0.5 * math.cos(t) ** 0.85, 0.06 + high * math.sin(t)) for t in turn]
+    crown[-1] = (0.0, crown[-1][1])
+    rim = [(0.4, 0.0), (0.59, -0.035), (0.61, -0.01), (0.59, 0.02), (0.5, 0.06), (0.4, 0.06)]
+    brim = lathe("brim", rim, steps=72, scale=(1, long, 1))
+    for v in brim.data.vertices:
+        ahead = max(-v.co.y, 0.0) / 0.61
+        out = ahead**2 * (v.co.xy.length - 0.4) / 0.21
+        v.co.y -= 0.2 * out
+        v.co.z -= 0.05 * out
+    objs = [
+        give(smooth(lathe("crown", crown, steps=72, scale=(1, long, 1))), shell),
+        give(smooth(brim), shell),
+    ]
+    for x, size in ((0.0, 0.062), (-0.19, 0.04), (0.19, 0.04)):
+        points = []
+        lift = math.sqrt(1 - (x / 0.5) ** 2)
+        for k in range(25):
+            t = math.pi * (0.1 + 0.8 * k / 24)
+            points.append((x, -0.5 * long * lift * math.cos(t), 0.06 + high * lift * math.sin(t)))
+        objs.append(tube(f"ridge {x}", points, size, shell))
+    for obj in objs:
+        obj.location.z += 0.09
+    return objs
+
+
+def _grip(name, profile, long, mat):
+    """A turned grip standing at the origin, from its radii along a length of one."""
+    body = [(0.0, 0.0)] + [(radius, at * long) for at, radius in profile] + [(0.0, long)]
+    return give(smooth(lathe(name, body, steps=40)), mat)
+
+
+def _sickle(wood, steel):
+    """A sickle standing on its grip: a crescent of blade on a brass ring."""
+    bm = bmesh.new()
+    rows = []
+    for k in range(73):
+        t = k / 72
+        back, edge = math.radians(136 - 224 * t), math.radians(123.5 - 201 * t)
+        a = (0.586 * math.cos(back), 1.113 + 0.586 * math.sin(back))
+        b = (-0.138 + 0.513 * math.cos(edge), 1.092 + 0.513 * math.sin(edge))
+        mid = (0.62 * a[0] + 0.38 * b[0], 0.62 * a[1] + 0.38 * b[1])
+        thick = 0.045 * min(1.0, 0.25 + 3 * t)
+        outline = (
+            (a[0], -thick, a[1]),
+            (mid[0], -1.2 * thick, mid[1]),
+            (b[0], 0.0, b[1]),
+            (mid[0], thick, mid[1]),
+            (a[0], thick, a[1]),
+        )
+        rows.append([bm.verts.new(v) for v in outline])
+    for row, after in itertools.pairwise(rows):
+        for n in range(5):
+            bm.faces.new((row[n], row[(n + 1) % 5], after[(n + 1) % 5], after[n]))
+    bm.faces.new(rows[0])
+    bm.faces.new(rows[-1][::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    blade = give(mesh_object("blade", bm), steel)
+    turned = [(0.0, 0.085), (0.08, 0.115), (0.2, 0.095), (0.5, 0.11), (0.8, 0.085), (0.96, 0.085)]
+    grip = _grip("sickle grip", turned, 0.6, wood)
+    brass = material("ring", (206, 160, 70), rough=0.3, metal=1.0)
+    ring = give(smooth(cylinder("ring", 0.095, 0.07, (0, 0, 0.563))), brass)
+    return [blade, grip, ring]
+
+
+def _hammer(wood, steel):
+    """A sledge hammer standing on its grip."""
+    turned = [(0.02, 0.075), (0.12, 0.092), (0.4, 0.088), (0.7, 0.068), (1.0, 0.062)]
+    dark = material("dark steel", (112, 118, 128), rough=0.4, spec=0.5, metal=0.7)
+    head = bevel(box("head", (0.64, 0.25, 0.25), (0, 0, 1.077)), 0.035, 3)
+    objs = [_grip("hammer grip", turned, 1.077, wood), give(head, dark)]
+    for x in (-0.3, 0.3):
+        face = bevel(box("face", (0.1, 0.29, 0.29), (x, 0, 1.077)), 0.03, 3)
+        objs.append(give(face, steel))
+    return objs
+
+
+def _laid(objs, at, turn, size):
+    """Things standing at the origin laid on their backs at a place, turned and grown."""
+    bpy.context.view_layer.update()
+    move = (
+        Matrix.Translation(at)
+        @ Matrix.Rotation(turn, 4, "Z")
+        @ Matrix.Rotation(-math.pi / 2, 4, "X")
+        @ Matrix.Scale(size, 4)
+    )
+    for obj in objs:
+        obj.matrix_world = move @ obj.matrix_world
+    return objs
+
+
+def work():
+    """A yellow hard hat with a hammer and a sickle lying before it, their grips meeting under its
+    middle."""
+    stage(azimuth=0, elevation=44)
+    shiny_world()
+    wood = material("wood", (168, 104, 52), rough=0.5, spec=0.35, coat=0.25)
+    steel = material("steel", (222, 228, 236), rough=0.36, spec=0.6, metal=0.75)
+    hat = _hard_hat()
+    for obj in hat:
+        obj.scale = tuple(1.2 * v for v in obj.scale)
+        obj.location = (0.54, 0.76, 1.2 * obj.location.z)
+    sickle = _laid(_sickle(wood, steel), (0.34, -1.3, 0.13), -0.58, 0.95)
+    hammer = _laid(_hammer(wood, steel), (0.5, -1.05, 0.2), 1.0, 1.1)
+    return [*hat, *sickle, *hammer]
+
+
 # ---------------------------------------------------------------- building materials
 
 
@@ -216,5 +334,6 @@ def building_materials():
 MODELS = {
     "faith": faith,
     "entertainment": entertainment,
+    "work": work,
     "building materials": building_materials,
 }
