@@ -1124,8 +1124,9 @@ a great deal of it. Each makes about twice the worth of what it must take, and h
 homes around it as a bonus good. Coffee and tea both meet the need for hot drinks of tenements,
 blocks of flats and skyscrapers. Tofu, miso and dried fish are processed food, made in towns of 4
 people from soy, from soy, rice and salt, and from fish and salt. Hovering the icon of such a
-category names what is in it. The icon of a good that belongs to a category has that category's small
-in its top right corner, the fruit bowl on an apple, the stove on coal.
+category names what is in it. The icon of a good that belongs to categories has
+their small icons in its top corners, the first on the right and a second on the left: food and fruit
+on an apple, heating and boiler fuel on coal.
 A building's satisfaction weighs what it must get by how much each need matters to it: its needs
 in order of importance (`NEED_RANKS`) count 8, 5, 3 and 2, by the Fibonacci numbers, and every one
 after them 1 (`RANK_WEIGHTS`), so a house weighs its food 8, heating 5, building materials 3 and

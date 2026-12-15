@@ -598,10 +598,10 @@ class IconAtlas:
     places: Mapping[str, tuple[tuple[float, float], tuple[float, float]]]
 
 
-# The categories whose little icon stands in the corner of their goods' icons, the first a good
-# belongs to for one in several: what it says most about it first.
+# The categories whose little icons stand in the top corners of their goods' icons: the first a good
+# belongs to in the right one and the second in the left, so that what homes live on comes before what
+# works make things of. Bullion is left out, being precious metals over again.
 BADGES = (
-    Need.FRUIT,
     Need.FOOD,
     Need.LUXURIES,
     Need.COMMON,
@@ -609,10 +609,12 @@ BADGES = (
     Need.HOT_DRINKS,
     Need.HEATING,
     Need.MATERIALS,
+    Need.FRUIT,
     Need.FIBRE,
     Need.LIVESTOCK,
     Need.PRECIOUS,
     Need.BOILER_FUEL,
+    Need.FEED,
 )
 # How big that icon is, as a share of the good's, how many pixels big it is drawn on the sheet for
 # every size it shows at, and the least a good's icon has one at.
@@ -622,13 +624,13 @@ BADGED_FROM = 18.0
 
 
 @cache
-def badge_of(good: Good | Need) -> Need | None:
-    """The category a good's icon shows in its corner; none for a category itself or a good of the same
-    name, whose icon is the category's own."""
+def badges_of(good: Good | Need) -> tuple[Need, ...]:
+    """The categories a good's icon shows in its corners, at most two; none for a category itself or
+    the one of the good's own name, whose icon is the good's."""
     if not isinstance(good, Good):
-        return None
-    found = next((need for need in BADGES if good in FITS[need]), None)
-    return None if found is not None and found.value == good.value else found
+        return ()
+    found = [need for need in BADGES if good in FITS[need] and need.value != good.value]
+    return tuple(found[:2])
 
 
 @cache
@@ -663,17 +665,20 @@ def _icon_atlas() -> IconAtlas:
 
 
 def _draw_badge(
-    draw_list: imgui.ImDrawList, need: Need, top_left: tuple[float, float], size: float
+    draw_list: imgui.ImDrawList,
+    need: Need,
+    top_left: tuple[float, float],
+    size: float,
+    on_right: bool,
 ) -> None:
-    """A category's little icon in the top right corner of a good's icon `size` big."""
+    """A category's little icon in the top right corner of a good's icon `size` big, or the left."""
     atlas = _icon_atlas()
     side = size * BADGE_SHARE
     device = side * imgui.get_io().display_framebuffer_scale.x
     pixels = next((each for each in BADGE_PIXELS if each >= device - 0.5), BADGE_PIXELS[-1])
     low, high = atlas.places[f"{need.value} {pixels}"]
-    right, top = top_left[0] + size, top_left[1]
     faded = imgui.get_color_u32(imgui.ImVec4(1.0, 1.0, 1.0, 1.0))
-    corner = (right - side, top)
+    corner = (top_left[0] + (size - side if on_right else 0.0), top_left[1])
     draw_list.add_image(
         imgui.ImTextureRef(atlas.texture.texture_id()),
         corner,
@@ -713,8 +718,9 @@ def draw_good_icon(
     draw_list.add_image(
         imgui.ImTextureRef(atlas.texture.texture_id()), top_left, bottom_right, low, high, faded
     )
-    if size >= BADGED_FROM and (badge := badge_of(good)) is not None:
-        _draw_badge(draw_list, badge, top_left, size)
+    if size >= BADGED_FROM:
+        for index, badge in enumerate(badges_of(good)):
+            _draw_badge(draw_list, badge, top_left, size, on_right=index == 0)
 
 
 def good_icon(good: Good | Need, *, framed: bool = False, size: float = ICON_SIZE) -> None:
