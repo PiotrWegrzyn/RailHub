@@ -8,7 +8,7 @@ header is read on its own to list saves without loading them. Bump SAVE_FORMAT
 whenever a change to the simulation's classes would make an older save load wrong, so that it is
 refused with a clear message instead.
 
-Named saves are the player's; AUTOSAVES more are written in turn at the start of every month,
+Named saves are the player's; AUTOSAVES more are written in turn at the start of every year,
 "autosave 1" the newest, so one bad save can't lose the game. An autosave can be written in steps
 (Saves.autosave_steps), compressing COMPRESS_STEP bytes of the game at a time, for a caller with
 no thread to write it on to spread over frames.
@@ -51,7 +51,7 @@ if TYPE_CHECKING:
 SAVE_FORMAT = 5
 MAGIC = b"RAILROADS SAVE\n"
 SUFFIX = ".save"
-AUTOSAVES = 3
+AUTOSAVES = 2
 AUTOSAVE_NAME = "autosave"
 MAX_NAME = 40
 MILESTONE_YEARS = 5
@@ -108,6 +108,8 @@ class SavedGame:
     # The buildings that glow as new on the map: which of the summaries put them up, and for how
     # many more months they glow.
     glowing: tuple[tuple[int, tuple[NewBuildings, ...], float], ...] = ()
+    # The months turned that wait on the tiles the player picks for the year they begin.
+    waiting: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -404,7 +406,10 @@ class Saves:
         if milestone is not None:
             self._store(self.path(self._free(milestone)), snap.header, data)
         self.folder.mkdir(parents=True, exist_ok=True)
-        self.path(_autosave_name(self.autosaves)).unlink(missing_ok=True)
+        oldest = self.autosaves
+        while (dropped := self.path(_autosave_name(oldest))).exists():
+            dropped.unlink()
+            oldest += 1
         for number in range(self.autosaves - 1, 0, -1):
             older = self.path(_autosave_name(number))
             if older.exists():
