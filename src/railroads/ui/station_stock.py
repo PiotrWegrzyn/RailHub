@@ -29,7 +29,6 @@ from railroads.ui.palette import (
     Rgba,
 )
 from railroads.ui.theme import (
-    badged_width,
     bold,
     bold_font,
     color_u32,
@@ -243,7 +242,8 @@ def full_cars(held: float, car: float) -> int:
 # from its edges.
 CARD_HEIGHT = 54.0
 LEAST_HALVES = (42.0, 30.0)
-CARD_ICON = 26.0
+CARD_ICON = 22.0
+CARD_ICON_TOP = 6.0
 MONTH_SCALE = 1.3
 SIDE_FONT = 13.0
 CARD_INSET = 5.0
@@ -380,6 +380,24 @@ def with_travellers(
     """What the buildings a station gathers from made of each good and could make, with the
     passengers and mail the buildings around it send a month."""
     return {**made, **{Good(need.value): (sent, sent) for need, sent in demand.fresh.items()}}
+
+
+# The category whose small icon the mouse is on, of the card drawn last.
+_pointed: list[Need | None] = [None]
+CATEGORY_TIP_WIDTH = 300.0
+
+
+def category_tip() -> bool:
+    """What the category is whose small icon the mouse is on, on the card just drawn, and what is in
+    it, for its tooltip to say instead of the good; returns whether it is on one."""
+    need = _pointed[0]
+    if need is None:
+        return False
+    imgui.text(need.value.capitalize())
+    imgui.push_text_wrap_pos(CATEGORY_TIP_WIDTH)
+    imgui.text_disabled(", ".join(sorted(good.value for good in FITS[need])))
+    imgui.pop_text_wrap_pos()
+    return True
 
 
 def supply_tip(flow: Flow) -> None:
@@ -633,8 +651,8 @@ def _draw_amount(
     """A good's or need's icon with an amount of it, big and bold, under its middle, in a card's
     half `width` wide."""
     draw = imgui.get_window_draw_list()
-    left = low[0] + (width - badged_width(flow.key, CARD_ICON)) / 2
-    draw_badged_icon(draw, flow.key, (left, low[1] + 3), CARD_ICON)
+    corner = (low[0] + (width - CARD_ICON) / 2, low[1] + CARD_ICON_TOP)
+    _pointed[0] = draw_badged_icon(draw, flow.key, corner, CARD_ICON)
     big, text = imgui.get_font_size() * MONTH_SCALE, short_amount(amount)
     with bold():
         wide = text_width(text, big)
@@ -736,7 +754,8 @@ def draw_flow(
         if bars:
             place_tip()
         imgui.begin_tooltip()
-        hover()
+        if not category_tip():
+            hover()
         imgui.end_tooltip()
     return clicked
 

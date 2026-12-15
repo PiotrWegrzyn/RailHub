@@ -664,16 +664,12 @@ def _icon_atlas() -> IconAtlas:
     return IconAtlas(blown_up_texture(np.asarray(sheet, dtype=np.uint8), 1), places)
 
 
-def badged_width(good: Good | Need, size: float) -> float:
-    """How wide a good's icon `size` big is with the icons of its categories beside it."""
-    return size + (BADGE_GAP + size * BADGE_SHARE if badges_of(good) else 0.0)
-
-
 def draw_badged_icon(
     draw_list: imgui.ImDrawList, good: Good | Need, top_left: tuple[float, float], size: float
-) -> None:
+) -> Need | None:
     """A good's icon `size` big with the small icons of the categories it belongs to one under the
-    other on its right, clear of it."""
+    other on its right, clear of it; returns the category the mouse is on, if any."""
+    pointed = None
     draw_good_icon(draw_list, good, top_left, size)
     atlas = _icon_atlas()
     side = size * BADGE_SHARE
@@ -691,7 +687,10 @@ def draw_badged_icon(
             high,
             faded,
         )
+        if imgui.is_mouse_hovering_rect((left, top), (left + side, top + side + BADGE_GAP)):
+            pointed = need
         top += side + BADGE_GAP
+    return pointed
 
 
 def draw_good_icon(
