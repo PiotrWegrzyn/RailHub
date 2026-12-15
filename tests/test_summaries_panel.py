@@ -230,5 +230,5 @@ def test_a_picture_is_framed_in_the_colour_of_its_buildings_rarity_fainter_when_
 
     strongest = max(frames.colours, key=lambda colour: colour.w)
     drawn = (strongest.x, strongest.y, strongest.z)
-    assert drawn == pytest.approx(rarity_rgba(Tier.LEGENDARY)[:3], abs=0.01)
+    assert drawn == pytest.approx(rarity_rgba(Tier.EPIC)[:3], abs=0.01)
     assert (strongest.w < 1.0) == gone

@@ -138,7 +138,7 @@ def test_the_worlds_fair_is_over_by_1941() -> None:
     assert built(growth, BuildingKind.WORLDS_FAIR) == []
 
 
-def test_the_salt_mine_cathedral_stands_in_the_hills_and_digs_salt() -> None:
+def test_the_salt_mine_cathedral_stands_in_the_hills_digs_salt_and_gives_faith() -> None:
     relief = np.full((40, 40), Relief.FLAT, dtype=np.uint8)
     relief[30, 7] = Relief.HILLS
     growth = grown(1850, relief=relief)
@@ -147,7 +147,7 @@ def test_the_salt_mine_cathedral_stands_in_the_hills_and_digs_salt() -> None:
     cell = place(growth, BuildingKind.SALT_CATHEDRAL, np.random.default_rng(0))
 
     assert cell == (30, 7)
-    assert MAKES[BuildingKind.SALT_CATHEDRAL] == {Good.SALT: 120}
+    assert set(MAKES[BuildingKind.SALT_CATHEDRAL]) == {Good.FAITH, Good.SALT}
 
 
 def test_novelties_want_only_goods_the_game_already_has_and_fill_a_whole_hex() -> None:

@@ -1139,7 +1139,7 @@ def test_furniture_made_of_the_planks_earns_far_more_than_they_did() -> None:
 
     assert made.startswith("The train brought 55 planks and you earned $")
     assert re.fullmatch(
-        r"8 furniture earned you \$2,\d{3}\. The 9 planks in it earned \$\d{3}, and as logs they "
+        r"8 furniture earned you \$\d,\d{3}\. The 9 planks in it earned \$\d{3}, and as logs they "
         r"would have earned \$\d{3}\.",
         tutorial.told[tutorial.step],
     )

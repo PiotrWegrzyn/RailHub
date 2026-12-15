@@ -153,9 +153,11 @@ def test_a_station_stops_wanting_logs_for_heating_once_they_no_longer_heat_homes
 
 
 def test_a_good_wanted_by_homes_and_other_buildings_is_split_by_the_homes_share() -> None:
-    demand = StationDemand(capacity={Need.SALT: 40.0, Need.FOOD: 10.0}, homes={Need.SALT: 0.25})
+    demand = StationDemand(
+        capacity={Need.NEWSPAPERS: 40.0, Need.FOOD: 10.0}, homes={Need.NEWSPAPERS: 0.25}
+    )
 
-    homes, others = demand.wanted_by(Good.SALT)
+    homes, others = demand.wanted_by(Good.NEWSPAPERS)
 
     assert (homes, others) == (pytest.approx(10.0), pytest.approx(30.0))
 
