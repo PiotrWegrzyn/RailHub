@@ -715,9 +715,9 @@ than dry land unless a row names it:
 | Sheep farm | 0.000000075 + 0.000000075 per doubling + 0.0000003 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x1.5, forest x0.05, hills x1.5, none in mountains, cold x0.1, hot x0.1 |
 | Flax field | 0.0000000076 + 0.0000000076 per doubling + 0.00000003 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.02, hills x0.6, none in mountains, mild x0.6, none in the hot, away from water x0.3, by river x3, by lake x2, empty flat grass x10 |
 | Hop garden | 0.0000000061 + 0.0000000061 per doubling + 0.000000024 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.05, hills x0.9, none in mountains, cold x0.3, hot x0.2, empty flat grass x10 |
-| Clay pit | 0.00000004 + 0.00000004 per doubling + 0.0000011 per satisfied point | ore, industry |  | 1 a cell | forest x0.3, hills x0.3, none in mountains, away from water x0.1, by river x4, by lake x2 |
+| Clay pit | 0.00000004 + 0.00000004 per doubling + 0.0037 per satisfied point | ore, industry |  | 1 a cell | forest x0.3, hills x0.3, none in mountains, away from water x0.1, by river x4, by lake x2 |
 | Limestone quarry | 0.00000003 + 0.00000003 per doubling + 0.0000011 per satisfied point | ore, industry |  | 1 a cell | forest x0.5, flat x0.02, hills x1, mountains x0.4 |
-| Sand pit | 0.000000051 + 0.000000051 per doubling + 0.0000011 per satisfied point | ore, industry |  | 1 a cell | barren x3, forest x0.3, hills x0.3, none in mountains, away from water x0.1, by sea x4, by river x3, by lake x2 |
+| Sand pit | 0.000000051 + 0.000000051 per doubling + 0.0037 per satisfied point | ore, industry |  | 1 a cell | barren x3, forest x0.3, hills x0.3, none in mountains, away from water x0.1, by sea x4, by river x3, by lake x2 |
 | Tavern | 0.0000045 + 0.0000045 per doubling + 0.000018 per satisfied point | population x2; kept off by heavy industry | 2 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Club | 0.000011 + 0.000011 per doubling + 0.000045 per satisfied point | population x2; kept off by heavy industry | 35 population | from 1900, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Sushi hut | 0.00000045 + 0.00000045 per doubling + 0.0000018 per satisfied point | population x2; kept off by heavy industry | 15 population | 1 a cell, 1 a neighbourhood, 6 cells apart, one per 4,000 land cells | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
@@ -857,9 +857,9 @@ window (H) lists the same.
 | Diamond mine | 2 diamonds |  | 35 fuel (from oil and fuel demand 11) |
 | Silver mine | 8 silver |  |  |
 | Salt works | 36 salt |  | 35 fuel (from oil and fuel demand 11) |
-| Clay pit | 30 clay |  | 35 fuel (from oil and fuel demand 11) |
+| Clay pit | 45 clay |  | 35 fuel (from oil and fuel demand 11) |
 | Limestone quarry | 20 limestone |  | 35 fuel (from oil and fuel demand 11) |
-| Sand pit | 10 sand |  | 35 fuel (from oil and fuel demand 11) |
+| Sand pit | 15 sand |  | 35 fuel (from oil and fuel demand 11) |
 | Oil well (era 2) | 50 oil, 15 gas |  |  |
 | Logging camp | 24 logs |  | 3 machinery (from era 3), 17.5 fuel (from oil and fuel demand 11) |
 | Port |  |  | 60 fuel (from era 2) |

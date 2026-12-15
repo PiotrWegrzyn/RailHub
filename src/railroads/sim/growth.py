@@ -82,6 +82,7 @@ import numpy.typing as npt
 
 from railroads.sim.breeding import (
     FAR_SHARE,
+    PITS,
     Breeding,
     Channel,
     breeding_of,
@@ -382,29 +383,17 @@ class Growth:
         self._traded = np.zeros(0, dtype=np.intp)
         # Every cell's neighbourhood: the cells up to NEIGHBOURHOOD_STEPS away.
         self._rings = around(grid, NEIGHBOURHOOD_STEPS)
-        # The kinds on ladders that follow their own ladder's points, each to its ladder's first.
-        self._kind_channel = kind_channels(rule)
-        channels = [*Points, *dict.fromkeys(self._kind_channel.values())]
         # Each kind of points in every cell's whole neighbourhood, and in the cell and the cells
-        # next to it only.
-        self._nearby = {
-            channel: self._sum_around(self.points(channel), self._rings.index)
-            for channel in channels
-        }
-        self._nearer = {
-            channel: self._sum_around(self.points(channel), self._rings.within(1))
-            for channel in channels
-        }
-        # The same, the cells past those next to it counted FAR_SHARE as much: what draws and
-        # keeps away buildings weighs.
-        self._weighed_sums = {
-            channel: (1 - FAR_SHARE) * self._nearer[channel] + FAR_SHARE * self._nearby[channel]
-            for channel in channels
-        }
+        # next to it only; the same, the cells past those next to it counted FAR_SHARE as much,
+        # which is what draws and keeps away buildings weighs; and each cell's points of every
+        # kind counted as served, times the square of how satisfied.
+        self._nearby: dict[Channel, FloatArray] = {}
+        self._nearer: dict[Channel, FloatArray] = {}
+        self._weighed_sums: dict[Channel, FloatArray] = {}
+        self._served: dict[Channel, FloatArray] = {}
+        self._follow_channels()
         self.economy = Economy(tile_map)
         self._near = self.economy.neighbourhoods.index
-        # Each cell's points of every kind counted as served, times the square of how satisfied.
-        self._served = {channel: np.zeros(grid.rows * grid.cols) for channel in self._nearby}
         self._places = []
         everywhere = np.arange(grid.rows * grid.cols)
         # Ladders growing on the same land share its weights, and the cells it allows.
@@ -454,6 +443,20 @@ class Growth:
         if rule.trades:
             self.trade_goods()
 
+    def _follow_channels(self) -> None:
+        """Sums up around every cell each kind of points, and those of the kinds whose points some
+        ladder's chances follow on their own (kind_channels), that it doesn't yet."""
+        # The kinds on ladders that follow their own ladder's points, each to its ladder's first.
+        self._kind_channel = kind_channels(self.rule)
+        for channel in [*Points, *dict.fromkeys(self._kind_channel.values())]:
+            if channel in self._nearby:
+                continue
+            points = self.points(channel)
+            near = self._nearby[channel] = self._sum_around(points, self._rings.index)
+            close = self._nearer[channel] = self._sum_around(points, self._rings.within(1))
+            self._weighed_sums[channel] = (1 - FAR_SHARE) * close + FAR_SHARE * near
+            self._served[channel] = np.zeros(self._grid.rows * self._grid.cols)
+
     def __getstate__(self) -> dict[str, object]:
         """What a saved game keeps of the growth: everything but each ladder's chances, which
         are worked out afresh from the rest as it loads (__setstate__) and would make over a
@@ -468,6 +471,7 @@ class Growth:
         self.__dict__.update(state)
         self._rings = around(self._grid, NEIGHBOURHOOD_STEPS)
         self._built = {kind: int(count.sum()) for kind, count in self._counts.items()}
+        self._follow_channels()
         self._stack()
         self._reckon_everywhere()
 
@@ -973,7 +977,7 @@ class Growth:
         for place in self._places:
             if place.ladder is ladder:
                 return place
-        return next(place for place in self._places if place.ladder == ladder)
+        return next(place for place in self._places if place.ladder.kinds == ladder.kinds)
 
     def month(self, rng: np.random.Generator) -> set[Cell]:
         """Grows one month; returns the cells whose buildings changed."""
@@ -1138,12 +1142,17 @@ class Growth:
         return meets
 
     def _turn(self, cell: Cell, ladder: Ladder, rng: np.random.Generator) -> set[Cell]:
+        """Puts up the ladder's first kind on a turn in this cell, in it or close by
+        (Room.scatter). A cell holding as many as it may takes no turn, but a clay or sand pit
+        (railroads.sim.breeding.PITS) breeds into the cells beside its own. Returns the cells
+        that changed."""
+        allows = self._open_around if ladder.kinds[0] in PITS else self.ladder_allows
         if (
             ladder.land_cells_each is not None
             and self.as_many_as_first(ladder) >= self._land_cells // ladder.land_cells_each
         ):
             return set()
-        if not self.ladder_allows(ladder, cell) or self._not_open(ladder, cell, rng):
+        if not allows(ladder, cell) or self._not_open(ladder, cell, rng):
             return set()
         if not self.inputs_on_map(ladder):
             return set()
@@ -1478,11 +1487,6 @@ class Growth:
     def ladder_allows(self, ladder: Ladder, cell: Cell) -> bool:
         """Whether the ladder's own caps let one more of its first kind go up in the cell."""
         first = ladder.kinds[0]
-        if (
-            ladder.crowded_at is not None
-            and self._nearby[Points.POPULATION][cell] >= ladder.crowded_at
-        ):
-            return False
         held = (
             sum(int(self._counts[kind][cell]) for kind in ladder.kinds)
             if ladder.one_per_cell
@@ -1490,9 +1494,19 @@ class Growth:
         )
         if ladder.most_per_cell is not None and held >= ladder.most_per_cell:
             return False
+        return self._open_around(ladder, cell)
+
+    def _open_around(self, ladder: Ladder, cell: Cell) -> bool:
+        """Whether what stands around the cell lets one more of the ladder's first kind come up,
+        whatever the cell itself holds."""
+        if (
+            ladder.crowded_at is not None
+            and self._nearby[Points.POPULATION][cell] >= ladder.crowded_at
+        ):
+            return False
         if ladder.most_nearby is not None:
             neighbourhood = self.neighbourhood(cell)
-            if self._around(first, neighbourhood) >= ladder.most_nearby:
+            if self._around(ladder.kinds[0], neighbourhood) >= ladder.most_nearby:
                 return False
         return ladder.apart is None or not self._any_within(ladder, cell)
 
