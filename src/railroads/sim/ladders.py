@@ -900,7 +900,7 @@ POTATO_FARMS = Ladder(
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
         open_field=OPEN_FIELD,
     ),
-    base=4.212,
+    base=6.05,
     crowded_at=FARMS_CROWDED_OUT,
     from_year=POTATO_YEAR,
 )
@@ -1035,7 +1035,7 @@ HOP_GARDENS = Ladder(
         temperature={Temperature.COLD: 0.3, Temperature.HOT: 0.2},
         open_field=OPEN_FIELD,
     ),
-    base=0.081,
+    base=0.19,
     crowded_at=FARMS_CROWDED_OUT,
 )
 
