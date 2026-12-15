@@ -1,5 +1,5 @@
-"""The station window, opened by clicking a station: a full-screen kit window (railroads.ui.kit)
-titled with the station's name and level. On its left its goods on two tabs: at a glance, side by
+"""The station window, opened by right clicking a station or from its summary: a full-screen kit
+window (railroads.ui.kit) titled with the station's name and level. On its left its goods on two tabs: at a glance, side by
 side each good it holds or gathers, with how much of it there is now and how much came last month,
 and each need of the buildings it hands out to, with how much of it they still want this month and
 wanted last, as cards (railroads.ui.station_stock); and in full, each good's way through the

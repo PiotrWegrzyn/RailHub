@@ -500,7 +500,7 @@ class App:
                     self.view.build.choose(Tool.NONE)
                 self.clock.speed = 1
                 if step.in_windows:
-                    self.view.station_window.station = None
+                    self.view.station_window.station = self.view.glanced = None
                 else:
                     self.close_windows()
                     self.view.lens = None
