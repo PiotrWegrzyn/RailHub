@@ -14,9 +14,10 @@ from imgui_bundle import imgui
 
 from railroads.sim.clock import MONTHS_PER_YEAR
 from railroads.sim.company import BANKRUPT_MONTHS
+from railroads.sim.demand import TRAVELLER_MONTHS
 from railroads.sim.dying import HOMES_DIE_AFTER_MONTHS
 from railroads.sim.finance import STATION_UPKEEP_RISE
-from railroads.sim.goods import FITS, FREIGHT_SHARE, Need
+from railroads.sim.goods import FITS, FREIGHT_SHARE, Need, merging
 from railroads.sim.ownership import (
     CONTROL,
     HOLD_MONTHS,
@@ -71,7 +72,7 @@ _THRIVING_PRICE = satisfaction_price(MOST_PRICED) / satisfaction_price(0.0)
 # shuffled for each wait so none comes twice before all have shown.
 TIPS = (
     "Hexagons are bestagons!",
-    "Goods earn only when buildings take them out of your stations.",
+    "Goods lying in a station earn no freight until a building takes them out.",
     (
         f"Freight earns {FREIGHT_SHARE:.0%} of a good's market price"
         " for every unit buildings take out of your stations."
@@ -93,7 +94,10 @@ TIPS = (
     f"Homes left starving for {HOMES_DIE_AFTER_MONTHS // MONTHS_PER_YEAR} years die out.",
     "Farms, mines and other producers of what the land gives never starve to death.",
     "Passengers only ride between stations of different towns.",
-    "Passengers and mail wait only a month, so fast trains pay.",
+    (
+        "Passengers and mail wait at a station for a month,"
+        f" and unmet demand for them lasts {TRAVELLER_MONTHS} months."
+    ),
     "Short trains of full cars pay best: every car costs a trip.",
     "A train always takes the shortest way through your track and may turn round at a station.",
     (
@@ -103,8 +107,8 @@ TIPS = (
     "Buy shares cheap where a building starves, then feed it.",
     f"A thriving building's shares are worth up to {_THRIVING_PRICE:.0f} times a starving one's.",
     (
-        f"With {CONTROL:.0%} of a building's shares you control it;"
-        " only then do boosts like machinery work."
+        f"With {CONTROL:.0%} of a building's shares you control it"
+        " and can keep its goods for your own trains."
     ),
     f"Shares bought can be sold only {HOLD_MONTHS // MONTHS_PER_YEAR} years later.",
     (
@@ -118,6 +122,20 @@ TIPS = (
     f"Station upkeep rises {STATION_UPKEEP_RISE:.0%} a year, and far more with each level.",
     "Moving buildings out of the way of track costs more the angrier people are with you.",
     "Land past the map's edge shows before you buy it.",
+    (
+        f"Workplaces give work to the homes up to {WIRED_REACH} cells around,"
+        " more of it the more satisfied they are."
+    ),
+    (
+        f"{merging(1)} small works of a kind close together merge into a big one,"
+        f" and {merging(2)} big ones into a mega one."
+    ),
+    "Trains waiting at a station fill up in the order they came, one before the next.",
+    (
+        "Left-click a station for its summary;"
+        " right-click a building to see where its goods come from and go."
+    ),
+    "Supply levels put up buildings and bring new engines; demand levels open new kinds of building.",
 )
 TIP_SECONDS = 8.0
 
