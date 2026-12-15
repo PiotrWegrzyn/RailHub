@@ -1130,30 +1130,26 @@ def test_a_buyer_starving_over_the_last_quarter_makes_what_it_is_handed_worth_th
 
 
 @pytest.mark.parametrize(
-    ("takes", "owned", "wheat"),
+    ("brought", "wheat"),
     [
-        (frozenset(), 1, FARM_MONTH),
-        (frozenset({Need.LIMESTONE}), 0, FARM_MONTH),
-        (frozenset({Need.LIMESTONE}), 1, 1.5 * FARM_MONTH),
-        (frozenset({Need.MACHINERY}), 1, 3.0 * FARM_MONTH),
-        (frozenset({Need.LIMESTONE, Need.MACHINERY}), 1, 3.5 * FARM_MONTH),
+        ({}, FARM_MONTH),
+        ({"LIMESTONE": 50.0}, 1.5 * FARM_MONTH),
+        ({"MACHINERY": 50.0}, 3.0 * FARM_MONTH),
+        ({"LIMESTONE": 50.0, "MACHINERY": 50.0}, 3.5 * FARM_MONTH),
     ],
 )
-def test_only_a_farm_the_player_owns_takes_limestone_and_machinery_once_their_tech_opens_them(
-    takes: frozenset[Need], owned: int, wheat: float
+def test_limestone_and_machinery_make_any_farm_grow_more(
+    brought: dict[str, float], wheat: float
 ) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     economy.year = 1900
     placed = counts(tile_map, (STATION, BuildingKind.FARM, 1))
-    mine = counts(tile_map, (STATION, BuildingKind.FARM, owned))[BuildingKind.FARM].ravel()
-    owners = {BuildingKind.FARM: OwnedShare(mine.astype(np.float64), 0.3, takes)}
 
-    trade = economy.trade(placed, holding(1000.0, LIMESTONE=50.0, MACHINERY=50.0), owned=owners)
+    trade = economy.trade(placed, holding(1000.0, **brought))
 
-    gathered = trade.gathered[STATION].get(Good.WHEAT, 0.0)
-    brought = trade.owned_brought[STATION].get(Good.WHEAT, 0.0)
-    assert gathered + brought == pytest.approx(wheat * make_factor(Good.WHEAT, 1900))
+    gathered = trade.gathered[STATION][Good.WHEAT]
+    assert gathered == pytest.approx(wheat * make_factor(Good.WHEAT, 1900))
 
 
 @pytest.mark.parametrize(
@@ -1195,46 +1191,39 @@ WOOL_MONTH = makes_of(BuildingKind.SHEEP_FARM, 1900)[Good.WOOL]
 
 
 @pytest.mark.parametrize(
-    ("wheat", "takes", "wool"),
+    ("wheat", "machinery", "wool"),
     [
-        (0.0, frozenset(), WOOL_MONTH),
-        (90.0, frozenset(), 2.0 * WOOL_MONTH),
-        (0.0, frozenset({Need.MACHINERY}), 2.0 * WOOL_MONTH),
-        (90.0, frozenset({Need.MACHINERY}), 3.0 * WOOL_MONTH),
+        (0.0, 0.0, WOOL_MONTH),
+        (90.0, 0.0, 2.0 * WOOL_MONTH),
+        (0.0, 50.0, 2.0 * WOOL_MONTH),
+        (90.0, 50.0, 3.0 * WOOL_MONTH),
     ],
 )
-def test_wheat_doubles_a_sheep_farms_wool_and_machinery_adds_as_much_again_to_one_the_player_owns(
-    wheat: float, takes: frozenset[Need], wool: float
+def test_wheat_doubles_a_sheep_farms_wool_and_machinery_adds_as_much_again(
+    wheat: float, machinery: float, wool: float
 ) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     economy.year = 1900
     placed = counts(tile_map, (STATION, BuildingKind.SHEEP_FARM, 1))
-    mine = placed[BuildingKind.SHEEP_FARM].ravel().astype(np.float64)
-    owners = {BuildingKind.SHEEP_FARM: OwnedShare(mine, 0.3, takes)}
 
-    trade = economy.trade(placed, holding(1000.0, WHEAT=wheat, MACHINERY=50.0), owned=owners)
+    trade = economy.trade(placed, holding(1000.0, WHEAT=wheat, MACHINERY=machinery))
 
-    gathered = trade.gathered[STATION].get(Good.WOOL, 0.0)
-    brought = trade.owned_brought[STATION].get(Good.WOOL, 0.0)
-    assert gathered + brought == pytest.approx(wool)
+    assert trade.gathered[STATION][Good.WOOL] == pytest.approx(wool)
 
 
-def test_a_farm_the_player_controls_takes_machinery_whole_and_they_get_their_part_of_it() -> None:
+def test_the_player_gets_their_part_of_what_machinery_makes_a_farm_grow() -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     economy.year = 1900
     placed = counts(tile_map, (STATION, BuildingKind.FARM, 1))
     one = placed[BuildingKind.FARM].ravel().astype(np.float64)
-    owners = {BuildingKind.FARM: OwnedShare(0.6 * one, 1.0, frozenset({Need.MACHINERY}), one)}
+    owners = {BuildingKind.FARM: OwnedShare(0.3 * one, 1.0)}
 
     trade = economy.trade(placed, holding(1000.0, MACHINERY=50.0), owned=owners)
 
-    gathered = trade.gathered[STATION].get(Good.WHEAT, 0.0)
-    brought = trade.owned_brought[STATION].get(Good.WHEAT, 0.0)
-    rise = make_factor(Good.WHEAT, 1900)
-    assert gathered + brought == pytest.approx(3.0 * FARM_MONTH * rise)
-    assert brought == pytest.approx(0.6 * 3.0 * FARM_MONTH * rise)
+    brought = trade.owned_brought[STATION][Good.WHEAT]
+    assert brought == pytest.approx(0.3 * 3.0 * FARM_MONTH * make_factor(Good.WHEAT, 1900))
 
 
 @pytest.mark.parametrize(
@@ -1375,7 +1364,7 @@ def bakery_wheat(controlled: bool) -> float:
     mine[(8, 7)] = 0.6
     if controlled:
         control[(8, 7)] = 1.0
-    owners = {BuildingKind.BAKERY: OwnedShare(mine.ravel(), 1.0, frozenset(), control.ravel())}
+    owners = {BuildingKind.BAKERY: OwnedShare(mine.ravel(), 1.0, control.ravel())}
     trade = economy.trade(placed, holding(WHEAT=100.0), owned=owners)
     got, _ = trade.goods_got[(BuildingKind.BAKERY, Need.WHEAT)]
     return float(got[position(trade, economy, (8, 7))])

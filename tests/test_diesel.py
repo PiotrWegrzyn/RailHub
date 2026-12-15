@@ -4,7 +4,7 @@ from trading import STATION, counts, holding, make_map, position
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.economy import Economy
 from railroads.sim.events import make_factor
-from railroads.sim.goods import DIESEL_BOOST, MAKES, PIPELINE, Good, Need
+from railroads.sim.goods import DIESEL_BOOST, KIND_BOOST_MOST, MAKES, PIPELINE, Good, Need
 from railroads.sim.tiles import Tiles, activate
 
 MINE = (8, 9)
@@ -31,15 +31,20 @@ def test_an_iron_mine_with_its_diesel_digs_half_as_much_again_once_the_oil_tile_
     assert too_early == pytest.approx(mined(1915))
 
 
-def test_diesel_adds_its_half_to_a_farm_that_takes_no_limestone_or_machinery_unless_owned() -> None:
+def test_diesel_adds_its_half_to_what_limestone_and_machinery_add_to_a_farm() -> None:
     economy = Economy(make_map())
     economy.year = 1950
     placed = counts(economy.tile_map, (MINE, BuildingKind.FARM, 1))
 
     trade = economy.trade(placed, holding(1000.0, FUEL=10.0, LIMESTONE=10.0, MACHINERY=10.0))
 
+    most = (
+        1
+        + DIESEL_BOOST
+        + sum(KIND_BOOST_MOST[BuildingKind.FARM, need] for need in (Need.LIMESTONE, Need.MACHINERY))
+    )
     assert trade.gathered[STATION][Good.WHEAT] == pytest.approx(
-        MAKES[BuildingKind.FARM][Good.WHEAT] * (1 + DIESEL_BOOST) * make_factor(Good.WHEAT, 1950)
+        MAKES[BuildingKind.FARM][Good.WHEAT] * most * make_factor(Good.WHEAT, 1950)
     )
 
 

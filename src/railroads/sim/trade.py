@@ -128,11 +128,9 @@ class OwnedShare:
 
     owned: npt.NDArray[np.float64]
     share: float
-    # The boosts only the player's own take (OWNED_BOOSTS) that their tiles opened.
-    takes: frozenset[Need] = frozenset()
-    # How many buildings in each cell take those boosts, counted as `owned` is: all of them where
-    # the player controls them (railroads.sim.ownership.CONTROL); None for just the player's own.
-    taking: npt.NDArray[np.float64] | None = None
+    # How many buildings in each cell the player controls (railroads.sim.ownership.CONTROL), which
+    # stations serve whole before anyone else's; None for just the player's own.
+    controlled: npt.NDArray[np.float64] | None = None
     # Where the player reserves the buildings' goods for their trains; None for nowhere.
     reserved: npt.NDArray[np.bool_] | None = None
 

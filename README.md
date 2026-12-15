@@ -1335,9 +1335,9 @@ grew to by then, every year the lowest tiles.
 
 A demand tile's levels also bring new buyers (`UNLOCKS`): at wood 2 coal mines take planks for
 pit props, at farming 2 cattle ranches, pig, chicken and sheep farms take wheat for feed, at ore
-and stone 3 farms the player controls take limestone, at wood 4 breweries take barrels, at
+and stone 3 farms take limestone, at wood 4 breweries take barrels, at
 machines and tools 8 coal and iron mines take machinery to dig up to half as much again, at 10
-farms and sheep farms the player controls take machinery, at chemicals and building 10 farms take
+farms and sheep farms take machinery, at chemicals and building 10 farms take
 fertiliser to grow up to half as much again, and at oil and fuel 11 farms, mines, quarries, pits,
 logging camps and sawmills take diesel fuel. Chemical works leave half a unit of fertiliser over
 every unit of chemicals they make.
@@ -1395,10 +1395,9 @@ the player's part of a building with shares, all of it once they control it, and
 was fully satisfied over the last quarter, two thirds of that at none and
 twice at 200%, and shares sell at the price they buy at, so raising a building's satisfaction
 raises what its shares fetch; shares can be sold only five years after they were bought, so the
-way to earn on them is to buy into a building that struggles and make it work. The
-boosts only the player's own buildings take, limestone and machinery, work only
-on buildings they control, holding 60% of their shares, and then on the whole of them. Past 60%, more
-shares only raise their part of what it makes. A gold dollar hangs over every building the player owns
+way to earn on them is to buy into a building that struggles and make it work. With
+60% of a building's shares the player controls it; past that, more shares only raise their part of
+what it makes. A gold dollar hangs over every building the player owns
 shares of, a bigger one over those they control. A building moved aside for track, a station, a platform or a facility goes up again
 nearby with the player's shares in it. One pulled down (a farm crowded out by a town, a logging
 camp whose forest is gone, anything cleared for a merged works or by the bulldozer, or a building
