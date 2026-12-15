@@ -45,7 +45,17 @@ from railroads.ui.palette import BONE
 from railroads.ui.pixel.layer import blown_up_texture
 from railroads.ui.pixel.track_ends import RISE
 from railroads.ui.search import BuildingSearch, pulse
-from railroads.ui.supply_lines import BRINGS, PIECES, TAKES, SupplyLine, line_width
+from railroads.ui.supply_lines import (
+    ASIDE,
+    BRINGS,
+    GLINT,
+    PIECES,
+    TAKES,
+    Runs,
+    SupplyLine,
+    glints,
+    line_width,
+)
 from railroads.ui.theme import (
     BRASS,
     DOT,
@@ -698,6 +708,40 @@ def draw_supply_lines(
         r, g, b = (channel / 255 for channel in (BRINGS if line.brings else TAKES))
         wide = line_width(camera.cell_width)
         draw_list.add_polyline(points, rgba_u32((r, g, b, opacity)), wide, 0)
+
+
+# How much of the glint's colour each of its strokes lays over the line, four of them in its middle.
+STROKE_OPACITY = 0.2
+
+
+def draw_glints(
+    draw_list: imgui.ImDrawList,
+    camera: IsoCamera,
+    center: Vec2,
+    clip: tuple[Vec2, Vec2],
+    runs: Runs,
+    seconds: float,
+) -> None:
+    """The glints running along the supply lines the way the goods went, having run for `seconds`;
+    only those within `clip`."""
+    wide, unit = line_width(camera.cell_width), camera.cell_width / camera.cell_units
+    xs, ys = _on_screen(camera, center, runs.places.reshape(-1, 3))
+    ax, ay = _on_screen(camera, center, (runs.places + runs.ways).reshape(-1, 3))
+    goes = np.stack([ax - xs, ay - ys], axis=-1)
+    right = np.stack([-goes[:, 1], goes[:, 0]], axis=-1)
+    right /= np.maximum(np.linalg.norm(right, axis=1), 1e-9)[:, None]
+    share = runs.along / runs.along[:, -1:]
+    aside = ASIDE * wide * 4 * share * (1 - share)
+    shown = np.stack([xs, ys], axis=-1) + right * aside.reshape(-1, 1)
+    strokes = glints(
+        shown.reshape(*runs.along.shape, 2), runs.along * unit, runs.ahead, wide, seconds
+    )
+    low, high = np.array(clip[0]), np.array(clip[1])
+    inside = (strokes.max(axis=1) > low).all(axis=1) & (strokes.min(axis=1) < high).all(axis=1)
+    r, g, b = (channel / 255 for channel in GLINT)
+    colour = rgba_u32((r, g, b, STROKE_OPACITY))
+    for start, end in strokes[inside].tolist():
+        draw_list.add_line(start, end, colour, wide)
 
 
 def draw_supply_goods(
