@@ -142,12 +142,11 @@ def _draw_card_inside(row: BuildingRow) -> bool:
         _draw_recipes(row)
         _draw_recipe_book(row)
     else:
-        if row.gave:
-            _draw_goods("Makes", "taken", MADE_TIP, row.gave)
+        made = [*row.gave, *([row.work] if row.work is not None else [])]
+        if made:
+            _draw_goods("Makes", "taken", MADE_TIP, made)
         if row.needs or row.got:
             _draw_goods("Needs", "got", GOT_TIP, row.got, row.weights)
-    if row.work is not None:
-        _draw_work(row.work)
     boosting = {part.good for recipe in row.recipes for part in recipe.boosts}
     extras = [flow for flow in row.bonus_got if flow.good not in boosting]
     if extras:
@@ -274,26 +273,41 @@ def _draw_recipes(row: BuildingRow) -> None:
                 imgui.table_set_column_index(5)
                 _draw_amount(part, unsold(part))
         _draw_joint(arrow_x, centres)
-        if recipe.boosts:
+        work = row.work if number == len(row.recipes) - 1 else None
+        if recipe.boosts or work is not None:
             imgui.table_next_row()
             if shade:
                 imgui.table_set_bg_color(
                     imgui.TableBgTarget_.row_bg0.value, color_u32(RECIPE_SHADE)
                 )
-            imgui.table_set_column_index(1)
-            imgui.align_text_to_frame_padding()
-            imgui.text_disabled("bonus:")
-            tip("Bonus goods: it can do without them, and with them it makes more")
-            for part in recipe.boosts:
-                imgui.table_next_row()
-                if shade:
-                    imgui.table_set_bg_color(
-                        imgui.TableBgTarget_.row_bg0.value, color_u32(RECIPE_SHADE)
-                    )
+            for column, shown, hint in (
+                (1, bool(recipe.boosts), "it can do without them, and with them it makes more"),
+                (4, work is not None, "it makes them besides its goods"),
+            ):
+                if shown:
+                    imgui.table_set_column_index(column)
+                    imgui.align_text_to_frame_padding()
+                    imgui.text_disabled("bonus:")
+                    tip(f"Bonus goods: {hint}")
+        for line in range(max(len(recipe.boosts), work is not None)):
+            imgui.table_next_row()
+            if shade:
+                imgui.table_set_bg_color(
+                    imgui.TableBgTarget_.row_bg0.value, color_u32(RECIPE_SHADE)
+                )
+            if line < len(recipe.boosts):
+                part = recipe.boosts[line]
                 imgui.table_set_column_index(1)
                 _draw_name(part, column=_badged((*recipe.inputs, *recipe.boosts)))
                 tip("It can do without this; with it, it makes more")
                 imgui.table_set_column_index(2)
+                _draw_amount(part, False)
+            if line == 0 and work is not None:
+                part = Part(work.good, work.wanted, work)
+                imgui.table_set_column_index(4)
+                _draw_name(part, column=_badged(recipe.outputs))
+                kit.help_mark(WORK_HELP)
+                imgui.table_set_column_index(5)
                 _draw_amount(part, False)
         notes += recipe_notes(recipe.inputs, recipe.outputs)
     imgui.end_table()
@@ -554,6 +568,8 @@ def _draw_goods(
             imgui.same_line(0, 4)
             imgui.text_disabled(f"{weight:.0%}")
             tip(f"Weighs {weight:.0%} of its satisfaction")
+        if measure == "taken" and flow.good == Need.WORK:
+            kit.help_mark(WORK_HELP)
         imgui.table_next_column()
         kit.bar(flow.done, flow.wanted, fill)
         tip(f"{amount_text(flow.done, flow.wanted)} a month")
@@ -564,21 +580,6 @@ WORK_HELP = (
     "Buildings make work when they are satisfied: all of it at 100%. "
     f"It goes to the homes up to {WIRED_REACH} cells around."
 )
-# How wide the bar of the work a building made is.
-WORK_BAR = 150.0
-
-
-def _draw_work(work: Flow) -> None:
-    """The work a building made last month of all it can make, and what it makes it by."""
-    imgui.align_text_to_frame_padding()
-    imgui.text_disabled("Produces")
-    imgui.same_line(0, 8)
-    _draw_name(Part(work.good, work.wanted, work))
-    imgui.same_line(0, 8)
-    made = amount_text(work.done, work.wanted)
-    kit.meter(work.done / work.wanted, MADE_FILL, made, WORK_BAR)
-    tip("What it made last month, of all it can make in one")
-    kit.help_mark(WORK_HELP)
 
 
 # How big a bonus good's icon is in a card's strip of them, the gap between two, and how tall
