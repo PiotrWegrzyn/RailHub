@@ -891,7 +891,7 @@ window (H) lists the same.
 | Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt | 0.1617 building materials |
 | Gasworks (era 2) | 40 gas | 20 coal (from 1700) | 0.23 building materials |
 | Potter | 25 pots | 12.5 clay | 0.2844 building materials |
-| Tile works | 20 stove tiles | 10 clay, 5 sand | 0.2913 building materials |
+| Tile works | 20 stove tiles | 10 clay, 5 sand, 10 heating | 0.3013 building materials |
 | Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand | 0.1871 building materials |
 | Dairy | 70 dairy products | 46.2 milk | 0.6279 building materials |
 | Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
@@ -923,8 +923,8 @@ window (H) lists the same.
 | Mega steel mill (era 2) | 281.2 steel | 351.6 iron ore (from era 2), 703.1 coal (from 1700), 703.1 gas (from oil and fuel demand 13) | 15.47 building materials |
 | Big potter | 93.75 pots | 46.88 clay | 1.066 building materials |
 | Mega potter | 234.4 pots | 117.2 clay | 2.666 building materials |
-| Big tile works | 75 stove tiles | 37.5 clay, 18.75 sand | 1.092 building materials |
-| Mega tile works | 187.5 stove tiles | 93.75 clay, 46.88 sand | 2.73 building materials |
+| Big tile works | 75 stove tiles | 37.5 clay, 18.75 sand, 37.5 heating | 1.13 building materials |
+| Mega tile works | 187.5 stove tiles | 93.75 clay, 46.88 sand, 93.75 heating | 2.824 building materials |
 | Big foundry (1800) | 18.75 castings | 7.125 iron ore (from era 2), 3.562 sand | 0.7017 building materials |
 | Mega foundry (1800) | 46.88 castings | 17.81 iron ore (from era 2), 8.906 sand | 1.754 building materials |
 | Big dairy | 262.5 dairy products | 173.2 milk | 2.355 building materials |

@@ -1049,6 +1049,17 @@ def test_plastic_bottles_only_once_there_is_plastic_in_its_era() -> None:
     assert trade.gathered[STATION].get(Good.JUICE, 0.0) == 0.0
 
 
+@pytest.mark.parametrize(("coal", "tiles"), [(0.0, 0.0), (100.0, 20.0)])
+def test_a_tile_works_fires_no_tiles_without_heating(coal: float, tiles: float) -> None:
+    tile_map = make_map()
+    economy = Economy(tile_map)
+    placed = counts(tile_map, ((8, 8), BuildingKind.TILE_WORKS, 1))
+
+    trade = economy.trade(placed, holding(1000.0, CLAY=100.0, SAND=100.0, COAL=coal))
+
+    assert trade.gathered[STATION].get(Good.STOVE_TILES, 0.0) == pytest.approx(tiles)
+
+
 @pytest.mark.parametrize(("sweets", "bread"), [(0.0, 15.0), (1.0, 26.25)])
 def test_refined_sugar_and_cocoa_let_a_bakery_bake_more_bread(sweets: float, bread: float) -> None:
     tile_map = make_map()

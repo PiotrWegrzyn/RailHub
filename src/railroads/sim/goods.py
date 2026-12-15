@@ -816,7 +816,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.POTTER: Recipe(Good.POTS, 25, {Need.CLAY: 0.5}),
             BuildingKind.TILE_WORKS: Recipe(
-                Good.STOVE_TILES, 20, {Need.CLAY: 0.5, Need.SAND: 0.25}
+                Good.STOVE_TILES, 20, {Need.CLAY: 0.5, Need.SAND: 0.25, Need.HEATING: 0.5}
             ),
             BuildingKind.FOUNDRY: Recipe(Good.CASTINGS, 5, {Need.IRON: 0.38, Need.SAND: 0.19}),
             BuildingKind.DAIRY: Recipe(Good.DAIRY, 70, {Need.MILK: 0.66}),
@@ -1585,8 +1585,6 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.SAND,
     BuildingKind.POTTER,
     Need.POTS,
-    BuildingKind.TILE_WORKS,
-    Need.STOVE_TILES,
     BuildingKind.FOUNDRY,
     Need.CASTINGS,
     Need.WHEAT,
@@ -1608,6 +1606,8 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.PLASTICS,
     *PLANT_BURNS,
     Need.HEATING,
+    BuildingKind.TILE_WORKS,
+    Need.STOVE_TILES,
     BuildingKind.BRICKWORKS,
     Need.BRICKS,
     BuildingKind.CEMENT_WORKS,
