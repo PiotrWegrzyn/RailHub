@@ -22,7 +22,6 @@ from railroads.sim.goods import (
 )
 from railroads.sim.ladders import LOGGING_CAMPS, MINES
 from railroads.sim.steps import finish
-from railroads.sim.tilemap import TileMap
 from railroads.sim.tiles import DROPS, Tiles, activate, of_year
 from railroads.sim.trade import (
     BONUS_PER_GOOD,
@@ -65,23 +64,12 @@ def made_at(
 
 
 def house_musts(times: dict[Need, float] | None = None) -> dict[str, float]:
-    """Goods meeting all a house must have but work, which no station brings, or so many times
-    that of some needs."""
+    """Goods meeting all a house must have, or so many times that of some needs."""
     times = times or {}
     return {
         HOUSE_GOODS[need]: amount * times.get(need, 1.0)
         for need, amount in HOME_MUSTS[BuildingKind.HOUSE].items()
-        if need != Need.WORK
     }
-
-
-def employed_house(monkeypatch: pytest.MonkeyPatch, tile_map: TileMap, times: float = 1.0) -> dict:
-    """A house at (8, 9) beside a works there making so many times the work it must have."""
-    work = HOME_MUSTS[BuildingKind.HOUSE][Need.WORK] * times
-    monkeypatch.setattr(economy_module, "WORK_MADE", {BuildingKind.RAILWAY_WORKS: work})
-    return counts(
-        tile_map, ((8, 9), BuildingKind.HOUSE, 1), ((8, 9), BuildingKind.RAILWAY_WORKS, 1)
-    )
 
 
 @pytest.mark.parametrize(
@@ -798,12 +786,10 @@ def test_each_kind_of_power_plant_burns_only_its_own_fuel(
     assert needed[at] == wanted
 
 
-def test_bonus_goods_raise_a_fed_warm_and_furnished_house_past_full_satisfaction(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_bonus_goods_raise_a_fed_warm_and_furnished_house_past_full_satisfaction() -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
-    placed = employed_house(monkeypatch, tile_map)
+    placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
 
     trade = economy.trade(
         placed,
@@ -820,12 +806,10 @@ def test_bonus_goods_raise_a_fed_warm_and_furnished_house_past_full_satisfaction
 
 
 @pytest.mark.parametrize("need", list(HOME_MUSTS[BuildingKind.HOUSE]))
-def test_a_house_takes_as_much_again_of_each_need_it_must_have_as_a_bonus(
-    need: Need, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_house_takes_as_much_again_of_each_need_it_must_have_as_a_bonus(need: Need) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
-    placed = employed_house(monkeypatch, tile_map, 2.0 if need == Need.WORK else 1.0)
+    placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
 
     trade = economy.trade(placed, holding(**house_musts({need: 2.0})))
 
@@ -833,15 +817,13 @@ def test_a_house_takes_as_much_again_of_each_need_it_must_have_as_a_bonus(
     assert share == pytest.approx(1 + BONUS_PER_GOOD)
 
 
-@pytest.mark.parametrize(
-    "missing", [Need.WORK, Need.HEATING, Need.MATERIALS, Need.COMMON, Need.FUEL]
-)
+@pytest.mark.parametrize("missing", [Need.HEATING, Need.MATERIALS, Need.COMMON, Need.FUEL])
 def test_a_fed_house_short_of_one_need_loses_that_needs_weight_of_its_satisfaction(
-    missing: Need, monkeypatch: pytest.MonkeyPatch
+    missing: Need,
 ) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
-    placed = employed_house(monkeypatch, tile_map, 0.0 if missing == Need.WORK else 1.0)
+    placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
     weights = weights_of(BuildingKind.HOUSE, START_YEAR)
 
     trade = economy.trade(placed, holding(**house_musts({missing: 0.0})))
@@ -882,13 +864,11 @@ def test_a_house_with_a_little_food_gets_its_beer_bonus_only_on_that_little() ->
     assert share == pytest.approx(met * (1 + BONUS_PER_GOOD))
 
 
-def test_each_bonus_good_counts_what_the_economy_is_told_it_is_worth(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_each_bonus_good_counts_what_the_economy_is_told_it_is_worth() -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     economy.bonus_per_good = 0.4
-    placed = employed_house(monkeypatch, tile_map)
+    placed = counts(tile_map, ((8, 9), BuildingKind.HOUSE, 1))
 
     trade = economy.trade(
         placed,

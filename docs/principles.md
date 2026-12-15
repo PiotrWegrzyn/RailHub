@@ -100,7 +100,7 @@ The ideas every change to the game should follow.
   it: one person beside a steel mill halves its chance, three cut it to a third.
 - Works that merge breed alike, whatever they make: each satisfied works of a kind, a big one
   counting as the works it merged from, adds the same chance of another, so that a single works
-  kept 80% satisfied from 1850 grows into a mega one by about 2000. Heavy industry, kept away by
+  kept 80% satisfied from 1850 grows into a mega one by about 2040. Heavy industry, kept away by
   the people beside it, breeds as much more strongly, so it grows as fast at the edge of a town.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
   them. Churches stand too, whatever they go without. Homes starving for ten years die out,
@@ -154,16 +154,17 @@ The ideas every change to the game should follow.
   food, goods and tools common goods, and homes want them only as that. Planks belong to none, so
   that they are left for the works that make things of them.
 - Base goods are needed; comforts and novelties, such as newspapers, chairs or beer, are only a
-  bonus. Every home must have food, work, heating, building materials and common goods,
+  bonus. Every home must have food, heating, building materials and common goods,
   tenements and blocks of flats luxury goods too, and diesel for their cars once cars come;
   drink, faith, entertainment and the rest are bonuses.
 - What a building must have counts by how much it matters to it: its needs in order of
   importance weigh 8, 5, 3 and 2, by the Fibonacci numbers, and each one after them 1. A home
-  weighs its food most, then work, heating, building materials and common goods.
-- Every home needs work. Everything but homes, churches and what makes entertainment makes some,
-  farms and bakeries a little and factories a lot, and hands it to the homes up to eight cells
-  around by wire, like faith. Work adds a little to a building's weight, a quarter of a doubling
-  for every five a month, but nothing to its worth or the price of its shares.
+  weighs its food most, then heating, building materials and common goods.
+- Every home takes work as a bonus, as it does entertainment. Everything but homes, churches and
+  what makes entertainment makes some, farms and bakeries a little and factories a lot, and hands
+  it to the homes up to eight cells around by wire, like faith. Work adds a little to a building's
+  weight, a quarter of a doubling for every five a month, but nothing to its worth or the price of
+  its shares.
 - What buildings must have is handed out before any bonus, both by buildings on their own and by
   stations, so nearby homes don't thrive on extras while those further off go short. Homes want
   twice what they must have; the second half is a bonus.

@@ -70,7 +70,7 @@ def input_stock(kind: BuildingKind, need: Need, year: int) -> float:
 
 
 # How much each bonus good a building gets all of adds to its satisfaction.
-BONUS_PER_GOOD = 0.3
+BONUS_PER_GOOD = 0.24
 
 
 # What a unit handed out on its own is worth, times its price, when its buyers got nothing over
