@@ -1,11 +1,14 @@
 """The lines between a building and the places it trades with (railroads.ui.supply_lines) drawn by
-the graphics card: smooth bands, glints running along each the way its goods go.
+the graphics card: smooth bands.
 
 The CPU lays out where every line runs over the map once, when the lines change; the shaders put
 them on screen wherever the view is, each band a strip a little wider than it looks, whose every
 pixel works out how much of it the band covers. They are drawn into a texture the size of the map
 area, as the building dots are (railroads.ui.pixel.dots_shader), which the map lays over itself see-through
-as a whole, so lines crossing or running together are no darker than one. SupplyLineShader.make
+as a whole, so lines crossing or running together are no darker than one. It is drawn again only
+when the view or the lines change: on a Mac drawing into any texture in the middle of a frame takes
+some 5 ms, so the glints that run along the lines are laid over them by imgui
+(railroads.ui.supply_lines.glints, railroads.ui.map_overlays.draw_glints). SupplyLineShader.make
 returns None where that can't run, for the map to draw plain lines instead."""
 
 import ctypes
@@ -24,21 +27,12 @@ from railroads.ui.pixel.gl_util import (
 )
 from railroads.ui.pixel.ground_glsl import glsl_number
 from railroads.ui.pixel.track_ends import RISE
-from railroads.ui.supply_lines import BRINGS, PIECES, TAKES, SupplyLine
-
-# How far a line keeps to the right of the way its goods go in its middle, so that two lines between
-# the same places run side by side; how far apart its glints run, how long each is and how far it goes
-# in a second, all in widths of the line; and the glints' colour.
-ASIDE = 0.7
-GLINTS_APART = 43.0
-GLINT_LONG = 15.0
-GLINT_SPEED = 23.0
-GLINT = (255, 250, 244)
+from railroads.ui.supply_lines import ASIDE, BRINGS, PIECES, TAKES, SupplyLine
 
 VERTEX = """layout(location = 0) in vec3 place;
 layout(location = 1) in vec3 way;
 layout(location = 2) in vec3 laid;
-layout(location = 3) in vec2 line;
+layout(location = 3) in float line;
 uniform mat2 to_screen;
 uniform vec2 origin;
 uniform float unit;
@@ -49,7 +43,6 @@ out float off;
 out float run;
 out float left;
 flat out float brings;
-flat out float ahead;
 void main() {
     vec2 at = to_screen * place.xy + origin - vec2(0.0, place.z * unit * @RISE@);
     vec2 goes = to_screen * way.xy - vec2(0.0, way.z * unit * @RISE@);
@@ -57,8 +50,7 @@ void main() {
     off = laid.z * (0.5 * wide + 1.0);
     run = laid.x * unit;
     left = laid.y * unit;
-    brings = line.x;
-    ahead = line.y;
+    brings = line;
     float middle = 4.0 * run * left / ((run + left) * (run + left));
     vec2 pixel = (at + right * (off + @ASIDE@ * wide * middle)) * density;
     gl_Position = vec4(pixel / size * 2.0 - 1.0, 0.0, 1.0);
@@ -69,20 +61,14 @@ FRAGMENT = """in float off;
 in float run;
 in float left;
 flat in float brings;
-flat in float ahead;
 uniform float density;
 uniform float wide;
-uniform float moved;
 out vec4 colour;
 void main() {
     float end = max(0.5 * wide - min(run, left), 0.0);
     float cover = clamp((0.5 * wide - length(vec2(off, end))) * density + 0.5, 0.0, 1.0);
     if (cover <= 0.0) discard;
-    float along = (run / wide - moved) / @GLINTS_APART@ - ahead;
-    float apart = abs(fract(along) - 0.5) * @GLINTS_APART@;
-    float glint = smoothstep(0.5 * @GLINT_LONG@, 0.0, apart);
-    vec3 own = brings > 0.5 ? @BRINGS@ : @TAKES@;
-    colour = vec4(mix(own, @GLINT@, 0.85 * glint), cover);
+    colour = vec4(brings > 0.5 ? @BRINGS@ : @TAKES@, cover);
 }
 """
 
@@ -91,19 +77,16 @@ GL_DYNAMIC_DRAW = 0x88E8
 GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE = 0x0302, 0x0303, 1
 # What a corner of a band knows: where the middle of the line is there and which way it runs; how far
 # it has come and has still to go, in cells, and on which side of it the corner is; and whether the
-# line brings goods and how far ahead its glints are, as a share of how far apart they run, each
-# line's its own so they don't all run in step.
-CORNER = 11
+# line brings goods.
+CORNER = 10
 
 
 def _named(source: str) -> str:
     names = {
         "RISE": RISE,
         "ASIDE": ASIDE,
-        "GLINTS_APART": GLINTS_APART,
-        "GLINT_LONG": GLINT_LONG,
     }
-    colours = {"BRINGS": BRINGS, "TAKES": TAKES, "GLINT": GLINT}
+    colours = {"BRINGS": BRINGS, "TAKES": TAKES}
     for name, value in names.items():
         source = source.replace(f"@{name}@", glsl_number(value))
     for name, rgb in colours.items():
@@ -121,12 +104,11 @@ def corners_of(lines: list[SupplyLine]) -> npt.NDArray[np.float32]:
     for line in lines:
         places, ways = line.at(along)
         run = np.append(0.0, np.cumsum(np.linalg.norm(np.diff(places, axis=0), axis=1)))
-        ahead = hash((line.start, line.end)) % 1000 / 1000
         strip = np.zeros((2 * run.size, CORNER))
         for side, corners in ((-1.0, strip[0::2]), (1.0, strip[1::2])):
             corners[:, :3], corners[:, 3:6] = places, ways
             corners[:, 6], corners[:, 7], corners[:, 8] = run, run[-1] - run, side
-            corners[:, 9], corners[:, 10] = line.brings, ahead
+            corners[:, 9] = line.brings
         strips.append(np.concatenate([strip[:1], strip, strip[-1:]]))
     return np.concatenate(strips).astype(np.float32)
 
@@ -144,7 +126,7 @@ class SupplyLineShader:
         self._drawn: tuple | None = None
         GL.glBindVertexArray(self._vao)
         GL.glBindBuffer(GL.GL_ARRAY_BUFFER, self._buffer)
-        for index, (first, count) in enumerate(((0, 3), (3, 3), (6, 3), (9, 2))):
+        for index, (first, count) in enumerate(((0, 3), (3, 3), (6, 3), (9, 1))):
             GL.glEnableVertexAttribArray(index)
             offset = ctypes.c_void_p(first * 4)
             GL.glVertexAttribPointer(index, count, GL.GL_FLOAT, GL.GL_FALSE, CORNER * 4, offset)
@@ -176,18 +158,17 @@ class SupplyLineShader:
         to_screen: tuple[float, float, float, float, float, float],
         unit: float,
         wide: float,
-        seconds: float,
     ) -> int:
         """The texture of a map area `size` device pixels big, `density` of them to a point, with
-        the lines over it `wide` points wide, their glints running for `seconds`: a point (x, y) of
-        the map stands at (a x + b y + e, c x + d y + f) points from the area's top left corner for
-        `to_screen` (a, b, c, d, e, f), and a cell is `unit` points across. Drawn again only if any
+        the lines over it `wide` points wide: a point (x, y) of the map stands at
+        (a x + b y + e, c x + d y + f) points from the area's top left corner for `to_screen`
+        (a, b, c, d, e, f), and a cell is `unit` points across. Drawn again only if any
         of these or the lines changed."""
-        key = (size, density, to_screen, unit, wide, seconds, self.version)
+        key = (size, density, to_screen, unit, wide, self.version)
         if self._target.fit(*size) or self._drawn != key:
             saved = saved_gl_state()
             try:
-                self._lay(size, density, to_screen, unit, wide, seconds)
+                self._lay(size, density, to_screen, unit, wide)
             finally:
                 restore_gl_state(saved)
             self._drawn = key
@@ -200,7 +181,6 @@ class SupplyLineShader:
         to_screen: tuple[float, float, float, float, float, float],
         unit: float,
         wide: float,
-        seconds: float,
     ) -> None:
         a, b, c, d, e, f = to_screen
         program = self._program
@@ -217,7 +197,6 @@ class SupplyLineShader:
         GL.glUniform1f(uniform(program, "density"), density)
         GL.glUniform2f(uniform(program, "size"), *size)
         GL.glUniform1f(uniform(program, "wide"), wide)
-        GL.glUniform1f(uniform(program, "moved"), seconds * GLINT_SPEED % GLINTS_APART)
         GL.glEnable(GL.GL_BLEND)
         GL.glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
         GL.glBindVertexArray(self._vao)

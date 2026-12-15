@@ -42,6 +42,17 @@ WIDER = 0.045
 # The colours of the lines bringing goods to a building and taking them from it.
 BRINGS = (232, 74, 58)
 TAKES = (16, 186, 116)
+# How far a line keeps to the right of the way its goods go in its middle, so that two lines between
+# the same places run side by side; how far apart the glints along it run, how long each is and how
+# far it goes in a second, all in widths of the line; and their colour.
+ASIDE = 0.7
+GLINTS_APART = 43.0
+GLINT_LONG = 15.0
+GLINT_SPEED = 23.0
+GLINT = (255, 250, 244)
+# A glint is strokes laid over each other, each this share of its length: together they are
+# brightest in its middle and fade smoothly towards its ends.
+GLINT_STROKES = (0.78, 0.58, 0.42, 0.22)
 # How far along a line its goods lie: in its middle, but nearer where they come from on each of two
 # lines between the same places, so that neither's lie under the other's.
 MIDDLE = 1 / 2
@@ -74,6 +85,52 @@ class SupplyLine:
     def goods_spot(self) -> End:
         [(x, y, height)] = self.at(np.array([self.goods_at]))[0].tolist()
         return x, y, height
+
+
+@dataclass(frozen=True)
+class Runs:
+    """Where lines run over the map, all after one another, for their glints: the points of each and
+    which way it runs there, (lines, PIECES + 1, 3) arrays; how far along its line each point lies, in
+    cells; and how far ahead each line's glints are, as a share of how far apart they run, each
+    line's its own so they don't all run in step."""
+
+    places: FloatArray
+    ways: FloatArray
+    along: FloatArray
+    ahead: FloatArray
+
+    @classmethod
+    def of(cls, lines: list[SupplyLine]) -> Runs:
+        share = np.linspace(0.0, 1.0, PIECES + 1)
+        laid = [line.at(share) for line in lines]
+        places = np.array([at for at, _ in laid])
+        steps = np.linalg.norm(np.diff(places, axis=1), axis=2)
+        along = np.pad(np.cumsum(steps, axis=1), ((0, 0), (1, 0)))
+        ahead = [hash((line.start, line.end)) % 1000 / 1000 for line in lines]
+        return cls(places, np.array([way for _, way in laid]), along, np.array(ahead))
+
+
+def glints(
+    on_screen: FloatArray, along: FloatArray, ahead: FloatArray, wide: float, seconds: float
+) -> FloatArray:
+    """The strokes of the glints on lines `wide` points wide, having run for `seconds`: the two ends
+    of each, an (n, 2, 2) array. `on_screen` holds the lines' points, (lines, points, 2), and
+    `along` how far along its line each lies, in points of the map."""
+    ends = along[:, -1]
+    # All lines as one run, a glint's length and more between them, so one interpolation does.
+    starts = np.cumsum(ends + GLINTS_APART * wide) - ends
+    apart = GLINTS_APART * wide
+    first = ((seconds * GLINT_SPEED / GLINTS_APART + ahead + 0.5) % 1.0 - 1.0) * apart
+    number = np.arange(math.ceil(float(ends.max()) / apart) + 2)
+    middles = first[:, None] + number * apart
+    half = 0.5 * GLINT_LONG * wide * np.array(GLINT_STROKES)
+    low = np.clip(middles[..., None] - half, 0.0, ends[:, None, None])
+    high = np.clip(middles[..., None] + half, 0.0, ends[:, None, None])
+    shown = high > low
+    run = (along + starts[:, None]).ravel()
+    strokes = np.stack([low + starts[:, None, None], high + starts[:, None, None]], axis=-1)[shown]
+    flat = on_screen.reshape(-1, 2)
+    return np.stack([np.interp(strokes, run, flat[:, axis]) for axis in (0, 1)], axis=-1)
 
 
 def line_width(cell_width: float) -> float:

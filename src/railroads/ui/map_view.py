@@ -64,6 +64,7 @@ from railroads.ui.map_overlays import (
     draw_compass,
     draw_found,
     draw_found_on_overview,
+    draw_glints,
     draw_grid_lines,
     draw_hand_out,
     draw_hovered_buildings,
@@ -114,7 +115,7 @@ from railroads.ui.spotlight import pulsing_brass, spot, unlocked
 from railroads.ui.station_preview import draw_station_preview
 from railroads.ui.station_window import StationWindow, draw_station_card
 from railroads.ui.summaries_panel import SummariesPanel
-from railroads.ui.supply_lines import End, SupplyLine, line_width, supply_lines
+from railroads.ui.supply_lines import End, Runs, SupplyLine, line_width, supply_lines
 from railroads.ui.theme import (
     BRASS,
     DOT,
@@ -345,6 +346,7 @@ class MapView:
         # The lines to the places the building looked at trades with, the shader drawing them, once
         # tried, and for how many seconds their glints have run, as they do while time passes.
         self._supply_lines: Kept[list[SupplyLine]] = Kept()
+        self._line_runs: Kept[Runs] = Kept()
         self._lines: SupplyLineShader | None = None
         self._lines_tried = False
         self._glinted = 0.0
@@ -1287,11 +1289,14 @@ class MapView:
             box = _whole_pixels(top_left, bottom_right)
             size, density, to_screen = self._laid_over(box, center)
             wide = line_width(camera.cell_width)
-            texture = shader.draw(size, density, to_screen, unit, wide, self._glinted)
+            texture = shader.draw(size, density, to_screen, unit, wide)
             tint = rgba_u32((1.0, 1.0, 1.0, LINES_OPACITY))
             draw_list.add_image(
                 imgui.ImTextureRef(texture), box[:2], box[2:], (0.0, 0.0), (1.0, 1.0), tint
             )
+            runs = self._line_runs.get(key, lambda: Runs.of(lines))
+            clip = (top_left, bottom_right)
+            draw_glints(draw_list, camera, center, clip, runs, self._glinted)
         draw_supply_goods(draw_list, camera, center, (top_left, bottom_right), lines)
 
     def _line_ends(self, cell: Cell) -> list[tuple[BuildingKind | None, End]]:
