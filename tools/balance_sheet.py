@@ -38,10 +38,10 @@ from railroads.sim.clock import END_YEAR
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import (
     FITS,
-    HOMES,
     MAKES,
     NEEDS,
     RECIPES,
+    WIRED,
     Good,
     Need,
     Recipe,
@@ -165,20 +165,17 @@ BUILDING_COLUMNS = [
 # weighing counts them in, as docs/principles.md does.
 NEEDS_YEAR = 2000
 WEIGHED_IN = 1850
-# Who the goods meeting a need on their own are for: homes, venues and the buildings people use.
-PEOPLE = {
-    *HOMES,
-    BuildingKind.TAVERN,
-    BuildingKind.CLUB,
-    BuildingKind.SUSHI_HUT,
-    BuildingKind.HOTEL,
-    BuildingKind.MANOR,
-    BuildingKind.CHURCH,
-    BuildingKind.HOSPITAL,
-    BuildingKind.THEATRE,
-    BuildingKind.SKYSCRAPER,
+# The goods a unit of which meets a need of people on its own: food, drink, heating, common goods,
+# faith and entertainment.
+NEEDED = {
+    *(
+        good
+        for need in (Need.FOOD, Need.ALCOHOL, Need.HOT_DRINKS, Need.HEATING, Need.COMMON)
+        for good in FITS[need]
+    ),
+    Good.FAITH,
+    Good.ENTERTAINMENT,
 }
-NEEDED = {good for kind in PEOPLE for need in NEEDS.get(kind, {}) for good in FITS.get(need, ())}
 RAW = {good for kind, goods in MAKES.items() if kind not in RECIPES for good in goods}
 
 
@@ -222,8 +219,13 @@ def weight(kind: BuildingKind) -> float | None:
     taken = [(good, a) for n, a in needs_of(kind, WEIGHED_IN).items() if (good := cheapest(n))]
     given = sum(a * price_of(g) for g, a in made.items())
     took = sum(a * price_of(g) for g, a in taken)
-    if made:
-        car = given / sum(a / car_size(g) for g, a in made.items())
+    carried = {g: a for g, a in made.items() if g not in WIRED}
+    if made and not carried:
+        car = 4000.0
+    elif made:
+        car = sum(a * price_of(g) for g, a in carried.items()) / sum(
+            a / car_size(g) for g, a in carried.items()
+        )
     elif taken:
         car = took / sum(a / max(car_size(g), 1) for g, a in taken)
     else:
@@ -236,16 +238,23 @@ def weight(kind: BuildingKind) -> float | None:
 def works_weight(recipe: Recipe) -> float:
     inputs = [(q, good) for n, q in recipe.per_unit.items() if (good := cheapest(n))]
     unit_in = sum(q * price_of(g) for q, g in inputs)
-    more = 1 / sum(q for q, _ in inputs)
+    for_people = sum(q for q, g in inputs if g in NEEDED)
     dearer = price_of(recipe.makes) / unit_in
-    fewer_cars = sum(q / car_size(g, 7) for q, g in inputs) * car_size(recipe.makes, 7)
+    wired = recipe.makes in WIRED
     trade = recipe.most * (unit_in + price_of(recipe.makes))
     top = max((min(stage(g) for g in FITS[n]) for n in recipe.per_unit if FITS.get(n)), default=0)
     kinds = len(inputs) + len([n for n in recipe.boosts if cheapest(n)])
+    more = 0.75 * log2(1 / for_people) if recipe.makes in NEEDED and for_people else 0
+    fewer_cars = (
+        0
+        if wired
+        else 0.5
+        * log2(sum(q / max(car_size(g, 7), 1) for q, g in inputs) * car_size(recipe.makes, 7))
+    )
     return (
-        (0.75 * log2(more) if recipe.makes in NEEDED else 0)
+        more
         + log2(dearer)
-        + 0.5 * log2(fewer_cars)
+        + fewer_cars
         + 0.25 * log2(trade / 1330)
         + kinds_penalty(kinds)
         - 0.5 * top

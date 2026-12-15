@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from railroads.sim.constructions import Building, BuildingKind
-from railroads.sim.goods import FITS, MAKES, PLANT_BURNS, POWER_PLANT_OUTPUT, Need
+from railroads.sim.goods import FITS, MAKES, PLANT_BURNS, Need
 from railroads.sim.grids import Cell, flat_within
 from railroads.sim.points import Points
 from railroads.sim.tiles import era_come, kind_era
@@ -22,7 +22,7 @@ from railroads.sim.tiles import era_come, kind_era
 if TYPE_CHECKING:
     from railroads.sim.growth import Growth
 
-PLANT_FUEL: dict[BuildingKind, Need] = {kind: need for kind, (need, _) in PLANT_BURNS.items()}
+PLANT_FUEL: dict[BuildingKind, Need] = {kind: need for kind, (need, _, _) in PLANT_BURNS.items()}
 ELECTRICITY_PER_POINT = 10.0
 ELECTRIFICATION = (1880, 2030)
 PLANT_APART = 6
@@ -70,7 +70,12 @@ def build_power_plants(growth: Growth) -> set[Cell]:
     missing = [kind for kind in opened if not growth.counts[kind].any()]
     if missing:
         return _first_of(growth, missing[0], standing)
-    if float(standing.sum()) * POWER_PLANT_OUTPUT >= electricity_wanted(growth):
+    made = sum(
+        float(growth.counts[kind].sum()) * PLANT_BURNS[kind][2]
+        for kind in PLANT_FUEL
+        if kind in growth.counts
+    )
+    if made >= electricity_wanted(growth):
         return set()
     towns = _towns_without_plant(growth, standing)
     if not towns:

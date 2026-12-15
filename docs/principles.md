@@ -150,8 +150,9 @@ The ideas every change to the game should follow.
   demand, and someone to sell large amounts to.
 - Most money comes from the needs of grown homes, not from food or passengers.
 - Goods fall into categories of need: food, common goods, heating, building materials and drink.
-  Any kind of good in a category meets that need. Planks belong to none, so that they are left
-  for the works that make things of them.
+  Any kind of good in a category meets that need: sugar, salt, coffee, tea, cocoa and cola are
+  food, goods and tools common goods, and homes want them only as that. Planks belong to none, so
+  that they are left for the works that make things of them.
 - Base goods are needed; comforts and novelties, such as newspapers, chairs or beer, are only a
   bonus. Every home must have food, heating, building materials and common goods, tenements and
   blocks of flats luxury goods too, and diesel for their cars once cars come; drink, faith,
@@ -177,10 +178,9 @@ The ideas every change to the game should follow.
   short, well-managed trains pay. A newer generation of car costs more by the Fibonacci numbers,
   1, 2, 3, 5, 8, 13 and 21 times the first's: cheap at the start, dear at the end.
 - A home that grows wants more of everything: its reward for growing is that it uses more.
-- Blocks of flats are the reward: they take a lot of the late goods, such as cars, appliances and
-  cola; tenements take the same things, but less for each person living there.
-- So a demand level brings something more than its share: cola for every home, cars and
-  appliances first for tenements and a level later for houses, leather for furniture makers'
+- Blocks of flats are the reward: they take a lot of the late goods, such as cars and appliances;
+  tenements take the same things, but less for each person living there.
+- So a demand level brings something more than its share: cars and appliances first for tenements and a level later for houses, leather for furniture makers'
   upholstery and later for car seats.
 - A bonus input raises output but never replaces the main input.
 - A works that can make by more than one recipe shares one month between them, as a textile mill
@@ -203,9 +203,10 @@ The ideas every change to the game should follow.
   as much again (sawmills, sugar refineries, steel mills); concentrators take a lot and make a
   little, worth much more, in few dense cars (distilleries, wineries, jewellers).
 - A work is weighed by what it makes against what it takes, in doublings: three quarters of those
-  in how many more units it makes, counted only where each unit meets a need on its own (food,
-  drink, heating, common goods), plus those in how much more they are worth, plus half of those in
-  how many fewer cars they fill, plus a quarter of those in how far its trade (below) is above
+  in how many more units it makes than its inputs that meet a need on their own, counted only where
+  each unit made does too (food, drink, heating, common goods, faith, entertainment), plus those in
+  how much more they are worth, plus half of those in how many fewer cars they fill (what goes by
+  wire fills none), plus a quarter of those in how far its trade (below) is above
   $1,330 a month, or minus where it is below. A common work gets about one doubling, a rare one
   two, an epic one three and a legendary one four: a multiplier earns a little more than it takes,
   a concentrator about three times as much.
@@ -234,7 +235,8 @@ The ideas every change to the game should follow.
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three works of a kind become a big one and two big ones a mega one. A big
   works takes at least half its hex and a mega one the whole hex. A big works gives three times
-  the points and output of a small one and a mega one six times, each size a quarter more on top.
+  the points and output of a small one and a mega one six times, each size a quarter more on top,
+  and a rarity rarer: a big works one and a mega one two, at most legendary.
 - Whatever way a building comes up, once it stands it looks at what stands within two hexes:
   where enough of its kind stand with it, they make the next size up, as many taken in as the
   merge says, and the new one looks again, up the whole chain, homes, works and fisheries

@@ -3,7 +3,7 @@ from trading import STATION, counts, holding, make_map
 
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.economy import Economy
-from railroads.sim.goods import Good, Need
+from railroads.sim.goods import FITS, Good, Need
 from railroads.sim.growth import ladder_open
 from railroads.sim.ladders import LADDERS
 from railroads.sim.tiles import Tile, Tiles, activate, of_year
@@ -14,20 +14,27 @@ def first_year_at(tile: Tile, level: int) -> int:
     return next(year for year in range(1850, 2100) if of_year(year).demand.get(tile, 0) >= level)
 
 
-def test_every_home_takes_cola_as_a_bonus_only_once_food_and_drink_demand_reaches_its_level() -> (
-    None
-):
+def test_manors_take_cola_as_a_bonus_only_once_food_and_drink_demand_reaches_its_level() -> None:
     activate(Tiles.until(2050))
     opened = first_year_at(Tile.FOOD, 13)
 
-    before = Need.COLA in bonus_of(BuildingKind.HOUSE, opened - 1)
-    after = [
-        Need.COLA in bonus_of(kind, opened)
+    before = Need.COLA in bonus_of(BuildingKind.MANOR, opened - 1)
+    after = Need.COLA in bonus_of(BuildingKind.MANOR, opened)
+
+    assert not before
+    assert after
+
+
+def test_homes_drink_cola_as_food_rather_than_as_a_bonus() -> None:
+    activate(Tiles.until(2050))
+
+    bonuses = [
+        Need.COLA in bonus_of(kind, 2050)
         for kind in (BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS)
     ]
 
-    assert not before
-    assert after == [True, True, True]
+    assert Good.COLA in FITS[Need.FOOD]
+    assert bonuses == [False, False, False]
 
 
 @pytest.mark.parametrize(

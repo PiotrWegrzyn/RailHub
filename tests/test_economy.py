@@ -13,6 +13,7 @@ from railroads.sim.goods import (
     HOME_MUSTS,
     MAKES,
     PIPELINE,
+    PLANT_BURNS,
     RECIPES,
     Good,
     Need,
@@ -119,7 +120,9 @@ def test_houses_two_cells_from_a_power_plant_take_all_of_its_month_they_want() -
     tile_map = make_map(size=24)
     economy = Economy(tile_map)
     economy.year = 1950
-    economy.stock[(BuildingKind.POWER_PLANT, Need.COAL)][flat(economy, (8, 4))] = 100.0
+    economy.stock[(BuildingKind.POWER_PLANT, Need.COAL)][flat(economy, (8, 4))] = PLANT_BURNS[
+        BuildingKind.POWER_PLANT
+    ][1]
     placed = counts(
         tile_map, ((8, 6), BuildingKind.HOUSE, 1000), ((8, 4), BuildingKind.POWER_PLANT, 1)
     )
@@ -283,7 +286,7 @@ def test_a_farm_is_as_satisfied_as_the_share_of_its_wheat_a_station_takes(
 
 
 @pytest.mark.parametrize(
-    ("planks", "steel", "goods"), [(0.0, 9.0, 0.0), (2.0, 9.0, 6.0), (9.0, 1.0, 3.0)]
+    ("planks", "steel", "goods"), [(0.0, 9.0, 0.0), (2.0, 9.0, 2.0), (9.0, 2.0, 4.0)]
 )
 def test_a_factory_makes_only_as_much_as_its_planks_and_steel_allow(
     planks: float, steel: float, goods: float
@@ -412,7 +415,7 @@ def test_a_factory_works_on_planks_alone_until_steel_comes_with_its_era(
     economy.year = year
     placed = counts(tile_map, ((8, 8), BuildingKind.FACTORY, 1))
 
-    trade = economy.trade(placed, holding(100.0, PLANKS=10.0 / 3))
+    trade = economy.trade(placed, holding(100.0, PLANKS=10.0))
 
     made = trade.gave[BuildingKind.FACTORY][position(trade, economy, (8, 8))]
     assert made == pytest.approx(goods)
@@ -456,17 +459,18 @@ def test_bakeries_take_their_wheat_before_houses_eat_it_and_bread_feeds_houses()
 
 
 @pytest.mark.parametrize(
-    ("year", "limit", "held"), [(1900, Need.STEEL, 10.0), (1901, Need.COPPER, 2.0)]
+    ("planks", "steel", "limit", "held"),
+    [(2.0, 10.0, Need.PLANKS, 2.0), (40.0, 5.0, Need.STEEL, 5.0)],
 )
-def test_a_big_factory_works_on_steel_alone_until_copper_comes_with_its_era(
-    year: int, limit: Need, held: float
+def test_a_big_factory_makes_only_as_much_as_its_scarcer_of_planks_and_steel_allows(
+    planks: float, steel: float, limit: Need, held: float
 ) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
-    economy.year = year
+    economy.year = 1900
     placed = counts(tile_map, ((8, 8), BuildingKind.BIG_FACTORY, 1))
 
-    trade = economy.trade(placed, holding(100.0, STEEL=10.0, COPPER=2.0))
+    trade = economy.trade(placed, holding(100.0, PLANKS=planks, STEEL=steel))
 
     made = trade.gave[BuildingKind.BIG_FACTORY][position(trade, economy, (8, 8))]
     assert made == pytest.approx(held / RECIPES[BuildingKind.BIG_FACTORY].per_unit[limit])
@@ -490,15 +494,15 @@ def test_farms_take_limestone_machinery_fertiliser_and_diesel_as_their_demand_ti
 @pytest.mark.parametrize(
     ("kind", "inputs", "made", "amount"),
     [
-        (BuildingKind.BRICKWORKS, {"CLAY": 43.0}, Good.BRICKS, 10.0),
-        (BuildingKind.BRICKWORKS, {"CLAY": 43.0, "COAL": 10.0}, Good.BRICKS, 20.0),
-        (BuildingKind.BRICKWORKS, {"CLAY": 43.0, "LOGS": 10.0}, Good.BRICKS, 20.0),
+        (BuildingKind.BRICKWORKS, {"CLAY": 30.0}, Good.BRICKS, 10.0),
+        (BuildingKind.BRICKWORKS, {"CLAY": 30.0, "COAL": 5.0}, Good.BRICKS, 20.0),
+        (BuildingKind.BRICKWORKS, {"CLAY": 30.0, "LOGS": 5.0}, Good.BRICKS, 20.0),
         (BuildingKind.NITROGEN_WORKS, {"GAS": 30.0}, Good.FERTILISER, 30.0),
         (BuildingKind.TANNERY, {"CATTLE": 10.0}, Good.LEATHER, 20.0),
         (BuildingKind.SHOE_FACTORY, {"LEATHER": 6.0}, Good.SHOES, 5.0),
-        (BuildingKind.GLASSWORKS, {"SAND": 10.0}, Good.GLASS, 20.0),
-        (BuildingKind.GLASSWORKS, {"SAND": 10.0, "COAL": 5.0}, Good.GLASS, 30.0),
-        (BuildingKind.GLASSWORKS, {"SAND": 10.0, "COAL": 5.0, "LIMESTONE": 5.0}, Good.GLASS, 40.0),
+        (BuildingKind.GLASSWORKS, {"SAND": 15.0}, Good.GLASS, 0.0),
+        (BuildingKind.GLASSWORKS, {"SAND": 15.0, "COAL": 10.0}, Good.GLASS, 10.0),
+        (BuildingKind.GLASSWORKS, {"SAND": 15.0, "COAL": 10.0, "LIMESTONE": 5.0}, Good.GLASS, 20.0),
         (BuildingKind.TANNERY, {"CATTLE": 10.0, "LIMESTONE": 5.0}, Good.LEATHER, 40.0),
         (BuildingKind.PRINTING_WORKS, {"PAPER": 16.0}, Good.NEWSPAPERS, 80.0),
     ],
@@ -528,7 +532,7 @@ def test_a_brewery_takes_its_hops_and_its_beer_quenches_houses() -> None:
 
 @pytest.mark.parametrize(
     ("barrels", "coal", "beer"),
-    [(0.0, 0.0, 6.0), (0.6, 0.0, 9.0), (0.0, 1.5, 9.0), (0.6, 1.5, 12.0), (9.0, 9.0, 12.0)],
+    [(0.0, 0.0, 4.0), (1.0, 0.0, 5.0), (0.0, 2.0, 6.0), (1.0, 2.0, 7.0), (9.0, 9.0, 8.0)],
 )
 def test_barrels_and_fuel_let_a_brewery_make_up_to_twice_the_beer_from_its_hops(
     barrels: float, coal: float, beer: float
@@ -554,7 +558,7 @@ def test_a_brewery_makes_no_beer_from_barrels_without_hops() -> None:
 
 
 @pytest.mark.parametrize("feed", ["WHEAT", "MAIZE"])
-@pytest.mark.parametrize(("amount", "times"), [(0.0, 1.0), (32.0, 1.5), (64.0, 2.0)])
+@pytest.mark.parametrize(("amount", "times"), [(0.0, 1.0), (10.0, 1.5), (20.0, 2.0)])
 def test_wheat_or_maize_lets_a_cattle_ranch_raise_up_to_twice_the_cattle(
     feed: str, amount: float, times: float
 ) -> None:
@@ -604,11 +608,11 @@ def test_a_butcher_cuts_more_meat_from_an_animal_worth_more() -> None:
         (BuildingKind.BAKERY, {"WHEAT": 48.0}, Good.BREAD, 70.0, Need.WHEAT, 48.0 - 70 / 3),
         (
             BuildingKind.MEAT_FACTORY,
-            {"CATTLE": 48.0},
+            {"CATTLE": 60.0},
             Good.MEAT,
             BUTCHER_MOST,
             Need.CATTLE,
-            48.0 - BUTCHER_MOST / meat_from(Good.CATTLE),
+            60.0 - BUTCHER_MOST / meat_from(Good.CATTLE),
         ),
         (BuildingKind.DAIRY, {"MILK": 60.0}, Good.DAIRY, 70.0, Need.MILK, 13.8),
         (
@@ -644,7 +648,7 @@ def test_a_food_processor_makes_at_most_its_month_of_food_from_its_main_input(
 
 @pytest.mark.parametrize(
     ("kind", "need", "wheat"),
-    [(BuildingKind.CATTLE_RANCH, Need.FEED, 64), (BuildingKind.SHEEP_FARM, Need.FEED, 11)],
+    [(BuildingKind.CATTLE_RANCH, Need.FEED, 20), (BuildingKind.SHEEP_FARM, Need.FEED, 11)],
 )
 def test_herds_eat_a_lot_of_wheat(kind: BuildingKind, need: Need, wheat: int) -> None:
     tile_map = make_map()
@@ -703,14 +707,27 @@ def test_stations_hand_out_the_most_valuable_food_first() -> None:
     assert trade.handed_for[STATION] == {(Need.FOOD, Good.MEAT): HOUSE_FOOD}
 
 
-@pytest.mark.parametrize(("year", "planes"), [(1956, 2.0), (1957, 1.0)])
+@pytest.mark.parametrize(("year", "planes"), [(1956, 1.0), (1957, 0.5)])
 def test_aircraft_factories_want_electronics_once_their_era_comes(year: int, planes: float) -> None:
     tile_map = make_map()
     economy = Economy(tile_map)
     economy.year = year
     placed = counts(tile_map, ((8, 8), BuildingKind.PLANE_FACTORY, 1))
 
-    trade = economy.trade(placed, holding(100.0, STEEL=6.0, COPPER=2.0, FUEL=20.0, ELECTRONICS=1.0))
+    held = holding(
+        100.0,
+        STEEL=3000.0,
+        COPPER=300.0,
+        FUEL=200.0,
+        CHEMICALS=300.0,
+        PLASTICS=300.0,
+        CASTINGS=2000.0,
+        MACHINERY=500.0,
+        APPLIANCES=100.0,
+        ELECTRONICS=100.0,
+    )
+
+    trade = economy.trade(placed, held)
 
     assert trade.gathered[STATION][Good.PLANES] == pytest.approx(planes)
 
@@ -748,9 +765,9 @@ def test_houses_stop_burning_logs_once_coal_demand_reaches_the_level_that_drops_
 @pytest.mark.parametrize(
     ("kind", "need", "wanted"),
     [
-        (BuildingKind.POWER_PLANT, Need.COAL, 100.0),
-        (BuildingKind.DIESEL_POWER_PLANT, Need.FUEL, 60.0),
-        (BuildingKind.GAS_POWER_PLANT, Need.GAS, 250.0),
+        (BuildingKind.POWER_PLANT, Need.COAL, 150.0),
+        (BuildingKind.DIESEL_POWER_PLANT, Need.FUEL, 600.0),
+        (BuildingKind.GAS_POWER_PLANT, Need.GAS, 400.0),
     ],
 )
 def test_each_kind_of_power_plant_burns_only_its_own_fuel(
@@ -1001,13 +1018,13 @@ def test_any_common_good_meets_a_homes_need_for_common_goods(good: str) -> None:
 @pytest.mark.parametrize(
     ("held", "juice"),
     [
-        ({"APPLES": 0.82, "GLASS": 0.82}, 2.0),
-        ({"APPLES": 0.82, "PLASTICS": 0.82}, 4.0),
-        ({"APPLES": 0.82, "GLASS": 0.82, "REFINED_SUGAR": 5.0}, 3.0),
-        ({"APPLES": 0.82, "PLASTICS": 0.82, "REFINED_SUGAR": 5.0}, 6.0),
+        ({"APPLES": 2.0, "GLASS": 1.0}, 3.0),
+        ({"APPLES": 2.0, "PLASTICS": 1.0}, 3.0),
+        ({"APPLES": 2.0, "GLASS": 1.0, "REFINED_SUGAR": 5.0}, 4.5),
+        ({"APPLES": 2.0, "PLASTICS": 1.0, "REFINED_SUGAR": 5.0}, 4.5),
     ],
 )
-def test_a_juice_works_bottles_fruit_in_glass_twice_as_far_in_plastic_and_more_with_sugar(
+def test_a_juice_works_bottles_fruit_in_glass_or_plastic_and_more_with_sugar(
     held: dict[str, float], juice: float
 ) -> None:
     tile_map = make_map()

@@ -899,7 +899,7 @@ def test_coal_mined_near_a_station_heats_its_own_houses_before_waiting_for_train
     assert railway.station_goods((6, 20)).stockpile[Good.COAL] == pytest.approx(coal - wanted)
 
 
-@pytest.mark.parametrize(("farm", "demand"), [(False, 12.0), (True, 12 - 10 * 13 / 21)])
+@pytest.mark.parametrize(("farm", "demand"), [(False, 20.0), (True, 20 - 10 * 13 / 21)])
 def test_a_station_wants_only_what_its_houses_were_left_short_of_by_the_farms_around(
     farm: bool, demand: float
 ) -> None:
