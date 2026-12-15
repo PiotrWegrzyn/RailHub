@@ -284,6 +284,22 @@ def test_track_splits_into_lines_where_three_pieces_meet_or_its_width_changes() 
     assert [double for _, double in lines].count(True) == 1
 
 
+def test_the_sides_of_a_triangle_of_track_at_a_station_stay_joined_to_it_once_cut_round() -> None:
+    tip = [1.0, 1.0]
+    pieces = np.array(
+        [
+            [[0.0, 3.0], [0.5, 2.0], tip],
+            [tip, [1.5, 2.0], [2.0, 3.0]],
+            [[1.0, 0.0], [1.0, 0.5], tip],
+        ]
+    )
+
+    lines = [rounded(points) for points, _ in track_lines(pieces, [True, True, False])]
+
+    assert len(lines) == 3
+    assert all(tip in (line[0].tolist(), line[-1].tolist()) for line in lines)
+
+
 def test_the_zoom_buttons_zoom_on_the_middle_of_the_trains_stops() -> None:
     _, railway = joined_stations()
     grid = railway.constructions.tile_map.grid
