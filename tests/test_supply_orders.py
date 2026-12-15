@@ -76,7 +76,34 @@ def test_a_map_all_of_mountains_has_no_odds_of_an_oil_well() -> None:
     shares = growth.order_shares(Tile.OIL)
 
     assert shares[BuildingKind.OIL_WELL] == 0
-    assert list(shares)[-1] == BuildingKind.OIL_WELL
+    assert list(shares.values()) == sorted(shares.values(), reverse=True)
+
+
+def test_the_oil_tile_draws_power_plants_once_they_open_where_their_fuel_is_made() -> None:
+    constructions = Constructions(flat_map())
+    build(constructions, (5, 5), BuildingKind.HOUSE, 4)
+    build(constructions, (5, 8), BuildingKind.MINE, 1)
+
+    early = Growth(constructions, start_year=1850).order_shares(Tile.OIL)
+    late = Growth(constructions, start_year=1900).order_shares(Tile.OIL)
+
+    assert early[BuildingKind.POWER_PLANT] == 0
+    assert late[BuildingKind.POWER_PLANT] > 0
+    assert late[BuildingKind.DIESEL_POWER_PLANT] == 0
+
+
+def test_a_power_plant_an_oil_level_puts_up_stands_by_a_town() -> None:
+    constructions = Constructions(flat_map())
+    build(constructions, (5, 5), BuildingKind.HOUSE, 4)
+    build(constructions, (5, 8), BuildingKind.MINE, 1)
+    growth = Growth(constructions, start_year=1900)
+
+    changed = growth._ordered(BuildingKind.POWER_PLANT, None, False, np.random.default_rng(0))
+
+    assert changed is not None
+    (cell,) = changed
+    assert growth.count(BuildingKind.POWER_PLANT)[cell] == 1
+    assert cell in growth.grid.within((5, 5), 2)
 
 
 def test_coal_levels_close_two_mines_instead_of_putting_one_up_once_coal_winds_down() -> None:

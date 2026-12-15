@@ -120,7 +120,12 @@ from railroads.sim.move import Move
 from railroads.sim.ownership import Owners
 from railroads.sim.points import Points
 from railroads.sim.ports import Ports
-from railroads.sim.power_plants import build_power_plants
+from railroads.sim.power_plants import (
+    PLANT_FUEL,
+    build_power_plants,
+    order_plant,
+    plant_orderable,
+)
 from railroads.sim.railway import Railway
 from railroads.sim.reach import around
 from railroads.sim.room import Room
@@ -1298,14 +1303,14 @@ class Growth:
         for kind in [kind for kind in places if kind not in self._known]:
             if many == 0:
                 break
-            put = self._ordered(places[kind], big, rng)
+            put = self._ordered(kind, places[kind], big, rng)
             if put is not None:
                 many -= 1
                 changed |= put
         while many > 0 and places:
             shares = orders.shares(places)
             kind = list(shares)[int(rng.choice(len(shares), p=list(shares.values())))]
-            put = self._ordered(places[kind], big, rng)
+            put = self._ordered(kind, places[kind], big, rng)
             if put is None:
                 del places[kind]
                 continue
@@ -1313,10 +1318,17 @@ class Growth:
             changed |= put
         return changed
 
-    def _orderable_of(self, tile: Tile) -> dict[BuildingKind, _Place]:
-        """The kinds of a supply tile's pool that can come up now, each with its ladder's place."""
-        pool = SUPPLY_ORDERS[tile].pool
-        return {kind: place for kind in pool if (place := self._orderable(kind)) is not None}
+    def _orderable_of(self, tile: Tile) -> dict[BuildingKind, _Place | None]:
+        """The kinds of a supply tile's pool that can come up now, each with its ladder's place;
+        power plants, which stand on none, with None."""
+        places: dict[BuildingKind, _Place | None] = {}
+        for kind in SUPPLY_ORDERS[tile].pool:
+            if kind in PLANT_FUEL:
+                if plant_orderable(self, kind):
+                    places[kind] = None
+            elif (place := self._orderable(kind)) is not None:
+                places[kind] = place
+        return places
 
     def order_shares(self, tile: Tile) -> dict[BuildingKind, float]:
         """The share of a supply tile's draws each kind of its pool has on this map now, the
@@ -1328,11 +1340,22 @@ class Growth:
             for kind in sorted(orders.pool, key=lambda kind: -shares.get(kind, 0.0))
         }
 
-    def _ordered(self, place: _Place, big: bool, rng: np.random.Generator) -> set[Cell] | None:
+    def _ordered(
+        self, kind: BuildingKind, place: _Place | None, big: bool, rng: np.random.Generator
+    ) -> set[Cell] | None:
         """Puts up a building a supply level ordered where it is likeliest, or with `big` its big
-        works where one fits and else two of it; on land bought each only at the rule's share.
+        works where one fits and else two of it; a power plant, with no `place`, where
+        railroads.sim.power_plants puts it; on land bought each only at the rule's share.
         Returns the cells that changed, or None if there was no room for it."""
-        kind = place.ladder.kinds[0]
+        if place is None:
+            site = order_plant(self, kind)
+            if site is None:
+                return None
+            self._known |= {kind}
+            if rng.random() >= self.rule.orders_share:
+                return set()
+            self.build(Building(site, kind))
+            return {site}
         grown = MERGED[kind][0] if big and kind in MERGED else None
         cell = None if grown is None else self._drawn(place, rng, grown)
         if cell is not None:
