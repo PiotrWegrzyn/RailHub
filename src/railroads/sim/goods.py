@@ -634,6 +634,9 @@ SEATS_BOOST = 0.25
 # Machine and car works build on cast frames and engine blocks, which make them make up to this
 # much more; car works share it with the leather for their seats.
 CASTINGS_BOOST = 0.25
+# Car factories take tools and chemicals for their paint too, each worth as much to them as the seats
+# or the castings.
+CAR_BOOST = (SEATS_BOOST + CASTINGS_BOOST) * 4 / 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -819,7 +822,9 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.STOVE_TILES, 20, {Need.CLAY: 0.5, Need.SAND: 0.25, Need.HEATING: 0.5}
             ),
             BuildingKind.FOUNDRY: Recipe(Good.CASTINGS, 5, {Need.IRON: 0.38, Need.SAND: 0.19}),
-            BuildingKind.DAIRY: Recipe(Good.DAIRY, 70, {Need.MILK: 0.66}),
+            BuildingKind.DAIRY: Recipe(
+                Good.DAIRY, 70, {Need.MILK: 0.66}, {Need.CHEMICALS: 10 / 70}, boost_most=0.5
+            ),
             BuildingKind.SAUSAGE_MAKER: Recipe(
                 Good.SAUSAGES, 150, {Need.MEAT: 0.4, Need.SALT: 0.2}
             ),
@@ -876,7 +881,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.BREAD,
                 70,
                 {Need.WHEAT: 1 / 3},
-                {Need.REFINED_SUGAR: 3 / 70, Need.COCOA: 3 / 70, Need.CHEMICALS: 1 / 70},
+                {Need.REFINED_SUGAR: 3 / 70, Need.COCOA: 3 / 70, Need.CHEMICALS: 5 / 70},
                 boost_most=0.75,
             ),
             BuildingKind.JUICE_WORKS: Recipe(
@@ -936,7 +941,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.FURNITURE,
                 12,
                 {Need.PLANKS: 1.1},
-                {Need.WAX: 0.5, Need.LEATHER: 0.5, Need.CHEMICALS: 0.25},
+                {Need.WAX: 0.5, Need.LEATHER: 0.5, Need.CHEMICALS: 10 / 12},
                 boost_most=FURNITURE_BOOST,
             ),
             BuildingKind.TOOL_WORKS: Recipe(Good.TOOLS, 50, {Need.STEEL: 1.0}),
@@ -958,8 +963,8 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.CARS,
                 10,
                 {Need.STEEL: 5.0, Need.FUEL: FACTORY_FUEL / 10},
-                {Need.LEATHER: 1.5, Need.CASTINGS: 1.5, Need.TOOLS: 0.6},
-                boost_most=SEATS_BOOST + CASTINGS_BOOST,
+                {Need.LEATHER: 1.5, Need.CASTINGS: 1.5, Need.TOOLS: 0.6, Need.CHEMICALS: 3.0},
+                boost_most=CAR_BOOST,
             ),
             BuildingKind.MACHINE_WORKS: Recipe(
                 Good.MACHINERY,
