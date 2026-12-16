@@ -8,15 +8,30 @@ from screens import FakeTexture, gui_context
 
 from builders import flat_map, joined_stations
 from railroads.sim.constructions import Building, BuildingKind, Constructions
-from railroads.sim.goods import Good
+from railroads.sim.goods import Good, Need
 from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth, GrowthRule
 from railroads.ui.iso_camera import ZOOM_CELL_WIDTHS, IsoCamera
-from railroads.ui.map_overlays import LINE_GOODS_FROM, draw_supply_goods, draw_supply_lines
+from railroads.ui.map_overlays import (
+    LINE_GOODS_FROM,
+    draw_glints,
+    draw_supply_goods,
+    draw_supply_lines,
+)
 from railroads.ui.pixel import supply_line_shader
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.supply_line_shader import SupplyLineShader, corners_of
-from railroads.ui.supply_lines import MIDDLE, End, Ends, SupplyLine, line_width, supply_lines
+from railroads.ui.supply_lines import (
+    GLINT_SPEED,
+    MIDDLE,
+    End,
+    Ends,
+    Runs,
+    SupplyLine,
+    glints,
+    line_width,
+    supply_lines,
+)
 
 FARM, HOUSE = (10, 6), (10, 4)
 STATION = (6, 20)
@@ -61,7 +76,7 @@ def test_a_line_runs_from_the_farm_to_the_home_it_fed_whichever_of_them_is_looke
 
     assert line.start[:2] == middle(growth, FARM)
     assert line.end[:2] == middle(growth, HOUSE)
-    assert (line.goods, line.brings) == ((Good.WHEAT,), brings)
+    assert (line.goods, line.brings) == ((Good.WHEAT, Need.WORK), brings)
 
 
 def test_what_a_train_brought_comes_from_the_station_that_handed_it_out() -> None:
@@ -76,6 +91,55 @@ def test_what_a_train_brought_comes_from_the_station_that_handed_it_out() -> Non
 
     assert line.start[:2] == middle(growth, STATION)
     assert (line.goods, line.brings) == ((Good.BREAD,), True)
+
+
+def living_off_its_stock(bakery: Cell) -> Growth:
+    """A bakery that bakes from wheat a train brought the month before."""
+    growth, railway = joined_stations()
+    growth.build(Building(bakery, BuildingKind.BAKERY))
+    railway.station_goods(STATION).bring(Good.WHEAT, {(6, 3): 50.0})
+    growth.station_trade.hand_out_now(STATION, Good.WHEAT)
+    for _ in range(2):
+        growth.trade_goods()
+    return growth
+
+
+def brought_to(growth: Growth, cell: Cell) -> list[SupplyLine]:
+    return [line for line in lines_of(growth, cell) if line.brings]
+
+
+def test_a_works_living_off_its_stock_has_a_line_from_where_the_stock_came() -> None:
+    bakery = (6, 21)
+    growth = living_off_its_stock(bakery)
+
+    [line] = brought_to(growth, bakery)
+
+    assert line.start[:2] == middle(growth, STATION)
+    assert line.goods == (Good.WHEAT,)
+
+
+def test_goods_that_came_both_last_month_and_before_lie_on_their_line_once() -> None:
+    bakery = (6, 21)
+    growth = living_off_its_stock(bakery)
+    railway = growth.railway
+    assert railway is not None
+    railway.station_goods(STATION).bring(Good.WHEAT, {(6, 3): 10.0})
+    growth.trade_goods()
+
+    [line] = brought_to(growth, bakery)
+
+    assert line.goods == (Good.WHEAT,)
+
+
+def test_the_stock_of_a_works_pulled_down_has_no_line_to_what_stands_there_now() -> None:
+    bakery = (6, 21)
+    growth = living_off_its_stock(bakery)
+    growth.constructions.remove(growth.constructions.buildings_at(bakery)[0])
+    growth.build(Building(bakery, BuildingKind.CHURCH))
+
+    lines = brought_to(growth, bakery)
+
+    assert lines == []
 
 
 def test_two_places_trading_both_ways_have_a_line_each_way_with_its_goods_nearer_its_start() -> (
@@ -142,6 +206,38 @@ def test_a_line_arches_from_its_start_to_its_end_higher_the_further_it_goes() ->
 
     assert places.tolist() == [pytest.approx(far.start), pytest.approx(far.end)]
     assert far.start[2] < near.goods_spot[2] < far.goods_spot[2]
+
+
+def straight(seconds: float) -> np.ndarray:
+    """The glints' strokes on one line 600 points long across the screen, 3 points wide."""
+    along = np.linspace(0.0, 600.0, 25)[None]
+    on_screen = np.stack([along, np.full_like(along, 50.0)], axis=-1)
+    return glints(on_screen, along, np.array([0.25]), 3.0, seconds)
+
+
+def test_glints_run_along_a_line_the_way_its_goods_went_and_never_past_its_ends() -> None:
+    before, after = straight(1.0), straight(1.1)
+
+    whole = [(each[:, 0, 0] > 0) & (each[:, 1, 0] < 600) for each in (before, after)]
+    moved = after[whole[1]][0] - before[whole[0]][0]
+    assert moved[:, 0] == pytest.approx(0.1 * GLINT_SPEED * 3.0)
+    for strokes in (before, after):
+        assert strokes[..., 0].min() >= 0.0 and strokes[..., 0].max() <= 600.0
+        assert (strokes[:, 1, 0] > strokes[:, 0, 0]).all()
+        assert (strokes[..., 1] == 50.0).all()
+
+
+def test_only_glints_on_the_screen_are_drawn(draw_list: imgui.ImDrawList) -> None:
+    camera = IsoCamera(4.0, 4.0, 0.0, 1.0, zoom_level=5)
+    lines = [line_to(1.0), line_to(6.0)]
+    clip = ((0.0, 0.0), (1280.0, 800.0))
+
+    draw_glints(draw_list, camera, (640.0, 400.0), clip, Runs.of(lines), 0.5)
+    drawn = draw_list.vtx_buffer.size()
+    draw_glints(draw_list, camera, (9640.0, 400.0), clip, Runs.of(lines), 0.5)
+
+    assert drawn > 0
+    assert draw_list.vtx_buffer.size() == drawn
 
 
 def test_lines_are_thinner_the_further_out_the_map_is_zoomed() -> None:

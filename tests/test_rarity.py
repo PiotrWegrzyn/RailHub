@@ -1,6 +1,6 @@
 import pytest
 
-from railroads.sim.constructions import GREW_FROM, ONE_OFFS, BuildingKind
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.ports import Tier
 from railroads.sim.rarity import RARITY, WEIGHT_TARGETS
 
@@ -23,16 +23,22 @@ def test_the_rarities_set_by_hand(kind: BuildingKind, rarity: Tier) -> None:
     assert RARITY[kind] == rarity
 
 
-def test_big_and_mega_works_are_as_rare_as_the_works_they_grew_from() -> None:
-    pairs = GREW_FROM.items()
+def test_a_big_works_is_a_rarity_rarer_than_the_works_it_grew_from() -> None:
+    rarity = RARITY[BuildingKind.BIG_STEEL_MILL]
 
-    assert all(RARITY[grown] == RARITY[kind] for grown, kind in pairs)
+    assert rarity == Tier.RARE
 
 
-def test_one_off_buildings_are_legendary() -> None:
-    rarities = {RARITY[kind] for kind in ONE_OFFS}
+def test_a_mega_works_is_two_rarities_rarer_than_the_works_it_grew_from() -> None:
+    rarity = RARITY[BuildingKind.MEGA_STEEL_MILL]
 
-    assert rarities == {Tier.LEGENDARY}
+    assert rarity == Tier.EPIC
+
+
+def test_a_mega_works_is_at_most_legendary() -> None:
+    rarity = RARITY[BuildingKind.MEGA_PLANE_FACTORY]
+
+    assert rarity == Tier.LEGENDARY
 
 
 def test_rarer_buildings_aim_at_more_doublings() -> None:

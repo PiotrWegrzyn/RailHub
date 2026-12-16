@@ -18,7 +18,7 @@ from railroads.ui.map_input import key_pressed
 from railroads.ui.ornate import diamond, spaced, spaced_text
 from railroads.ui.palette import BRONZE_LIGHT
 from railroads.ui.sound_controls import draw_speaker_button
-from railroads.ui.spotlight import spot
+from railroads.ui.spotlight import locked, spot, unlocked
 from railroads.ui.theme import (
     BRASS,
     GONE,
@@ -76,7 +76,7 @@ def _draw_top_bar(app: App) -> None:
             clock.paused = not clock.paused
     imgui.align_text_to_frame_padding()
     start = imgui.get_cursor_pos_x()
-    colored(BRASS, f"{fa.ICON_FA_CLOCK}  {clock.date}")
+    colored(BRASS, f"{fa.ICON_FA_CLOCK}  {clock.day} {clock.date}")
     imgui.same_line(start + date_width() + 8)
     if toggle_button(fa.ICON_FA_PAUSE, clock.paused, "Stop time while you build (Space)"):
         clock.paused = not clock.paused
@@ -88,11 +88,12 @@ def _draw_top_bar(app: App) -> None:
             f"Run {speed} times as fast (- and = change speed)",
         ):
             clock.speed, clock.paused = speed, False
+        spot(f"speed:{speed}")
         imgui.same_line(0, 2)
     imgui.same_line(0, 6)
     diamond()
     imgui.same_line(0, 8)
-    if draw_era(app.view.railway.tiles):
+    if draw_era(app.view.railway.tiles) and (app.tiles.open or not locked("boards")):
         app.tiles.open = not app.tiles.open
     imgui.same_line(0, 8)
     diamond()
@@ -110,7 +111,8 @@ def _draw_top_bar(app: App) -> None:
         draw_view_controls(app.view)
     padding = imgui.get_style().window_padding.x
     buttons = 6 if app.saves is not None else 4
-    right = imgui.get_window_width() - padding - buttons * WINDOW_BUTTON_WIDTH - (buttons - 1) * 4
+    edge = imgui.get_window_width() - padding - imgui.calc_text_size(frame_rate(100.0)).x
+    right = edge - 8 - buttons * WINDOW_BUTTON_WIDTH - (buttons - 1) * 4
     title = app.title.upper()
     imgui.same_line(0, 8)
     room = right - imgui.get_cursor_pos_x() - 24
@@ -134,11 +136,14 @@ def _draw_top_bar(app: App) -> None:
     size = (WINDOW_BUTTON_WIDTH, 0)
     draw_speaker_button(size)
     imgui.same_line(0, 4)
-    if toggle_button(fa.ICON_FA_CHART_BAR, app.reports.open, "Reports (G)", size):
-        app.reports.open = not app.reports.open
+    with unlocked("reports", app.reports.open):
+        if toggle_button(fa.ICON_FA_CHART_BAR, app.reports.open, "Reports (G)", size):
+            app.reports.open = not app.reports.open
+    spot("reports")
     imgui.same_line(0, 4)
-    if toggle_button(fa.ICON_FA_BALANCE_SCALE, app.tiles.open, "Supply and demand (Y)", size):
-        app.tiles.open = not app.tiles.open
+    with unlocked("boards", app.tiles.open):
+        if toggle_button(fa.ICON_FA_BALANCE_SCALE, app.tiles.open, "Supply and demand (Y)", size):
+            app.tiles.open = not app.tiles.open
     spot("boards")
     imgui.same_line(0, 4)
     if toggle_button(
@@ -152,7 +157,17 @@ def _draw_top_bar(app: App) -> None:
         imgui.same_line(0, 4)
         if toggle_button(fa.ICON_FA_HOME, False, "Main menu", size):
             imgui.open_popup(LEAVE_POPUP)
+        spot("menu")
         draw_leave_popup(app)
+    rate = frame_rate(imgui.get_io().framerate)
+    imgui.same_line(imgui.get_window_width() - padding - imgui.calc_text_size(rate).x)
+    colored(BRASS, rate)
+    tip("Frames drawn a second; with nothing moving the game draws only about 10 to save power")
+
+
+def frame_rate(rate: float) -> str:
+    """How many frames are drawn a second, in words."""
+    return f"{rate:.0f} FPS"
 
 
 PAUSE_TEXT = f"{fa.ICON_FA_PAUSE}  PAUSED  -  Space to go on"
@@ -243,7 +258,9 @@ def draw_era(tiles: Tiles) -> bool:
 
 def date_width() -> float:
     """How wide the date is in its longest month, so what follows it stays put."""
-    return max(imgui.calc_text_size(f"{fa.ICON_FA_CLOCK}  {month} 8888").x for month in MONTH_NAMES)
+    return max(
+        imgui.calc_text_size(f"{fa.ICON_FA_CLOCK}  88 {month} 8888").x for month in MONTH_NAMES
+    )
 
 
 def draw_leave_popup(app: App) -> None:
@@ -299,8 +316,11 @@ def draw_view_controls(view: MapView) -> None:
     if toggle_button(f"{fa.ICON_FA_GLOBE}", minimap.world_shown, "World map (W)"):
         minimap.world_shown = not minimap.world_shown
     imgui.same_line()
-    if toggle_button(f"{fa.ICON_FA_SEARCH}", view.search.open, "Find buildings (F)"):
-        view.toggle_search()
+    with unlocked("search", view.search.open):
+        if toggle_button(f"{fa.ICON_FA_SEARCH}", view.search.open, "Find buildings (F)"):
+            view.toggle_search()
     imgui.same_line(0, 4)
-    if toggle_button(f"{fa.ICON_FA_LEAF}", view.growth_window.open, "Growth: what may come up"):
-        view.toggle_growth()
+    growth = view.growth_window.open
+    with unlocked("growth", growth):
+        if toggle_button(f"{fa.ICON_FA_LEAF}", growth, "Growth: what may come up"):
+            view.toggle_growth()

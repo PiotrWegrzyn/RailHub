@@ -4,7 +4,17 @@ import pytest
 from railroads.sim.grids import FloatArray, HexGrid
 from railroads.ui.pixel.art.lit_scene import CELL_METRES
 from railroads.ui.pixel.art.street_life import PASSERS
-from railroads.ui.pixel.kerbside import DRIVING, ROOMS, WAITING, WALKING, Stands, along_roads
+from railroads.ui.pixel.crossings import CLOSED_AT
+from railroads.ui.pixel.kerbside import (
+    DRIVING,
+    LANE,
+    ROOMS,
+    STOPS_SHORT,
+    WAITING,
+    WALKING,
+    Stands,
+    along_roads,
+)
 from railroads.ui.pixel.road_surfaces import AGES_FROM, ASPHALT, DIRT, SETTS, STREET, Streets
 from railroads.ui.pixel.sheet import SpriteSheet
 
@@ -66,7 +76,7 @@ def test_everything_drawn_for_the_streets_comes_along_some_road() -> None:
 def test_the_rooms_along_the_kerbs_are_long_enough_for_what_waits_there(age: int) -> None:
     waiting = [PASSERS[one.kind] for one in WAITING if one.ages[0] <= age <= one.ages[1]]
 
-    longest = max(2 * one.ahead * one.size for one in waiting)
+    longest = max(2 * one.ahead for one in waiting)
 
     assert longest <= ROOMS[age]
 
@@ -82,6 +92,78 @@ def test_nothing_comes_twice_along_one_road(sheet: SpriteSheet, surface: int, ag
 
     assert all(len(looks) == len(set(looks)) for looks in along)
     assert max(map(len, along)) > 2
+
+
+@pytest.mark.parametrize(("surface", "age"), [(SETTS, 2), (STREET, 3), (ASPHALT, 4), (ASPHALT, 6)])
+def test_nothing_comes_twice_along_a_road_closed_for_a_train(
+    sheet: SpriteSheet, surface: int, age: int
+) -> None:
+    roads, closed = honeycomb(surface), np.array([CLOSED_AT])
+
+    along = [
+        looks_along(along_roads(roads[n : n + 1], Streets(age >= 4, age), sheet, closed), sheet)
+        for n in range(len(roads))
+    ]
+
+    assert all(len(looks) == len(set(looks)) for looks in along)
+    assert max(map(len, along)) > 4
+
+
+def from_the_middle(
+    roads: FloatArray, stands: Stands, road: int
+) -> tuple[FloatArray, FloatArray, FloatArray]:
+    """How far along a road from its middle, and how far to the right of it, everything there
+    stands, and how far each reaches either way, in metres."""
+    x0, y0, x1, y1 = roads[road, :4]
+    ux, uy = np.array([x1 - x0, y1 - y0]) / np.hypot(x1 - x0, y1 - y0)
+    dx, dy = stands.x - (x0 + x1) / 2, stands.y - (y0 + y1) / 2
+    along, aside = (dx * ux + dy * uy) * CELL_METRES, (dy * ux - dx * uy) * CELL_METRES
+    return along, aside, stands.long * CELL_METRES
+
+
+@pytest.mark.parametrize(("surface", "age"), [(SETTS, 2), (STREET, 3), (ASPHALT, 4), (ASPHALT, 6)])
+def test_vehicles_queue_before_a_road_closed_for_a_train_and_none_stands_where_it_is(
+    sheet: SpriteSheet, surface: int, age: int
+) -> None:
+    roads, closed = honeycomb(surface), np.array([CLOSED_AT])
+    nearest, gaps, stopped = [], [], 0
+
+    for n in range(len(roads)):
+        stands = along_roads(roads[n : n + 1], Streets(age >= 4, age), sheet, closed)
+        along, aside, long = from_the_middle(roads, stands, n)
+        nearest.append((np.abs(along) - long)[long > 0].min(initial=np.inf))
+        for side in (-1, 1):
+            coming = (along * side > 0) & np.isclose(aside * side, -LANE[surface])
+            order = np.argsort(np.abs(along[coming]))
+            spots, reach = np.abs(along[coming])[order], long[coming][order]
+            gaps += list(np.diff(spots) - reach[1:] - reach[:-1])
+            stopped += bool(np.isclose(spots - reach, CLOSED_AT + STOPS_SHORT).any())
+
+    assert min(nearest) > CLOSED_AT
+    assert len(gaps) > 20 and min(gaps) > 0
+    assert stopped > len(roads)
+
+
+def test_roads_left_open_keep_all_they_have_when_another_is_closed(sheet: SpriteSheet) -> None:
+    roads = honeycomb(STREET)
+    closed = np.zeros(len(roads))
+    closed[0] = CLOSED_AT
+    here = (roads[0, :2] + roads[0, 2:4]) / 2
+
+    before, after = (
+        {
+            spot
+            for spot in zip(one.x.tolist(), one.y.tolist(), one.sprite.tolist(), strict=True)
+            if np.hypot(*(here - spot[:2])) > 0.6
+        }
+        for one in (
+            along_roads(roads, Streets(False, 3), sheet),
+            along_roads(roads, Streets(False, 3), sheet, closed),
+        )
+    )
+
+    assert before
+    assert before == after
 
 
 @pytest.mark.parametrize(("surface", "age"), [(STREET, 0), (STREET, 2), (ASPHALT, 4), (ASPHALT, 6)])

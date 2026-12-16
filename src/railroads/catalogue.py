@@ -9,6 +9,7 @@ from railroads.sim.goods import (
     FITS,
     MAKES,
     NEEDS,
+    WORK_MADE,
     Good,
     Need,
     freight_of,
@@ -139,6 +140,8 @@ class BuildingHelp:
     # From when it comes up: a year, its era, or "" for always.
     since: str
     rarity: Tier
+    # The work it makes a month, as satisfied as 100%.
+    work: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -197,6 +200,7 @@ def building_help() -> tuple[BuildingHelp, ...]:
             BUILDING_RULES[kind].space,
             _opening(kind),
             RARITY[kind],
+            WORK_MADE.get(kind, 0.0),
         )
         for kind in BuildingKind
     ]

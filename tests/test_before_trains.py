@@ -14,8 +14,10 @@ from railroads.sim.constructions import (
     TrackWidth,
 )
 from railroads.sim.grids import Cell, HexGrid
+from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel import before_trains
 from railroads.ui.pixel.before_trains import HIGH, BeforeTrains, Place
+from railroads.ui.pixel.road_surfaces import NO_STREETS, Streets
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.world import PixelWorld
 
@@ -49,13 +51,18 @@ def textures(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     yield
 
 
-def world_of(constructions: Constructions, levels: dict[Cell, int] | None = None) -> PixelWorld:
+def world_of(
+    constructions: Constructions,
+    levels: dict[Cell, int] | None = None,
+    streets: Streets = NO_STREETS,
+) -> PixelWorld:
     return PixelWorld(
         constructions.tile_map,
         constructions,
         SpriteSheet.load(),
         *PLAIN_LOOKS[HexGrid],
         station_levels=levels,
+        streets=streets,
     )
 
 
@@ -155,3 +162,20 @@ def test_works_taking_their_whole_cell_hide_a_train_behind_them() -> None:
     over = [drawn_over_part(world, (ROW, 4), (aside, 0.0)) for aside in range(-24, 25, 4)]
 
     assert max(over) == 1
+
+
+def test_what_closes_a_road_this_side_of_the_track_stands_before_a_train_and_the_far_side_behind() -> (
+    None
+):
+    constructions = line(ROW)
+    for col in (5, 6):
+        for _ in range(3):
+            constructions.build(Building((ROW, col), BuildingKind.TENEMENT))
+    world = world_of(constructions, streets=Streets(False, 3))
+    edge = (PIXEL_CELL_WIDTH / 2, 0.0)
+
+    crossed = drawn_over_part(world, (ROW, 5), edge)
+    beyond = drawn_over_part(world, (ROW, 7), edge)
+
+    assert len([one for one in world.crossings.closures() if not one.hut]) == 6
+    assert (crossed, beyond) == (1, 0)

@@ -507,6 +507,15 @@ class PixelLayer:
             clip,
         )
 
+    def drawn_from(
+        self, camera: IsoCamera, center: Vec2, clip: tuple[Vec2, Vec2]
+    ) -> tuple[tuple[int, int], int, int]:
+        """Where the picture's top left corner lies on screen in this view, how many points an
+        art pixel takes and how many pixels of the screen a point does."""
+        placement = self._placement(camera, center, clip)
+        density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
+        return placement.origin, placement.scale, density
+
     def _moved(self, camera: IsoCamera, now: float, pointer: tuple = ()) -> bool:
         """Whether chunks drawn on frames must wait because the view or the mouse (`pointer`:
         where it is and what it presses) moved a moment ago."""

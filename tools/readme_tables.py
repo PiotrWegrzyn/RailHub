@@ -263,8 +263,12 @@ def _land(land: Land) -> str:
         rules.append(f"at least {land.least_forest_nearby} forest cells around")
     if land.forest_share:
         rules.append("by the share of forest around")
-    if land.deposit is not None:
-        rules.append(f"only over {_named(land.deposit)} deposits")
+    if land.inland_plain != 1.0:
+        rules.append(
+            ("none on" if land.inland_plain == 0 else "")
+            + " flat land away from the sea and lakes"
+            + ("" if land.inland_plain == 0 else f" x{land.inland_plain:g}")
+        )
     if land.most_latitude is not None:
         rules.append(f"only within {land.most_latitude:g}° of the equator")
     if land.region is not None:

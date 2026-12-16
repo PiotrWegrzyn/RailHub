@@ -7,10 +7,13 @@ from builders import flat_map, played_game
 from railroads.saves import SavedGame, snapshot, unpickled
 from railroads.sim.constructions import LOCKED, Building, BuildingKind, Station
 from railroads.sim.game import Game
+from railroads.sim.goods import Good, Need
 from railroads.sim.grids import HEX_ROW_STEP, HexGrid
 from railroads.sim.move import Move
 from railroads.sim.regrid import regrid
+from railroads.sim.stock_sources import StockSources, rows_of
 from railroads.sim.tilemap import TileMap
+from railroads.sim.trade import sent_between
 
 DOWN, RIGHT = 2, 3
 
@@ -85,6 +88,25 @@ def test_what_the_economy_remembers_moves_with_its_cells() -> None:
         kept.growth.economy.levels.reshape(rows, cols),
     )
     assert moved.growth.year == kept.growth.year
+
+
+def test_where_goods_came_from_moves_with_its_cells() -> None:
+    saved = played_game()
+    old = saved.game.tile_map.grid
+    station, works = (int(np.ravel_multi_index(cell, old.shape)) for cell in ((8, 6), (8, 7)))
+    sent = sent_between(np.array([station]), np.array([works]), np.array([4.0]))
+    economy = saved.game.growth.economy
+    economy.stock_sources = StockSources(rows_of(Need.WHEAT, Good.WHEAT, sent))
+    economy.taken_from = {(Need.WHEAT, Good.WHEAT): {(station, works): 4.0}}
+
+    regrid(saved.game, bigger_map(saved.game), DOWN, RIGHT)
+
+    moved, new = saved.game.growth.economy, saved.game.tile_map.grid
+    station, works = (
+        int(np.ravel_multi_index(shifted(cell), new.shape)) for cell in ((8, 6), (8, 7))
+    )
+    assert moved.stock_sources.into_cell(works) == [(Need.WHEAT, Good.WHEAT, station)]
+    assert moved.taken_from == {(Need.WHEAT, Good.WHEAT): {(station, works): 4.0}}
 
 
 def test_trains_keep_their_stops_cargo_and_way_on_the_moved_map() -> None:

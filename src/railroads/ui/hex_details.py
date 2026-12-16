@@ -2,7 +2,7 @@
 what it makes, demands and takes as bonus goods, and how last month's trade went for it, what it
 must get apart from the bonus goods and boosts it can do without."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
@@ -10,6 +10,7 @@ from imgui_bundle import imgui
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import Good, Need
 from railroads.sim.ownership import CONTROL, LOT, LOTS
+from railroads.sim.reach import WIRED_REACH
 from railroads.sim.trade import Satisfaction
 from railroads.ui import kit
 from railroads.ui.hex_rows import (
@@ -26,7 +27,7 @@ from railroads.ui.hex_rows import (
 )
 from railroads.ui.ornate import badge, bar, card, section
 from railroads.ui.palette import BONUS_FILL, MADE_FILL, MET_FILL, TRACK
-from railroads.ui.spotlight import spot
+from railroads.ui.spotlight import spot, unlocked
 from railroads.ui.theme import (
     BRASS,
     GONE,
@@ -34,14 +35,16 @@ from railroads.ui.theme import (
     ICON_SIZE,
     TEXT_DIM,
     Rgba,
+    badges_of,
     building_name,
     color_u32,
     colored,
-    draw_good_icon,
+    draw_badged_icon,
     good_amount,
     good_icon,
     icon_name,
     tip,
+    with_badges,
 )
 from railroads.words import dollars
 
@@ -68,7 +71,7 @@ def draw_hex_details(details: HexDetails) -> BuildingKind | None:
         if _draw_card(row):
             shares = row.kind
     for other in details.others:
-        imgui.bullet_text(other)
+        kit.bullet(other)
     _draw_handed(details)
     return shares
 
@@ -139,8 +142,9 @@ def _draw_card_inside(row: BuildingRow) -> bool:
         _draw_recipes(row)
         _draw_recipe_book(row)
     else:
-        if row.gave:
-            _draw_goods("Makes", "taken", MADE_TIP, row.gave)
+        made = [*row.gave, *([row.work] if row.work is not None else [])]
+        if made:
+            _draw_goods("Makes", "taken", MADE_TIP, made)
         if row.needs or row.got:
             _draw_goods("Needs", "got", GOT_TIP, row.got, row.weights)
     boosting = {part.good for recipe in row.recipes for part in recipe.boosts}
@@ -164,8 +168,9 @@ def _draw_card_inside(row: BuildingRow) -> bool:
             imgui.text_disabled(f"{row.total:,} shares, none yours")
         label = "Shares"
         imgui.same_line(right - imgui.calc_text_size(label).x - 2 * kit.BUTTON_PADDING[0] - 4)
-        pressed = kit.button(f"{label}##shares{row.name}")
-        spot("buy_shares")
+        with unlocked("shares"):
+            pressed = kit.button(f"{label}##shares{row.name}")
+        spot("shares")
     return pressed
 
 
@@ -250,7 +255,9 @@ def _draw_recipes(row: BuildingRow) -> None:
             if line < len(recipe.inputs):
                 part = recipe.inputs[line]
                 imgui.table_set_column_index(1)
-                _draw_name(part, "or " if part.instead else "")
+                _draw_name(
+                    part, "or " if part.instead else "", _badged((*recipe.inputs, *recipe.boosts))
+                )
                 imgui.table_set_column_index(2)
                 _draw_amount(part, starved(part))
             imgui.table_set_column_index(3)
@@ -262,30 +269,45 @@ def _draw_recipes(row: BuildingRow) -> None:
             if line < len(recipe.outputs):
                 part = recipe.outputs[line]
                 imgui.table_set_column_index(4)
-                _draw_name(part)
+                _draw_name(part, column=_badged(recipe.outputs))
                 imgui.table_set_column_index(5)
                 _draw_amount(part, unsold(part))
         _draw_joint(arrow_x, centres)
-        if recipe.boosts:
+        work = row.work if number == len(row.recipes) - 1 else None
+        if recipe.boosts or work is not None:
             imgui.table_next_row()
             if shade:
                 imgui.table_set_bg_color(
                     imgui.TableBgTarget_.row_bg0.value, color_u32(RECIPE_SHADE)
                 )
-            imgui.table_set_column_index(1)
-            imgui.align_text_to_frame_padding()
-            imgui.text_disabled("bonus:")
-            tip("Bonus goods: it can do without them, and with them it makes more")
-            for part in recipe.boosts:
-                imgui.table_next_row()
-                if shade:
-                    imgui.table_set_bg_color(
-                        imgui.TableBgTarget_.row_bg0.value, color_u32(RECIPE_SHADE)
-                    )
+            for column, shown, hint in (
+                (1, bool(recipe.boosts), "it can do without them, and with them it makes more"),
+                (4, work is not None, "it makes them besides its goods"),
+            ):
+                if shown:
+                    imgui.table_set_column_index(column)
+                    imgui.align_text_to_frame_padding()
+                    imgui.text_disabled("bonus:")
+                    tip(f"Bonus goods: {hint}")
+        for line in range(max(len(recipe.boosts), work is not None)):
+            imgui.table_next_row()
+            if shade:
+                imgui.table_set_bg_color(
+                    imgui.TableBgTarget_.row_bg0.value, color_u32(RECIPE_SHADE)
+                )
+            if line < len(recipe.boosts):
+                part = recipe.boosts[line]
                 imgui.table_set_column_index(1)
-                _draw_name(part)
+                _draw_name(part, column=_badged((*recipe.inputs, *recipe.boosts)))
                 tip("It can do without this; with it, it makes more")
                 imgui.table_set_column_index(2)
+                _draw_amount(part, False)
+            if line == 0 and work is not None:
+                part = Part(work.good, work.wanted, work)
+                imgui.table_set_column_index(4)
+                _draw_name(part, column=_badged(recipe.outputs))
+                kit.help_mark(WORK_HELP)
+                imgui.table_set_column_index(5)
                 _draw_amount(part, False)
         notes += recipe_notes(recipe.inputs, recipe.outputs)
     imgui.end_table()
@@ -479,13 +501,19 @@ def _draw_joint(x: float, centres: list[float]) -> None:
     draw_list.add_triangle_filled((tip_x - 8, top - 5), (tip_x, top), (tip_x - 8, top + 5), colour)
 
 
-def _draw_name(part: Part, before: str = "") -> None:
-    """A good's icon and name in a table cell, after `before`."""
+def _badged(parts: Iterable[Part]) -> bool:
+    """Whether a category stands beside the icon of any of these goods (badges_of)."""
+    return any(badges_of(part.good) for part in parts)
+
+
+def _draw_name(part: Part, before: str = "", column: bool = False) -> None:
+    """A good's icon and name in a table cell, after `before`; in a `column` with goods of
+    categories every name leaves room for theirs."""
     imgui.align_text_to_frame_padding()
     if before:
         imgui.text_disabled(before)
         imgui.same_line(0, 2)
-    good_icon(part.good)
+    good_icon(part.good, column=column)
     imgui.same_line(0, 4)
     imgui.text(part.good.value)
 
@@ -531,18 +559,27 @@ def _draw_goods(
         imgui.table_setup_column("name", fixed, 0.0)
         imgui.table_setup_column(measure, stretch, 1.0)
     fill = MADE_FILL if measure == "taken" else MET_FILL
+    badged = any(badges_of(flow.good) for flow in flows)
     for flow in flows:
         imgui.table_next_column()
-        _draw_name(Part(flow.good, flow.wanted, flow))
+        _draw_name(Part(flow.good, flow.wanted, flow), column=badged)
         weight = None if weights is None else weights.get(flow.good)  # type: ignore[call-overload]
         if weight is not None:
             imgui.same_line(0, 4)
             imgui.text_disabled(f"{weight:.0%}")
             tip(f"Weighs {weight:.0%} of its satisfaction")
+        if measure == "taken" and flow.good == Need.WORK:
+            kit.help_mark(WORK_HELP)
         imgui.table_next_column()
         kit.bar(flow.done, flow.wanted, fill)
         tip(f"{amount_text(flow.done, flow.wanted)} a month")
     imgui.end_table()
+
+
+WORK_HELP = (
+    "Buildings make work when they are satisfied: all of it at 100%. "
+    f"It goes to the homes up to {WIRED_REACH} cells around."
+)
 
 
 # How big a bonus good's icon is in a card's strip of them, the gap between two, and how tall
@@ -560,14 +597,14 @@ def _draw_bonus_strip(flows: list[Flow]) -> None:
     imgui.text_disabled("Bonus")
     tip(f"Last month: {BONUS_TIP}")
     room = imgui.get_content_region_avail().x
-    per_row = max(1, int((room + BONUS_GAP) // (BONUS_ICON + BONUS_GAP)))
+    per_row = max(1, int((room + BONUS_GAP) // (with_badges(BONUS_ICON) + BONUS_GAP)))
     draw_list = imgui.get_window_draw_list()
     for index, flow in enumerate(flows):
         if index % per_row:
             imgui.same_line(0, BONUS_GAP)
-        imgui.dummy((BONUS_ICON, BONUS_ICON + BONUS_BAR + 2))
+        imgui.dummy((with_badges(BONUS_ICON), BONUS_ICON + BONUS_BAR + 2))
         low = imgui.get_item_rect_min()
-        draw_good_icon(draw_list, flow.good, (low.x, low.y), BONUS_ICON)
+        draw_badged_icon(draw_list, flow.good, (low.x, low.y), BONUS_ICON)
         top = low.y + BONUS_ICON + 2
         share = min(1.0, flow.done / flow.wanted) if flow.wanted else 0.0
         draw_list.add_rect_filled(
@@ -605,6 +642,14 @@ def draw_reserved(row: BuildingRow) -> bool | None:
     return on if clicked else None
 
 
+def _beside_if_room(label: str, right: float) -> None:
+    """Puts the next button beside the last one if it fits before `right`, else on a new line."""
+    style = imgui.get_style()
+    width = imgui.calc_text_size(label).x + 2 * style.frame_padding.x
+    if imgui.get_item_rect_max().x + style.item_spacing.x + width <= right:
+        imgui.same_line()
+
+
 def draw_shares(
     row: BuildingRow, where: str, reserve: Callable[[bool], None] | None = None
 ) -> tuple[bool, int] | None:
@@ -639,20 +684,22 @@ def draw_shares(
     if reserved is not None and reserve is not None:
         reserve(reserved)
     if row.price is not None:
+        right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
         for index, lot in enumerate(LOTS):
+            label = f"Buy {lot} for {dollars(row.price * lot / LOT)}"
             if index:
-                imgui.same_line()
+                _beside_if_room(label, right)
             imgui.begin_disabled(row.owned + lot > row.total)
-            if imgui.button(f"Buy {lot} for {dollars(row.price * lot / LOT)}"):
+            if imgui.button(label):
                 pressed = (True, lot)
             imgui.end_disabled()
-            if not index:
-                spot("buy_shares")
+            spot(f"buy_shares:{lot}")
         for index, lot in enumerate(sell_lots(row.sellable)):
+            label = f"Sell {lot or LOT} for {dollars(row.price * (lot or LOT) / LOT)}"
             if index:
-                imgui.same_line()
+                _beside_if_room(label, right)
             imgui.begin_disabled(not lot)
-            if imgui.button(f"Sell {lot or LOT} for {dollars(row.price * (lot or LOT) / LOT)}"):
+            if imgui.button(label):
                 pressed = (False, lot)
             imgui.end_disabled()
             if not lot and row.sell_from is not None:

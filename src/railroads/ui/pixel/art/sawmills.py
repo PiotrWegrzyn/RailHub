@@ -536,12 +536,12 @@ def _crosscut(p: Painter, f: Frame, u: float, v: float, rng: random.Random) -> N
     _camp_hand(p, *f.at(u + 0.1, v + 1.75), CAMP_SHIRTS[5], "saw", -1)
     for a in (-2.2, 1.6):
         for dv in (-0.6, 0.6):
-            _rod3(p, f, (u + a, v - dv, 0.0), (u + a, v + dv, 1.6), 0.17, POST)
-    _camp_log(p, f, (u - 3.0, v), (u + 3.0, v), 0.75, 0.42, rng, BROWN_BARK)
-    blade = [(u, v - 1.25, 1.8), (u, v + 1.25, 1.8), (u, v + 1.2, 1.55), (u, v, 1.38)]
-    _flat(p, f, [*blade, (u, v - 1.2, 1.55)], STEEL)
+            _rod3(p, f, (u + a, v - dv, 0.0), (u + a, v + dv, 1.35), 0.17, POST)
+    _camp_log(p, f, (u - 3.0, v), (u + 3.0, v), 0.55, 0.42, rng, BROWN_BARK)
+    blade = [(u, v - 1.25, 1.5), (u, v + 1.25, 1.5), (u, v + 1.2, 1.25), (u, v, 1.1)]
+    _flat(p, f, [*blade, (u, v - 1.2, 1.25)], STEEL)
     for dv in (-1.3, 1.3):
-        _rod3(p, f, (u, v + dv, 1.45), (u, v + dv, 2.0), 0.1, HONEY)
+        _rod3(p, f, (u, v + dv, 1.2), (u, v + dv, 1.6), 0.1, HONEY)
     _camp_hand(p, *f.at(u - 0.1, v - 1.75), CAMP_SHIRTS[2], "saw", 1)
     for a, dv in ((2.4, -1.5), (3.2, -1.2), (3.1, -2.1)):
         _camp_log(p, f, (u + a, v + dv), (u + a + 0.75, v + dv), 0.0, 0.38, rng, BROWN_BARK)

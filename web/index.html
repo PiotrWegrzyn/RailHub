@@ -163,6 +163,23 @@ Query parameters:
         return response.blob();
     }
 
+    // The same for a file the game waits for, its bytes counted as they come rather than once all
+    // of it is here, as the biggest is most of what the page loads (see bytesShare).
+    const arrived = {};
+    async function fetchedCounting(url) {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`${url}: ${response.status} ${response.statusText}`);
+        const address = new URL(url, location.href).href;
+        arrived[address] = 0;
+        const counted = new TransformStream({
+            transform(chunk, controller) {
+                arrived[address] += chunk.byteLength;
+                controller.enqueue(chunk);
+            },
+        });
+        return new Response(response.body.pipeThrough(counted)).blob();
+    }
+
     // The zipped sprites build_site.py takes out of the game's wheel, smallest first: only zooms
     // closer than a game opens on stand sprites from them, so the page starts without them and
     // brings them one at a time once the game is on its way, into the folder the game looks for
@@ -202,16 +219,13 @@ Query parameters:
     // on no menu lets it go as it starts.
     const backdrop = document.getElementById("backdrop");
     // How far the menu has got putting its layout together, from 0 to 1 (railroads.ui.menu_scene).
-    window.railroadsMenuBuilding = (share) => {
-        const percent = GAME_STARTED + Math.floor((99 - GAME_STARTED) * Math.min(1, share));
-        if (percent > reached && reached < 100) stage(percent);
-    };
+    window.railroadsMenuBuilding = (share) => { menuShare = Math.min(1, share); };
     window.railroadsMenuDrawn = () => {
         if (!backdrop.isConnected || backdrop.style.opacity === "0") return false;
         backdrop.style.opacity = "0";
         backdrop.addEventListener("transitionend", () => backdrop.remove(), { once: true });
         loader.remove();
-        stage(100);
+        ready();
         keepSnapshot();
         return true;
     };
@@ -222,12 +236,26 @@ Query parameters:
     const play = document.getElementById("play");
     const timings = {};
     const mark = (stage) => { timings[stage] = Math.round(performance.now()); };
-    // How far loading has got, by the work done: the bytes the page loads at the start (build_site.py
-    // counts them) up to BYTES_SHARE, then each stage of starting Python and the game, then the
-    // menu putting its layout together (railroadsMenuBuilding) up to 99, and 100 once it is drawn.
+    // How far loading has got: the stages it goes through, each with the percent it ends at, its
+    // part of the whole being about the part of the time it takes, and how many milliseconds it
+    // takes on a fast computer. The downloads tell how far they are by their bytes (bytesShare)
+    // and the menu by how much of its layout is done (railroadsMenuBuilding); the rest, and the
+    // menu between what it tells, move on by the time gone, ever slower towards the stage's end.
+    const STAGES = {
+        downloads: { from: 0, to: 30 },
+        packages: { from: 30, to: 45, takes: 1200 },
+        game: { from: 45, to: 60, takes: 1200 },
+        menu: { from: 60, to: 99, takes: 3500 },
+    };
+    // The bytes the page loads at the start, as build_site.py counts them.
     const LOAD_BYTES = Number("__LOAD_BYTES__") || 0;
-    const BYTES_SHARE = 60;
-    const GAME_STARTED = 80;
+    // The shown percent glides to how far loading has got within about GLIDE_MS, by at most
+    // GLIDE_MOST percent a second, rather than jump to it. Python starting holds the page up for
+    // a good part of a second at a time, of which the bar makes up at most CATCH_UP_MS at once.
+    const GLIDE_MS = 250;
+    const GLIDE_MOST = 45;
+    const CATCH_UP_MS = 150;
+    const PROGRESS_MS = 50;
     // Lines in an order shuffled for each visit.
     const shuffled = lines =>
         lines.map(line => [Math.random(), line]).sort((a, b) => a[0] - b[0]).map(([, line]) => line);
@@ -241,7 +269,7 @@ Query parameters:
     // as railroads.ui.waiting_screen.TIPS.
     const TIPS = [
         "Hexagons are bestagons!",
-        "Goods earn only when buildings take them out of your stations.",
+        "Goods lying in a station earn no freight until a building takes them out.",
         "Freight earns 20% of a good's market price for every unit buildings take out of your stations.",
         "Stations hand out to your own buildings first.",
         "Buildings hand out their goods on their own up to 6 cells away, 8 by wire, the nearest first.",
@@ -257,19 +285,24 @@ Query parameters:
         "Homes left starving for 10 years die out.",
         "Farms, mines and other producers of what the land gives never starve to death.",
         "Passengers only ride between stations of different towns.",
-        "Passengers and mail wait only a month, so fast trains pay.",
+        "Passengers and mail wait at a station for a month, and unmet demand for them lasts 3 months.",
         "Short trains of full cars pay best: every car costs a trip.",
         "A train always takes the shortest way through your track and may turn round at a station.",
         "Every 100 shares put 10% of a building's output into your stations, paid at market price.",
         "Buy shares cheap where a building starves, then feed it.",
         "A thriving building's shares are worth up to 3 times a starving one's.",
-        "With 60% of a building's shares you control it; only then do boosts like machinery work.",
+        "With 60% of a building's shares you control it and can keep its goods for your own trains.",
         "Shares bought can be sold only 5 years later.",
         "Every year you pick 2 supply tiles and 1 demand tile to go up a level.",
         "Begin 6 months in a row with your cash below zero and the company goes bankrupt.",
         "Station upkeep rises 2% a year, and far more with each level.",
         "Moving buildings out of the way of track costs more the angrier people are with you.",
         "Land past the map's edge shows before you buy it.",
+        "Workplaces give work to the homes up to 8 cells around, more of it the more satisfied they are.",
+        "3 small works of a kind close together merge into a big one, and 2 big ones into a mega one.",
+        "Trains waiting at a station fill up in the order they came, one before the next.",
+        "Left-click a station for its summary; right-click a building to see where its goods come from and go.",
+        "Supply levels put up buildings and bring new engines; demand levels open new kinds of building.",
     ];
     const TIP_MS = 8000;
     const tips = shuffled(TIPS);
@@ -280,30 +313,62 @@ Query parameters:
     }
     const tipping = setInterval(showTip, TIP_MS);
     showTip();
-    let reached = 0;
-    function showProgress() {
+    let current = STAGES.downloads;
+    let began = performance.now();
+    let menuShare = 0;
+    let shown = 0;
+    let shownAt = performance.now();
+    let isReady = false;
+
+    function bytesShare() {
+        if (!LOAD_BYTES) return 0;
         let bytes = 0;
-        for (const entry of performance.getEntriesByType("resource")) bytes += entry.decodedBodySize;
-        const share = LOAD_BYTES
-            ? Math.min(BYTES_SHARE, Math.round(BYTES_SHARE * bytes / LOAD_BYTES))
-            : 0;
-        const line = work[Math.floor(performance.now() / WORK_MS) % work.length];
-        const percent = Math.max(reached, share);
-        const text = reached >= 100 ? "Ready" : `${line} (${percent}%)...`;
-        loader.textContent = text;
-        play.disabled = reached < 100;
-        play.textContent = reached >= 100 ? "Play online" : text;
-        play.style.setProperty("--loaded", `${percent}%`);
+        for (const part of Object.values(arrived)) bytes += part;
+        for (const entry of performance.getEntriesByType("resource")) {
+            if (!(entry.name in arrived)) bytes += entry.decodedBodySize;
+        }
+        return Math.min(1, bytes / LOAD_BYTES);
     }
-    const progress = setInterval(showProgress, 200);
-    const stage = async (percent) => {
-        reached = Math.max(reached, percent);
-        if (percent >= 100) clearInterval(progress);
+
+    function stageShare() {
+        if (current === STAGES.downloads) return bytesShare();
+        const byTime = 1 - Math.exp(-(performance.now() - began) / current.takes);
+        return current === STAGES.menu ? Math.max(byTime, menuShare) : byTime;
+    }
+
+    function showProgress() {
+        const percent = Math.floor(shown);
+        const line = work[Math.floor(performance.now() / WORK_MS) % work.length];
+        const text = isReady ? "Ready" : `${line} (${percent}%)...`;
+        loader.textContent = text;
+        play.disabled = !isReady;
+        play.textContent = isReady ? "Play online" : text;
+        play.style.setProperty("--loaded", `${shown.toFixed(1)}%`);
+    }
+
+    const progress = setInterval(() => {
+        const reached = current.from + (current.to - current.from) * stageShare();
+        const gone = Math.min(performance.now() - shownAt, CATCH_UP_MS);
+        shownAt = performance.now();
+        const step = (reached - shown) * gone / GLIDE_MS;
+        shown += Math.max(0, Math.min(step, GLIDE_MOST * gone / 1000));
         showProgress();
+    }, PROGRESS_MS);
+
+    const stage = async (next) => {
+        current = next;
+        began = performance.now();
         // A pause for the page to show it, but not a frame: frames stop in a hidden tab, and
         // loading should go on behind another tab too.
         await new Promise(resolve => setTimeout(resolve, 0));
     };
+
+    function ready() {
+        isReady = true;
+        shown = 100;
+        clearInterval(progress);
+        showProgress();
+    }
 
     function downloaded() {
         let transfer = 0, body = 0;
@@ -392,6 +457,7 @@ Query parameters:
         document.getElementById("play").addEventListener("click", () => {
             window.railroadsMenuHidden = false;
             landing.remove();
+            document.getElementById("version").remove();
         }, { once: true });
     }
 
@@ -536,8 +602,8 @@ Query parameters:
         if (toMenu && !query.has("play")) showLanding();
 
         // Fetched alongside Pyodide rather than after it, as the page waits for every byte.
-        const wheel = fetched(GAME_WHEEL);
-        const imgui = fetched(IMGUI_BUNDLE);
+        const wheel = fetchedCounting(GAME_WHEEL);
+        const imgui = fetchedCounting(IMGUI_BUNDLE);
         for (const file of [wheel, imgui]) file.catch(() => {});
         // The painting and setup workers start as the page opens, their Pythons coming up
         // alongside the page's own, so they paint the menu's layout from its first frames.
@@ -562,8 +628,8 @@ Query parameters:
         pyodide.canvas.setCanvas2D(canvas);
         pyodide._api._skip_unwind_fatal_error = true;
 
-        await stage(BYTES_SHARE);
-        await pyodide.loadPackage(["micropip", "numpy", "pillow"]);
+        await Promise.all([pyodide.loadPackage(["micropip", "numpy", "pillow"]), wheel, imgui]);
+        await stage(STAGES.packages);
         const micropip = pyodide.pyimport("micropip");
         const imguiPath = `/tmp/${IMGUI_BUNDLE.split("/").pop()}`;
         pyodide.FS.writeFile(imguiPath, new Uint8Array(await (await imgui).arrayBuffer()));
@@ -571,9 +637,8 @@ Query parameters:
         pyodide.FS.unlink(imguiPath);
         pyodide.unpackArchive(await (await wheel).arrayBuffer(), "wheel");
         mark("packages");
-        await stage(70);
+        await stage(STAGES.game);
         await keepSaves(pyodide);
-        await stage(75);
         // The game starts behind the first screen rather than once Play online is pressed, so
         // its menu is drawn by then; the page says Ready only once it is (railroadsMenuDrawn).
         bringSprites(pyodide);
@@ -589,12 +654,13 @@ Query parameters:
         mark("app_started");
         if (!backdrop.isConnected) {
             loader.remove();
-            await stage(100);
+            ready();
             if (!measure) keepSnapshot();
         } else {
-            await stage(GAME_STARTED);
+            await stage(STAGES.menu);
         }
-        document.getElementById("version").remove();
+        // The game shows its version itself, but not under the first screen (showLanding).
+        if (!window.railroadsMenuHidden) document.getElementById("version").remove();
         requestAnimationFrame(() => {
             mark("first_frame");
             const gl = canvas.getContext("webgl2");

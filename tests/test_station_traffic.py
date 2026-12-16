@@ -90,7 +90,7 @@ def test_each_panel_goes_under_the_shortest_column_so_far() -> None:
 def test_every_way_a_good_can_go_is_drawn(monkeypatch: pytest.MonkeyPatch, width: float) -> None:
     drawn: list[str] = []
     monkeypatch.setattr(
-        station_stock, "draw_good_icon", lambda _list, good, *_: drawn.append(good.value)
+        station_stock, "draw_badged_icon", lambda _list, good, *_: drawn.append(good.value)
     )
     monkeypatch.setattr(glyphs, "_texture", lambda *_: FakeTexture())
     month = Moved(

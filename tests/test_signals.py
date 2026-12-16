@@ -767,6 +767,21 @@ def test_a_train_runs_on_behind_one_turning_off_at_a_junction_without_stopping_a
     assert waited == 0
 
 
+def test_a_train_follows_one_parting_from_it_once_that_one_has_its_way_past_the_junction() -> None:
+    game = game_with((WEST, EAST, TrackWidth.SINGLE), (SOUTH, EAST, TrackWidth.SINGLE))
+    leading = shuttle(game, EAST, WEST)
+    while leading.cleared <= 1.0:
+        game.railway.run(STEP)
+    junction = leading.cleared
+    following = shuttle(game, EAST, SOUTH)
+
+    while following.cleared <= 1.0:
+        game.railway.run(STEP)
+
+    assert leading.cleared > junction
+    assert leading.along < junction
+
+
 MIDDLE = (8, 11)
 
 
@@ -853,6 +868,30 @@ def test_two_trains_set_off_from_a_stop_onto_the_two_tracks_of_quadruple_track_s
     limit, held_by = signals.limit(beside)
 
     assert held_by is None and limit > beside.along
+
+
+@pytest.mark.parametrize(
+    ("track_in", "free"), [(SLOW_LANE, False), (FAST_LANE, True)], ids=["same", "other"]
+)
+def test_a_train_comes_into_a_stop_by_the_track_the_one_leaving_it_does_not_take(
+    monkeypatch: pytest.MonkeyPatch, track_in: int, free: bool
+) -> None:
+    monkeypatch.setattr(Railway, "quadruple_open", property(lambda _: True))
+    game = Game(Constructions(flat_map(rows=16, cols=24)))
+    game.finances.cash = 1e9
+    for station in (WEST, MIDDLE, EAST):
+        game.build_station(station)
+    for start, end in ((WEST, MIDDLE), (MIDDLE, EAST)):
+        assert game.lay_track(start, end, TrackWidth.QUADRUPLE).ok
+    setting_off = placed(game, MIDDLE, EAST, along=0.1, engine="big_boy", lane=SLOW_LANE)
+    coming_in = placed(game, WEST, MIDDLE, lane=track_in)
+    coming_in.lane = track_in
+    signals = Signals(game.railway.network, [setting_off, coming_in])
+
+    limit, ahead = signals.limit(coming_in)
+
+    assert (ahead is None) == free
+    assert (limit == game.railway.network.length(coming_in)) == free
 
 
 def test_a_train_coming_together_with_another_at_a_junction_of_quadruple_track_runs_beside_it(
@@ -1017,3 +1056,26 @@ def test_two_trains_going_round_corners_beside_a_cell_without_track_keep_running
     limit, _ = signals.limit(parting)
 
     assert limit >= parting.along
+
+
+@pytest.mark.parametrize(("track", "free"), [(SLOW_LANE, False), (FAST_LANE, True)])
+def test_trains_run_side_by_side_through_the_corners_of_quadruple_track_into_a_stop(
+    monkeypatch: pytest.MonkeyPatch, track: int, free: bool
+) -> None:
+    monkeypatch.setattr(Railway, "quadruple_open", property(lambda _: True))
+    game = Game(Constructions(flat_map(rows=16, cols=24)))
+    game.finances.cash = 1e9
+    top, bottom = (3, 9), (11, 9)
+    for station in (top, bottom):
+        game.build_station(station)
+    assert game.lay_track(top, bottom, TrackWidth.QUADRUPLE).ok
+    ahead = placed(game, top, bottom, cleared=None, lane=SLOW_LANE)
+    beside = placed(game, top, bottom, lane=track)
+    beside.along = ahead.along - 1.5
+    signals = Signals(game.railway.network, [ahead, beside])
+    corners = [p for p in passes(game.railway.network, beside) if p.touch]
+
+    _, held_by = signals.limit(beside)
+
+    assert corners
+    assert (held_by is None) == free

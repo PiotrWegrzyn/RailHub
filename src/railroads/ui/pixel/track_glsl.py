@@ -90,7 +90,57 @@ float settle(float at, bool even) {
     return (even ? floor(at) + 0.5 : floor(at + 0.5)) - at;
 }
 
-vec4 track(int made, vec2 uv, bool flat_laid, vec2 art, float seed, vec2 spot, vec3 below) {
+// How much of a pixel `wide` across at `x` the gaps `thin` wide between things laid every `apart`
+// take: their share of all where they lie closer than pixels do.
+float seams(float x, float apart, float thin, float wide) {
+    float from = abs(fract(x / apart + 0.5) - 0.5) * apart;
+    float line = clamp((0.5 * (thin + wide) - from) / wide, 0.0, min(1.0, thin / wide));
+    return mix(line, thin / apart, smoothstep(0.5, 1.1, wide / apart));
+}
+
+// What lies between the rails and beside them where a road crosses the track (PAVED): `along`
+// metres along the track from the middle of the road, as `far` as it reaches, and `across` metres
+// from the middle between the rails, whose tops lie `rail` metres either side of it, `wide` the
+// metres a pixel takes each way; `made` of old sleepers laid along the rails, of slabs of concrete
+// framed in steel, or of ribbed rubber (railroads.ui.pixel.crossings). The wheels' flanges run in
+// a dark gap inside each rail.
+vec3 paved(int made, float far, float along, float across, float rail, vec2 wide, vec2 art) {
+    float side = abs(across);
+    vec3 rgb;
+    if (made == @PLANKS@) {
+        float row = floor(across / 0.27);
+        ivec2 key = ivec2(int(row), int(floor((along + 40.0) / 2.7 + 0.37 * row)));
+        float tone = hash(key, 70u), grey = smoothstep(0.35, 1.0, hash(key, 72u));
+        float grain = noise(vec2(along * 1.3 + row * 5.1, across * 17.0), 71u);
+        rgb = mix(vec3(0.40, 0.31, 0.23), vec3(0.52, 0.49, 0.44), 0.75 * grey);
+        rgb *= (0.80 + 0.36 * tone) * (0.84 + 0.30 * grain);
+        float gap = seams(across, 0.27, 0.030, wide.y);
+        gap = max(gap, seams(along + 40.0 + 0.37 * 2.7 * row, 2.7, 0.045, wide.x));
+        rgb = mix(rgb, vec3(0.10, 0.08, 0.07), 0.85 * gap);
+    } else if (made == @SLABS@) {
+        int slab = int(floor(along / 1.18));
+        float tone = hash(ivec2(slab, int(sign(across) * step(rail, side))), 73u);
+        rgb = vec3(0.70, 0.685, 0.645) * (0.90 + 0.14 * tone);
+        rgb *= 0.92 + 0.15 * noise(art * 11.0, 74u);
+        rgb *= 0.90 + 0.16 * noise(art * vec2(1.7, 2.6), 75u);
+        rgb = mix(rgb, vec3(0.30, 0.27, 0.25), 0.8 * seams(along, 1.18, 0.07, wide.x));
+    } else {
+        rgb = vec3(0.235, 0.235, 0.245) * (0.92 + 0.14 * noise(art * 9.0, 76u));
+        rgb = mix(rgb, vec3(0.13), 0.55 * seams(across, 0.17, 0.05, wide.y));
+        rgb = mix(rgb, vec3(0.08), 0.8 * seams(along, 0.9, 0.05, wide.x));
+    }
+    float worn = within(rail - 0.30, rail + 0.26, side, wide.y);
+    rgb *= 1.0 - 0.14 * worn;
+    float flange = within(rail - 0.125, rail + 0.055, side, wide.y);
+    float ends = within(far - 0.09, far + 1.0, abs(along), wide.x);
+    float rim = within(@PAVED_REACH@ - 0.05, 9.0, side, wide.y);
+    rgb = mix(rgb, vec3(0.075, 0.068, 0.062), max(0.92 * flange, 0.6 * max(ends, rim)));
+    return rgb;
+}
+
+vec4 track(int made, vec2 uv, bool flat_laid, vec2 art, float seed, vec2 spot, vec4 laid,
+           float from_end, float told) {
+    vec3 below = laid.rgb;
     vec2 right = dFdx(uv), down = dFdy(uv);
     vec2 pixel = max(sqrt(right * right + down * down), vec2(1e-5));
     // How far along and across a pixel shown moves across the picture and down it.
@@ -105,6 +155,9 @@ vec4 track(int made, vec2 uv, bool flat_laid, vec2 art, float seed, vec2 spot, v
     vec2 upward = down * @RISE@ * metre;
     vec2 shade = (right * @CAST_X@ + down * @CAST_Y@) * metre;
     float lean = upward.y, fall = shade.y;
+    // What lies level with the tops of the rails is seen that much higher than the ballast.
+    float level_across = uv.y;
+    if (made == @PAVED@) uv.y -= lean * @RAIL_HIGH@;
     // Where track runs straight across the picture or up and down it, its rails and sleepers are
     // moved by less than a pixel to lie in the middles of pixels, so far off they show as sharp
     // lines rather than smeared over two: `level` and `upright` tell how straight it runs so.
@@ -117,7 +170,8 @@ vec4 track(int made, vec2 uv, bool flat_laid, vec2 art, float seed, vec2 spot, v
     // the middle of a pixel, or between two, as many pixels apart as the rails are, rounded.
     float top_line = -lean * @RAIL_HIGH@;
     float gauge_px = @GAUGE@ / max(abs(level > 0.0 ? downward.y : across.y), 1e-9);
-    float apart_px = max(1.0, floor(gauge_px + 0.5));
+    // From afar two pixels apart at the least, or the two would show as one.
+    float apart_px = max(gauge_px > 1.1 ? 2.0 : 1.0, floor(gauge_px + 0.5));
     bool even = mod(apart_px, 2.0) > 0.5;
     float moved = 0.0, settled = flat_laid ? level : 0.0;
     if (settled > 0.0) {
@@ -174,6 +228,22 @@ vec4 track(int made, vec2 uv, bool flat_laid, vec2 art, float seed, vec2 spot, v
             * lit(vec3(0.0, 0.0, 1.0), 1.0, 0.9);
         float alpha = solid + (1.0 - solid) * earth;
         return vec4(mix(dirt * earth, rgb, solid), alpha);
+    }
+    if (made == @ROADWAY@) {
+        // The road itself, rising to the rails: its own surface in the light its slope has.
+        vec3 up = vec3(0.0, 0.0, 1.0);
+        float risen = @HIGH@ + @RAIL_HIGH@;
+        vec3 slope = uv.y == 0.0 ? up : normalize(vec3(outward * sign(uv.y) * risen, @RAMP@));
+        return vec4(below * lit(slope, 1.0, 1.0) / lit(up, 1.0, 1.0), laid.a);
+    }
+    if (made == @PAVED@) {
+        // Told the same way round whichever way each of the two cells' track runs to the road.
+        float turned = outward.y > 1e-3 || (outward.y > -1e-3 && outward.x > 0.0) ? 1.0 : -1.0;
+        int of = int(floor(told / @MADE_OF@));
+        vec2 wide = vec2(pixel.x * @APART@, pixel.y);
+        vec3 rgb = paved(of, told - float(of) * @MADE_OF@, from_end * turned,
+            (level_across - moved) * turned, 0.5 * @GAUGE@ * squeeze, wide, art);
+        return vec4(rgb * lit(vec3(0.0, 0.0, 1.0), 1.0, 1.0), 1.0);
     }
     if (made == @SLEEPERS@) {
         // From afar sleepers closer together than LEAST_RUNGS pixels are drawn two or four as one,
@@ -337,6 +407,10 @@ def track_names() -> dict[str, str]:
         "TOP": shape.bank_top,
         "FOOT": shape.bank_foot,
         "APRON": shape.apron,
+        "APART": ribbons.APART,
+        "PAVED_REACH": ribbons.PAVED_REACH,
+        "RAMP": ribbons.RAMP,
+        "MADE_OF": ribbons.MADE_OF,
         "LEAST_RUNGS": ribbons.LEAST_RUNGS,
         "THICKER": ribbons.THICKER,
         "LEAST_HEAD": ribbons.LEAST_HEAD,
@@ -348,6 +422,10 @@ def track_names() -> dict[str, str]:
         "SLEEPERS": ribbons.SLEEPERS,
         "RAIL_SHADE": ribbons.RAIL_SHADE,
         "RAILS": ribbons.RAILS,
+        "ROADWAY": ribbons.ROADWAY,
+        "PAVED": ribbons.PAVED,
+        "PLANKS": ribbons.PLANKS,
+        "SLABS": ribbons.SLABS,
     }
     return (
         {name: glsl_number(float(value)) for name, value in numbers.items()}

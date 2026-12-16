@@ -355,7 +355,7 @@ def _stood(kind: str, steps: int) -> Stood:
     starts = itertools.accumulate((len(row) for row in rows), initial=0)
     places = [tuple(range(at, at + len(row))) for at, row in zip(starts, rows, strict=False)][1:]
     seen = ways @ TO_VIEWER
-    paints = _lit(model.paints, ways).tolist()
+    paints = lit(model.paints, ways).tolist()
     faces = [Face(place, OUTLINE, False) for place in places[: len(rims)]]
     ends = [*model.owned[1:].tolist(), len(model.faces)]
     for block in _in_order(model, seen, placed @ TO_VIEWER):
@@ -366,7 +366,7 @@ def _stood(kind: str, steps: int) -> Stood:
     return Stood(np.concatenate(rows), tuple(faces), tuple(places[len(rims) :]))
 
 
-def _lit(paints: Floats, ways: Floats) -> npt.NDArray[np.int64]:
+def lit(paints: Floats, ways: Floats) -> npt.NDArray[np.int64]:
     """The colours of faces turned these ways in the light."""
     shade = AMBIENT + AMBIENT_UP * ways[:, 2] + AMBIENT_FILL * np.maximum(ways @ FILL, 0.0)
     sun = SUNLIGHT * np.maximum(ways @ SUN, 0.0)

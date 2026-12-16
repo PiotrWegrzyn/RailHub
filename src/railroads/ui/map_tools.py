@@ -27,6 +27,10 @@ PREVIEW_REST_S = 0.12
 # planned over several frames rather than stalling one.
 PREVIEW_STEP_S = 0.006
 _UNFINISHED = object()
+# What the station tool says anywhere but in the cell the tutorial wants the station in.
+LOCKED_CELL = "Locked: this step of the tutorial opens only what it marks."
+MARKED_ONLY = "Not here: this step wants the track between the marked cells."
+ONLY_THERE = "Not here: this step wants the station in the marked cell."
 
 
 def _work_on[T](steps: Steps[T], seconds: float) -> T | object:
@@ -57,15 +61,23 @@ class MapTools:
         view = self._view
         build, game = view.build, view.game
         match build.tool:
+            case Tool.NONE if not view.opens(cell):
+                build.say(LOCKED_CELL)
             case Tool.NONE:
                 station = view.constructions.main_station(cell)
                 annex = view.constructions.annex_at(cell)
                 if station is None and annex is not None:
                     station = annex.station
                 if station is not None:
-                    view.open_station(station)
+                    view.glance_at(station)
                 else:
                     view.open_cell(cell)
+            case Tool.TRACK if build.track_only is not None and cell not in build.track_only:
+                build.say(MARKED_ONLY)
+            case Tool.STATION if (only := self._elsewhere(cell)) is not None:
+                build.say(ONLY_THERE)
+                if not view.in_sight(only):
+                    view.look_at(only)
             case Tool.STATION:
                 done = game.build_station(cell, self.station_ends(cell))
                 if self._said(done, "station"):
@@ -99,6 +111,11 @@ class MapTools:
                 build.track_from = cell
                 build.preview, build.preview_to = None, None
 
+    def _elsewhere(self, cell: Cell) -> Cell | None:
+        """The cell the tutorial wants the station in, if it wants it in another than this one."""
+        only = self._view.build.station_only
+        return None if only == cell else only
+
     def _said(self, done: Outcome, sound: str = "track") -> bool:
         """Tells the player how a build went, with its sound if it was done; whether it was."""
         self._view.build.say(done.message)
@@ -121,9 +138,11 @@ class MapTools:
         if build.moving is None:
             build.say("The station can't go there.")
             return
-        done = view.game.move_station(build.moving, cell, self.station_ends(cell))
+        moving = build.moving
+        done = view.game.move_station(moving, cell, self.station_ends(cell))
         if not self._said(done, "station"):
             return
+        view.summaries.station_moved(moving, cell)
         build.choose(Tool.NONE)
         view.station_window.station = cell
         view.buildings_changed(done.changed)
@@ -244,6 +263,9 @@ class MapTools:
                 f"{moving_note(platform.moved, platform.angering)}"
             )
             return
+        if build.tool == Tool.STATION and self._elsewhere(cell) is not None:
+            build.hover_note = ONLY_THERE
+            return
         quote = game.station_quote(cell)
         build.hover_note = (
             f"Not here: {quote.problem}"
@@ -317,5 +339,6 @@ class MapTools:
             build.preview_to, build.preview_for, build.preview = cell, wanted, route
             quote = None if route is None else self._view.game.track_quote(route)
             build.preview_price = None if quote is None else quote.price
+            build.preview_cells = 0 if quote is None else quote.cells
             build.preview_moved = 0 if quote is None else quote.moved
             build.preview_angering = 0 if quote is None else quote.angering

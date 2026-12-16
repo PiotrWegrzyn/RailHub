@@ -28,11 +28,12 @@ from railroads.sim.clock import (
 )
 from railroads.sim.game import Game
 from railroads.sim.lots import Lot
-from railroads.sim.steps import Steps, budgeted, finish
+from railroads.sim.steps import Steps, budgeted
 from railroads.tutorial.game import make_tutorial
 from railroads.tutorial.steps import Seen, Tutorial
 from railroads.ui import kit, spotlight
-from railroads.ui.goal_view import draw_goal_news
+from railroads.ui.build_menu import Tool
+from railroads.ui.goal_view import WORTH, draw_goal_news
 from railroads.ui.help_window import HelpWindow
 from railroads.ui.history_pictures import HistoryPictures, opening_center
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS
@@ -57,7 +58,7 @@ from railroads.ui.sound import SOUND
 from railroads.ui.theme import apply_theme, color_u32
 from railroads.ui.tiles_window import TilesWindow
 from railroads.ui.top_bar import draw_pause_banner, draw_top_bar
-from railroads.ui.tutorial_panel import draw_tutorial
+from railroads.ui.tutorial_panel import COLUMN, Place, draw_tutorial
 from railroads.ui.waiting_screen import (
     TIPS,
     WORK,
@@ -89,13 +90,10 @@ WINDOW_SIZE = (1280.0, 800.0)
 # each frame spending about WRITING_SECONDS on it: steps until that much has passed, one at least.
 WRITER = worker("saves")
 WRITING_SECONDS = 0.004
-# The least time between autosaves, in seconds of play: pickling the game stalls a frame, which at
-# the highest speed would come every few seconds.
-AUTOSAVE_GAP_S = 60.0
 # About how long each frame spends on a month, while the trains under way go on but none calls at
 # its stop: its steps are run several to a frame, so a month that costs little takes few frames.
 MONTH_FRAME_SECONDS = 0.007
-# About how long each frame spends on taking the autosave after it, while every train waits.
+# About how long each frame spends on taking a year's autosave, while every train waits.
 TAKING_SECONDS = 0.016
 # About how long each frame spends on showing what a month changed, while the trains run again: as
 # much as leaves a frame time to be drawn at full speed.
@@ -137,6 +135,8 @@ AHEAD_AFTER_S = 1.0
 GROWN = 0.85
 TAKEN_UP = 0.9
 PREPARE_STEP = 0.1
+# How far right of the middle the tutorial shows a building whose card opens on the left.
+BESIDE_CARD = 200.0
 LIVELY = Lively()
 
 
@@ -163,6 +163,8 @@ class App:
         self.tutorial = tutorial
         # The tutorial step whose cells the view was last taken to.
         self._shown_step = -1
+        # Whether a window over the whole map was open when the tutorial last looked.
+        self._map_hidden = False
         self._styled = False
         self.help = HelpWindow()
         self.tiles = TilesWindow()
@@ -172,10 +174,10 @@ class App:
         self._notice_until = 0.0
         self._autosaving: Future[object] | None = None
         self._autosave_due = False
-        self._autosaved_at = -AUTOSAVE_GAP_S
         # Kept between autosaves, which are written one at a time.
         self._autosave_memory = ReusedMemory()
-        # The month being done a step a frame, if one is, and whether it autosaved at its end.
+        # The month being done or the autosave being taken a step a frame, if one is, ending with
+        # whether an autosave is still due.
         self._turning: Steps[bool] | None = None
         # The months turned that wait on the tiles picked for the year they begin.
         self._waiting: list[int] = []
@@ -183,8 +185,7 @@ class App:
         # and the one being written with the autosave now.
         self._milestone: str | None = None
         self._writing_milestone: str | None = None
-        # Whether the month being done is over and its autosave is being taken, which every train
-        # waits for.
+        # Whether the year's autosave is being taken, which every train waits for.
         self._taking = False
         # What the player asked to leave this game for: a save to load, or the main menu.
         self.load_wanted: str | None = None
@@ -196,13 +197,16 @@ class App:
         for summary, seen in reversed(saved.summaries):
             view.summaries.add(summary)
             view.summaries.notes[0].seen = seen
+        for card, built, left in saved.glowing:
+            note = view.summaries.notes[card]
+            note.built, note.left = built, left
         if saved.camera is not None:
             x, y, zoom = saved.camera
             view.camera.center_x, view.camera.center_y, view.camera.zoom_level = x, y, zoom
         lots = saved.game.lots
         if lots is not None and saved.settings is not None:
             view.land.show_place(place_map(saved.settings), lots)
-        return cls(
+        app = cls(
             view,
             saved.title,
             saved.rng,
@@ -212,6 +216,19 @@ class App:
             saved.tutorial,
             saved.game_id,
         )
+        app._wait_on_tiles(list(saved.waiting))
+        return app
+
+    def _wait_on_tiles(self, months: list[int]) -> bool:
+        """Has these months wait on the tiles picked for the year that begins in them, if one
+        does that asks for picks; returns whether they wait."""
+        january = next((month for month in months if month % MONTHS_PER_YEAR == 0), None)
+        if january is None or not self.tiles.must_choose(
+            self.clock.first_year + january // MONTHS_PER_YEAR
+        ):
+            return False
+        self._waiting = months
+        return True
 
     @property
     def game(self) -> Game:
@@ -229,6 +246,12 @@ class App:
             (camera.center_x, camera.center_y, camera.zoom_level),
             self.tutorial,
             self.game_id,
+            tuple(
+                (card, note.built, note.left)
+                for card, note in enumerate(self.view.summaries.notes)
+                if note.built
+            ),
+            tuple(self._waiting),
         )
 
     def tell(self, notice: str) -> None:
@@ -255,7 +278,7 @@ class App:
                 self._roll_on(seconds)
         elif self._waiting and not self.tiles.choosing:
             months, self._waiting = self._waiting, []
-            self._turning = self._months(months)
+            self._turning = self._months(months, saved=True)
             self._turn_once()
         elif goal.bankrupt is None and not goal.news and not self.tiles.choosing:
             # Time waits while the player reads news of the target or bankruptcy, and picks
@@ -278,21 +301,31 @@ class App:
 
     def _let_time_pass(self, seconds: float) -> None:
         """Moves the trains and the clock on; a month that begins is done a step a frame from
-        here, the trains under way and the clock going on meanwhile, and saved after it ends."""
+        here, the trains under way and the clock going on meanwhile. The game is autosaved as a
+        year begins: behind the screen the player picks its tiles on or, in a year that asks for
+        none, after its first month."""
         self.view.time_passed(self.clock.months_in(seconds))
         self._keep_trains_smooth()
         first = self.clock.months
         turned = self.clock.advance(seconds)
         if turned:
             months = list(range(first + 1, first + 1 + turned))
-            januaries = [month for month in months if month % MONTHS_PER_YEAR == 0]
-            if januaries and self.tiles.must_choose(
-                self.clock.first_year + januaries[0] // MONTHS_PER_YEAR
-            ):
-                self._waiting = months
+            if self._asks_for_cards() and self._wait_on_tiles(months):
+                if self.tutorial is not None and self.tutorial.current is not None:
+                    self.tiles.open = False
+                    self.tutorial.cards_come()
+                for month in months:
+                    self._note_milestone(month)
+                self._turning = self._take_autosave()
                 return
             self._turning = self._months(months)
             self._turn_once()
+
+    def _asks_for_cards(self) -> bool:
+        """Whether the game waits for the new year's cards: always but in the tutorial, which
+        asks for them only in its lesson on them and once it is over."""
+        step = None if self.tutorial is None else self.tutorial.current
+        return step is None or step.cards
 
     def _roll_on(self, seconds: float) -> None:
         """Moves the clock and the trains under way on while a month goes on, up to the next
@@ -302,34 +335,49 @@ class App:
             self.view.trains_roll(clock.months_in(seconds))
             clock.advance(seconds)
 
-    def _months(self, months: list[int]) -> Steps[bool]:
-        """The months' steps and, if an autosave can start once they end, its snapshot's steps
-        while all of the game waits; returns whether it started one. A month that begins a
-        milestone year has the autosave after it kept as that year's milestone, however soon
-        after the last; milestones are kept only on the staging build (railroads.channel)."""
+    def _months(self, months: list[int], saved: bool = False) -> Steps[bool]:
+        """The months' steps and, if a year begins in them and the game wasn't `saved` while the
+        player picked its tiles, the autosave's (_take_autosave); returns whether one is still
+        due."""
+        new_year = False
         for month in months:
             steps = self.view.month_steps(self.rng, self.clock.date_of(month))
             yield from budgeted(steps, MONTH_FRAME_SECONDS)
-            year, month_of_year = divmod(month, MONTHS_PER_YEAR)
-            year += self.clock.first_year
-            milestone = month_of_year == 0 and is_milestone_year(year) and channel.STAGING
-            if milestone and self.saves is not None:
-                self._milestone = milestone_name(self.title, year)
-        if not self._can_autosave() or not self._autosave_time():
+            if month % MONTHS_PER_YEAR == 0 and not saved:
+                new_year = True
+                self._note_milestone(month)
+        if not new_year:
             return False
+        return (yield from self._take_autosave())
+
+    def _take_autosave(self) -> Steps[bool]:
+        """The steps of the autosave's snapshot, all of the game waiting meanwhile, and the start
+        of writing it; returns whether it is still due, the last one being written yet."""
+        if self.saves is None:
+            return False
+        if self._autosaving is not None:
+            return True
         self._taking = True
         yield
-        self._autosaved_at = time.monotonic()
         try:
             steps = snapshot_steps(self.saved(), self._autosave_memory)
             taken = yield from budgeted(steps, TAKING_SECONDS)
         except SaveError as error:
             self._autosave_failed(error)
-            return True
+            return False
         finally:
             self._taking = False
         self._write_autosave(taken)
-        return True
+        return False
+
+    def _note_milestone(self, month: int) -> None:
+        """Has the next autosave kept as the year's milestone too if a month begins a milestone
+        year, only on the staging build (railroads.channel)."""
+        years, month_of_year = divmod(month, MONTHS_PER_YEAR)
+        year = self.clock.first_year + years
+        milestone = month_of_year == 0 and is_milestone_year(year) and channel.STAGING
+        if milestone and self.saves is not None:
+            self._milestone = milestone_name(self.title, year)
 
     def _turn_once(self) -> None:
         assert self._turning is not None
@@ -337,7 +385,7 @@ class App:
             next(self._turning)
         except StopIteration as done:
             self._turning = None
-            self._autosave_due = not done.value
+            self._autosave_due = self._autosave_due or done.value
 
     def _draw(self) -> None:
         if self._escape_pressed():
@@ -347,7 +395,12 @@ class App:
         self.view.covered = bool(self.tiles.open or self.tiles.choosing)
         self.view.gui()
         self.help.draw()
-        self.tiles.draw(self.view.railway.tiles)
+        step = None if self.tutorial is None else self.tutorial.current
+        self.tiles.draw(
+            self.view.railway.tiles,
+            0.0 if step is None else COLUMN,
+            self.view.growth.order_shares,
+        )
         if self.reports.open:
             growth = self.view.growth
             railway = self.view.railway
@@ -368,19 +421,34 @@ class App:
             draw_pause_banner(*self.view.map_rect)
         if self.tutorial is not None:
             goal = self.game.goal
-            held_up = bool(self.tiles.open or self.tiles.choosing or goal.news or goal.bankrupt)
-            draw_tutorial(self.tutorial, in_front=not held_up)
+            choosing = self.tiles.choosing and (step is None or not step.cards)
+            held_up = bool(choosing or goal.news or goal.bankrupt)
+            draw_tutorial(self.tutorial, self._tutorial_place(), in_front=not held_up)
             if self._turning is None:
-                self.tutorial.update(self.game, self.seen())
+                passed = 0.0 if held_up else imgui.get_io().delta_time
+                self.tutorial.update(self.game, self.seen(), passed)
         typing = imgui.get_io().want_text_input
         if not typing and imgui.is_key_pressed(imgui.Key.h, repeat=False):
             self.help.open = not self.help.open
         if not typing and imgui.is_key_pressed(imgui.Key.y, repeat=False):
-            self.tiles.open = not self.tiles.open
+            self.tiles.open = not self.tiles.open and not spotlight.locked("boards")
         if not typing and imgui.is_key_pressed(imgui.Key.g, repeat=False):
-            self.reports.open = not self.reports.open
+            self.reports.open = not self.reports.open and not spotlight.locked("reports")
         if not typing and imgui.is_key_pressed(imgui.Key.f5, repeat=False):
             self.toggle_saves()
+
+    def _window_over_map(self) -> bool:
+        """Whether the trains window or a station's covers the map."""
+        return self.view.build.trains.open or self.view.station_window_shown
+
+    def _tutorial_place(self) -> Place:
+        """Where the tutorial stands: clear of the windows open and what the step is about."""
+        if self.tiles.open or self.tiles.choosing:
+            return Place.RIGHT
+        if self._window_over_map():
+            return Place.BOTTOM_LEFT
+        step = None if self.tutorial is None else self.tutorial.current
+        return Place.LEFT if step is not None and step.on_left else Place.RIGHT
 
     @staticmethod
     def _escape_pressed() -> bool:
@@ -394,12 +462,14 @@ class App:
         )
 
     def escape(self) -> None:
-        """Cancels what is half built or, with nothing half built, closes every open window at
-        once; the tutorial stays."""
+        """Cancels what is half built, else puts away the tool in hand or, with none in hand,
+        closes every open window at once; the tutorial stays."""
         build = self.view.build
-        busy = build.busy
-        build.stop()
-        if not busy:
+        if build.busy:
+            build.stop()
+        elif build.tool != Tool.NONE:
+            build.choose(Tool.NONE)
+        else:
             self.close_windows()
 
     def close_windows(self) -> None:
@@ -408,27 +478,97 @@ class App:
 
     def _point_the_way(self) -> None:
         """Frames what the tutorial's step wants clicked and marks its cells on the map, until
-        it is done, and takes the view to those cells as the step begins."""
+        its task is done. As a step begins, the tool in hand is put away,
+        so a click too many on Next builds nothing, unless the step came by itself and wants that
+        very tool, time slows to its usual speed, so months don't
+        pass while the player reads, the view goes to the step's cells, and unless it goes on in
+        the trains window the windows over the map close and the lens goes off."""
         tutorial = self.tutorial
-        step = None if tutorial is None or tutorial.done else tutorial.current
-        spotlight.want(() if step is None else step.spots)
-        self.view.spotlit = [] if step is None else step.cells(self.game)
-        if step is not None and tutorial is not None and tutorial.step != self._shown_step:
+        if tutorial is None:
+            spotlight.want(())
+            spotlight.lock_but(None)
+            return
+        step = tutorial.current
+        (left, _), (right, _) = self.view.map_rect
+        if step is not None and tutorial.step != self._shown_step and right > left:
+            begun = self._shown_step >= 0
             self._shown_step = tutorial.step
-            if self.view.spotlit:
-                self.view.show(self.view.spotlit)
+            if begun:
+                tool = f"tool:{self.view.build.tool.value}"
+                wanted = step.spots(self.game, self.seen())
+                if not tutorial.by_itself or tool not in wanted:
+                    self.view.build.choose(Tool.NONE)
+                self.clock.speed = 1
+                if step.in_windows:
+                    self.view.station_window.station = self.view.glanced = None
+                else:
+                    self.close_windows()
+                    self.view.lens = None
+            if cells := step.sights(self.game) or step.cells(self.game):
+                self.view.show(cells, BESIDE_CARD if step.opens_card else 0.0, fly=begun)
+        hidden = self.tiles.open or self._window_over_map()
+        if hidden and not self._map_hidden:
+            # A building's card left open stays in front of every window and would hide the step.
+            self.view.selected = self.view.shares_of = None
+        self._map_hidden = hidden
+        self._lock_the_rest(tutorial)
+        self.view.covered_right = (
+            COLUMN if step is not None and self._tutorial_place() == Place.RIGHT else 0.0
+        )
+        asked = tutorial.asked
+        if asked is None or (asked.task and tutorial.done):
+            spotlight.want(())
+            self.view.spotlit = {}
+            return
+        spotlight.want(tutorial.spots(self.game, self.seen()), asked.drags)
+        stations = self.view.constructions
+        self.view.spotlit = {
+            cell: asked.place
+            if stations.main_station(cell) is None
+            else self.view.railway.name_of(cell)
+            for cell in asked.cells(self.game)
+        }
+
+    def _lock_the_rest(self, tutorial: Tutorial) -> None:
+        """Lets only what the tutorial's step wants clicked open anything or be built; moving and
+        zooming the map, the speed, the menu and closing what is open always work."""
+        view, asked = self.view, tutorial.asked
+        works = tutorial.works(self.game, self.seen())
+        spotlight.lock_but(works)
+        view.build.station_only = tutorial.station
+        cells = None if works is None or asked is None else frozenset(asked.cells(self.game))
+        building = works is not None and any(name.startswith("tool:") for name in works)
+        building = building or view.build.tool != Tool.NONE
+        view.build.track_only = cells
+        view.opens_only = frozenset() if cells is not None and building else cells
 
     def seen(self) -> Seen:
         """What the player has open and turned on, for the tutorial."""
         view = self.view
+        trains = view.build.trains
         io = imgui.get_io()
         moods = io.key_shift and not io.want_text_input
         return Seen(
             lens="satisfaction" if moods else None if view.lens is None else view.lens.value,
             selected=view.selected,
             boards_open=self.tiles.open,
-            buying_train=view.build.trains.buy.open,
+            reports_open=self.reports.open,
+            worth_shown=WORTH.hovered,
+            trains_tab=trains.tab if trains.open else None,
+            schedule=trains.chosen_schedule,
+            buying_train=trains.buy.open,
+            engine=trains.buy.engine,
+            speed=0 if self.clock.paused else self.clock.speed,
+            laying=view.build.track_width if view.build.tool == Tool.TRACK else None,
+            cards=self._cards_at(),
         )
+
+    def _cards_at(self) -> str | None:
+        """Where the player is with the new year's cards (Seen.cards); chosen once the year they
+        were for has begun."""
+        if self.tiles.choosing:
+            return self.tiles.board.value
+        return "chosen" if self.tiles.confirmed and not self._waiting else None
 
     def _keep_trains_smooth(self) -> None:
         """Has the next frame drawn at full speed while a train runs. A few seconds after the
@@ -450,7 +590,6 @@ class App:
         written."""
         if not self._can_autosave():
             return
-        self._autosaved_at = time.monotonic()
         try:
             taken = snapshot(self.saved(), self._autosave_memory)
         except SaveError as error:
@@ -466,11 +605,6 @@ class App:
     def _can_autosave(self) -> bool:
         return self.saves is not None and self._autosaving is None
 
-    def _autosave_time(self) -> bool:
-        """Whether AUTOSAVE_GAP_S have passed since the last autosave, or a milestone waits."""
-        gone = time.monotonic() - self._autosaved_at
-        return gone >= AUTOSAVE_GAP_S or self._milestone is not None
-
     def _write_autosave(self, taken: Snapshot) -> None:
         assert self.saves is not None
         milestone, self._milestone = self._milestone, None
@@ -481,26 +615,20 @@ class App:
         else:
             self._autosaving = WRITER.submit(self.saves.autosave, taken, milestone)
 
-    def _start_due_autosave(self, right_away: bool = False) -> None:
-        """Starts the autosave a month asked for once the last one is written, no month is half
-        done and, unless `right_away`, AUTOSAVE_GAP_S have passed since the last, so a month
-        that ends while an autosave is still being written is saved after it rather than not
-        at all."""
+    def _start_due_autosave(self) -> None:
+        """Starts the autosave the new year asked for while the last was still being written, once
+        that one is written and no month is half done."""
         if self._autosave_due and self._autosaving is None and self._turning is None:
-            if not self._autosave_time() and not right_away:
-                return
             self._autosave_due = False
             self.autosave()
 
     def finish_autosave(self) -> None:
         """Finishes a month being done, then waits for the autosave being written and for one
         that is due."""
-        if self._turning is not None:
-            autosaved = finish(self._turning)
-            self._turning = None
-            self._autosave_due = not autosaved
+        while self._turning is not None:
+            self._turn_once()
         self._finish_writing()
-        self._start_due_autosave(right_away=True)
+        self._start_due_autosave()
         self._finish_writing()
 
     def _finish_writing(self) -> None:
@@ -642,9 +770,10 @@ class Shell:
         pictures = HistoryPictures(self._window, see, over_ground)
         return (yield from make_game_steps(settings, self.report, self.advance, pictures))
 
-    def start_tutorial(self) -> None:
-        """Starts the tutorial's premade game (railroads.tutorial), the same every time."""
-        self._begin("Setting up the tutorial", lambda: _at_once(make_tutorial))
+    def start_tutorial(self, chapter: int = 0) -> None:
+        """Starts the tutorial's premade game (railroads.tutorial) from a chapter, the same every
+        time."""
+        self._begin("Setting up the tutorial", lambda: _at_once(lambda: make_tutorial(chapter)))
 
     def load(self, name: str) -> None:
         self._begin(f"Loading '{name}'", lambda: _at_once(lambda: self.saves.load(name)))
@@ -814,8 +943,8 @@ class Shell:
         match choice:
             case NewGameChoice(settings):
                 self.start(settings)
-            case TutorialChoice():
-                self.start_tutorial()
+            case TutorialChoice(chapter):
+                self.start_tutorial(chapter)
             case LoadChoice(name):
                 self.load(name)
             case QuitChoice() if IN_BROWSER:

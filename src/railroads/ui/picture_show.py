@@ -70,7 +70,6 @@ class PictureShow:
             shader.set_cells(
                 cell_info(
                     picture.biomes,
-                    ground.deposits,
                     ground.hills,
                     ground.mountains,
                     ground.streams,

@@ -35,7 +35,7 @@ from railroads.ui.pixel.art.homes import (
 from railroads.ui.pixel.art.homesteads import _wheel
 from railroads.ui.pixel.art.nature import stand_tree
 from railroads.ui.pixel.art.painter import RGB, Painter, Sprite, shade
-from railroads.ui.pixel.art.parts import BEAST, METRE, _bar, _turned
+from railroads.ui.pixel.art.parts import METRE, _bar, _turned
 from railroads.ui.pixel.art.yards import (
     LEFT_WING,
     RIGHT_WING,
@@ -864,41 +864,40 @@ def _date_store(
 
 
 def _camel(p: Painter, x: float, y: float) -> None:
-    """A camel couched on the ground facing left, drawn twice its size: its legs folded under
+    """A camel couched on the ground facing left: its legs folded under
     its body, its hump under a red striped blanket, its long neck curving up to its head."""
-    b = BEAST
-    _oval_glaze(p, x - 1.0 * b, y - 0.2 * b, x + 1.2 * b, y + 0.25 * b, CAST, 0.25)
-    p.blob(x - 0.85 * b, y - 0.75 * b, x + 0.9 * b, y + 0.05 * b, shade(CAMEL, 0.82))
-    p.blob(x - 0.8 * b, y - 0.8 * b, x + 0.75 * b, y - 0.05 * b, CAMEL)
-    p.blob(x - 0.35 * b, y - 1.25 * b, x + 0.45 * b, y - 0.55 * b, CAMEL)
+    _oval_glaze(p, x - 1.0 * M, y - 0.2 * M, x + 1.2 * M, y + 0.25 * M, CAST, 0.25)
+    p.blob(x - 0.85 * M, y - 0.75 * M, x + 0.9 * M, y + 0.05 * M, shade(CAMEL, 0.82))
+    p.blob(x - 0.8 * M, y - 0.8 * M, x + 0.75 * M, y - 0.05 * M, CAMEL)
+    p.blob(x - 0.35 * M, y - 1.25 * M, x + 0.45 * M, y - 0.55 * M, CAMEL)
     p.polygon(
         [
-            (x - 0.4 * b, y - 1.05 * b),
-            (x + 0.45 * b, y - 1.05 * b),
-            (x + 0.5 * b, y - 0.55 * b),
-            (x - 0.45 * b, y - 0.55 * b),
+            (x - 0.4 * M, y - 1.05 * M),
+            (x + 0.45 * M, y - 1.05 * M),
+            (x + 0.5 * M, y - 0.55 * M),
+            (x - 0.45 * M, y - 0.55 * M),
         ],
         BLANKET,
         shade(BLANKET, 0.6),
     )
     for k in range(3):
-        yy = y - (0.95 - 0.15 * k) * b
+        yy = y - (0.95 - 0.15 * k) * M
         p.line(
-            [(x - 0.42 * b, yy), (x + 0.47 * b, yy)], (226, 196, 90) if k % 2 == 0 else (60, 60, 90)
+            [(x - 0.42 * M, yy), (x + 0.47 * M, yy)], (226, 196, 90) if k % 2 == 0 else (60, 60, 90)
         )
     neck = [
-        (x - 0.7 * b, y - 0.55 * b),
-        (x - 1.05 * b, y - 0.9 * b),
-        (x - 1.2 * b, y - 1.4 * b),
-        (x - 1.05 * b, y - 1.45 * b),
-        (x - 0.9 * b, y - 1.0 * b),
-        (x - 0.55 * b, y - 0.75 * b),
+        (x - 0.7 * M, y - 0.55 * M),
+        (x - 1.05 * M, y - 0.9 * M),
+        (x - 1.2 * M, y - 1.4 * M),
+        (x - 1.05 * M, y - 1.45 * M),
+        (x - 0.9 * M, y - 1.0 * M),
+        (x - 0.55 * M, y - 0.75 * M),
     ]
     p.polygon(neck, CAMEL, shade(CAMEL, 0.7))
-    p.blob(x - 1.55 * b, y - 1.65 * b, x - 1.0 * b, y - 1.35 * b, CAMEL)
-    p.blob(x - 1.35 * b, y - 1.6 * b, x - 1.25 * b, y - 1.52 * b, (40, 32, 28))
+    p.blob(x - 1.55 * M, y - 1.65 * M, x - 1.0 * M, y - 1.35 * M, CAMEL)
+    p.blob(x - 1.35 * M, y - 1.6 * M, x - 1.25 * M, y - 1.52 * M, (40, 32, 28))
     for dx in (-0.6, -0.1, 0.4):
-        p.line([(x + dx * b, y), (x + (dx + 0.35) * b, y + 0.02 * b)], shade(CAMEL, 0.6))
+        p.line([(x + dx * M, y), (x + (dx + 0.35) * M, y + 0.02 * M)], shade(CAMEL, 0.6))
 
 
 def _draw_well(p: Painter, f: Frame, u: float, v: float) -> None:

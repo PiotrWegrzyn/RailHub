@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
-from railroads.sim.goods import Good
+from railroads.sim.goods import Good, Mix
 from railroads.sim.grids import Cell
 from railroads.sim.railway import NO_WAY_ON, Railway
 from railroads.sim.train_names import Category, category
@@ -27,9 +27,11 @@ from railroads.ui.theme import (
     TEXT_DIM,
     color_u32,
     colored,
+    draw_badged_icon,
     draw_good_icon,
     draw_small_car,
     gathered,
+    icon_width,
     tip,
 )
 from railroads.words import dollars, plural, tonnes_text
@@ -218,7 +220,7 @@ def draw_engine_icon(
     high = (low.x + ICON_BOX[0], low.y + ICON_BOX[1])
     draw_list.add_rect_filled(low, high, color_u32(PICTURE_BACK), 3.0)
     density = max(1, round(imgui.get_io().display_framebuffer_scale.x))
-    texture, (width, height) = picture(train.engine, density)
+    texture, (width, height) = picture(train.engine, 2 * density)
     room = (ICON_BOX[0] - 2 * FRAME_WIDTH - 2, ICON_BOX[1] - 2 * FRAME_WIDTH - 2)
     scale = min(room[0] / width, room[1] / height)
     left = low.x + (ICON_BOX[0] - width * scale) / 2
@@ -311,8 +313,12 @@ class TrainTable:
             | imgui.TableFlags_.hideable.value
         )
         outer = (0.0, 0.0)
+        kept = [row for row in rows if self.keeps(row)]
+        header = imgui.get_text_line_height() + 2 * imgui.get_style().cell_padding.y
+        if not kept and not rows_shown:
+            # Only the heads, so the words saying there are none stand right under them.
+            outer = (0.0, header + row_pitch())
         if rows_shown:
-            header = imgui.get_text_line_height() + 2 * imgui.get_style().cell_padding.y
             outer = (0.0, header + min(max(len(rows), 1), rows_shown) * row_pitch())
         if not imgui.begin_table("trains", len(COLUMNS), flags, outer):
             return None, False
@@ -341,7 +347,6 @@ class TrainTable:
             spec = specs.get_specs(0)
             self.sorted_by = spec.column_index
             self.descending = spec.get_sort_direction() == imgui.SortDirection.descending
-        kept = [row for row in rows if self.keeps(row)]
         shown = sort_rows(kept, self.sorted_by, self.descending)
         self.shown = [row.train.name for row in shown]
         clipper = imgui.ListClipper()
@@ -355,7 +360,9 @@ class TrainTable:
         imgui.end_table()
         if not shown:
             imgui.text_disabled(
-                "This schedule has no trains." if rows else "You have no trains yet."
+                "You have no trains yet."
+                if schedules and not rows
+                else "This schedule has no trains."
             )
         return clicked, twice
 
@@ -453,8 +460,12 @@ def draw_cargo_counts(cars: list[tuple[Cargo, int]], hint: str) -> Cargo | None:
         if number:
             imgui.same_line(0, 6)
         imgui.set_cursor_pos_y(top)
-        imgui.dummy((CAR_ICON, CAR_ICON))
-        draw_good_icon(imgui.get_window_draw_list(), cargo, imgui.get_item_rect_min(), CAR_ICON)
+        low = imgui.get_cursor_screen_pos()
+        imgui.dummy((icon_width(cargo, CAR_ICON), CAR_ICON))
+        if isinstance(cargo, Mix):
+            draw_good_icon(imgui.get_window_draw_list(), cargo, low, CAR_ICON)
+        else:
+            draw_badged_icon(imgui.get_window_draw_list(), cargo, low, CAR_ICON)
         if imgui.is_item_hovered():
             hovered = cargo
         tip(f"{cargo.value}: {count} {plural('car', count)} {hint}")

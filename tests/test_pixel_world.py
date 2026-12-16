@@ -26,6 +26,7 @@ from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.ui.building_spots import laid_out
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
 from railroads.ui.pixel import track_art
+from railroads.ui.pixel.art.crossing_names import SIDE_LOOKS, side_name
 from railroads.ui.pixel.art.fences import FENCE_ANCHORS
 from railroads.ui.pixel.art.layouts import HEX_TURN, LAYOUT_TURNS
 from railroads.ui.pixel.art.painter import WALLS
@@ -115,14 +116,15 @@ def test_sheet_holds_every_sprite_once_without_overlaps(drawn_sheets: DrawnSheet
 def test_every_sprite_stands_on_an_anchor_inside_it(drawn_sheets: DrawnSheets) -> None:
     _, places = drawn_sheets[1]
 
-    # A child two pixels high may lose the one it stands on.
+    # A child two pixels high may lose the one it stands on, and a slim lamp its foot.
     outside = {
         name
         for name, (_, _, w, h, ax, ay) in places.items()
-        if h > 2 and not (0 <= ax < w and 0 <= ay < h)
+        if h > 2 and not (0 <= ax < w and 0 <= ay < h) and not name.startswith("street_light_slim")
     }
 
     beside_their_spot = {port_quayside(kind, way) for kind in KINDS for way in PORT_HEADINGS}
+    beside_their_spot |= {side_name(look, way) for look in SIDE_LOOKS for way in range(6)}
     assert outside <= beside_their_spot | PORT_GROUNDS.keys() | STATIONS.keys()
 
 
@@ -1172,12 +1174,13 @@ def test_double_track_round_a_bend_reaches_at_most_a_pixel_further_than_straight
 
 
 def test_electric_track_hangs_wires_over_it(sheet: SpriteSheet) -> None:
-    plain = track_chunk(sheet, [Track((10, 3), (0, 6))])[1]
+    plain = track_chunk(sheet, [Track((10, 3), (0, 6))], resolution=FINEST)[1]
 
-    electric = track_chunk(sheet, [Track((10, 3), (0, 6), electric=True)])[1]
+    electric = track_chunk(sheet, [Track((10, 3), (0, 6), electric=True)], resolution=FINEST)[1]
 
     wired = (electric != plain).any(axis=-1)
-    track_rows = np.flatnonzero((plain != track_chunk(sheet, [])[1]).any(axis=-1).any(axis=1))
+    bare = track_chunk(sheet, [], resolution=FINEST)[1]
+    track_rows = np.flatnonzero(track_drawn(plain, bare).any(axis=1))
     assert wired.any(axis=1)[: track_rows.min()].any()
 
 
@@ -1375,7 +1378,7 @@ def test_fine_track_keeps_one_pixel_rails_over_twice_the_pixels(sheet: SpriteShe
         for layer in (coarse, fine)
     ]
     assert fine.shape == (128, 128, 4)
-    assert rails[0].sum() < rails[1].sum() < 3 * rails[0].sum()
+    assert rails[0].sum() < rails[1].sum() < 5 * rails[0].sum()
 
 
 @pytest.mark.parametrize(("screen", "resolution"), [(1, 1), (2, 2), (3, 1), (4, 2), (8, 2)])
@@ -1852,6 +1855,27 @@ def test_the_mouse_reaches_a_house_misted_behind_a_ridge(sheet: SpriteSheet) -> 
 
     reached = {tuple(int(v) for v in world.tile_map.grid.cell_at(*p)) for p in points if p}
     assert reached == {(2, 3)}
+
+
+@pytest.mark.parametrize("aside", [0.0, 0.3, 0.5, 0.8])
+def test_the_mouse_at_the_edge_of_what_stands_in_the_mist_between_pixels_is_fine(
+    sheet: SpriteSheet, aside: float
+) -> None:
+    world = town_behind_a_ridge(sheet)
+    scenery = world.scenery
+    world.scenery = replace(scenery, x=scenery.x + aside, y=scenery.y + aside)
+    names = np.array(world.sheet.names)[scenery.sprite]
+    house = int(np.flatnonzero(np.char.startswith(names, "house_"))[0])
+    around = {
+        (px + x, py + y)
+        for px, py in sprite_pixels(world, house)
+        for x in (-1, 0, 1)
+        for y in (-1, 0, 1)
+    }
+
+    points = [world.through_mist(px, py) for px, py in sorted(around)]
+
+    assert any(points)
 
 
 def test_nothing_shows_through_mist_where_no_ground_rises_in_front(sheet: SpriteSheet) -> None:

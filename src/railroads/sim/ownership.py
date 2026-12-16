@@ -2,9 +2,8 @@
 each kind in each cell, and what buying or selling them fetches.
 
 Every building is SHARES shares, bought and sold LOTS at a time. Holding CONTROL of the shares of
-the buildings of a kind in a cell gives the player control of them: only then do the boosts only their
-own take (railroads.sim.goods.OWNED_BOOSTS) work on them, on the whole of them, and stations hand the
-whole of them what they need before anyone else's, not just the player's part; and the player
+the buildings of a kind in a cell gives the player control of them: stations then hand the
+whole of them what they need before anyone else's, not just the player's part; the player
 still takes their part of all they make; past that, more shares only raise that part. A building pays nothing of its own: the player's part of what it makes, by their shares, goes into the stations around it
 before anything is handed out, as if a train had brought it, so the stations hand it out to the
 buildings in their reach and it pays as a delivery does (railroads.sim.economy,
@@ -26,12 +25,12 @@ import numpy.typing as npt
 
 from railroads.sim.clock import MONTHS_PER_YEAR
 from railroads.sim.constructions import PORT_KINDS, BuildingKind
-from railroads.sim.goods import Need, price_of
+from railroads.sim.goods import price_of
 from railroads.sim.grids import Cell, IntArray
 from railroads.sim.move import Move
 from railroads.sim.tiles import of_year
 from railroads.sim.trade import OwnedShare
-from railroads.sim.yearly import makes_of, owned_boosts
+from railroads.sim.yearly import makes_of
 
 if TYPE_CHECKING:
     from railroads.sim.growth import Growth
@@ -42,8 +41,8 @@ SHARES = 1000
 LOT = 100
 # How many shares the player may buy or sell at once, LOT the fewest.
 LOTS = (100, 200, 600)
-# The part of the shares that gives control: a big flag over the buildings, and the boosts only
-# the player's buildings take working on the whole of them.
+# The part of the shares that gives control: a big flag over the buildings, stations serving
+# the whole of them first, and their goods kept for the player's trains if they ask for it.
 CONTROL = 0.6
 # How much more likely the player's buildings make more of their kind to come up, or merge, in
 # their cell (railroads.sim.growth): the chance rises by this times the player's part of the
@@ -282,16 +281,6 @@ class Owners:
             shares -= take
         self._held[(kind, cell)] = kept
 
-    def taking(self, kind: BuildingKind, need: Need) -> npt.NDArray[np.float64] | None:
-        """How many buildings of a kind take a boost only the player's own take, if their tile
-        opened it, in each cell as flat cells counted as they trade: all of them where the player
-        controls them, none elsewhere; None if the tile has not opened it."""
-        railway = self._growth.railway
-        grid = self._shares.get(kind)
-        if railway is None or grid is None or need not in owned_boosts(kind, self._growth.year):
-            return None
-        return self._controlled(kind, grid).ravel()
-
     def served_first(self, kind: BuildingKind) -> npt.NDArray[np.float64]:
         """How many buildings' worth of a kind in each cell a station serves before anyone
         else's: all of them where the player controls them, else as many as their shares make."""
@@ -309,8 +298,7 @@ class Owners:
     def first_for_stations(self) -> dict[BuildingKind, OwnedShare]:
         """Per kind the player owns shares of, how many buildings' worth they own in each cell,
         as they trade: all they make goes to the stations around before anything is handed
-        out. And the boosts only their own take that their tiles opened."""
-        railway = self._growth.railway
+        out."""
         shares: dict[BuildingKind, OwnedShare] = {}
         for kind, grid in self._shares.items():
             if not grid.any():
@@ -318,7 +306,6 @@ class Owners:
             shares[kind] = OwnedShare(
                 grid.ravel() / SHARES,
                 1.0,
-                frozenset() if railway is None else owned_boosts(kind, self._growth.year),
                 self._controlled(kind, grid).ravel(),
                 self._reserved_cells(kind),
             )

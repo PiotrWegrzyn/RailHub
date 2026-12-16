@@ -1,10 +1,9 @@
 """The sheep farm: a hill farm sitting in the green hills, its land walled round along the six
 edges of its cell, level with the roads, and parted by dry-stone walls running mostly the same
 ways into irregular fields and a fold, measured in metres by the
-house (parts.METRE), the sheep and the sheepdog drawn twice their size (parts.BEAST) and the
-shepherd and the shearer half as big again, so they show among the flock. The land's own grass
-runs on under it: only the ground trodden bare at the gates, the trough and the yard is drawn,
-feathered into it."""
+house (parts.METRE), the sheep and the sheepdog drawn twice their size (parts.BEAST). The land's
+own grass runs on under it: only the ground trodden bare at the gates, the trough and the yard is
+drawn, feathered into it."""
 
 import math
 import random
@@ -719,11 +718,10 @@ def _sheep_figure(
     lean: float = 0.0,
     crook: bool = False,
 ) -> None:
-    """A countryman on (x, y), half as big again as his true 1.8 m so he shows among the flock:
-    breeches, a long coat of `coat` belted at the waist, a red neckerchief and a felt hat of
+    """A countryman on (x, y), 1.8 m tall: breeches, a long coat of `coat` belted at the waist, a red neckerchief and a felt hat of
     `hat`, bent forward `lean` metres at the shoulder, facing right or with `facing` -1 left;
     with a shepherd's crook taller than himself in his hand if `crook`."""
-    s, fc = 1.5 * METRE, facing
+    s, fc = METRE, facing
     _oval_glaze(p, x - 0.35 * s, y - 0.12 * s, x + 0.55 * s, y + 0.12 * s, CAST, 0.3)
     hip, shoulder = (x, y - 0.9 * s), (x + fc * lean * s, y - 1.48 * s)
     for d, k in ((-0.1, 0.8), (0.1, 1.0)):

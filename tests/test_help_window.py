@@ -108,7 +108,7 @@ def test_the_help_says_which_demand_tile_level_opens_what_a_farm_takes() -> None
     wants = {need: since for need, _, since in row_of(BuildingKind.FARM).wants}
 
     assert wants[Need.FUEL] == "oil and fuel demand 11"
-    assert wants[Need.LIMESTONE] == "ore and stone demand 3"
+    assert wants[Need.LIMESTONE] == "stone demand 3"
 
 
 def test_the_map_help_names_the_prices_the_first_three_lots_cost() -> None:

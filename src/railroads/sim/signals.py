@@ -267,6 +267,20 @@ class Blocks:
         self.middles = {cell: rounded(grid.center(*cell)) for cell in cells}
         # The cells where trains going the same way keep to the two tracks of quadruple track.
         self.lane_cells = self.four_lanes | set(self.laned_ways)
+        # The ways through corners along quadruple track, where trains going the same way keep to
+        # its two tracks too, by each cell beside the corner.
+        self.laned_corners: dict[Cell, set[frozenset[Point]]] = {}
+        for cell in self.lane_cells:
+            for piece in pieces[cell]:
+                if piece.width != TrackWidth.QUADRUPLE:
+                    continue
+                for end in piece.ends:
+                    if not runs_on_four(cell, end):
+                        continue
+                    beyond, _ = exits[(cell, end)]
+                    ends = frozenset(rounded(grid.center(*c)) for c in (cell, beyond))
+                    for flank in grid.track_flanks(cell, end):
+                        self.laned_corners.setdefault(flank, set()).add(ends)
         # The block of each cell outside stations.
         self.block: dict[Cell, tuple[str, int]] = {}
         groups: dict[tuple[str, int], set[Cell]] = {}
@@ -418,7 +432,9 @@ class Blocks:
                 reverse = one[0] == other[1] and one[1] == other[0]
                 return reverse and frozenset(one) in self.lanes.get(cell, set())
         if one == other:
-            return lanes[0] != lanes[1] and (cell in self.four_lanes or self._laned(cell, one))
+            return lanes[0] != lanes[1] and (
+                cell in self.four_lanes or self._laned(cell, one) or self._laned_corner(cell, one)
+            )
         if one[0] == other[1] and one[1] == other[0]:
             return frozenset(one) in self.lanes.get(cell, set())
         if self._turns_apart(cell, one, other):
@@ -429,7 +445,9 @@ class Blocks:
 
     def takes_lane(self, cell: Cell, entry: Point, exit_: Point) -> bool:
         """Whether a way across a cell runs on one of the two tracks of quadruple track going
-        its way: never one over a flyover, which carries its own line."""
+        its way, through a corner too: never one over a flyover, which carries its own line."""
+        if self._laned_corner(cell, (entry, exit_)):
+            return True
         if cell not in self.lane_cells:
             return False
         over = self.over.get(cell)
@@ -462,6 +480,9 @@ class Blocks:
 
     def _laned(self, cell: Cell, way: tuple[Point, Point]) -> bool:
         return frozenset(way) in self.laned_ways.get(cell, ())
+
+    def _laned_corner(self, cell: Cell, way: tuple[Point, Point]) -> bool:
+        return frozenset(way) in self.laned_corners.get(cell, ())
 
     def _turns_apart(
         self, cell: Cell, one: tuple[Point, Point], other: tuple[Point, Point]
@@ -1056,8 +1077,8 @@ class Signals:
             leaders = self._still_coming(self._still_ahead(leaders, crossing), crossing)
             holder = self._holder(train, crossing, follow=True, taken=train.first)
             alongside = self._going_my_way(train, crossing)
-            if holder is None and not leaders.keys() <= alongside.keys():
-                holder = next(iter(leaders.values()))[0]
+            if holder is None:
+                holder = self._not_set_on(train, crossing, leaders, alongside)
             if holder is not None:
                 return holder
             leaders |= alongside
@@ -1086,6 +1107,26 @@ class Signals:
                     holder = self._holder(train, crossing, follow=True)
             return None
         return self._queued_before(train, wanted)
+
+    def _not_set_on(
+        self,
+        train: Train,
+        crossing: Pass,
+        leaders: dict[int, tuple[Train, float]],
+        alongside: dict[int, tuple[Train, float]],
+    ) -> Train | None:
+        """One of the trains a train follows up to a cell whose way is not set on across it, if
+        there is one: neither the train's own way, as that of the trains `alongside` is, nor one
+        parting from it there far enough for its tail to leave the track they share
+        (_behind_on)."""
+        for key, (other, _) in leaders.items():
+            if key not in alongside and not any(
+                held is other
+                and self._behind_on(train, crossing, other, entry, exit_, start) is not None
+                for held, entry, exit_, start, _ in self._held.get(crossing.cell, ())
+            ):
+                return other
+        return None
 
     def _still_ahead(
         self, leaders: dict[int, tuple[Train, float]], crossing: Pass
@@ -1375,8 +1416,8 @@ class Signals:
         tail, the part of it still in the stop counted as standing back from where it set off,
         the way the train comes in, so its cars never come out where the train stands. A train
         still waiting for its way out holds no one back, nor does one that wherever the trains
-        ahead of it stopped would not come out whole (_comes_out), nor one coming out beside it
-        on the other track of quadruple track (_beside), so stops still hold any number of
+        ahead of it stopped would not come out whole (_comes_out), nor one on the
+        other track of quadruple track than it comes in or goes out by (_beside), so stops still hold any number of
         trains and none waits on another for ever."""
         if not self._leaving or len(train.path) < 2:
             return limit, None
@@ -1404,15 +1445,38 @@ class Signals:
         return stand, found
 
     def _beside(self, train: Train, other: Train, at: float) -> bool:
-        """Whether the way set for a train from this place along its path, where another train
-        sets off from a stop, runs out of the stop beside the way set for that one, on the other
-        track of quadruple track (Blocks.apart): two trains each way come out at once."""
+        """Whether a train runs beside another that sets off from a stop at this place along its
+        path, on the other track of quadruple track (Blocks.apart): its way set out of the stop
+        beside the way set for that one, so two trains each way come out at once, or coming in to
+        stay there by the track that one does not take, so one comes in while the other leaves."""
         mine = next((c for c in train.claims if c[3] >= at - SAME and not c[5]), None)
         theirs = min((c for c in other.claims if not c[5]), key=lambda c: c[3], default=None)
-        if mine is None or theirs is None or mine[0] != theirs[0]:
+        if theirs is None:
+            return False
+        if mine is None:
+            lane = self._lane_into(train, at)
+            return lane is not None and lane != self._lane_out(other, theirs)
+        if mine[0] != theirs[0]:
             return False
         ways = (mine[1], mine[2]), (theirs[1], theirs[2])
         return self.blocks.apart(mine[0], *ways, (mine[6], theirs[6]))
+
+    def _lane_into(self, train: Train, at: float) -> int | None:
+        """The track of quadruple track a train comes by into the stop at the end of its path,
+        this far along it; None where it goes on from there or comes in by other track."""
+        if at < self.network.length(train) - SAME:
+            return None
+        ways = [p for p in self._course(train).crossings if not p.touch]
+        if not ways or not self.blocks.takes_lane(ways[-1].cell, ways[-1].entry, ways[-1].exit):
+            return None
+        held = next((c for c in train.claims if c[3] >= ways[-1].start - SAME and not c[5]), None)
+        return train.lane if held is None else held[6]
+
+    def _lane_out(self, train: Train, first: Claim) -> int:
+        """The track a train setting off from a stop stands on there, its cars behind it: the one
+        it goes out by, or out onto other track the one it came in by."""
+        cell, entry, exit_, *_, lane = first
+        return lane if self.blocks.takes_lane(cell, entry, exit_) else train.lane
 
 
 def _standing(train: Train) -> bool:

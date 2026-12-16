@@ -24,6 +24,10 @@ each cell's to the nearest station first, stations as near sharing them by the r
 electricity goes only by wire (WIRED), so they never take it. The player's share of what the buildings they
 own make goes to the stations in reach before anything else: before it is handed out around them.
 
+Last, the work buildings make (WORK_MADE), as much as the share of their month they worked, goes
+by wire to the homes around, as faith does: no good carries it, so no station gathers it and it
+earns nothing.
+
 Nothing is made that has nowhere to go: a processor uses up only the inputs for what left it; the
 rest waits in its stockpile. Needs are handed out in the order of PIPELINE, so the inputs of a
 processor come before what it makes: canneries take their fruit before houses eat what is left.
@@ -58,24 +62,43 @@ from railroads.sim.events import in_eastern_bloc, rise_of
 from railroads.sim.goods import (
     BONUS_PART,
     BOOST_MOST,
+    GOOD_AT,
+    GOODS,
     HOME_MUSTS,
     KIND_BOOST_MOST,
     LAND_BOOST_MOST,
     MAKES,
     MIRACLES,
     NEEDS,
-    OWNED_BOOSTS,
     PIPELINE,
     RANK_WEIGHT_REST,
     RECIPES,
     WIRED,
+    WORK_MADE,
     Good,
     Need,
 )
 from railroads.sim.grids import Cell, FloatArray, flat_within_any
 from railroads.sim.move import Move
-from railroads.sim.reach import RING_PAD, Neighbourhoods, reach_of, ring_starts, rings_of, shares_of
+from railroads.sim.reach import (
+    RING_PAD,
+    WIRED_REACH,
+    WIRED_SHARES,
+    Neighbourhoods,
+    reach_of,
+    ring_starts,
+    rings_of,
+    shares_of,
+)
 from railroads.sim.steps import Steps, finish
+from railroads.sim.stock_sources import (
+    NO_SOURCES,
+    STOCKED_AT,
+    STOCKED_NEEDS,
+    Rows,
+    StockSources,
+    rows_of,
+)
 from railroads.sim.tilemap import TileMap
 from railroads.sim.tiles import handed_out
 from railroads.sim.trade import (
@@ -108,10 +131,6 @@ from railroads.sim.yearly import (
 
 # About how long a month's trade works before it pauses for the next frame.
 STEP_SECONDS = 0.004
-
-# Every good and where it stands among them, for what the stations hold, a row per good.
-GOODS = tuple(Good)
-GOOD_AT = {good: at for at, good in enumerate(GOODS)}
 
 
 # Sellers and buyers in pairs, in order of how far apart they are, and where each distance starts.
@@ -204,13 +223,15 @@ class Economy:
     """Lets stations hand goods out on one map each month, on the cells with buildings that
     trade, and keeps every processor's stockpile of inputs from month to month."""
 
-    # What buildings that are no processors took this month as goods reached a station by them,
-    # by kind and need, then cell: the month's trade counts it as got and hands out only the rest.
-    # None in saves from before stations handed goods out at once.
+    # What buildings took this month as goods reached a station by them, by kind and need, then
+    # cell: the month's trade counts it as got and hands out only the rest. None in saves from
+    # before stations handed goods out at once.
     taken: dict[tuple[BuildingKind, Need], dict[int, float]] | None = None
-    # Where all that buildings took so went, whatever they are: per good, how much from each
-    # station to each cell, as flat cells. None in saves from before it was kept.
-    arrived: dict[Good, dict[tuple[int, int], float]] | None = None
+    # Where that came from: for each need and good, how much went from each station to each cell,
+    # as flat cells. None in saves from before it was kept.
+    taken_from: dict[tuple[Need, Good], dict[tuple[int, int], float]] | None = None
+    # Where what processors hold in stock came from.
+    stock_sources: StockSources = NO_SOURCES
 
     def __init__(self, tile_map: TileMap) -> None:
         self.tile_map = tile_map
@@ -296,11 +317,12 @@ class Economy:
                 key: {move.flat(cell): amount for cell, amount in taken.items()}
                 for key, taken in self.taken.items()
             }
-        if self.arrived is not None:
-            new.arrived = {
-                good: {(move.flat(a), move.flat(b)): amount for (a, b), amount in came.items()}
-                for good, came in self.arrived.items()
+        if self.taken_from is not None:
+            new.taken_from = {
+                key: {(move.flat(a), move.flat(b)): amount for (a, b), amount in came.items()}
+                for key, came in self.taken_from.items()
             }
+        new.stock_sources = self.stock_sources.moved(move)
         return new
 
 
@@ -386,13 +408,15 @@ class MonthOfTrade:
         self.pairs: dict[Good, tuple[*_Pairs, tuple[float, ...]]] = {}
         # Per good, what went from cell to cell, from cells into stations and from stations to
         # cells, first what their buildings took as trains brought it (HandOuts).
-        self.to_cells: dict[Good, list[Sent]] = {}
+        self.to_cells: dict[Good | Need, list[Sent]] = {}
         self.to_stations: dict[Good, list[Sent]] = {}
-        self.from_stations: dict[Good, list[Sent]] = {}
-        for good, came in (economy.arrived or {}).items():
+        self.from_stations: dict[Good | Need, list[Sent]] = {}
+        # What of it met needs some processors keep in stock (StockSources).
+        self.into_stock: list[Rows] = []
+        for (need, good), came in (economy.taken_from or {}).items():
             left, reached = np.array(list(came)).reshape(-1, 2).T
             amounts = np.array(list(came.values()))
-            self.from_stations[good] = [sent_between(left, reached, amounts)]
+            self._note_sent(self.from_stations, need, good, left, reached, amounts)
         self.padded: tuple[npt.NDArray[np.intp], tuple[npt.NDArray[np.intp], ...]] | None = None
         # What buildings had taken as goods reached their station when their need was served:
         # what they take after that, while the month's trade is still going, counts for the next.
@@ -450,6 +474,12 @@ class MonthOfTrade:
         self.gather_pairs: _Gathering | None = None
 
     def run_steps(self) -> Steps[Trade]:
+        yield from self.exchange_steps()
+        return (yield from self._settle())
+
+    def exchange_steps(self) -> Steps[None]:
+        """The month up to what the stations gathered, changing nothing in the economy, so it can
+        be run on trial."""
         yield
         economy, cells = self.economy, self.cells
         self.stock = {
@@ -476,7 +506,6 @@ class MonthOfTrade:
             self._gather_owned(good)
         self._gather()
         yield
-        return (yield from self._settle())
 
     def _wants(self, need: Need) -> dict[BuildingKind, FloatArray]:
         """What each kind wants of a need: consumers what they use in a month, processors the
@@ -489,9 +518,9 @@ class MonthOfTrade:
                     input_stock(kind, need, self.economy.year) * n - self.stock[(kind, need)], 0.0
                 )
             else:
-                wants[kind] = self.monthly[(kind, need)] = self._count_for(
+                wants[kind] = self.monthly[(kind, need)] = self.count[kind] * self._amount(
                     kind, need
-                ) * self._amount(kind, need)
+                )
                 if kind in self.by_cell and need in self.cell_stores:
                     wants[kind] = wants[kind] + n * self.cell_stores[need]
         return wants
@@ -512,15 +541,6 @@ class MonthOfTrade:
             return made
         return {**made, **self.cell_makes}
 
-    def _owned_of_taking(self, kind: BuildingKind) -> FloatArray:
-        """The player's part of the buildings of a kind in each cell taking the boosts only their
-        own take: all of them, unless the player controls more than they own."""
-        share = self.owned[kind]
-        if share.taking is None:
-            return np.ones(self.cells.size)
-        taking = share.taking[self.cells]
-        return np.minimum(divided(share.owned[self.cells], taking), 1.0)
-
     def _owned_part(self, kind: BuildingKind) -> FloatArray:
         """The share of the buildings of a kind in each cell that are the player's, as they
         trade."""
@@ -534,23 +554,12 @@ class MonthOfTrade:
     def _first_part(self, kind: BuildingKind) -> FloatArray:
         """The share of the buildings of a kind in each cell that stations serve before anyone
         else's: the player's part of them (_owned_part), or all of them where the player
-        controls them (OwnedShare.taking)."""
+        controls them (OwnedShare.controlled)."""
         share = self.owned.get(kind)
-        if share is None or share.taking is None:
+        if share is None or share.controlled is None:
             return self._owned_part(kind)
-        controlled = np.minimum(divided(share.taking[self.cells], self.count[kind]), 1.0)
+        controlled = np.minimum(divided(share.controlled[self.cells], self.count[kind]), 1.0)
         return np.maximum(self._owned_part(kind), controlled)
-
-    def _count_for(self, kind: BuildingKind, need: Need) -> FloatArray:
-        """How many buildings of a kind in each cell want a need: all of them, but for a boost
-        only the player's own take (OWNED_BOOSTS), only theirs or those they control, once their
-        tile opens it."""
-        if (kind, need) not in OWNED_BOOSTS:
-            return self.count[kind]
-        share = self.owned.get(kind)
-        if share is None or need not in share.takes:
-            return self.zero
-        return (share.owned if share.taking is None else share.taking)[self.cells]
 
     def _taken(self, kind: BuildingKind, need: Need) -> FloatArray:
         """What buildings of a kind took of a need this month as goods reached their station."""
@@ -564,15 +573,16 @@ class MonthOfTrade:
     def _serve(self, need: Need) -> None:
         """Lets the goods meeting a need reach the buildings wanting it, the most valuable first:
         first what buildings hand out on their own, then what trains brought to stations, within
-        their delivery radius. Buildings want only what they did not take already this month."""
+        their delivery radius. Buildings want only what they did not take already this month;
+        what processors took is in their stock already."""
         wants = self._wants(need)
         if not wants:
             return
-        early = {kind: self._taken(kind, need) for kind in wants if (kind, need) not in STOCKED}
-        for kind in early:
-            self.counted[(kind, need)] = dict((self.economy.taken or {}).get((kind, need)) or {})
+        early = {kind: self._taken(kind, need) for kind in wants}
         for kind, taken in early.items():
-            wants[kind] = np.maximum(wants[kind] - taken, 0.0)
+            self.counted[(kind, need)] = dict((self.economy.taken or {}).get((kind, need)) or {})
+            if (kind, need) not in STOCKED:
+                wants[kind] = np.maximum(wants[kind] - taken, 0.0)
         demand = sum(wants.values(), start=self.zero.copy())
         musts = self._musts(need, wants)
         first = self._first_wants(wants)
@@ -588,7 +598,7 @@ class MonthOfTrade:
             mine_target = self._sum({kind: part[kind] * share for kind, share in first.items()})
             before = received.copy()
             for good in goods:
-                used[good] = self._sell_nearby(good, target, received, used.get(good))
+                used[good] = self._sell_nearby(need, good, target, received, used.get(good))
             local += received - before
             mine += self._shared(received - before, mine_target - mine, target - before)
             if first:
@@ -612,12 +622,41 @@ class MonthOfTrade:
                 else (mine_met * want * share + rest_met * want * (1.0 - share))
             )
             key = (kind, need)
-            got = got + early.get(kind, 0.0)
-            self.received[key] = self.received.get(key, self.zero) + got
-            if (kind, need) in STOCKED:
+            in_all = got + early[kind]
+            self.received[key] = self.received.get(key, self.zero) + in_all
+            if key in STOCKED:
                 self.stock[key] = self.stock[key] + got
             else:
-                self._boost_from_land(kind, need, got)
+                self._boost_from_land(kind, need, in_all)
+
+    def _serve_work(self, worked: Mapping[BuildingKind, FloatArray]) -> FloatArray:
+        """Lets the work the buildings make (WORK_MADE), by how much each `worked` this month,
+        reach the homes wanting it by wire, as faith does: the nearest first, up to WIRED_REACH
+        cells away, each taking at most its WIRED_SHARES of a maker's month. No station gathers
+        it. Returns the share of what they want of it that the homes in each cell got."""
+        wants = self._wants(Need.WORK)
+        if not wants:
+            return self.zero
+        made = self.zero.copy()
+        for kind, part in worked.items():
+            made += self.count[kind] * WORK_MADE[kind] * part
+        demand = self._sum(wants)
+        received = self.zero.copy()
+        if (made > EPSILON).any():
+            sellers, buyers, bounds, shares = self._ring_pairs(made > 0, WIRED_REACH, WIRED_SHARES)
+            left = demand.copy()
+            used = np.zeros(sellers.size)
+            went, sent = distribute(
+                sellers, buyers, bounds, made.copy(), left, (made, shares), used
+            )
+            left_from, reached = self.cells[sellers[went]], self.cells[buyers[went]]
+            self._note_sent(self.to_cells, Need.WORK, Need.WORK, left_from, reached, sent)
+            received = demand - left
+        met = ratio(received, demand)
+        for kind, want in wants.items():
+            self.received[(kind, Need.WORK)] = met * want
+        self.local[Need.WORK] = received
+        return met
 
     def _sum(self, amounts: Mapping[BuildingKind, FloatArray]) -> FloatArray:
         return sum(amounts.values(), start=self.zero.copy())
@@ -639,7 +678,7 @@ class MonthOfTrade:
         musts: dict[BuildingKind, FloatArray] = {}
         for kind, want in wants.items():
             extra = bonus_part(kind, need, self.economy.year, self.economy.east)
-            spare = 0.0 if extra is None else self._count_for(kind, need) * extra
+            spare = 0.0 if extra is None else self.count[kind] * extra
             musts[kind] = np.maximum(want - spare, 0.0)
         return musts
 
@@ -661,9 +700,8 @@ class MonthOfTrade:
         left = brought.copy()
         short = demand - received
         went, sent = distribute(sellers, buyers, bounds, left, short)
-        self.from_stations.setdefault(good, []).append(
-            sent_between(self.flat_stations[sellers[went]], self.cells[buyers[went]], sent)
-        )
+        left_from, reached = self.flat_stations[sellers[went]], self.cells[buyers[went]]
+        self._note_sent(self.from_stations, need, good, left_from, reached, sent)
         received[:] = demand - short
         gave = brought - left
         self.brought[row] = left
@@ -672,6 +710,22 @@ class MonthOfTrade:
             self.handed[station][good] = self.handed[station].get(good, 0.0) + given
             handed_for = self.handed_for[station]
             handed_for[(need, good)] = handed_for.get((need, good), 0.0) + given
+
+    def _note_sent(
+        self,
+        by_good: dict[Good | Need, list[Sent]],
+        need: Need,
+        good: Good | Need,
+        left: npt.NDArray[np.integer],
+        reached: npt.NDArray[np.integer],
+        amounts: FloatArray,
+    ) -> None:
+        """Keeps where a good went to meet a need, and where what of it goes into stock came
+        from."""
+        sent = sent_between(left, reached, amounts)
+        by_good.setdefault(good, []).append(sent)
+        if need in STOCKED_AT and isinstance(good, Good):
+            self.into_stock.append(rows_of(need, good, sent))
 
     def _station_pairs(self) -> _Pairs:
         """Every station, by its place among the stations, with every traded cell within its
@@ -704,41 +758,32 @@ class MonthOfTrade:
     def _boost_from_land(self, kind: BuildingKind, need: Need, got: FloatArray) -> None:
         """Lets what a kind making goods from the land got of one of its boosts make it make more
         of each of its goods, before any of them is sold: up to its own KIND_BOOST_MOST or
-        LAND_BOOST_MOST more, or its part of BOOST_MOST shared with the other boosts; a boost only
-        the player's own take makes only those make up to its OWNED_BOOSTS more, for the
-        player."""
+        LAND_BOOST_MOST more, or its part of BOOST_MOST shared with the other boosts."""
         boosts = boosts_of(kind, self.economy.year)
         if need not in boosts:
             return
-        taking = self._count_for(kind, need)
-        wanted = taking * boosts[need]
+        count = self.count[kind]
+        wanted = count * boosts[need]
         share = np.minimum(ratio(got, wanted), 1.0)
         shared = [
             boost
             for boost in boosts
-            if boost not in LAND_BOOST_MOST
-            and (kind, boost) not in KIND_BOOST_MOST
-            and (kind, boost) not in OWNED_BOOSTS
+            if boost not in LAND_BOOST_MOST and (kind, boost) not in KIND_BOOST_MOST
         ]
-        most = OWNED_BOOSTS.get(
-            (kind, need),
-            KIND_BOOST_MOST.get(
-                (kind, need), LAND_BOOST_MOST.get(need, BOOST_MOST / max(len(shared), 1))
-            ),
+        most = KIND_BOOST_MOST.get(
+            (kind, need), LAND_BOOST_MOST.get(need, BOOST_MOST / max(len(shared), 1))
         )
-        owned_only = (kind, need) in OWNED_BOOSTS
         for good, amount in self._makes(kind).items():
-            more = taking * amount * most * share
+            more = count * amount * most * share
             self.offers[(kind, good)] = self.offers[(kind, good)] + more
             self.offered[good] = self.offered[good] + more
             if kind in self.owned:
-                mine = more * (
-                    self._owned_of_taking(kind) if owned_only else self._owned_part(kind)
-                )
+                mine = more * self._owned_part(kind)
                 self.owned_made[(kind, good)] = self.owned_made.get((kind, good), self.zero) + mine
 
     def _sell_nearby(
         self,
+        need: Need,
         good: Good,
         demand: FloatArray,
         received: FloatArray,
@@ -760,9 +805,8 @@ class MonthOfTrade:
         )
         used = np.zeros(sellers.size) if used is None else used
         used[went] += sent
-        self.to_cells.setdefault(good, []).append(
-            sent_between(self.cells[sellers[went]], self.cells[buyers[went]], sent)
-        )
+        left_from, reached = self.cells[sellers[went]], self.cells[buyers[went]]
+        self._note_sent(self.to_cells, need, good, left_from, reached, sent)
         above = np.bincount(
             sellers[went], sent * (self.worth_to[buyers[went]] - 1.0), minlength=self.cells.size
         )
@@ -823,30 +867,35 @@ class MonthOfTrade:
             owned[good] = owned.get(good, 0.0) + amount - kept
 
     def _pairs(self, good: Good) -> tuple[*_Pairs, tuple[float, ...]]:
-        """Every cell making a good with every traded cell up to its reach_of cells from it, as
-        positions among the traded cells, the nearest pairs first, where the pairs of each
-        distance start (ring_starts) and the share of the seller's month each buyer can take
-        (shares_of)."""
+        """Every cell making a good with every traded cell up to its reach_of cells from it
+        (_ring_pairs), worked out once a month."""
         known = self.pairs.get(good)
-        if known is not None:
-            return known
+        if known is None:
+            known = self._ring_pairs(self.offered[good] > 0, reach_of(good), shares_of(good))
+            self.pairs[good] = known
+        return known
+
+    def _ring_pairs(
+        self, selling: npt.NDArray[np.bool_], reach: int, falloff: tuple[float, ...]
+    ) -> tuple[*_Pairs, tuple[float, ...]]:
+        """Every traded cell `selling` with every traded cell up to `reach` cells from it, as
+        positions among the traded cells, the nearest pairs first, where the pairs of each
+        distance start (ring_starts) and the share of the seller's month each buyer can take,
+        by the `falloff`."""
         grid = self.economy.tile_map.grid
         rings = rings_of(grid)
-        sellers = np.flatnonzero(self.offered[good] > 0)
+        sellers = np.flatnonzero(selling)
         padded, offsets = self._padded()
         rows, cols = np.divmod(self.cells[sellers], grid.cols)
         at = (rows + RING_PAD) * (grid.cols + 2 * RING_PAD) + cols + RING_PAD
-        steps = int(np.searchsorted(rings.away, reach_of(good), side="right"))
+        steps = int(np.searchsorted(rings.away, reach, side="right"))
         reached = at + np.where(rows % 2 == 1, offsets[1][:steps, None], offsets[0][:steps, None])
         buyers = padded[reached]
         step, seller = np.nonzero(buyers >= 0)
         away = rings.away[step]
         bounds = ring_starts(away)
-        falloff = shares_of(good)
         shares = tuple(falloff[int(away[start])] for start in bounds[:-1])
-        found = (sellers[seller], buyers[step, seller], bounds, shares)
-        self.pairs[good] = found
-        return found
+        return sellers[seller], buyers[step, seller], bounds, shares
 
     def _padded(self) -> tuple[npt.NDArray[np.intp], tuple[npt.NDArray[np.intp], ...]]:
         """Where each traded cell stands among them on the map with RING_PAD cells of -1 around it,
@@ -1053,7 +1102,7 @@ class MonthOfTrade:
         for (kind, need), received in self.received.items():
             wanted = self.monthly.get((kind, need))
             if wanted is None:
-                wanted = self._count_for(kind, need) * self._amount(kind, need)
+                wanted = self.count[kind] * self._amount(kind, need)
             stored = self.zero
             if kind in self.by_cell and need in self.cell_stores:
                 stored = self.count[kind] * self.cell_stores[need]
@@ -1066,7 +1115,7 @@ class MonthOfTrade:
                 continue
             extra = bonus_part(kind, need, self.economy.year, self.economy.east)
             if extra is not None:
-                spare = self._count_for(kind, need) * extra
+                spare = self.count[kind] * extra
                 wanted = wanted - spare
                 over = np.clip(received - wanted, 0.0, spare)
                 part = divided(over, spare)
@@ -1083,14 +1132,6 @@ class MonthOfTrade:
         yield
         for kind, (score, weights) in weighed.items():
             got[kind] = needed[kind] * divided(score, weights)
-        for kind in HOME_MUSTS:
-            if kind not in self.count or Need.FOOD not in NEEDS.get(kind, {}):
-                continue
-            food = self.received.get((kind, Need.FOOD), self.zero)
-            hungry = (self.count[kind] > 0) & (food <= 0)
-            got[kind] = np.where(hungry, 0.0, got[kind])
-            if kind in bonus:
-                bonus[kind] = np.where(hungry, 0.0, bonus[kind])
         goods_gave = {}
         goods_left = {}
         shares: dict[Good, FloatArray] = {}
@@ -1116,8 +1157,33 @@ class MonthOfTrade:
             got[kind] = needed[kind].copy()
             gave[kind] = could_make[kind].copy()
             bonus.pop(kind, None)
+        # A building makes work by how satisfied it is, all of it at 100% (Trade.share). No home
+        # makes any, so it can be handed out once everything else is settled.
+        worked = {
+            kind: np.minimum(
+                ratio(got[kind] + gave[kind], needed[kind] + could_make[kind], empty=1.0)
+                * (1.0 + self.economy.bonus_per_good * bonus.get(kind, self.zero)),
+                1.0,
+            )
+            for kind in WORK_MADE
+            if kind in self.count
+        }
+        met = self._serve_work(worked)
+        for kind in self.wanting.get(Need.WORK, ()):
+            wanted = self.monthly[(kind, Need.WORK)]
+            goods_got[(kind, Need.WORK)] = (met * wanted, wanted)
+            bonus[kind] = bonus.get(kind, self.zero) + met
+        for kind in HOME_MUSTS:
+            if kind not in self.count or Need.FOOD not in NEEDS.get(kind, {}):
+                continue
+            food = self.received.get((kind, Need.FOOD), self.zero)
+            hungry = (self.count[kind] > 0) & (food <= 0)
+            got[kind] = np.where(hungry, 0.0, got[kind])
+            if kind in bonus:
+                bonus[kind] = np.where(hungry, 0.0, bonus[kind])
         yield
         stockpiles = self.economy.stock
+        left_over = np.zeros((len(STOCKED_NEEDS), self.cells.size))
         for key in STOCKPILES:
             held = self.stock.get(key)
             if held is None or not held.any():
@@ -1126,8 +1192,11 @@ class MonthOfTrade:
             stock = stockpiles[key]
             stock[:] = 0.0
             stock[self.cells] = held
+            left_over[STOCKED_AT[key[1]]] += held
+        in_stock = self.economy.stock_sources
+        self.economy.stock_sources = in_stock.after_month(self.into_stock, left_over, self.position)
         self.economy.taken = self._taken_since_served()
-        self.economy.arrived = {}
+        self.economy.taken_from = {}
         trade = Trade(
             self.cells,
             got,
@@ -1150,7 +1219,7 @@ class MonthOfTrade:
             self.owned_sent,
             goods_left,
             self.owned_reserved,
-            HandOuts.joined(self.to_cells, self.to_stations, self.from_stations),
+            HandOuts.joined(self.to_cells, self.to_stations, self.from_stations, in_stock),
         )
         self.economy.levels[:] = Satisfaction.UNSATISFIED
         self.economy.levels[self.cells] = trade.levels()

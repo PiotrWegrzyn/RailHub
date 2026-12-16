@@ -54,8 +54,8 @@ from railroads.sim.track_rules import (
 from railroads.ui import kit
 from railroads.ui.iso_camera import IsoCamera, Vec2
 from railroads.ui.ornate import diamond
-from railroads.ui.palette import WALNUT
-from railroads.ui.spotlight import spot
+from railroads.ui.palette import DEMAND_MARK, SUPPLY_MARK, WALNUT
+from railroads.ui.spotlight import spot, unlocked
 from railroads.ui.stations_window import StationsWindow
 from railroads.ui.theme import (
     BRASS,
@@ -70,7 +70,7 @@ from railroads.ui.theme import (
     toggle_button,
 )
 from railroads.ui.trains_window import TrainsWindow
-from railroads.words import dollars, share_of, times
+from railroads.words import dollars, plural, share_of, times
 
 BALLAST = (0.36, 0.3, 0.24, 1.0)
 RAIL = (0.82, 0.8, 0.76, 1.0)
@@ -86,13 +86,15 @@ PLANNED_GREY = 0.82
 PLANNED_OPACITY = 0.7
 # The cells stations hand goods out to, shaded by the graphics card (GroundShader.tinted) or, where
 # it can't, filled; and the stations' own cells, edged in STATION_EDGE or filled.
-FOCUS_FILL = (0.98, 0.78, 0.36, 0.6)
+FOCUS_FILL = DEMAND_MARK
 OTHER_FILL = (0.92, 0.6, 0.65, 0.5)
 SHARED_FILL = (0.82, 0.86, 0.82, 0.6)
 STATION_FILL = (0.96, 0.92, 0.84, 0.35)
 STATION_EDGE = (0.98, 0.95, 0.88, 1.0)
 CELL_LINE = (0.25, 0.22, 0.2, 0.5)
-COLLECTION_RING = (0.56, 0.74, 1.0, 0.95)
+# The cells it gathers goods from and hands none to, washed in the ring's blue.
+GATHER_FILL = (0.24, 0.5, 1.0, 0.46)
+COLLECTION_RING = SUPPLY_MARK
 COLLECTION_RING_EDGE = (0.08, 0.14, 0.3, 0.3)
 
 # How far above the bottom of the map the build bar floats, how wide its hints run, and how long
@@ -175,8 +177,8 @@ DETAILS = {
 }
 # What the colours a station's reach is shaded in mean, under the hint of the tools placing one.
 REACH_LEGEND = (
-    (COLLECTION_RING, "takes", True),
-    (FOCUS_FILL, "gives", False),
+    (COLLECTION_RING, "supply", False),
+    (FOCUS_FILL, "demand", False),
     (OTHER_FILL, "station", False),
     (SHARED_FILL, "shared", False),
 )
@@ -288,14 +290,21 @@ class BuildMenu:
     preview_for: tuple[object, ...] = ()
     message: str = ""
     message_at: float = -MESSAGE_SECONDS
-    # What the previewed track would cost, and how many buildings it would move aside.
+    # What the previewed track would cost, in how many cells it would be laid, and how many
+    # buildings it would move aside.
     preview_price: float | None = None
+    preview_cells: int = 0
     preview_moved: int = 0
     preview_angering: int = 0
     # What the tool would cost in the cell under the mouse, and what it would do there.
     hover_note: str = ""
     # The station being moved, with the move tool, or added to.
     moving: Cell | None = None
+    # The only cell the station tool builds in, while a step of the tutorial wants it there.
+    station_only: Cell | None = None
+    # The only cells the track tool starts and ends track in, while a step of the tutorial wants
+    # it there.
+    track_only: frozenset[Cell] | None = None
     # The facility being put up beside it.
     facility: Facility | None = None
     # Which of the grid's ways the player turned the station being placed to, by its place in
@@ -341,9 +350,11 @@ class BuildMenu:
     def _draw_bar(self) -> None:
         self._draw_hint()
         for tool, label, tooltip in TOOL_BUTTONS:
-            if toggle_button(label, self.tool == tool, tooltip, (0, BUTTON_HEIGHT)):
-                self.choose(Tool.NONE if self.tool == tool else tool)
-            spot(f"tool:{tool.value}")
+            name = f"tool:{tool.value}"
+            with unlocked(name, self.tool == tool):
+                if toggle_button(label, self.tool == tool, tooltip, (0, BUTTON_HEIGHT)):
+                    self.choose(Tool.NONE if self.tool == tool else tool)
+            spot(name)
             imgui.same_line()
         if self.tool == Tool.TRACK:
             self._draw_track_options()
@@ -351,19 +362,20 @@ class BuildMenu:
             self._draw_bulldoze_options()
         _vertical_rule()
         imgui.same_line()
-        if toggle_button(
-            f"{fa.ICON_FA_TRAIN}  Trains", self.trains.open, "Your trains (T)", (0, BUTTON_HEIGHT)
-        ):
-            self.toggle_trains()
+        with unlocked("trains", self.trains.open):
+            label = f"{fa.ICON_FA_TRAIN}  Trains"
+            if toggle_button(label, self.trains.open, "Your trains (T)", (0, BUTTON_HEIGHT)):
+                self.toggle_trains()
         spot("trains")
         imgui.same_line()
-        if toggle_button(
-            f"{fa.ICON_FA_CUBES}  Stations",
-            self.stations.open,
-            "What your stations hold (S)",
-            (0, BUTTON_HEIGHT),
-        ):
-            self.stations.open = not self.stations.open
+        with unlocked("stations", self.stations.open):
+            if toggle_button(
+                f"{fa.ICON_FA_CUBES}  Stations",
+                self.stations.open,
+                "What your stations hold (S)",
+                (0, BUTTON_HEIGHT),
+            ):
+                self.stations.open = not self.stations.open
 
     def _draw_track_options(self) -> None:
         _vertical_rule()
@@ -375,6 +387,7 @@ class BuildMenu:
                 continue
             if toggle_button(label, self.track_width == width, tooltip, (0, BUTTON_HEIGHT)):
                 self.lay(width, self.electric, self.maglev)
+            spot(f"width:{label}")
             imgui.same_line()
         if self.electric_open:
             label = f"{fa.ICON_FA_BOLT}  Electric"
@@ -454,7 +467,8 @@ class BuildMenu:
             legend(REACH_LEGEND)
         if self.tool == Tool.TRACK and self.preview is not None and self.preview_price is not None:
             moving = moving_note(self.preview_moved, self.preview_angering)
-            colored(BRASS, f"This track {dollars(self.preview_price)}{moving}")
+            cells = f"{self.preview_cells:,} {plural('cell', self.preview_cells)}"
+            colored(BRASS, f"This track: {cells}, {dollars(self.preview_price)}{moving}")
         said = recent and self.message == self.hover_note
         if self.hover_note and not said and self.tool in PRICED_TOOLS:
             colored(BRASS, self.hover_note)
@@ -508,6 +522,7 @@ class BuildMenu:
         self.preview_to = None
         self.preview_for = ()
         self.preview_price = None
+        self.preview_cells = 0
         self.preview_moved = 0
         self.preview_angering = 0
 
@@ -546,8 +561,8 @@ def station_reach_fills(
 ) -> tuple[dict[Cell, Rgba], list[Cell]]:
     """The colours of the cells stations hand goods out to, from their own cells and their
     `platforms`, cell by cell as in Civilization: those of the focused station (being placed,
-    under the mouse or open) in its own colour and cells two stations share in another; and the
-    stations' own cells. `reach` says how far each station hands goods out and gathers them."""
+    under the mouse or open) in its own colour, cells two stations share in another and the rest
+    of those the focused one gathers from in blue; and the stations' own cells. `reach` says how far each station hands goods out and gathers them."""
     owners: dict[Cell, set[Cell]] = {}
     shown = {*stations, focus}
     standing = [own for station in shown for own in (station, *platforms(station))]
@@ -559,6 +574,9 @@ def station_reach_fills(
         cell: SHARED_FILL if len(by) > 1 else FOCUS_FILL if focus in by else OTHER_FILL
         for cell, by in owners.items()
     }
+    for own in (focus, *platforms(focus)):
+        for cell in grid.within(own, reach(focus)[1]):
+            fills.setdefault(cell, GATHER_FILL)
     return fills, standing
 
 

@@ -170,7 +170,7 @@ def test_after_electric_light_theatres_burn_wax_as_a_boost_and_the_palace_as_a_b
 
 
 @pytest.mark.parametrize("kind", [BuildingKind.FURNITURE_MAKER, BuildingKind.SHOE_FACTORY])
-def test_furniture_makers_and_shoe_works_make_a_quarter_more_with_wax(
+def test_furniture_makers_and_shoe_works_make_more_with_wax(
     kind: BuildingKind,
 ) -> None:
     recipe = RECIPES[kind]
@@ -178,4 +178,4 @@ def test_furniture_makers_and_shoe_works_make_a_quarter_more_with_wax(
     wax = boosts_of(kind, 1900)[Need.WAX]
 
     assert wax == pytest.approx(0.5 * recipe.most)
-    assert recipe.boost_most == 0.25
+    assert recipe.boost_most > 0

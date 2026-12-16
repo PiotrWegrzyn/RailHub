@@ -27,7 +27,7 @@ from railroads.sim.lots import Lot, Lots
 from railroads.sim.novelties import YEARLY_CHANCE
 from railroads.sim.regrid import regrid
 from railroads.sim.steps import Steps
-from railroads.sim.summaries import MonthSummary, StationSummary
+from railroads.sim.summaries import MonthSummary, NewBuildings, StationSummary
 from railroads.sim.tilemap import LAYERS, TileMap
 from railroads.sim.tiles import kind_era
 
@@ -106,6 +106,10 @@ def buy_lot_steps(
             )
             for summary, seen in saved.summaries
         ],
+        glowing=tuple(
+            (card, tuple(_moved_building(one, rows, cols) for one in new), left)
+            for card, new, left in saved.glowing
+        ),
         camera=None,
     )
 
@@ -169,23 +173,27 @@ def _joined(
     owned locked."""
     base = place.window(*lots.window())
     layers = {layer: getattr(base, layer).copy() for layer in LAYERS}
-    deposits = np.zeros(base.grid.shape, dtype=np.uint8)
+    garrisons = np.zeros(base.grid.shape, dtype=bool)
     everywhere = np.ones(old.grid.shape, dtype=bool)
     for part, (row, col), keep in ((old, old_at, everywhere), (lot, lot_at, inside)):
         rows, cols = part.grid.shape
         area = slice(row, row + rows), slice(col, col + cols)
         for layer in LAYERS:
             layers[layer][area] = np.where(keep, getattr(part, layer), layers[layer][area])
-        if part.deposits is not None:
-            deposits[area] = np.where(keep, part.deposits, deposits[area])
+        if part.garrisons is not None:
+            garrisons[area] = np.where(keep, part.garrisons, garrisons[area])
     return replace(
         old,
         grid=base.grid,
         bounds=base.bounds,
-        deposits=deposits,
+        garrisons=garrisons,
         locked=lots.locked(),
         **layers,
     )
+
+
+def _moved_building(new: NewBuildings, rows: int, cols: int) -> NewBuildings:
+    return replace(new, cell=(new.cell[0] + rows, new.cell[1] + cols))
 
 
 def _moved_summary(summary: MonthSummary, rows: int, cols: int) -> MonthSummary:
