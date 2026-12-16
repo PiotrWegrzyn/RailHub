@@ -5,6 +5,7 @@ END_YEAR, and from START_YEAR to END_YEAR is a hundred hours at normal speed. Pl
 at any of SPEEDS, or stand still.
 """
 
+from calendar import monthrange
 from dataclasses import dataclass
 
 SECONDS_PER_MONTH = 150.0
@@ -72,6 +73,22 @@ class GameClock:
     @property
     def date(self) -> str:
         return self.date_of(self.months)
+
+    @property
+    def day(self) -> int:
+        """Which day of the month it is."""
+        days = self._days
+        return min(days, 1 + int(days * self.seconds / self.seconds_per_month))
+
+    def turn_to_day(self, day: int) -> None:
+        """Sets the clock to the middle of a day of the month it is in."""
+        self.seconds = self.seconds_per_month * (day - 0.5) / self._days
+
+    @property
+    def _days(self) -> int:
+        """How many days the month has."""
+        year, month = divmod(self.months, MONTHS_PER_YEAR)
+        return monthrange(self.first_year + year, month + 1)[1]
 
     def date_of(self, months: int) -> str:
         """The date this many months after play began."""

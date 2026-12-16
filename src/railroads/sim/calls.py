@@ -96,6 +96,9 @@ class StationCalls:
         self.load(train, stop)
         if self.waited_for(train, stop) and not self.loaded(train, stop):
             train.waiting = WAIT_MONTHS
+            if not train.queued:
+                self._railway.queue += 1
+                train.queued = self._railway.queue
 
     def next_cell(self, train: Train, stop: Stop) -> Cell | None:
         """Where the cars the train takes on at a stop are bound: the next stop after it that
@@ -228,7 +231,7 @@ class StationCalls:
             room = self._room(tonnes, car, most)
             if room > EPSILON:
                 needed[car.good] = needed.get(car.good, 0.0) + room
-        return any(self.spare(stop, good) < room - EPSILON for good, room in needed.items())
+        return any(self.spare(train, stop, good) < room - EPSILON for good, room in needed.items())
 
     def gathering(self, train: Train) -> dict[int, list[tuple[Good, float, float]]]:
         """The empty cars of several goods a train stands waiting to fill, by their place in it:
@@ -245,7 +248,8 @@ class StationCalls:
             if car.mix is None or not fitting or not _among(car, waited):
                 continue
             goods = [
-                (good, self.spare(stop, good), self._size(train, car, good)) for good in fitting
+                (good, self.spare(train, stop, good), self._size(train, car, good))
+                for good in fitting
             ]
             found[index] = sorted(goods, key=lambda each: -each[1] / each[2])
         return found
@@ -328,7 +332,8 @@ class StationCalls:
     def load(self, train: Train, stop: Stop) -> None:
         """Tops each car up from the player's goods reserved for their trains at the stop, then
         from its stockpile, then with goods trains brought that the buildings around it have no
-        use for this month."""
+        use for this month; of all of those only what is left past the trains waiting there since
+        before it (ahead), so one fills up before the next."""
         goods = self._railway.station_goods(stop.cell)
         most = self._railway.max_pull(train.engine)
         # What the train weighs, weighed again only once a car changed: a train waiting to load
@@ -350,9 +355,14 @@ class StationCalls:
                     tonnes = self._pulled(train, rooms)
             if not self.boards(train, stop, car.good):
                 continue
+            left = self._held(stop, car.good)
+            if left <= 0:
+                continue
+            left -= self.ahead(train, stop, car.good)
             for store in (goods.reserved, goods.stockpile):
-                take = min(self._room(tonnes, car, most), store.get(car.good, 0.0))
+                take = min(self._room(tonnes, car, most), store.get(car.good, 0.0), left)
                 if take > 0:
+                    left -= take
                     car.fill({stop.cell: take})
                     store[car.good] -= take
                     add(goods.moved.loaded, car.good, take)
@@ -360,7 +370,7 @@ class StationCalls:
                     tonnes = self._pulled(train, rooms)
             spare = goods.brought.get(car.good, 0.0)
             spare -= self._railway.station_demand(stop.cell).monthly_want(car.good)
-            transfer = min(self._room(tonnes, car, most), spare)
+            transfer = min(self._room(tonnes, car, most), spare, left)
             if transfer > 0:
                 car.fill(goods.release(car.good, transfer))
                 add(goods.moved.loaded, car.good, transfer)
@@ -394,8 +404,44 @@ class StationCalls:
         spare_tonnes = max(0.0, most - tonnes)
         return min(car.capacity - car.load, spare_tonnes / unit_tonnes(car.good))
 
-    def spare(self, stop: Stop, good: Good) -> float:
-        """How much of a good a car can take at a stop: the goods reserved for trains there, its
+    def ahead(self, train: Train, stop: Stop, good: Good) -> float:
+        """How much of a good the trains waiting to load at a stop since before this one can still
+        take: theirs first, so that one train fills up before the next gets any."""
+        return sum(
+            self._takes(other, other.stops[(other.heading - 1) % len(other.stops)], good)
+            for other in self._railway.trains
+            if other.waiting > 0
+            and other is not train
+            and other.loaded_at == stop.cell
+            and (not train.queued or other.queued < train.queued)
+        )
+
+    def _takes(self, train: Train, stop: Stop, good: Good) -> float:
+        """How much more of a good a train waiting at a stop can take, an empty car of several
+        goods counting as one for each of those it may still choose (rooms)."""
+        if not self.boards(train, stop, good):
+            return 0.0
+        rooms = self.rooms(train, stop)
+        room = 0.0
+        for car in train.cars:
+            fitting = next((goods for each, goods in rooms if each is car), None)
+            if car.dining or fitting == []:
+                continue
+            if fitting is not None and car.mix is not None:
+                room += self._size(train, car, good) if good in fitting else 0.0
+            elif car.good == good:
+                room += car.capacity - car.load
+        most = self._railway.max_pull(train.engine) - self._pulled(train, rooms)
+        return min(room, max(0.0, most) / unit_tonnes(good))
+
+    def spare(self, train: Train, stop: Stop, good: Good) -> float:
+        """How much of a good a train's cars can take at a stop: what is held for trains there
+        (_held) past what those waiting there since before it can take (ahead)."""
+        held = self._held(stop, good)
+        return max(0.0, held - self.ahead(train, stop, good)) if held > 0 else 0.0
+
+    def _held(self, stop: Stop, good: Good) -> float:
+        """How much of a good trains can take at a stop: the goods reserved for trains there, its
         stockpile, and what trains brought that the buildings around it have no use for this
         month."""
         goods = self._railway.station_goods(stop.cell)
@@ -414,12 +460,12 @@ class StationCalls:
         the station holds all it can of before one filling NEARLY_FULL of its room there, and that
         before the rest, what it would earn deciding between goods as pressing. Returns whether it
         found one."""
-        destination = self._railway.destination(train)
+        destination = self.next_cell(train, stop)
         goods = self._railway.station_goods(stop.cell)
         best: tuple[int, float, float, Good] | None = None
         for good in goods_fitting:
             capacity = self._size(train, car, good)
-            held = self.spare(stop, good)
+            held = self.spare(train, stop, good)
             amount = min(capacity, held)
             if amount <= EPSILON or (full and amount < capacity - EPSILON):
                 continue
@@ -441,7 +487,7 @@ class StationCalls:
 
     def _fills(self, train: Train, stop: Stop, car: Car, good: Good) -> bool:
         """Whether the station holds enough of a good to fill an empty car of several with it."""
-        return self.spare(stop, good) >= self._size(train, car, good) - EPSILON
+        return self.spare(train, stop, good) >= self._size(train, car, good) - EPSILON
 
     def _size(self, train: Train, car: Car, good: Good) -> float:
         """How much of a good a car of several holds."""

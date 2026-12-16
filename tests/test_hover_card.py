@@ -46,14 +46,32 @@ def test_the_card_lists_each_building_with_what_it_makes_and_needs(
     assert Need.FOOD in drawn
 
 
-def test_a_left_click_on_a_station_opens_it() -> None:
+def test_a_left_click_on_a_station_opens_its_summary_and_another_closes_it() -> None:
     constructions = Constructions(make_map())
     constructions.build(Station((5, 5)))
     view = MapView(Game(constructions))
 
     view.tools.click((5, 5))
+    first = view.glanced, view.station_window.station
+    view.tools.click((5, 5))
 
-    assert view.station_window.station == (5, 5)
+    assert first == ((5, 5), None)
+    assert view.glanced is None
+
+
+def test_a_stations_summary_gives_way_to_the_station_or_a_cell_opened_after_it() -> None:
+    constructions = Constructions(make_map())
+    constructions.build(Station((5, 5)))
+    view = MapView(Game(constructions))
+
+    view.tools.click((5, 5))
+    view.open_station((5, 5))
+    with_station = view.glanced
+    view.glance_at((5, 5))
+    view.tools.click((7, 7))
+
+    assert with_station is None
+    assert view.glanced is None and view.selected == (7, 7)
 
 
 def test_a_status_too_long_for_the_map_runs_on_to_more_lines_short_of_the_compass(

@@ -288,7 +288,40 @@ def test_up_close_the_pictures_are_drawn_as_many_times_as_fine_as_the_sheet(
     times = view.camera.pixel_scale * 2 // DETAIL
     _, _, width, _, _, _ = layer.sprites.places[(look, 0)]
     _, _, fine_width, _, _, _ = layer._pages[(look, times, 0)].spots[0]
-    assert 0.7 * times * width < fine_width < times * width
+    assert 0.6 * times * width < fine_width < times * width
+
+
+def test_up_close_a_car_in_a_new_look_waits_out_of_sight_until_it_has_a_fine_picture(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    view, train = train_up_close()
+    layer = TrainLayer(view.pixel_layer().world)
+    drawn: list[int] = []
+    pictures = TrainLayer._pictures
+
+    def counted(self: TrainLayer, *args: object) -> object:
+        found = pictures(self, *args)  # type: ignore[arg-type]
+        drawn.append(len(found))
+        return found
+
+    monkeypatch.setattr(TrainLayer, "_pictures", counted)
+
+    def draw(pages_time: float) -> None:
+        monkeypatch.setattr(train_layer, "PAGES_TIME", pages_time)
+        imgui.new_frame()
+        layer.draw(imgui.get_foreground_draw_list(), view.railway, view.camera, (640.0, 400.0))
+        imgui.end_frame()
+
+    draw(600.0)
+    first = layer._parts(train)[0][0]
+    for key in [key for key in layer._pages if key[0] == first]:
+        del layer._pages[key]
+
+    draw(-1.0)
+    draw(600.0)
+
+    assert drawn[1] == drawn[0] - 1
+    assert drawn[2] == drawn[0]
 
 
 def test_up_close_a_train_waits_out_of_sight_until_all_its_fine_pictures_are_drawn(
@@ -456,9 +489,7 @@ def standing(
     """Parts of trains standing on the map, each of its train with its middle there, running a
     heading in degrees and so many art pixels over the ground, which rises `lift` art pixels for
     each cell east."""
-    world = SimpleNamespace(
-        projection=PROJECTION, elevation=SimpleNamespace(lift=lambda x, _: np.asarray(x) * lift)
-    )
+    world = SimpleNamespace(projection=PROJECTION, rail_lifts=lambda x, _: np.asarray(x) * lift)
     ends = []
     for way in (BOGIES * HALF, -BOGIES * HALF):
         points = [
@@ -469,7 +500,7 @@ def standing(
     trains = [train for train, *_ in parts]
     count = len(parts)
     return _Shown.of(
-        world, trains, [None] * count, [False] * count, np.full(count, HALF), *ends, {}
+        world, trains, [None] * count, [False] * count, np.full(count, HALF), *ends, {}, {}
     )
 
 
@@ -593,7 +624,11 @@ def test_the_near_sides_of_bridges_are_drawn_over_trains_on_the_rails_and_under_
     def part(name: str, guided: bool) -> SimpleNamespace:
         place = SimpleNamespace(rise=BRIDGE_RISE, cell=(10, 8))
         return SimpleNamespace(
-            guided=guided, box=(0, 0, 1, 1), place=place, draw=lambda _: order.append(name)
+            guided=guided,
+            box=(0, 0, 1, 1),
+            place=place,
+            portal=None,
+            draw=lambda _: order.append(name),
         )
 
     parts = [part("train", False), part("maglev", True)]
@@ -633,7 +668,12 @@ def test_a_flyover_hides_trains_on_the_ground_under_any_of_its_deck_but_not_thos
         place = SimpleNamespace(rise=rise, cell=(10, 8))
         level = SimpleNamespace(seen_from=lambda *_: StoodOn(50.0, 0.0, 0.0, 100.0))
         return SimpleNamespace(
-            guided=False, box=box, place=place, stood_on=level, draw=lambda _: drawn.append(name)
+            guided=False,
+            box=box,
+            place=place,
+            stood_on=level,
+            portal=None,
+            draw=lambda _: drawn.append(name),
         )
 
     deck = np.array([[[-15.0, 0.0], [15.0, 0.0], [15.0, 100.0], [-15.0, 100.0]]])

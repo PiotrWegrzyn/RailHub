@@ -80,6 +80,27 @@ def test_a_car_of_several_goods_takes_the_one_the_station_holds() -> None:
     assert car.load == pytest.approx(car.capacity)
 
 
+def test_a_car_of_several_goods_takes_what_pays_best_at_the_next_stop_as_its_train_comes_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop(HERE, [Mix((Good.WHEAT, Good.APPLES))]), Stop(THERE)]
+    train.heading = 0
+    railway.station_goods(HERE).stockpile.update({Good.WHEAT: 80.0, Good.APPLES: 30.0})
+    monkeypatch.setattr(
+        railway,
+        "worth_at",
+        lambda cell, cargo: [float(cell == THERE and good is Good.APPLES) for good, _ in cargo],
+    )
+
+    railway.calls.arrive(train, train.stops[0])
+
+    (car,) = train.cars
+    assert car.good == Good.APPLES
+
+
 def test_a_locked_car_of_several_goods_takes_only_one_the_station_can_fill_it_with() -> None:
     _, railway = joined_stations()
     train = railway.buy()
@@ -198,8 +219,7 @@ def test_goods_in_a_car_kept_at_a_stop_with_no_use_for_them_ride_on() -> None:
     assert train is not None
     mix = Mix((Good.WHEAT, Good.APPLES))
     train.stops = [Stop(HERE, [mix]), Stop(THERE), Stop(HERE)]
-    (kept,) = train.cars_let_go(1)
-    railway.add_car(train, train.stops[1], *kept)
+    railway.add_car(train, train.stops[1], mix, 0)
     railway.station_goods(HERE).stockpile[Good.APPLES] = 20.0
     railway.calls.arrive(train, train.stops[0])
 
@@ -314,3 +334,22 @@ def test_a_schedules_train_takes_along_cars_that_may_turn_out_light_enough() -> 
     taken = [len(stop.cars) for stop in train.stops]
 
     assert taken == [3, 2]
+
+
+def test_a_copied_car_stands_behind_its_own_with_its_generation_and_lock() -> None:
+    stop = Stop((1, 1), [Good.COAL, Good.MAIL], [True, False], generations=[2, 0])
+
+    copied = stop.copy_car(0, most=3)
+
+    assert copied
+    assert stop.asked() == [(Good.COAL, 2), (Good.COAL, 2), (Good.MAIL, 0)]
+    assert stop.car_waits() == [True, True, False]
+
+
+def test_no_car_is_copied_once_the_stop_has_the_most_it_takes() -> None:
+    stop = Stop((1, 1), [Good.COAL, Good.MAIL])
+
+    copied = stop.copy_car(0, most=2)
+
+    assert not copied
+    assert stop.cars == [Good.COAL, Good.MAIL]

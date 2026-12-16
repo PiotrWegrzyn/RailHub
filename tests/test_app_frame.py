@@ -22,11 +22,12 @@ from railroads.sim.clock import MONTHS_PER_YEAR
 from railroads.sim.company import News
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.game import Game
-from railroads.sim.goods import Good
+from railroads.sim.goods import Good, Need
 from railroads.sim.grids import HexGrid
 from railroads.sim.happenings import Headline
 from railroads.sim.lots import Lots
 from railroads.sim.steps import Steps
+from railroads.sim.summaries import MonthSummary, NewBuildings, StationSummary
 from railroads.sim.tilemap import Terrain, TileMap
 from railroads.sim.trains import Mix, Stop
 from railroads.ui import app as app_module
@@ -38,7 +39,6 @@ from railroads.ui.history_pictures import opening_center
 from railroads.ui.iso_camera import ZOOM_CELL_WIDTHS
 from railroads.ui.main_menu import MENU_WIDTH, PANEL_PAD, MainMenu, Page
 from railroads.ui.map_view import STATION_CARD_DELAY, VISIT_ZOOM, Lens, MapView
-from railroads.ui.route_map import soften
 from railroads.ui.station_window import draw_station_card
 from railroads.ui.supply_lines import SupplyLine
 from railroads.ui.top_bar import pause_plate
@@ -138,7 +138,7 @@ def test_the_building_looked_at_shows_whom_it_traded_with_until_its_window_close
     frame(app)
 
     [[line]] = drawn
-    assert (line.goods, line.brings) == ((Good.WHEAT,), False)
+    assert (line.goods, line.brings) == ((Good.WHEAT, Need.WORK), False)
 
 
 @pytest.fixture
@@ -179,6 +179,15 @@ def shell_frame(shell: Shell) -> None:
     imgui.render()
 
 
+def december_ends(app: App, asks_for_tiles: bool = False) -> None:
+    """Leaves the app just before 1 January of the year after its clock's, which asks for tiles
+    or goes straight on."""
+    app.clock.months += MONTHS_PER_YEAR - 1 - app.clock.months % MONTHS_PER_YEAR
+    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    if not asks_for_tiles:
+        app.tiles.confirmed = 9999
+
+
 def frames_until_the_month_is_done(app: App) -> int:
     frames = 1
     frame(app)
@@ -188,13 +197,13 @@ def frames_until_the_month_is_done(app: App) -> int:
     return frames
 
 
-def test_a_month_is_done_over_a_few_frames_and_its_autosave_taken_in_its_last_ones(
+def test_a_years_first_month_is_done_over_a_few_frames_and_its_autosave_taken_in_its_last_ones(
     context: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(app_module, "MONTH_FRAME_SECONDS", 0.0)
     app = made_app()
     app.saves = Saves(tmp_path)
-    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    december_ends(app)
 
     frames = frames_until_the_month_is_done(app)
     started_with_the_month = app._autosaving is not None
@@ -315,7 +324,7 @@ def test_the_saves_window_lists_the_saves_on_disk_once_shown(context: None, tmp_
     assert [info.name for info in app.saves_window.listing] == ["Earlier"]
 
 
-@pytest.mark.parametrize("page", ["main", "new", "load"])
+@pytest.mark.parametrize("page", ["main", "new", "tutorial", "load"])
 def test_every_page_of_the_main_menu_draws(context: None, tmp_path: Path, page: Page) -> None:
     saves = Saves(tmp_path)
     saves.save("Earlier", made_app().saved())
@@ -329,7 +338,7 @@ def test_every_page_of_the_main_menu_draws(context: None, tmp_path: Path, page: 
     assert shell.menu.page == page
 
 
-@pytest.mark.parametrize("page", ["main", "new", "load"])
+@pytest.mark.parametrize("page", ["main", "new", "tutorial", "load"])
 def test_the_menu_draws_nothing_past_its_buttons(context: None, tmp_path: Path, page: Page) -> None:
     menu = MainMenu(Saves(tmp_path))
     menu.go_to(page)
@@ -410,7 +419,7 @@ def test_without_threads_an_autosave_is_written_a_little_each_frame_after_the_mo
     monkeypatch.setattr(app_module, "WRITING_SECONDS", 0.0)
     app = made_app()
     app.saves = Saves(tmp_path)
-    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    december_ends(app)
     frames_until_the_month_is_done(app)
     along = app.game.railway.trains[0].along
 
@@ -435,7 +444,7 @@ def test_without_threads_leaving_a_game_writes_its_autosave_first(
     monkeypatch.setattr(app_module, "WRITER", FrameWorker())
     app = made_app()
     app.saves = Saves(tmp_path)
-    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    december_ends(app)
     frame(app)
 
     app.finish_autosave()
@@ -706,6 +715,27 @@ def test_a_month_that_changes_colours_paints_the_overview_again_within_its_steps
     assert set(app.view._textures) == shown
 
 
+def test_a_game_with_no_track_yet_draws_with_both_its_small_maps(context: None) -> None:
+    app = App(MapView(Game(Constructions(make_map()))))
+    app.view.minimap.world_shown = True
+
+    frame(app)
+
+    assert app.view.minimap.shown
+    assert len(app.view._railway_small().stations) == 0
+
+
+def test_the_minimap_finds_its_railway_again_only_once_it_has_changed(context: None) -> None:
+    app = made_app()
+
+    before, unchanged = app.view._railway_small(), app.view._railway_small()
+    app.game.build_station((4, 12))
+    after = app.view._railway_small()
+
+    assert unchanged is before
+    assert len(after.stations) == len(before.stations) + 1
+
+
 def test_the_map_is_prepared_a_part_at_a_time_ending_as_prepared_at_once(context: None) -> None:
     stepped = made_app()
     at_once = made_app()
@@ -714,38 +744,10 @@ def test_the_map_is_prepared_a_part_at_a_time_ending_as_prepared_at_once(context
     at_once.view.prepare((1280.0, 800.0), 1, chunks=False)
 
     assert steps > 4
-    assert stepped.view._soft is not None
-    assert at_once.view._soft is not None
-    assert np.array_equal(stepped.view._soft[1], at_once.view._soft[1])
     assert stepped.view._pixels is not None
     assert stepped.view._pixels.world.ground.biomes.tolist() == (
         at_once.view.pixel_layer().world.ground.biomes.tolist()
     )
-
-
-def test_the_trains_window_map_is_softened_anew_a_step_a_frame_once_colours_change(
-    context: None,
-) -> None:
-    app = made_app()
-    app.view.prepare((1280.0, 800.0), 1, chunks=False)
-    frame(app)
-    colours_changed_by_a_month(app)
-    version = app.view._ground_version
-
-    frame(app)
-    shown_meanwhile = app.view._soft_texture
-    frames = 1
-    while app.view._soft is not None and app.view._soft[0] != version and frames < 50:
-        frame(app)
-        frames += 1
-    frame(app)
-
-    assert shown_meanwhile is not None
-    assert shown_meanwhile[0] == version - 1
-    assert frames > 2
-    assert app.view._soft is not None
-    assert np.array_equal(app.view._soft[1], soften(app.view._plain_picture()))
-    assert app.view._soft_texture[0] == version
 
 
 def test_a_month_paints_again_only_the_ground_pictures_the_last_frame_showed(
@@ -797,17 +799,16 @@ def slow_writer(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-def test_a_month_that_ends_while_an_autosave_is_written_is_autosaved_after_it(
-    context: None, tmp_path: Path, slow_writer: None, monkeypatch: pytest.MonkeyPatch
+def test_a_year_that_begins_while_an_autosave_is_written_is_autosaved_after_it(
+    context: None, tmp_path: Path, slow_writer: None
 ) -> None:
-    monkeypatch.setattr(app_module, "AUTOSAVE_GAP_S", 0.0)
     app = made_app()
     app.saves = Saves(tmp_path)
-    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    december_ends(app)
     frames_until_the_month_is_done(app)
     frame(app)
     first = app.clock.date
-    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    december_ends(app)
     frames_until_the_month_is_done(app)
     second = app.clock.date
     written_meanwhile = app._autosaving is not None
@@ -840,12 +841,11 @@ def test_an_autosave_due_while_another_month_is_half_done_waits_for_that_month(
 ) -> None:
     writer = HeldWriter()
     monkeypatch.setattr(app_module, "WRITER", writer)
-    monkeypatch.setattr(app_module, "AUTOSAVE_GAP_S", 0.0)
     monkeypatch.setattr(app_module, "MONTH_FRAME_SECONDS", 0.0)
     app = made_app()
     app.saves = Saves(tmp_path)
     app.autosave()
-    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    december_ends(app)
     frames_until_the_month_is_done(app)
     app.clock.seconds = app.clock.seconds_per_month - 0.001
     frame(app)
@@ -868,7 +868,7 @@ def test_a_saves_window_opened_while_an_autosave_is_written_lists_it_once_it_is_
 ) -> None:
     app = made_app()
     app.saves = Saves(tmp_path)
-    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    december_ends(app)
     frames_until_the_month_is_done(app)
     frame(app)
     app.toggle_saves()
@@ -973,32 +973,74 @@ def test_the_yolo_button_starts_a_random_place_with_the_other_settings_kept(
     assert (settings.seed, settings.start_year) == (42, 1900)
 
 
-def test_months_ending_soon_after_an_autosave_are_saved_once_the_gap_has_passed(
-    context: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    now = [1000.0]
-    monkeypatch.setattr(app_module.time, "monotonic", lambda: now[0])
+def test_a_month_that_begins_no_year_is_not_autosaved(context: None, tmp_path: Path) -> None:
     app = made_app()
     app.saves = Saves(tmp_path)
-    for _ in range(3):
-        app.clock.seconds = app.clock.seconds_per_month - 0.001
-        frames_until_the_month_is_done(app)
-        frame(app)
-        app._finish_writing()
-    saved_soon = [info.name for info in app.saves.listing()]
-    now[0] += app_module.AUTOSAVE_GAP_S
+    app.clock.seconds = app.clock.seconds_per_month - 0.001
+
+    frames_until_the_month_is_done(app)
+    app.finish_autosave()
+
+    assert app.clock.months == 1
+    assert app.saves.listing() == []
+
+
+def test_a_year_is_autosaved_behind_the_tiles_screen_and_not_again_after_its_first_month(
+    context: None, tmp_path: Path
+) -> None:
+    app = made_app()
+    app.saves = Saves(tmp_path)
+    december_ends(app, asks_for_tiles=True)
 
     frame(app)
-    app._finish_writing()
+    opened_first = bool(app.tiles.choosing) and app._autosaving is None
+    frames_until_the_month_is_done(app)
+    app.finish_autosave()
+    behind_the_screen = [info.name for info in app.saves.listing()]
+    still_choosing = bool(app.tiles.choosing)
+    app.tiles.confirm()
+    app.tiles.confirm()
+    frames_until_the_month_is_done(app)
+    app.finish_autosave()
 
-    assert saved_soon == ["autosave 1"]
-    assert app.saves.load("autosave 1").clock.date == app.clock.date
+    assert opened_first
+    assert still_choosing
+    assert behind_the_screen == ["autosave 1"]
+    assert [info.name for info in app.saves.listing()] == ["autosave 1"]
 
 
-def test_the_month_beginning_a_fifth_year_is_kept_as_a_milestone_however_soon_after_an_autosave(
+def test_a_game_saved_behind_the_tiles_screen_opens_on_it_and_then_has_its_month(
     context: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(app_module.time, "monotonic", lambda: 1000.0)
+    app = made_app()
+    app.saves = Saves(tmp_path)
+    december_ends(app, asks_for_tiles=True)
+    frame(app)
+    app.finish_autosave()
+    turned: list[str] = []
+
+    loaded = App.from_saved(app.saves.load("autosave 1"), app.saves)
+    year = loaded.tiles.choosing
+    month_steps = loaded.view.month_steps
+    monkeypatch.setattr(
+        loaded.view,
+        "month_steps",
+        lambda rng, date: (turned.append(date), month_steps(rng, date))[1],
+    )
+    frame(loaded)
+    before_the_picks = list(turned)
+    loaded.tiles.confirm()
+    loaded.tiles.confirm()
+    frames_until_the_month_is_done(loaded)
+
+    assert year == app.clock.first_year + 1
+    assert before_the_picks == []
+    assert turned == [app.clock.date]
+
+
+def test_the_month_beginning_a_fifth_year_is_kept_as_a_milestone(
+    context: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(channel, "STAGING", True)
     app = made_app()
     app.title = "Test, seed 7"
@@ -1006,7 +1048,6 @@ def test_the_month_beginning_a_fifth_year_is_kept_as_a_milestone_however_soon_af
     monkeypatch.setattr(app.tiles, "must_choose", lambda year: False)
     app.clock.first_year = 1850
     app.clock.months = 4 * MONTHS_PER_YEAR + 11
-    app._autosaved_at = 1000.0
     app.clock.seconds = app.clock.seconds_per_month - 0.001
 
     frames_until_the_month_is_done(app)
@@ -1170,6 +1211,51 @@ def test_a_news_card_and_its_story_draw_beside_the_map(context: None) -> None:
     assert app.view.summaries.outlined() == ()
 
 
+def app_with_a_new_house() -> App:
+    app = made_app()
+    app.view.build.trains.open = False
+    near = StationSummary((10, 6), {BuildingKind.HOUSE: 1}, ((10, 10),))
+    built = (NewBuildings((10, 10), BuildingKind.HOUSE, 1, 3),)
+    app.view.summaries.add(MonthSummary("March 1850", (near,)), built)
+    return app
+
+
+@pytest.mark.parametrize("zoom", range(len(ZOOM_CELL_WIDTHS)))
+def test_a_new_building_glows_at_every_zoom_until_its_card_goes(
+    context: None, monkeypatch: pytest.MonkeyPatch, zoom: int
+) -> None:
+    app = app_with_a_new_house()
+    app.view.camera.zoom_level = zoom
+    app.view.look_at((10, 10))
+    lit: list[bool] = []
+    plain = map_view.MapView._draw_new
+    monkeypatch.setattr(
+        map_view.MapView, "_draw_new", lambda *given: lit.append(True) or plain(*given)
+    )
+    for _ in range(4):
+        frame(app)
+    while_shown = len(lit)
+
+    app.view.summaries.clear()
+    frame(app)
+
+    assert while_shown == 4
+    assert len(lit) == while_shown
+
+
+def test_new_buildings_still_glow_after_loading(context: None, tmp_path: Path) -> None:
+    app = app_with_a_new_house()
+    app.view.summaries.time_passed(2.0)
+    before = app.view.summaries.notes[0]
+    saves = Saves(tmp_path)
+    saves.save("glowing", app.saved())
+
+    loaded = App.from_saved(saves.load("glowing"))
+
+    (note,) = loaded.view.summaries.notes
+    assert (note.built, note.left) == (before.built, before.left)
+
+
 def press_escape(app: App) -> None:
     imgui.get_io().add_key_event(imgui.Key.escape, True)
     frame(app)
@@ -1200,9 +1286,20 @@ def test_escape_cancels_the_track_being_laid_and_leaves_the_windows_open(context
     assert all(windows_open(app))
 
 
+def test_escape_puts_away_the_tool_in_hand_before_it_closes_any_window(context: None) -> None:
+    app = made_app()
+    app.view.build.choose(Tool.STATION)
+    frame(app)
+
+    press_escape(app)
+
+    assert app.view.build.tool == Tool.NONE
+    assert all(windows_open(app))
+
+
 def test_escape_with_nothing_being_built_closes_every_open_window(context: None) -> None:
     app = made_app()
-    app.view.build.track_from = None
+    app.view.build.choose(Tool.NONE)
     app.view.build.stations.open = True
     app.view.toggle_search()
     frame(app)
@@ -1306,10 +1403,11 @@ def test_the_pause_plate_shows_over_the_trains_window_hanging_above_where_it_ope
     assert trains.pos.y >= pause_plate(*drawn[0])[1][1]
 
 
-def test_a_new_game_begins_with_time_standing_still() -> None:
+def test_a_new_game_begins_on_30_january_with_time_standing_still() -> None:
     saved = make_game(Settings(seed=5, map=MapChoice.POLAND), report=lambda _: None)
 
     assert saved.clock.paused
+    assert (saved.clock.date, saved.clock.day) == ("January 1850", 30)
 
 
 def test_a_station_preview_is_kept_apart_from_the_track_preview_and_worked_out_once_per_cell(
@@ -1319,12 +1417,27 @@ def test_a_station_preview_is_kept_apart_from_the_track_preview_and_worked_out_o
     frame(app)
     app.view._preview = object()  # type: ignore[assignment]
 
-    first = app.view._station_preview((10, 11))
-    again = app.view._station_preview((10, 11))
-    other = app.view._station_preview((10, 12))
+    first, _ = app.view._station_preview((10, 11))
+    again, _ = app.view._station_preview((10, 11))
+    other, _ = app.view._station_preview((10, 12))
 
     assert again is first
     assert other is not first
+
+
+def test_a_stations_first_month_is_worked_out_once_the_mouse_has_rested_in_its_cell(
+    context: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app = made_app()
+    frame(app)
+    _, at_once = app.view._station_preview((10, 11))
+    monkeypatch.setattr(map_view, "FIRST_MONTH_REST_S", 0.0)
+    monkeypatch.setattr(map_view, "FIRST_MONTH_STEP_S", 10.0)
+
+    preview, rested = app.view._station_preview((10, 11))
+
+    assert (at_once, rested) == (False, True)
+    assert preview == app.view.growth.station_trade.preview((10, 11))
 
 
 def test_the_station_window_shows_what_the_station_reaches_with_its_own_reach_once_a_month(
@@ -1349,7 +1462,7 @@ def test_an_autosave_that_cant_be_taken_is_told_and_the_game_plays_on(
     monkeypatch.setattr(app_module, "MONTH_FRAME_SECONDS", 0.0)
     app = made_app()
     app.saves = Saves(tmp_path)
-    app.clock.seconds = app.clock.seconds_per_month - 0.001
+    december_ends(app)
     monkeypatch.setattr(app.game, "big_parts", lambda: [lambda: None])
 
     frames_until_the_month_is_done(app)

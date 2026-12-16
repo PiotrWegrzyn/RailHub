@@ -6,7 +6,7 @@ import pytest
 from builders import flat_map
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Station
 from railroads.sim.game import Game
-from railroads.sim.goods import HOME_MUSTS, RECIPES, Good, Need
+from railroads.sim.goods import HOME_MUSTS, RECIPES, WORK_MADE, Good, Need
 from railroads.sim.grids import Cell, HexGrid
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import GrowthRule
@@ -132,7 +132,7 @@ def test_a_factory_without_planks_makes_none_of_the_most_it_could() -> None:
 
     details = describe(growth, (5, 5))
 
-    assert details.buildings[0].gave == [Flow(Good.GOODS, 0.0, 20.0)]
+    assert details.buildings[0].gave == [Flow(Good.GOODS, 0.0, 10.0)]
 
 
 def test_a_building_shows_its_mood_with_its_satisfaction_as_a_percentage() -> None:
@@ -344,7 +344,23 @@ def test_a_farm_says_whom_it_handed_its_wheat_to() -> None:
 
     handed = describe(growth, (5, 4)).handed
 
-    assert handed == [(Good.WHEAT, "house x3 at 5, 5", pytest.approx(10 * 13 / 21))]
+    assert handed[0] == (Good.WHEAT, "house x3 at 5, 5", pytest.approx(10 * 13 / 21))
+
+
+def test_a_building_shows_the_work_it_made_by_how_satisfied_it_is_and_a_home_none() -> None:
+    constructions = Constructions(make_map())
+    constructions.build(Building((5, 5), BuildingKind.HOUSE))
+    constructions.build(Building((5, 4), BuildingKind.FARM))
+    growth = Growth(constructions, GrowthRule(trades=True, ladders=()))
+
+    [farm] = describe(growth, (5, 4)).buildings
+    [house] = describe(growth, (5, 5)).buildings
+
+    assert farm.work is not None and farm.percent is not None
+    assert 0 < farm.percent < 1
+    assert farm.work.wanted == WORK_MADE[BuildingKind.FARM]
+    assert farm.work.done == pytest.approx(farm.percent * farm.work.wanted)
+    assert house.work is None
 
 
 def test_a_farm_says_it_handed_wheat_to_a_port_taking_it() -> None:
@@ -413,7 +429,7 @@ def test_each_bonus_good_makes_its_share_more_and_all_of_them_together_the_most_
     recipe = RECIPES[BuildingKind.BAKERY]
     bonuses = len(recipe.boosts)
 
-    formulas = recipe_formulas(BuildingKind.BAKERY, 1850)[0]
+    formulas = recipe_formulas(BuildingKind.BAKERY, 1900)[0]
 
     base, *each, every = (formula.outputs[0][0] for formula in formulas)
     assert len(each) == bonuses

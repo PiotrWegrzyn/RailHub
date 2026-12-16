@@ -15,8 +15,11 @@ from railroads.sim.constructions import (
     Constructions,
 )
 from railroads.sim.grids import Grid, HexGrid, SquareGrid
+from railroads.sim.growth import Growth, GrowthRule
+from railroads.sim.railway import Railway
 from railroads.sim.tilemap import Relief, Terrain, TileMap, Vegetation
 from railroads.ui.map_view import LOOKS
+from railroads.ui.paper_land import PaperLand
 from railroads.ui.pixel.sheet import SpriteSheet
 from railroads.ui.pixel.world import PixelWorld
 
@@ -46,6 +49,12 @@ def gui_context(
         if plotting is not None:
             implot.destroy_context(plotting)
         imgui.destroy_context(gui)
+
+
+def plain_land(railway: Railway) -> PaperLand:
+    """The land under the trains window's map, which with no window open is plain paper."""
+    growth = Growth(railway.constructions, GrowthRule(trades=False, ladders=()))
+    return PaperLand(growth, lambda: 0)
 
 
 ROWS, COLS = 20, 30

@@ -8,10 +8,9 @@ from railroads.sim.constructions import (
     BuildingKind,
 )
 from railroads.sim.goods import HOMES, MAKES, RECIPES
-from railroads.sim.ladders import (
-    LADDERS,
-    MILITARY,
-)
+from railroads.sim.ladders import CHURCHES, LADDERS, MILITARY
+from railroads.sim.ports import Tier
+from railroads.sim.rarity import RARITY
 
 # How long buildings last starving: homes, and everything else unless its ladder says
 # (Ladder.starving_years).
@@ -38,10 +37,17 @@ def dies_after(kind: BuildingKind) -> int:
 
 # Producers of what the land gives, which stand idle with nobody to sell to rather than dying out:
 # the land decides where they are, and so how many people and what industry it can keep; and the
-# one-off buildings and the soldiers, which wait for what they need however long it takes.
+# one-off buildings, the soldiers, the churches and every epic or legendary building but homes,
+# which wait for what they need however long it takes.
 UNDYING = (
     frozenset(kind for kind in MAKES if kind not in RECIPES)
     | frozenset(PORT_KINDS)
     | ONE_OFFS
     | frozenset(MILITARY.kinds)
+    | frozenset(CHURCHES.kinds)
+    | frozenset(
+        kind
+        for kind, tier in RARITY.items()
+        if tier in (Tier.EPIC, Tier.LEGENDARY) and kind not in HOMES
+    )
 )

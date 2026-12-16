@@ -24,8 +24,9 @@ from railroads.ui.theme import (
     TEXT_DIM,
     building_name,
     color_u32,
-    draw_good_icon,
+    draw_badged_icon,
     rarity_name_u32,
+    with_badges,
 )
 
 WINDOW_SIZE = (400.0, 560.0)
@@ -235,8 +236,9 @@ def _draw_row(kind: BuildingKind, count: int) -> None:
     color = rarity_name_u32(kind, count > 0)
     goods = list(MAKES.get(kind, {})) or list(NEEDS.get(kind, {}))
     for index, good in enumerate(goods[:MOST_ROW_ICONS]):
-        draw_good_icon(draw_list, good, (low.x + 2 + index * (ROW_ICON + 1), icon_y), ROW_ICON)
-    left = low.x + 4 + MOST_ROW_ICONS * (ROW_ICON + 1) + 4
+        left = low.x + 2 + index * (with_badges(ROW_ICON) + 1)
+        draw_badged_icon(draw_list, good, (left, icon_y), ROW_ICON)
+    left = low.x + 4 + MOST_ROW_ICONS * (with_badges(ROW_ICON) + 1) + 4
     draw_list.add_text((left, text_y), color, kind.value)
     number = f"{count:,}"
     width = imgui.calc_text_size(number).x

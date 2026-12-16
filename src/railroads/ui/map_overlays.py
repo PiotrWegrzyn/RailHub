@@ -5,6 +5,7 @@ the hovered cell's buildings and, while Shift is held, how satisfied buildings a
 import itertools
 import math
 from collections import Counter
+from collections.abc import Mapping
 from functools import cache
 
 import numpy as np
@@ -23,7 +24,7 @@ from railroads.sim.constructions import (
     Station,
     Track,
 )
-from railroads.sim.goods import HANDED_OUT
+from railroads.sim.goods import HANDED_OUT, Need
 from railroads.sim.grids import HEX_RADIUS, HEX_ROW_STEP, Cell, FloatArray, Grid
 from railroads.sim.growth import Growth
 from railroads.sim.railway import Railway
@@ -44,8 +45,19 @@ from railroads.ui.palette import BONE
 from railroads.ui.pixel.layer import blown_up_texture
 from railroads.ui.pixel.track_ends import RISE
 from railroads.ui.search import BuildingSearch, pulse
-from railroads.ui.supply_lines import BRINGS, PIECES, TAKES, SupplyLine, line_width
+from railroads.ui.supply_lines import (
+    ASIDE,
+    BRINGS,
+    GLINT,
+    PIECES,
+    TAKES,
+    Runs,
+    SupplyLine,
+    glints,
+    line_width,
+)
 from railroads.ui.theme import (
+    BRASS,
     DOT,
     MOODS,
     OVERLAY,
@@ -99,6 +111,8 @@ OUTLINE_FOUND_FROM = 16
 MOST_OUTLINES = 1500
 MOST_FOUND_MARKS = 6000
 MOST_MINIMAP_MARKS = 3000
+# And their colour there, darker than on the map itself to show on its paper.
+FOUND_ON_PAPER = (0.0, 0.47, 0.6, 1.0)
 # Station names show from this zoom level in, this many cell widths above the station's middle.
 NAMES_FROM_ZOOM = 2
 # The gold dollar hanging over every building the player controls (railroads.sim.ownership.CONTROL):
@@ -114,6 +128,13 @@ DOLLAR_HEIGHT = 128
 DOLLAR_DEPTH = 7
 NAME_LIFT = 0.55
 NAME_PADDING = 6.0
+# The arrow to a cell the tutorial wants clicked that is off the screen: how far from the edge of
+# the map it points, how long it is, how big its head, how wide its dark rim and how far it sways.
+POINTER_INSET = 46.0
+POINTER_LENGTH = 52.0
+POINTER_HEAD = 26.0
+POINTER_RIM = 2.0
+POINTER_SWAY = 10.0
 STATUS_MARGIN = 10.0
 STATUS_PADDING = 10.0
 # How much of the map's top right the status strip leaves to the compass.
@@ -218,15 +239,94 @@ def draw_station_names(
         x, y = camera.to_screen(*grid.center(*station), center)
         if not (-TAG_REACH <= x <= screen.x + TAG_REACH and 0 <= y <= screen.y + TAG_REACH):
             continue
-        name = railway.name_of(station)
-        size = imgui.calc_text_size(name)
-        left = x - size.x / 2 - NAME_PADDING
-        bottom = y - width * NAME_LIFT
-        top = bottom - size.y - NAME_PADDING
-        draw_list.add_rect_filled(
-            (left, top), (x + size.x / 2 + NAME_PADDING, bottom), color_u32(OVERLAY), 5.0
+        _draw_tag(draw_list, railway.name_of(station), x, y - width * NAME_LIFT)
+
+
+def _draw_tag(
+    draw_list: imgui.ImDrawList, name: str, x: float, bottom: float, rgba: Rgba = TEXT
+) -> None:
+    """A name on a dark tag standing on a point of the screen."""
+    size = imgui.calc_text_size(name)
+    top = bottom - size.y - NAME_PADDING
+    draw_list.add_rect_filled(
+        (x - size.x / 2 - NAME_PADDING, top),
+        (x + size.x / 2 + NAME_PADDING, bottom),
+        color_u32(OVERLAY),
+        5.0,
+    )
+    draw_list.add_text((x - size.x / 2, top + NAME_PADDING / 2), color_u32(rgba), name)
+
+
+def draw_pointed_at(
+    draw_list: imgui.ImDrawList,
+    camera: IsoCamera,
+    grid: Grid,
+    center: Vec2,
+    cells: Mapping[Cell, str],
+    clear: tuple[Vec2, Vec2],
+) -> None:
+    """Shows where the cells to click are, each with what it is called, if anything: the name on a
+    tag over one on the `clear` part of the map, and for one off it an arrow at the edge pointing
+    to it with the name beside; without a name only for the nearest, and while none is in sight."""
+    (left, top), (right, bottom) = clear
+    middle = ((left + right) / 2, (top + bottom) / 2)
+    hidden = []
+    for cell, name in cells.items():
+        x, y = (float(at) for at in camera.to_screen(*grid.center(*cell), center))
+        if not (left <= x <= right and top <= y <= bottom):
+            hidden.append((math.hypot(x - middle[0], y - middle[1]), x, y, name))
+        elif name:
+            _draw_tag(draw_list, name, x, y - camera.cell_width * NAME_LIFT, BRASS)
+    unnamed = sorted(each for each in hidden if not each[3])
+    in_sight = len(hidden) < len(cells)
+    for _, x, y, name in [
+        *(each for each in hidden if each[3]),
+        *([] if in_sight else unnamed[:1]),
+    ]:
+        _draw_arrow_to(draw_list, middle, (x, y), name, clear)
+
+
+def _draw_arrow_to(
+    draw_list: imgui.ImDrawList, middle: Vec2, to: Vec2, name: str, clear: tuple[Vec2, Vec2]
+) -> None:
+    """A swaying arrow at the edge of the `clear` part of the map towards a point off it."""
+    across, down = to[0] - middle[0], to[1] - middle[1]
+    half = (
+        (clear[1][0] - clear[0][0]) / 2 - POINTER_INSET,
+        (clear[1][1] - clear[0][1]) / 2 - POINTER_INSET,
+    )
+    share = min(
+        half[0] / abs(across) if across else math.inf, half[1] / abs(down) if down else math.inf
+    )
+    length = math.hypot(across, down)
+    along, side = (across / length, down / length), (-down / length, across / length)
+    away = POINTER_SWAY * pulse(imgui.get_time())
+    tip = (
+        middle[0] + across * share - along[0] * away,
+        middle[1] + down * share - along[1] * away,
+    )
+    colour = color_u32(BRASS)
+
+    def point(back: float, aside: float) -> Vec2:
+        return (
+            tip[0] - along[0] * back + side[0] * aside,
+            tip[1] - along[1] * back + side[1] * aside,
         )
-        draw_list.add_text((x - size.x / 2, top + NAME_PADDING / 2), color_u32(TEXT), name)
+
+    head, tail = POINTER_HEAD, POINTER_LENGTH
+    edge, rim = color_u32(OVERLAY), POINTER_RIM
+    draw_list.add_line(point(tail + rim, 0), point(head * 0.8, 0), edge, head * 0.5 + 2 * rim)
+    draw_list.add_triangle_filled(
+        point(-2 * rim, 0),
+        point(head + rim, head * 0.7 + 2 * rim),
+        point(head + rim, -head * 0.7 - 2 * rim),
+        edge,
+    )
+    draw_list.add_line(point(tail, 0), point(head * 0.8, 0), colour, head * 0.5)
+    draw_list.add_triangle_filled(tip, point(head, head * 0.7), point(head, -head * 0.7), colour)
+    if name:
+        x, y = point(tail + imgui.calc_text_size(name).x / 2 * abs(along[0]) + 14, 0)
+        _draw_tag(draw_list, name, x, y + imgui.get_text_line_height() / 2 + 3, BRASS)
 
 
 def draw_owned_markers(
@@ -402,7 +502,7 @@ def draw_found_on_overview(
         return
     step = max(1, len(search.cells) // MOST_MINIMAP_MARKS)
     xs, ys = grid.center(search.rows[::step], search.cols[::step])
-    mark = rgba_u32(FOUND_COLOR)
+    mark = rgba_u32(FOUND_ON_PAPER)
     sx, sy = minimap.overview_point(xs, ys)
     for x, y in zip(sx.tolist(), sy.tolist(), strict=True):
         if panel.contains(x, y):
@@ -501,7 +601,7 @@ def draw_hovered_buildings(
                     imgui.same_line(0, 8)
                     colored(MOODS[row.satisfaction], mood_text(row))
                 for goods, label in (
-                    (row.makes, "makes"),
+                    ([*row.makes, *([(Need.WORK, 0.0)] if row.work else [])], "makes"),
                     (row.needs, "needs"),
                     (row.bonus, "bonus"),
                 ):
@@ -608,6 +708,40 @@ def draw_supply_lines(
         r, g, b = (channel / 255 for channel in (BRINGS if line.brings else TAKES))
         wide = line_width(camera.cell_width)
         draw_list.add_polyline(points, rgba_u32((r, g, b, opacity)), wide, 0)
+
+
+# How much of the glint's colour each of its strokes lays over the line, four of them in its middle.
+STROKE_OPACITY = 0.2
+
+
+def draw_glints(
+    draw_list: imgui.ImDrawList,
+    camera: IsoCamera,
+    center: Vec2,
+    clip: tuple[Vec2, Vec2],
+    runs: Runs,
+    seconds: float,
+) -> None:
+    """The glints running along the supply lines the way the goods went, having run for `seconds`;
+    only those within `clip`."""
+    wide, unit = line_width(camera.cell_width), camera.cell_width / camera.cell_units
+    xs, ys = _on_screen(camera, center, runs.places.reshape(-1, 3))
+    ax, ay = _on_screen(camera, center, (runs.places + runs.ways).reshape(-1, 3))
+    goes = np.stack([ax - xs, ay - ys], axis=-1)
+    right = np.stack([-goes[:, 1], goes[:, 0]], axis=-1)
+    right /= np.maximum(np.linalg.norm(right, axis=1), 1e-9)[:, None]
+    share = runs.along / runs.along[:, -1:]
+    aside = ASIDE * wide * 4 * share * (1 - share)
+    shown = np.stack([xs, ys], axis=-1) + right * aside.reshape(-1, 1)
+    strokes = glints(
+        shown.reshape(*runs.along.shape, 2), runs.along * unit, runs.ahead, wide, seconds
+    )
+    low, high = np.array(clip[0]), np.array(clip[1])
+    inside = (strokes.max(axis=1) > low).all(axis=1) & (strokes.min(axis=1) < high).all(axis=1)
+    r, g, b = (channel / 255 for channel in GLINT)
+    colour = rgba_u32((r, g, b, STROKE_OPACITY))
+    for start, end in strokes[inside].tolist():
+        draw_list.add_line(start, end, colour, wide)
 
 
 def draw_supply_goods(

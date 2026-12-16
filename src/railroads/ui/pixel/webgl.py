@@ -218,7 +218,7 @@ def glIsEnabled(capability: int) -> bool:
 
 def _forward(name: str, kind: type = int):
     def call(*args: float) -> Any:
-        return _call(name, *(kind(arg) for arg in args))
+        return _function(name)(*map(kind, args))
 
     call.__name__ = name
     return call
@@ -230,6 +230,7 @@ glEnableVertexAttribArray = _forward("glEnableVertexAttribArray")
 glBindTexture = _forward("glBindTexture")
 glTexParameteri = _forward("glTexParameteri")
 glBindFramebuffer = _forward("glBindFramebuffer")
+glCopyTexSubImage2D = _forward("glCopyTexSubImage2D")
 glFramebufferTexture2D = _forward("glFramebufferTexture2D")
 glViewport = _forward("glViewport")
 glScissor = _forward("glScissor")

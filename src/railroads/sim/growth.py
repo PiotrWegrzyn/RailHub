@@ -70,7 +70,6 @@ A new map runs this for MONTHS_BEFORE_PLAY before play starts; in play it carrie
 every few minutes.
 """
 
-from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -83,6 +82,7 @@ import numpy.typing as npt
 
 from railroads.sim.breeding import (
     FAR_SHARE,
+    PITS,
     Breeding,
     Channel,
     breeding_of,
@@ -119,10 +119,14 @@ from railroads.sim.ledger import Ledger
 from railroads.sim.move import Move
 from railroads.sim.ownership import Owners
 from railroads.sim.points import Points
-from railroads.sim.ports import Ports, Tier
-from railroads.sim.power_plants import build_power_plants
+from railroads.sim.ports import Ports
+from railroads.sim.power_plants import (
+    PLANT_FUEL,
+    build_power_plants,
+    order_plant,
+    plant_orderable,
+)
 from railroads.sim.railway import Railway
-from railroads.sim.rarity import COMMONEST_FIRST, RARITY, colour_shares
 from railroads.sim.reach import around
 from railroads.sim.room import Room
 from railroads.sim.station_trade import StationTrade
@@ -384,29 +388,17 @@ class Growth:
         self._traded = np.zeros(0, dtype=np.intp)
         # Every cell's neighbourhood: the cells up to NEIGHBOURHOOD_STEPS away.
         self._rings = around(grid, NEIGHBOURHOOD_STEPS)
-        # The kinds on ladders that follow their own ladder's points, each to its ladder's first.
-        self._kind_channel = kind_channels(rule)
-        channels = [*Points, *dict.fromkeys(self._kind_channel.values())]
         # Each kind of points in every cell's whole neighbourhood, and in the cell and the cells
-        # next to it only.
-        self._nearby = {
-            channel: self._sum_around(self.points(channel), self._rings.index)
-            for channel in channels
-        }
-        self._nearer = {
-            channel: self._sum_around(self.points(channel), self._rings.within(1))
-            for channel in channels
-        }
-        # The same, the cells past those next to it counted FAR_SHARE as much: what draws and
-        # keeps away buildings weighs.
-        self._weighed_sums = {
-            channel: (1 - FAR_SHARE) * self._nearer[channel] + FAR_SHARE * self._nearby[channel]
-            for channel in channels
-        }
+        # next to it only; the same, the cells past those next to it counted FAR_SHARE as much,
+        # which is what draws and keeps away buildings weighs; and each cell's points of every
+        # kind counted as served, times the square of how satisfied.
+        self._nearby: dict[Channel, FloatArray] = {}
+        self._nearer: dict[Channel, FloatArray] = {}
+        self._weighed_sums: dict[Channel, FloatArray] = {}
+        self._served: dict[Channel, FloatArray] = {}
+        self._follow_channels()
         self.economy = Economy(tile_map)
         self._near = self.economy.neighbourhoods.index
-        # Each cell's points of every kind counted as served, times the square of how satisfied.
-        self._served = {channel: np.zeros(grid.rows * grid.cols) for channel in self._nearby}
         self._places = []
         everywhere = np.arange(grid.rows * grid.cols)
         # Ladders growing on the same land share its weights, and the cells it allows.
@@ -456,6 +448,20 @@ class Growth:
         if rule.trades:
             self.trade_goods()
 
+    def _follow_channels(self) -> None:
+        """Sums up around every cell each kind of points, and those of the kinds whose points some
+        ladder's chances follow on their own (kind_channels), that it doesn't yet."""
+        # The kinds on ladders that follow their own ladder's points, each to its ladder's first.
+        self._kind_channel = kind_channels(self.rule)
+        for channel in [*Points, *dict.fromkeys(self._kind_channel.values())]:
+            if channel in self._nearby:
+                continue
+            points = self.points(channel)
+            near = self._nearby[channel] = self._sum_around(points, self._rings.index)
+            close = self._nearer[channel] = self._sum_around(points, self._rings.within(1))
+            self._weighed_sums[channel] = (1 - FAR_SHARE) * close + FAR_SHARE * near
+            self._served[channel] = np.zeros(self._grid.rows * self._grid.cols)
+
     def __getstate__(self) -> dict[str, object]:
         """What a saved game keeps of the growth: everything but each ladder's chances, which
         are worked out afresh from the rest as it loads (__setstate__) and would make over a
@@ -470,6 +476,7 @@ class Growth:
         self.__dict__.update(state)
         self._rings = around(self._grid, NEIGHBOURHOOD_STEPS)
         self._built = {kind: int(count.sum()) for kind, count in self._counts.items()}
+        self._follow_channels()
         self._stack()
         self._reckon_everywhere()
 
@@ -593,6 +600,10 @@ class Growth:
         raises buildings with enough people around them and counts what the served buildings add
         to every ladder's chances; returns the cells whose buildings changed."""
         return finish(self._trade_steps())
+
+    def constructions_in(self, cells: npt.NDArray[np.intp]) -> npt.NDArray[np.intp]:
+        """Those of these flat cells that anything is built in, in order."""
+        return np.sort(cells[self._occupied.ravel()[cells] > 0])
 
     def _trade_steps(self) -> Steps[set[Cell]]:
         """trade_goods in steps: before and as the economy trades, and between the parts of
@@ -971,7 +982,7 @@ class Growth:
         for place in self._places:
             if place.ladder is ladder:
                 return place
-        return next(place for place in self._places if place.ladder == ladder)
+        return next(place for place in self._places if place.ladder.kinds == ladder.kinds)
 
     def month(self, rng: np.random.Generator) -> set[Cell]:
         """Grows one month; returns the cells whose buildings changed."""
@@ -1083,23 +1094,6 @@ class Growth:
                 self._reckon(place, cells, doublings)
                 place.highest = max(place.highest, float(place.chances[cells].max()))
 
-    def reweigh_deposits(self, cells: FlatIndices) -> None:
-        """Weighs the land again in these flat cells, sorted, for the ladders that grow only over a
-        deposit, once the deposits there changed (railroads.sim.happenings)."""
-        tile_map = self.constructions.tile_map
-        surroundings = Surroundings(tile_map, cells, self._near)
-        weighed: set[int] = set()
-        for place in self._places:
-            land = place.ladder.land
-            if land.deposit is None:
-                continue
-            if id(place.land) not in weighed:
-                weighed.add(id(place.land))
-                place.land[cells] = _unlocked(tile_map, cells, land.weights_in(surroundings))
-            place.cells = _allowed(place.cells, cells[place.land[cells] > 0], place.land)
-            self._reckon(place, cells)
-            place.highest = max(place.highest, float(place.chances[cells].max()))
-
     def run(self, months: int, rng: np.random.Generator, step: int = 1) -> None:
         """Grows these many months, `step` months at a time and what is left at the end."""
         for _ in range(months // step):
@@ -1153,12 +1147,17 @@ class Growth:
         return meets
 
     def _turn(self, cell: Cell, ladder: Ladder, rng: np.random.Generator) -> set[Cell]:
+        """Puts up the ladder's first kind on a turn in this cell, in it or close by
+        (Room.scatter). A cell holding as many as it may takes no turn, but a clay or sand pit
+        (railroads.sim.breeding.PITS) breeds into the cells beside its own. Returns the cells
+        that changed."""
+        allows = self._open_around if ladder.kinds[0] in PITS else self.ladder_allows
         if (
             ladder.land_cells_each is not None
             and self.as_many_as_first(ladder) >= self._land_cells // ladder.land_cells_each
         ):
             return set()
-        if not self.ladder_allows(ladder, cell) or self._not_open(ladder, cell, rng):
+        if not allows(ladder, cell) or self._not_open(ladder, cell, rng):
             return set()
         if not self.inputs_on_map(ladder):
             return set()
@@ -1290,14 +1289,13 @@ class Growth:
 
     def _put_up(self, tile: Tile, many: int, big: bool, rng: np.random.Generator) -> set[Cell]:
         """Puts up `many` buildings of a supply tile's pool: first a kind of it that has opened
-        since its last level, for sure, then the rest drawn by rarity (colour_shares), within a
-        colour by how likely each kind is on the map, in a cell drawn by its chances there. A kind
-        that can't come up gives its chance to the others of its colour, or a colour none of
-        whose kinds can to the commoner ones. With `big`, a kind that has a big works comes up
+        since its last level, for sure, then the rest drawn by their odds
+        (railroads.sim.tiles.Orders), in a cell drawn by its chances there. The kinds that can't
+        come up leave their odds to the others. With `big`, a kind that has a big works comes up
         as one big works, or two small ones where none fits. On land bought, each comes up only
         at the rule's share (GrowthRule.orders_share). Returns the cells that changed."""
-        pool = SUPPLY_ORDERS[tile].pool
-        places = {kind: place for kind in pool if (place := self._orderable(kind)) is not None}
+        orders = SUPPLY_ORDERS[tile]
+        places = self._orderable_of(tile)
         changed: set[Cell] = set()
         if tile not in self._ordering_tiles:
             self._ordering_tiles |= {tile}
@@ -1305,15 +1303,14 @@ class Growth:
         for kind in [kind for kind in places if kind not in self._known]:
             if many == 0:
                 break
-            put = self._ordered(places[kind], big, rng)
+            put = self._ordered(kind, places[kind], big, rng)
             if put is not None:
                 many -= 1
                 changed |= put
-        shares = colour_shares(pool)
-        copies = Counter(pool)
         while many > 0 and places:
-            kind = _drawn_kind(shares, copies, places, rng)
-            put = self._ordered(places[kind], big, rng)
+            shares = orders.shares(places)
+            kind = list(shares)[int(rng.choice(len(shares), p=list(shares.values())))]
+            put = self._ordered(kind, places[kind], big, rng)
             if put is None:
                 del places[kind]
                 continue
@@ -1321,11 +1318,44 @@ class Growth:
             changed |= put
         return changed
 
-    def _ordered(self, place: _Place, big: bool, rng: np.random.Generator) -> set[Cell] | None:
+    def _orderable_of(self, tile: Tile) -> dict[BuildingKind, _Place | None]:
+        """The kinds of a supply tile's pool that can come up now, each with its ladder's place;
+        power plants, which stand on none, with None."""
+        places: dict[BuildingKind, _Place | None] = {}
+        for kind in SUPPLY_ORDERS[tile].pool:
+            if kind in PLANT_FUEL:
+                if plant_orderable(self, kind):
+                    places[kind] = None
+            elif (place := self._orderable(kind)) is not None:
+                places[kind] = place
+        return places
+
+    def order_shares(self, tile: Tile) -> dict[BuildingKind, float]:
+        """The share of a supply tile's draws each kind of its pool has on this map now, the
+        likeliest first and those that can't come up last, at nothing."""
+        orders = SUPPLY_ORDERS[tile]
+        shares = orders.shares(self._orderable_of(tile))
+        return {
+            kind: shares.get(kind, 0.0)
+            for kind in sorted(orders.pool, key=lambda kind: -shares.get(kind, 0.0))
+        }
+
+    def _ordered(
+        self, kind: BuildingKind, place: _Place | None, big: bool, rng: np.random.Generator
+    ) -> set[Cell] | None:
         """Puts up a building a supply level ordered where it is likeliest, or with `big` its big
-        works where one fits and else two of it; on land bought each only at the rule's share.
+        works where one fits and else two of it; a power plant, with no `place`, where
+        railroads.sim.power_plants puts it; on land bought each only at the rule's share.
         Returns the cells that changed, or None if there was no room for it."""
-        kind = place.ladder.kinds[0]
+        if place is None:
+            site = order_plant(self, kind)
+            if site is None:
+                return None
+            self._known |= {kind}
+            if rng.random() >= self.rule.orders_share:
+                return set()
+            self.build(Building(site, kind))
+            return {site}
         grown = MERGED[kind][0] if big and kind in MERGED else None
         cell = None if grown is None else self._drawn(place, rng, grown)
         if cell is not None:
@@ -1480,11 +1510,6 @@ class Growth:
     def ladder_allows(self, ladder: Ladder, cell: Cell) -> bool:
         """Whether the ladder's own caps let one more of its first kind go up in the cell."""
         first = ladder.kinds[0]
-        if (
-            ladder.crowded_at is not None
-            and self._nearby[Points.POPULATION][cell] >= ladder.crowded_at
-        ):
-            return False
         held = (
             sum(int(self._counts[kind][cell]) for kind in ladder.kinds)
             if ladder.one_per_cell
@@ -1492,9 +1517,19 @@ class Growth:
         )
         if ladder.most_per_cell is not None and held >= ladder.most_per_cell:
             return False
+        return self._open_around(ladder, cell)
+
+    def _open_around(self, ladder: Ladder, cell: Cell) -> bool:
+        """Whether what stands around the cell lets one more of the ladder's first kind come up,
+        whatever the cell itself holds."""
+        if (
+            ladder.crowded_at is not None
+            and self._nearby[Points.POPULATION][cell] >= ladder.crowded_at
+        ):
+            return False
         if ladder.most_nearby is not None:
             neighbourhood = self.neighbourhood(cell)
-            if self._around(first, neighbourhood) >= ladder.most_nearby:
+            if self._around(ladder.kinds[0], neighbourhood) >= ladder.most_nearby:
                 return False
         return ladder.apart is None or not self._any_within(ladder, cell)
 
@@ -1755,39 +1790,6 @@ class Growth:
         for place in growth._places:
             place.highest = float(place.chances.max()) if place.chances.size else 0.0
         return growth
-
-
-def _drawn_kind(
-    shares: Mapping[Tier, float],
-    copies: Counter[BuildingKind],
-    places: Mapping[BuildingKind, _Place],
-    rng: np.random.Generator,
-) -> BuildingKind:
-    """A kind of a supply tile's pool drawn by rarity among those that can come up: a colour by
-    its share, a colour with none of them giving its share to the nearest commoner colour with
-    some (or the nearest rarer), then a kind of it by how many times the pool lists it and how
-    likely it is on the map."""
-    by_colour: dict[Tier, list[BuildingKind]] = {}
-    for kind in places:
-        by_colour.setdefault(RARITY[kind], []).append(kind)
-    held = {tier: 0.0 for tier in by_colour}
-    for tier, share in shares.items():
-        at = COMMONEST_FIRST.index(tier)
-        nearest = sorted(
-            by_colour,
-            key=lambda t: (COMMONEST_FIRST.index(t) > at, abs(COMMONEST_FIRST.index(t) - at)),
-        )
-        held[nearest[0]] += share
-    tiers = list(held)
-    weights = np.array([held[tier] for tier in tiers])
-    tier = tiers[int(rng.choice(len(tiers), p=weights / weights.sum()))]
-    kinds = by_colour[tier]
-    fits = np.array(
-        [copies[kind] * float(places[kind].chances[places[kind].cells].sum()) for kind in kinds]
-    )
-    if fits.sum() <= 0:
-        fits = np.array([float(copies[kind]) for kind in kinds])
-    return kinds[int(rng.choice(len(kinds), p=fits / fits.sum()))]
 
 
 def _on_land(

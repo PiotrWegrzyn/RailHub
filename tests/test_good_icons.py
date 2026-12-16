@@ -6,7 +6,7 @@ from PIL import Image
 
 from railroads.sim.goods import Good, Need
 from railroads.ui.pixel.good_icons import ICON_PIXELS, ICONS_INDEX, ICONS_PNG
-from railroads.ui.theme import GOOD_COLORS, icon_name
+from railroads.ui.theme import GOOD_COLORS, badges_of, icon_name
 
 
 @pytest.mark.parametrize("good", [*Good, *Need], ids=lambda good: good.value)
@@ -33,7 +33,7 @@ def test_no_two_icons_are_the_same_picture() -> None:
 def test_hovering_a_category_names_the_goods_in_it() -> None:
     named = icon_name(Need.ALCOHOL), icon_name(Good.BEER)
 
-    assert named == ("alcohol: beer, wine, vodka, sake", "beer: 1 barrel = 200 kg")
+    assert named == ("alcohol: beer, sake, vodka, wine", "beer: 1 barrel = 200 kg")
 
 
 def test_no_two_goods_share_a_colour() -> None:
@@ -42,3 +42,22 @@ def test_no_two_goods_share_a_colour() -> None:
     shared = len(colours) - len(set(colours))
 
     assert shared == 0
+
+
+@pytest.mark.parametrize(
+    ("good", "categories"),
+    [
+        (Good.BREAD, (Need.FOOD,)),
+        (Good.APPLES, (Need.FOOD, Need.FRUIT)),
+        (Good.COAL, (Need.HEATING, Need.BOILER_FUEL)),
+        (Good.PLANKS, ()),
+        (Good.LUXURIES, ()),
+        (Need.FOOD, ()),
+    ],
+)
+def test_a_goods_icon_shows_the_categories_it_belongs_to(
+    good: Good | Need, categories: tuple[Need, ...]
+) -> None:
+    shown = badges_of(good)
+
+    assert shown == categories

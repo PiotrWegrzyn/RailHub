@@ -1,7 +1,6 @@
-"""The mega brewery, distillery and sake brewery, each a works filling its whole cell: a great
-brewery of honey brick round a cobbled yard under a brew tower crowned with a mug of beer, a
-Highland distillery whitewashed round its gravel yard under two pagoda kilns, and a sake brewery
-of white kura round its courtyard, a great green sugidama under the eaves of its shop."""
+"""The mega distillery and sake brewery, each a works filling its whole cell: a Highland distillery
+whitewashed round its gravel yard under two pagoda kilns, and a sake brewery of white kura round its
+courtyard, a great green sugidama under the eaves of its shop."""
 
 import math
 import random
@@ -17,54 +16,29 @@ from railroads.ui.pixel.art.grand_food import (
     _drink_amber_door,
     _drink_bales,
     _drink_bond,
-    _drink_brewhouse,
-    _drink_cask_wagon,
-    _drink_clock,
-    _drink_cooper_shed,
-    _drink_copper_dome,
-    _drink_cupola,
     _drink_drum,
     _drink_kiln,
     _drink_komodaru,
     _drink_kura,
-    _drink_siding,
     _drink_still_house,
     _drink_tarred,
-    _drink_tower,
-    _drink_up,
 )
-from railroads.ui.pixel.art.herds import _picket
 from railroads.ui.pixel.art.homes import Frame
 from railroads.ui.pixel.art.industry import (
-    BREW_BRICK,
     CHARRED,
-    FOAM,
     GILT,
-    HOP,
     KAWARA,
     LATTICE,
-    LUCAM,
-    MALT_TILE,
-    MILL_GLASS,
     PLASTER,
     STILL_SLATE,
     SUGI,
     TAR,
     WHISKY,
-    _brew_dray,
-    _brew_horse,
-    _brew_sign,
-    _brew_window,
     _cask,
-    _cask_raised,
     _cask_stack,
-    _cask_staves,
     _cask_straw_stack,
     _food_cart,
-    _footing,
-    _mill_window,
     _on_roof,
-    _roof_rows,
     _sake_noren,
     _sake_roof,
     _still_peat,
@@ -87,13 +61,11 @@ from railroads.ui.pixel.art.painter import (
 from railroads.ui.pixel.art.parts import (
     METRE,
     SCALE,
-    _band,
     _bands,
     _bar,
     _gable_across,
     _on_wall,
     _patch,
-    _plinth,
 )
 from railroads.ui.pixel.art.soy_and_miso import (
     PINE,
@@ -168,261 +140,7 @@ def _drinks_hall(
     return p.hall(*_drinks_at(u, v), length * M, depth * M, high * M, wall, None)
 
 
-def _brew_maltings(p: Painter, u: float, v: float, wide: float, long: float, floors: int) -> Top:
-    """A malting range of honey brick `wide` metres across its gabled end and `long` back along
-    its shaded wall, of `floors` low malting floors 2.6 m high: cream quoins, string courses at
-    every floor and rows of small windows behind hop-green shutters along its length; on its end
-    a timber lucam over a column of hop-green taking-in doors with a sack on the hoist, under a
-    roof of malt-brown tiles running back from the gable."""
-    high = floors * 2.6 + 1.2
-    top = _drinks_hall(p, u, v, wide, long, high, BREW_BRICK)
-    left, front, right, _ = top
-    high_u, wide_u, long_u = high * M, wide * M, long * M
-    _plinth(p, top, high_u, BREW_BRICK, 0.7 * M)
-    for a, b in ((left, front), (front, right)):
-        for t in (0.02, 0.98):
-            _bar(p, _on_wall(a, b, t, 0), _on_wall(a, b, t, high_u - 0.7 * M), 0.35 * M, FOAM)
-        for f in range(floors):
-            drop = high_u - 0.9 * M - f * 2.6 * M
-            _bar(p, _on_wall(a, b, 0, drop), _on_wall(a, b, 1, drop), 0.18 * M, FOAM)
-    count = max(3, round(long / 2.6))
-    for f in range(floors):
-        foot = high_u - 1.2 * M - f * 2.6 * M
-        for k in range(count):
-            t = (k + 0.5) / count
-            half = 0.45 * M / long_u
-            _patch(
-                p,
-                front,
-                right,
-                (t - half, t + half),
-                (foot - 1.3 * M, foot - 0.3 * M),
-                (50, 54, 66),
-            )
-            for s in (t - half * 2.1, t + half * 1.15):
-                _patch(
-                    p,
-                    front,
-                    right,
-                    (s, s + half * 0.95),
-                    (foot - 1.35 * M, foot - 0.25 * M),
-                    shade(HOP, 0.78),
-                )
-    for f in range(floors):
-        foot = high_u - 0.95 * M - f * 2.6 * M
-        _patch(p, left, front, (0.4, 0.6), (foot - 1.9 * M, foot), shade(HOP, 1.0 if f else 0.9))
-        _bar(
-            p,
-            _on_wall(left, front, 0.5, foot - 1.9 * M),
-            _on_wall(left, front, 0.5, foot),
-            0.06 * M,
-            shade(HOP, 0.6),
-        )
-        for t in (0.16, 0.84):
-            _patch(
-                p, left, front, (t - 0.06, t + 0.06), (foot - 1.6 * M, foot - 0.5 * M), (50, 54, 66)
-            )
-    rise = 0.45 * wide_u
-    _gable_across(p, top, rise, MALT_TILE, BREW_BRICK)
-    lx, ly = _on_wall(left, front, 0.5, -0.2 * M)
-    lucam = p.hall(lx + 0.5 * M, ly - 0.2 * M, 2.2 * M, 1.4 * M, 2.4 * M, LUCAM, None)
-    for k in range(1, 5):
-        _band(p, lucam[0], lucam[1], 2.4 * M * k / 5, shade(LUCAM, 0.82))
-    p.polygon(
-        [lucam[0], lucam[1], (lucam[1][0] - 1.1 * M, lucam[1][1] - 1.5 * M)],
-        shade(MALT_TILE, 1.05),
-        shade(MALT_TILE, 0.6),
-    )
-    hx, hy = _on_wall(left, front, 0.5, 0.5 * M)
-    _bar(p, (hx - 0.4 * M, hy), (hx - 0.4 * M, hy + 2.4 * M), 0.05 * M, (60, 50, 44))
-    p.blob(hx - 0.85 * M, hy + 2.2 * M, hx + 0.05 * M, hy + 3.3 * M, (210, 196, 160))
-    return top
-
-
-def _brew_kettle_house(p: Painter, u: float, v: float, length: float, depth: float) -> Top:
-    """A kettle house of honey brick `length` by `depth` metres and 11 m to its eaves: cream
-    bands, pilasters between tall arched windows on its lit wall glowing with the copper inside,
-    two storeys of windows at its end and three copper kettle hoods rising through its roof
-    letting off steam."""
-    high = 11.0
-    top = _drinks_hall(p, u, v, length, depth, high, BREW_BRICK)
-    left, front, right, _ = top
-    high_u, length_u, depth_u = high * M, length * M, depth * M
-    _plinth(p, top, high_u, BREW_BRICK, 0.7 * M)
-    for a, b in ((left, front), (front, right)):
-        _bar(p, _on_wall(a, b, 0, 0.22 * M), _on_wall(a, b, 1, 0.22 * M), 0.45 * M, FOAM)
-    bays = 4
-    for k in range(bays + 1):
-        _bar(
-            p,
-            _on_wall(left, front, k / bays, 0.45 * M),
-            _on_wall(left, front, k / bays, high_u - 0.7 * M),
-            0.5 * M,
-            shade(BREW_BRICK, 0.88),
-        )
-    for k in range(bays):
-        _brew_window(
-            p, left, front, length_u, (k + 0.5) / bays, 2.4 * M, (1.4 * M, high_u - 1.2 * M)
-        )
-    for t in (0.3, 0.7):
-        for drop in ((1.6 * M, 4.6 * M), (6.2 * M, 9.6 * M)):
-            _mill_window(p, front, right, depth_u, t, 1.3 * M, drop, shade(MILL_GLASS, 0.85))
-    rise = 0.4 * depth_u
-    p.gable(top, rise, MALT_TILE, BREW_BRICK)
-    _roof_rows(p, top, rise, MALT_TILE, (0.25, 0.5, 0.75))
-    for t in (0.22, 0.5, 0.78):
-        dx, dy = _on_roof(top, rise, t, 0.7)
-        _drink_copper_dome(p, dx, dy + 0.6 * M, 1.9)
-    return top
-
-
-def _brew_buffer(p: Painter, u: float, v: float) -> None:
-    """A timber buffer stop at the end of a siding on (u, v): two raking struts holding up a beam
-    painted red across the rails."""
-    for side in (0.72, -0.72):
-        _bar(
-            p,
-            _drinks_at(u - 1.2, v + side, 0.1),
-            _drinks_at(u, v + side, 1.0),
-            0.2 * M,
-            (88, 66, 48),
-        )
-        _bar(p, _drinks_at(u, v + side, 0), _drinks_at(u, v + side, 1.1), 0.22 * M, (96, 72, 52))
-    _bar(p, _drinks_at(u, v + 1.1, 0.95), _drinks_at(u, v - 1.1, 0.95), 0.4 * M, (172, 52, 44))
-
-
-def _brew_stables(p: Painter, u: float, v: float, wide: float, long: float) -> Top:
-    """A stable range of honey brick `wide` metres across its gabled end and `long` back along
-    its shaded wall, 4.2 m to its eaves: a row of hop-green stable doors along it, their upper
-    leaves folded open on the dark stalls, small windows between them, a hay loft door in its
-    gable and a louvred vent on its malt-brown ridge."""
-    high = 4.2
-    top = _drinks_hall(p, u, v, wide, long, high, BREW_BRICK)
-    left, front, right, _ = top
-    high_u, long_u = high * M, long * M
-    _plinth(p, top, high_u, BREW_BRICK, 0.5 * M)
-    for a, b in ((left, front), (front, right)):
-        for t in (0.02, 0.98):
-            _bar(p, _on_wall(a, b, t, 0), _on_wall(a, b, t, high_u - 0.5 * M), 0.3 * M, FOAM)
-    doors = max(2, round(long / 3.4))
-    for k in range(doors):
-        t = (k + 0.5) / doors
-        half = 0.65 * M / long_u
-        _patch(p, front, right, (t - half - 0.012, t + half + 0.012), (0.2 * M, high_u), FOAM)
-        _patch(p, front, right, (t - half, t + half), (high_u - 1.2 * M, high_u), shade(HOP, 0.8))
-        _patch(p, front, right, (t - half, t + half), (0.4 * M, high_u - 1.2 * M), (34, 28, 26))
-        _patch(
-            p,
-            front,
-            right,
-            (t + half, t + half * 2.2),
-            (0.4 * M, high_u - 1.2 * M),
-            shade(HOP, 0.9),
-        )
-        if k < doors - 1:
-            s = (k + 1) / doors
-            _patch(p, front, right, (s - 0.02, s + 0.02), (1.2 * M, 2.2 * M), (50, 54, 66))
-    _patch(p, left, front, (0.38, 0.62), (high_u - 4.6 * M, high_u - 2.4 * M), HOP)
-    _patch(p, left, front, (0.3, 0.7), (high_u - 1.6 * M, high_u - 0.6 * M), (50, 54, 66))
-    rise = 0.5 * wide * M
-    _gable_across(p, top, rise, MALT_TILE, BREW_BRICK)
-    return top
-
-
 HESSIAN: RGB = (196, 172, 128)
-
-
-def _brew_hop_pockets(p: Painter, u: float, v: float, count: int) -> None:
-    """A row of `count` hop pockets stood on end from (u, v) along the lit walls: long sacks of
-    pale hessian 0.7 m across and 1.9 m tall, sewn shut at the top in a roll, stencilled with a
-    grower's dark red band."""
-    for k in reversed(range(count)):
-        x, y = _drinks_at(u + 0.8 * k, v)
-        r, tall = 0.36 * M, 1.9 * M
-        p.soft([(x - r, y - 0.2 * M, x + r * 2.4, y + 0.3 * M)], (30, 28, 24), 0.35, 0.2)
-        body = [(x - r, y), (x - r * 0.96, y - tall), (x + r * 0.96, y - tall), (x + r, y)]
-        p.polygon(body, HESSIAN)
-        p.polygon(
-            [(x, y), (x, y - tall), (x + r * 0.96, y - tall), (x + r, y)], shade(HESSIAN, 0.78)
-        )
-        p.blob(x - r, y - tall - 0.22 * M, x + r, y - tall + 0.22 * M, shade(HESSIAN, 1.08))
-        _bar(p, (x - r * 0.98, y - 1.1 * M), (x + r * 0.98, y - 1.1 * M), 0.3 * M, (150, 58, 48))
-        _bar(p, (x - r * 0.5, y - 0.6 * M), (x + r * 0.2, y - 0.6 * M), 0.08 * M, (70, 54, 44))
-
-
-def _brew_people(p: Painter) -> None:
-    """The brewery's people: draymen in leather aprons, a cooper, a clerk in a top hat, a brewer
-    in white and a groom with a Shire horse."""
-    leather = (110, 76, 50)
-    _figure(p, DRINKS_SITE, -3.5, -5.0, (70, 78, 96), head="cap", apron=leather)
-    _figure(p, DRINKS_SITE, 3.0, -13.6, (98, 64, 50), head="cap", apron=leather, facing=-1)
-    _figure(p, DRINKS_SITE, 14.6, -7.0, (150, 120, 84), head="cap", apron=(84, 62, 44))
-    _figure(p, DRINKS_SITE, -5.6, 8.0, (40, 40, 46), head="top", facing=-1)
-    _figure(p, DRINKS_SITE, 3.4, 9.4, (120, 110, 90), head="cap")
-    _figure(p, DRINKS_SITE, 9.0, 8.6, (236, 232, 222), legs=(200, 196, 188), head="cap")
-    _figure(p, DRINKS_SITE, -13.0, -4.4, (86, 96, 70), head="cap", apron=leather)
-
-
-def mega_brewery() -> Sprite:
-    """A great Victorian brewery of honey brick filling its cell round a cobbled yard: at its back
-    a grand brew tower 26 m high with a clock, a louvred cooling floor and a copper-domed cupola
-    carrying a mug of beer foaming over its rim, and beside it a brewhouse with copper kettles
-    gleaming through tall arched windows; along one side a malting range of low floors behind
-    hop-green shutters with two malt kilns under white cowls at its end and the stables of the
-    dray horses by a paddock in white pickets, along the other a kettle house whose copper hoods
-    steam through its roof; a cooperage with casks being raised and stacked; drays with Shire
-    horses in the yard and cask wagons lined in gold waiting on the siding."""
-    p = Painter(66, 86, (33, 62))
-    _drinks_yard(p, [(-15, 12.5), (15, 12.5), (15, 1.5), (16, -5), (-15, -5)], "setts", 31)
-    _drinks_yard(p, [(-6.5, -4), (6, -4), (6, -16.4), (-6.5, -16.4)], "setts", 34, fray=0.5)
-    _drinks_yard(p, [(-14, -16.6), (16, -16.6), (16, -19.6), (-14, -19.6)], "setts", 35, fray=0.5)
-    _drinks_yard(p, [(7.5, -4.5), (29, -4.5), (29, -16), (7.5, -16)], "earth", 32)
-    _drinks_cast(p, (-24.2, -17.8), (7.2, 20.6), 4)
-    _drinks_cast(p, (-26, -16), (-9, 5), 3)
-    _drinks_cast(p, (-12, -4), (13, 21), 6)
-    _drinks_cast(p, (-4, 16), (13, 23), 3)
-    _drinks_cast(p, (13.5, 26.5), (2, 12), 3)
-    _drinks_cast(p, (17.5, 24.5), (-16, -4), 1.5)
-    _drinks_cast(p, (-21, -15), (-19.3, -9.3), 1.5)
-    _drink_siding(p, *_drinks_at(-17, -21.8), 40)
-    _brew_buffer(p, -16.2, -21.8)
-    for k in range(2):
-        _drink_kiln(
-            p, *_drinks_at(-21, 17.4 - 7.0 * k), 6.4, 9, BREW_BRICK, MALT_TILE, HOP, pagoda=False
-        )
-    _brew_maltings(p, -21, -2, 10, 14, 3)
-    grand = _drinks_at(-8, 17)
-    apex = _drink_tower(p, *grand, 8, 8, 26, 0)
-    g_left, g_front = _footing(*grand, 8 * M, 8 * M)[:2]
-    _drink_clock(p, _drink_up(*g_left, 26), _drink_up(*g_front, 26), 0.5, 5.4 * M, 1.4)
-    _drink_cupola(p, apex[0], apex[1] + 1.2 * M, 4.5)
-    house = _drink_brewhouse(p, *_drinks_at(6, 18), 20, 10, 12, 3)
-    _brew_sign(p, *_on_wall(house[0], house[1], 0.012, 2.4 * M))
-    _brew_kettle_house(p, 20, 7, 13, 10)
-    _cask_stack(p, *_drinks_at(5, 7.5), (8, 7, 6))
-    _cask_stack(p, *_drinks_at(10.5, 0.5), (6, 5))
-    _brew_stables(p, -18, -14.3, 6, 10)
-    _picket(p, DRINKS_SITE, (-14, -7), (-7.6, -7))
-    _picket(p, DRINKS_SITE, (-7.6, -7), (-7.6, -15.8), ((3.4, 5.6),))
-    _brew_horse(p, *_drinks_at(-12.4, -10.4), -1)
-    _drink_cooper_shed(p, *_drinks_at(21, -10), 7, 12, 4.5)
-    _cask_staves(p, *_drinks_at(16, -4), 7)
-    _cask_staves(p, *_drinks_at(17.6, -2.4), 5)
-    _cask_raised(p, *_drinks_at(12.4, -8.4))
-    _cask_raised(p, *_drinks_at(13.0, -11.6), fire=True)
-    _cask_stack(p, *_drinks_at(9.0, -14.6), (5, 4, 3))
-    _picket(p, DRINKS_SITE, (-14, -15.8), (-7.6, -15.8))
-    _brew_horse(p, *_drinks_at(-11.2, -14.0))
-    _brew_dray(p, *_drinks_at(-9, -1.5))
-    _brew_dray(p, *_drinks_at(-3.5, -11.5))
-    _brew_hop_pockets(p, -2.6, 11.4, 4)
-    _brew_hop_pockets(p, 0.4, 10.2, 3)
-    for u, v in ((-4, 4.0), (-3.2, 3.1), (11.5, -5.5)):
-        _cask(p, *_drinks_at(u, v), "up")
-    for u in (-13.6, -6.2, 5.4):
-        _drink_cask_wagon(p, *_drinks_at(u, -21.8))
-    _brew_people(p)
-    return p.sprite()
 
 
 def _still_malt_range(p: Painter, u: float, v: float, wide: float, long: float, high: float) -> Top:

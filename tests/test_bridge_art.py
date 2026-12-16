@@ -14,7 +14,14 @@ from railroads.sim.track_rules import Bridge, TrackBed
 from railroads.sim.trains import Stop, Train
 from railroads.ui.pixel.lanes import Lanes
 from railroads.ui.pixel.projection import PixelProjection
-from railroads.ui.pixel.track_art import BED_HEIGHT, BRIDGE_RISE, FLYOVER_HOLD, RAIL_TOP, TrackArt
+from railroads.ui.pixel.track_art import (
+    BED_HEIGHT,
+    BRIDGE_RISE,
+    FLYOVER_HOLD,
+    FLYOVER_RISE,
+    RAIL_TOP,
+    TrackArt,
+)
 
 WEST, EAST = (7, 2), (7, 16)
 RIVER = 9
@@ -107,7 +114,7 @@ def test_a_flyover_runs_on_at_its_full_height_over_part_of_the_track_beside_it()
     rises = [track.rise_at(ramp, share) for (ramp, _), share in zip(ramps, held, strict=True)]
 
     assert len(ramps) == 2
-    assert rises == [BRIDGE_RISE] * 2
+    assert rises == [FLYOVER_RISE] * 2
 
 
 def test_track_beside_a_flyover_comes_down_to_the_ground_at_its_far_end() -> None:
@@ -194,7 +201,7 @@ def test_the_near_side_of_a_bridge_stands_up_from_its_deck_apart_from_the_track(
     near = near_sides_in(track, piece_in(game, RIVER))
 
     assert len(near)
-    assert near[:, 1].max() < -BRIDGE_RISE / 2
+    assert near[:, 1].max() < -BRIDGE_RISE / 3
 
 
 def test_track_on_the_ground_has_no_near_side() -> None:

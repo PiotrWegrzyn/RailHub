@@ -135,8 +135,14 @@ class Good(Keyed):
     MAIL = "mail"
 
 
+# Every good, and where it stands among them.
+GOODS = tuple(Good)
+GOOD_AT = {good: at for at, good in enumerate(GOODS)}
+
+
 class Need(Keyed):
     FOOD = "food"
+    WORK = "work"
     BREAD = "bread"
     MATERIALS = "building materials"
     FAITH = "faith"
@@ -287,6 +293,12 @@ FOODS = (
     Good.SAUSAGES,
     Good.JUICE,
     Good.SOY_SAUCE,
+    Good.REFINED_SUGAR,
+    Good.SALT,
+    Good.COFFEE,
+    Good.TEA,
+    Good.COCOA,
+    Good.COLA,
 )
 
 # Everyday things for the home: any of them meets a home's need for common goods.
@@ -297,6 +309,8 @@ COMMON_GOODS = (
     Good.POTS,
     Good.STOVE_TILES,
     Good.CASTINGS,
+    Good.GOODS,
+    Good.TOOLS,
 )
 
 
@@ -361,6 +375,7 @@ FITS: Mapping[Need, tuple[Good, ...]] = MappingProxyType(
         Need.HEATING: (Good.LOGS, Good.COAL, Good.GAS, Good.ELECTRICITY),
         Need.MATERIALS: (Good.BRICKS, Good.CEMENT, Good.GLASS, Good.LIMESTONE),
         Need.BOILER_FUEL: (Good.COAL, Good.OIL, Good.GAS),
+        Need.WORK: (),
     }
 )
 
@@ -390,31 +405,31 @@ DIESEL_BOOST = 0.5
 MOTOR_BOAT_YEAR = 1910
 DIESEL_USERS: Mapping[BuildingKind, tuple[float, int]] = MappingProxyType(
     {
-        BuildingKind.FARM: (1.2, 0),
-        BuildingKind.POTATO_FARM: (1.2, 0),
-        BuildingKind.RICE_PADDY: (1.2, 0),
-        BuildingKind.SOY_FIELD: (1.2, 0),
-        BuildingKind.MAIZE_FIELD: (1.2, 0),
-        BuildingKind.MINE: (3.0, 0),
-        BuildingKind.IRON_MINE: (3.0, 0),
-        BuildingKind.COPPER_MINE: (3.0, 0),
-        BuildingKind.GOLD_MINE: (1.2, 0),
-        BuildingKind.DIAMOND_MINE: (1.2, 0),
-        BuildingKind.SALT_WORKS: (3.0, 0),
-        BuildingKind.CLAY_PIT: (3.0, 0),
-        BuildingKind.LIMESTONE_QUARRY: (3.0, 0),
-        BuildingKind.SAND_PIT: (3.0, 0),
-        BuildingKind.LOGGING_CAMP: (2.0, 0),
-        BuildingKind.FISHERY: (1.2, MOTOR_BOAT_YEAR),
-        BuildingKind.PORT: (6.0, MOTOR_BOAT_YEAR),
-        BuildingKind.BIG_PORT: (12.0, MOTOR_BOAT_YEAR),
-        BuildingKind.MEGA_PORT: (25.0, MOTOR_BOAT_YEAR),
+        BuildingKind.FARM: (1.75, 0),
+        BuildingKind.POTATO_FARM: (1.75, 0),
+        BuildingKind.RICE_PADDY: (1.75, 0),
+        BuildingKind.SOY_FIELD: (1.75, 0),
+        BuildingKind.MAIZE_FIELD: (1.75, 0),
+        BuildingKind.MINE: (35.0, 0),
+        BuildingKind.IRON_MINE: (35.0, 0),
+        BuildingKind.COPPER_MINE: (35.0, 0),
+        BuildingKind.GOLD_MINE: (35.0, 0),
+        BuildingKind.DIAMOND_MINE: (35.0, 0),
+        BuildingKind.SALT_WORKS: (35.0, 0),
+        BuildingKind.CLAY_PIT: (35.0, 0),
+        BuildingKind.LIMESTONE_QUARRY: (35.0, 0),
+        BuildingKind.SAND_PIT: (35.0, 0),
+        BuildingKind.LOGGING_CAMP: (17.5, 0),
+        BuildingKind.FISHERY: (12.0, MOTOR_BOAT_YEAR),
+        BuildingKind.PORT: (60.0, MOTOR_BOAT_YEAR),
+        BuildingKind.BIG_PORT: (120.0, MOTOR_BOAT_YEAR),
+        BuildingKind.MEGA_PORT: (250.0, MOTOR_BOAT_YEAR),
     }
 )
 # Boosts of what makes goods from the land that make up to so much more each, whatever else
 # boosts it; its other boosts share BOOST_MOST between them.
 LAND_BOOST_MOST: Mapping[Need, float] = MappingProxyType({Need.FUEL: DIESEL_BOOST})
-# Boosts a kind of building that makes goods from the land takes, everyone's alike, and the most
+# Boosts a kind of building that makes goods from the land takes, and the most
 # more each makes it make, whatever else boosts it: machinery lets a logging camp fell twice the
 # logs.
 KIND_BOOST_MOST: Mapping[tuple[BuildingKind, Need], float] = MappingProxyType(
@@ -422,20 +437,13 @@ KIND_BOOST_MOST: Mapping[tuple[BuildingKind, Need], float] = MappingProxyType(
         (BuildingKind.LOGGING_CAMP, Need.MACHINERY): 1.0,
         (BuildingKind.MINE, Need.MACHINERY): 0.5,
         (BuildingKind.IRON_MINE, Need.MACHINERY): 0.5,
+        (BuildingKind.FARM, Need.LIMESTONE): 0.5,
+        (BuildingKind.FARM, Need.MACHINERY): 2.0,
         (BuildingKind.FARM, Need.FERTILISER): 0.5,
+        (BuildingKind.SHEEP_FARM, Need.MACHINERY): 1.0,
         (BuildingKind.PIG_FARM, Need.POTATOES): 0.5,
     }
 )
-# Boosts only the buildings the player controls take, once their tile opens them
-# (railroads.sim.tiles.UNLOCKS), and the most more each makes them make.
-OWNED_BOOSTS: Mapping[tuple[BuildingKind, Need], float] = MappingProxyType(
-    {
-        (BuildingKind.FARM, Need.LIMESTONE): 0.5,
-        (BuildingKind.FARM, Need.MACHINERY): 2.0,
-        (BuildingKind.SHEEP_FARM, Need.MACHINERY): 1.0,
-    }
-)
-
 # The year potatoes come to Europe, and pig farms are fed them (railroads.sim.ladders.POTATO_FARMS).
 POTATO_YEAR = 1600
 KIND_NEED_YEARS: Mapping[tuple[BuildingKind, Need], int] = MappingProxyType(
@@ -473,102 +481,102 @@ FREIGHT_SHARE = 0.2
 
 PRICES: Mapping[Good, float] = MappingProxyType(
     {
-        Good.WHEAT: 5.3,
-        Good.APPLES: 21,
-        Good.BANANAS: 21,
-        Good.DATES: 21,
+        Good.WHEAT: 6,
+        Good.APPLES: 20,
+        Good.BANANAS: 20,
+        Good.DATES: 24,
         Good.ORANGES: 21,
-        Good.SUGAR: 27,
-        Good.FISH: 21,
-        Good.CANS: 40,
-        Good.BREAD: 3,
-        Good.CLAY: 7.5,
+        Good.SUGAR: 20,
+        Good.FISH: 22,
+        Good.CANS: 50,
+        Good.BREAD: 8,
+        Good.CLAY: 11,
         Good.LIMESTONE: 11,
         Good.SAND: 11,
         Good.POTATOES: 16,
-        Good.RICE: 5.3,
+        Good.RICE: 6,
         Good.SOYBEANS: 16,
-        Good.MAIZE: 5.3,
+        Good.MAIZE: 6,
         Good.SOY_SAUCE: 30,
         Good.TOFU: 16,
         Good.MISO: 25,
         Good.TEA: 60,
-        Good.DRIED_FISH: 27,
-        Good.CATTLE: 40,
-        Good.PIGS: 30,
-        Good.CHICKENS: 8,
-        Good.EGGS: 16,
-        Good.MILK: 13,
-        Good.DAIRY: 16,
-        Good.POTS: 18,
-        Good.STOVE_TILES: 60,
-        Good.CASTINGS: 85,
+        Good.DRIED_FISH: 30,
+        Good.CATTLE: 80,
+        Good.PIGS: 50,
+        Good.CHICKENS: 14,
+        Good.EGGS: 10,
+        Good.MILK: 18,
+        Good.DAIRY: 24,
+        Good.POTS: 40,
+        Good.STOVE_TILES: 50,
+        Good.CASTINGS: 140,
         Good.SAUSAGES: 30,
-        Good.JUICE: 62,
-        Good.COLA: 65,
-        Good.LUXURIES: 650,
-        Good.SHEEP: 33,
-        Good.MEAT: 6,
-        Good.FLAX: 46,
-        Good.HOPS: 24,
-        Good.MACHINERY: 470,
-        Good.BRICKS: 130,
-        Good.CEMENT: 390,
-        Good.GLASS: 42,
-        Good.BEER: 9.5,
-        Good.VODKA: 240,
+        Good.JUICE: 50,
+        Good.COLA: 60,
+        Good.LUXURIES: 500,
+        Good.SHEEP: 30,
+        Good.MEAT: 20,
+        Good.FLAX: 30,
+        Good.HOPS: 30,
+        Good.MACHINERY: 500,
+        Good.BRICKS: 60,
+        Good.CEMENT: 120,
+        Good.GLASS: 36,
+        Good.BEER: 18,
+        Good.VODKA: 40,
         Good.SAKE: 32,
-        Good.LEATHER: 53,
-        Good.SHOES: 320,
-        Good.PLASTICS: 100,
-        Good.APPLIANCES: 810,
-        Good.PAPER: 32,
-        Good.NEWSPAPERS: 15.5,
-        Good.REFINED_SUGAR: 75,
+        Good.LEATHER: 40,
+        Good.SHOES: 60,
+        Good.PLASTICS: 60,
+        Good.APPLIANCES: 400,
+        Good.PAPER: 50,
+        Good.NEWSPAPERS: 22,
+        Good.REFINED_SUGAR: 20,
         Good.PORCELAIN: 50,
-        Good.COAL: 20,
-        Good.LOGS: 13,
-        Good.PLANKS: 20,
-        Good.WOOD_CHIPS: 20,
-        Good.IRON: 26,
-        Good.SALT: 33,
-        Good.WOOL: 40,
+        Good.COAL: 14,
+        Good.LOGS: 20,
+        Good.PLANKS: 24,
+        Good.WOOD_CHIPS: 36,
+        Good.IRON: 20,
+        Good.SALT: 12,
+        Good.WOOL: 30,
         Good.GRAPES: 27,
-        Good.OIL: 35,
+        Good.OIL: 20,
         Good.COTTON: 41,
-        Good.COPPER: 60,
-        Good.RUBBER: 57,
-        Good.COFFEE: 45,
+        Good.COPPER: 80,
+        Good.RUBBER: 20,
+        Good.COFFEE: 12,
         Good.STEEL: 160,
-        Good.FUEL: 40,
-        Good.GAS: 20,
+        Good.FUEL: 24,
+        Good.GAS: 16,
         Good.CHEMICALS: 80,
-        Good.FERTILISER: 33,
-        Good.FURNITURE: 210,
-        Good.CLOTHES: 150,
-        Good.TOOLS: 300,
-        Good.GOODS: 300,
-        Good.WINE: 850,
-        Good.HONEY: 27,
-        Good.BARRELS: 42,
+        Good.FERTILISER: 20,
+        Good.FURNITURE: 260,
+        Good.CLOTHES: 60,
+        Good.TOOLS: 60,
+        Good.GOODS: 50,
+        Good.WINE: 90,
+        Good.HONEY: 50,
+        Good.BARRELS: 30,
         Good.WAX: 60,
-        Good.INCENSE: 105,
-        Good.ELECTRONICS: 330,
-        Good.ELECTRICITY: 1,
+        Good.INCENSE: 50,
+        Good.ELECTRONICS: 240,
+        Good.ELECTRICITY: 4,
         Good.FAITH: 4,
-        Good.ENTERTAINMENT: 4,
-        Good.PASSENGERS: 20,
-        Good.MAIL: 53,
-        Good.GOLD: 350,
+        Good.ENTERTAINMENT: 20,
+        Good.PASSENGERS: 25,
+        Good.MAIL: 50,
+        Good.GOLD: 400,
         Good.DIAMONDS: 1000,
         Good.SILVER: 130,
-        Good.FURS: 53,
+        Good.FURS: 50,
         Good.SILK: 50,
         Good.COCOA: 21,
-        Good.CARS: 10_000,
-        Good.GUNS: 250,
-        Good.TANKS: 17_000,
-        Good.PLANES: 25_000,
+        Good.CARS: 6_000,
+        Good.GUNS: 50,
+        Good.TANKS: 100_000,
+        Good.PLANES: 1_822_400,
     }
 )
 
@@ -606,18 +614,22 @@ UNTILED = frozenset({Good.FAITH, Good.ENTERTAINMENT})
 # How much more a building makes with all of what boosts it (boosts_of): its share of its boosts
 # times this, unless its recipe says otherwise.
 BOOST_MOST = 1.0
-# Factories pack what they make in paper once the mail and press tile opens it for them
-# (railroads.sim.tiles.UNLOCKS), and make up to PACKAGING_MOST more for it.
-PACKAGING: Mapping[Need, float] = MappingProxyType({Need.PAPER: 0.1})
+# Factories fit what they make with copper and rubber and pack it in paper once the tiles open
+# them (railroads.sim.tiles.UNLOCKS), and make up to PACKAGING_MOST more for them.
 PACKAGING_MOST = 0.5
 # Furniture makers polish and shoe works blacken with wax, which makes them make up to this
-# much more; furniture makers share it with the leather they upholster with.
+# much more; furniture makers varnish with chemicals and upholster with leather too, and make up to
+# FURNITURE_BOOST more for all three.
 WAX_BOOST = 0.25
+FURNITURE_BOOST = 0.375
 # Car works upholster their seats with leather, which makes them make up to this much more.
 SEATS_BOOST = 0.25
 # Machine and car works build on cast frames and engine blocks, which make them make up to this
 # much more; car works share it with the leather for their seats.
 CASTINGS_BOOST = 0.25
+# Car factories take tools and chemicals for their paint too, each worth as much to them as the seats
+# or the castings.
+CAR_BOOST = (SEATS_BOOST + CASTINGS_BOOST) * 4 / 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -758,9 +770,9 @@ def _with_merged(recipes: dict[BuildingKind, Recipe]) -> dict[BuildingKind, Reci
     return merged
 
 
-# A butcher cuts from every animal its worth in meat, MEAT_WORTH times over: ten units from a
+# A butcher cuts from every animal its worth in meat, MEAT_WORTH times over: twelve units from a
 # head of cattle, seven and a half from a pig, two from a chicken; up to BUTCHER_MOST a month.
-MEAT_WORTH = 1.5
+MEAT_WORTH = 3.0
 BUTCHER_MOST = 300
 
 
@@ -772,14 +784,12 @@ def meat_from(animal: Good) -> float:
 # Fashion houses trim their coats with furs, which makes them make up to this much more.
 FUR_TRIM_BOOST = 0.5
 
-# A power plant makes POWER_PLANT_OUTPUT of electricity a month from its fuel (PLANT_BURNS), as
-# much whatever it burns, and what it burns a month for that.
-POWER_PLANT_OUTPUT = 3_000.0
-PLANT_BURNS: Mapping[BuildingKind, tuple[Need, float]] = MappingProxyType(
+# What a power plant burns a month (PLANT_BURNS), and the electricity it makes from that.
+PLANT_BURNS: Mapping[BuildingKind, tuple[Need, float, float]] = MappingProxyType(
     {
-        BuildingKind.POWER_PLANT: (Need.COAL, 100.0),
-        BuildingKind.DIESEL_POWER_PLANT: (Need.FUEL, 60.0),
-        BuildingKind.GAS_POWER_PLANT: (Need.GAS, 250.0),
+        BuildingKind.POWER_PLANT: (Need.COAL, 150.0, 1_500.0),
+        BuildingKind.DIESEL_POWER_PLANT: (Need.FUEL, 600.0, 3_000.0),
+        BuildingKind.GAS_POWER_PLANT: (Need.GAS, 400.0, 3_000.0),
     }
 )
 
@@ -787,6 +797,9 @@ PLANT_BURNS: Mapping[BuildingKind, tuple[Need, float]] = MappingProxyType(
 # chips over from every LOGS_A_CHIP.
 SAWMILL_MOST = 25
 LOGS_A_CHIP = 5
+
+# What a car, tank or aircraft factory burns a month making its twelve.
+FACTORY_FUEL = 100.0
 
 RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
     _with_merged(
@@ -799,10 +812,12 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.POTTER: Recipe(Good.POTS, 25, {Need.CLAY: 0.5}),
             BuildingKind.TILE_WORKS: Recipe(
-                Good.STOVE_TILES, 20, {Need.CLAY: 0.5, Need.SAND: 0.25}
+                Good.STOVE_TILES, 20, {Need.CLAY: 0.5, Need.SAND: 0.25, Need.HEATING: 0.5}
             ),
             BuildingKind.FOUNDRY: Recipe(Good.CASTINGS, 5, {Need.IRON: 0.38, Need.SAND: 0.19}),
-            BuildingKind.DAIRY: Recipe(Good.DAIRY, 70, {Need.MILK: 0.66}),
+            BuildingKind.DAIRY: Recipe(
+                Good.DAIRY, 70, {Need.MILK: 0.66}, {Need.CHEMICALS: 10 / 70}, boost_most=0.5
+            ),
             BuildingKind.SAUSAGE_MAKER: Recipe(
                 Good.SAUSAGES, 150, {Need.MEAT: 0.4, Need.SALT: 0.2}
             ),
@@ -816,7 +831,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.JEWELLER: Recipe(Good.LUXURIES, 10, {Need.PRECIOUS: 1.0}),
             BuildingKind.SCULPTOR: Recipe(Good.LUXURIES, 1, {Need.LIMESTONE: 15.0}),
             BuildingKind.PERFUMERY: Recipe(
-                Good.LUXURIES, 2, {Need.INCENSE: 0.55, Need.CHEMICALS: 0.55, Need.GLASS: 0.55}
+                Good.LUXURIES, 4, {Need.FRUIT: 7.5, Need.CHEMICALS: 7.5, Need.GLASS: 7.5}
             ),
             BuildingKind.CHOCOLATE_FACTORY: Recipe(
                 Good.LUXURIES, 1, {Need.COCOA: 2.2, Need.REFINED_SUGAR: 1.1, Need.MILK: 1.1}
@@ -825,7 +840,9 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.LUXURIES, 2, {Need.GLASS: 2.5, Need.SAND: 1.25}
             ),
             BuildingKind.PIANO_FACTORY: Recipe(
-                Good.LUXURIES, 4, {Need.PLANKS: 0.57, Need.CASTINGS: 0.28, Need.FIBRE: 0.14}
+                Good.LUXURIES,
+                5,
+                {Need.PLANKS: 6, Need.CASTINGS: 2, Need.FIBRE: 2, Need.CHEMICALS: 0.6},
             ),
             BuildingKind.FASHION_HOUSE: Recipe(
                 Good.LUXURIES,
@@ -834,54 +851,78 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 {Need.FURS: 0.5},
                 boost_most=FUR_TRIM_BOOST,
             ),
-            BuildingKind.SADDLER: Recipe(Good.LUXURIES, 3, {Need.LEATHER: 4.0}),
+            BuildingKind.SADDLER: Recipe(Good.LUXURIES, 3, {Need.LEATHER: 50 / 3}),
             BuildingKind.GUN_FACTORY: Recipe(Good.GUNS, 60, {Need.STEEL: 0.54, Need.PLANKS: 0.27}),
-            BuildingKind.TANK_FACTORY: Recipe(Good.TANKS, 12, {Need.STEEL: 6, Need.FUEL: 2}),
+            BuildingKind.TANK_FACTORY: Recipe(
+                Good.TANKS, 12, {Need.STEEL: 6, Need.FUEL: FACTORY_FUEL / 12}
+            ),
             BuildingKind.PLANE_FACTORY: Recipe(
-                Good.PLANES, 12, {Need.STEEL: 3, Need.COPPER: 1, Need.FUEL: 1, Need.ELECTRONICS: 1}
+                Good.PLANES,
+                1,
+                {
+                    Need.STEEL: 2_000,
+                    Need.COPPER: 150,
+                    Need.FUEL: FACTORY_FUEL,
+                    Need.CHEMICALS: 150,
+                    Need.PLASTICS: 200,
+                    Need.CASTINGS: 1_000,
+                    Need.MACHINERY: 250,
+                    Need.APPLIANCES: 50,
+                    Need.ELECTRONICS: 200,
+                },
             ),
             BuildingKind.FOOD_PLANT: Recipe(Good.CANS, 200, {Need.FRUIT: 0.3, Need.STEEL: 0.1}),
             BuildingKind.BAKERY: Recipe(
                 Good.BREAD,
                 70,
                 {Need.WHEAT: 1 / 3},
-                {Need.REFINED_SUGAR: 3 / 70, Need.COCOA: 3 / 70},
-                boost_most=0.5,
+                {Need.REFINED_SUGAR: 3 / 70, Need.COCOA: 3 / 70, Need.CHEMICALS: 5 / 70},
+                boost_most=0.75,
             ),
             BuildingKind.JUICE_WORKS: Recipe(
                 Good.JUICE,
-                60,
-                {Need.FRUIT: 0.41, Need.GLASS: 0.41},
-                {Need.REFINED_SUGAR: 0.05},
-                swaps={Need.PLASTICS: (Need.GLASS, 2.0)},
-                boost_most=0.5,
+                200,
+                {Need.FRUIT: 0.5, Need.GLASS: 0.15},
+                {Need.REFINED_SUGAR: 0.1, Need.CHEMICALS: 0.1},
+                swaps={Need.PLASTICS: (Need.GLASS, 1.0)},
+                boost_most=1.0,
             ),
             BuildingKind.COLA_BOTTLER: Recipe(
                 Good.COLA,
-                60,
-                {Need.REFINED_SUGAR: 0.153, Need.CHEMICALS: 0.06, Need.COFFEE: 0.03},
-                {Need.GLASS: 0.2},
-                boost_most=0.5,
+                150,
+                {
+                    Need.REFINED_SUGAR: 0.2,
+                    Need.CHEMICALS: 0.2,
+                    Need.COFFEE: 1 / 15,
+                    Need.GLASS: 1 / 3,
+                },
+                swaps={Need.PLASTICS: (Need.GLASS, 1.0), Need.STEEL: (Need.GLASS, 5.0)},
             ),
             BuildingKind.FACTORY: Recipe(
                 Good.GOODS,
-                20,
-                {Need.PLANKS: 1 / 3, Need.STEEL: 1 / 3},
-                PACKAGING,
+                10,
+                {Need.PLANKS: 1.0, Need.STEEL: 0.5},
+                {Need.COPPER: 0.8, Need.PAPER: 1.6},
                 boost_most=PACKAGING_MOST,
             ),
             BuildingKind.BIG_FACTORY: Recipe(
                 Good.GOODS,
-                60,
-                {Need.STEEL: 0.47, Need.COPPER: 0.47},
-                PACKAGING,
+                30,
+                {Need.PLANKS: 1.0, Need.STEEL: 0.5},
+                {Need.COPPER: 0.8, Need.PAPER: 1.6, Need.RUBBER: 2 / 3},
                 boost_most=PACKAGING_MOST,
             ),
             BuildingKind.MEGA_FACTORY: Recipe(
                 Good.GOODS,
-                170,
-                {Need.STEEL: 0.28, Need.COPPER: 0.14, Need.MACHINERY: 0.14},
-                PACKAGING,
+                60,
+                {Need.PLANKS: 1.0, Need.STEEL: 0.5},
+                {
+                    Need.COPPER: 0.8,
+                    Need.PAPER: 1.6,
+                    Need.RUBBER: 2 / 3,
+                    Need.PLASTICS: 1 / 3,
+                    Need.MACHINERY: 5 / 6,
+                },
                 boost_most=PACKAGING_MOST,
             ),
             BuildingKind.SHIPYARD: Recipe(Good.GOODS, 20, {Need.STEEL: 0.54, Need.PLANKS: 0.27}),
@@ -895,8 +936,8 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.FURNITURE,
                 12,
                 {Need.PLANKS: 1.1},
-                {Need.WAX: 0.5, Need.LEATHER: 0.5},
-                boost_most=WAX_BOOST,
+                {Need.WAX: 0.5, Need.LEATHER: 0.5, Need.CHEMICALS: 10 / 12},
+                boost_most=FURNITURE_BOOST,
             ),
             BuildingKind.TOOL_WORKS: Recipe(Good.TOOLS, 50, {Need.STEEL: 1.0}),
             BuildingKind.BARREL_MAKER: Recipe(Good.BARRELS, 25, {Need.PLANKS: 0.49}),
@@ -915,10 +956,10 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.CAR_FACTORY: Recipe(
                 Good.CARS,
-                12,
-                {Need.STEEL: 3.3, Need.FUEL: 1.36},
-                {Need.LEATHER: 1.0, Need.CASTINGS: 0.2},
-                boost_most=SEATS_BOOST + CASTINGS_BOOST,
+                10,
+                {Need.STEEL: 5.0, Need.FUEL: FACTORY_FUEL / 10},
+                {Need.LEATHER: 1.5, Need.CASTINGS: 1.5, Need.TOOLS: 0.6, Need.CHEMICALS: 3.0},
+                boost_most=CAR_BOOST,
             ),
             BuildingKind.MACHINE_WORKS: Recipe(
                 Good.MACHINERY,
@@ -927,15 +968,17 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 {Need.CASTINGS: 0.05},
                 boost_most=CASTINGS_BOOST,
             ),
-            BuildingKind.BRICKWORKS: Recipe(Good.BRICKS, 26, {Need.CLAY: 4.3}, {Need.HEATING: 1.0}),
+            BuildingKind.BRICKWORKS: Recipe(Good.BRICKS, 60, {Need.CLAY: 3.0}, {Need.HEATING: 0.5}),
             BuildingKind.CEMENT_WORKS: Recipe(
-                Good.CEMENT, 9, {Need.LIMESTONE: 5.0}, {Need.HEATING: 1.0}
+                Good.CEMENT, 20, {Need.LIMESTONE: 5.0, Need.HEATING: 1.5}
             ),
             BuildingKind.GLASSWORKS: Recipe(
-                Good.GLASS, 40, {Need.SAND: 0.5}, {Need.HEATING: 0.25, Need.LIMESTONE: 0.25}
+                Good.GLASS, 20, {Need.SAND: 1.5, Need.HEATING: 1.0}, {Need.LIMESTONE: 0.5}
             ),
-            BuildingKind.BREWERY: Recipe(Good.BEER, 22, {Need.HOPS: 1 / 3}, {Need.BARRELS: 0.1}),
-            BuildingKind.DISTILLERY: Recipe(Good.VODKA, 2, {Need.POTATOES: 5.0}, {Need.GLASS: 0.4}),
+            BuildingKind.BREWERY: Recipe(
+                Good.BEER, 20, {Need.HOPS: 0.5}, {Need.BARRELS: 0.5, Need.HEATING: 0.5}
+            ),
+            BuildingKind.DISTILLERY: Recipe(Good.VODKA, 5, {Need.POTATOES: 4.0}, {Need.GLASS: 1.0}),
             BuildingKind.SAKE_BREWERY: Recipe(Good.SAKE, 10, {Need.RICE: 2.0}),
             BuildingKind.SOY_SAUCE_BREWERY: Recipe(
                 Good.SOY_SAUCE, 17, {Need.SOYBEANS: 0.3, Need.WHEAT: 0.3, Need.SALT: 0.12}
@@ -946,12 +989,18 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             ),
             BuildingKind.FISH_DRYER: Recipe(Good.DRIED_FISH, 40, {Need.FISH: 0.4, Need.SALT: 0.1}),
             BuildingKind.TANNERY: Recipe(
-                Good.LEATHER, 25, {Need.LIVESTOCK: 0.5}, {Need.LIMESTONE: 0.25}
+                Good.LEATHER,
+                37.5,
+                {Need.CATTLE: 1 / 3},
+                {Need.LIMESTONE: 1 / 6},
+                swaps={Need.SHEEP: (Need.CATTLE, 2 / 3)},
             ),
             BuildingKind.MEAT_FACTORY: Recipe(
                 Good.MEAT,
                 BUTCHER_MOST,
                 {Need.CATTLE: 1 / meat_from(Good.CATTLE)},
+                {Need.CHEMICALS: 10 / BUTCHER_MOST},
+                boost_most=0.25,
                 swaps={
                     Need(animal.value): (Need.CATTLE, meat_from(animal) / meat_from(Good.CATTLE))
                     for animal in (Good.PIGS, Good.SHEEP, Good.CHICKENS)
@@ -983,12 +1032,10 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 {Need.SUGAR: 0.9},
                 {Need.HEATING: 40 / 60, Need.PAPER: 0.1, Need.LIMESTONE: 0.1},
             ),
-            BuildingKind.GASWORKS: Recipe(Good.GAS, 40, {Need.COAL: 0.5}),
+            BuildingKind.GASWORKS: Recipe(Good.GAS, 60, {Need.COAL: 1 / 3}),
             **{
-                plant: Recipe(
-                    Good.ELECTRICITY, POWER_PLANT_OUTPUT, {fuel: burnt / POWER_PLANT_OUTPUT}
-                )
-                for plant, (fuel, burnt) in PLANT_BURNS.items()
+                plant: Recipe(Good.ELECTRICITY, made, {fuel: burnt / made})
+                for plant, (fuel, burnt, made) in PLANT_BURNS.items()
             },
             BuildingKind.PORCELAIN_WORKS: Recipe(
                 Good.PORCELAIN, 20, {Need.CLAY: 2.1}, {Need.HEATING: 0.25}
@@ -1015,13 +1062,13 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 {Need.INCENSE: 25, Need.BREAD: 100, Need.WINE: 10},
             ),
             BuildingKind.TAVERN: _serves(
-                Good.ENTERTAINMENT, 109, {Need.ALCOHOL: 23}, {Need.FOOD: 19}
+                Good.ENTERTAINMENT, 100, {Need.ALCOHOL: 50}, {Need.FOOD: 50}
             ),
             BuildingKind.CLUB: _serves(
-                Good.ENTERTAINMENT, 238, {Need.ALCOHOL: 50}, {Need.CHEMICALS: 3}
+                Good.ENTERTAINMENT, 250, {Need.ALCOHOL: 50}, {Need.CHEMICALS: 8}
             ),
             BuildingKind.SUSHI_HUT: _serves(
-                Good.ENTERTAINMENT, 526, {Need.FISH: 40, Need.RICE: 40}, {Need.SOY_SAUCE: 6}
+                Good.ENTERTAINMENT, 250, {Need.FISH: 50, Need.RICE: 50}, {Need.SOY_SAUCE: 10}
             ),
             BuildingKind.THEATRE: _serves(
                 Good.ENTERTAINMENT,
@@ -1030,16 +1077,16 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 {Need.WAX: 3, Need.LUXURIES: 1},
             ),
             BuildingKind.AMUSEMENT_PARK: _serves(
-                Good.ENTERTAINMENT, 1_065, {Need.FOOD: 120, Need.BEER: 60, Need.FUEL: 30}
+                Good.ENTERTAINMENT, 1_000, {Need.FOOD: 120, Need.BEER: 60}
             ),
             BuildingKind.OLYMPIC_STADIUM: _serves(
-                Good.ENTERTAINMENT, 1_365, {Need.FOOD: 300, Need.BEER: 120}
+                Good.ENTERTAINMENT, 1_000, {Need.FOOD: 300, Need.BEER: 120}
             ),
             BuildingKind.SAWMILL: Recipe(
                 Good.PLANKS,
                 SAWMILL_MOST,
                 {Need.LOGS: 1.0},
-                {Need.MACHINERY: 3 / SAWMILL_MOST, Need.FUEL: 2 / SAWMILL_MOST},
+                {Need.MACHINERY: 3 / SAWMILL_MOST, Need.FUEL: 20 / SAWMILL_MOST},
                 takes_more={Need.MACHINERY: 1.0, Need.FUEL: DIESEL_BOOST},
                 also={Good.WOOD_CHIPS: 1 / LOGS_A_CHIP},
             ),
@@ -1060,7 +1107,7 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.FISHERY: {Good.FISH: 5},
         BuildingKind.MINE: {Good.COAL: 20},
         BuildingKind.LOGGING_CAMP: {Good.LOGS: 24},
-        BuildingKind.IRON_MINE: {Good.IRON: 15},
+        BuildingKind.IRON_MINE: {Good.IRON: 22.5},
         BuildingKind.COPPER_MINE: {Good.COPPER: 19},
         BuildingKind.GOLD_MINE: {Good.GOLD: 6},
         BuildingKind.DIAMOND_MINE: {Good.DIAMONDS: 2},
@@ -1080,18 +1127,19 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.INCENSE_GROVE: {Good.INCENSE: 10},
         BuildingKind.CLAY_PIT: {Good.CLAY: 45},
         BuildingKind.LIMESTONE_QUARRY: {Good.LIMESTONE: 20},
-        BuildingKind.SAND_PIT: {Good.SAND: 20},
+        BuildingKind.SAND_PIT: {Good.SAND: 15},
         BuildingKind.POTATO_FARM: {Good.POTATOES: 6},
         BuildingKind.RICE_PADDY: {Good.RICE: 13},
         BuildingKind.SOY_FIELD: {Good.SOYBEANS: 6},
         BuildingKind.MAIZE_FIELD: {Good.MAIZE: 13},
         BuildingKind.TEA_PLANTATION: {Good.TEA: 3.5},
-        BuildingKind.CATTLE_RANCH: {Good.CATTLE: 1.8, Good.MILK: 23},
-        BuildingKind.PIG_FARM: {Good.PIGS: 4},
-        BuildingKind.CHICKEN_FARM: {Good.CHICKENS: 4, Good.EGGS: 6},
+        BuildingKind.CATTLE_RANCH: {Good.CATTLE: 1.5, Good.MILK: 4},
+        BuildingKind.PIG_FARM: {Good.PIGS: 3},
+        BuildingKind.CHICKEN_FARM: {Good.CHICKENS: 4, Good.EGGS: 4},
         BuildingKind.FLAX_FIELD: {Good.FLAX: 20},
         BuildingKind.HOP_GARDEN: {Good.HOPS: 11},
-        BuildingKind.SALT_CATHEDRAL: {Good.SALT: 120},
+        BuildingKind.SALT_CATHEDRAL: {Good.FAITH: 100, Good.SALT: 150},
+        BuildingKind.CAR_DEALER: {Good.ENTERTAINMENT: 50},
         BuildingKind.ST_PETERS: {
             Good.FAITH: ST_PETERS_FAITH,
             Good.WINE: ST_PETERS_WINE,
@@ -1146,6 +1194,155 @@ WORKS_BONUSES: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
     }
 )
 
+# The work every building but homes and churches makes a month, which homes take as a bonus
+# (HOME_BONUSES): no good meets it and nothing carries it. It goes only by wire, as faith does, to
+# the homes up to railroads.sim.reach.WIRED_REACH cells around, by how much its maker worked that
+# month (railroads.sim.economy), and earns nothing. Big and mega works make as much more as their
+# recipes do (_with_merged).
+_WORK_MADE: Mapping[BuildingKind, float] = {
+    BuildingKind.FARM: 3,
+    BuildingKind.MINE: 10,
+    BuildingKind.FACTORY: 30,
+    BuildingKind.BIG_FACTORY: 90,
+    BuildingKind.MEGA_FACTORY: 250,
+    BuildingKind.ORCHARD: 2,
+    BuildingKind.DATE_PALMS: 3,
+    BuildingKind.ORANGE_FARM: 2,
+    BuildingKind.BANANAS: 3,
+    BuildingKind.SUGAR: 2,
+    BuildingKind.FOOD_PLANT: 25,
+    BuildingKind.BAKERY: 5,
+    BuildingKind.FISHERY: 5,
+    BuildingKind.SHEEP_FARM: 3,
+    BuildingKind.COTTON_FIELD: 5,
+    BuildingKind.VINEYARD: 2,
+    BuildingKind.COFFEE_PLANTATION: 2,
+    BuildingKind.RUBBER_PLANTATION: 3,
+    BuildingKind.IRON_MINE: 40,
+    BuildingKind.COPPER_MINE: 40,
+    BuildingKind.GOLD_MINE: 40,
+    BuildingKind.DIAMOND_MINE: 30,
+    BuildingKind.SILVER_MINE: 40,
+    BuildingKind.OIL_WELL: 20,
+    BuildingKind.SALT_WORKS: 40,
+    BuildingKind.TEXTILE_MILL: 20,
+    BuildingKind.FURNITURE_MAKER: 8,
+    BuildingKind.TOOL_WORKS: 30,
+    BuildingKind.WINERY: 10,
+    BuildingKind.BARREL_MAKER: 4,
+    BuildingKind.BEEKEEPER: 2,
+    BuildingKind.INCENSE_GROVE: 2,
+    BuildingKind.REFINERY: 40,
+    BuildingKind.CHEMICAL_WORKS: 20,
+    BuildingKind.NITROGEN_WORKS: 25,
+    BuildingKind.ELECTRONICS_PLANT: 30,
+    BuildingKind.CAR_FACTORY: 100,
+    BuildingKind.CAR_DEALER: 5,
+    BuildingKind.JEWELLER: 5,
+    BuildingKind.MINT: 15,
+    BuildingKind.SCULPTOR: 5,
+    BuildingKind.CRYSTAL_GLASSWORKS: 10,
+    BuildingKind.PIANO_FACTORY: 10,
+    BuildingKind.FASHION_HOUSE: 5,
+    BuildingKind.TRAPPER: 2,
+    BuildingKind.MINK_FARM: 3,
+    BuildingKind.SILK_FARM: 3,
+    BuildingKind.COCOA_PLANTATION: 5,
+    BuildingKind.PERFUMERY: 5,
+    BuildingKind.CHOCOLATE_FACTORY: 20,
+    BuildingKind.OUTPOST: 50,
+    BuildingKind.BASE: 150,
+    BuildingKind.HEADQUARTERS: 450,
+    BuildingKind.GUN_FACTORY: 25,
+    BuildingKind.TANK_FACTORY: 100,
+    BuildingKind.PLANE_FACTORY: 300,
+    BuildingKind.AIRPORT: 30,
+    BuildingKind.STEEL_MILL: 100,
+    BuildingKind.SHIPYARD: 40,
+    BuildingKind.LOGGING_CAMP: 8,
+    BuildingKind.SAWMILL: 10,
+    BuildingKind.PORT: 15,
+    BuildingKind.BIG_PORT: 45,
+    BuildingKind.MEGA_PORT: 100,
+    BuildingKind.CLAY_PIT: 10,
+    BuildingKind.LIMESTONE_QUARRY: 15,
+    BuildingKind.SAND_PIT: 10,
+    BuildingKind.POTATO_FARM: 2,
+    BuildingKind.RICE_PADDY: 2,
+    BuildingKind.SOY_FIELD: 2,
+    BuildingKind.MAIZE_FIELD: 2,
+    BuildingKind.TEA_PLANTATION: 2,
+    BuildingKind.SOY_SAUCE_BREWERY: 10,
+    BuildingKind.TOFU_MAKER: 5,
+    BuildingKind.MISO_MAKER: 5,
+    BuildingKind.FISH_DRYER: 5,
+    BuildingKind.CATTLE_RANCH: 3,
+    BuildingKind.PIG_FARM: 3,
+    BuildingKind.CHICKEN_FARM: 33,
+    BuildingKind.GASWORKS: 15,
+    BuildingKind.POTTER: 2,
+    BuildingKind.TILE_WORKS: 15,
+    BuildingKind.FOUNDRY: 20,
+    BuildingKind.DAIRY: 5,
+    BuildingKind.SAUSAGE_MAKER: 5,
+    BuildingKind.CARPET_WEAVER: 5,
+    BuildingKind.CLOCK_MAKER: 3,
+    BuildingKind.MIRROR_MAKER: 5,
+    BuildingKind.SADDLER: 4,
+    BuildingKind.MANOR: 10,
+    BuildingKind.HOSPITAL: 20,
+    BuildingKind.RAILWAY_WORKS: 10,
+    BuildingKind.FLAX_FIELD: 2,
+    BuildingKind.HOP_GARDEN: 3,
+    BuildingKind.MACHINE_WORKS: 30,
+    BuildingKind.BRICKWORKS: 20,
+    BuildingKind.CEMENT_WORKS: 20,
+    BuildingKind.GLASSWORKS: 10,
+    BuildingKind.BREWERY: 10,
+    BuildingKind.DISTILLERY: 10,
+    BuildingKind.SAKE_BREWERY: 10,
+    BuildingKind.TANNERY: 4,
+    BuildingKind.SHOE_FACTORY: 15,
+    BuildingKind.PLASTICS_WORKS: 30,
+    BuildingKind.APPLIANCE_FACTORY: 30,
+    BuildingKind.PAPER_MILL: 15,
+    BuildingKind.PRINTING_WORKS: 15,
+    BuildingKind.SUGAR_REFINERY: 20,
+    BuildingKind.PORCELAIN_WORKS: 5,
+    BuildingKind.MEAT_FACTORY: 5,
+    BuildingKind.POWER_PLANT: 30,
+    BuildingKind.DIESEL_POWER_PLANT: 30,
+    BuildingKind.GAS_POWER_PLANT: 30,
+    BuildingKind.SPACE_CENTER: 100,
+    BuildingKind.PEAR_HQ: 100,
+    BuildingKind.GIGAFACTORY: 100,
+    BuildingKind.ROYAL_PALACE: 15,
+    BuildingKind.SALT_CATHEDRAL: 20,
+    BuildingKind.SPA_RESORT: 10,
+    BuildingKind.WORLDS_FAIR: 20,
+    BuildingKind.FILM_STUDIO: 20,
+    BuildingKind.HOTEL: 10,
+    BuildingKind.JUICE_WORKS: 20,
+    BuildingKind.COLA_BOTTLER: 50,
+    BuildingKind.TAVERN: 3,
+    BuildingKind.CLUB: 5,
+    BuildingKind.SUSHI_HUT: 5,
+    BuildingKind.THEATRE: 5,
+    BuildingKind.OLYMPIC_STADIUM: 10,
+    BuildingKind.ST_PETERS: 10,
+    BuildingKind.AMUSEMENT_PARK: 10,
+}
+WORK_MADE: Mapping[BuildingKind, float] = MappingProxyType(
+    {
+        **_WORK_MADE,
+        **{
+            grown: _WORK_MADE[kind] * merged_works(step) * MERGE_BONUS**step
+            for kind, sizes in MERGED.items()
+            for step, grown in enumerate(sizes, start=1)
+        },
+    }
+)
+
 # What homes must have a month, the most important first (NEED_RANKS): they want as much again of
 # each as a bonus (BONUS_PART). A skyscraper houses as many as three blocks of flats and takes what
 # they do, but no drink, and as much again heating, building materials, luxuries and appliances
@@ -1153,27 +1350,27 @@ WORKS_BONUSES: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
 HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
     {
         BuildingKind.HOUSE: {
-            Need.FOOD: 6,
+            Need.FOOD: 10,
             Need.HEATING: 2,
-            Need.MATERIALS: 0.5,
+            Need.MATERIALS: 1,
             Need.COMMON: 1,
-            Need.FUEL: 0.5,
+            Need.FUEL: 1.5,
         },
         BuildingKind.TENEMENT: {
-            Need.FOOD: 31.5,
-            Need.HEATING: 12,
-            Need.MATERIALS: 16,
+            Need.FOOD: 70,
+            Need.HEATING: 14,
+            Need.MATERIALS: 10,
             Need.COMMON: 10,
-            Need.LUXURIES: 2,
-            Need.FUEL: 3,
+            Need.LUXURIES: 2.5,
+            Need.FUEL: 15,
         },
         BuildingKind.FLATS: {
-            Need.FOOD: 112.5,
-            Need.HEATING: 50,
+            Need.FOOD: 280,
+            Need.HEATING: 55,
             Need.MATERIALS: 50,
             Need.COMMON: 50,
-            Need.LUXURIES: 15,
-            Need.FUEL: 20,
+            Need.LUXURIES: 12.5,
+            Need.FUEL: 60,
         },
         BuildingKind.SKYSCRAPER: {
             Need.FOOD: 337.5,
@@ -1181,7 +1378,7 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.MATERIALS: 300,
             Need.COMMON: 150,
             Need.LUXURIES: 90,
-            Need.FUEL: 60,
+            Need.FUEL: 180,
             Need.APPLIANCES: 9,
         },
     }
@@ -1190,61 +1387,38 @@ HOME_MUSTS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
 HOME_BONUSES: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
     {
         BuildingKind.HOUSE: {
-            Need.ALCOHOL: 0.9,
-            Need.SOY_SAUCE: 0.3,
-            Need.NEWSPAPERS: 0.6,
-            Need.REFINED_SUGAR: 0.3,
+            Need.WORK: 2,
+            Need.ALCOHOL: 1,
+            Need.NEWSPAPERS: 2,
             Need.WAX: 0.3,
-            Need.COLA: 0.6,
             Need.CARS: 0.05,
             Need.APPLIANCES: 0.1,
             Need.FAITH: 1,
             Need.ENTERTAINMENT: 0.5,
         },
         BuildingKind.TENEMENT: {
-            Need.ALCOHOL: 7.9,
-            Need.SOY_SAUCE: 3,
-            Need.SALT: 6,
-            Need.GOODS: 3.8,
-            Need.HOT_DRINKS: 6,
-            Need.TOOLS: 1.9,
-            Need.REFINED_SUGAR: 6,
+            Need.WORK: 12,
+            Need.ALCOHOL: 10,
             Need.NEWSPAPERS: 6,
             Need.WAX: 3,
-            Need.FURNITURE: 2,
-            Need.COLA: 6,
-            Need.CARS: 0.3,
-            Need.APPLIANCES: 0.5,
+            Need.CARS: 0.5,
+            Need.APPLIANCES: 1,
             Need.FAITH: 5,
-            Need.ENTERTAINMENT: 6,
+            Need.ENTERTAINMENT: 5,
         },
         BuildingKind.FLATS: {
-            Need.ALCOHOL: 31,
-            Need.SOY_SAUCE: 10,
-            Need.SALT: 20,
-            Need.GOODS: 14,
-            Need.HOT_DRINKS: 20,
-            Need.TOOLS: 6,
+            Need.WORK: 36,
+            Need.ALCOHOL: 40,
             Need.CARS: 2,
-            Need.NEWSPAPERS: 20,
-            Need.APPLIANCES: 3,
-            Need.REFINED_SUGAR: 20,
-            Need.FURNITURE: 6.7,
-            Need.COLA: 30,
-            Need.FAITH: 10,
-            Need.ENTERTAINMENT: 32,
+            Need.NEWSPAPERS: 24,
+            Need.APPLIANCES: 5,
+            Need.FAITH: 15,
+            Need.ENTERTAINMENT: 25,
         },
         BuildingKind.SKYSCRAPER: {
-            Need.SOY_SAUCE: 30,
-            Need.SALT: 60,
-            Need.GOODS: 42,
-            Need.HOT_DRINKS: 60,
-            Need.TOOLS: 18,
+            Need.WORK: 108,
             Need.CARS: 6,
             Need.NEWSPAPERS: 60,
-            Need.REFINED_SUGAR: 60,
-            Need.FURNITURE: 20,
-            Need.COLA: 90,
             Need.ELECTRONICS: 20,
             Need.PAPER: 12,
             Need.FAITH: 24,
@@ -1280,14 +1454,14 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.WAX: 37,
         },
         BuildingKind.FARM: {Need.MACHINERY: 3, Need.LIMESTONE: 6, Need.FERTILISER: 3},
-        BuildingKind.MINE: {Need.PLANKS: 6, Need.MACHINERY: 1.5},
+        BuildingKind.MINE: {Need.PLANKS: 6, Need.MACHINERY: 3},
         BuildingKind.IRON_MINE: {Need.MACHINERY: 1.5},
         BuildingKind.LOGGING_CAMP: {Need.MACHINERY: 3},
         BuildingKind.RAILWAY_WORKS: {Need.STEEL: 120, Need.CASTINGS: 4},
         BuildingKind.SPACE_CENTER: {
             Need.ELECTRONICS: 200,
-            Need.FUEL: 600,
-            Need.PLANES: 2,
+            Need.FUEL: 50,
+            Need.PLANES: 1,
             Need.FOOD: 200,
         },
         BuildingKind.PEAR_HQ: {Need.ELECTRONICS: 300, Need.FOOD: 600},
@@ -1299,14 +1473,15 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         },
         BuildingKind.ROYAL_PALACE: {
             Need.FOOD: 120,
-            Need.WINE: 30,
-            Need.PORCELAIN: 12,
+            Need.WINE: 60,
+            Need.PORCELAIN: 20,
             Need.FURNITURE: 12,
             Need.WAX: 12,
         },
         BuildingKind.SPA_RESORT: {
             Need.FOOD: 60,
             Need.ALCOHOL: 12,
+            Need.LUXURIES: 20,
             Need.BEER: 12,
             Need.NEWSPAPERS: 12,
         },
@@ -1319,46 +1494,44 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
             Need.COMMON: 60,
         },
         BuildingKind.FILM_STUDIO: {Need.CLOTHES: 30, Need.ELECTRONICS: 20, Need.CHEMICALS: 30},
-        BuildingKind.CATTLE_RANCH: {Need.FEED: 64},
+        BuildingKind.CATTLE_RANCH: {Need.FEED: 20},
         BuildingKind.PIG_FARM: {Need.FEED: 20, Need.POTATOES: 10},
         BuildingKind.CHICKEN_FARM: {Need.FEED: 20},
         BuildingKind.SHEEP_FARM: {Need.FEED: 11, Need.MACHINERY: 0.5},
         BuildingKind.HOTEL: {
-            Need.FOOD: 50,
-            Need.ALCOHOL: 1.7,
-            Need.BEER: 6,
-            Need.NEWSPAPERS: 6,
-            Need.LUXURIES: 0.55,
+            Need.FOOD: 200,
+            Need.ALCOHOL: 40,
+            Need.FURNITURE: 40,
+            Need.NEWSPAPERS: 5,
+            Need.LUXURIES: 3,
         },
-        BuildingKind.MINT: {Need.BULLION: 12, Need.COPPER: 6, Need.PAPER: 6},
-        BuildingKind.CAR_DEALER: {Need.CARS: 12, Need.RUBBER: 6},
+        BuildingKind.MINT: {Need.BULLION: 100, Need.COPPER: 150, Need.PAPER: 1_000},
+        BuildingKind.CAR_DEALER: {Need.CARS: 10, Need.RUBBER: 10},
         BuildingKind.OUTPOST: {
-            Need.GUNS: 35,
-            Need.TANKS: 3,
-            Need.FOOD: 36,
-            Need.CARS: 10,
-            Need.HEATING: 6,
-            Need.COMMON: 24,
+            Need.GUNS: 20,
+            Need.FOOD: 30,
+            Need.CARS: 2,
+            Need.HEATING: 10,
+            Need.COMMON: 30,
         },
         BuildingKind.BASE: {
-            Need.GUNS: 110,
-            Need.TANKS: 20,
-            Need.PLANES: 20,
-            Need.FOOD: 108,
-            Need.CARS: 60,
-            Need.HEATING: 18,
-            Need.COMMON: 72,
+            Need.GUNS: 60,
+            Need.TANKS: 1,
+            Need.FOOD: 100,
+            Need.CARS: 6,
+            Need.HEATING: 30,
+            Need.COMMON: 90,
         },
         BuildingKind.HEADQUARTERS: {
-            Need.GUNS: 300,
-            Need.TANKS: 60,
-            Need.PLANES: 60,
-            Need.FOOD: 324,
-            Need.CARS: 110,
-            Need.HEATING: 54,
-            Need.COMMON: 200,
+            Need.GUNS: 180,
+            Need.TANKS: 5,
+            Need.PLANES: 1,
+            Need.FOOD: 300,
+            Need.CARS: 18,
+            Need.HEATING: 90,
+            Need.COMMON: 180,
         },
-        BuildingKind.AIRPORT: {Need.FUEL: 25},
+        BuildingKind.AIRPORT: {Need.FUEL: 200, Need.PLANES: 1},
         BuildingKind.ST_PETERS: {
             Need.WAX: 120,
             Need.INCENSE: 70,
@@ -1416,12 +1589,14 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.SAND,
     BuildingKind.POTTER,
     Need.POTS,
-    BuildingKind.TILE_WORKS,
-    Need.STOVE_TILES,
     BuildingKind.FOUNDRY,
     Need.CASTINGS,
     Need.WHEAT,
     Need.FEED,
+    Need.CATTLE,
+    Need.PIGS,
+    Need.SHEEP,
+    Need.FRUIT,
     Need.LIVESTOCK,
     Need.HOPS,
     BuildingKind.STEEL_MILL,
@@ -1439,6 +1614,8 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.PLASTICS,
     *PLANT_BURNS,
     Need.HEATING,
+    BuildingKind.TILE_WORKS,
+    Need.STOVE_TILES,
     BuildingKind.BRICKWORKS,
     Need.BRICKS,
     BuildingKind.CEMENT_WORKS,
@@ -1472,7 +1649,6 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.SHOES,
     BuildingKind.FURNITURE_MAKER,
     Need.FURNITURE,
-    Need.COMMON,
     BuildingKind.BARREL_MAKER,
     Need.BARRELS,
     BuildingKind.WINERY,
@@ -1509,9 +1685,6 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     BuildingKind.SUGAR_REFINERY,
     Need.REFINED_SUGAR,
     BuildingKind.BAKERY,
-    Need.CATTLE,
-    Need.PIGS,
-    Need.SHEEP,
     Need.CHICKENS,
     BuildingKind.MEAT_FACTORY,
     Need.MEAT,
@@ -1519,7 +1692,6 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.MILK,
     BuildingKind.CHOCOLATE_FACTORY,
     BuildingKind.DAIRY,
-    Need.FRUIT,
     BuildingKind.FOOD_PLANT,
     BuildingKind.JUICE_WORKS,
     BuildingKind.COLA_BOTTLER,
@@ -1542,6 +1714,7 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     BuildingKind.MEGA_FACTORY,
     BuildingKind.SHIPYARD,
     Need.GOODS,
+    Need.COMMON,
     *PORT_NEEDS,
 )
 PIPELINE: tuple[Need | BuildingKind, ...] = tuple(
@@ -1554,7 +1727,7 @@ PIPELINE: tuple[Need | BuildingKind, ...] = tuple(
 
 
 # Needs buildings can do without but that raise their satisfaction: every special resource
-# (railroads.mapgen.deposits), beer, newspapers, furniture and cola, the wheat or maize animals
+# (railroads.sim.ladders.RESOURCES), beer, newspapers, furniture and cola, the wheat or maize animals
 # are fed and the planks mines prop their shafts with. Wool, cotton and fish meet needs that
 # ordinary goods meet too (fibre and food), so those stay demands.
 BONUS_NEEDS = frozenset(
@@ -1639,6 +1812,8 @@ KIND_BONUSES: Mapping[BuildingKind, frozenset[Need]] = MappingProxyType(
         BuildingKind.HOSPITAL: frozenset({Need.WAX}),
         BuildingKind.HOTEL: frozenset({Need.LUXURIES}),
         BuildingKind.MINT: frozenset({Need.PAPER}),
+        BuildingKind.SPACE_CENTER: frozenset({Need.PLANES}),
+        BuildingKind.AIRPORT: frozenset({Need.PLANES}),
         BuildingKind.RAILWAY_WORKS: frozenset({Need.CASTINGS}),
     }
 )

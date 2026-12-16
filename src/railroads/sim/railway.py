@@ -208,6 +208,8 @@ class Railway:
     # How many times a train has had to queue for the way on at a signal: the next to queue
     # takes the next number (railroads.sim.signals).
     asks: int = 0
+    # The last place given in the queues of trains waiting to load (Train.queued).
+    queue: int = 0
     # The buildings the player owns (railroads.sim.ownership), which make running engines a
     # little cheaper; set by the game, None until then.
     owners: Owners | None = None
@@ -1091,6 +1093,9 @@ class Railway:
             train.refuelling = max(0.0, train.refuelling - months)
         if train.shed == IN_SHED:
             leaving = train.stops[(train.heading - 1) % len(train.stops)]
+            if self.schedules.holds(train):
+                train.status = BEING_SET_UP
+                return
             if not self._wait_for_load(train, leaving, months):
                 return
         elif not train.path:
@@ -1102,6 +1107,9 @@ class Railway:
             if train.waiting > 0 and not self._wait_for_load(train, leaving, months):
                 return
         if not train.path:
+            if self.schedules.holds(train):
+                train.status = BEING_SET_UP
+                return
             leaving = train.stops[(train.heading - 1) % len(train.stops)]
             here = leaving.cell
             if train.platform in self.constructions.platforms(leaving.cell):
@@ -1133,6 +1141,7 @@ class Railway:
             train.path, train.speeds = way
             train.along = 0.0
             train.pace = 0.0
+            train.queued = 0
             train.status = "Running"
             train.leg_length = 0.0
             train.reroute_marks = 0
@@ -1651,6 +1660,10 @@ def _newest(opened: tuple[str, ...]) -> tuple[str, ...]:
         for name in opened
         if sum(ENGINES[newer].outdates(ENGINES[name]) for newer in opened) < NEWEST_SHOWN
     )
+
+
+# What a train says while it waits at a stop for the player to set up its schedule.
+BEING_SET_UP = "Waits until its schedule is set up"
 
 
 def gave_way_status(train: Train) -> str:

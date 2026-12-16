@@ -193,9 +193,8 @@ def _land_reason(rule: str, land: Land, around: Surroundings) -> str:
                 f"Needs {land.least_forest_nearby} forest cells around; there are"
                 f" {int(around.forests[0])}."
             )
-        case "deposit":
-            assert land.deposit is not None
-            return f"Only over {land.deposit.name.lower()} deposits."
+        case "inland_plain":
+            return "Not on flat land away from the sea and lakes."
         case "forest_share":
             return "Only among forest."
         case "most_latitude":

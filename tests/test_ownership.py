@@ -18,6 +18,7 @@ from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route
 from railroads.sim.tiles import Tiles, activate
 from railroads.sim.trains import Stop
+from railroads.sim.yearly import needs_of
 
 WHEAT_A_MONTH = MAKES[BuildingKind.FARM][Good.WHEAT]
 
@@ -351,25 +352,9 @@ def test_the_flags_follow_shares_bought_after_they_were_last_asked_for() -> None
     assert growth.owners.flags() == [((5, 5), True), ((7, 7), False)]
 
 
-@pytest.mark.parametrize(("shares", "taking"), [(500, 0.0), (600, 1.0)])
-def test_limestone_is_taken_only_by_a_farm_the_player_controls_and_then_by_all_of_it(
-    shares: int, taking: float
-) -> None:
-    growth = grown(((5, 5), BuildingKind.FARM))
-    growth.owners.own((5, 5), BuildingKind.FARM, shares)
-
-    taken = growth.owners.taking(BuildingKind.FARM, Need.LIMESTONE)
-
-    flat = int(np.ravel_multi_index((5, 5), growth.grid.shape))
-    assert taken is not None
-    assert taken[flat] == pytest.approx(taking)
-
-
 def test_no_farm_takes_limestone_before_the_ore_and_stone_demand_tile_opens_it() -> None:
-    growth = grown(((5, 5), BuildingKind.FARM))
-    growth.owners.own((5, 5), BuildingKind.FARM)
     activate(Tiles.until(1812))
 
-    taken = growth.owners.taking(BuildingKind.FARM, Need.LIMESTONE)
+    needs = needs_of(BuildingKind.FARM, 1812)
 
-    assert taken is None
+    assert Need.LIMESTONE not in needs

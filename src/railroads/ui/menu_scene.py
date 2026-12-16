@@ -172,11 +172,12 @@ LANDMARKS: dict[Cell, tuple[BuildingKind, ...]] = {
     (25, 27): (BuildingKind.CATHEDRAL,),
     (27, 23): (BuildingKind.THEATRE,),
 }
-# The mega works by the city's station, the airport under its own station past the city with the
-# newest works round it, the mega port and the refinery on the shore, and the sawmill and the
-# logging camp in the woods behind the farms.
+# The mega works at the back of the city, not right behind its station, where a works filling its
+# cell would look as if it stood on the station's roofs, the airport under its own station past the
+# city with the newest works round it, the mega port and the refinery on the shore, and the
+# sawmill and the logging camp in the woods behind the farms.
 WORKS: dict[Cell, tuple[BuildingKind, ...]] = {
-    (25, 24): (BuildingKind.MEGA_FACTORY,),
+    (23, 24): (BuildingKind.MEGA_FACTORY,),
     (23, 25): (BuildingKind.MEGA_STEEL_MILL,),
     (24, 30): (BuildingKind.AIRPORT,),
     (23, 30): (BuildingKind.BIG_PLANE_FACTORY,),
@@ -587,7 +588,8 @@ class MenuScene:
         if self._laid:
             if not self._pictured:
                 self._pictured = layout.trains.pages_ready(railway.trains, camera)
-            over = layout.pixels.draw_near_sides, layout.pixels.draw_again
+            pixels, ground = layout.pixels, layout.ground
+            over = pixels.draw_near_sides, pixels.draw_again, ground.draw_again
             layout.trains.draw(draw_list, railway, camera, center, *over)
         layout.signals.draw(draw_list, railway, camera, center, near=True)
         if self._shown < 1.0:

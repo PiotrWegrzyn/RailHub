@@ -9,9 +9,8 @@ from railroads.sim.constructions import BuildingKind, Constructions
 from railroads.sim.events import orders_ended
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import LADDERS
-from railroads.sim.ports import Tier
-from railroads.sim.rarity import RARITY, colour_shares
-from railroads.sim.tiles import COAL_WINDS_DOWN, SUPPLY_ORDERS, Tile, of_year
+from railroads.sim.tilemap import Relief
+from railroads.sim.tiles import COAL_WINDS_DOWN, SUPPLY_ORDERS, Orders, Tile, of_year
 
 (MINES,) = [ladder for ladder in LADDERS if ladder.kinds[0] == BuildingKind.MINE]
 UNLIKELY_MINES = replace(MINES, base=1e-9, from_year=0)
@@ -51,22 +50,60 @@ def test_land_bought_puts_up_only_its_share_of_what_supply_levels_order() -> Non
     assert grown == 0
 
 
-def test_a_tile_draws_mostly_commons_and_never_gives_a_rarer_colour_more_than_its_cap() -> None:
-    shares = colour_shares(SUPPLY_ORDERS[Tile.LUXURIES].pool)
+@pytest.mark.parametrize("tile", [tile for tile, orders in SUPPLY_ORDERS.items() if orders.each])
+def test_the_odds_of_a_tiles_buildings_make_up_the_whole(tile: Tile) -> None:
+    orders = SUPPLY_ORDERS[tile]
 
-    assert shares[Tier.COMMON] > 0.5
-    assert shares[Tier.RARE] <= 0.3 and shares[Tier.EPIC] <= 0.07 and shares[Tier.LEGENDARY] <= 0.03
-    assert sum(shares.values()) == pytest.approx(1.0)
+    total = sum(orders.odds.values())
+
+    assert total == pytest.approx(100)
 
 
-def test_each_rare_crop_comes_up_less_often_than_each_common_one() -> None:
-    pool = SUPPLY_ORDERS[Tile.FARMING].pool
-    shares = colour_shares(pool)
-    many = {tier: sum(1 for kind in pool if RARITY[kind] == tier) for tier in shares}
+def test_what_cannot_come_up_leaves_its_odds_to_the_rest() -> None:
+    orders = Orders(
+        1, {BuildingKind.OIL_WELL: 50, BuildingKind.REFINERY: 30, BuildingKind.MINE: 20}
+    )
 
-    each = {tier: shares[tier] / many[tier] for tier in shares}
+    shares = orders.shares([BuildingKind.REFINERY, BuildingKind.MINE])
 
-    assert each[Tier.COMMON] > each[Tier.RARE] > each[Tier.EPIC]
+    assert shares == pytest.approx({BuildingKind.REFINERY: 0.6, BuildingKind.MINE: 0.4})
+
+
+def test_a_map_all_of_mountains_has_no_odds_of_an_oil_well() -> None:
+    mountains = np.full((12, 30), Relief.MOUNTAINS, dtype=np.uint8)
+    growth = Growth(Constructions(flat_map(relief=mountains)), start_year=1900)
+
+    shares = growth.order_shares(Tile.OIL)
+
+    assert shares[BuildingKind.OIL_WELL] == 0
+    assert list(shares.values()) == sorted(shares.values(), reverse=True)
+
+
+def test_the_oil_tile_draws_power_plants_once_they_open_where_their_fuel_is_made() -> None:
+    constructions = Constructions(flat_map())
+    build(constructions, (5, 5), BuildingKind.HOUSE, 4)
+    build(constructions, (5, 8), BuildingKind.MINE, 1)
+
+    early = Growth(constructions, start_year=1850).order_shares(Tile.OIL)
+    late = Growth(constructions, start_year=1900).order_shares(Tile.OIL)
+
+    assert early[BuildingKind.POWER_PLANT] == 0
+    assert late[BuildingKind.POWER_PLANT] > 0
+    assert late[BuildingKind.DIESEL_POWER_PLANT] == 0
+
+
+def test_a_power_plant_an_oil_level_puts_up_stands_by_a_town() -> None:
+    constructions = Constructions(flat_map())
+    build(constructions, (5, 5), BuildingKind.HOUSE, 4)
+    build(constructions, (5, 8), BuildingKind.MINE, 1)
+    growth = Growth(constructions, start_year=1900)
+
+    changed = growth._ordered(BuildingKind.POWER_PLANT, None, False, np.random.default_rng(0))
+
+    assert changed is not None
+    (cell,) = changed
+    assert growth.count(BuildingKind.POWER_PLANT)[cell] == 1
+    assert cell in growth.grid.within((5, 5), 2)
 
 
 def test_coal_levels_close_two_mines_instead_of_putting_one_up_once_coal_winds_down() -> None:
@@ -102,16 +139,16 @@ def test_the_internet_ends_the_printing_works_mail_levels_put_up() -> None:
     assert (before, after) == (False, True)
 
 
-def test_a_farming_level_puts_up_five_farms() -> None:
+def test_a_farming_level_puts_up_three_farms() -> None:
     orders = SUPPLY_ORDERS[Tile.FARMING]
 
     many = orders.draws(11)
 
-    assert many == 5
+    assert many == 3
 
 
-def test_food_and_household_levels_put_up_one_big_works() -> None:
+def test_food_and_household_levels_put_up_one_small_works() -> None:
     food, household = SUPPLY_ORDERS[Tile.FOOD], SUPPLY_ORDERS[Tile.HOUSEHOLD]
 
-    assert (food.draws(12), food.big) == (1, True)
-    assert (household.draws(12), household.big) == (1, True)
+    assert (food.draws(12), food.big) == (1, False)
+    assert (household.draws(12), household.big) == (1, False)

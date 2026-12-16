@@ -27,6 +27,7 @@ from railroads.sim.tilemap import Relief, TileMap
 from railroads.sim.track_rules import TrackBed
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH
 from railroads.ui.pixel.crops import FIELD_REACH, crop_sprites, crops_in
+from railroads.ui.pixel.crossings import Crossings, Exits
 from railroads.ui.pixel.drylands import DRY_TALL, DRY_WIDE, dry_land_in, dry_looks
 from railroads.ui.pixel.farm_lands import LAND_REACH, land_sprites, lands_in
 from railroads.ui.pixel.ground import Ground, floor_on
@@ -58,6 +59,7 @@ from railroads.ui.pixel.road_surfaces import NO_STREETS, Streets
 from railroads.ui.pixel.scenery import Scenery, farmstead_feet, laid_plots, pictures_of
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
 from railroads.ui.pixel.track_art import Layer, TrackArt, no_track
+from railroads.ui.pixel.tunnels import Tunnels
 from railroads.ui.pixel.woods import TREE_TALL, TREE_WIDE, tree_looks, trees_in
 
 # How far in art pixels a sprite can reach from where it stands.
@@ -92,8 +94,8 @@ TRACK_FINEST = 24
 class PixelWorld:
     """Draws chunks of one map as pixel art."""
 
-    # The mountain cells track tunnels through, with the railway version they were found for.
-    _tunnels: tuple[int, frozenset[Cell]] = (-1, frozenset())
+    # Where tunnels run, with the railway version they were found for.
+    _tunnels: tuple[int, Tunnels] = (-1, Tunnels(frozenset(), {}, {}))
 
     def __init__(
         self,
@@ -186,6 +188,12 @@ class PixelWorld:
             tile_map, constructions, self.projection, angle_deg, self.elevation, streets
         )
         yield
+        # Where track leaves its cells, for roads to cross it there
+        # (railroads.ui.pixel.crossings), kept until track or stations change.
+        self._exits: Exits | None = None
+        self._exits_version = -1
+        self._cross()
+        yield
         self.scenery = yield from Scenery.of_steps(
             tile_map,
             constructions,
@@ -195,6 +203,7 @@ class PixelWorld:
             elevation=self.elevation,
             roads=self.ground.road_table,
             streets=self.ground.streets,
+            crossings=self.crossings,
         )
         yield
         self.plots = laid_plots(constructions, self.projection, self.ground.streets.age)
@@ -271,6 +280,8 @@ class PixelWorld:
         self._grade()
         yield from self.ground.refresh_steps()
         yield
+        self._cross()
+        yield
         self.scenery = yield from Scenery.of_steps(
             self.tile_map,
             self.constructions,
@@ -280,6 +291,7 @@ class PixelWorld:
             self.elevation,
             self.ground.road_table,
             self.ground.streets,
+            self.crossings,
         )
         yield
         self.plots = laid_plots(self.constructions, self.projection, self.ground.streets.age)
@@ -287,6 +299,16 @@ class PixelWorld:
         self._mark_yards()
         self.buildings_version += 1
         return self._chunks_around(cells) | self._chunks_resurfaced()
+
+    def _cross(self) -> None:
+        """Finds where town roads cross the track now (railroads.ui.pixel.crossings)."""
+        version = self.constructions.railway_version
+        if self._exits is None or version != self._exits_version:
+            cells = {piece.cell for piece in self.constructions.track()}
+            cells.update(self.constructions.every_station_cell())
+            self._exits, self._exits_version = Exits.of(self.track, cells), version
+        self.crossings = Crossings.of(self._exits, self.ground.road_table, self.ground.streets)
+        self.track.paved = self.crossings.paved
 
     def _grade(self) -> None:
         """Levels terraces for the buildings in the mountains if buildings changed, and grades
@@ -327,7 +349,11 @@ class PixelWorld:
             if found[1]:
                 beds.append(line)
         self._raised_lines = raised
-        self.elevation.grade(beds, self._stations_raised())
+        tunnels = [
+            [(mouth.x, mouth.y, *mouth.facing, *mouth.way) for mouth in mouths]
+            for mouths in self.tunnels.mouths.values()
+        ]
+        self.elevation.grade(beds, self._stations_raised(), tunnels)
         self._graded_version = version
 
     def _stations_raised(self) -> list[tuple[float, float]]:
@@ -372,7 +398,7 @@ class PixelWorld:
         while next(begun[1], self) is not self:
             if time.perf_counter() >= until:
                 return False
-        del self._standing[chunk]
+        self._standing.pop(chunk, None)
         return True
 
     def _scenery_steps(self, chunk_x: int, chunk_y: int) -> Steps[Scenery]:
@@ -508,37 +534,43 @@ class PixelWorld:
                     chunks.add((cx, cy))
         return chunks
 
+    @property
+    def tunnels(self) -> Tunnels:
+        """Where tunnels run and open, found again only when the track changes."""
+        version = self.constructions.railway_version
+        if self._tunnels[0] != version:
+            self._tunnels = version, Tunnels.of(self.tile_map, self.constructions.track())
+        return self._tunnels[1]
+
     def underground(self, x: float, y: float) -> bool:
-        """Whether a plane point lies in a tunnel: in a mountain cell its track tunnels through,
-        where trains go out of sight until they come out of a portal."""
-        grid = self.tile_map.grid
-        row, col = (int(v) for v in grid.cell_at(x, y))
-        if not grid.contains(row, col) or self.tile_map.relief[row, col] != Relief.MOUNTAINS:
-            return False
-        return any(
-            piece.bed == TrackBed.TUNNEL for piece in self.constructions.track_at((row, col))
-        )
+        """Whether a plane point of track lies in a tunnel, where trains go out of sight until they
+        come out of a portal."""
+        row, col = (int(v) for v in self.tile_map.grid.cell_at(x, y))
+        return self.tunnels.under((row, col), x, y)
 
     def underground_all(self, xs: list[float], ys: list[float]) -> list[bool]:
         """Whether each of many plane points lies in a tunnel (underground), all found at once,
         as trains ask for every engine and car each frame."""
-        tunnels = self._tunnel_cells()
-        if not tunnels or not xs:
+        tunnels = self.tunnels
+        if not tunnels.cells or not xs:
             return [False] * len(xs)
-        rows, cols = self.tile_map.grid.cell_at(np.array(xs), np.array(ys))
-        return [cell in tunnels for cell in zip(rows.tolist(), cols.tolist(), strict=True)]
+        return [tunnels.under(*point) for point in zip(self._cells_of(xs, ys), xs, ys, strict=True)]
 
-    def _tunnel_cells(self) -> frozenset[Cell]:
-        version = self.constructions.railway_version
-        if self._tunnels[0] != version:
-            relief = self.tile_map.relief
-            cells = frozenset(
-                piece.cell
-                for piece in self._track_pieces()
-                if piece.bed == TrackBed.TUNNEL and relief[piece.cell] == Relief.MOUNTAINS
-            )
-            self._tunnels = (version, cells)
-        return self._tunnels[1]
+    def rail_lifts(self, xs: list[float], ys: list[float]) -> FloatArray:
+        """How many art pixels the ground under the rails is lifted at plane points of track: where
+        they run into a tunnel as high as at its mouth, not as the rock over it."""
+        if not xs:
+            return np.zeros(0)
+        lifts = self.elevation.lift(np.array(xs), np.array(ys))
+        tunnels = self.tunnels
+        if tunnels.near:
+            for k, mouth in tunnels.behind(self._cells_of(xs, ys), xs, ys):
+                lifts[k] = self.elevation.lift_at(mouth.x, mouth.y)
+        return lifts
+
+    def _cells_of(self, xs: list[float], ys: list[float]) -> list[Cell]:
+        rows, cols = self.tile_map.grid.cell_at(np.array(xs), np.array(ys))
+        return list(zip(rows.tolist(), cols.tolist(), strict=True))
 
     def rises(self, chunk_x: int, chunk_y: int) -> bool:
         """Whether any hills or mountains rise in a chunk, or in the ground below it that it
@@ -1035,8 +1067,9 @@ class PixelWorld:
         x, y = int(np.floor(px)), int(np.floor(py))
         sprite = scenery.sprite
         sizes = self.sheet_sizes
-        left = scenery.x - sheet.anchors[sprite, 0]
-        top = scenery.y - scenery.lift - sheet.anchors[sprite, 1]
+        # Whole pixels, as the pictures are drawn on, so a point taken for one over a picture is.
+        left = np.rint(scenery.x - sheet.anchors[sprite, 0]).astype(np.int64)
+        top = np.rint(scenery.y - scenery.lift - sheet.anchors[sprite, 1]).astype(np.int64)
         over = scenery.behind_peaks & ~scenery.wild
         over &= (left <= x) & (x < left + sizes[sprite, 0])
         over &= (top <= y) & (y < top + sizes[sprite, 1])
@@ -1073,9 +1106,18 @@ class PixelWorld:
         turns: Mapping[Cell, tuple[int, int]] | None = None,
     ) -> FloatArray:
         """Track not laid yet, over `width` by `height` art pixels from (`left`, `top`), drawn
-        as laid track would be, with the stations it turns (TrackArt.planning): lifted with the
-        ground and hidden behind raised ground in front of it."""
+        as laid track would be, with the stations it turns (TrackArt.planning): paved where town
+        roads will cross it, lifted with the ground and hidden behind raised ground in front of
+        it."""
         art = self.track.planning(pieces, turns)
+        cells = {piece.cell for piece in pieces}
+        cells |= {
+            self.tile_map.grid.track_exit(piece.cell, point)[0]
+            for piece in pieces
+            for point in piece.ends
+        }
+        exits = Exits.of(art, cells)
+        art.paved = Crossings.of(exits, self.ground.road_table, self.ground.streets).paved
         raised = self.elevation.area(left, top, width, height + MOST_LIFT)
         if raised is None:
             return art.layer(pieces, left, top, width, height, resolution, stations=False)

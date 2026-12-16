@@ -15,7 +15,7 @@ import numpy.typing as npt
 from railroads.sim.amounts import EPSILON, divided, ratio
 from railroads.sim.constructions import PORT_KINDS, BuildingKind
 from railroads.sim.demand import capacity_of
-from railroads.sim.economy import distribute, wants_of
+from railroads.sim.economy import MonthOfTrade, distribute, wants_of
 from railroads.sim.events import travel_factor
 from railroads.sim.facilities import USES as FACILITY_USES
 from railroads.sim.goods import (
@@ -23,7 +23,6 @@ from railroads.sim.goods import (
     FITS,
     HOMES,
     NEEDS,
-    OWNED_BOOSTS,
     PIPELINE,
     RECIPES,
     TRAVELLERS,
@@ -51,15 +50,23 @@ from railroads.sim.yearly import makes_of, needs_of
 
 if TYPE_CHECKING:
     from railroads.sim.growth import Growth
+    from railroads.sim.railway import Railway
 
 MAIL_PER_PASSENGERS = 2
+# How far round the place of a station not built yet a month of trade is run on trial, in cells
+# (StationTrade.first_month_steps): further off, hardly anything reaches what the station gathers, even
+# through works that pass it on.
+TRIAL_RADIUS = 14
 # How far from a building the town it stands in is looked for.
 TOWN_NEAR = 2
 # How many stations settling a month's trade counts in a step.
 STATIONS_STEP = 12
 # The needs each good meets, in the order a month's trade hands them out.
-# Needs met only by goods that go by wire (WIRED), which no train brings to a station.
-BY_WIRE = frozenset(need for need, goods in FITS.items() if goods and set(goods) <= WIRED)
+# Needs met only by goods that go by wire (WIRED), which no train brings to a station, and work,
+# which goes only by wire too.
+BY_WIRE = frozenset(
+    {Need.WORK, *(need for need, goods in FITS.items() if goods and set(goods) <= WIRED)}
+)
 MEETS: dict[Good, tuple[Need, ...]] = {
     good: tuple(step for step in PIPELINE if isinstance(step, Need) and good in FITS[step])
     for good in Good
@@ -89,30 +96,71 @@ class StationTrade:
         self._growth = growth
         # The cells the player's stations hand goods out to.
         self.in_reach: set[Cell] = set()
-        # What the buildings of each kind took of each need, cell by cell, as trains arrived this
-        # month.
-        self._arrived: dict[tuple[BuildingKind, Need], dict[int, float]] = {}
 
     def orders(self) -> dict[Cell, StationOrder]:
         railway = self._growth.railway
         if railway is None:
             return {}
+        return {station: self._order(railway, station) for station in sorted(railway.connected())}
+
+    def _order(self, railway: Railway, station: Cell) -> StationOrder:
+        """What a station brings to a month's trade."""
+        goods = railway.station_goods(station)
+        delivery, collection = railway.reach(station)
+        return StationOrder(
+            dict(goods.brought),
+            {good: goods.limit(good) for good in Good},
+            delivery,
+            collection,
+            {g: a for g, a in goods.stockpile.items() if g not in TRAVELLERS},
+            tuple(self._growth.constructions.platforms(station)),
+            dict(goods.reserved),
+            railway.trains_room(station),
+        )
+
+    def first_month_steps(self, cell: Cell) -> Steps[tuple[dict[Good, float], dict[Need, float]]]:
+        """What a first-level station built in a cell now and joined to another would gather as
+        its first month ends, and what the buildings around would then want of it: the month's
+        trade run on trial over the cells TRIAL_RADIUS round it, the stations standing there
+        taking their part, with nothing it does kept. In steps, as it takes longer than a frame
+        in the browser."""
+        growth, railway = self._growth, self._growth.railway
+        around = flat_within_any(growth.grid, (cell,), TRIAL_RADIUS).cells
+        built = growth.constructions_in(around)
+        goods = StationGoods()
+        goods.generation = 1 if railway is None else railway.wagon_era()
         orders = {}
-        for station in sorted(railway.connected()):
-            goods = railway.station_goods(station)
-            delivery, collection = railway.reach(station)
-            freight = {g: a for g, a in goods.stockpile.items() if g not in TRAVELLERS}
-            orders[station] = StationOrder(
-                dict(goods.brought),
-                {good: goods.limit(good) for good in Good},
-                delivery,
-                collection,
-                freight,
-                tuple(self._growth.constructions.platforms(station)),
-                dict(goods.reserved),
-                railway.trains_room(station),
-            )
-        return orders
+        if railway is not None:
+            near = {divmod(int(at), growth.grid.cols) for at in around}
+            orders = {
+                station: self._order(railway, station)
+                for station in sorted(railway.connected())
+                if station in near
+            }
+        orders[cell] = StationOrder({}, {good: goods.limit(good) for good in Good})
+        month = MonthOfTrade(
+            growth.economy,
+            growth.counts,
+            orders,
+            built,
+            growth.owners.first_for_stations(),
+            growth.ports.cell_goods(),
+        )
+        yield from month.exchange_steps()
+        gathered = stores_together(
+            month.gathered[cell],
+            stores_together(month.owned_brought[cell], month.owned_reserved[cell]),
+        )
+        ring = flat_within_any(growth.grid, (cell,), DELIVERY_RADIUS).cells
+        counts = {kind: int(count.ravel()[ring].sum()) for kind, count in growth.counts.items()}
+        at = np.flatnonzero(np.isin(built, ring))
+        wanted = {
+            need: max(0.0, amount - float(month.local[need][at].sum()))
+            if need in month.local
+            else amount
+            for need, amount in self._needs_in(counts, lambda: ring).items()
+        }
+        return gathered, wanted
 
     def settle(self, trade: Trade) -> None:
         finish(self.settle_steps(trade))
@@ -120,7 +168,6 @@ class StationTrade:
     def settle_steps(self, trade: Trade) -> Steps[None]:
         """settle in a few steps, which a caller can spread over frames; nothing else may change
         the game between them."""
-        self._arrived = {}
         railway = self._growth.railway
         if railway is None:
             return
@@ -215,6 +262,9 @@ class StationTrade:
         economy = growth.economy
         if economy.taken is None:
             economy.taken = {}
+        if economy.taken_from is None:
+            economy.taken_from = {}
+        flat_station = int(np.ravel_multi_index(station, growth.grid.shape))
         for need in MEETS[good]:
             if dropped(need, good, growth.year):
                 continue
@@ -228,7 +278,9 @@ class StationTrade:
             given = self._give(station, goods, need, good, float(got.sum()))
             if given <= 0:
                 continue
-            self._note_arrived(station, good, cells, got)
+            came = economy.taken_from.setdefault((need, good), {})
+            for at in np.flatnonzero(got > 0).tolist():
+                add(came, (flat_station, int(cells[at])), float(got[at]))
             at_once = min(given, unloaded)
             unloaded -= at_once
             if at_once > 0:
@@ -240,25 +292,10 @@ class StationTrade:
                 took = want * met
                 for at in np.flatnonzero(took > 0).tolist():
                     cell = int(cells[at])
-                    arrived = self._arrived.setdefault((kind, need), {})
-                    arrived[cell] = arrived.get(cell, 0.0) + float(took[at])
+                    taken = economy.taken.setdefault((kind, need), {})
+                    taken[cell] = taken.get(cell, 0.0) + float(took[at])
                     if (kind, need) in STOCKED:
                         economy.stock[(kind, need)][cell] += took[at]
-                    else:
-                        taken = economy.taken.setdefault((kind, need), {})
-                        taken[cell] = taken.get(cell, 0.0) + float(took[at])
-
-    def _note_arrived(
-        self, station: Cell, good: Good, cells: npt.NDArray[np.intp], got: FloatArray
-    ) -> None:
-        """Keeps where a good a train brought went, for the month's HandOuts."""
-        economy = self._growth.economy
-        if economy.arrived is None:
-            economy.arrived = {}
-        came = economy.arrived.setdefault(good, {})
-        left = int(np.ravel_multi_index(station, self._growth.grid.shape))
-        for at in np.flatnonzero(got > 0).tolist():
-            add(came, (left, int(cells[at])), float(got[at]))
 
     def would_take(self, station: Cell, cargo: list[tuple[Good, float]]) -> list[float]:
         """How much of each load of cargo the buildings around a station would take at once if a
@@ -374,16 +411,13 @@ class StationTrade:
             if need not in wants_of(kind, growth.year) and not at_port:
                 continue
             n = count.ravel()[cells].astype(np.float64)
-            if (kind, need) in OWNED_BOOSTS:
-                taking = growth.owners.taking(kind, need)
-                n = np.zeros(cells.size) if taking is None else taking[cells]
             if not n.any():
                 continue
+            taken = taken_by.get((kind, need), {})
+            had = np.array([taken.get(int(cell), 0.0) for cell in cells.tolist()])
             if (kind, need) in STOCKED:
                 want = input_stock(kind, need, growth.year) * n - economy.stock[(kind, need)][cells]
             else:
-                taken = taken_by.get((kind, need), {})
-                had = np.array([taken.get(int(cell), 0.0) for cell in cells.tolist()])
                 each = needs_of(kind, growth.year, economy.east).get(need, 0.0)
                 if at_port:
                     assert by_port is not None
@@ -391,9 +425,7 @@ class StationTrade:
                 want = n * each - had
             short = self._short_last_month(cells, kind, need)
             if short is not None:
-                arrived = self._arrived.get((kind, need), {})
-                got = np.array([arrived.get(int(cell), 0.0) for cell in cells.tolist()])
-                want = np.minimum(want, short - got)
+                want = np.minimum(want, short - had)
             wants[kind] = np.where(n > 0, np.maximum(want, 0.0), 0.0)
         return wants
 
@@ -567,14 +599,26 @@ class StationTrade:
         hand_out: int = DELIVERY_RADIUS,
         gather: int = COLLECTION_RADIUS,
         platforms: tuple[Cell, ...] = (),
+        rough: bool = False,
     ) -> StationPreview:
         """What a station in a cell reaches, by default a first-level one built there: the
-        points of each kind of building it hands goods out to; what it gathers each month, for a
-        station standing what it gathered last month, else what the buildings it would gather
-        from had left over that nothing took, with the passengers and mail sent from around it;
-        and what the buildings it hands goods out to are still short of after last month's
-        trade, with the passengers and mail they want to send. A station reaches out from its
-        platforms as well as its own cell."""
+        points of each kind of building it hands goods out to; what it gathers each month and what
+        the buildings it hands goods out to are short of, with the passengers and mail they send
+        and want. For a station standing, what it gathered last month and what last month's trade
+        left them short of; for one about to be built, its first month there, or if `rough`
+        what last month left over round it, which is quicker to tell. A station reaches out from
+        its platforms as well as its own cell."""
+        return finish(self.preview_steps(cell, hand_out, gather, platforms, rough))
+
+    def preview_steps(
+        self,
+        cell: Cell,
+        hand_out: int = DELIVERY_RADIUS,
+        gather: int = COLLECTION_RADIUS,
+        platforms: tuple[Cell, ...] = (),
+        rough: bool = False,
+    ) -> Steps[StationPreview]:
+        """preview in steps, for a game drawing frames between them."""
         grid, counts = self._growth.grid, self._growth.counts
         ring = flat_within_any(grid, (cell, *platforms), hand_out).cells
         around = {kind: int(count.ravel()[ring].sum()) for kind, count in counts.items()}
@@ -584,11 +628,16 @@ class StationTrade:
         reached.sort(key=lambda row: -row[1] * row[3])
         travellers = self._travellers(around)
         trade = self._growth.last_trade
-        if trade is not None and cell in trade.gathered:
+        if trade is None:
+            gathers, short = {}, {}
+        elif cell in trade.gathered:
             gathers = {good: amount for good, amount in trade.gathered[cell].items() if amount}
+            short = self._short_in(ring)
+        elif not rough and self._growth.constructions.station_at(cell) is None:
+            gathers, short = yield from self.first_month_steps(cell)
         else:
             gathers = self._left_in(flat_within_any(grid, (cell, *platforms), gather).cells)
-        short = self._short_in(ring)
+            short = self._short_in(ring)
         for good, amount in travellers.items():
             if amount > 0:
                 gathers[good] = gathers.get(good, 0.0) + amount
@@ -679,8 +728,7 @@ class StationTrade:
         self, counts: Mapping[BuildingKind, int], cells: Callable[[], npt.NDArray[np.intp]]
     ) -> dict[Need, float]:
         """What these many buildings of each kind in the `cells` they stand in need in a month;
-        of a boost only the player's own take (OWNED_BOOSTS), what theirs there take; of a
-        processor's input, no more than the room left in its stockpile, so one stocked up on
+        of a processor's input, no more than the room left in its stockpile, so one stocked up on
         coal while it waits for iron ore wants none. `cells` is asked for only when needed."""
         year = self._growth.year
         needs: dict[Need, float] = {}
@@ -696,17 +744,7 @@ class StationTrade:
             for need, amount in needs_of(kind, year, self._growth.economy.east).items():
                 if need in BY_WIRE:
                     continue
-                if (kind, need) in OWNED_BOOSTS:
-                    taking = self._growth.owners.taking(kind, need)
-                    if taking is None:
-                        continue
-                    ring = cells() if ring is None else ring
-                    many = float(taking[ring].sum())
-                else:
-                    many = float(count)
-                if many <= 0:
-                    continue
-                wanted = many * amount
+                wanted = count * amount
                 if (kind, need) in STOCKED:
                     ring = cells() if ring is None else ring
                     wanted = min(wanted, self._stock_room(kind, need, ring))
@@ -745,10 +783,10 @@ class StationPreview:
     # Each kind of building it would hand goods out to: how many, the kind of points they give
     # and how many each, the most points first.
     reached: list[tuple[BuildingKind, int, Points, int]]
-    # What it gathers each month to send on, with the passengers and mail.
+    # What it gathers each month to send on, with the passengers and mail: its supply.
     gathers: dict[Good, float]
     # What the buildings it hands out to are still short of each month, with the passengers and
-    # mail they send.
+    # mail they send: the demand there.
     short: dict[Need, float]
 
 

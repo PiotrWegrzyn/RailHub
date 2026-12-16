@@ -60,24 +60,24 @@ def _lamp_post(p: Painter, x: float, y: float, tall: float = 4, arms: int = 1) -
     on top, or with `arms` 2 a lantern hung either side of a cross arm."""
     m = METRE
     top = y - tall * m
-    p.blob(x - 0.3 * m, y - 0.15 * m, x + 0.3 * m, y + 0.15 * m, POST)
-    _bar(p, (x, y), (x, top), 0.18 * m, POST)
+    p.blob(x - 0.2 * m, y - 0.1 * m, x + 0.2 * m, y + 0.1 * m, POST)
+    _bar(p, (x, y), (x, top), 0.12 * m, POST)
     heads = [(x, top)]
     if arms == 2:
-        _bar(p, (x - 0.8 * m, top + 0.4 * m), (x + 0.8 * m, top + 0.4 * m), 0.12 * m, POST)
-        heads = [(x - 0.8 * m, top + 0.9 * m), (x + 0.8 * m, top + 0.9 * m), (x, top)]
+        _bar(p, (x - 0.54 * m, top + 0.27 * m), (x + 0.54 * m, top + 0.27 * m), 0.08 * m, POST)
+        heads = [(x - 0.54 * m, top + 0.6 * m), (x + 0.54 * m, top + 0.6 * m), (x, top)]
     for hx, hy in heads:
         p.polygon(
             [
-                (hx - 0.25 * m, hy),
-                (hx + 0.25 * m, hy),
-                (hx + 0.35 * m, hy - 0.75 * m),
-                (hx - 0.35 * m, hy - 0.75 * m),
+                (hx - 0.17 * m, hy),
+                (hx + 0.17 * m, hy),
+                (hx + 0.23 * m, hy - 0.5 * m),
+                (hx - 0.23 * m, hy - 0.5 * m),
             ],
             LIT,
         )
         p.polygon(
-            [(hx - 0.45 * m, hy - 0.75 * m), (hx + 0.45 * m, hy - 0.75 * m), (hx, hy - 1.05 * m)],
+            [(hx - 0.3 * m, hy - 0.5 * m), (hx + 0.3 * m, hy - 0.5 * m), (hx, hy - 0.7 * m)],
             POST,
         )
 

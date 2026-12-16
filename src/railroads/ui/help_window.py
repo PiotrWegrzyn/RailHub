@@ -36,6 +36,7 @@ from railroads.sim.goods import (
     RANK_WEIGHT_REST,
     RANK_WEIGHTS,
     Good,
+    Need,
     merged_works,
 )
 from railroads.sim.lots import AROUND, FIRST_FOR_SALE, START_LOTS, land_price
@@ -49,7 +50,7 @@ from railroads.sim.ports import (
     monthly,
 )
 from railroads.sim.railway import MIXED_CARS_ERA
-from railroads.sim.rarity import DRAW_CAPS, DRAW_WEIGHTS, WEIGHT_TARGETS
+from railroads.sim.rarity import WEIGHT_TARGETS
 from railroads.sim.tilemap import START_SHARE
 from railroads.sim.trains import GENERATIONS
 from railroads.ui import kit
@@ -204,12 +205,9 @@ RARITY_HELP = (
         " concentrator such as a distillery about three times as much."
     ),
     (
-        "When a supply level puts up buildings, each kind in its pool is drawn by its rarity's"
-        " weight, "
-        + ", ".join(f"{tier.value} {weight:g}" for tier, weight in DRAW_WEIGHTS.items())
-        + ". Rarer ones together take no more than their share of the draws, "
-        + ", ".join(f"{tier.value} {share_of(cap)}" for tier, cap in DRAW_CAPS.items())
-        + ", the rest going to the commoner ones. Big and mega works are as rare as the works they grew from."
+        "Each supply level puts up buildings on the map, drawn by the odds its card shows on its"
+        " (?). What can't come up on this map leaves its odds to the rest, and what has newly"
+        " opened comes up for sure. Big and mega works are as rare as the works they grew from."
     ),
 )
 BUILDINGS_NOTE = (
@@ -223,7 +221,8 @@ BUILDINGS_NOTE = (
     f" {merged_works(2) // merged_works(1)} big ones a mega one, making"
     f" {merged_works(2) * MERGE_BONUS**2:.3g} times as much."
     " Right click a building on the map to see what it traded last month: red lines come from"
-    " every place that brought it something, green ones go to every place that took what it made."
+    " every place that brought it something, or whose goods a works still had in stock, green ones"
+    " go to every place that took what it made."
 )
 
 
@@ -367,7 +366,7 @@ class HelpWindow:
                 continue
             imgui.table_next_row()
             imgui.table_next_column()
-            good_icon(row.good)
+            good_icon(row.good, column=True)
             imgui.same_line(0, 6)
             imgui.text(row.good.value)
             imgui.table_next_column()
@@ -426,7 +425,7 @@ class HelpWindow:
                 continue
             imgui.table_next_row()
             imgui.table_next_column()
-            good_icon(row.good)
+            good_icon(row.good, column=True)
             imgui.same_line(0, 6)
             imgui.text(row.good.value)
             imgui.table_next_column()
@@ -633,10 +632,14 @@ def _draw_makes(row: BuildingHelp) -> None:
         return
     if row.kind in PORT_KINDS:
         imgui.text_disabled("goods drawn by tier, see Ports")
+        if row.work:
+            imgui.same_line(0, 10)
+            good_amount(Need.WORK, amount_text(row.work))
         return
-    if not row.makes:
+    made = [*row.makes, *([(Need.WORK, row.work)] if row.work else [])]
+    if not made:
         imgui.text_disabled("-")
-    for index, (good, amount) in enumerate(row.makes):
+    for index, (good, amount) in enumerate(made):
         if index:
             imgui.same_line(0, 10)
         good_amount(good, amount_text(amount))

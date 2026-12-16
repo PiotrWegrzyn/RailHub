@@ -307,6 +307,16 @@ STRAYS = 0.085
 # left to chance.
 APART_MIX = (0.888452, 0.585367, 0.611077)
 MIX_CHANCE = 0.03
+# Before a road closed for a train: how far short of it the first to come stops, how far apart those
+# behind stand, how far from where roads meet the last of them keeps, and how likely each is there.
+STOPS_SHORT = 1.7
+QUEUE_GAP = 1.9
+BEHIND_POSTS = 2.4
+CORNER = 3.0
+QUEUED = (0.85, 0.7, 0.5)
+# What waits there: of all that drives, what reaches no more than 2.95 metres ahead of its middle,
+# as a bus before a boom would hide it.
+QUEUEING = tuple(one for one in DRIVING if PASSERS[one.kind].ahead <= 2.95)
 # How long the rooms along a kerb are in each age, long enough for the longest that waits there.
 ROOMS = {0: 10.6, 1: 10.6, 2: 9.2, 3: 8.7, 4: 8.5, 5: 7.73, 6: 7.73}
 
@@ -435,16 +445,55 @@ class _Placed:
         self.sprite.append(sprite)
         self.long.append(long)
 
+    def leave(self, roads: _Roads, closed: FloatArray, queued: _Placed) -> None:
+        """Takes away what stands where each road is `closed`, so far either side of its middle,
+        and what stands where something of a queue does, and puts the queues there."""
+        ahead = np.zeros((2, len(closed)))
+        for road, along, long in zip(queued.roads, queued.along, queued.long, strict=True):
+            from_middle = along - roads.long[road] / 2
+            side = (from_middle > 0).astype(np.int64)
+            np.maximum.at(ahead, (side, road), np.abs(from_middle) + long)
+        for k, (road, along, long) in enumerate(
+            zip(self.roads, self.along, self.long, strict=True)
+        ):
+            here = np.flatnonzero(closed[road] > 0)
+            on = road[here]
+            from_middle = along[here] - roads.long[on] / 2
+            side = (from_middle > 0).astype(np.int64)
+            taken = np.maximum(closed[on] + 0.6, ahead[side, on] + 0.3)
+            gone = here[np.abs(from_middle) - long[here] <= taken]
+            for part in (self.roads, self.along, self.aside, self.sprite, self.long):
+                part[k] = np.delete(part[k], gone)
+        for mine, theirs in (
+            (self.roads, queued.roads),
+            (self.along, queued.along),
+            (self.aside, queued.aside),
+            (self.sprite, queued.sprite),
+            (self.long, queued.long),
+        ):
+            mine += theirs
 
-def along_roads(table: FloatArray, streets: Streets, sheet: SpriteSheet) -> Stands:
+
+def along_roads(
+    table: FloatArray, streets: Streets, sheet: SpriteSheet, closed: FloatArray | None = None
+) -> Stands:
     """Everything along the roads of a road table (railroads.ui.pixel.ground.Ground.road_table),
-    were nothing in its way."""
+    were nothing in its way. `closed` tells how far either side of the middle of each road it is
+    closed for a train, in metres, and nought for a road that is not: nothing stands within there,
+    and what comes to it queues before it."""
     roads = _Roads.of(table)
     placed = _Placed(len(roads.seed))
+    queued = None
+    if closed is not None:
+        queued = _queue(roads, streets.age, sheet, closed)
+        # Nothing else along a road looks like what queues there.
+        placed.looks += queued.looks
     driven = _drive(roads, streets.age, sheet, placed)
     _wait(roads, streets.age, sheet, placed, driven)
     _walk(roads, streets.age, sheet, placed)
     _light(roads, streets.age, sheet, placed)
+    if closed is not None and queued is not None:
+        placed.leave(roads, closed, queued)
     which, sprite = (
         np.concatenate(part).astype(np.int64) for part in (placed.roads, placed.sprite)
     )
@@ -456,6 +505,47 @@ def along_roads(table: FloatArray, streets: Streets, sheet: SpriteSheet) -> Stan
         sprite,
         np.concatenate(placed.long) / CELL_METRES,
     )
+
+
+def _queue(roads: _Roads, age: int, sheet: SpriteSheet, closed: FloatArray) -> _Placed:
+    """What waits before roads closed for a train, on both sides of the track: one behind another in
+    the lane that comes to it, and people on foot beside them."""
+    placed = _Placed(len(roads.seed))
+    every = np.flatnonzero(closed > 0)
+    front = np.zeros(len(closed))
+    for number, side in enumerate((1.0, -1.0)):
+        right = side < 0
+        front[every], behind = closed[every] + STOPS_SHORT, every
+        for turn, share in enumerate(QUEUED):
+            spot = 41 + number * 4 + turn
+            at = behind[roads.roll(spot, 703, behind) < share]
+            road, sprites, long, _ = _pick(roads, at, QUEUEING, age, sheet, spot, 642)
+            room = roads.long[road] / 2 - CORNER - front[road]
+            fits = np.flatnonzero(2 * long <= room)
+            fits = fits[placed.once(road[fits], sprites[fits, 0, 0])]
+            on = road[fits]
+            facing = roads.facing_of(on, np.full(len(on), right))
+            sprite = sprites[fits, roads.side[on], facing]
+            along = roads.long[on] / 2 + side * (front[on] + long[fits])
+            lane = roads.by_surface(LANE, on) * (1.0 if right else -1.0)
+            placed.add(on, along, lane, sprite, long[fits])
+            front[on] += 2 * long[fits] + QUEUE_GAP
+            # Nobody stands behind a gap in the queue.
+            behind = np.sort(on)
+        for beside, share in ((1.0, 0.55), (-1.0, 0.35)):
+            spot = 61 + number * 2 + (beside > 0)
+            at = every[roads.roll(spot, 643, every) < share]
+            road, sprites, long, _ = _pick(roads, at, WALKING, age, sheet, spot, 644)
+            fits = np.flatnonzero(placed.once(road, sprites[:, 0, 0]))
+            on = road[fits]
+            facing = roads.facing_of(on, np.full(len(on), right))
+            sprite = sprites[fits, roads.side[on], facing]
+            # On the side of the lane coming to the track they keep behind what closes it.
+            back = BEHIND_POSTS if beside == (1.0 if right else -1.0) else 0.5
+            along = roads.long[on] / 2 + side * (closed[on] + back + long[fits])
+            path = roads.by_surface(PATH, on) * beside
+            placed.add(on, along, path, sprite, long[fits])
+    return placed
 
 
 def _pick(
@@ -505,7 +595,7 @@ def _drive(
     room = np.maximum(roads.long[road] - 2 * (CLEAR + long), 0.0)
     along = CLEAR + long + room * roads.roll(0, 605, road)
     fits = np.flatnonzero(roads.long[road] >= 2 * (CLEAR + long))
-    placed.once(road[fits], sprites[fits, 0, 0])
+    fits = fits[placed.once(road[fits], sprites[fits, 0, 0])]
     lane = roads.by_surface(LANE, road)
     sprite = sprites[np.arange(len(road)), roads.side[road], roads.facing_of(road, right)]
     side = np.where(right, 1.0, -1.0)
@@ -607,7 +697,7 @@ def _made_roster(sheet: SpriteSheet, who: tuple[Comes, ...], road: int, age: int
     return _Roster(
         until,
         np.array(looks),
-        np.array([one.ahead * one.size for one in passers]),
-        np.array([one.aside * one.size for one in passers]),
+        np.array([one.ahead for one in passers]),
+        np.array([one.aside for one in passers]),
         sprites,
     )

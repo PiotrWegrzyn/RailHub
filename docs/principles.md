@@ -80,8 +80,8 @@ The ideas every change to the game should follow.
   era's cars for that good, so stations hold more as cars grow.
 - The player can buy shares of buildings, a thousand to a building, traded 100, 200 or 600 at a
   time. With 60% of a building's shares the player controls it: a big gold dollar hangs over it and
-  only then do limestone and machinery work on it, on all of it; more
-  shares only raise their part. A whole
+  stations serve all of it first; more shares only raise their part. No bonus good asks who owns a
+  building: limestone and machinery work on every farm alike. A whole
   building costs ten years of all it makes at full satisfaction, two thirds of that at none
   and twice at 200%, by how satisfied it was over the last quarter, and shares bought can be sold
   only five years later. The player's part of what it makes goes into the stations around it
@@ -100,10 +100,15 @@ The ideas every change to the game should follow.
   it: one person beside a steel mill halves its chance, three cut it to a third.
 - Works that merge breed alike, whatever they make: each satisfied works of a kind, a big one
   counting as the works it merged from, adds the same chance of another, so that a single works
-  kept 80% satisfied from 1850 grows into a mega one by about 2000. Heavy industry, kept away by
+  kept 80% satisfied from 1850 grows into a mega one by about 2040. Heavy industry, kept away by
   the people beside it, breeds as much more strongly, so it grows as fast at the edge of a town.
+  Sawmills don't merge, but breed as those works do and twice as fast, as planks go into so much.
+- Clay and sand pits breed three times as fast as works, one whose clay or sand all goes bringing
+  another by the water near it about every 20 years, so that the works wanting it can be fed where
+  it is fetched, and into the cells beside their own.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
-  them. Homes starving for ten years die out, everything else after thirty.
+  them. Churches stand too, whatever they go without. Homes starving for ten years die out,
+  everything else after thirty.
 - A processor is satisfied only by what it makes and sells and by the bonus goods it builds
   with, the building materials every works takes but those that make them, never by a full
   stockpile.
@@ -126,18 +131,12 @@ The ideas every change to the game should follow.
   supply level new engines, each at the level the world reaches about when it came about in
   history, such as nitrogen works when farms start to want fertiliser and gas for coal at steel
   mills in the 1950s. Nothing opens by the calendar alone.
-- Every supply level puts up buildings drawn from its tile's pool, the makers of its goods, a
-  kind listed twice twice as likely: five farms, four of ore and stone, three of wood, two of
-  animals and mail, one big food or household works rather than two small ones and one of every
-  other tile. Each building weighs by its
-  rarity, a common one 10, a rare one 4, an epic one 1 and a legendary one 0.4, but rare ones
-  together take no more than 30% of the draws, epic ones 7% and legendary ones 3%, the rest going
-  to the commoner ones. Within a colour the land decides: a kind is drawn by how likely it is to
-  come up on the map, and goes up where it is likeliest. A kind that can't come up gives its
-  chance to the others of its colour, a colour with none to the commoner ones, and a kind that
-  has newly opened is put up for sure by its tile's next level. Where it goes up follows where
-  its kind would first come up, never where its kind breeds, so supply levels do not crowd into
-  the works the player feeds.
+- Every supply level puts up buildings drawn from its tile's pool, the makers of its goods: three
+  farms and one of every other tile. How likely each building is to be drawn is set by hand, in
+  percent, and shown on the tile's card. What can't come up on the map
+  leaves its odds to the rest, and a kind that has newly opened is put up for sure by its tile's
+  next level. The land decides where it goes up: where its kind would first come up, never where its
+  kind breeds, so supply levels do not crowd into the works the player feeds.
 - Coal winds down from about 2000: from coal supply level 31 every level closes two coal mines
   instead of opening one and makes less coal, so coal earns more.
 - Supply raises only what a building makes and demand only what it takes, never both: more supply
@@ -155,15 +154,22 @@ The ideas every change to the game should follow.
   demand, and someone to sell large amounts to.
 - Most money comes from the needs of grown homes, not from food or passengers.
 - Goods fall into categories of need: food, common goods, heating, building materials and drink.
-  Any kind of good in a category meets that need. Planks belong to none, so that they are left
-  for the works that make things of them.
+  Any kind of good in a category meets that need: sugar, salt, coffee, tea, cocoa and cola are
+  food, goods and tools common goods, and homes want them only as that. Planks belong to none, so
+  that they are left for the works that make things of them.
 - Base goods are needed; comforts and novelties, such as newspapers, chairs or beer, are only a
-  bonus. Every home must have food, heating, building materials and common goods, tenements and
-  blocks of flats luxury goods too, and diesel for their cars once cars come; drink, faith,
-  entertainment and the rest are bonuses.
+  bonus. Every home must have food, heating, building materials and common goods,
+  tenements and blocks of flats luxury goods too, and diesel for their cars once cars come;
+  drink, faith, entertainment and the rest are bonuses.
 - What a building must have counts by how much it matters to it: its needs in order of
   importance weigh 8, 5, 3 and 2, by the Fibonacci numbers, and each one after them 1. A home
   weighs its food most, then heating, building materials and common goods.
+- Every home takes work as a bonus, as it does entertainment. Everything but homes and churches
+  makes some, farms, bakeries and taverns a little and factories a lot, and hands it to the homes
+  up to eight cells around by wire, like faith. A building makes it by how satisfied it is, all of it
+  at 100%. Work adds a little to a building's weight, a
+  quarter of a doubling for every five a month, but nothing to its worth or the price of its
+  shares.
 - What buildings must have is handed out before any bonus, both by buildings on their own and by
   stations, so nearby homes don't thrive on extras while those further off go short. Homes want
   twice what they must have; the second half is a bonus.
@@ -182,10 +188,9 @@ The ideas every change to the game should follow.
   short, well-managed trains pay. A newer generation of car costs more by the Fibonacci numbers,
   1, 2, 3, 5, 8, 13 and 21 times the first's: cheap at the start, dear at the end.
 - A home that grows wants more of everything: its reward for growing is that it uses more.
-- Blocks of flats are the reward: they take a lot of the late goods, such as cars, appliances and
-  cola; tenements take the same things, but less for each person living there.
-- So a demand level brings something more than its share: cola for every home, cars and
-  appliances first for tenements and a level later for houses, leather for furniture makers'
+- Blocks of flats are the reward: they take a lot of the late goods, such as cars and appliances;
+  tenements take the same things, but less for each person living there.
+- So a demand level brings something more than its share: cars and appliances first for tenements and a level later for houses, leather for furniture makers'
   upholstery and later for car seats.
 - A bonus input raises output but never replaces the main input.
 - A works that can make by more than one recipe shares one month between them, as a textile mill
@@ -198,7 +203,7 @@ The ideas every change to the game should follow.
 - Power plants turn their fuel into electricity and hand it out to the buildings around them as
   heating, like any good. Electricity goes only by wire: no station stores it and no train carries
   it, so bringing a power plant its fuel warms the town around it, up to eight cells away.
-- A butcher cuts from every animal its worth in meat, half as much again: far more from a head of
+- A butcher cuts from every animal its worth in meat, three times over: far more from a head of
   cattle or a pig than from a chicken.
 - A boost of a works either makes more from the same inputs or lets it take in more of them, as
   machinery and diesel let a sawmill saw more logs, still a plank from every log.
@@ -208,9 +213,10 @@ The ideas every change to the game should follow.
   as much again (sawmills, sugar refineries, steel mills); concentrators take a lot and make a
   little, worth much more, in few dense cars (distilleries, wineries, jewellers).
 - A work is weighed by what it makes against what it takes, in doublings: three quarters of those
-  in how many more units it makes, counted only where each unit meets a need on its own (food,
-  drink, heating, common goods), plus those in how much more they are worth, plus half of those in
-  how many fewer cars they fill, plus a quarter of those in how far its trade (below) is above
+  in how many more units it makes than its inputs that meet a need on their own, counted only where
+  each unit made does too (food, drink, heating, common goods, faith, entertainment), plus those in
+  how much more they are worth, plus half of those in how many fewer cars they fill (what goes by
+  wire fills none), plus a quarter of those in how far its trade (below) is above
   $1,330 a month, or minus where it is below. A common work gets about one doubling, a rare one
   two, an epic one three and a legendary one four: a multiplier earns a little more than it takes,
   a concentrator about three times as much.
@@ -233,12 +239,14 @@ The ideas every change to the game should follow.
 - A building's rarity is how many of its kind stand on a typical map, measured on the land it can
   stand on, and sets its target in the weighing; a building more than three quarters of a doubling
   off its target is put right, by its price by at most a quarter and the rest by its amounts.
-- Epic and legendary buildings never die out: once up, they wait for what they need.
+- Epic and legendary buildings never die out: once up, they wait for what they need. Only blocks
+  of flats go as every home does, once they have starved for ten years.
 - Wheat and rice are what towns grow on: the most food for the least money, best baked into bread
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three works of a kind become a big one and two big ones a mega one. A big
   works takes at least half its hex and a mega one the whole hex. A big works gives three times
-  the points and output of a small one and a mega one six times, each size a quarter more on top.
+  the points and output of a small one and a mega one six times, each size a quarter more on top,
+  and a rarity rarer: a big works one and a mega one two, at most legendary.
 - Whatever way a building comes up, once it stands it looks at what stands within two hexes:
   where enough of its kind stand with it, they make the next size up, as many taken in as the
   merge says, and the new one looks again, up the whole chain, homes, works and fisheries
@@ -296,7 +304,8 @@ The ideas every change to the game should follow.
   is taken goes back to its platform and leaves the other way.
 - Waiting for a full load is set car by car: every car has its own lock, and one lock at the head
   of the train shuts or opens them all. A train waits for its locked cars until they are full or
-  its engine pulls no more.
+  its engine pulls no more. Trains waiting at one station load in the order they came: the first
+  fills up before the next takes any of the same goods.
 - Changing a train's cargo or route does not break off its run; the change applies from its next
   visit.
 - What a train's cars and goods weigh slows it, but never makes it cost more to run or shortens
@@ -430,16 +439,20 @@ The ideas every change to the game should follow.
   laid against its side runs on round into one of them.
 - Track is dark and distinct and readable at every zoom, and lies in the same perspective as
   everything else: running across the picture it shows narrower than running up it, its ballast
-  bed a little above the ground. It is a model at the trains' scale, lit by the same sun as the
+  bed a little above the ground. It is a model at the scale of the houses, lit by the same sun as the
   buildings: dark timber sleepers on grey-brown ballast of small stones, on a low bank that runs
   out into the ground beside it with no dark rim round it, and thin rails whose heads catch the
-  light. Where tracks part, long timbers lie under both. From afar its sleepers are drawn two or
-  four as one rather than melt into stripes. On hills and mountains it rises with the ground on
-  a smoothed bed, with no spikes at bends.
+  light. Two tracks side by side lie 5 metres apart, so that two trains passing show both. Where
+  tracks part, long timbers lie under both. From afar its sleepers are drawn two or four as one
+  rather than melt into stripes. On hills and mountains it rises with the ground on
+  a smoothed bed, with no spikes at bends, and runs out onto the plain at their foot with no
+  step. A station there stands level, as high as its track runs out of it.
 - Track climbs to a bridge on supports like the bridge's own, never on a bank of earth: on timber
   bents to a wooden one, arches to a stone one, masonry piers to a steel one and concrete piers to a
   concrete one, down to low walls at its foot. Trains cross a bridge inside it: its near railing,
-  parapet or truss and the bars over the track stand before them.
+  parapet or truss and the bars over the track stand before them. A bridge stands about 10 metres
+  over its river, and a flyover 15 over the track it crosses, with room for wires or a guideway
+  under it.
 - Track that nothing joins ends inside its cell, at a station and in the open alike: its rails,
   sleepers and bank, rounded off with the ground strewn round it, stop short of any street along
   the cell's edge, with a buffer stop across every track. Once track joins that end, the stop goes and the track runs on to the edge. The stops are
@@ -453,7 +466,13 @@ The ideas every change to the game should follow.
   read at their true size, are drawn bigger. The arm rises as its light turns from red to green. It
   keeps its size beside everything round it at every zoom, and from far off only its lamp shows. On
   a maglev guideway signals are colour lights on slim posts.
-- Of what is underground, only the entrances are drawn: tunnel portals.
+- Of what is underground, only the entrances are drawn: tunnel portals, set into the rock, which
+  rises right behind them. They are models of a real one, of the tunnel at Łupków, at their true
+  size: pale ashlar round an arch between wing walls, two arches for quadruple track, and over it a
+  hood of concrete for a maglev guideway. Track runs in level and straight and goes on into the dark,
+  and trains grow dark with it. A portal on the far side of a mountain is seen from behind, as the
+  top of its wall over the rock, and trains go in behind it. Track running straight across the
+  picture has its portal turned a little to the viewer, so that its arch shows.
 - The perspective is consistent, as in Railroad Tycoon 2: track lies under the trees and stations
   stand turned along their track. What stands before track, such as a skyscraper, hides it and the
   trains passing behind; nothing is drawn across its front. The art is our own.
@@ -501,6 +520,13 @@ The ideas every change to the game should follow.
   saloons of the 1940s, hatchbacks and electric buses. Each is a model after a real one of its
   years, in many looks: nothing comes twice along one road, and alike things stand far apart. They
   are there to be looked at and change nothing in the game.
+- Where track crosses the road of a town on the level, the road is closed as real ones of the age
+  were: from about 1901 by white gates, from the 1930s by booms a keeper winds down and from the
+  1970s by half barriers with lamps, a hut standing at about every other one. They always stay
+  shut, and what comes along the road waits before them. Between the rails lie old sleepers, later
+  slabs of concrete and then of rubber, level with the road. A dirt track has only the sleepers
+  and, from the 1930s, a St Andrew's cross. Along a street track lies in the road as a tramway does,
+  with nothing to close. Like everything on the roads they change nothing in the game.
 - A forest is made of model trees, each standing on its own spot like a building and as sharp:
   broadleaved ones, spruces, palms in the jungle. Trees standing alone are the same ones. They are
   measured by the houses, as the trees of the parks are: a broadleaved tree stands as high as a
@@ -547,7 +573,6 @@ The ideas every change to the game should follow.
 - The badlands are a dry steppe: straw-coloured tussocks, low grey sage, gravel and here and there a
   small pan of cracked clay, flat and calm, so track and buildings lie on it as on any land.
   Cold mountains rise from tundra, and mountains hide the rivers their slopes rise over.
-- A deposit shows here and there as a model lying on the ground: a boulder with a vein of its ore.
 - Every kind of building is recognisable at a glance from a middle zoom and never looks like a
   house or like another kind: it shows what it is by its shape and by one subtle sign, such as a
   gilt diamond on a jeweller's roof, never by a cottage with a sign on it.
@@ -567,18 +592,23 @@ The ideas every change to the game should follow.
   closer up, the highest for all the rest. The two furthest are there to see where buildings are, so
   hills and mountains are small and faint on them. Land for sale lies in the shade as that board at
   every zoom.
-- One scale for every building, measured by houses: a barn a touch bigger than a house, a works
-  bigger than a tenement, a station fitting the buildings around it. Only what could not be read
-  at its true size is drawn bigger: farm animals are twice their size, people and their own
-  animals two thirds over it, and what horses draw and what people use in gardens and on squares
-  half. Cars are as big as the trains.
-- A building's colours follow what it makes and its tier: amber and copper for beer, white and
+- One scale for everything, measured by houses: buildings, trains, track, bridges, people, horses
+  and motor cars all stand at their true size beside one another. A barn is a touch bigger than a
+  house, a works bigger than a tenement, a station fits the buildings around it, a person reaches
+  its door's lintel and an engine of 1850 hides no platform. No engine, age or kind of thing has a
+  scale of its own. Coaches and the longest engines are a little shortened along, as on a layout.
+  Only farm animals are drawn bigger, twice their size, and what stands in gardens and on squares
+  for people to use, half as big again.
+- A building's colours follow what it makes and its tier: red copper for beer, white and
   blue for milk, glowing metal and steel grey for steel, each touched with the colour of its tier,
   the tier of what it makes. Homes show theirs in their roofs: grey and green houses, blue
   tenements, purple blocks of flats and gold skyscrapers.
 - Every building stands on the ground and inside its cell: nothing floats or sticks out of its hex.
 - Trains, trees and buildings are realistic, like 3D models on a layout, never toys, with as much
   detail as can be drawn.
+- Trains stand on their track with a soft shade under them and no line round them, as the buildings
+  do. Only from afar, where a small dark train would be lost on its track, a thin line parts it from
+  that.
 - A station looks its level and matches the other buildings. Each level has several looks, each
   after a real station.
 - Signs, boards and liveries carry real words in Latin letters, never strokes that only look like
@@ -587,18 +617,23 @@ The ideas every change to the game should follow.
 - What the map marks, such as a station's reach or how satisfied buildings are, is a light wash
   that what stands there shows through, glowing towards a thin line along its border; cells
   marked alike run together with no lines between them.
+- A building that came up near a station glows in the colour of its rarity for a year, fading over
+  the last three months, or until the card that told of it is taken away: a light round its shape
+  that hides neither it nor anything before it, and zoomed out to the board a ring round its badge.
 - A building the player right-clicks shows what it traded last month as see-through lines low over
   the ground: red from every place that brought it anything it needs or takes as a bonus, green to
   every place that took what it made, other buildings and the player's stations alike; what came by
-  train comes from the station that handed it out. Glints run along each line the way the goods
-  went, and their icons lie on it.
+  train comes from the station that handed it out. What a works still had in stock counts as
+  brought too, the oldest used up first, so its line stays while it lives off that stock. Glints run
+  along each line the way the goods went, and their icons lie on it.
 - Art is judged by eye first: a change to the art alone is shown in the game and the tests run
   only once its look is approved.
 
 ## Windows
 
 - Every window always shows its title and an X to close it at its top. Both stay put: what the
-  window holds scrolls under them and nothing covers them.
+  window holds scrolls under them and nothing covers them. Only the tutorial has no X: it stays until it
+  is over.
 - A window's main button, such as Buy, is always in view and never scrolls away.
 - Buying opens its own screen with the stats and a big picture of each choice, and what was bought
   is set up on that same screen.
@@ -624,3 +659,13 @@ The ideas every change to the game should follow.
 - What a window can open beside it, such as a station's facilities, slides out of its side as a
   drawer, level with its top, like the next page of a book.
 - A figure that needs explaining gets a (?) beside it that explains it on hover.
+- The notice of a month in which something was built near a station shows a picture of the building
+  as it stands on the map, framed in the colour of its rarity, its name and the station's; the
+  window it opens frames its pictures alike.
+- The map beside a schedule is a railway map printed on paper, as of old: pale woods of little
+  trees, hills and mountains softly shaded, rivers, towns as the blocks of their houses, land not
+  bought yet fainter. Track is a thin ticked line and where the schedule runs a broad bronze one,
+  its stops numbered; it shows all of where the schedule runs, or every station while it has no
+  stops. Names on it never run into each other, a station or the track. The small map in the corner
+  and the world map beside it are printed on the same paper: the land drawn finer, track a plain
+  thin line, stations rings, and what the view shows framed, with the rest a little shaded.

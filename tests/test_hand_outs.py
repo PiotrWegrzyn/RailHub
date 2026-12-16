@@ -11,6 +11,7 @@ from railroads.sim.goods import Good, Need
 from railroads.sim.grids import Cell, HexGrid
 from railroads.sim.growth import Growth
 from railroads.sim.move import Move
+from railroads.sim.stock_sources import StockSources, rows_of
 from railroads.sim.trade import HandOuts, Trade, sent_between
 
 STATION, HOUSE = (6, 20), (6, 21)
@@ -63,6 +64,24 @@ def test_a_works_stock_filled_as_a_train_came_is_known_to_be_from_the_station() 
     ]
 
 
+def test_stock_a_works_lives_off_is_known_to_be_from_the_station_that_filled_it() -> None:
+    growth, railway = joined_stations()
+    growth.build(Building(HOUSE, BuildingKind.BAKERY))
+    railway.station_goods(STATION).bring(Good.WHEAT, {(6, 3): 50.0})
+    growth.station_trade.hand_out_now(STATION, Good.WHEAT)
+    growth.trade_goods()
+
+    growth.trade_goods()
+
+    trade, hand_outs = traded(growth)
+    baked, _ = trade.goods_gave[(BuildingKind.BAKERY, Good.BREAD)]
+    assert baked.sum() > 0
+    assert hand_outs.into_cell(flat(growth, HOUSE)) == []
+    assert hand_outs.in_stock.into_cell(flat(growth, HOUSE)) == [
+        (Need.WHEAT, Good.WHEAT, flat(growth, STATION))
+    ]
+
+
 def test_goods_handed_out_one_month_are_not_counted_again_the_next() -> None:
     growth, railway = joined_stations()
     growth.build(Building(HOUSE, BuildingKind.HOUSE))
@@ -81,10 +100,13 @@ def test_where_goods_went_moves_with_the_map() -> None:
     move = Move(old, new, rows=2, cols=3)
     went = {Good.WHEAT: sent_between(np.array([7]), np.array([15]), np.array([4.0]))}
 
-    moved = HandOuts(went, {}, went).moved(move)
+    in_stock = StockSources(rows_of(Need.WHEAT, Good.WHEAT, went[Good.WHEAT]))
+
+    moved = HandOuts(went, {}, went, in_stock).moved(move)
 
     assert moved.from_cell(move.flat(7)) == [(Good.WHEAT, move.flat(15), False, 4.0)]
     assert moved.into_cell(move.flat(15))[0][1] == move.flat(7)
+    assert moved.in_stock.into_cell(move.flat(15)) == [(Need.WHEAT, Good.WHEAT, move.flat(7))]
 
 
 def test_a_loaded_game_still_knows_where_its_goods_went(tmp_path: Path) -> None:

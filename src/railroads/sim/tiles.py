@@ -45,7 +45,7 @@ from railroads.sim.year_caches import forget, year_cached
 
 class Tile(Keyed):
     COAL = "coal"
-    ORE = "ore and stone"
+    ORE = "stone"
     WOOD = "wood"
     FARMING = "farming"
     ANIMALS = "animals"
@@ -299,6 +299,8 @@ _DIESEL = (
     K.LOGGING_CAMP,
     K.SAWMILL,
 )
+# The food and drink demand level from which cola is bottled and manors drink it.
+COLA_OPENS = (T.FOOD, 13)
 UNLOCKS: Mapping[tuple[BuildingKind, Need], tuple[Tile, int]] = MappingProxyType(
     {
         (K.MINE, Need.PLANKS): (T.WOOD, 2),
@@ -317,7 +319,7 @@ UNLOCKS: Mapping[tuple[BuildingKind, Need], tuple[Tile, int]] = MappingProxyType
         (K.FARM, Need.FERTILISER): (T.CHEMICALS, 10),
         **{(kind, Need.FUEL): (T.OIL, 11) for kind in _DIESEL},
         **{(kind, Need.PAPER): (T.MAIL, 10) for kind in (K.FACTORY, K.BIG_FACTORY, K.MEGA_FACTORY)},
-        **{(kind, Need.COLA): (T.FOOD, 13) for kind in (K.HOUSE, K.TENEMENT, K.FLATS, K.MANOR)},
+        (K.MANOR, Need.COLA): COLA_OPENS,
         (K.TENEMENT, Need.CARS): (T.VEHICLES, 13),
         (K.HOUSE, Need.CARS): (T.VEHICLES, 14),
         (K.TENEMENT, Need.FUEL): (T.VEHICLES, 13),
@@ -340,71 +342,43 @@ UNLOCKS: Mapping[tuple[BuildingKind, Need], tuple[Tile, int]] = MappingProxyType
         },
     }
 )
-# The demand level of a tile from which a kind of works comes up: cola bottling plants once homes
+# The demand level of a tile from which a kind of works comes up: cola bottling plants once manors
 # start to want cola, saddlers once homes want more of what is made of textiles and leather,
 # nitrogen works once farms start to want fertiliser.
 KIND_OPENED_BY: Mapping[BuildingKind, tuple[Tile, int]] = MappingProxyType(
     {
-        K.COLA_BOTTLER: UNLOCKS[(K.HOUSE, Need.COLA)],
+        K.COLA_BOTTLER: COLA_OPENS,
         K.SADDLER: (T.HOUSEHOLD, 7),
         K.NITROGEN_WORKS: UNLOCKS[(K.FARM, Need.FERTILISER)],
     }
 )
 
 
-_FARMING = (
-    K.FARM,
-    K.POTATO_FARM,
-    K.RICE_PADDY,
-    K.SOY_FIELD,
-    K.MAIZE_FIELD,
-    K.SUGAR,
-    K.HOP_GARDEN,
-    K.FLAX_FIELD,
-    K.ORCHARD,
-    K.ORANGE_FARM,
-    K.BANANAS,
-    K.DATE_PALMS,
-    K.VINEYARD,
-    K.COFFEE_PLANTATION,
-    K.TEA_PLANTATION,
-    K.COCOA_PLANTATION,
-)
-_ANIMALS = (K.CATTLE_RANCH, K.PIG_FARM, K.SHEEP_FARM, K.CHICKEN_FARM, K.FISHERY)
-_LUXURIES = (
-    K.DIAMOND_MINE,
-    K.INCENSE_GROVE,
-    K.CARPET_WEAVER,
-    K.CLOCK_MAKER,
-    K.MIRROR_MAKER,
-    K.SADDLER,
-    K.TRAPPER,
-    K.MINK_FARM,
-    K.SILK_FARM,
-    K.PERFUMERY,
-    K.CHOCOLATE_FACTORY,
-    K.JEWELLER,
-    K.PORCELAIN_WORKS,
-    K.SCULPTOR,
-    K.CRYSTAL_GLASSWORKS,
-    K.PIANO_FACTORY,
-    K.FASHION_HOUSE,
-)
-
-
 @dataclass(frozen=True, slots=True)
 class Orders:
     """What every level a supply tile goes up puts up on the map (railroads.sim.growth): `each`
-    buildings drawn from its pool by rarity (railroads.sim.rarity.colour_shares), a kind listed
-    twice twice as likely, as their big works with `big` (railroads.sim.constructions.MERGED);
+    buildings drawn from its pool by the odds of each kind in it, in percent, as their big works
+    with `big` (railroads.sim.constructions.MERGED);
     from level `closes_from` on it puts up none and closes `closes` of the pool's buildings
     instead."""
 
     each: int
-    pool: tuple[BuildingKind, ...]
+    odds: Mapping[BuildingKind, float]
     closes_from: int | None = None
     closes: int = 0
     big: bool = False
+
+    @property
+    def pool(self) -> tuple[BuildingKind, ...]:
+        """Every kind a level can put up."""
+        return tuple(self.odds)
+
+    def shares(self, possible: Iterable[BuildingKind]) -> dict[BuildingKind, float]:
+        """The share of the draws each of these kinds of the pool gets where only they can come
+        up: their odds, with those of the rest shared out among them in the same proportions."""
+        odds = {kind: self.odds[kind] for kind in possible}
+        total = sum(odds.values())
+        return {kind: each / total for kind, each in odds.items()}
 
     def closing(self, level: int) -> int:
         """How many of the pool's buildings a level the tile reaches closes."""
@@ -419,67 +393,127 @@ class Orders:
 # mines rather than opening one, and makes less coal (SUPPLY_STEPS).
 COAL_WINDS_DOWN = 31
 
-# What a supply level of each tile puts up, drawn from its pool by rarity: a coal mine until coal
-# winds down, four of the raw producers of ore and stone, three of wood, five farms, two herds,
-# two mail works, one big food or household works and one of every other tile's.
+# What a supply level of each tile puts up and the odds of every kind in its pool, in percent, set
+# by hand: a coal mine until coal winds down, three farms and one of every other tile's. Where
+# some can't come up on a map, the others share their odds (Orders.shares).
 SUPPLY_ORDERS: Mapping[Tile, Orders] = MappingProxyType(
     {
-        T.COAL: Orders(1, (K.MINE,), closes_from=COAL_WINDS_DOWN, closes=2),
-        T.ORE: Orders(4, (K.CLAY_PIT, K.LIMESTONE_QUARRY, K.SAND_PIT, K.SALT_WORKS)),
-        T.WOOD: Orders(3, (K.LOGGING_CAMP, K.LOGGING_CAMP, K.SAWMILL, K.BARREL_MAKER)),
-        T.FARMING: Orders(5, _FARMING),
-        T.ANIMALS: Orders(2, _ANIMALS),
+        T.COAL: Orders(1, {K.MINE: 100}, closes_from=COAL_WINDS_DOWN, closes=2),
+        T.ORE: Orders(1, {K.CLAY_PIT: 32, K.LIMESTONE_QUARRY: 30, K.SAND_PIT: 30, K.SALT_WORKS: 8}),
+        T.WOOD: Orders(1, {K.LOGGING_CAMP: 56, K.SAWMILL: 32, K.BARREL_MAKER: 12}),
+        T.FARMING: Orders(
+            3,
+            {
+                K.FARM: 20,
+                K.POTATO_FARM: 14,
+                K.RICE_PADDY: 14,
+                K.MAIZE_FIELD: 8,
+                K.SOY_FIELD: 6,
+                K.ORCHARD: 8,
+                K.SUGAR: 5,
+                K.HOP_GARDEN: 4,
+                K.FLAX_FIELD: 4,
+                K.VINEYARD: 4,
+                K.ORANGE_FARM: 4,
+                K.BANANAS: 2,
+                K.DATE_PALMS: 2,
+                K.COFFEE_PLANTATION: 2,
+                K.TEA_PLANTATION: 2,
+                K.COCOA_PLANTATION: 1,
+            },
+        ),
+        T.ANIMALS: Orders(
+            1,
+            {
+                K.FISHERY: 36,
+                K.CATTLE_RANCH: 20,
+                K.CHICKEN_FARM: 18,
+                K.PIG_FARM: 16,
+                K.SHEEP_FARM: 10,
+            },
+        ),
         T.FOOD: Orders(
             1,
-            (
-                K.BAKERY,
-                K.MEAT_FACTORY,
-                K.DAIRY,
-                K.BREWERY,
-                K.SAUSAGE_MAKER,
-                K.FOOD_PLANT,
-                K.SUGAR_REFINERY,
-                K.DISTILLERY,
-                K.JUICE_WORKS,
-                K.WINERY,
-                K.FISH_DRYER,
-                K.BEEKEEPER,
-                K.SAKE_BREWERY,
-                K.TOFU_MAKER,
-                K.MISO_MAKER,
-                K.SOY_SAUCE_BREWERY,
-                K.COLA_BOTTLER,
-            ),
-            big=True,
+            {
+                K.BAKERY: 24,
+                K.MEAT_FACTORY: 14,
+                K.DAIRY: 7,
+                K.BREWERY: 6,
+                K.SAUSAGE_MAKER: 6,
+                K.DISTILLERY: 6,
+                K.FOOD_PLANT: 5,
+                K.SAKE_BREWERY: 5,
+                K.SUGAR_REFINERY: 4,
+                K.JUICE_WORKS: 4,
+                K.FISH_DRYER: 4,
+                K.WINERY: 3,
+                K.TOFU_MAKER: 3,
+                K.COLA_BOTTLER: 3,
+                K.BEEKEEPER: 2,
+                K.MISO_MAKER: 2,
+                K.SOY_SAUCE_BREWERY: 2,
+            },
         ),
         T.HOUSEHOLD: Orders(
             1,
-            (
-                K.COTTON_FIELD,
-                K.TEXTILE_MILL,
-                K.BRICKWORKS,
-                K.POTTER,
-                K.TANNERY,
-                K.FURNITURE_MAKER,
-                K.GLASSWORKS,
-                K.SHOE_FACTORY,
-                K.TILE_WORKS,
-                K.FOUNDRY,
-                K.FACTORY,
-                K.SHIPYARD,
-            ),
-            big=True,
+            {
+                K.TEXTILE_MILL: 15,
+                K.POTTER: 15,
+                K.BRICKWORKS: 12,
+                K.FURNITURE_MAKER: 10,
+                K.COTTON_FIELD: 8,
+                K.GLASSWORKS: 8,
+                K.FACTORY: 8,
+                K.TANNERY: 7,
+                K.TILE_WORKS: 6,
+                K.FOUNDRY: 6,
+                K.SHOE_FACTORY: 3,
+                K.SHIPYARD: 2,
+            },
         ),
-        T.PASSENGERS: Orders(0, ()),
-        T.MAIL: Orders(2, (K.PAPER_MILL, K.PRINTING_WORKS)),
-        T.LUXURIES: Orders(1, _LUXURIES),
-        T.OIL: Orders(1, (K.OIL_WELL, K.REFINERY, K.GASWORKS)),
-        T.STEEL: Orders(1, (K.IRON_MINE, K.STEEL_MILL, K.SILVER_MINE, K.GOLD_MINE)),
-        T.MACHINES: Orders(1, (K.TOOL_WORKS, K.MACHINE_WORKS, K.GUN_FACTORY)),
-        T.CHEMICALS: Orders(1, (K.CHEMICAL_WORKS, K.NITROGEN_WORKS, K.CEMENT_WORKS)),
-        T.COPPER: Orders(1, (K.COPPER_MINE, K.RUBBER_PLANTATION)),
-        T.VEHICLES: Orders(1, (K.CAR_FACTORY, K.PLANE_FACTORY, K.TANK_FACTORY)),
-        T.MODERN: Orders(1, (K.PLASTICS_WORKS, K.APPLIANCE_FACTORY, K.ELECTRONICS_PLANT)),
+        T.PASSENGERS: Orders(0, {}),
+        T.MAIL: Orders(1, {K.PRINTING_WORKS: 60, K.PAPER_MILL: 40}),
+        T.LUXURIES: Orders(
+            1,
+            {
+                K.MINK_FARM: 12,
+                K.CHOCOLATE_FACTORY: 10,
+                K.PORCELAIN_WORKS: 10,
+                K.SCULPTOR: 10,
+                K.TRAPPER: 8,
+                K.CARPET_WEAVER: 8,
+                K.CLOCK_MAKER: 8,
+                K.MIRROR_MAKER: 8,
+                K.SADDLER: 6,
+                K.PERFUMERY: 5,
+                K.CRYSTAL_GLASSWORKS: 5,
+                K.INCENSE_GROVE: 3,
+                K.SILK_FARM: 3,
+                K.DIAMOND_MINE: 1,
+                K.JEWELLER: 1,
+                K.PIANO_FACTORY: 1,
+                K.FASHION_HOUSE: 1,
+            },
+        ),
+        T.OIL: Orders(
+            1,
+            {
+                K.REFINERY: 30,
+                K.GASWORKS: 25,
+                K.OIL_WELL: 25,
+                K.POWER_PLANT: 10,
+                K.DIESEL_POWER_PLANT: 5,
+                K.GAS_POWER_PLANT: 5,
+            },
+        ),
+        T.STEEL: Orders(1, {K.STEEL_MILL: 51, K.IRON_MINE: 39, K.SILVER_MINE: 5, K.GOLD_MINE: 5}),
+        T.MACHINES: Orders(1, {K.MACHINE_WORKS: 60, K.TOOL_WORKS: 22, K.GUN_FACTORY: 18}),
+        T.CHEMICALS: Orders(1, {K.CHEMICAL_WORKS: 40, K.NITROGEN_WORKS: 30, K.CEMENT_WORKS: 30}),
+        T.COPPER: Orders(1, {K.COPPER_MINE: 90, K.RUBBER_PLANTATION: 10}),
+        T.VEHICLES: Orders(1, {K.CAR_FACTORY: 50, K.PLANE_FACTORY: 25, K.TANK_FACTORY: 25}),
+        T.MODERN: Orders(
+            1, {K.PLASTICS_WORKS: 60, K.APPLIANCE_FACTORY: 20, K.ELECTRONICS_PLANT: 20}
+        ),
     }
 )
 
@@ -489,8 +523,8 @@ def ordered_kinds() -> frozenset[BuildingKind]:
     return frozenset(kind for orders in SUPPLY_ORDERS.values() for kind in orders.pool)
 
 
-# The tile level on a board each kind of bridge after wood is built from: stone once ore and stone
-# are wanted at level 8, about 1869, steel and the flyovers it brings once steel and metals are
+# The tile level on a board each kind of bridge after wood is built from: stone once stone
+# is wanted at level 8, about 1869, steel and the flyovers it brings once steel and metals are
 # wanted at level 8, about 1879, and concrete once chemicals and building materials are wanted
 # at level 11, about 1925.
 BRIDGES_OPENED_BY: Mapping[Bridge, tuple[Board, Tile, int]] = MappingProxyType(
@@ -883,8 +917,9 @@ def good_era(good: Good) -> int:
 
 @cache
 def need_era(need: Need) -> int:
-    """The era a need comes in: that of the first good meeting it."""
-    return min(good_era(good) for good in FITS[need])
+    """The era a need comes in: that of the first good meeting it, the first for work, which no
+    good meets."""
+    return min((good_era(good) for good in FITS[need]), default=1)
 
 
 @cache

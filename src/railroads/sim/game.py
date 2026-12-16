@@ -12,7 +12,7 @@ player is told.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -41,7 +41,13 @@ from railroads.sim.move import Move
 from railroads.sim.railway import MAX_LEVEL, PLATFORM_LEVEL, PLATFORM_REACH, QUADRUPLE_ERA, Railway
 from railroads.sim.stats import History
 from railroads.sim.steps import Steps, finish
-from railroads.sim.summaries import MonthSummary, Reach, summarize
+from railroads.sim.summaries import (
+    MonthSummary,
+    NewBuildings,
+    Reach,
+    new_buildings,
+    summarize,
+)
 from railroads.sim.tilemap import TileMap
 from railroads.sim.tiles import Tiles, activate, bridge_opened_from
 from railroads.sim.track_rules import BRIDGES, Bridge
@@ -60,6 +66,8 @@ class Quote:
     # own and so raise people's anger with the company.
     moved: int = 0
     angering: int = 0
+    # How many cells track is laid in.
+    cells: int = 0
 
 
 @dataclass(frozen=True)
@@ -78,6 +86,8 @@ class Month:
     summary: MonthSummary | None
     # The news of history it brought (railroads.sim.happenings).
     headlines: tuple[Headline, ...] = ()
+    # The buildings the summary counts as built, and where.
+    built: tuple[NewBuildings, ...] = ()
 
 
 def place_names(tile_map: TileMap) -> StationNames:
@@ -175,7 +185,12 @@ class Game:
         self.goal.news += [News("A new era", news) for news in railway.tile_news]
         railway.tile_news.clear()
         summary = summarize(date, self.growth.rule.points, reach, changes)
-        return Month(changed, summary, headlines)
+        built = (
+            ()
+            if summary is None
+            else new_buildings(summary, changes, lambda cell, kind: int(growth.counts[kind][cell]))
+        )
+        return Month(changed, summary, headlines, built)
 
     def simulate(self, years: int, rng: np.random.Generator) -> None:
         """Lets a stand-in player build stations and serve the towns for `years`, printing the
@@ -205,9 +220,12 @@ class Game:
         return self._leaving(site, site, station_site(self.constructions, cell))
 
     def track_quote(self, route: routes.Route) -> Quote:
-        """What laying a planned route costs, and how many buildings it moves aside."""
+        """What laying a planned route costs, in how many cells it lays track and how many
+        buildings it moves aside."""
         price = routes.route_price(self.constructions, route, self.anger.value, self.growth.owners)
-        return self._leaving(price, 0.0, routes.in_the_way(self.constructions, route))
+        quote = self._leaving(price, 0.0, routes.in_the_way(self.constructions, route))
+        laid = {piece.cell for piece, _ in route.changes(self.constructions)}
+        return replace(quote, cells=len(laid))
 
     def _leaving(self, price: float | None, site: float, buildings: list[Building] | None) -> Quote:
         leaving = buildings or []

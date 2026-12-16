@@ -21,6 +21,7 @@ from railroads.sim.goods import (
 )
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.move import Move
+from railroads.sim.stock_sources import NO_SOURCES, StockSources
 from railroads.sim.year_caches import year_cached
 
 
@@ -69,7 +70,7 @@ def input_stock(kind: BuildingKind, need: Need, year: int) -> float:
 
 
 # How much each bonus good a building gets all of adds to its satisfaction.
-BONUS_PER_GOOD = 0.3
+BONUS_PER_GOOD = 0.24
 
 
 # What a unit handed out on its own is worth, times its price, when its buyers got nothing over
@@ -127,11 +128,9 @@ class OwnedShare:
 
     owned: npt.NDArray[np.float64]
     share: float
-    # The boosts only the player's own take (OWNED_BOOSTS) that their tiles opened.
-    takes: frozenset[Need] = frozenset()
-    # How many buildings in each cell take those boosts, counted as `owned` is: all of them where
-    # the player controls them (railroads.sim.ownership.CONTROL); None for just the player's own.
-    taking: npt.NDArray[np.float64] | None = None
+    # How many buildings in each cell the player controls (railroads.sim.ownership.CONTROL), which
+    # stations serve whole before anyone else's; None for just the player's own.
+    controlled: npt.NDArray[np.float64] | None = None
     # Where the player reserves the buildings' goods for their trains; None for nowhere.
     reserved: npt.NDArray[np.bool_] | None = None
 
@@ -184,32 +183,39 @@ def sent_between(
 class HandOuts:
     """Where goods went in a month, per good: from the buildings in each cell to those in other
     cells and into stations, and from stations to the buildings around them, what they handed out
-    in the month's trade and, before it, as trains brought it."""
+    in the month's trade and, before it, as trains brought it. Work (Need.WORK), which is no good,
+    goes from cell to cell among them."""
 
-    to_cells: Mapping[Good, Sent]
-    to_stations: Mapping[Good, Sent]
-    from_stations: Mapping[Good, Sent]
+    to_cells: Mapping[Good | Need, Sent]
+    to_stations: Mapping[Good | Need, Sent]
+    from_stations: Mapping[Good | Need, Sent]
+    # What processors had in stock as the month began, and where it had come from.
+    in_stock: StockSources = NO_SOURCES
 
     @classmethod
-    def joined(cls, *went: Mapping[Good, list[Sent]]) -> HandOuts:
-        """The month's, from what went at every step of it: to cells, to stations and from
-        stations."""
-        return cls(
-            *(
-                {
-                    good: tuple(np.concatenate(each) for each in zip(*parts, strict=True))
-                    for good, parts in sent.items()
-                }
-                for sent in went
-            )
+    def joined(
+        cls,
+        to_cells: Mapping[Good | Need, list[Sent]],
+        to_stations: Mapping[Good | Need, list[Sent]],
+        from_stations: Mapping[Good | Need, list[Sent]],
+        in_stock: StockSources,
+    ) -> HandOuts:
+        """The month's, from what went at every step of it."""
+        went = (
+            {
+                good: tuple(np.concatenate(each) for each in zip(*parts, strict=True))
+                for good, parts in sent.items()
+            }
+            for sent in (to_cells, to_stations, from_stations)
         )
+        return cls(*went, in_stock)
 
-    def from_cell(self, flat: int) -> list[tuple[Good, int, bool, float]]:
+    def from_cell(self, flat: int) -> list[tuple[Good | Need, int, bool, float]]:
         """What went from the buildings in a flat cell: each good, the flat cell it went to,
         whether to a station there, and how much, the most first."""
         return _most_first((self.to_cells, False), (self.to_stations, True), at=0, flat=flat)
 
-    def into_cell(self, flat: int) -> list[tuple[Good, int, bool, float]]:
+    def into_cell(self, flat: int) -> list[tuple[Good | Need, int, bool, float]]:
         """What came to the buildings in a flat cell, as from_cell: each good, the flat cell it
         came from, whether from a station there, and how much."""
         return _most_first((self.to_cells, False), (self.from_stations, True), at=1, flat=flat)
@@ -217,23 +223,22 @@ class HandOuts:
     def moved(self, move: Move) -> HandOuts:
         """These on the moved cells."""
 
-        def moved(sent: Mapping[Good, Sent]) -> dict[Good, Sent]:
+        def moved(sent: Mapping[Good | Need, Sent]) -> dict[Good | Need, Sent]:
             return {
                 good: sent_between(move.flats(left), move.flats(reached), amounts)
                 for good, (left, reached, amounts) in sent.items()
             }
 
-        return HandOuts(
-            *(moved(sent) for sent in (self.to_cells, self.to_stations, self.from_stations))
-        )
+        went = (moved(sent) for sent in (self.to_cells, self.to_stations, self.from_stations))
+        return HandOuts(*went, self.in_stock.moved(move))
 
 
 def _most_first(
-    *went: tuple[Mapping[Good, Sent], bool], at: int, flat: int
-) -> list[tuple[Good, int, bool, float]]:
+    *went: tuple[Mapping[Good | Need, Sent], bool], at: int, flat: int
+) -> list[tuple[Good | Need, int, bool, float]]:
     """What left a flat cell (`at` 0) or reached it (`at` 1): each good, the flat cell at the
     other end, whether it is a station's, as each of `went` says, and how much, the most first."""
-    amounts: dict[tuple[Good, int, bool], float] = {}
+    amounts: dict[tuple[Good | Need, int, bool], float] = {}
     for sent_by_good, station in went:
         for good, sent in sent_by_good.items():
             here = sent[at] == flat

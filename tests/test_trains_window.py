@@ -2,7 +2,7 @@ from collections.abc import Callable, Iterator
 
 import pytest
 from imgui_bundle import hello_imgui, imgui
-from screens import FakeTexture, gui_context
+from screens import FakeTexture, gui_context, plain_land
 
 from builders import joined_stations
 from railroads.catalogue import engine_figures
@@ -53,17 +53,19 @@ def test_a_stop_offers_every_good_of_the_mixed_cars_the_train_brings_in() -> Non
     assert carried == [Good.WHEAT, Good.APPLES, Good.MAIZE]
 
 
-def test_the_cars_let_go_at_a_stop_are_those_it_has_none_like_of() -> None:
-    mix = Mix((Good.WHEAT, Good.APPLES))
-    train = train_calling_at(
-        Stop((1, 1), [mix, mix, Good.COAL], generations=[0, 0, 2]),
-        Stop((3, 3), refuel_only=True),
-        Stop((5, 5), [mix, Good.COAL]),
-    )
+@pytest.mark.parametrize(
+    ("carried", "to", "order"), [(0, 2, [1, 2, 0]), (2, 0, [2, 0, 1]), (1, 2, [0, 2, 1])]
+)
+def test_a_stop_dropped_on_another_takes_its_place_and_the_rest_keep_their_order(
+    carried: int, to: int, order: list[int]
+) -> None:
+    _, railway = joined_stations()
+    stops = [Stop((1, 1), [Good.WHEAT]), Stop((5, 5)), Stop((9, 9), [Good.COAL])]
+    train = train_calling_at(*stops)
 
-    let_go = train.cars_let_go(2)
+    TrainsWindow()._carry_stop(railway, train, carried, to)
 
-    assert let_go == [(mix, 0), (Good.COAL, 2)]
+    assert train.stops == [stops[index] for index in order]
 
 
 def test_the_first_stop_offers_what_the_train_brings_back_from_the_last() -> None:
@@ -127,7 +129,7 @@ def test_the_buy_button_stays_at_the_top_while_a_long_list_of_trains_scrolls(
     for _ in range(60):
         railway.buy()
     window = TrainsWindow(open=True)
-    ground = (imgui.ImTextureRef(1), railway.constructions.tile_map.grid.size())
+    land = plain_land(railway)
     scrolls: list[float] = []
     button = imgui.button
 
@@ -140,7 +142,7 @@ def test_the_buy_button_stays_at_the_top_while_a_long_list_of_trains_scrolls(
 
     for _ in range(3):
         imgui.new_frame()
-        window.draw(railway, lambda _: {}, lambda: ground, picture)
+        window.draw(railway, lambda _: {}, land, picture)
         imgui.end_frame()
 
     assert scrolls[-1] == 0.0
@@ -153,10 +155,10 @@ def picture(
 
 
 def draw_frames(window: TrainsWindow, railway: Railway, count: int = 2) -> None:
-    ground = (imgui.ImTextureRef(1), railway.constructions.tile_map.grid.size())
+    land = plain_land(railway)
     for _ in range(count):
         imgui.new_frame()
-        window.draw(railway, lambda _: {}, lambda: ground, picture)
+        window.draw(railway, lambda _: {}, land, picture)
         imgui.end_frame()
 
 
@@ -409,6 +411,25 @@ def test_the_cargo_line_says_goods_earn_freight_for_what_buildings_take() -> Non
     assert "the rest waits at the station" in tip
 
 
+def test_a_schedules_only_stop_shows_what_its_station_has_to_send_on(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    railway.station_goods((6, 3)).stockpile = {Good.COAL: 200.0, Good.WHEAT: 50.0}
+    schedule = railway.schedules.new()
+    schedule.stops.append(Stop((6, 3)))
+    window = TrainsWindow(open=True, chosen_schedule=schedule.name)
+    window._pick_tab = SCHEDULES
+    shown: list[list[object]] = []
+    monkeypatch.setattr(
+        trains_window, "draw_flows", lambda flows, *_, **__: shown.append([f.key for f in flows])
+    )
+
+    draw_frames(window, railway)
+
+    assert shown[-1] == [Good.COAL, Good.WHEAT]
+
+
 def test_a_stop_card_stays_open_when_its_first_car_is_added(gui: None) -> None:
     _, railway = joined_stations()
     train = railway.buy()
@@ -439,6 +460,81 @@ def test_moving_a_stop_later_swaps_it_with_the_next_keeping_its_cars_and_folding
     assert [stop.cars for stop in train.stops] == [[], [Good.COAL], [Good.WHEAT]]
     assert window._folded == {(train.name, 0): True, (train.name, 1): False}
     assert train.heading == 1
+
+
+def test_a_schedules_trains_are_held_from_a_change_of_its_cars_until_done(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    stops = routed(railway, train, [Stop((6, 3), [Good.COAL]), Stop((6, 20))])
+    window = showing_schedule(train)
+    held: list[bool] = []
+
+    def look() -> None:
+        draw_frames(window, railway, 3)
+        held.append(railway.schedules.holds(train))
+
+    look()
+    stops[0].add_car(Good.WHEAT)
+    look()
+    with monkeypatch.context() as done:
+        pressing(done, "  Done")
+        draw_frames(window, railway)
+    look()
+    stops[0].add_car(Good.WHEAT)
+    look()
+    window.open = False
+    look()
+
+    assert held == [False, True, False, True, False]
+
+
+def test_a_schedule_without_cars_holds_its_trains_as_soon_as_it_is_opened(gui: None) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    routed(railway, train, [Stop((6, 3)), Stop((6, 20))])
+
+    draw_frames(showing_schedule(train), railway, 3)
+
+    assert railway.schedules.holds(train)
+
+
+def test_a_good_dropped_on_an_empty_place_makes_a_car_of_it(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    stops = routed(railway, train, [Stop((6, 3)), Stop((6, 20))])
+    window = showing_schedule(train)
+    window._folded = {(train.schedule, 0): True, (train.schedule, 1): False}
+    dropped = iter([Good.COAL])
+    monkeypatch.setattr(trains_window, "_good_dropped", lambda: next(dropped, None))
+
+    draw_frames(window, railway)
+
+    assert stops[0].cars == [Good.COAL]
+
+
+def test_the_plus_over_a_car_adds_another_like_it(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    mix = Mix((Good.COAL, Good.WHEAT))
+    stops = routed(railway, train, [Stop((6, 3), [mix, Good.MAIL], [True, False]), Stop((6, 20))])
+    window = showing_schedule(train)
+    clicked = iter([True])
+    monkeypatch.setattr(trains_window, "_copy_over", lambda: next(clicked, False))
+
+    draw_frames(window, railway)
+
+    assert stops[0].cars == [mix, mix, Good.MAIL]
+    assert stops[0].car_waits() == [True, True, False]
 
 
 def test_what_follows_a_stops_cars_stays_put_when_its_first_car_is_added(
@@ -477,7 +573,7 @@ def test_the_buy_button_stays_in_sight_under_the_engines_figures(
     routed(railway, first, [Stop((6, 3)), Stop((6, 20))])
     window = TrainsWindow(open=True)
     window.buy.open_for(railway.schedules.of(first))
-    ground = (imgui.ImTextureRef(1), railway.constructions.tile_map.grid.size())
+    land = plain_land(railway)
     places: list[tuple[float, float]] = []
     button = imgui.button
 
@@ -495,7 +591,7 @@ def test_the_buy_button_stays_in_sight_under_the_engines_figures(
 
     for _ in range(3):
         imgui.new_frame()
-        window.draw(railway, lambda _: {}, lambda: ground, tall_picture)
+        window.draw(railway, lambda _: {}, land, tall_picture)
         imgui.end_frame()
 
     bottom, edge = places[-1]

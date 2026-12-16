@@ -25,7 +25,7 @@ from railroads.sim.events import (
 from railroads.sim.grids import BoolGrid, Cell, Grid
 from railroads.sim.ladders import MILITARY
 from railroads.sim.points import Points
-from railroads.sim.tilemap import Deposit, Relief, Terrain
+from railroads.sim.tilemap import Relief, Terrain
 
 if TYPE_CHECKING:
     from railroads.sim.growth import Growth
@@ -205,20 +205,16 @@ def new_garrisons(growth: Growth, rng: np.random.Generator) -> set[Cell]:
     """Lays NEW_GARRISONS patches of military ground on open land far from the others, and
     musters a base and two outposts on each; returns the cells built on."""
     tile_map = growth.constructions.tile_map
-    deposits = tile_map.deposits
-    if deposits is None:
+    garrisons = tile_map.garrisons
+    if garrisons is None:
         return set()
     grid = tile_map.grid
-    ground = (
-        (tile_map.terrain == Terrain.LAND)
-        & (tile_map.relief != Relief.MOUNTAINS)
-        & (deposits == Deposit.NONE)
-    )
+    ground = (tile_map.terrain == Terrain.LAND) & (tile_map.relief != Relief.MOUNTAINS) & ~garrisons
     if tile_map.locked is not None:
         ground &= ~tile_map.locked
     changed: set[Cell] = set()
     for _ in range(NEW_GARRISONS):
-        near = _spread(grid, deposits == Deposit.GARRISON, GARRISONS_APART)
+        near = _spread(grid, garrisons, GARRISONS_APART)
         starts = np.argwhere(ground & ~near)
         if not len(starts):
             break
@@ -226,10 +222,8 @@ def new_garrisons(growth: Growth, rng: np.random.Generator) -> set[Cell]:
         low, high = GARRISON_SIZE
         patch = _patch(grid, ground, (row, col), int(rng.integers(low, high + 1)), rng)
         for cell in patch:
-            deposits[cell] = Deposit.GARRISON
+            garrisons[cell] = True
             ground[cell] = False
-        flat = np.ravel_multi_index(tuple(np.array(patch).T), grid.shape)
-        growth.reweigh_deposits(np.sort(np.asarray(flat, dtype=np.intp)))
         changed |= _muster(growth, patch, rng)
     return changed
 

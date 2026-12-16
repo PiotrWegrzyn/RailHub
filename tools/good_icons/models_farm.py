@@ -1798,8 +1798,51 @@ def feed():
 
 
 def fruit():
-    stage(azimuth=-18, elevation=26)
-    return fruit_bowl()
+    """Two cherries on their stalks under a leaf: no good of the game, so the category is never taken
+    for one, and plain enough to tell from food in the corner of another icon."""
+    stage(azimuth=-12, elevation=16)
+    skin = material("cherry", (186, 18, 30), rough=0.16, spec=0.6, coat=0.7, sss=0.12)
+    stalk = material("stalk", (92, 122, 46), rough=0.6)
+    wood = material("twig", (104, 74, 44), rough=0.8)
+    top = (0.12, 0.0, 1.62)
+    objs = []
+    for name, (x, y), size, lean in (
+        ("left", (-0.46, -0.06), 0.44, -0.3),
+        ("right", (0.5, 0.06), 0.42, 0.28),
+    ):
+        cherry = smooth(
+            lathe(
+                name,
+                [
+                    (0.0, 0.0),
+                    (0.5, 0.06),
+                    (0.86, 0.32),
+                    (1.0, 0.78),
+                    (0.94, 1.24),
+                    (0.66, 1.62),
+                    (0.3, 1.72),
+                    (0.1, 1.64),
+                    (0.0, 1.58),
+                ],
+                steps=48,
+                scale=(size, size, size),
+            ),
+            subdiv=1,
+        )
+        cherry.location = (x, y, 0.0)
+        objs.append(give(cherry, skin))
+        dip = (x, y, size * 1.6)
+        bent = (x + lean * 0.35, y, 1.1)
+        objs.append(tube(f"{name}stalk", [dip, bent, top], 0.035, stalk, taper=(0.8, 1.2)))
+    objs.append(
+        tube("twig", [(-0.06, 0.0, 1.68), top, (0.34, 0.0, 1.6)], 0.07, wood, taper=(1.0, 0.8))
+    )
+    leaf = leaf_mesh("leaf", 0.9, 0.3)
+    give(leaf, material("leaf", (58, 128, 44), rough=0.45, spec=0.4, sss=0.1))
+    leaf.location = (0.26, -0.02, 1.62)
+    leaf.rotation_euler = (math.radians(58), math.radians(-4), math.radians(-8))
+    objs.append(leaf)
+    return objs
 
 
 def fruit_bowl():

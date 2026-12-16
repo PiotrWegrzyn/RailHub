@@ -25,9 +25,10 @@ from railroads.ui.theme import (
     TEXT,
     Rgba,
     color_u32,
-    draw_good_icon,
+    draw_badged_icon,
     good_icon,
     rgba_u32,
+    with_badges,
 )
 
 ROW_HEIGHT = 22.0
@@ -213,8 +214,9 @@ def _draw_row(row: GoodTotals) -> None:
     low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
     draw_list = imgui.get_window_draw_list()
     text_y = low.y + (ROW_HEIGHT - imgui.get_text_line_height()) / 2
-    draw_good_icon(draw_list, row.good, (low.x + 2, low.y + (ROW_HEIGHT - ROW_ICON) / 2), ROW_ICON)
-    draw_list.add_text((low.x + ROW_ICON + 8, text_y), color_u32(TEXT), row.good.value)
+    icon_y = low.y + (ROW_HEIGHT - ROW_ICON) / 2
+    draw_badged_icon(draw_list, row.good, (low.x + 2, icon_y), ROW_ICON)
+    draw_list.add_text((low.x + with_badges(ROW_ICON) + 8, text_y), color_u32(TEXT), row.good.value)
     short = amount_text(row.short)
     left = amount_text(row.left)
     right = high.x - 6

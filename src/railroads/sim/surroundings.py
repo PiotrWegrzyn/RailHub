@@ -1,5 +1,5 @@
 """What the land around a cell is like, as ladders weigh it: the share of each terrain, vegetation,
-temperature and relief, and the deposits, in the cell and around it (Land, Surroundings)."""
+temperature and relief, in the cell and around it (Land, Surroundings)."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -10,7 +10,7 @@ import numpy.typing as npt
 
 from railroads.sim.grids import FlatIndices, FloatArray
 from railroads.sim.reach import Neighbourhoods
-from railroads.sim.tilemap import Deposit, Relief, Temperature, Terrain, TileMap, Vegetation
+from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
 
 # Each land's weight tables (Land._tables), kept with the land they belong to.
 _LAND_TABLES: dict[int, tuple] = {}
@@ -37,8 +37,8 @@ class Land:
     least_forest_nearby: int = 0
     # Weighed by the share of the neighbourhood in forest, so the more forest the likelier.
     forest_share: bool = False
-    # Only on cells over this deposit (railroads.mapgen.deposits).
-    deposit: Deposit | None = None
+    # Weight for flat land with no sea or lake next to it.
+    inland_plain: float = 1.0
     # Only within this many degrees of the equator, north or south.
     most_latitude: float | None = None
     # Only inside this box of longitude and latitude: west, east, south, north.
@@ -113,10 +113,8 @@ class Land:
             weight = weight * (around.forests >= self.least_forest_nearby)
         if self.forest_share:
             weight = weight * around.forests / (around.around.shape[0] + 1)
-        if self.deposit is not None:
-            deposits = around.deposits
-            on_it = deposits is not None and deposits == self.deposit
-            weight = weight * on_it
+        if self.inland_plain != 1.0:
+            weight = weight * np.where(around.inland_plain, self.inland_plain, 1.0)
         if self.most_latitude is not None:
             weight = weight * (np.abs(around.latitude) < self.most_latitude)
         if self.region is not None:
@@ -200,9 +198,10 @@ class Surroundings:
         return self.forest_around.sum(axis=0) + (self.vegetation == Vegetation.FOREST)
 
     @cached_property
-    def deposits(self) -> npt.NDArray[np.uint8] | None:
-        deposits = self.tile_map.deposits
-        return None if deposits is None else deposits.ravel()[self.chosen]
+    def inland_plain(self) -> npt.NDArray[np.bool_]:
+        around = self.terrain_around
+        open_water = self.real & ((around == Terrain.SEA) | (around == Terrain.LAKE))
+        return (self.relief == Relief.FLAT) & ~open_water.any(axis=0)
 
     @cached_property
     def open_flat_grass(self) -> npt.NDArray[np.bool_]:

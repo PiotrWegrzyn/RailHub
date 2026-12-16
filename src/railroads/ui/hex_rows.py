@@ -25,14 +25,13 @@ from railroads.sim.constructions import (
 )
 from railroads.sim.economy import wants_of
 from railroads.sim.events import rise_of
-from railroads.sim.goods import HOME_MUSTS, MAKES, MIRACLES, RECIPES, Good, Need, Recipe
+from railroads.sim.goods import HOME_MUSTS, MAKES, MIRACLES, RECIPES, WORK_MADE, Good, Need, Recipe
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth
 from railroads.sim.ledger import Takings
 from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOT, LOTS, SHARES
 from railroads.sim.points import Points
 from railroads.sim.station_trade import MEETS
-from railroads.sim.tilemap import Deposit, TileMap
 from railroads.sim.track_rules import bed_name
 from railroads.sim.trade import Satisfaction, Trade
 from railroads.sim.yearly import (
@@ -76,7 +75,7 @@ class HexDetails:
     others: list[str]
     # Where what the buildings here made went last month: each good, to whom and how much, the
     # most first.
-    handed: list[tuple[Good, str, float]] = field(default_factory=list)
+    handed: list[tuple[Good | Need, str, float]] = field(default_factory=list)
     cell: Cell = (0, 0)
 
 
@@ -225,6 +224,7 @@ def describe(
                 growth.owners.reserves(cell, kind),
                 _shares_of(weights),
                 explained,
+                work_of(kind, count, percent),
             )
         )
     return HexDetails(
@@ -235,7 +235,6 @@ def describe(
                 tile.vegetation.name.lower(),
                 f"{tile.temperature.name.lower()} climate",
                 f"{tile.height_m} m",
-                *_deposit_note(tile_map, cell),
             )
         ),
         cell=cell,
@@ -315,8 +314,8 @@ def control_line(row: BuildingRow) -> tuple[str, str, str]:
     """Whether the player controls the buildings, or how many more shares would give control."""
     needed = math.ceil(CONTROL * row.total)
     meaning = (
-        f"With {CONTROL:.0%} of the shares your flag flies big here and only then do the boosts only "
-        "your buildings take work on them, on all of them; more shares only raise your part"
+        f"With {CONTROL:.0%} of the shares a gold dollar hangs over them, stations serve all of them "
+        "first and you can keep their goods for your trains; more shares only raise your part"
     )
     if row.total and row.owned >= needed:
         return ("Control", "yours", meaning)
@@ -427,13 +426,6 @@ def explain(
     )
 
 
-def _deposit_note(tile_map: TileMap, cell: Cell) -> tuple[str, ...]:
-    """Names the deposit under a cell, if there is one."""
-    if tile_map.deposits is None or tile_map.deposits[cell] in (Deposit.NONE, Deposit.GARRISON):
-        return ()
-    return (f"{Deposit(int(tile_map.deposits[cell])).name.lower()} deposit",)
-
-
 def _stock(growth: Growth, kind: BuildingKind, flat: int) -> list[tuple[Need, float]]:
     """What a kind of processor holds of each input, waiting to be used."""
     stockpiles = growth.economy.stock
@@ -493,7 +485,7 @@ def _per_good(
     return flows
 
 
-def handed_to(growth: Growth, flat: int) -> list[tuple[Good, str, float]]:
+def handed_to(growth: Growth, flat: int) -> list[tuple[Good | Need, str, float]]:
     """Where what the buildings in a flat cell made went in the last month's trade: each good,
     to the buildings that took it in each cell or into which station, and how much, the most
     first; nothing before a month's trade."""
@@ -511,10 +503,22 @@ def handed_to(growth: Growth, flat: int) -> list[tuple[Good, str, float]]:
     return rows
 
 
-def _takers(growth: Growth, cell: Cell, good: Good) -> str:
+def needs_met_by(good: Good | Need) -> tuple[Need, ...]:
+    """The needs what went from a building to another may meet: a good's, or work's own."""
+    return (good,) if isinstance(good, Need) else MEETS[good]
+
+
+def work_of(kind: BuildingKind, count: int, percent: float | None) -> Flow | None:
+    """The work so many buildings of a kind made last month, this satisfied, of all they can make
+    (WORK_MADE); None for a kind that makes none."""
+    most = WORK_MADE.get(kind, 0.0) * count
+    return Flow(Need.WORK, min(percent or 0.0, 1.0) * most, most) if most else None
+
+
+def _takers(growth: Growth, cell: Cell, good: Good | Need) -> str:
     """The buildings in a cell taking a good, and where they stand."""
     year = growth.year
-    needs = MEETS[good]
+    needs = needs_met_by(good)
     kinds = Counter(
         building.kind
         for building in growth.constructions.buildings_at(cell)
@@ -786,6 +790,8 @@ class BuildingRow:
     # month was worked out, in words.
     weights: dict[Need, float] = field(default_factory=dict)
     explained: str = ""
+    # The work they made last month of all they can; None where they make none.
+    work: Flow | None = None
 
     @property
     def held_back(self) -> int:

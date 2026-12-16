@@ -82,6 +82,13 @@ class StationDemand:
             return 0.0
         return sum(month[need].left for month in counted if need in month) / len(counted)
 
+    def usually_short(self, need: Need) -> float:
+        """How much of a need is left wanted a month (short) on average over the last QUARTER
+        months, or all of it while no month has counted it yet."""
+        if any(need in month for month in self.months):
+            return self.short(need, QUARTER)
+        return self.capacity.get(need, 0.0)
+
     def meets(self, good: Good) -> tuple[Need, ...]:
         """The needs a good meets at the station this year: not those it no longer meets, as
         logs no longer heat homes once coal takes over."""
@@ -96,6 +103,11 @@ class StationDemand:
     def monthly_want(self, good: Good) -> float:
         """How much of a good the buildings around could use in a month."""
         return sum(self.capacity.get(need, 0.0) for need in self.meets(good))
+
+    def usual_want(self, good: Good) -> float:
+        """How much of a good the buildings around are left wanting a month, on average
+        (usually_short)."""
+        return sum(self.usually_short(need) for need in self.meets(good) if need in self.capacity)
 
     def wanted_by(self, good: Good) -> tuple[float, float]:
         """How much of a good the homes around could use in a month, and the other buildings."""

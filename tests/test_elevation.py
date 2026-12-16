@@ -143,7 +143,7 @@ def test_buildings_on_mountains_stand_on_the_raised_ground() -> None:
 
     world = PixelWorld(tile_map, constructions, sheet, look.angle_deg, look.cell_units)
 
-    mine = world.scenery.sprite == sheet.index("mine")
+    mine = np.isin(world.scenery.sprite, sheet.variants("mine"))
     houses = np.isin(world.scenery.sprite, sheet.variants("house"))
     assert world.scenery.lift[mine].min() > 8
     assert (world.scenery.lift[houses] == 0).all()
@@ -350,3 +350,24 @@ def test_the_ground_under_a_resting_mouse_is_looked_up_once(
     assert again == first
     assert moved != first
     assert len(looked) == 2
+
+
+def test_several_points_are_lifted_together_once_and_remembered(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    elevation = elevation_of(mountain_map())
+    x, y = np.array([11.2, 25.4, 25.4]), np.array([8.1, 8.9, 8.9])
+    expected = elevation.lift(x, y)
+    together: list[int] = []
+    plain = Elevation.lift
+
+    def counted(self: Elevation, x: object, y: object) -> object:
+        together.append(np.size(x))
+        return plain(self, x, y)
+
+    monkeypatch.setattr(Elevation, "lift", counted)
+
+    first, again = elevation.lifts_at(x, y), elevation.lifts_at(x, y)
+
+    assert first.tolist() == again.tolist() == expected.tolist()
+    assert together == [2]

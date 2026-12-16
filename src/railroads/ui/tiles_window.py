@@ -4,7 +4,8 @@ glowing brass with corner brackets and titles in spaced capitals between fading 
 shows a tile, its level, what its next level adds, the icon of the need its goods meet or of the
 goods themselves with a triangle for the way their prices go once picked, hovered for what a unit
 of each earns now and then, on supply what the next level puts up on the map and on demand the
-buyer it opens next; hovering a demand card lists every buyer it opens under it. Above every card a row of marks stands for its levels, reached and
+buyer it opens next; hovering a demand card lists every buyer it opens under it, and the (?) on a
+supply card the odds of every building its levels can put up on this map. Above every card a row of marks stands for its levels, reached and
 ahead, from where the lowest on its board stood when the era came: a mark for a level that brings
 more than its share (railroads.sim.level_perks) shows what, and hovering one tells of it. The
 cards grow as large as the screen lets them.
@@ -16,12 +17,16 @@ Y, it shows the same two boards to look at, a slide apart."""
 
 import math
 import time
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from imgui_bundle import hello_imgui, imgui
+from imgui_bundle import icons_fontawesome_4 as fa
 
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import Good, Need, freight_of
 from railroads.sim.level_perks import Perk, opened_at, perks
+from railroads.sim.rarity import RARITY
 from railroads.sim.tiles import (
     ERAS,
     MOST_APART,
@@ -34,6 +39,7 @@ from railroads.sim.tiles import (
     supply_step,
     unlocks_of,
 )
+from railroads.tutorial.steps import card_spot
 from railroads.ui import kit
 from railroads.ui.ornate import (
     CARD,
@@ -54,7 +60,10 @@ from railroads.ui.palette import (
     WALNUT,
     from_hex,
 )
+from railroads.ui.spotlight import spot
 from railroads.ui.theme import (
+    BADGE_GAP,
+    BADGE_SHARE,
     BRASS,
     DOT,
     GROWN,
@@ -63,8 +72,11 @@ from railroads.ui.theme import (
     Rgba,
     color_u32,
     colored,
+    draw_badged_icon,
     draw_good_icon,
+    rarity_rgba,
     window_top,
+    with_badges,
 )
 from railroads.words import dollars
 
@@ -225,7 +237,17 @@ def orders_line(tile: Tile, level: int) -> str:
     if len(kinds) == 1:
         return f"Puts up {kinds[0]}" if many == 1 else f"Puts up {many} × {kinds[0]}"
     big = " big works" if orders.big else ""
-    return f"Puts up {many}{big} drawn by rarity from {len(kinds)} kinds"
+    return f"Puts up {many}{big} drawn from {len(kinds)} kinds"
+
+
+def odds_rows(shares: Mapping[BuildingKind, float]) -> list[tuple[BuildingKind, str]]:
+    """Every building a tile's supply levels can put up now with its odds, the likeliest first,
+    to a tenth of a percent under one."""
+    return [
+        (kind, f"{share:.1%}" if share < 0.01 else f"{share:.0%}")
+        for kind, share in shares.items()
+        if share > 0
+    ]
 
 
 def level_line(board: Board, tile: Tile, level: int) -> str:
@@ -436,6 +458,8 @@ class TilesWindow:
         self._slid_at = 0.0
         # Whether the screen was drawn on the frame before, to bring it to the front as it opens.
         self._drawn = False
+        # The odds of every building a supply tile can put up on the map in play.
+        self._odds: Callable[[Tile], Mapping[BuildingKind, float]] | None = None
 
     def must_choose(self, year: int) -> bool:
         """Whether the game must wait on the picks for a year; begins waiting on them if so."""
@@ -474,7 +498,15 @@ class TilesWindow:
         start = width - target
         return start + (target - start) * share
 
-    def draw(self, tiles: Tiles) -> None:
+    def draw(
+        self,
+        tiles: Tiles,
+        beside: float = 0.0,
+        odds: Callable[[Tile], Mapping[BuildingKind, float]] | None = None,
+    ) -> None:
+        """Draws the boards, leaving so much of the screen free on the right, `beside`, with the
+        `odds` of every building a supply tile can put up on the map in play."""
+        self._odds = odds
         if not (self.open or self.choosing):
             self._drawn = False
             return
@@ -484,7 +516,7 @@ class TilesWindow:
         io = imgui.get_io()
         top = window_top()
         imgui.set_next_window_pos((0.0, top))
-        imgui.set_next_window_size((io.display_size.x, io.display_size.y - top))
+        imgui.set_next_window_size((io.display_size.x - beside, io.display_size.y - top))
         imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*WALNUT))
         imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
         imgui.push_style_var(imgui.StyleVar_.window_padding, imgui.ImVec2(24, 18))
@@ -515,7 +547,7 @@ class TilesWindow:
         notes = [era_line(tiles)]
         if self.choosing:
             notes.append(
-                f"Picks go up on 1 January {self.choosing}{DOT}no tile more than "
+                f"Paused until you pick{DOT}picks go up on 1 January {self.choosing}{DOT}no tile more than "
                 f"{MOST_APART} levels above the lowest on its board"
             )
         for note in notes:
@@ -603,6 +635,8 @@ class TilesWindow:
         clicked = imgui.invisible_button(
             f"##{board.name}{card.tile.name}", (size, size * CARD_TALL)
         )
+        if picking:
+            spot(card_spot(board, card.tile))
         hovered = imgui.is_item_hovered()
         pickable = picking and (card.can_pick or card.picked)
         draw_list = imgui.get_window_draw_list()
@@ -638,7 +672,7 @@ class TilesWindow:
         y += small * 1.6
         _centred(draw_list, middle, y, f"+{card.step:.0%} {WORDS[board]}", color_u32(edge), small)
         y += small * 1.5
-        on_arrow = self._draw_icons(draw_list, card, board, middle, y, icon)
+        on_arrow = self._draw_icons(draw_list, card, board, middle, y, icon, high.x - low.x - 24)
         y += icon + 10 * scale
         if orders:
             _wrapped(draw_list, low.x + 8, high.x - 8, y, orders, color_u32(TEXT_DIM), small * 0.9)
@@ -646,13 +680,60 @@ class TilesWindow:
             self._draw_unlock(draw_list, card, low, high, max(y + small * 1.5, floor), small)
         if picking and not pickable:
             draw_list.add_rect_filled(low, high, color_u32(SHADE), 6.0)
-        if hovered and not on_arrow:
+        on_mark = board == Board.SUPPLY and self._draw_odds(
+            draw_list, card, low, high, font, hovered
+        )
+        if hovered and not on_arrow and not on_mark:
             self._tip(card, board, low, high)
         if clicked and picking:
             if card.picked:
                 tiles.unpick(board, card.tile)
             elif card.can_pick:
                 tiles.pick(board, card.tile)
+
+    def _draw_odds(
+        self,
+        draw_list: imgui.ImDrawList,
+        card: Card,
+        low: imgui.ImVec2,
+        high: imgui.ImVec2,
+        size: float,
+        hovered: bool,
+    ) -> bool:
+        """The (?) under a supply card's title, listing on hover the odds of every building its
+        next level can put up on this map; returns whether it is hovered."""
+        orders = SUPPLY_ORDERS[card.tile]
+        many = orders.draws(card.number + 1)
+        if self._odds is None or not many or len(orders.pool) < 2:
+            return False
+        side = size * 1.15
+        corner = imgui.ImVec2(high.x - side - 8, low.y + 10 + size * 1.4)
+        far = imgui.ImVec2(corner.x + side, corner.y + side)
+        draw_list.add_text(
+            imgui.get_font(), side, corner, color_u32(BRASS), fa.ICON_FA_QUESTION_CIRCLE
+        )
+        if not (hovered and imgui.is_mouse_hovering_rect(corner, far)):
+            return False
+        shares = self._odds(card.tile)
+        self._beside(low, high)
+        imgui.begin_tooltip()
+        colored(BRASS, f"Level {card.number + 1} puts up {many}, drawn by these odds")
+        if imgui.begin_table("odds", 2, imgui.TableFlags_.sizing_fixed_fit.value):
+            for kind, share in odds_rows(shares):
+                imgui.table_next_row()
+                imgui.table_next_column()
+                colored(rarity_rgba(RARITY[kind]), kind.value)
+                imgui.table_next_column()
+                imgui.text(share)
+            imgui.end_table()
+        imgui.push_text_wrap_pos(size * 24)
+        none = [kind.value for kind, share in shares.items() if not share]
+        if none:
+            colored(TEXT_DIM, f"Can't come up on this map now: {', '.join(none)}.")
+        colored(TEXT_DIM, "A building that has newly opened comes up for sure on the next level.")
+        imgui.pop_text_wrap_pos()
+        imgui.end_tooltip()
+        return True
 
     @staticmethod
     def _draw_marks(tiles: Tiles, board: Board, card: Card, marks: range, size: float) -> None:
@@ -706,21 +787,26 @@ class TilesWindow:
         middle: float,
         top: float,
         icon: float,
+        room: float,
     ) -> bool:
         """The icons of a card's tile (card_icons) side by side and beside them the way its
         prices go once picked, as on a stock exchange: a red triangle down for supply, a green
         one up for demand. Hovering the triangle tells what carrying each of its goods earns
-        now and once picked; returns whether it is hovered."""
+        now and once picked; returns whether it is hovered. The icons shrink to fit in `room`."""
         shown = card_icons(card.tile)
         if len(shown) > 1:
             icon *= 0.7
+        # What each icon with its categories and gap, and the triangle after them, take for a point
+        # of the icon.
+        icon = min(icon, room / (len(shown) * (1.2 + BADGE_SHARE) + 0.7) - BADGE_GAP)
         gap = icon * 0.2
         arrow = icon * 0.7
-        width = len(shown) * (icon + gap) + arrow
+        pitch = with_badges(icon) + gap
+        width = len(shown) * pitch + arrow
         left = middle - width / 2
         for index, good in enumerate(shown):
-            draw_good_icon(draw_list, good, (left + index * (icon + gap), top), icon)
-        x = left + len(shown) * (icon + gap)
+            draw_badged_icon(draw_list, good, (left + index * pitch, top), icon)
+        x = left + len(shown) * pitch
         y = top + (icon - arrow) / 2
         if board == Board.SUPPLY:
             points = (
@@ -782,10 +868,9 @@ class TilesWindow:
         draw_list.pop_clip_rect()
 
     @staticmethod
-    def _tip(card: Card, board: Board, low: imgui.ImVec2, high: imgui.ImVec2) -> None:
-        """What a card stands for, beside it on the side with more room, so it stays on the
-        screen and leaves the cards in the next row to be seen: on supply what its next level
-        puts up, on demand every buyer it opens."""
+    def _beside(low: imgui.ImVec2, high: imgui.ImVec2) -> None:
+        """Puts the next tooltip beside a card on the side with more room, so it stays on the
+        screen and leaves the cards in the next row to be seen."""
         screen = imgui.get_io().display_size
         right = (low.x + high.x) / 2 < screen.x / 2
         lower = (low.y + high.y) / 2 > screen.y / 2
@@ -793,6 +878,12 @@ class TilesWindow:
             (high.x + 4 if right else low.x - 4, high.y if lower else low.y),
             pivot=(0.0 if right else 1.0, 1.0 if lower else 0.0),
         )
+
+    @staticmethod
+    def _tip(card: Card, board: Board, low: imgui.ImVec2, high: imgui.ImVec2) -> None:
+        """What a card stands for, beside it: on supply what its next level puts up, on demand
+        every buyer it opens."""
+        TilesWindow._beside(low, high)
         imgui.begin_tooltip()
         colored(BRASS, f"Level {card.number + 1}: +{card.step:.0%} {WORDS[board]}")
         orders = level_line(board, card.tile, card.number + 1)
@@ -815,9 +906,9 @@ class TilesWindow:
                 ready = can_confirm(tiles, self.board)
                 imgui.set_cursor_pos((pad + (width - BUTTON[0]) / 2, imgui.get_cursor_pos().y))
                 imgui.begin_disabled(not ready)
-                if imgui.button("Confirm", BUTTON) or (
-                    ready and imgui.is_key_pressed(imgui.Key.enter)
-                ):
+                confirmed = imgui.button("Confirm", BUTTON)
+                spot("confirm_cards")
+                if confirmed or (ready and imgui.is_key_pressed(imgui.Key.enter)):
                     self.confirm()
                 imgui.end_disabled()
                 return

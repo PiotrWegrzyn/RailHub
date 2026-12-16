@@ -1,7 +1,7 @@
 import pytest
 
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import FITS, RANK_WEIGHT_REST, RANK_WEIGHTS, Good, Need
+from railroads.sim.goods import FITS, RANK_WEIGHT_REST, RANK_WEIGHTS, WORK_MADE, Good, Need
 from railroads.sim.growth import ladder_open
 from railroads.sim.ladders import LADDERS
 from railroads.sim.tiles import Tiles, activate
@@ -49,11 +49,12 @@ def test_nothing_that_can_open_needs_what_nothing_open_makes_yet() -> None:
     for year in range(850, 2051, 5):
         opened = {kind for ladder in LADDERS if ladder_open(ladder, year) for kind in ladder.kinds}
         made = {good for kind in opened for good in makes_of(kind, year)}
+        employs = not opened.isdisjoint(WORK_MADE)
         unmet += [
             (kind, need, year)
             for kind in opened
             for need in needs_of(kind, year)
-            if not any(good in made for good in FITS[need])
+            if not any(good in made for good in FITS[need]) and not (need == Need.WORK and employs)
         ]
 
     assert unmet == []
