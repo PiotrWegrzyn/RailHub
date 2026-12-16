@@ -5,11 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import IntEnum
 
-import numpy as np
-import numpy.typing as npt
-
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.grids import FloatArray
 from railroads.sim.points import Points
 from railroads.sim.surroundings import Land
 
@@ -90,15 +86,9 @@ class Ladder:
     rises: Mapping[BuildingKind, Rise] = field(default_factory=dict)
     # Grows only where the neighbourhood holds fewer population points than this.
     crowded_at: int | None = None
-    # Points of a kind nearby draw more only once there are at least this many of them.
-    draws_from: int = 1
     # How many years its buildings last starving (railroads.sim.dying.dies_after), when not the
     # usual DIE_AFTER_MONTHS there.
     starving_years: int | None = None
-
-    def pull(self, nearby: npt.NDArray[np.int64]) -> FloatArray:
-        """What the points nearby add to the chance, in doublings."""
-        return np.where(nearby >= self.draws_from, np.log2(1 + nearby), 0.0)
 
     @property
     def name(self) -> str:

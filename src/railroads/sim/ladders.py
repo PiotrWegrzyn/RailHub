@@ -43,10 +43,6 @@ OPEN_FIELD = 10.0
 
 TRADE_EVERY_MONTHS = 1
 
-# Factories gather into districts: industry nearby draws more of them only from this many points,
-# more than a lone steel mill, and then strongly, so that they meet and merge.
-FACTORIES_DRAW_FROM = 5
-
 # Growth chances are written in these, so that they read without a row of zeros.
 CHANCE_UNIT = 7.5e-8
 
@@ -289,8 +285,8 @@ def _merges(ladder: Ladder) -> Ladder:
 
 
 # Built land: towns and the factories that follow them.
-# People settle by water, and few clear a forest to live in it. A house on its own draws no
-# more; two or more nearby start a town.
+# People settle by water, and few clear a forest to live in it. Every
+# house draws more, so that they gather into towns.
 TOWN_LAND = Land(
     vegetation={Vegetation.BARREN: 0.5, Vegetation.FOREST: 0.3},
     relief={Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.2},
@@ -315,7 +311,6 @@ TOWNS = Ladder(
         BuildingKind.TENEMENT: Merge(needed=6, pulled_down=3),
     },
     skyscrapers=True,
-    draws_from=2,
 )
 
 # Farms want open, empty, flat, mild grassland by water, on the edge of towns to feed and among
@@ -575,7 +570,6 @@ FACTORIES = Ladder(
         BuildingKind.FACTORY: Merge(needed=merging(1), pulled_down=merging(1)),
         BuildingKind.BIG_FACTORY: Merge(needed=merging(2), pulled_down=merging(2)),
     },
-    draws_from=FACTORIES_DRAW_FROM,
     from_year=1780,
 )
 

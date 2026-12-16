@@ -581,9 +581,8 @@ Each kind of building grows on its own ladder. Every month each cell may take a 
 ladder, with the ladder's base chance, plus its chance for every doubling of each kind of points
 nearby (log2 of one more than the points), plus the worth of the served buildings in the cell
 itself, but none until the neighbourhood holds the points the ladder needs. Because points nearby
-count by their doublings, growth from neighbours alone stays steady instead of compounding. A lone
-house draws no more houses: population nearby only counts once there are 2 points of it, so
-houses dot the countryside on their own and a town starts only where two land close together.
+count by their doublings, growth from neighbours alone stays steady instead of compounding. Every
+house draws more houses, from the first one on, so that they gather into towns.
 Buildings breed by the square of how satisfied they are (`railroads.sim.growth`): a cell's
 chance of another of a ladder's kinds is its base chance plus, for every doubling of the points
 around that draw it, the base chance again and, for every point of its own kind in the cell times
@@ -610,7 +609,7 @@ than dry land unless a row names it:
 <!-- table: growth -->
 | Ladder | Chance per month: base + base per doubling of what draws it + per satisfied point, by the square of its satisfaction (for homes per doubling too) | Drawn by (half as much two cells away) | Needs nearby | Limits | Land |
 |---|---|---|---|---|---|
-| House, tenement, block of flats | 0.0000015 + (0.0000015 + 0.0003 per satisfied point) per doubling | population x3, trade, industry, entertainment x2, corporate x2, worship, each only from 2 nearby; kept off by ore, heavy industry x8, military; two cells away drawn by ore, heavy industry, military |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| House, tenement, block of flats | 0.0000015 + (0.0000015 + 0.0003 per satisfied point) per doubling | population x3, trade, industry, entertainment x2, corporate x2, worship; kept off by ore, heavy industry x8, military; two cells away drawn by ore, heavy industry, military |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Farm | 0.00000024 + 0.00000024 per doubling + 0.00000094 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.02, hills x0.6, none in mountains, cold x0.2, hot x0.6, by river x4, by lake x4, empty flat grass x10 |
 | Orchard | 0.00000011 + 0.00000011 per doubling + 0.00000045 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.2, forest x0.1, hills x1.5, none in mountains, cold x0.05, hot x0.01, by river x3, by lake x3, empty flat grass x10 |
 | Date palms | 0.00000017 + 0.00000017 per doubling + 0.00000068 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | grass x0.2, none on forest, hills x0.7, none in mountains, none in the cold, none in the mild, by river x20, by lake x20 |
@@ -629,7 +628,7 @@ than dry land unless a row names it:
 | Logging camp | 0.0000029 + 0.0000029 per doubling + 0.00015 per satisfied point | ore x2, timber, industry |  | 1 a cell, 3 a neighbourhood | none on barren, none on grass, hills x0.8, none in mountains, hot x0.6, by river x1.5, by lake x1.2, by sea x1, only where forest meets open flat land, at least 4 forest cells around, by the share of forest around |
 | Port, big port, mega port | 0.00000022 + 0.00000022 per doubling + 0.0000009 per satisfied point | population, trade, industry, corporate |  | 1 a cell | hills x0.5, none in mountains, never away from water, by river x0.3, by sea x1, by lake x0.3 |
 | Fishery | 0.0000067 + 0.0000067 per doubling + 0.000082 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  |  | none in mountains, never away from water, by sea x2, by lake x0.15, by river x0.07, minor rivers count for nothing |
-| Factory, big factory, mega factory | 0.0000003 + 0.0000003 per doubling + 0.0000012 per satisfied point (factory x10, industry x0.1) | population, ore x2, industry, trade x4, military, each only from 5 nearby |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Factory, big factory, mega factory | 0.0000003 + 0.0000003 per doubling + 0.0000012 per satisfied point (factory x10, industry x0.1) | population, ore x2, industry, trade x4, military |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Cannery, big cannery, mega cannery | 0.00000011 + 0.00000011 per doubling + 0.0016 per satisfied point (cannery x0.5) | population, ore x2, industry, trade x4, military | 1 food | from 1810 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
 | Steel mill, big steel mill, mega steel mill | 0.00000042 + 0.00000042 per doubling + 0.004 per satisfied point (steel mill x0.333333) | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  |  | forest x0.2, hills x0.8, none in mountains, by river x1.5, by lake x1.2, by sea x1.2 |
 | Shipyard | 0.000003 + 0.000003 per doubling + 0.000012 per satisfied point (shipyard x10, industry x0.1) | population, ore x2, industry, trade x4, military | 1 trade |  | hills x0.3, none in mountains, never away from water, by sea x1, by lake x0.4, by river x0.3 |
@@ -1168,8 +1167,7 @@ green from 100%, yellow from 50%, orange below that and red at 0%. A cell in whi
 gets nothing at all is edged in dark red. Buildings that neither need nor make anything get no
 tint.
 
-Factories gather into districts: industry nearby draws more of them only once at least 5
-industry points stand there, more than one steel mill, and then strongly, so three meet and merge
+Factories gather into districts: industry nearby draws more of them, so three meet and merge
 into a big factory and two of those into a mega factory. On Poland with the stand-in player
 that gives about 100 factories and 20 big factories in 1850, and some 280 factories, 40 big and 5
 mega factories by 2050.

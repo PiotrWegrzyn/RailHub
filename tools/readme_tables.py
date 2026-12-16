@@ -194,8 +194,6 @@ def _ladder_chance(ladder: Ladder) -> str:
 def _drawn_by(ladder: Ladder) -> str:
     bred = breeding_of(ladder, POINTS)
     drawn = _weights(bred.drawn_by)
-    if ladder.draws_from > 1:
-        drawn += f", each only from {ladder.draws_from} nearby"
     if bred.shunned_by:
         drawn += f"; kept off by {_weights(bred.shunned_by)}"
     flipped = {what: weight for what, weight in bred.drawn_far.items() if what in bred.shunned_by}
