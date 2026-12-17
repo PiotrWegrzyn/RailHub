@@ -10,11 +10,11 @@ from railroads.saves import Saves
 from railroads.settings import MapChoice, Settings
 from railroads.sim.constructions import Constructions
 from railroads.sim.grids import HexGrid
-from railroads.sim.lots import Lots
+from railroads.sim.lots import START_CELLS, Lots
 from railroads.sim.steps import Steps
 from railroads.sim.tilemap import TileMap
 from railroads.ui.cli import settings_from
-from railroads.ui.main_menu import MainMenu, map_note, random_seed
+from railroads.ui.main_menu import MainMenu, map_note, maps_by_level, random_seed
 
 
 def command_line(**given: object) -> argparse.Namespace:
@@ -65,7 +65,7 @@ def test_a_start_map_is_found_by_its_key_or_its_menu_title() -> None:
     assert maps.start_map("atlantis") is None
 
 
-def test_a_game_on_a_long_thin_map_starts_on_the_honeycomb_in_its_middle_and_loads_again(
+def test_a_game_on_a_long_thin_map_starts_on_the_honeycomb_round_its_start_and_loads_again(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def no_growth(tile_map: TileMap, *_: object, **__: object) -> Steps[Constructions]:
@@ -80,7 +80,7 @@ def test_a_game_on_a_long_thin_map_starts_on_the_honeycomb_in_its_middle_and_loa
     saves.save("Andes", saved)
     loaded = saves.load("Andes")
     place = maps.load("chile", "hex")
-    start = place.window(*Lots.around_middle(place).window())
+    start = place.window(*Lots.around(place, maps.start_map("chile").start).window())
     locked = loaded.game.tile_map.locked
 
     assert saved.title == "Central Chile, seed 3"
@@ -89,7 +89,7 @@ def test_a_game_on_a_long_thin_map_starts_on_the_honeycomb_in_its_middle_and_loa
     assert loaded.game.tile_map.grid == start.grid
     assert loaded.game.tile_map.bounds == start.bounds
     assert locked is not None
-    assert int((~locked).sum()) == pytest.approx(place.grid.rows * place.grid.cols / 4, rel=0.03)
+    assert int((~locked).sum()) == pytest.approx(START_CELLS, rel=0.03)
 
 
 def test_the_command_line_picks_a_baked_map_by_its_key() -> None:
@@ -113,10 +113,12 @@ def test_the_command_line_still_offers_poland_and_a_random_place(
     assert settings.map == expected
 
 
-def test_the_menu_tells_how_much_land_a_game_starts_on_and_what_is_on_it() -> None:
+def test_the_menu_tells_how_hard_a_map_is_how_much_land_a_game_starts_on_and_what_is_on_it() -> (
+    None
+):
     note = map_note(MapChoice.BRITAIN)
 
-    assert note.startswith("About 134,000 km² to start, in seven hexagonal lots. ")
+    assert note.startswith("Normal. About 28,000 km² to start, in seven hexagonal lots. ")
     assert "Scotland" in note
 
 
@@ -142,3 +144,10 @@ def test_each_menu_opened_offers_its_own_seed(tmp_path: Path) -> None:
     seeds = {menu.seed for menu in menus}
 
     assert len(seeds) > 1
+
+
+def test_the_menu_lists_the_maps_from_the_easiest_to_the_hardest_and_the_test_map_last() -> None:
+    groups = maps_by_level()
+
+    assert [level for level, _ in groups] == ["Easy", "Normal", "Hard", "Extreme", "Test"]
+    assert MapChoice.NORWAY in dict(groups)["Extreme"]

@@ -161,7 +161,11 @@ def make_game_steps(
         new = start_new_game(seed, report=report)
         place = _PLACES[(settings.map, seed)] = _around(new.tile_map, seed)
         title = f"Seed {seed}, {new.place}"
-    lots = Lots.around_middle(place.middle)
+    lots = (
+        Lots.around_middle(place.middle)
+        if baked is None
+        else Lots.around(place.middle, baked.start)
+    )
     tile_map = replace(place.window(*lots.window()), locked=lots.locked())
     years = settings.start_year - HISTORY_START
     months = years * MONTHS_PER_YEAR
