@@ -695,6 +695,13 @@ class MapView:
         the station, or what is added to it, goes, after which it is back, done or given up."""
         return self.station_window.station is not None and self.build.moving is None
 
+    def station_of(self, cell: Cell) -> Cell | None:
+        """The station a click on a cell means: the one standing there, or the one whose platform
+        or facility does."""
+        station = self.constructions.main_station(cell)
+        annex = self.constructions.annex_at(cell)
+        return annex.station if station is None and annex is not None else station
+
     def open_station(self, station: Cell) -> None:
         """Opens a station's details in place of any cell's."""
         self.station_window.station = station

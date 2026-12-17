@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Literal
 
 from imgui_bundle import imgui
 
-from railroads.sim.constructions import Station
 from railroads.ui.build_menu import Tool
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.map_tools import LOCKED_CELL
@@ -117,6 +116,7 @@ class MapInput:
     def _right_click(self) -> None:
         view = self._view
         hovered = view.hovered
+        station = None if hovered is None else view.station_of(hovered)
         if view.build.tool == Tool.NONE and hovered is not None and view.opens(hovered):
             view.glanced = None
         if view.build.tool != Tool.NONE:
@@ -127,11 +127,9 @@ class MapInput:
         elif hovered is not None and view.shows_growth():
             view.selected = hovered
             view.station_window.station = None
-        elif hovered is not None and any(
-            isinstance(built, Station) for built in view.constructions.at(hovered)
-        ):
-            opened = view.station_window.station == hovered
-            view.station_window.station = None if opened else hovered
+        elif station is not None:
+            opened = view.station_window.station == station
+            view.station_window.station = None if opened else station
             view.port_window.cell = None
             view.selected = None
         elif hovered is not None and view.growth.ports.kind_at(hovered) is not None:
