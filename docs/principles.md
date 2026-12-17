@@ -244,8 +244,8 @@ The ideas every change to the game should follow.
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three works of a kind become a big one and two big ones a mega one. A big
   works takes at least half its hex and a mega one the whole hex. A big works gives three times
-  the points and output of a small one and a mega one six times, each size a quarter more on top,
-  and a rarity rarer: a big works one and a mega one two, at most legendary.
+  the points of a small one and three and a half times its output, a mega one six times the points
+  and two and a half times a big one's output, and a rarity rarer: a big works one and a mega one two, at most legendary.
 - Whatever way a building comes up, once it stands it looks at what stands within two hexes:
   where enough of its kind stand with it, they make the next size up, as many taken in as the
   merge says, and the new one looks again, up the whole chain, homes, works and fisheries

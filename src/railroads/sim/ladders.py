@@ -37,10 +37,6 @@ from railroads.sim.tilemap import Relief, Temperature, Terrain, Vegetation
 # population points around them or more are pulled down, and none grow there.
 FARMS_CROWDED_OUT = 7
 
-# How much likelier farms, orchards and other fields are on open flat grassland with nothing
-# built on it.
-OPEN_FIELD = 10.0
-
 TRADE_EVERY_MONTHS = 1
 
 # Growth chances are written in these, so that they read without a row of zeros.
@@ -319,11 +315,10 @@ TOWNS = Ladder(
 FARMS = Ladder(
     kinds=(BuildingKind.FARM,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.02},
+        vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
         relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.2, Temperature.HOT: 0.6},
         water={Terrain.RIVER: 4.0, Terrain.LAKE: 4.0},
-        open_field=OPEN_FIELD,
     ),
     base=3.15,
     crowded_at=FARMS_CROWDED_OUT,
@@ -336,11 +331,10 @@ ORCHARDS = Ladder(
     kinds=(BuildingKind.ORCHARD,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
-        vegetation={Vegetation.BARREN: 0.2, Vegetation.FOREST: 0.1},
+        vegetation={Vegetation.BARREN: 0.2, Vegetation.FOREST: 0.1, Vegetation.GRASS: 10.0},
         relief={Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.05, Temperature.HOT: 0.01},
         water={Terrain.RIVER: 3.0, Terrain.LAKE: 3.0},
-        open_field=OPEN_FIELD,
     ),
     base=1.51,
     own_pull=6.04,
@@ -369,7 +363,6 @@ BANANA_PLANTATIONS = Ladder(
         relief={Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
     ),
     base=11.34,
     own_pull=45.36,
@@ -397,10 +390,9 @@ TRAPPERS = Ladder(
 MINK_FARMS = Ladder(
     kinds=(BuildingKind.MINK_FARM,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.2},
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.2, Vegetation.GRASS: 10.0},
         relief={Relief.MOUNTAINS: 0.0},
         temperature={Temperature.HOT: 0.0},
-        open_field=OPEN_FIELD,
     ),
     base=1,
     from_year=1900,
@@ -414,10 +406,9 @@ SILK_FARMS = Ladder(
     kinds=(BuildingKind.SILK_FARM,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
-        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0},
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0, Vegetation.GRASS: 10.0},
         relief={Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.6, Temperature.HOT: 1.0},
-        open_field=OPEN_FIELD,
     ),
     base=0.03,
     own_pull=0.12,
@@ -430,11 +421,10 @@ ORANGE_FARMS = Ladder(
     kinds=(BuildingKind.ORANGE_FARM,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
-        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0},
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0, Vegetation.GRASS: 10.0},
         relief={Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
     ),
     base=1.51,
     own_pull=6.04,
@@ -446,11 +436,10 @@ VINEYARDS = Ladder(
     kinds=(BuildingKind.VINEYARD,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
-        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0},
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0, Vegetation.GRASS: 10.0},
         relief={Relief.FLAT: 0.5, Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.8, Temperature.HOT: 1.0},
         water={Terrain.RIVER: 1.5, Terrain.LAKE: 1.5},
-        open_field=OPEN_FIELD,
     ),
     base=0.1,
     own_pull=0.4,
@@ -461,11 +450,10 @@ SUGAR_FIELDS = Ladder(
     kinds=(BuildingKind.SUGAR,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
-        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02},
+        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
         relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.6, Temperature.HOT: 1.0},
         water={Terrain.RIVER: 3.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
     ),
     base=0.8775,
     own_pull=3.51,
@@ -937,11 +925,10 @@ TOWN_SIGHTS = (
 POTATO_FARMS = Ladder(
     kinds=(BuildingKind.POTATO_FARM,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02},
+        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
         relief={Relief.HILLS: 0.8, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.NORMAL: 0.8, Temperature.HOT: 0.05},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
     ),
     base=6.05,
     crowded_at=FARMS_CROWDED_OUT,
@@ -957,11 +944,10 @@ RICE_LATITUDE = 41.0
 RICE_PADDIES = Ladder(
     kinds=(BuildingKind.RICE_PADDY,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.0},
+        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.0, Vegetation.GRASS: 10.0},
         relief={Relief.HILLS: 0.8, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.HOT: 1.2},
         water={Terrain.LAND: 1.0, Terrain.SEA: 1.0, Terrain.RIVER: 4.0, Terrain.LAKE: 4.0},
-        open_field=OPEN_FIELD,
         most_latitude=RICE_LATITUDE,
     ),
     base=3.15,
@@ -976,11 +962,10 @@ SOY_REGION = (95.0, 150.0, 18.0, 50.0)
 SOY_FIELDS = Ladder(
     kinds=(BuildingKind.SOY_FIELD,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02},
+        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
         relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
         region=SOY_REGION,
     ),
     base=1.053,
@@ -997,11 +982,10 @@ SOY_FIELDS = Ladder(
 MAIZE_FIELDS = Ladder(
     kinds=(BuildingKind.MAIZE_FIELD,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.05},
+        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.05, Vegetation.GRASS: 10.0},
         relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.HOT: 1.2},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
     ),
     base=1.4,
     crowded_at=FARMS_CROWDED_OUT,
@@ -1030,9 +1014,8 @@ TEA_PLANTATIONS = Ladder(
 CATTLE_RANCHES = Ladder(
     kinds=(BuildingKind.CATTLE_RANCH,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.05},
+        vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.05, Vegetation.GRASS: 10.0},
         relief={Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.0},
-        open_field=OPEN_FIELD,
     ),
     base=0.261,
     crowded_at=FARMS_CROWDED_OUT,
@@ -1067,11 +1050,10 @@ SHEEP_FARMS = Ladder(
 FLAX_FIELDS = Ladder(
     kinds=(BuildingKind.FLAX_FIELD,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.02},
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
         relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.NORMAL: 0.6, Temperature.HOT: 0.0},
         water={Terrain.LAND: 0.3, Terrain.RIVER: 3.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
     ),
     base=0.1013,
     crowded_at=FARMS_CROWDED_OUT,
@@ -1082,10 +1064,9 @@ FLAX_FIELDS = Ladder(
 HOP_GARDENS = Ladder(
     kinds=(BuildingKind.HOP_GARDEN,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.05},
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.05, Vegetation.GRASS: 10.0},
         relief={Relief.HILLS: 0.9, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.3, Temperature.HOT: 0.2},
-        open_field=OPEN_FIELD,
     ),
     base=0.19,
     crowded_at=FARMS_CROWDED_OUT,

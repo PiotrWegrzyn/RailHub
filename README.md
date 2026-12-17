@@ -609,17 +609,17 @@ than dry land unless a row names it:
 | Ladder | Chance per month: base + base per doubling of what draws it + per satisfied building, by the square of its satisfaction (for homes each point, per doubling) | Drawn by (half as much two cells away) | Needs nearby | Limits | Land |
 |---|---|---|---|---|---|
 | House, tenement, block of flats | 0.0000015 + (0.0000015 + 0.0003 per satisfied point) per doubling | population x3, trade, industry, entertainment x2, corporate x2, worship; kept off by ore, heavy industry x8, military; two cells away drawn by ore, heavy industry, military |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Farm | 0.00000024 + 0.00000024 per doubling + 0.00000094 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.02, hills x0.6, none in mountains, cold x0.2, hot x0.6, by river x4, by lake x4, empty flat grass x10 |
-| Orchard | 0.00000011 + 0.00000011 per doubling + 0.00000045 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.2, forest x0.1, hills x1.5, none in mountains, cold x0.05, hot x0.01, by river x3, by lake x3, empty flat grass x10 |
+| Farm | 0.00000024 + 0.00000024 per doubling + 0.00000094 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.02, grass x10, hills x0.6, none in mountains, cold x0.2, hot x0.6, by river x4, by lake x4 |
+| Orchard | 0.00000011 + 0.00000011 per doubling + 0.00000045 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.2, forest x0.1, grass x10, hills x1.5, none in mountains, cold x0.05, hot x0.01, by river x3, by lake x3 |
 | Date palms | 0.00000017 + 0.00000017 per doubling + 0.00000068 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | grass x0.2, none on forest, hills x0.7, none in mountains, none in the cold, none in the mild, by river x20, by lake x20 |
-| Banana plantation | 0.00000085 + 0.00000085 per doubling + 0.0000034 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on grass, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
-| Orange farm | 0.00000011 + 0.00000011 per doubling + 0.00000045 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on forest, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
-| Cocoa plantation | 0.00000045 + 0.00000045 per doubling + 0.0000018 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on grass, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
+| Banana plantation | 0.00000085 + 0.00000085 per doubling + 0.0000034 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on grass, none in mountains, none in the cold, none in the mild, by river x2, by lake x2 |
+| Orange farm | 0.00000011 + 0.00000011 per doubling + 0.00000045 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on forest, grass x10, none in mountains, none in the cold, none in the mild, by river x2, by lake x2 |
+| Cocoa plantation | 0.00000045 + 0.00000045 per doubling + 0.0000018 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on grass, none in mountains, none in the cold, none in the mild, by river x2, by lake x2 |
 | Trapper | 0.00000015 + 0.00000015 per doubling + 0.0000006 per satisfied building | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 2 a neighbourhood | none on barren, none on grass, none in mountains, mild x0.3, none in the hot |
-| Mink farm | 0.000000075 + 0.000000075 per doubling + 0.0000003 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1900 | none on barren, forest x0.2, none in mountains, none in the hot, empty flat grass x10 |
-| Silk farm | 0.0000000022 + 0.0000000022 per doubling + 0.000000009 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on forest, none in mountains, none in the cold, mild x0.6, hot x1, empty flat grass x10 |
-| Vineyard | 0.0000000075 + 0.0000000075 per doubling + 0.00000003 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on forest, flat x0.5, hills x1.5, none in mountains, none in the cold, mild x0.8, hot x1, by river x1.5, by lake x1.5, empty flat grass x10 |
-| Sugar field | 0.000000066 + 0.000000066 per doubling + 0.00000026 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, mild x0.6, hot x1, by river x3, by lake x2, empty flat grass x10 |
+| Mink farm | 0.000000075 + 0.000000075 per doubling + 0.0000003 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1900 | none on barren, forest x0.2, grass x10, none in mountains, none in the hot |
+| Silk farm | 0.0000000022 + 0.0000000022 per doubling + 0.000000009 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on forest, grass x10, none in mountains, none in the cold, mild x0.6, hot x1 |
+| Vineyard | 0.0000000075 + 0.0000000075 per doubling + 0.00000003 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on forest, grass x10, flat x0.5, hills x1.5, none in mountains, none in the cold, mild x0.8, hot x1, by river x1.5, by lake x1.5 |
+| Sugar field | 0.000000066 + 0.000000066 per doubling + 0.00000026 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.02, grass x10, hills x0.6, none in mountains, none in the cold, mild x0.6, hot x1, by river x3, by lake x2 |
 | Mine | 0.0000015 + 0.0000015 per doubling + 0.000006 per satisfied building | ore, industry |  | from 1700, 2 a cell, 8 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
 | Iron mine | 0.000000032 + 0.000000032 per doubling + 0.00000013 per satisfied building | ore, industry |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
 | Silver mine | 0.000000015 + 0.000000015 per doubling + 0.00000006 per satisfied building | ore, industry |  | 1 a cell, 1 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
@@ -702,17 +702,17 @@ than dry land unless a row names it:
 | Manor | 0.0000003 + 0.0000003 per doubling + 0.0000096 per satisfied building | population x2, corporate; kept off by heavy industry | 35 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Theatre | 0.0000003 + 0.0000003 per doubling + 0.000006 per satisfied building | population x2; kept off by heavy industry | 65 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 | Hospital | 0.0000003 + 0.0000003 per doubling + 0.000006 per satisfied building | population x2, corporate; kept off by heavy industry | 65 population | from 1850, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Potato farm | 0.00000045 + 0.00000045 per doubling + 0.0000018 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1600 | barren x0.05, forest x0.02, hills x0.8, none in mountains, mild x0.8, hot x0.05, by river x2, by lake x2, empty flat grass x10 |
-| Rice paddy | 0.00000024 + 0.00000024 per doubling + 0.00000094 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, none on forest, hills x0.8, none in mountains, none in the cold, hot x1.2, away from water x1, by sea x1, by river x4, by lake x4, only within 41° of the equator, empty flat grass x10 |
-| Soy field | 0.000000079 + 0.000000079 per doubling + 0.00000032 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, by river x2, by lake x2, only between 95°E to 150°E and 18°N to 50°N, empty flat grass x10 |
-| Maize field | 0.0000001 + 0.0000001 per doubling + 0.00000042 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.05, hills x0.6, none in mountains, none in the cold, hot x1.2, by river x2, by lake x2, empty flat grass x10 |
+| Potato farm | 0.00000045 + 0.00000045 per doubling + 0.0000018 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1600 | barren x0.05, forest x0.02, grass x10, hills x0.8, none in mountains, mild x0.8, hot x0.05, by river x2, by lake x2 |
+| Rice paddy | 0.00000024 + 0.00000024 per doubling + 0.00000094 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, none on forest, grass x10, hills x0.8, none in mountains, none in the cold, hot x1.2, away from water x1, by sea x1, by river x4, by lake x4, only within 41° of the equator |
+| Soy field | 0.000000079 + 0.000000079 per doubling + 0.00000032 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.02, grass x10, hills x0.6, none in mountains, none in the cold, by river x2, by lake x2, only between 95°E to 150°E and 18°N to 50°N |
+| Maize field | 0.0000001 + 0.0000001 per doubling + 0.00000042 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.05, grass x10, hills x0.6, none in mountains, none in the cold, hot x1.2, by river x2, by lake x2 |
 | Tea plantation | 0.000000047 + 0.000000047 per doubling + 0.00000019 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.2, flat x0.3, hills x1.5, none in mountains, none in the cold, by river x1.5, by lake x1.5, only between 65°E to 150°E and 10°S to 36°N |
-| Cattle ranch | 0.00000002 + 0.00000002 per doubling + 0.000000078 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, empty flat grass x10 |
-| Pig farm | 0.00000001 + 0.00000001 per doubling + 0.00000004 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, hot x0.3, empty flat grass x10 |
-| Chicken farm | 0.000000019 + 0.000000019 per doubling + 0.000000077 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, hot x0.3, empty flat grass x10 |
+| Cattle ranch | 0.00000002 + 0.00000002 per doubling + 0.000000078 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.05, grass x10, hills x1, none in mountains |
+| Pig farm | 0.00000001 + 0.00000001 per doubling + 0.00000004 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.05, grass x10, hills x1, none in mountains, hot x0.3 |
+| Chicken farm | 0.000000019 + 0.000000019 per doubling + 0.000000077 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.05, grass x10, hills x1, none in mountains, hot x0.3 |
 | Sheep farm | 0.000000075 + 0.000000075 per doubling + 0.0000003 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x1.5, forest x0.05, hills x1.5, none in mountains, cold x0.1, hot x0.1 |
-| Flax field | 0.0000000076 + 0.0000000076 per doubling + 0.00000003 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.02, hills x0.6, none in mountains, mild x0.6, none in the hot, away from water x0.3, by river x3, by lake x2, empty flat grass x10 |
-| Hop garden | 0.000000014 + 0.000000014 per doubling + 0.000000057 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.05, hills x0.9, none in mountains, cold x0.3, hot x0.2, empty flat grass x10 |
+| Flax field | 0.0000000076 + 0.0000000076 per doubling + 0.00000003 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.02, grass x10, hills x0.6, none in mountains, mild x0.6, none in the hot, away from water x0.3, by river x3, by lake x2 |
+| Hop garden | 0.000000014 + 0.000000014 per doubling + 0.000000057 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.05, grass x10, hills x0.9, none in mountains, cold x0.3, hot x0.2 |
 | Clay pit | 0.00000004 + 0.00000004 per doubling + 0.0037 per satisfied building | ore, industry |  | 1 a cell | forest x0.3, hills x0.3, none in mountains, away from water x0.1, by river x4, by lake x2 |
 | Limestone quarry | 0.00000003 + 0.00000003 per doubling + 0.0000011 per satisfied building | ore, industry |  | 1 a cell | forest x0.5, flat x0.02, hills x1, mountains x0.4 |
 | Sand pit | 0.000000051 + 0.000000051 per doubling + 0.0037 per satisfied building | ore, industry |  | 1 a cell | barren x3, forest x0.3, hills x0.3, none in mountains, away from water x0.1, by sea x4, by river x3, by lake x2 |
@@ -733,9 +733,9 @@ many pulled down as the merge says, and the new one looks again, up the chain: 9
 make a tenement, six tenements a block of flats and six blocks of flats a skyscraper. A home that merges gathers as many people as it houses from the homes up to 2 hexes away,
 the smallest first and the nearest first: a block of flats takes 16 houses before it takes a
 tenement, so the kind it grew from stays standing while smaller homes are left. Works merge with
-their kind up to 2 hexes away: three works make a big one and two big ones a mega one, each making
-a quarter more than the works merged into it, so a big works makes 3.75 times a small one and a
-mega one 9.38 times. Factories merge as many, three into a big factory and two big ones into a
+their kind up to 2 hexes away: three works make a big one and two big ones a mega one: a big works makes
+3.5 times what a small one does and a mega one 2.5 times what a big one does, 8.75 times a small one
+(`MERGED_MAKES`). Factories merge as many, three into a big factory and two big ones into a
 mega factory, but by recipes of their own, which make 60 and 170 goods to a small one's 20; two ports make a big port and two big ports a mega port. A big works takes at least half
 its hex and a mega works the whole hex, pulling down what else stands there. Six blocks of flats in a neighbourhood make a skyscraper, as
 houses merge into tenements: a business centre that takes half its hex, worth 10 corporate points,
@@ -838,16 +838,16 @@ window (H) lists the same.
 | Sausage maker (1850) | 150 sausages | 60 meat, 30 salt | 1.513 building materials |
 | Flax field | 20 flax |  |  |
 | Hop garden | 11 hops |  |  |
-| Big sausage maker (1850) | 562.5 sausages | 225 meat, 112.5 salt | 5.672 building materials |
-| Mega sausage maker (1850) | 1,406 sausages | 562.5 meat, 281.2 salt | 14.18 building materials |
-| Big bakery | 262.5 bread | 87.5 wheat | 11.25 refined sugar (from 1800), 11.25 cocoa, 18.75 chemicals (from era 3), 0.6576 building materials |
-| Mega bakery | 656.2 bread | 218.8 wheat | 28.12 refined sugar (from 1800), 28.12 cocoa, 46.88 chemicals (from era 3), 1.644 building materials |
-| Big tofu maker | 150 tofu | 60 soybeans | 0.8425 building materials |
-| Mega tofu maker | 375 tofu | 150 soybeans | 2.106 building materials |
-| Big miso maker | 150 miso | 27 soybeans, 16.5 rice, 10.95 salt | 1.104 building materials |
-| Mega miso maker | 375 miso | 67.5 soybeans, 41.25 rice, 27.38 salt | 2.761 building materials |
-| Big fish drying shed | 150 dried fish | 60 fish, 15 salt | 1.498 building materials |
-| Mega fish drying shed | 375 dried fish | 150 fish, 37.5 salt | 3.746 building materials |
+| Big sausage maker (1850) | 525 sausages | 210 meat, 105 salt | 5.294 building materials |
+| Mega sausage maker (1850) | 1,312 sausages | 525 meat, 262.5 salt | 13.24 building materials |
+| Big bakery | 245 bread | 81.67 wheat | 10.5 refined sugar (from 1800), 10.5 cocoa, 17.5 chemicals (from era 3), 0.6137 building materials |
+| Mega bakery | 612.5 bread | 204.2 wheat | 26.25 refined sugar (from 1800), 26.25 cocoa, 43.75 chemicals (from era 3), 1.534 building materials |
+| Big tofu maker | 140 tofu | 56 soybeans | 0.7863 building materials |
+| Mega tofu maker | 350 tofu | 140 soybeans | 1.966 building materials |
+| Big miso maker | 140 miso | 25.2 soybeans, 15.4 rice, 10.22 salt | 1.031 building materials |
+| Mega miso maker | 350 miso | 63 soybeans, 38.5 rice, 25.55 salt | 2.577 building materials |
+| Big fish drying shed | 140 dried fish | 56 fish, 14 salt | 1.398 building materials |
+| Mega fish drying shed | 350 dried fish | 140 fish, 35 salt | 3.496 building materials |
 | Mine (1700) | 20 coal |  | 6 planks (from wood demand 2), 3 machinery (from machines and tools demand 8), 35 fuel (from oil and fuel demand 11) |
 | Iron mine (era 2) | 22.5 iron ore |  | 1.5 machinery (from machines and tools demand 8), 35 fuel (from oil and fuel demand 11) |
 | Copper mine (era 4) | 19 copper |  | 35 fuel (from oil and fuel demand 11) |
@@ -914,81 +914,81 @@ window (H) lists the same.
 | Gas power plant (era 6) | 3,000 electricity | 400 gas (from era 2) | 4.569 building materials |
 | Battery gigafactory |  | 120 steel (from era 2), 120 electronics (from era 6), 200 chemicals (from era 3) | 200 copper (from era 4) |
 | Juice works (1870) | 200 juice | 100 fruit, 30 glass, 30 plastics (from era 6) | 20 refined sugar (from 1800), 20 chemicals (from era 3), 3.273 building materials |
-| Big juice works (1870) | 750 juice | 375 fruit, 112.5 glass, 112.5 plastics (from era 6) | 75 refined sugar (from 1800), 75 chemicals (from era 3), 12.28 building materials |
-| Mega juice works (1870) | 1,875 juice | 937.5 fruit, 281.2 glass, 281.2 plastics (from era 6) | 187.5 refined sugar (from 1800), 187.5 chemicals (from era 3), 30.69 building materials |
+| Big juice works (1870) | 700 juice | 350 fruit, 105 glass, 105 plastics (from era 6) | 70 refined sugar (from 1800), 70 chemicals (from era 3), 11.46 building materials |
+| Mega juice works (1870) | 1,750 juice | 875 fruit, 262.5 glass, 262.5 plastics (from era 6) | 175 refined sugar (from 1800), 175 chemicals (from era 3), 28.64 building materials |
 | Cola bottling plant | 150 cola | 30 refined sugar (from 1800), 30 chemicals (from era 3), 10 coffee (from 1700), 50 glass, 50 plastics (from era 6), 10 steel (from era 2) | 3.481 building materials |
-| Big steel mill (era 2) | 112.5 steel | 140.6 iron ore (from era 2), 281.2 coal (from 1700), 281.2 gas (from oil and fuel demand 13) | 6.188 building materials |
-| Mega steel mill (era 2) | 281.2 steel | 351.6 iron ore (from era 2), 703.1 coal (from 1700), 703.1 gas (from oil and fuel demand 13) | 15.47 building materials |
-| Big potter | 93.75 pots | 46.88 clay | 1.067 building materials |
-| Mega potter | 234.4 pots | 117.2 clay | 2.667 building materials |
-| Big tile works | 75 stove tiles | 37.5 clay, 18.75 sand, 37.5 heating | 1.131 building materials |
-| Mega tile works | 187.5 stove tiles | 93.75 clay, 46.88 sand, 93.75 heating | 2.827 building materials |
-| Big foundry (1800) | 18.75 castings | 7.125 iron ore (from era 2), 3.562 sand | 0.7017 building materials |
-| Mega foundry (1800) | 46.88 castings | 17.81 iron ore (from era 2), 8.906 sand | 1.754 building materials |
-| Big dairy | 262.5 dairy products | 173.2 milk | 37.5 chemicals (from era 3), 2.35 building materials |
-| Mega dairy | 656.2 dairy products | 433.1 milk | 93.75 chemicals (from era 3), 5.875 building materials |
-| Big gun factory (era 2) | 225 guns | 121.5 steel (from era 2), 60.75 planks | 8.04 building materials |
-| Mega gun factory (era 2) | 562.5 guns | 303.8 steel (from era 2), 151.9 planks | 20.1 building materials |
-| Big tank factory (era 5) | 45 tanks | 270 steel (from era 2), 375 fuel (from era 2) | 1,138 building materials |
-| Mega tank factory (era 5) | 112.5 tanks | 675 steel (from era 2), 937.5 fuel (from era 2) | 2,845 building materials |
-| Big aircraft factory (era 7) | 3.75 planes | 7,500 steel (from era 2), 562.5 copper (from era 4), 375 fuel (from era 2), 562.5 chemicals (from era 3), 750 plastics (from era 6), 3,750 castings (from 1800), 937.5 machinery (from era 3), 187.5 appliances (from era 6), 750 electronics (from era 6) | 2,357 building materials |
-| Mega aircraft factory (era 7) | 9.375 planes | 1.875e+04 steel (from era 2), 1,406 copper (from era 4), 937.5 fuel (from era 2), 1,406 chemicals (from era 3), 1,875 plastics (from era 6), 9,375 castings (from 1800), 2,344 machinery (from era 3), 468.8 appliances (from era 6), 1,875 electronics (from era 6) | 5,892 building materials |
-| Big cannery (1810) | 750 cans | 225 fruit, 75 steel (from era 2) | 13.51 building materials |
-| Mega cannery (1810) | 1,875 cans | 562.5 fruit, 187.5 steel (from era 2) | 33.78 building materials |
-| Big textile mill (1780) | 140.6 clothes, 22.5 luxury goods | 351.6 fibre, 33.75 silk | 4.741 building materials |
-| Mega textile mill (1780) | 351.6 clothes, 56.25 luxury goods | 878.9 fibre, 84.38 silk | 11.85 building materials |
-| Big furniture maker | 45 furniture | 49.5 planks | 22.5 wax, 22.5 leather (from basic goods demand 9), 37.5 chemicals (from era 3), 3.221 building materials |
-| Mega furniture maker | 112.5 furniture | 123.8 planks | 56.25 wax, 56.25 leather (from basic goods demand 9), 93.75 chemicals (from era 3), 8.054 building materials |
-| Big tool works (era 3) | 187.5 tools | 187.5 steel (from era 2) | 10.31 building materials |
-| Mega tool works (era 3) | 468.8 tools | 468.8 steel (from era 2) | 25.78 building materials |
-| Big barrel maker | 93.75 barrels | 45.94 planks | 0.9768 building materials |
-| Mega barrel maker | 234.4 barrels | 114.8 planks | 2.442 building materials |
-| Big winery | 6.75 wine | 54 grapes | 13.5 barrels, 0.5157 building materials |
-| Mega winery | 16.88 wine | 135 grapes | 33.75 barrels, 1.289 building materials |
-| Big refinery (era 2) | 2,250 fuel | 2,250 oil (from era 2) | 24.72 building materials |
-| Mega refinery (era 2) | 5,625 fuel | 5,625 oil (from era 2) | 61.81 building materials |
-| Big chemical works (era 3) | 225 chemicals, 112.5 fertiliser | 99 salt, 99 boiler fuel | 56.25 limestone, 5.143 building materials |
-| Mega chemical works (era 3) | 562.5 chemicals, 281.2 fertiliser | 247.5 salt, 247.5 boiler fuel | 140.6 limestone, 12.86 building materials |
-| Big electronics plant (era 6) | 112.5 electronics | 54 copper (from era 4), 54 chemicals (from era 3) | 5.625 silver, 8.91 building materials |
-| Mega electronics plant (era 6) | 281.2 electronics | 135 copper (from era 4), 135 chemicals (from era 3) | 14.06 silver, 22.27 building materials |
-| Big car factory (era 4) | 37.5 cars | 187.5 steel (from era 2), 375 fuel (from era 2) | 56.25 leather (from vehicles demand 12), 56.25 castings (from 1800), 22.5 tools (from era 3), 112.5 chemicals (from era 3), 66 building materials |
-| Mega car factory (era 4) | 93.75 cars | 468.8 steel (from era 2), 937.5 fuel (from era 2) | 140.6 leather (from vehicles demand 12), 140.6 castings (from 1800), 56.25 tools (from era 3), 281.2 chemicals (from era 3), 165 building materials |
-| Big machine works (era 3) | 93.75 machinery | 70.31 steel (from era 2), 35.16 copper (from era 4) | 4.688 castings (from 1800), 15.23 building materials |
-| Mega machine works (era 3) | 234.4 machinery | 175.8 steel (from era 2), 87.89 copper (from era 4) | 11.72 castings (from 1800), 38.09 building materials |
-| Big brickworks | 225 bricks | 675 clay | 112.5 heating |
-| Mega brickworks | 562.5 bricks | 1,688 clay | 281.2 heating |
-| Big cement works (era 3) | 75 cement | 375 limestone, 112.5 heating |  |
-| Mega cement works (era 3) | 187.5 cement | 937.5 limestone, 281.2 heating |  |
-| Big glassworks | 75 glass | 112.5 sand, 75 heating | 37.5 limestone |
-| Mega glassworks | 187.5 glass | 281.2 sand, 187.5 heating | 93.75 limestone |
-| Big brewery | 75 beer | 37.5 hops | 37.5 barrels (from wood demand 4), 37.5 heating, 0.6175 building materials |
-| Mega brewery | 187.5 beer | 93.75 hops | 93.75 barrels (from wood demand 4), 93.75 heating, 1.544 building materials |
-| Big distillery (1600) | 18.75 vodka | 75 potatoes | 18.75 glass, 0.4884 building materials |
-| Mega distillery (1600) | 46.88 vodka | 187.5 potatoes | 46.88 glass, 1.221 building materials |
-| Big sake brewery | 37.5 sake | 75 rice | 0.4121 building materials |
-| Mega sake brewery | 93.75 sake | 187.5 rice | 1.03 building materials |
-| Big soy sauce brewery | 63.75 soy sauce | 19.12 soybeans, 19.12 wheat, 7.65 salt | 0.6054 building materials |
-| Mega soy sauce brewery | 159.4 soy sauce | 47.81 soybeans, 47.81 wheat, 19.12 salt | 1.514 building materials |
-| Big tannery | 140.6 leather | 46.88 cattle, 70.31 sheep | 23.44 limestone, 2.344 building materials |
-| Mega tannery | 351.6 leather | 117.2 cattle, 175.8 sheep | 58.59 limestone, 5.859 building materials |
-| Big butcher (1600) | 1,125 meat | 93.75 cattle, 149.8 pigs, 250.5 sheep, 535.3 chickens | 37.5 chemicals (from era 3), 7.5 building materials |
-| Mega butcher (1600) | 2,812 meat | 234.4 cattle, 374.6 pigs, 626.2 sheep, 1,338 chickens | 93.75 chemicals (from era 3), 18.75 building materials |
-| Big shoe factory (1850) | 45 shoes | 54 leather | 22.5 wax, 1.215 building materials |
-| Mega shoe factory (1850) | 112.5 shoes | 135 leather | 56.25 wax, 3.038 building materials |
-| Big plastics works (era 6) | 225 plastics | 78.75 oil (from era 2), 78.75 chemicals (from era 3) | 5.344 building materials |
-| Mega plastics works (era 6) | 562.5 plastics | 196.9 oil (from era 2), 196.9 chemicals (from era 3) | 13.36 building materials |
-| Big appliance factory (era 6) | 75 appliances | 24 steel (from era 2), 12 copper (from era 4), 12 plastics (from era 6), 6 electronics (from era 6) | 9.24 building materials |
-| Mega appliance factory (era 6) | 187.5 appliances | 60 steel (from era 2), 30 copper (from era 4), 30 plastics (from era 6), 15 electronics (from era 6) | 23.1 building materials |
-| Big paper mill (1150) | 225 paper | 42.75 wood chips | 56.25 chemicals (from era 3), 3.201 building materials |
-| Mega paper mill (1150) | 562.5 paper | 106.9 wood chips | 140.6 chemicals (from era 3), 8.003 building materials |
-| Big printing works (1600) | 1,125 newspapers | 225 paper (from 1150) | 9.013 building materials |
-| Mega printing works (1600) | 2,812 newspapers | 562.5 paper (from 1150) | 22.53 building materials |
-| Big sugar refinery (1800) | 37.5 refined sugar | 33.75 sugar | 25 heating, 3.75 paper (from 1150), 3.75 limestone, 0.3563 building materials |
-| Mega sugar refinery (1800) | 93.75 refined sugar | 84.38 sugar | 62.5 heating, 9.375 paper (from 1150), 9.375 limestone, 0.8906 building materials |
-| Big gasworks (era 2) | 225 gas | 75 coal (from 1700) | 1.165 building materials |
-| Mega gasworks (era 2) | 562.5 gas | 187.5 coal (from 1700) | 2.914 building materials |
-| Big porcelain works (1710) | 75 porcelain | 157.5 clay | 18.75 heating, 1.372 building materials |
-| Mega porcelain works (1710) | 187.5 porcelain | 393.8 clay | 46.88 heating, 3.431 building materials |
+| Big steel mill (era 2) | 105 steel | 131.2 iron ore (from era 2), 262.5 coal (from 1700), 262.5 gas (from oil and fuel demand 13) | 5.776 building materials |
+| Mega steel mill (era 2) | 262.5 steel | 328.1 iron ore (from era 2), 656.2 coal (from 1700), 656.2 gas (from oil and fuel demand 13) | 14.44 building materials |
+| Big potter | 87.5 pots | 43.75 clay | 0.9955 building materials |
+| Mega potter | 218.8 pots | 109.4 clay | 2.489 building materials |
+| Big tile works | 70 stove tiles | 35 clay, 17.5 sand, 35 heating | 1.055 building materials |
+| Mega tile works | 175 stove tiles | 87.5 clay, 43.75 sand, 87.5 heating | 2.638 building materials |
+| Big foundry (1800) | 17.5 castings | 6.65 iron ore (from era 2), 3.325 sand | 0.6549 building materials |
+| Mega foundry (1800) | 43.75 castings | 16.62 iron ore (from era 2), 8.312 sand | 1.637 building materials |
+| Big dairy | 245 dairy products | 161.7 milk | 35 chemicals (from era 3), 2.193 building materials |
+| Mega dairy | 612.5 dairy products | 404.2 milk | 87.5 chemicals (from era 3), 5.483 building materials |
+| Big gun factory (era 2) | 210 guns | 113.4 steel (from era 2), 56.7 planks | 7.504 building materials |
+| Mega gun factory (era 2) | 525 guns | 283.5 steel (from era 2), 141.8 planks | 18.76 building materials |
+| Big tank factory (era 5) | 42 tanks | 252 steel (from era 2), 350 fuel (from era 2) | 1,062 building materials |
+| Mega tank factory (era 5) | 105 tanks | 630 steel (from era 2), 875 fuel (from era 2) | 2,655 building materials |
+| Big aircraft factory (era 7) | 3.5 planes | 7,000 steel (from era 2), 525 copper (from era 4), 350 fuel (from era 2), 525 chemicals (from era 3), 700 plastics (from era 6), 3,500 castings (from 1800), 875 machinery (from era 3), 175 appliances (from era 6), 700 electronics (from era 6) | 2,200 building materials |
+| Mega aircraft factory (era 7) | 8.75 planes | 1.75e+04 steel (from era 2), 1,312 copper (from era 4), 875 fuel (from era 2), 1,312 chemicals (from era 3), 1,750 plastics (from era 6), 8,750 castings (from 1800), 2,188 machinery (from era 3), 437.5 appliances (from era 6), 1,750 electronics (from era 6) | 5,499 building materials |
+| Big cannery (1810) | 700 cans | 210 fruit, 70 steel (from era 2) | 12.61 building materials |
+| Mega cannery (1810) | 1,750 cans | 525 fruit, 175 steel (from era 2) | 31.53 building materials |
+| Big textile mill (1780) | 131.2 clothes, 21 luxury goods | 328.1 fibre, 31.5 silk | 4.425 building materials |
+| Mega textile mill (1780) | 328.1 clothes, 52.5 luxury goods | 820.3 fibre, 78.75 silk | 11.06 building materials |
+| Big furniture maker | 42 furniture | 46.2 planks | 21 wax, 21 leather (from basic goods demand 9), 35 chemicals (from era 3), 3.007 building materials |
+| Mega furniture maker | 105 furniture | 115.5 planks | 52.5 wax, 52.5 leather (from basic goods demand 9), 87.5 chemicals (from era 3), 7.517 building materials |
+| Big tool works (era 3) | 175 tools | 175 steel (from era 2) | 9.625 building materials |
+| Mega tool works (era 3) | 437.5 tools | 437.5 steel (from era 2) | 24.06 building materials |
+| Big barrel maker | 87.5 barrels | 42.88 planks | 0.9117 building materials |
+| Mega barrel maker | 218.8 barrels | 107.2 planks | 2.279 building materials |
+| Big winery | 6.3 wine | 50.4 grapes | 12.6 barrels, 0.4814 building materials |
+| Mega winery | 15.75 wine | 126 grapes | 31.5 barrels, 1.203 building materials |
+| Big refinery (era 2) | 2,100 fuel | 2,100 oil (from era 2) | 23.07 building materials |
+| Mega refinery (era 2) | 5,250 fuel | 5,250 oil (from era 2) | 57.69 building materials |
+| Big chemical works (era 3) | 210 chemicals, 105 fertiliser | 92.4 salt, 92.4 boiler fuel | 52.5 limestone, 4.8 building materials |
+| Mega chemical works (era 3) | 525 chemicals, 262.5 fertiliser | 231 salt, 231 boiler fuel | 131.2 limestone, 12 building materials |
+| Big electronics plant (era 6) | 105 electronics | 50.4 copper (from era 4), 50.4 chemicals (from era 3) | 5.25 silver, 8.316 building materials |
+| Mega electronics plant (era 6) | 262.5 electronics | 126 copper (from era 4), 126 chemicals (from era 3) | 13.12 silver, 20.79 building materials |
+| Big car factory (era 4) | 35 cars | 175 steel (from era 2), 350 fuel (from era 2) | 52.5 leather (from vehicles demand 12), 52.5 castings (from 1800), 21 tools (from era 3), 105 chemicals (from era 3), 61.6 building materials |
+| Mega car factory (era 4) | 87.5 cars | 437.5 steel (from era 2), 875 fuel (from era 2) | 131.2 leather (from vehicles demand 12), 131.2 castings (from 1800), 52.5 tools (from era 3), 262.5 chemicals (from era 3), 154 building materials |
+| Big machine works (era 3) | 87.5 machinery | 65.62 steel (from era 2), 32.81 copper (from era 4) | 4.375 castings (from 1800), 14.22 building materials |
+| Mega machine works (era 3) | 218.8 machinery | 164.1 steel (from era 2), 82.03 copper (from era 4) | 10.94 castings (from 1800), 35.55 building materials |
+| Big brickworks | 210 bricks | 630 clay | 105 heating |
+| Mega brickworks | 525 bricks | 1,575 clay | 262.5 heating |
+| Big cement works (era 3) | 70 cement | 350 limestone, 105 heating |  |
+| Mega cement works (era 3) | 175 cement | 875 limestone, 262.5 heating |  |
+| Big glassworks | 70 glass | 105 sand, 70 heating | 35 limestone |
+| Mega glassworks | 175 glass | 262.5 sand, 175 heating | 87.5 limestone |
+| Big brewery | 70 beer | 35 hops | 35 barrels (from wood demand 4), 35 heating, 0.5763 building materials |
+| Mega brewery | 175 beer | 87.5 hops | 87.5 barrels (from wood demand 4), 87.5 heating, 1.441 building materials |
+| Big distillery (1600) | 17.5 vodka | 70 potatoes | 17.5 glass, 0.4558 building materials |
+| Mega distillery (1600) | 43.75 vodka | 175 potatoes | 43.75 glass, 1.14 building materials |
+| Big sake brewery | 35 sake | 70 rice | 0.3846 building materials |
+| Mega sake brewery | 87.5 sake | 175 rice | 0.9615 building materials |
+| Big soy sauce brewery | 59.5 soy sauce | 17.85 soybeans, 17.85 wheat, 7.14 salt | 0.5651 building materials |
+| Mega soy sauce brewery | 148.8 soy sauce | 44.62 soybeans, 44.62 wheat, 17.85 salt | 1.413 building materials |
+| Big tannery | 131.2 leather | 43.75 cattle, 65.62 sheep | 21.88 limestone, 2.188 building materials |
+| Mega tannery | 328.1 leather | 109.4 cattle, 164.1 sheep | 54.69 limestone, 5.469 building materials |
+| Big butcher (1600) | 1,050 meat | 87.5 cattle, 139.8 pigs, 233.8 sheep, 499.6 chickens | 35 chemicals (from era 3), 7 building materials |
+| Mega butcher (1600) | 2,625 meat | 218.8 cattle, 349.6 pigs, 584.5 sheep, 1,249 chickens | 87.5 chemicals (from era 3), 17.5 building materials |
+| Big shoe factory (1850) | 42 shoes | 50.4 leather | 21 wax, 1.134 building materials |
+| Mega shoe factory (1850) | 105 shoes | 126 leather | 52.5 wax, 2.835 building materials |
+| Big plastics works (era 6) | 210 plastics | 73.5 oil (from era 2), 73.5 chemicals (from era 3) | 4.987 building materials |
+| Mega plastics works (era 6) | 525 plastics | 183.8 oil (from era 2), 183.8 chemicals (from era 3) | 12.47 building materials |
+| Big appliance factory (era 6) | 70 appliances | 22.4 steel (from era 2), 11.2 copper (from era 4), 11.2 plastics (from era 6), 5.6 electronics (from era 6) | 8.624 building materials |
+| Mega appliance factory (era 6) | 175 appliances | 56 steel (from era 2), 28 copper (from era 4), 28 plastics (from era 6), 14 electronics (from era 6) | 21.56 building materials |
+| Big paper mill (1150) | 210 paper | 39.9 wood chips | 52.5 chemicals (from era 3), 2.988 building materials |
+| Mega paper mill (1150) | 525 paper | 99.75 wood chips | 131.2 chemicals (from era 3), 7.469 building materials |
+| Big printing works (1600) | 1,050 newspapers | 210 paper (from 1150) | 8.413 building materials |
+| Mega printing works (1600) | 2,625 newspapers | 525 paper (from 1150) | 21.03 building materials |
+| Big sugar refinery (1800) | 35 refined sugar | 31.5 sugar | 23.33 heating, 3.5 paper (from 1150), 3.5 limestone, 0.3325 building materials |
+| Mega sugar refinery (1800) | 87.5 refined sugar | 78.75 sugar | 58.33 heating, 8.75 paper (from 1150), 8.75 limestone, 0.8313 building materials |
+| Big gasworks (era 2) | 210 gas | 70 coal (from 1700) | 1.088 building materials |
+| Mega gasworks (era 2) | 525 gas | 175 coal (from 1700) | 2.719 building materials |
+| Big porcelain works (1710) | 70 porcelain | 147 clay | 17.5 heating, 1.281 building materials |
+| Mega porcelain works (1710) | 175 porcelain | 367.5 clay | 43.75 heating, 3.202 building materials |
 | Skyscraper |  | 337.5 food, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 180 fuel (from vehicles demand 1), 9 appliances (from era 6) | 337.5 food, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 180 fuel (from vehicles demand 1), 9 appliances (from era 6), 108 work, 6 cars (from era 4), 60 newspapers (from 1600), 20 electronics (from era 6), 12 paper (from 1150), 24 faith, 144 entertainment |
 | Car dealer | 50 entertainment | 10 cars (from era 4) | 10 rubber (from era 4) |
 | Jeweller | 10 luxury goods | 10 precious metals | 1.575 building materials |
@@ -1006,14 +1006,14 @@ window (H) lists the same.
 | Pear Company headquarters |  | 300 electronics (from era 6), 600 food |  |
 | Royal palace |  | 120 food, 60 wine, 20 porcelain | 12 furniture, 12 wax |
 | World's Fair hall |  | 120 goods, 40 electronics (from era 6), 2 cars (from era 4), 10 luxury goods (from 1700), 1 planes (from era 7), 60 common goods |  |
-| Big carpet weaver (1700) | 11.25 luxury goods | 45 fibre | 1.743 building materials |
-| Mega carpet weaver (1700) | 28.12 luxury goods | 112.5 fibre | 4.358 building materials |
-| Big clock maker (1880) | 11.25 luxury goods | 22.5 copper (from era 4), 11.25 glass | 0.5625 precious metals, 1.958 building materials |
-| Mega clock maker (1880) | 28.12 luxury goods | 56.25 copper (from era 4), 28.12 glass | 1.406 precious metals, 4.894 building materials |
-| Big mirror maker (1700) | 11.25 luxury goods | 27 glass | 0.5625 precious metals, 1.65 building materials |
-| Mega mirror maker (1700) | 28.12 luxury goods | 67.5 glass | 1.406 precious metals, 4.124 building materials |
-| Big saddler | 11.25 luxury goods | 187.5 leather | 3.281 building materials |
-| Mega saddler | 28.12 luxury goods | 468.8 leather | 8.203 building materials |
+| Big carpet weaver (1700) | 10.5 luxury goods | 42 fibre | 1.627 building materials |
+| Mega carpet weaver (1700) | 26.25 luxury goods | 105 fibre | 4.067 building materials |
+| Big clock maker (1880) | 10.5 luxury goods | 21 copper (from era 4), 10.5 glass | 0.525 precious metals, 1.827 building materials |
+| Mega clock maker (1880) | 26.25 luxury goods | 52.5 copper (from era 4), 26.25 glass | 1.312 precious metals, 4.568 building materials |
+| Big mirror maker (1700) | 10.5 luxury goods | 25.2 glass | 0.525 precious metals, 1.54 building materials |
+| Mega mirror maker (1700) | 26.25 luxury goods | 63 glass | 1.312 precious metals, 3.849 building materials |
+| Big saddler | 10.5 luxury goods | 175 leather | 3.063 building materials |
+| Mega saddler | 26.25 luxury goods | 437.5 leather | 7.656 building materials |
 | Military outpost (1800) |  | 20 guns (from era 2), 30 food, 2 cars (from era 4), 10 heating, 30 common goods |  |
 | Military base (1800) |  | 60 guns (from era 2), 1 tanks (from era 5), 100 food, 6 cars (from era 4), 30 heating, 90 common goods |  |
 | Headquarters (1800) |  | 180 guns (from era 2), 5 tanks (from era 5), 1 planes (from era 7), 300 food, 18 cars (from era 4), 90 heating, 180 common goods |  |
@@ -1175,9 +1175,8 @@ mega factories by 2050.
 Farms and every other grower of food (fields, orchards, groves, plantations, vineyards, beekeepers
 and animal farms, but not the works that make food from what they grow, nor fisheries) with 7 or
 more population points in their neighbourhood are pulled down, and none grow
-there, so they ring towns rather than standing in them. On flat grassland farms, orchards, date palms, bananas,
-orange farms and sugar fields are ten times as likely, but where anything stands already only
-one turn in ten goes ahead, so they favour empty plains. Bakeries open in towns, one to a
+there, so they ring towns rather than standing in them. On grassland farms, orchards, date palms, bananas,
+orange farms and sugar fields are ten times as likely. Bakeries open in towns, one to a
 neighbourhood, a little likelier the more people live around.
 
 ### Rare resources and eras
