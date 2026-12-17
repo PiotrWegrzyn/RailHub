@@ -1278,7 +1278,7 @@ _WORK_MADE: Mapping[BuildingKind, float] = {
     BuildingKind.FISH_DRYER: 5,
     BuildingKind.CATTLE_RANCH: 3,
     BuildingKind.PIG_FARM: 3,
-    BuildingKind.CHICKEN_FARM: 33,
+    BuildingKind.CHICKEN_FARM: 3,
     BuildingKind.GASWORKS: 15,
     BuildingKind.POTTER: 2,
     BuildingKind.TILE_WORKS: 15,
