@@ -129,9 +129,8 @@ MAP_HELP = (
         f" {share_of(START_SHARE)} of its land, in its middle."
     ),
     (
-        "The new game page sorts the maps by how hard they are to build on, Easy, Normal, Hard"
-        " and Extreme, by what their start holds: mountains no track crosses, water to bridge and"
-        " hills that make track dear."
+        "The new game page sorts the maps by how hard they are to build on, Balanced, Hard and"
+        " Extreme."
     ),
     (
         f"Every hex of the map grows every month, from the year {HISTORY_START} before play and"
