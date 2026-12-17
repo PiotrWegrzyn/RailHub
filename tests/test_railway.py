@@ -8,12 +8,14 @@ from railroads.sim.economy import Economy
 from railroads.sim.finance import (
     CAR_GENERATION_STEPS,
     CAR_TRIP_PRICE,
-    STATION_UPKEEP,
+    STATION_UPKEEP_SHARE,
     STORAGE_GROWTH,
     STORAGE_PRICE,
     TRACK_UPKEEP,
     TRAIN_PRICE,
     car_trip_price,
+    level_price,
+    station_upkeep,
 )
 from railroads.sim.goods import MAKES, Good, Need, freight_of
 from railroads.sim.grids import Cell
@@ -445,7 +447,10 @@ def test_each_month_stations_and_track_cost_their_upkeep() -> None:
 
     railway.turn_month({})
 
-    assert railway.finances.cash == cash - 2 * STATION_UPKEEP[0] - len(track) * TRACK_UPKEEP
+    assert (
+        railway.finances.cash
+        == cash - 2 * station_upkeep(1, railway.era()) - len(track) * TRACK_UPKEEP
+    )
 
 
 def test_station_demand_is_twice_the_needs_of_buildings_in_its_inner_ring_but_none_by_wire() -> (
@@ -551,15 +556,17 @@ def test_each_level_adds_five_cars_of_each_good_without_making_storage_dearer() 
     assert railway.storage_price((6, 20)) == price
 
 
-def test_station_upkeep_grows_with_each_level_and_rises_two_percent_a_year() -> None:
+def test_station_upkeep_is_a_share_of_what_its_level_costs_this_era() -> None:
     _, railway = joined_stations()
-    railway.first_year = 1850
-    railway.year = 1852
     railway.levels[(6, 20)] = 3
 
     upkeep = railway.station_upkeep((6, 3)), railway.station_upkeep((6, 20))
 
-    assert upkeep == (pytest.approx(150 * 1.02**2), pytest.approx(1200 * 1.02**2))
+    era = railway.era()
+    assert upkeep == (
+        pytest.approx(STATION_UPKEEP_SHARE * level_price(1, era) / 12),
+        pytest.approx(STATION_UPKEEP_SHARE * level_price(3, era) / 12),
+    )
 
 
 def test_without_the_cash_a_station_stays_as_it_is() -> None:
