@@ -127,8 +127,7 @@ A new game is set up first with:
   200 km across on every map (`START_CELLS`), around the point each map sets (`StartMap.start`,
   `Lots.around`): one lot in the middle and six around it, each about 80 km across. Poland starts
   round Kraków, from the uplands to the Beskids and the Tatras. The new game page sorts the maps
-  by how hard they are, Easy, Normal, Hard and Extreme (`StartMap.level`), set by hand by what
-  their start holds: mountains, water and hills.A random place starts on a quarter of
+  by how hard they are, Balanced, Hard and Extreme (`StartMap.level`), set by hand. A random place starts on a quarter of
   its land, in its middle (`Lots.around_middle`). The cut is for speed: every hex grows every
   month, before play and in it, so setting up a game and running a month both take about as
   long as the map is big. On an M3 Pro, seed 7, Poland's whole land (131,500 hexes) grows to
