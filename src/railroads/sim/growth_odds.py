@@ -14,7 +14,6 @@ from itertools import pairwise
 
 import numpy as np
 
-from railroads.kept import KeptFor
 from railroads.sim.clock import MONTHS_PER_YEAR
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.events import military_growth
@@ -55,8 +54,6 @@ def monthly_chances(growth: Growth, ladder: Ladder) -> FloatArray:
     if ladder is MILITARY:
         chances *= military_growth(growth.year)
     chances[_capped(growth, ladder)] = 0.0
-    if ladder.land.open_field != 1.0:
-        chances[_built_on_open_field(growth)] /= ladder.land.open_field
     return np.minimum(chances, 1.0)
 
 
@@ -162,7 +159,7 @@ def land_reasons(growth: Growth, land: Land, flat: int) -> list[str]:
     bare = Land()
     reasons = []
     for rule in fields(Land):
-        if rule.name == "open_field" or getattr(land, rule.name) == getattr(bare, rule.name):
+        if getattr(land, rule.name) == getattr(bare, rule.name):
             continue
         alone = replace(bare, **{rule.name: getattr(land, rule.name)})
         if alone.weights_in(around)[0] <= 0:
@@ -296,28 +293,6 @@ def _cap_reasons(growth: Growth, ladder: Ladder, cell: Cell) -> list[str]:
         if any(int(growth.count(kind)[near]) for kind in ladder.kinds for near in reached):
             reasons.append(f"Another stands within {ladder.apart} cells.")
     return reasons
-
-
-_BUILT_ON: KeptFor[Growth, np.ndarray] = KeptFor(weak=True)
-
-
-def _built_on_open_field(growth: Growth) -> np.ndarray:
-    """Which flat cells are open flat grassland with something on them, where only one turn in a
-    land's open field goes ahead; worked out again only once the buildings change."""
-    return _BUILT_ON.get(
-        growth, growth.constructions.version, lambda: _find_built_on_open_field(growth)
-    )
-
-
-def _find_built_on_open_field(growth: Growth) -> np.ndarray:
-    tile_map = growth.constructions.tile_map
-    cols = growth.grid.cols
-    built = np.zeros(growth.grid.rows * cols, dtype=bool)
-    for (row, col), here in growth.constructions.cells():
-        if here:
-            built[row * cols + col] = True
-    flat_grass = (tile_map.relief == Relief.FLAT) & (tile_map.vegetation == Vegetation.GRASS)
-    return built & flat_grass.ravel()
 
 
 def _a(name: str) -> str:
