@@ -146,9 +146,10 @@ The ideas every change to the game should follow.
 - Prices follow a price list, not a market: a tile's demand over its supply decides what a unit of
   its goods earns, it changes only when a tile goes up, and the player sees what a pick does to it
   before making it.
-- Prices start high and fall by more than half over the game: at the start little is made and
+- Prices start high and fall to about a fifth over the game: at the start little is made and
   little happens, so what there is pays well, and the more the world makes of a tile's goods the
-  less each unit earns, a fifth less for every doubling, besides its demand over its supply.
+  less each unit earns, half as much for every doubling, besides its demand over its supply.
+  Buildings make about five times as much by 2050 as in 1850.
 - At the start everything pays and everything is short, food most of all; growing towns make
   demand, and someone to sell large amounts to.
 - Most money comes from the needs of grown homes, not from food or passengers.

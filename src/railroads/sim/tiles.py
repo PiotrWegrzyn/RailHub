@@ -20,7 +20,7 @@ guns are forged from steel from the era steel comes in.
 
 What a unit of a tile's goods earns is its PRICE LIST: (demand ÷ supply) ** PRICE_POWER of its
 base, and that over supply ** SUPPLY_FALL, so prices start high while little is
-made and fall further the more the world makes, by more than half over the game. It is worked
+made and fall further the more the world makes, to about a fifth over the game. It is worked
 out from the levels alone, so it changes only when a tile goes up a level, and the player sees
 what a pick does to it before making it. A game's difficulty marks every price up or down by the
 same factor all game (Tiles.markup, railroads.sim.company.PRICE_FACTORS).
@@ -149,8 +149,8 @@ DEMAND_PICKS = 1
 MOST_APART = 2
 PRICE_POWER = 0.8
 # How much less a unit earns for every doubling of what its tile makes, besides the demand over
-# the supply: a fifth at 0.31.
-SUPPLY_FALL = 0.31
+# the supply: half at 1.
+SUPPLY_FALL = 1.0
 BENCHMARK_YEAR = 1850
 
 
@@ -207,7 +207,7 @@ BASE_LEVELS: Mapping[Tile, tuple[int, int]] = MappingProxyType(
     }
 )
 # The share of its base every supply and demand level below BASE_LEVELS takes away: about two thirds of
-# it made and wanted in FIRST_YEAR, at about its base price.
+# it made and wanted in FIRST_YEAR, at about one and a half times its base price.
 BEFORE_BASE: Mapping[Tile, tuple[float, float]] = MappingProxyType(
     {
         T.COAL: (0.04, 0.08),
@@ -227,28 +227,28 @@ BEFORE_BASE: Mapping[Tile, tuple[float, float]] = MappingProxyType(
 
 # The supply level each period begins at; a level counts in the last period begun below it.
 PERIODS = (1, 8, 14, 17, 21, 25, 30)
-# The share of its base every supply level above it adds to a tile, by period: about eight times
+# The share of its base every supply level above it adds to a tile, by period: about five times
 # its base by 2050, more a level later on, so that its price falls evenly against demand; coal
 # winds down in the last period, every level making less (COAL_WINDS_DOWN).
 SUPPLY_STEPS: Mapping[Tile, tuple[float, ...]] = MappingProxyType(
     {
-        T.COAL: (0.0, 0.12, 0.14, 0.18, 0.23, 0.31, -0.25),
-        T.ORE: (0.0, 0.12, 0.14, 0.18, 0.23, 0.31, 0.51),
-        T.WOOD: (0.0, 0.09, 0.14, 0.18, 0.23, 0.31, 0.51),
-        T.FARMING: (0.0, 0.09, 0.14, 0.18, 0.23, 0.31, 0.51),
-        T.ANIMALS: (0.0, 0.09, 0.14, 0.18, 0.23, 0.31, 0.50),
-        T.FOOD: (0.0, 0.09, 0.14, 0.18, 0.23, 0.31, 0.50),
-        T.HOUSEHOLD: (0.0, 0.10, 0.15, 0.19, 0.25, 0.33, 0.45),
-        T.PASSENGERS: (0.0, 0.11, 0.15, 0.19, 0.25, 0.33, 0.44),
-        T.MAIL: (0.0, 0.11, 0.15, 0.19, 0.25, 0.33, 0.44),
-        T.LUXURIES: (0.0, 0.11, 0.15, 0.19, 0.25, 0.33, 0.44),
-        T.OIL: (0.0, 0.12, 0.15, 0.19, 0.25, 0.33, 0.44),
-        T.STEEL: (0.0, 0.12, 0.15, 0.19, 0.25, 0.33, 0.44),
-        T.MACHINES: (0.0, 0.0, 0.16, 0.19, 0.26, 0.36, 0.50),
-        T.CHEMICALS: (0.0, 0.0, 0.16, 0.19, 0.26, 0.36, 0.50),
-        T.COPPER: (0.0, 0.0, 0.0, 0.21, 0.26, 0.38, 0.57),
-        T.VEHICLES: (0.0, 0.0, 0.0, 0.21, 0.26, 0.38, 0.57),
-        T.MODERN: (0.0, 0.0, 0.0, 0.0, 0.0, 0.44, 0.96),
+        T.COAL: (0.0, 0.069, 0.08, 0.103, 0.131, 0.177, -0.143),
+        T.ORE: (0.0, 0.069, 0.08, 0.103, 0.131, 0.177, 0.291),
+        T.WOOD: (0.0, 0.051, 0.08, 0.103, 0.131, 0.177, 0.291),
+        T.FARMING: (0.0, 0.051, 0.08, 0.103, 0.131, 0.177, 0.291),
+        T.ANIMALS: (0.0, 0.051, 0.08, 0.103, 0.131, 0.177, 0.286),
+        T.FOOD: (0.0, 0.051, 0.08, 0.103, 0.131, 0.177, 0.286),
+        T.HOUSEHOLD: (0.0, 0.057, 0.086, 0.109, 0.143, 0.189, 0.257),
+        T.PASSENGERS: (0.0, 0.063, 0.086, 0.109, 0.143, 0.189, 0.251),
+        T.MAIL: (0.0, 0.063, 0.086, 0.109, 0.143, 0.189, 0.251),
+        T.LUXURIES: (0.0, 0.063, 0.086, 0.109, 0.143, 0.189, 0.251),
+        T.OIL: (0.0, 0.069, 0.086, 0.109, 0.143, 0.189, 0.251),
+        T.STEEL: (0.0, 0.069, 0.086, 0.109, 0.143, 0.189, 0.251),
+        T.MACHINES: (0.0, 0.0, 0.091, 0.109, 0.149, 0.206, 0.286),
+        T.CHEMICALS: (0.0, 0.0, 0.091, 0.109, 0.149, 0.206, 0.286),
+        T.COPPER: (0.0, 0.0, 0.0, 0.12, 0.149, 0.217, 0.326),
+        T.VEHICLES: (0.0, 0.0, 0.0, 0.12, 0.149, 0.217, 0.326),
+        T.MODERN: (0.0, 0.0, 0.0, 0.0, 0.0, 0.251, 0.549),
     }
 )
 # The share of its base every demand level above it adds to what ordinary buyers want of a tile:
