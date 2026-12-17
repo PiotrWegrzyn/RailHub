@@ -430,14 +430,14 @@ ORANGE_FARMS = Ladder(
     own_pull=6.04,
 )
 
-# Vines grow on warm, sunny hillsides, less on the flat, never in the cold, the forest or the
+# Vines grow in the warm, as often on hillsides as on the flat, never in the cold, the forest or the
 # desert: rare, a handful to a map.
 VINEYARDS = Ladder(
     kinds=(BuildingKind.VINEYARD,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0, Vegetation.GRASS: 10.0},
-        relief={Relief.FLAT: 0.5, Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        relief={Relief.FLAT: 0.5, Relief.HILLS: 0.5, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.8, Temperature.HOT: 1.0},
         water={Terrain.RIVER: 1.5, Terrain.LAKE: 1.5},
     ),
@@ -945,7 +945,7 @@ RICE_PADDIES = Ladder(
     kinds=(BuildingKind.RICE_PADDY,),
     land=Land(
         vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.0, Vegetation.GRASS: 10.0},
-        relief={Relief.HILLS: 0.2, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.3, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.HOT: 1.2},
         water={Terrain.LAND: 1.0, Terrain.SEA: 1.0, Terrain.RIVER: 4.0, Terrain.LAKE: 4.0},
         most_latitude=RICE_LATITUDE,
@@ -993,7 +993,7 @@ MAIZE_FIELDS = Ladder(
 )
 
 # Tea grows in the warm, wet south and east of Asia (TEA_REGION: India, Ceylon, southern China,
-# Japan, Java), best on hillsides, never in desert, the cold or mountains.
+# Japan, Java), seldom on hillsides, never in desert, the cold or mountains.
 TEA_REGION = (65.0, 150.0, -10.0, 36.0)
 
 TEA_PLANTATIONS = Ladder(
@@ -1001,7 +1001,7 @@ TEA_PLANTATIONS = Ladder(
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.2},
-        relief={Relief.FLAT: 0.3, Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        relief={Relief.FLAT: 0.3, Relief.HILLS: 0.3, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0},
         water={Terrain.RIVER: 1.5, Terrain.LAKE: 1.5},
         region=TEA_REGION,
