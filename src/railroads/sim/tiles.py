@@ -524,13 +524,14 @@ def ordered_kinds() -> frozenset[BuildingKind]:
 
 
 # The tile level on a board each kind of bridge after wood is built from: stone once stone
-# is wanted at level 8, about 1869, steel and the flyovers it brings once steel and metals are
-# wanted at level 8, about 1879, and concrete once chemicals and building materials are wanted
+# is wanted at level 7, about 1857, steel and the flyovers it brings once steel and metals are
+# wanted at level 9, about 1893, so never before stone, as no tile gets more than MOST_APART
+# levels above the lowest, and concrete once chemicals and building materials are wanted
 # at level 11, about 1925.
 BRIDGES_OPENED_BY: Mapping[Bridge, tuple[Board, Tile, int]] = MappingProxyType(
     {
-        Bridge.STONE: (Board.DEMAND, T.ORE, 8),
-        Bridge.STEEL: (Board.DEMAND, T.STEEL, 8),
+        Bridge.STONE: (Board.DEMAND, T.ORE, 7),
+        Bridge.STEEL: (Board.DEMAND, T.STEEL, 9),
         Bridge.CONCRETE: (Board.DEMAND, T.CHEMICALS, 11),
     }
 )
