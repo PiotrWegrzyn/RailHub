@@ -1740,9 +1740,11 @@ it again, never through it. Platforms go with
 their station when it is bulldozed or moved. A station hands goods out and gathers them around
 every platform as well as its own cell. Level 4 is drawn as a junction station between two clock
 towers under a long glass shed, level 5 as a central station with a tall clock tower and three
-sheds, and an added platform as a stone island under a long canopy. Every month each station costs
-$150 in upkeep at the first level, $400, $1,200, $3,500 and $9,000 at the next, rising 2% a
-year, compounded, from the year play began, and each cell of track $2,
+sheds, and an added platform as a stone island under a long canopy. A station costs $15,000 to build and
+$50,000, $250,000, $1,500,000 and $10,000,000 to raise to levels 2 to 5, with its storage upgrades
+at the prices of 1850, a fifth more with every era after (`era_price`). Every year it costs 2% of
+what its level costs this era to keep: building it at level 1, the last raise above that, so $300
+a year at level 1 and $5,000 at level 3 in 1850. Every month each cell of track costs $2,
 twice as much where it is double and 4 times where it is quadruple, $40 more for each track where
 it is electric and $600 more for each beam of a maglev guideway, charged once a cell for
 the dearest track in it (`track_upkeep`). Building needs the cash for it, but upkeep is charged

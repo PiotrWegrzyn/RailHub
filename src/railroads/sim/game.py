@@ -4,7 +4,7 @@ paid for here.
 
 Each action returns an Outcome: what to tell the player, the cells that changed and whether it went
 ahead. Nothing is paid for unless it does, and the price told is what is paid. A station costs
-STATION_PRICE and clearing its site (railroads.sim.demolition), track what route_price says, the
+what the era asks (finance.station_price) and clearing its site (railroads.sim.demolition), track what route_price says, the
 bulldozer what clearing the cell does, and moving a station what a new one there would. Buildings
 in the way of track, a station, a platform or a facility move aside, and the bulldozer takes them
 down, at the price people's anger with the company sets (railroads.sim.anger), each raising it; it cools every few years, and the
@@ -32,7 +32,7 @@ from railroads.sim.demolition import (
     station_site_price,
     strangers,
 )
-from railroads.sim.finance import STATION_PRICE, Finances
+from railroads.sim.finance import Finances
 from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth
 from railroads.sim.happenings import Happenings, Headline
@@ -206,7 +206,9 @@ class Game:
         site = station_site_price(self.constructions, cell, anger, owners)
         if site is None:
             return Quote(None, problem="a building here can't be moved")
-        return self._leaving(STATION_PRICE + site, site, station_site(self.constructions, cell))
+        return self._leaving(
+            self.railway.station_price() + site, site, station_site(self.constructions, cell)
+        )
 
     def platform_quote(self, cell: Cell) -> Quote:
         """What clearing the cell for a platform costs, or why a platform can't go there."""
@@ -437,7 +439,7 @@ class Game:
         return Outcome(f"Station moved for {dollars(quote.price)}.{angered}", changed, ok=True)
 
     def _pay_for_station(self, site: float) -> None:
-        self.finances.spend(STATION_PRICE, "stations")
+        self.finances.spend(self.railway.station_price(), "stations")
         if site:
             self.finances.spend(site, "demolition")
 

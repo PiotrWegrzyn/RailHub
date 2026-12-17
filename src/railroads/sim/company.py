@@ -20,10 +20,9 @@ import numpy as np
 from railroads.sim.clock import END_YEAR, MONTH_NAMES
 from railroads.sim.constructions import Constructions
 from railroads.sim.finance import (
-    LEVEL_PRICES,
     START_CASH,
-    STATION_PRICE,
     TRAIN_RESALE,
+    level_price,
     storage_price,
     track_price,
 )
@@ -95,13 +94,14 @@ class CompanyValue:
 def station_cost(railway: Railway, station: Cell) -> float:
     """What a station as it stands would cost today: the station, its levels, its storage
     upgrades and its facilities."""
-    levels = sum(LEVEL_PRICES[: railway.level(station) - 1])
+    era = railway.era()
+    levels = sum(level_price(level, era) for level in range(1, railway.level(station) + 1))
     goods = railway.goods.get(station)
-    storage = sum(storage_price(n) for n in range(0 if goods is None else goods.storage))
+    storage = sum(storage_price(n, era) for n in range(0 if goods is None else goods.storage))
     facilities = sum(
         railway.facility_price(facility) for facility in railway.facilities_at(station)
     )
-    return STATION_PRICE + levels + storage + facilities
+    return levels + storage + facilities
 
 
 def shares_worth(owners: Owners) -> float:
