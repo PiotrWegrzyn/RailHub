@@ -1155,7 +1155,7 @@ class Railway:
             train.reroute_marks = 0
             train.reroute_waits = 0
             self.calls.leave_behind(train, leaving)
-            if train.cars:
+            if train.cars and not leaving.refuel_only:
                 trips = sum(trip_price(car, engine) for car in train.cars)
                 self.finances.spend(trips, "car trips")
                 train.leg -= trips

@@ -1899,7 +1899,8 @@ delivered), 34 passengers, 21 of mail, 55 of semi-bulk goods (potatoes, sugar, p
 chickens and others) or 89 of bulk goods (grain, rice, maize, soybeans, bread, coffee, refined
 sugar, coal, iron ore, sand, clay, limestone, salt and fertiliser). Every car costs $8 times the
 Fibonacci number of its generation (1, 2, 3, 5, 8, 13 and 21 for generations 1 to 7), and $1 more
-for every 10 it holds, each time the train leaves a stop with it, loaded or not: a bulk car of
+for every 10 it holds, each time the train leaves a stop with it, loaded or not, but not a stop where it only takes on
+fuel: a bulk car of
 generation 1 (55) costs $13 a trip, of generation 2 (89) $24, of generation 7 (987) $266, and a
 dining car its generation's price alone. A new train
 starts at its first stop. The window shows what the train pulls
