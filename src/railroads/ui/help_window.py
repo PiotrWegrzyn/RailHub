@@ -188,7 +188,7 @@ CARS_NOTE = (
     " next generation, and an engine pulls cars up to the generation its row on the Engines tab"
     " gives. Compare goods by what a car of them is worth, not only by the price of a unit."
     f" Every car costs {dollars(CAR_TRIP_PRICE)} each time its train leaves a stop, loaded or"
-    f" not, times {', '.join(f'{step:g}' for step in CAR_GENERATION_STEPS)} for generations 1"
+    f" not, but not a stop only for fuel, times {', '.join(f'{step:g}' for step in CAR_GENERATION_STEPS)} for generations 1"
     f" to {len(CAR_GENERATION_STEPS)}, and {dollars(CAR_PLACE_PRICE)} more for every"
     f" {CAR_PLACES} units it holds. From era {MIXED_CARS_ERA} a car can take whichever of up to"
     f" {MIX_MOST} goods of any kinds pays best."

@@ -179,7 +179,7 @@ def ride_rows(ride: Ride) -> list[tuple[str, float, str]]:
         (
             f"{ride.loaded} loaded cars",
             -ride.loaded_cars,
-            "Every car costs its trip each time the train leaves a stop with it",
+            "Every car costs its trip each time the train leaves a stop with it, but not one only for fuel",
         ),
         (
             f"{ride.empty} empty cars",

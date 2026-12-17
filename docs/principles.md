@@ -185,8 +185,9 @@ The ideas every change to the game should follow.
   further stage of a chain pays more. What a building earns a month at full output matters more
   than the price of a unit.
 - Every car costs something each time it leaves a stop, loaded or not, more the bigger it is, so
-  short, well-managed trains pay. A newer generation of car costs more by the Fibonacci numbers,
-  1, 2, 3, 5, 8, 13 and 21 times the first's: cheap at the start, dear at the end.
+  short, well-managed trains pay; a stop where it only takes on fuel costs nothing. A newer
+  generation of car costs more by the Fibonacci numbers, 1, 2, 3, 5, 8, 13 and 21 times the
+  first's: cheap at the start, dear at the end.
 - A home that grows wants more of everything: its reward for growing is that it uses more.
 - Blocks of flats are the reward: they take a lot of the late goods, such as cars and appliances;
   tenements take the same things, but less for each person living there.

@@ -636,6 +636,17 @@ def test_every_car_costs_its_generations_price_and_a_dollar_for_every_ten_it_hol
     assert railway.finances.month["car trips"] == pytest.approx(-sum(each))
 
 
+def test_cars_cost_nothing_leaving_a_stop_only_for_fuel() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop((6, 3), [Good.COAL], refuel_only=True), Stop((6, 20))]
+
+    railway.run(0.01)
+
+    assert railway.finances.month.get("car trips", 0.0) == 0.0
+
+
 def test_a_cars_trip_price_rises_by_the_fibonacci_numbers_with_its_generation() -> None:
     prices = [car_trip_price(0.0, generation) for generation in range(1, 8)]
 
