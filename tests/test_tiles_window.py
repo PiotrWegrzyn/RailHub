@@ -48,7 +48,7 @@ def test_every_tile_on_a_board_is_a_card_with_what_its_next_level_adds() -> None
     wood = next(card for card in shown if card.tile == Tile.WOOD)
 
     assert [card.tile for card in shown] == [tile for tile in Tile if tile in tiles.supply]
-    assert wood.adds == "next level +9% made"
+    assert wood.adds == "next level +5% made"
 
 
 def test_a_demand_card_says_who_its_next_level_lets_take_what() -> None:
@@ -202,7 +202,7 @@ def test_supply_marks_reach_twice_as_far_ahead_as_demand_ones() -> None:
 def test_a_mark_tells_what_its_level_adds_and_brings() -> None:
     lines = mark_tip(Board.SUPPLY, Tile.FARMING, 12)
 
-    assert lines == ["Level 12: +9% supply", "New engine for sale: Metropolitan A Class"]
+    assert lines == ["Level 12: +5% supply", "New engine for sale: Metropolitan A Class"]
 
 
 def test_a_farming_card_tells_its_next_level_puts_up_three_drawn_from_its_kinds() -> None:

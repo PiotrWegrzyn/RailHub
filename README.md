@@ -1304,11 +1304,11 @@ and they pick one there and confirm. The same two boards can be looked at any ti
 The game is balanced for 1850 (`BENCHMARK_YEAR`): every tile makes, is wanted and earns its base
 at the levels it has then when the lowest always go up (`BASE_LEVELS`), and a tile that comes
 later at the levels it comes at. Each level above adds a flat share of that base, not compounded:
-on supply its period's share, growing from about 9% a level after 1850 to about 50% after 2000
-(more for tiles that come later, up to 96% for modern goods), so that every tile's buildings make
-about eight times their base by 2050; on demand the same share every level, 31% for most tiles up
+on supply its period's share, growing from about 5% a level after 1850 to about 29% after 2000
+(more for tiles that come later, up to 55% for modern goods), so that every tile's buildings make
+about five times their base by 2050; on demand the same share every level, 31% for most tiles up
 to 67% for modern goods, about five times its base by 2050. Every price then falls from its base in
-1850 to about seven tenths of it in 2050. Each level below the base takes away a small share
+1850 to about a fifth of it in 2050. Each level below the base takes away a small share
 (4% on supply, 7–9% on demand), so before 1850 tiles make and are wanted about two thirds of it
 at about the base price. Supply raises only what buildings make and demand only what they take: a
 works that takes 100 and makes 50 takes 100 and makes 75 at +50% supply of what it makes, and
@@ -1768,13 +1768,13 @@ Advanced tab draws each good's way through the station from these, from the buil
 to those that take it, with last month's amounts over the arrows and the average under them.
 
 The figures in the table are a good's base; what a unit earns follows a price list
-(`railroads.sim.tiles`): 1.67 times its tile's demand over its supply, to the power of 0.8, both
-as many times their base as the levels give, and that over the supply to the power of 0.31, a
-fifth less for every doubling of what the tile makes. Prices change only when a tile goes up, on
+(`railroads.sim.tiles`): its tile's demand over its supply, to the power of 0.8, both as many
+times their base as the levels give, and that over the supply, half as much for every doubling
+of what the tile makes. Prices change only when a tile goes up, on
 1 January, and the supply and demand screen shows what each pick would do to them before it is
-made. So prices start high, about 1.75 times their base in 1830 when little is made, and since
-supply grows faster than demand they fall by more than half over the game: in 2050 every tile
-but coal earns about 0.6 of its base, and coal, winding down, about 1.5. The player's own
+made. So prices start high, about 1.6 times their base in 1804 when little is made, and they fall
+to about a fifth over the game: in 2050 every tile but coal earns about 0.2 of its base, and
+coal, winding down, about 0.75. The player's own
 buildings sell to their stations at that price too. The Reports window's Prices tab charts every
 tile's price over the years and lists the boards now. All of that is on Normal: Easy marks every
 price up 1.25 times and Hard down to 0.75 for the whole game (`Tiles.markup`), and the supply and

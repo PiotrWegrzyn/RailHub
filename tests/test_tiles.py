@@ -12,6 +12,7 @@ from railroads.sim.tiles import (
     COAL_WINDS_DOWN,
     FIRST_YEAR,
     SUPPLY_FALL,
+    SUPPLY_STEPS,
     TILE_GOODS,
     TILE_OF,
     Board,
@@ -44,7 +45,8 @@ def test_the_world_reaches_each_era_in_its_year_when_the_lowest_tiles_go_up() ->
 def test_every_supply_level_above_the_base_adds_its_periods_share_not_compounded() -> None:
     made = supply_factor(Tile.COAL, 1, 16)
 
-    assert made == pytest.approx(1.0 + 3 * 0.12 + 2 * 0.14)
+    steps = SUPPLY_STEPS[Tile.COAL]
+    assert made == pytest.approx(1.0 + 3 * steps[1] + 2 * steps[2])
 
 
 def test_every_supply_level_below_the_base_takes_away_its_share() -> None:
@@ -103,15 +105,13 @@ def test_every_good_earns_its_base_price_before_the_first_year_of_the_boards() -
     assert earned == pytest.approx(1.0)
 
 
-def test_every_tile_but_coal_makes_about_eight_and_all_are_wanted_about_five_times_by_2050() -> (
-    None
-):
+def test_every_tile_but_coal_makes_and_all_are_wanted_about_five_times_by_2050() -> None:
     boards = Tiles.until(2050).of_year(2050)
 
     made, wanted = boards.made, boards.wanted
 
     assert {tile: made[tile] for tile in Tile if tile != Tile.COAL} == {
-        tile: pytest.approx(8.0, abs=0.1) for tile in Tile if tile != Tile.COAL
+        tile: pytest.approx(5.0, abs=0.1) for tile in Tile if tile != Tile.COAL
     }
     assert wanted == {tile: pytest.approx(5.0, abs=0.1) for tile in Tile}
 
