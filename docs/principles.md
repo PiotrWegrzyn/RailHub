@@ -386,9 +386,12 @@ The ideas every change to the game should follow.
   other very strongly, and railway works go up by the towns the player's stations serve.
 - One set of rules for the whole history: the years before play starts run on the same rules as
   play, with no special factors for them.
-- A game starts on a honeycomb of seven hexagonal lots in the middle of its place, a quarter of its
-  land. Every hex grows every month, so the time to set up a game and to run a month grows with
-  the map; a quarter of the land starts and plays about three times as fast as the whole.
+- A game starts on a honeycomb of seven hexagonal lots, as many hexes on every map, about 200 km
+  across, where its place is most worth playing: on Poland round Kraków, so that it reaches the
+  mountains. A random place starts on a quarter of its land, in its middle. Every hex grows every
+  month, so the time to set up a game and to run a month grows with the land it starts on.
+- The maps are sorted by how hard they are to build on, Easy, Normal, Hard and Extreme, by what
+  their start holds: mountains, water and hills.
 - More land is bought a lot at a time, each a seventh of the starting land, at Fibonacci prices
   that keep a big map hard to get. What lies past the map's edge shows before it is bought, so
   nothing in it is a surprise.

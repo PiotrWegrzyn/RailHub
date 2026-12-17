@@ -123,15 +123,20 @@ A new game is set up first with:
   the US Northeast, California, the Colorado Rockies, Central Chile, Japan (Osaka to Nagoya),
   China's Yangtze delta and Southeast Australia, listed in `START_MAPS` in
   `src/railroads/maps/__init__.py`. Each is baked cut to its land, so some are long and thin or
-  wide, and all are 2 km a hex; a game starts on a honeycomb of seven big hexagons, or lots, in
-  the middle of the place, holding a quarter of its cells (`Lots.around_middle`): one lot in
-  the middle and six around it, each about 140 km across on Poland. A random place is cut the
-  same way. The cut is for speed: every hex grows every
+  wide, and all are 2 km a hex; a game starts on a honeycomb of seven big hexagons, or lots, 8,200 hexes about
+  200 km across on every map (`START_CELLS`), around the point each map sets (`StartMap.start`,
+  `Lots.around`): one lot in the middle and six around it, each about 80 km across. Poland starts
+  round Kraków, from the uplands to the Beskids and the Tatras. The new game page sorts the maps
+  by how hard they are, Easy, Normal, Hard and Extreme (`StartMap.level`), set by hand by what
+  their start holds: mountains, water and hills.A random place starts on a quarter of
+  its land, in its middle (`Lots.around_middle`). The cut is for speed: every hex grows every
   month, before play and in it, so setting up a game and running a month both take about as
   long as the map is big. On an M3 Pro, seed 7, Poland's whole land (131,500 hexes) grows to
-  1850 in 10.0 s and runs a month in 67 ms; half of it (65,700) in 5.6 s and 43 ms; the
-  quarter a game starts on (32,700) in 3.4 s and 24 ms; twice and four times the land take
-  18 s and 118 ms, 34 s and 214 ms. About 1 s and 5 ms of that does not shrink with the map.
+  1850 in 10.0 s and runs a month in 67 ms; half of it (65,700) in 5.6 s and 43 ms; a
+  quarter of it (32,700) in 3.4 s and 24 ms; twice and four times the land take
+  18 s and 118 ms, 34 s and 214 ms. About 1 s and 5 ms of that does not shrink with the map. On the code of 0.7.6 the
+  start round Kraków sets up in about 3.4 s and runs a month in 27 ms, against 8 s and 63 ms for
+  a quarter of Poland in its middle.
   The browser takes about twice as long. Drawing barely depends on the map's size, as only the
   chunks in view are drawn. The in-game help explains it under Map.
 

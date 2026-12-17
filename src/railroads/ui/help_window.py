@@ -2,7 +2,7 @@
 every good with what it earns, who makes and wants it and what a car of it holds and is worth,
 every engine with what it can do, when and with which supply level it is sold, the real engine it is
 drawn after and its story, what each kind of engine and each fuel is for, how towns work, the target
-set for the company and going bankrupt, and why a game starts on a quarter of its place."""
+set for the company and going bankrupt, and why a game starts on a small part of its place."""
 
 from dataclasses import dataclass
 
@@ -39,7 +39,7 @@ from railroads.sim.goods import (
     Need,
     merged_works,
 )
-from railroads.sim.lots import AROUND, FIRST_FOR_SALE, START_LOTS, land_price
+from railroads.sim.lots import AROUND, FIRST_FOR_SALE, START_CELLS, START_LOTS, land_price
 from railroads.sim.ports import (
     DRAW_RADIUS,
     SHIP_WAGONS,
@@ -121,18 +121,24 @@ GOAL_HELP = (
 )
 MAP_HELP = (
     (
-        f"A game starts on a honeycomb of {counted(len(START_LOTS))} big hexagons, or lots, in the"
-        f" middle of its place, holding {share_of(START_SHARE)} of it: one lot in the middle and"
-        f" {counted(len(AROUND))} around it, each about 140 km"
-        " across on Poland."
+        f"A game starts on a honeycomb of {counted(len(START_LOTS))} big hexagons, or lots,"
+        f" {START_CELLS:,} hexes about 200 km across on every map: one lot in the middle and"
+        f" {counted(len(AROUND))} around it, each about 80 km across. Each map starts where its"
+        " place is most worth playing, such as round Kraków on Poland, from the uplands to the"
+        " Tatras. A random place in the world starts on"
+        f" {share_of(START_SHARE)} of its land, in its middle."
+    ),
+    (
+        "The new game page sorts the maps by how hard they are to build on, Easy, Normal, Hard"
+        " and Extreme, by what their start holds: mountains no track crosses, water to bridge and"
+        " hills that make track dear."
     ),
     (
         f"Every hex of the map grows every month, from the year {HISTORY_START} before play and"
         " all through it, so the time to set up a new game and to run each month grows with the"
-        " map: twice the land takes about twice as long. A quarter of the land sets up and runs about three"
-        " times as fast as the whole place: Poland's towns grow to 1850 in about 3 seconds"
-        " instead of 10 on a fast computer, and a month takes about 25 ms instead of 70. In the"
-        " browser both take about twice as long."
+        " map: twice the land takes about twice as long. That is why a game starts on a small"
+        " part of its place: Poland's towns grow to 1850 in about 3.5 seconds on a fast computer,"
+        " and a month takes about 27 ms. In the browser both take about twice as long."
     ),
     (
         "The land around it can be bought a lot at a time, each"
