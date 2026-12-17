@@ -106,7 +106,7 @@ def test_a_bridge_still_to_come_cannot_be_built() -> None:
 def test_stone_bridges_open_with_ore_and_stone_demand_and_steel_ones_with_steel_demand() -> None:
     bridge_tiles = [
         (board, tile)
-        for board, level in ((Board.DEMAND, 7), (Board.DEMAND, 9))
+        for board, level in ((Board.DEMAND, 8), (Board.DEMAND, 9))
         for tile in Tile
         if Perk.BRIDGE in {perk.kind for perk in perks(board, tile, level)}
     ]
