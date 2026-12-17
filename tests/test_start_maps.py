@@ -118,7 +118,7 @@ def test_the_menu_tells_how_hard_a_map_is_how_much_land_a_game_starts_on_and_wha
 ):
     note = map_note(MapChoice.BRITAIN)
 
-    assert note.startswith("Normal. About 28,000 km² to start, in seven hexagonal lots. ")
+    assert note.startswith("Balanced. About 28,000 km² to start, in seven hexagonal lots. ")
     assert "Scotland" in note
 
 
@@ -149,5 +149,5 @@ def test_each_menu_opened_offers_its_own_seed(tmp_path: Path) -> None:
 def test_the_menu_lists_the_maps_from_the_easiest_to_the_hardest_and_the_test_map_last() -> None:
     groups = maps_by_level()
 
-    assert [level for level, _ in groups] == ["Easy", "Normal", "Hard", "Extreme", "Test"]
+    assert [level for level, _ in groups] == ["Balanced", "Hard", "Extreme", "Test"]
     assert MapChoice.NORWAY in dict(groups)["Extreme"]
