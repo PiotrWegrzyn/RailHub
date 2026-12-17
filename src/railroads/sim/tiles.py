@@ -135,7 +135,7 @@ TILE_GOODS: Mapping[Tile, tuple[Good, ...]] = MappingProxyType(
         Tile.MACHINES: (G.TOOLS, G.MACHINERY, G.GUNS),
         Tile.CHEMICALS: (G.CHEMICALS, G.CEMENT, G.FERTILISER),
         Tile.COPPER: (G.COPPER, G.RUBBER),
-        Tile.VEHICLES: (G.CARS, G.PLANES, G.TANKS),
+        Tile.VEHICLES: (G.CARS, G.TANKS),
         Tile.MODERN: (G.PLASTICS, G.APPLIANCES, G.ELECTRONICS),
     }
 )
@@ -890,7 +890,7 @@ TILE_ERAS: Mapping[Tile, int] = MappingProxyType(
 )
 GOOD_ERAS: Mapping[Good, int] = MappingProxyType(
     {
-        G.PLANES: 5,
+        G.PLANES: 7,
         G.TANKS: 5,
         G.SILVER: 1,
         G.GOLD: 1,
