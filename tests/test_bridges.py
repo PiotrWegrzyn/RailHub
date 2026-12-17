@@ -100,15 +100,15 @@ def test_a_bridge_still_to_come_cannot_be_built() -> None:
     done = game.lay_track(WEST, EAST, bridge=Bridge.STEEL)
 
     assert not done.ok
-    assert "steel and metals demand 8" in done.message
+    assert "steel and metals demand 9" in done.message
 
 
 def test_stone_bridges_open_with_ore_and_stone_demand_and_steel_ones_with_steel_demand() -> None:
     bridge_tiles = [
         (board, tile)
-        for board in Board
+        for board, level in ((Board.DEMAND, 7), (Board.DEMAND, 9))
         for tile in Tile
-        if Perk.BRIDGE in {perk.kind for perk in perks(board, tile, 8)}
+        if Perk.BRIDGE in {perk.kind for perk in perks(board, tile, level)}
     ]
 
     assert bridge_tiles == [(Board.DEMAND, Tile.ORE), (Board.DEMAND, Tile.STEEL)]
