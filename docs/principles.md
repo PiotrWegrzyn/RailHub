@@ -119,7 +119,7 @@ The ideas every change to the game should follow.
   and less, and to stay profitable the player has to carry more for less, investing well enough to
   keep buying the newest trains.
 - Supply and demand grow by tiles: every good belongs to a tile on two boards, supply and demand,
-  but faith and entertainment, which belong to none: what they are worth and how much of them is
+  but faith, entertainment and planes, which belong to none: what they are worth and how much of them is
   made and wanted never change.
   Every year two supply tiles and one demand tile go up a level, the ones the player picks, the
   lowest for picks not made, and no tile gets more than two levels above the lowest on its board.

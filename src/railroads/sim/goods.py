@@ -607,8 +607,8 @@ TRAVELLERS = (Good.PASSENGERS, Good.MAIL)
 # churches and venues that make them to the homes around.
 WIRED = frozenset({Good.ELECTRICITY, Good.FAITH, Good.ENTERTAINMENT})
 # Goods that belong to no supply or demand tile: what they are worth and how much of them is made
-# and wanted never change.
-UNTILED = frozenset({Good.FAITH, Good.ENTERTAINMENT})
+# and wanted never change, so an aircraft factory always builds one plane a month.
+UNTILED = frozenset({Good.FAITH, Good.ENTERTAINMENT, Good.PLANES})
 
 
 # How much more a building makes with all of what boosts it (boosts_of): its share of its boosts

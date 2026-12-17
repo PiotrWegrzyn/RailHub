@@ -883,7 +883,7 @@ window (H) lists the same.
 | Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk | 0.147 building materials |
 | Gun factory (era 2) | 60 guns | 32.4 steel (from era 2), 16.2 planks | 2.143 building materials |
 | Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 100 fuel (from era 2) | 303.5 building materials |
-| Aircraft factory (era 5) | 1 planes | 2,000 steel (from era 2), 150 copper (from era 4), 100 fuel (from era 2), 150 chemicals (from era 3), 200 plastics (from era 6), 1,000 castings (from 1800), 250 machinery (from era 3), 50 appliances (from era 6), 200 electronics (from era 6) | 628.5 building materials |
+| Aircraft factory (era 7) | 1 planes | 2,000 steel (from era 2), 150 copper (from era 4), 100 fuel (from era 2), 150 chemicals (from era 3), 200 plastics (from era 6), 1,000 castings (from 1800), 250 machinery (from era 3), 50 appliances (from era 6), 200 electronics (from era 6) | 628.5 building materials |
 | Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from oil and fuel demand 13) | 1.65 building materials |
 | Shipyard | 20 goods | 10.8 steel (from era 2), 5.4 planks | 0.7144 building materials |
 | Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 20 fuel (from oil and fuel demand 11), 0.275 building materials |
@@ -932,8 +932,8 @@ window (H) lists the same.
 | Mega gun factory (era 2) | 562.5 guns | 303.8 steel (from era 2), 151.9 planks | 20.09 building materials |
 | Big tank factory (era 5) | 45 tanks | 270 steel (from era 2), 375 fuel (from era 2) | 1,138 building materials |
 | Mega tank factory (era 5) | 112.5 tanks | 675 steel (from era 2), 937.5 fuel (from era 2) | 2,845 building materials |
-| Big aircraft factory (era 5) | 3.75 planes | 7,500 steel (from era 2), 562.5 copper (from era 4), 375 fuel (from era 2), 562.5 chemicals (from era 3), 750 plastics (from era 6), 3,750 castings (from 1800), 937.5 machinery (from era 3), 187.5 appliances (from era 6), 750 electronics (from era 6) | 2,357 building materials |
-| Mega aircraft factory (era 5) | 9.375 planes | 1.875e+04 steel (from era 2), 1,406 copper (from era 4), 937.5 fuel (from era 2), 1,406 chemicals (from era 3), 1,875 plastics (from era 6), 9,375 castings (from 1800), 2,344 machinery (from era 3), 468.8 appliances (from era 6), 1,875 electronics (from era 6) | 5,892 building materials |
+| Big aircraft factory (era 7) | 3.75 planes | 7,500 steel (from era 2), 562.5 copper (from era 4), 375 fuel (from era 2), 562.5 chemicals (from era 3), 750 plastics (from era 6), 3,750 castings (from 1800), 937.5 machinery (from era 3), 187.5 appliances (from era 6), 750 electronics (from era 6) | 2,357 building materials |
+| Mega aircraft factory (era 7) | 9.375 planes | 1.875e+04 steel (from era 2), 1,406 copper (from era 4), 937.5 fuel (from era 2), 1,406 chemicals (from era 3), 1,875 plastics (from era 6), 9,375 castings (from 1800), 2,344 machinery (from era 3), 468.8 appliances (from era 6), 1,875 electronics (from era 6) | 5,892 building materials |
 | Big cannery (1810) | 750 cans | 225 fruit, 75 steel (from era 2) | 13.5 building materials |
 | Mega cannery (1810) | 1,875 cans | 562.5 fruit, 187.5 steel (from era 2) | 33.75 building materials |
 | Big textile mill (1780) | 140.6 clothes, 22.5 luxury goods | 351.6 fibre, 33.75 silk | 4.746 building materials |
@@ -1003,10 +1003,10 @@ window (H) lists the same.
 | Saddler | 3 luxury goods | 50 leather | 0.875 building materials |
 | Manor |  | 60 food, 3 luxury goods (from 1700), 8 alcohol, 6 heating | 2 furniture, 0.5 furs, 3 cola (from food and drink demand 13) |
 | Hospital (1850) |  | 185 food, 37 chemicals (from era 3), 40 common goods, 18 heating, 18 glass | 37 wax |
-| Space center |  | 200 electronics (from era 6), 50 fuel (from era 2), 200 food | 1 planes (from era 5) |
+| Space center |  | 200 electronics (from era 6), 50 fuel (from era 2), 200 food | 1 planes (from era 7) |
 | Pear Company headquarters |  | 300 electronics (from era 6), 600 food |  |
 | Royal palace |  | 120 food, 60 wine, 20 porcelain | 12 furniture, 12 wax |
-| World's Fair hall |  | 120 goods, 40 electronics (from era 6), 2 cars (from era 4), 10 luxury goods (from 1700), 1 planes (from era 5), 60 common goods |  |
+| World's Fair hall |  | 120 goods, 40 electronics (from era 6), 2 cars (from era 4), 10 luxury goods (from 1700), 1 planes (from era 7), 60 common goods |  |
 | Big carpet weaver (1700) | 11.25 luxury goods | 45 fibre | 1.744 building materials |
 | Mega carpet weaver (1700) | 28.12 luxury goods | 112.5 fibre | 4.359 building materials |
 | Big clock maker (1880) | 11.25 luxury goods | 22.5 copper (from era 4), 11.25 glass | 0.5625 precious metals, 1.958 building materials |
@@ -1017,8 +1017,8 @@ window (H) lists the same.
 | Mega saddler | 28.12 luxury goods | 468.8 leather | 8.203 building materials |
 | Military outpost (1800) |  | 20 guns (from era 2), 30 food, 2 cars (from era 4), 10 heating, 30 common goods |  |
 | Military base (1800) |  | 60 guns (from era 2), 1 tanks (from era 5), 100 food, 6 cars (from era 4), 30 heating, 90 common goods |  |
-| Headquarters (1800) |  | 180 guns (from era 2), 5 tanks (from era 5), 1 planes (from era 5), 300 food, 18 cars (from era 4), 90 heating, 180 common goods |  |
-| Airport (1920) |  | 200 fuel (from era 2) | 1 planes (from era 5) |
+| Headquarters (1800) |  | 180 guns (from era 2), 5 tanks (from era 5), 1 planes (from era 7), 300 food, 18 cars (from era 4), 90 heating, 180 common goods |  |
+| Airport (1920) |  | 200 fuel (from era 2) | 1 planes (from era 7) |
 | Church | 99 faith | 1.2 wax | 1.2 incense, 10 bread, 1 wine, 0.117 building materials |
 | Basilica | 1,230 faith | 20 wax | 12 incense, 30 bread, 3 wine, 1.53 building materials |
 | Cathedral | 2,512 faith | 40 wax | 25 incense, 100 bread, 10 wine, 3.112 building materials |
@@ -1092,9 +1092,10 @@ only by wire (`WIRED`): a power plant hands it out as heating to the buildings a
 good, the nearest first and further (`WIRED_SHARES`), but no station gathers or stores it, so no train carries it; bringing a
 power plant its fuel warms the town around it. Faith and entertainment go the same way, from the
 churches and venues that make them to the homes around, and so does work, which every building but
-homes and churches makes by how satisfied it is, all of it at 100% (`WORK_MADE`). Faith and
-entertainment belong to no supply or demand tile, so
-what they are worth and how much of them is made and wanted never change (`UNTILED`). A station hands out the dearest heating first, as it
+homes and churches makes by how satisfied it is, all of it at 100% (`WORK_MADE`). Faith,
+entertainment and planes belong to no supply or demand tile, so
+what they are worth and how much of them is made and wanted never change (`UNTILED`): an aircraft
+factory always builds one plane a month. A station hands out the dearest heating first, as it
 does for every need. Cattle ranches and sheep farms eat a lot of wheat, alongside the bakeries and
 breweries, and their cattle and sheep go to tanneries and butchers. A butcher cuts from every
 animal its worth in meat, three times over (`MEAT_WORTH`): twelve units from a head of cattle, seven
@@ -1240,11 +1241,11 @@ judged on what they get like any other building, so a garrison that is kept supp
 faster than one left alone, though one left without supplies never dies out. Each military point sends and wants 12 passengers and 6 pieces of mail
 (outpost 3, base 9, headquarters 18), as much as a small town. Soldiers want guns, food, heating and common
 goods (outposts 35, 36, 6 and 24 a month, bases 110, 108, 18 and 72, headquarters 300, 324, 54
-and 200), cars from the fourth era, and tanks and planes from the fifth (outposts 3 tanks and no
-planes).
+and 200), cars from the fourth era, tanks from the fifth and planes from the seventh (outposts 3
+tanks and no planes).
 
-Gun factories open from 1800 where there is industry, one per 26,000 land cells. Aircraft and tank factories open with the fifth era (about 1933),
-one per 40,000 land cells each. Airports open from 1920 in big cities,
+Gun factories open from 1800 where there is industry, one per 26,000 land cells. Tank factories open with the fifth era (about 1933) and aircraft factories with the seventh
+(about 1974), one per 40,000 land cells each. Airports open from 1920 in big cities,
 one per 20,000 land cells; each sends and wants 120 passengers and 60 pieces of mail.
 
 ### Novelties
@@ -1325,8 +1326,8 @@ up or closes, and the (?) on it the odds of every building on this map.
 Once every supply tile reaches an era's level, the era comes with its generation of wagons and new
 tiles, on both boards at the lowest level there: oil and fuel and steel and metals at level 9
 (1843 when the lowest always go up), machines and tools and chemicals and building at 14 (1873),
-copper and rubber and vehicles at 18 (1901), tanks and planes, goods of the vehicles tile, at 22 (1933), modern goods at 25
-(1957), and the last wagons at 27 (1974). A good, the buildings that make it and those there only
+copper and rubber and vehicles at 18 (1901), tanks, goods of the vehicles tile, at 22 (1933), modern goods at 25
+(1957), and planes with the last wagons at 27 (1974). A good, the buildings that make it and those there only
 to buy it, such as car dealers, come into the game with its era, not in a year of their own, and
 the news of an era names them. A game that begins later starts on the boards the world
 grew to by then, every year the lowest tiles.
