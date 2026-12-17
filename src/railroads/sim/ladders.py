@@ -316,7 +316,7 @@ FARMS = Ladder(
     kinds=(BuildingKind.FARM,),
     land=Land(
         vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
-        relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.2, Temperature.HOT: 0.6},
         water={Terrain.RIVER: 4.0, Terrain.LAKE: 4.0},
     ),
@@ -332,7 +332,7 @@ ORCHARDS = Ladder(
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.2, Vegetation.FOREST: 0.1, Vegetation.GRASS: 10.0},
-        relief={Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.3, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.05, Temperature.HOT: 0.01},
         water={Terrain.RIVER: 3.0, Terrain.LAKE: 3.0},
     ),
@@ -422,7 +422,7 @@ ORANGE_FARMS = Ladder(
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0, Vegetation.GRASS: 10.0},
-        relief={Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.3, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
     ),
@@ -451,7 +451,7 @@ SUGAR_FIELDS = Ladder(
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
-        relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.6, Temperature.HOT: 1.0},
         water={Terrain.RIVER: 3.0, Terrain.LAKE: 2.0},
     ),
@@ -695,7 +695,7 @@ COTTON_FIELDS = Ladder(
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.0},
-        relief={Relief.HILLS: 0.0, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 1.5},
     ),
@@ -926,7 +926,7 @@ POTATO_FARMS = Ladder(
     kinds=(BuildingKind.POTATO_FARM,),
     land=Land(
         vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
-        relief={Relief.HILLS: 0.8, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.2, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.NORMAL: 0.8, Temperature.HOT: 0.05},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
     ),
@@ -945,7 +945,7 @@ RICE_PADDIES = Ladder(
     kinds=(BuildingKind.RICE_PADDY,),
     land=Land(
         vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.0, Vegetation.GRASS: 10.0},
-        relief={Relief.HILLS: 0.8, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.2, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.HOT: 1.2},
         water={Terrain.LAND: 1.0, Terrain.SEA: 1.0, Terrain.RIVER: 4.0, Terrain.LAKE: 4.0},
         most_latitude=RICE_LATITUDE,
@@ -963,7 +963,7 @@ SOY_FIELDS = Ladder(
     kinds=(BuildingKind.SOY_FIELD,),
     land=Land(
         vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
-        relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
         region=SOY_REGION,
@@ -983,7 +983,7 @@ MAIZE_FIELDS = Ladder(
     kinds=(BuildingKind.MAIZE_FIELD,),
     land=Land(
         vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.05, Vegetation.GRASS: 10.0},
-        relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.HOT: 1.2},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
     ),
@@ -1010,12 +1010,12 @@ TEA_PLANTATIONS = Ladder(
     own_pull=2.5244,
 )
 
-# Cattle graze open grassland and hills, the hot savanna as well as the mild plains.
+# Cattle graze open grassland, seldom hills, the hot savanna as well as the mild plains.
 CATTLE_RANCHES = Ladder(
     kinds=(BuildingKind.CATTLE_RANCH,),
     land=Land(
         vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.05, Vegetation.GRASS: 10.0},
-        relief={Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
     ),
     base=0.261,
     crowded_at=FARMS_CROWDED_OUT,
@@ -1031,14 +1031,20 @@ PIG_FARMS = replace(
     base=0.135,
     own_pull=0.54,
 )
-CHICKEN_FARMS = replace(PIG_FARMS, kinds=(BuildingKind.CHICKEN_FARM,), base=0.2565, own_pull=1.026)
+CHICKEN_FARMS = replace(
+    PIG_FARMS,
+    kinds=(BuildingKind.CHICKEN_FARM,),
+    land=replace(PIG_FARMS.land, relief={Relief.HILLS: 0.2, Relief.MOUNTAINS: 0.0}),
+    base=0.2565,
+    own_pull=1.026,
+)
 
 # Sheep graze dry steppe and hills, scattered like any farm, rarely in the heat or the cold.
 SHEEP_FARMS = Ladder(
     kinds=(BuildingKind.SHEEP_FARM,),
     land=Land(
         vegetation={Vegetation.BARREN: 1.5, Vegetation.FOREST: 0.05},
-        relief={Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.1, Temperature.HOT: 0.1},
     ),
     base=1.0,
@@ -1051,7 +1057,7 @@ FLAX_FIELDS = Ladder(
     kinds=(BuildingKind.FLAX_FIELD,),
     land=Land(
         vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
-        relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.NORMAL: 0.6, Temperature.HOT: 0.0},
         water={Terrain.LAND: 0.3, Terrain.RIVER: 3.0, Terrain.LAKE: 2.0},
     ),
@@ -1065,7 +1071,7 @@ HOP_GARDENS = Ladder(
     kinds=(BuildingKind.HOP_GARDEN,),
     land=Land(
         vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.05, Vegetation.GRASS: 10.0},
-        relief={Relief.HILLS: 0.9, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.3, Temperature.HOT: 0.2},
     ),
     base=0.19,
