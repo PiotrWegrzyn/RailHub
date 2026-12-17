@@ -109,7 +109,7 @@ def ladder_row(ladder: Ladder) -> list[object]:
         name(points),
         value,
         ladder.base,
-        pull if pull is not None else breeding.BREEDING_TIMES * ladder.base,
+        pull,
         mapping(bred.drawn_by),
         mapping(bred.shunned_by),
         mapping(ladder.needs),
@@ -140,7 +140,10 @@ BUILDING_COLUMNS = [
     ("points", "The kind of points its buildings give."),
     ("points each", "How many of them one gives."),
     ("base", "Chance a month in a cell before anything around, in CHANCE_UNITs (7.5e-8)."),
-    ("own pull", "What a served point, by its satisfaction squared, adds (homes per doubling)."),
+    (
+        "own pull",
+        "What a satisfied building of it adds, by its satisfaction squared (homes per point and doubling).",
+    ),
     ("drawn by", "Points around that draw it, each times its weight (breeding.DRAWN_BY)."),
     ("shunned by", "Points around its chance of coming up is divided by, one plus each."),
     ("needs", "Points the neighbourhood must hold before it has any chance."),
@@ -235,7 +238,7 @@ def trade_weight(kind: BuildingKind) -> float | None:
     took = sum(a * price_of(g) for g, a in taken)
     carried = {g: a for g, a in made.items() if g not in WIRED}
     if made and not carried:
-        car = 4000.0
+        car = 6680.0
     elif made:
         car = sum(a * price_of(g) for g, a in carried.items()) / sum(
             a / car_size(g) for g, a in carried.items()
@@ -246,7 +249,7 @@ def trade_weight(kind: BuildingKind) -> float | None:
         return None
     if given + took <= 0:
         return None
-    return 1 + 0.5 * log2((given + took) / 530) + 0.5 * log2(car / 4000) + kinds_penalty(len(taken))
+    return 1 + 0.5 * log2((given + took) / 885) + 0.5 * log2(car / 6680) + kinds_penalty(len(taken))
 
 
 def works_weight(recipe: Recipe) -> float:
@@ -269,7 +272,7 @@ def works_weight(recipe: Recipe) -> float:
         more
         + log2(dearer)
         + fewer_cars
-        + 0.25 * log2(trade / 1330)
+        + 0.25 * log2(trade / 2221)
         + kinds_penalty(kinds)
         - 0.5 * top
     )
@@ -363,7 +366,7 @@ def goods_row(good: Good) -> list[object]:
 
 GOODS_COLUMNS = [
     ("good", ""),
-    ("price $", "Market price: MARKET_TIMES (5) x PRICES."),
+    ("price $", "Market price: PRICES."),
     ("freight $", "What carrying a unit earns before scarcity: a fifth of its price."),
     ("tile", "The supply and demand tile it belongs to."),
     ("meets", "The categories of need it meets besides its own."),
@@ -401,14 +404,6 @@ def write_table(
 def rules_rows() -> list[list[object]]:
     rows: list[list[object]] = [
         ["CHANCE_UNIT", ladders.CHANCE_UNIT, "ladders.py", "What a base of 1 is, a month."],
-        ["BREEDING_TIMES", breeding.BREEDING_TIMES, "breeding.py", "Per doubling, x base."],
-        ["SERVED_OWN_TIMES", breeding.SERVED_OWN_TIMES, "breeding.py", "Works breed by own kind."],
-        [
-            "SERVED_CATEGORY_SHARE",
-            breeding.SERVED_CATEGORY_SHARE,
-            "breeding.py",
-            "Rest of industry.",
-        ],
         ["FAR_SHARE", breeding.FAR_SHARE, "breeding.py", "Ring two cells away, x near."],
         ["NEIGHBOURHOOD_STEPS", growth.NEIGHBOURHOOD_STEPS, "growth.py", "Cells counted around."],
         ["ANIMALS_DRAW", breeding.ANIMALS_DRAW, "breeding.py", "Animal farms draw butchers."],

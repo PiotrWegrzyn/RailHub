@@ -63,9 +63,10 @@ class Ladder:
     land: Land
     # The chance a turn puts one up in a cell, before what is around it, in CHANCE_UNITs.
     base: float = 0.0
-    # What each served point of its own kind in a cell adds there, in CHANCE_UNITs, for homes per
-    # doubling of what draws them; railroads.sim.breeding.BREEDING_TIMES times the base when not
-    # given.
+    # What each satisfied building of its first kind in a cell adds to the chance of another
+    # there, in CHANCE_UNITs, by the square of its satisfaction; for homes what each served point of
+    # population adds per doubling of what draws them. None only in games saved before every ladder
+    # had its own.
     own_pull: float | None = None
     # Points the neighbourhood must hold before the ladder has any chance there.
     needs: Mapping[Points, int] = field(default_factory=dict)

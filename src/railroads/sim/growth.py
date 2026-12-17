@@ -9,19 +9,16 @@ and for homes, so that they gather into towns,
 
     base + (base + pull x served) x log2(1 + drawing)
 
-where base is the ladder's base chance (in railroads.sim.ladders.CHANCE_UNIT), pull
-BREEDING_TIMES x base unless the ladder gives its own, as homes do so that few come up alone
-while towns still grow; served the points the buildings of its own kind of points give in the
-cell times the square of their satisfaction (railroads.sim.economy), so that half satisfied they
+where base is the ladder's base chance (in railroads.sim.ladders.CHANCE_UNIT), pull its own
+(Ladder.own_pull), what each of its satisfied buildings adds; served its buildings in the cell,
+for homes the points of population there, times the square of their satisfaction (railroads.sim.economy), so that half satisfied they
 breed a quarter as fast and at 150% more than twice as fast, and drawing the points around the cell
 that draw it, each times its weight in railroads.sim.breeding.DRAWN_BY: what draws and keeps
 away each kind of points by the kinds of points around, in the cell and the cells next to it,
 and FAR_SHARE as much in the ring of cells past them (NEIGHBOURHOOD_STEPS), unless FAR gives that
 ring a weight of its own. Points that keep a ladder away divide its chance of coming up by one
-plus them, each times its weight, and for homes their breeding too. Only kinds of points draw, never single kinds of building, but a
-works breeds by its own kind's served points SERVED_OWN_TIMES as strongly and by the rest of
-industry's only SERVED_CATEGORY_SHARE as strongly, so a served sawmill breeds sawmills and hardly
-any other works. So the base chance holds anywhere the land allows, good surroundings raise it
+plus them, each times its weight, and for homes their breeding too. Only kinds of points draw, never single kinds of building, and
+only a building's own kind breeds it: a served sawmill breeds sawmills. So the base chance holds anywhere the land allows, good surroundings raise it
 even where none of the kind stands yet, and what is satisfied breeds far faster wherever it
 stands. The player's buildings raise their ladder's
 chance in their cell, of more coming up and of merging, by their part of its buildings there
