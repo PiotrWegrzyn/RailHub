@@ -16,11 +16,9 @@ WORLD_LAND_FILE = MAPS_DIR / "world-land.npz"
 
 
 class Level(StrEnum):
-    """How hard a start map is to build on, set by hand by what its start holds: mountains no
-    track crosses, water to bridge, hills that make track dear."""
+    """How hard a start map is to build on, set by hand."""
 
-    EASY = "Easy"
-    NORMAL = "Normal"
+    BALANCED = "Balanced"
     HARD = "Hard"
     EXTREME = "Extreme"
 
@@ -54,7 +52,7 @@ START_MAPS = (
         "Lesser Poland: Kraków, Katowice and Tarnów, from the uplands to the Beskids and the "
         "Tatras.",
         start=(19.83, 50.045),
-        level=Level.NORMAL,
+        level=Level.BALANCED,
     ),
     StartMap(
         "germany",
@@ -62,7 +60,7 @@ START_MAPS = (
         Bounds(west=5.8, east=15.1, south=47.3, north=55.1),
         "Central Germany: Frankfurt, Hanover, Leipzig and Magdeburg, with the Harz between them.",
         start=(11.25, 51.8),
-        level=Level.EASY,
+        level=Level.HARD,
     ),
     StartMap(
         "france",
@@ -70,7 +68,7 @@ START_MAPS = (
         Bounds(west=-1.8, east=7.6, south=44.6, north=50.9),
         "Paris and its basin, east to Reims and south to the Loire at Orléans and Tours.",
         start=(2.35, 48.8),
-        level=Level.EASY,
+        level=Level.BALANCED,
     ),
     StartMap(
         "britain",
@@ -78,7 +76,7 @@ START_MAPS = (
         Bounds(west=-6.4, east=2.0, south=49.9, north=58.7),
         "Northern England and southern Scotland: Manchester, Leeds, Glasgow and Edinburgh.",
         start=(-1.9, 53.65),
-        level=Level.NORMAL,
+        level=Level.BALANCED,
     ),
     StartMap(
         "italy",
@@ -86,7 +84,7 @@ START_MAPS = (
         Bounds(west=8.6, east=15.6, south=40.9, north=46.6),
         "Bologna on the Po plain, across the Apennines to Florence and the Adriatic at Rimini.",
         start=(11.675, 44.42),
-        level=Level.HARD,
+        level=Level.BALANCED,
     ),
     StartMap(
         "moscow",
@@ -94,7 +92,7 @@ START_MAPS = (
         Bounds(west=33.4, east=41.8, south=53.5, north=58.0),
         "Moscow and the flat, forested land around it, with the upper Volga at Tver.",
         start=(37.62, 55.75),
-        level=Level.EASY,
+        level=Level.HARD,
     ),
     StartMap(
         "constantinople",
@@ -110,7 +108,7 @@ START_MAPS = (
         Bounds(west=5.6, east=14.0, south=45.0, north=48.2),
         "From Zürich over the high Alps to Lake Como, Bergamo and Trento: a few passes through.",
         start=(8.7, 47.35),
-        level=Level.EXTREME,
+        level=Level.HARD,
     ),
     StartMap(
         "norway",
@@ -126,7 +124,7 @@ START_MAPS = (
         Bounds(west=-78.6, east=-69.8, south=38.6, north=43.2),
         "New York and Philadelphia, with New Jersey between them and the Hudson valley to the north.",
         start=(-74.6, 40.35),
-        level=Level.NORMAL,
+        level=Level.BALANCED,
     ),
     StartMap(
         "california",
@@ -142,7 +140,7 @@ START_MAPS = (
         Bounds(west=-108.6, east=-102.4, south=37.0, north=41.0),
         "Denver and Colorado Springs, where the Great Plains run up against the Front Range.",
         start=(-104.95, 39.3),
-        level=Level.HARD,
+        level=Level.BALANCED,
     ),
     StartMap(
         "chile",
@@ -165,8 +163,8 @@ START_MAPS = (
         "China: the Yangtze delta",
         Bounds(west=116.0, east=122.4, south=28.6, north=33.4),
         "Nanjing, Suzhou and Hangzhou around Lake Tai on the delta, with hills to the south.",
-        start=(120.5, 31.1),
-        level=Level.HARD,
+        start=(120.19, 30.65),
+        level=Level.BALANCED,
     ),
     StartMap(
         "lands",
@@ -181,7 +179,7 @@ START_MAPS = (
         Bounds(west=144.0, east=153.4, south=-38.6, north=-32.6),
         "Canberra and the Snowy Mountains on the Great Dividing Range, down to the coast.",
         start=(149.0, -35.6),
-        level=Level.HARD,
+        level=Level.BALANCED,
     ),
 )
 

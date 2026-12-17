@@ -391,8 +391,7 @@ The ideas every change to the game should follow.
   across, where its place is most worth playing: on Poland round Kraków, so that it reaches the
   mountains. A random place starts on a quarter of its land, in its middle. Every hex grows every
   month, so the time to set up a game and to run a month grows with the land it starts on.
-- The maps are sorted by how hard they are to build on, Easy, Normal, Hard and Extreme, by what
-  their start holds: mountains, water and hills.
+- The maps are sorted by how hard they are to build on, Balanced, Hard and Extreme, set by hand.
 - More land is bought a lot at a time, each a seventh of the starting land, at Fibonacci prices
   that keep a big map hard to get. What lies past the map's edge shows before it is bought, so
   nothing in it is a surprise.
