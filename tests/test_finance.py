@@ -3,11 +3,17 @@ import pytest
 from railroads.sim.constructions import Track, TrackWidth
 from railroads.sim.finance import (
     ELECTRIC_TRACK_UPKEEP,
+    ERA_PRICE_RISE,
+    LEVEL_PRICES,
+    PRICES_ERA,
     START_CASH,
+    STATION_UPKEEP_SHARE,
     TRACK_PRICE,
     TRACK_WIDTH_FACTORS,
     WIRES_PRICE,
     Finances,
+    level_price,
+    station_upkeep,
     track_price,
     track_upkeep,
 )
@@ -106,3 +112,13 @@ def test_nothing_is_short_of_what_the_cash_covers() -> None:
     short = finances.short_of(1_000.0, "This track")
 
     assert short is None
+
+
+def test_a_station_keeps_for_a_share_of_its_last_level_at_this_era_price() -> None:
+    later = PRICES_ERA + 2
+
+    upkeep = station_upkeep(3, later)
+
+    price = LEVEL_PRICES[1] * (1 + ERA_PRICE_RISE) ** 2
+    assert level_price(3, later) == pytest.approx(price)
+    assert upkeep * 12 == pytest.approx(STATION_UPKEEP_SHARE * price)

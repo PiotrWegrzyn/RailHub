@@ -61,11 +61,12 @@ from railroads.sim.facilities import USES as FACILITY_USES
 from railroads.sim.facilities import price as facility_price_at
 from railroads.sim.finance import (
     LEVEL_PRICES,
-    STATION_UPKEEP,
-    STATION_UPKEEP_RISE,
     TRAIN_RESALE,
     Finances,
     car_trip_price,
+    level_price,
+    station_price,
+    station_upkeep,
     storage_price,
     track_upkeep,
 )
@@ -564,6 +565,10 @@ class Railway:
             return generation
         return min(generation, ENGINES[engine].top_generation)
 
+    def era(self) -> int:
+        """The era of the boards in play."""
+        return boards.of_year(self.year).era
+
     def wagon_era(self) -> int:
         """The newest generation of wagons the era of the boards in play has brought."""
         return min(boards.of_year(self.year).wagons, GENERATIONS)
@@ -895,7 +900,7 @@ class Railway:
     def upgrade_price(self, station: Cell) -> float | None:
         """What raising the station a level costs; None at the top level."""
         level = self.level(station)
-        return LEVEL_PRICES[level - 1] if level < MAX_LEVEL else None
+        return level_price(level + 1, self.era()) if level < MAX_LEVEL else None
 
     def upgrade(self, station: Cell) -> bool:
         """Raises the station a level, if it can go higher and there is the cash for it."""
@@ -913,9 +918,12 @@ class Railway:
         return max(0, allowed - len(self.constructions.platforms(station)))
 
     def station_upkeep(self, station: Cell) -> float:
-        """What a station costs to keep a month this year, by its level."""
-        rise = (1.0 + STATION_UPKEEP_RISE) ** max(0, self.year - self.first_year)
-        return STATION_UPKEEP[self.level(station) - 1] * rise
+        """What a station costs to keep a month, by its level and what that costs this era."""
+        return station_upkeep(self.level(station), self.era())
+
+    def station_price(self) -> float:
+        """What building a station costs this era."""
+        return station_price(self.era())
 
     def facilities_at(self, station: Cell) -> set[Facility]:
         """The facilities put up at a station, in it or beside it, the sand tower by its engine
@@ -1000,7 +1008,7 @@ class Railway:
 
     def storage_price(self, station: Cell) -> float:
         """What the station's next storage upgrade costs."""
-        return storage_price(self.station_goods(station).storage)
+        return storage_price(self.station_goods(station).storage, self.era())
 
     def add_storage(self, station: Cell) -> bool:
         """Adds the next storage upgrade's cars of room for each good to the station
