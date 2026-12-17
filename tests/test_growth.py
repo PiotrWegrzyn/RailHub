@@ -274,8 +274,9 @@ def test_farms_are_their_grass_weight_times_likelier_on_grassland() -> None:
     weights = FARMS.land.weights(tile_map)
 
     plain = PLAIN_FARMS.land.weights(tile_map)
-    assert weights[5, 5] == pytest.approx(FARMS.land.vegetation[Vegetation.GRASS] * plain[5, 5])
-    assert weights[0, 6] == pytest.approx(plain[0, 6])
+    grass = FARMS.land.vegetation[Vegetation.GRASS]
+    assert weights[5, 5] == pytest.approx(grass * plain[5, 5])
+    assert weights[0, 6] == pytest.approx(grass * plain[0, 6])
 
 
 def test_sixteen_houses_nearby_let_six_make_way_for_a_tenement_the_cells_own_first() -> None:

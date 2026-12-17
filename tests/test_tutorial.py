@@ -1581,7 +1581,7 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
     do_next(lambda: game.lay_track(ASHFORD_STATION, BROOKBY_STATION, TrackWidth.DOUBLE))
     do_next()
     do_next(lambda: setattr(schedules.all[1].stops[0], "wait_for_load", True))
-    do_next(months=4)
+    do_next(months=6)
     do_next(lambda: setattr(view, "selected", FURNITURE_WORKS))
     do_next(lambda: setattr(view, "selected", SAWMILLS))
     do_next(lambda: lay_forest_line(game))
