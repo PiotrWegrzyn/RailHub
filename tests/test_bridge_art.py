@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from builders import flat_map, layer, open_boards
-from railroads.sim.constructions import Constructions, Track, TrackWidth
+from railroads.sim.constructions import Constructions, Station, Track, TrackWidth
 from railroads.sim.game import Game
 from railroads.sim.routes import Bridging, plan_route
 from railroads.sim.tilemap import Terrain
@@ -95,6 +95,23 @@ def test_a_bridge_nothing_joins_at_its_far_end_stays_level_up_to_it() -> None:
     rises = [track.rise_at(bridge, share) for share in (0.0, 0.5, 1.0)]
 
     assert rises == [BRIDGE_RISE] * 3
+
+
+def test_a_bridge_between_two_stations_lies_level_with_them_and_is_drawn() -> None:
+    terrain = layer(14, 20, Terrain.LAND)
+    terrain[:, RIVER] = Terrain.RIVER
+    constructions = Constructions(flat_map(14, 20, terrain=terrain))
+    constructions.build(Station((7, RIVER - 1)))
+    bridge = Track((7, RIVER), (0, 6), bed=TrackBed.BRIDGE, bridge=Bridge.STEEL)
+    constructions.build(bridge)
+    constructions.build(Station((7, RIVER + 1)))
+    projection = PixelProjection.of(constructions.tile_map.grid, 0.0, 1.0)
+    track = TrackArt(constructions.tile_map, constructions, projection)
+
+    shapes = track.shapes([bridge], 0, 0, *projection.size, 2, 1, lifted=False)
+
+    assert [track.rise_at(bridge, share) for share in (0.0, 0.5, 1.0)] == [0.0] * 3
+    assert shapes is not None
 
 
 def test_track_beside_a_bridge_climbs_from_the_ground_to_its_deck() -> None:
