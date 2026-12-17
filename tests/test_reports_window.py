@@ -8,7 +8,7 @@ from railroads.sim.company import CompanyValue, Goal
 from railroads.sim.finance import Finances
 from railroads.sim.goods import Good
 from railroads.sim.stats import History
-from railroads.sim.tiles import PRICE_LEVEL, Tile, Tiles
+from railroads.sim.tiles import Tile, Tiles
 from railroads.ui.reports_window import (
     MOST_YEAR_TICKS,
     ReportsWindow,
@@ -235,7 +235,7 @@ def test_a_tiles_price_line_runs_year_by_year_from_when_it_came() -> None:
 
     assert xs[0] == 1843.0
     assert xs[-1] == 1850.0
-    assert ys[-1] == pytest.approx(100.0 * PRICE_LEVEL)
+    assert ys[-1] == pytest.approx(100.0)
 
 
 def test_the_window_draws_the_prices(frame: None) -> None:

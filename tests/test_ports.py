@@ -14,6 +14,7 @@ from railroads.sim.ports import (
     LOW_TIERS,
     STORE_MONTHS,
     TIER_GOODS,
+    TIER_VALUES,
     Port,
     Slot,
     Tier,
@@ -37,7 +38,10 @@ def port_town(*ports: tuple[tuple[int, int], BuildingKind], year: int = 1900) ->
 def test_a_ports_monthly_amount_is_its_tiers_value_at_the_goods_base_price() -> None:
     amounts = [monthly(Good.LIMESTONE, Tier.COMMON), monthly(Good.STEEL, Tier.EPIC)]
 
-    assert amounts == [600 / PRICES[Good.LIMESTONE], 4800 / PRICES[Good.STEEL]]
+    assert amounts == [
+        TIER_VALUES[Tier.COMMON] / PRICES[Good.LIMESTONE],
+        TIER_VALUES[Tier.EPIC] / PRICES[Good.STEEL],
+    ]
 
 
 @pytest.mark.parametrize(

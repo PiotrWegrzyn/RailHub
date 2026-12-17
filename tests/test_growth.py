@@ -8,20 +8,15 @@ from growing import NO_TRADE, build, make_map, only
 from builders import flat_map, layer
 from railroads.sim.breeding import (
     AIRCRAFT_DRAW,
-    BREEDING_TIMES,
     DRAWN_BY,
-    EDGE_OF_TOWN,
-    HEAVY_PULL,
-    SERVED_CATEGORY_SHARE,
-    SERVED_OWN_TIMES,
-    WORKS_PULL,
     breeding_of,
 )
 from railroads.sim.constructions import CELL_SPACE, Building, BuildingKind, Constructions
 from railroads.sim.dying import UNDYING
+from railroads.sim.goods import HOMES
 from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth, _allowed, _kept_away, _on_land
-from railroads.sim.ladder_types import Merge, TownLevel
+from railroads.sim.ladder_types import Ladder, Merge, TownLevel
 from railroads.sim.ladders import (
     ALSO_GIVES,
     BAKERIES,
@@ -403,9 +398,7 @@ def industry_trade(tile_map: TileMap, cell: tuple[int, int]) -> Trade:
 
 
 @pytest.mark.parametrize(("people", "industry"), [(0, 0), (6, 0), (0, 1)])
-def test_a_served_factory_breeds_by_its_own_kind_and_a_tenth_as_much_by_industry(
-    people: int, industry: int
-) -> None:
+def test_a_served_factory_breeds_by_its_own_kind_alone(people: int, industry: int) -> None:
     tile_map = make_map()
     constructions = Constructions(tile_map)
     build(constructions, (5, 5), BuildingKind.FACTORY, 1)
@@ -422,7 +415,7 @@ def test_a_served_factory_breeds_by_its_own_kind_and_a_tenth_as_much_by_industry
 
     steel = industry * growth.rule.points[BuildingKind.STEEL_MILL][1]
     drawing = people + value + steel
-    served = (SERVED_OWN_TIMES + SERVED_CATEGORY_SHARE) * value
+    served = 1.0
     coming = breeding.spawn * (1 + np.log2(1 + drawing))
     assert points == Points.INDUSTRY
     assert growth.chances(FACTORIES)[5, 5] == pytest.approx(
@@ -877,12 +870,12 @@ def test_a_steel_mill_keeps_homes_away_beside_it_and_draws_them_from_further(
     assert bool(near_mill > alone) is draws
 
 
-def test_bakeries_give_food_points_but_breed_like_works_that_merge() -> None:
+def test_bakeries_give_food_points_but_breed_by_their_own_bakeries() -> None:
     bread = breeding_of(BAKERIES, POINTS)
 
     assert bread.own == Points.FOOD
     assert bread.spawn == pytest.approx(CHANCE_UNIT * BAKERIES.base)
-    assert bread.pull == pytest.approx(CHANCE_UNIT * WORKS_PULL)
+    assert bread.pull == pytest.approx(CHANCE_UNIT * BAKERIES.own_pull)
     assert bread.served_by == {BuildingKind.BAKERY: 1 / POINTS[BuildingKind.BAKERY][1]}
 
 
@@ -896,27 +889,16 @@ def test_a_satisfied_sawmill_breeds_sawmills_more_strongly_than_works_that_merge
     assert sawmills.pull > bakeries.pull
 
 
-@pytest.mark.parametrize(
-    "kind", [BuildingKind.TEXTILE_MILL, BuildingKind.BREWERY, BuildingKind.CLOCK_MAKER]
-)
-def test_every_works_that_merges_breeds_by_its_own_works_whatever_points_they_give(
-    kind: BuildingKind,
+@pytest.mark.parametrize("ladder", [ladder for ladder in LADDERS if ladder.kinds[0] not in HOMES])
+def test_every_building_but_homes_breeds_by_its_own_buildings_at_its_own_pull(
+    ladder: Ladder,
 ) -> None:
-    (ladder,) = [ladder for ladder in LADDERS if ladder.kinds[0] == kind]
+    kind = ladder.kinds[0]
 
     breeding = breeding_of(ladder, POINTS)
 
-    assert breeding.pull == pytest.approx(CHANCE_UNIT * WORKS_PULL)
+    assert breeding.pull == pytest.approx(CHANCE_UNIT * ladder.own_pull)
     assert breeding.served_by == {kind: 1 / POINTS[kind][1]}
-
-
-def test_heavy_industry_breeds_as_much_more_as_the_people_at_the_edge_of_a_town_keep_it_away() -> (
-    None
-):
-    breeding = breeding_of(STEEL_MILLS, POINTS)
-
-    assert breeding.pull == pytest.approx(CHANCE_UNIT * HEAVY_PULL)
-    assert HEAVY_PULL == pytest.approx(WORKS_PULL * _kept_away(np.array([EDGE_OF_TOWN]))[0])
 
 
 def test_homes_are_pulled_to_towns_by_their_own_chance_pull_not_their_base_chance() -> None:
@@ -925,7 +907,6 @@ def test_homes_are_pulled_to_towns_by_their_own_chance_pull_not_their_base_chanc
     pull = towns.pull
 
     assert pull == pytest.approx(CHANCE_UNIT * TOWNS.own_pull)
-    assert pull != pytest.approx(BREEDING_TIMES * CHANCE_UNIT * TOWNS.base)
 
 
 def test_a_served_sawmill_breeds_sawmills_and_no_works_that_merge() -> None:
