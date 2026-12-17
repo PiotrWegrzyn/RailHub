@@ -18,13 +18,14 @@ from railroads.sim.company import BANKRUPT_MONTHS, BOOK_SHARE, TARGETS, Difficul
 from railroads.sim.constructions import BuildingKind, TrackWidth
 from railroads.sim.demolition import DEMOLITION_PER_POINT
 from railroads.sim.finance import (
+    ERA_PRICE_RISE,
     LEVEL_PRICES,
-    STATION_UPKEEP,
-    STATION_UPKEEP_RISE,
+    PRICES_ERA,
     TRACK_PRICE,
     TRACK_UPKEEP,
     TRACK_WIDTH_FACTORS,
     TRACK_WIDTH_UPKEEP_FACTORS,
+    station_upkeep,
 )
 from railroads.sim.game import Game
 from railroads.sim.goods import (
@@ -1277,7 +1278,8 @@ GOODS: tuple[Step, ...] = (
             (
                 f"Up to level {REACH_LEVEL} each level reaches a cell further. Level 2 costs "
                 f"{dollars(LEVEL_PRICES[0])}, and the station's upkeep goes from "
-                f"{dollars(STATION_UPKEEP[0])} to {dollars(STATION_UPKEEP[1])} a month, so raise "
+                f"{dollars(station_upkeep(1, PRICES_ERA))} to "
+                f"{dollars(station_upkeep(2, PRICES_ERA))} a month, so raise "
                 "one where there is more to reach. You have been given the money."
             ),
         ),
@@ -1693,8 +1695,9 @@ COMPANY: tuple[Step, ...] = (
         (
             (
                 "Stations and track cost money every month, even with no train running. A station "
-                f"of level 1 costs {dollars(STATION_UPKEEP[0])} and of level 2 "
-                f"{dollars(STATION_UPKEEP[1])}, and {STATION_UPKEEP_RISE:.0%} more every year. "
+                f"of level 1 costs {dollars(station_upkeep(1, PRICES_ERA))} and of level 2 "
+                f"{dollars(station_upkeep(2, PRICES_ERA))}, {ERA_PRICE_RISE:.0%} more with "
+                "every era. "
                 "Reports list what came in and what went out, by month, quarter or year."
             ),
         ),

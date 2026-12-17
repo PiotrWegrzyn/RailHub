@@ -288,9 +288,9 @@ The ideas every change to the game should follow.
   full the one that pays most. Cars weigh what they really load: from the front, each takes only
   what its engine can still pull it full of, and one with nothing light enough stays behind.
 - Physical limits shape the network: a train's fuel range makes the player build refuelling stops.
-- Running an engine costs the same every year; only station upkeep rises, by a fixed 2% a year.
-- Bigger things cost disproportionately more to keep: a station's upkeep doubles with each level
-  and rises every year.
+- Running an engine costs the same every year. A station, its levels and its storage cost a fifth
+  more with every era, and a station costs 2% of its level's price a year to keep: what building it
+  costs at level 1, what the last raise costs above that, at this era's prices.
 - The player can see why numbers changed: charts and breakdowns of prices and spending.
 - Track is a network, not links from A to B. A train always takes the shortest way through it and
   may turn round at a station.

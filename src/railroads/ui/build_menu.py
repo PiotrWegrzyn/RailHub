@@ -26,6 +26,7 @@ from railroads.sim.demolition import (
 from railroads.sim.facilities import REACH as FACILITY_REACH
 from railroads.sim.finance import (
     ELECTRIC_TRACK_UPKEEP,
+    ERA_PRICE_RISE,
     MAGLEV_TRACK_PRICE,
     MAGLEV_TRACK_UPKEEP,
     STATION_PRICE,
@@ -138,7 +139,10 @@ TURN = "Q or the mouse wheel turns its track."
 CLEARING = "Clearing a cell costs what moving the buildings there aside does."
 # The rest of what each tool does and what it costs, in a (?) beside its hint.
 DETAILS = {
-    Tool.STATION: f"A station costs {dollars(STATION_PRICE)}. {CLEARING} {TURN} {CANCEL}",
+    Tool.STATION: (
+        f"A station costs {dollars(STATION_PRICE)} in 1850, {ERA_PRICE_RISE:.0%} more with every era. "
+        f"{CLEARING} {TURN} {CANCEL}"
+    ),
     Tool.TRACK: (
         "Starting or ending on track joins it; laying it along your track widens or electrifies "
         f"that. {CANCEL}\n\n"
@@ -171,7 +175,7 @@ DETAILS = {
         f"{TURN} {CLEARING} {CANCEL}"
     ),
     Tool.MOVE_STATION: (
-        f"{dollars(STATION_PRICE)} and clearing the cell. Its trains, name and goods go with "
+        f"What a new station costs and clearing the cell. Its trains, name and goods go with "
         f"it; its level and storage start again. {TURN} {CLEARING} {CANCEL}"
     ),
 }
