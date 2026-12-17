@@ -711,10 +711,11 @@ def _inputs(recipe: Recipe, year: int) -> Mapping[Need, float]:
 
 
 # How many works of a kind merge into each next size up (railroads.sim.constructions.MERGED):
-# three into a big one and two big ones into a mega one; and how much more than they made apart
-# the merged one makes, with each size.
+# three into a big one and two big ones into a mega one; and how many times what one works makes
+# a big one and a mega one make: a big one three and a half times, a mega one two and a half times
+# what a big one does.
 MERGING = (3, 2)
-MERGE_BONUS = 1.25
+MERGED_MAKES = (3.5, 8.75)
 
 
 def merging(size: int) -> int:
@@ -758,12 +759,12 @@ MIRACLES = frozenset({BuildingKind.ST_PETERS})
 
 def _with_merged(recipes: dict[BuildingKind, Recipe]) -> dict[BuildingKind, Recipe]:
     """The recipes with those of every big and mega works: the same inputs a unit, making as
-    much as the works merged into it, and MERGE_BONUS more with each size."""
+    many times as much as one works as its size makes (MERGED_MAKES)."""
     merged = dict(recipes)
     for kind, sizes in MERGED.items():
         recipe = recipes[kind]
         for step, grown in enumerate(sizes, start=1):
-            times = merged_works(step) * MERGE_BONUS**step
+            times = MERGED_MAKES[step - 1]
             other = recipe.other and replace(recipe.other, most=recipe.other.most * times)
             merged[grown] = replace(recipe, most=recipe.most * times, other=other)
     return merged
@@ -1335,7 +1336,7 @@ WORK_MADE: Mapping[BuildingKind, float] = MappingProxyType(
     {
         **_WORK_MADE,
         **{
-            grown: _WORK_MADE[kind] * merged_works(step) * MERGE_BONUS**step
+            grown: _WORK_MADE[kind] * MERGED_MAKES[step - 1]
             for kind, sizes in MERGED.items()
             for step, grown in enumerate(sizes, start=1)
         },

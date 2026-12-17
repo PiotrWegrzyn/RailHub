@@ -31,7 +31,7 @@ from railroads.sim.constructions import PORT_KINDS, BuildingKind
 from railroads.sim.finance import CAR_GENERATION_STEPS, CAR_PLACE_PRICE, CAR_PLACES, CAR_TRIP_PRICE
 from railroads.sim.goods import (
     FREIGHT_SHARE,
-    MERGE_BONUS,
+    MERGED_MAKES,
     MIX_MOST,
     RANK_WEIGHT_REST,
     RANK_WEIGHTS,
@@ -217,9 +217,9 @@ BUILDINGS_NOTE = (
     + f" and each one after them {RANK_WEIGHT_REST:g}; bonus goods can lift it above 100%."
     " Homes want twice what they must have, the second half a bonus. Works merge as they"
     f" gather: {merged_works(1)} works of a kind become a big one, making"
-    f" {merged_works(1) * MERGE_BONUS:g} times as much as one, and"
+    f" {MERGED_MAKES[0]:g} times as much as one, and"
     f" {merged_works(2) // merged_works(1)} big ones a mega one, making"
-    f" {merged_works(2) * MERGE_BONUS**2:.3g} times as much."
+    f" {MERGED_MAKES[1]:g} times as much."
     " Right click a building on the map to see what it traded last month: red lines come from"
     " every place that brought it something, or whose goods a works still had in stock, green ones"
     " go to every place that took what it made."

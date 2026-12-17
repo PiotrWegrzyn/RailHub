@@ -28,7 +28,6 @@ from railroads.sim.ladders import (
     LADDERS,
     LOGGING_CAMPS,
     MINES,
-    OPEN_FIELD,
     POINTS,
     PORTS,
     SHIPYARDS,
@@ -46,7 +45,11 @@ from railroads.sim.surroundings import Land
 from railroads.sim.tilemap import Relief, Temperature, Terrain, TileMap, Vegetation
 from railroads.sim.trade import Trade
 
-PLAIN_FARMS = replace(FARMS, crowded_at=None, land=replace(FARMS.land, open_field=1.0))
+PLAIN_FARMS = replace(
+    FARMS,
+    crowded_at=None,
+    land=replace(FARMS.land, vegetation={**FARMS.land.vegetation, Vegetation.GRASS: 1.0}),
+)
 
 
 def test_an_empty_map_has_the_base_chance_on_flat_grass_away_from_water() -> None:
@@ -265,26 +268,14 @@ def test_farms_never_grow_where_enough_people_live_nearby(houses: int, grows: bo
     assert bool(chance > 0) is grows
 
 
-def test_farms_are_open_field_times_likelier_on_flat_grassland() -> None:
+def test_farms_are_their_grass_weight_times_likelier_on_grassland() -> None:
     tile_map = make_map()
 
     weights = FARMS.land.weights(tile_map)
 
     plain = PLAIN_FARMS.land.weights(tile_map)
-    assert weights[5, 5] == pytest.approx(OPEN_FIELD * plain[5, 5])
+    assert weights[5, 5] == pytest.approx(FARMS.land.vegetation[Vegetation.GRASS] * plain[5, 5])
     assert weights[0, 6] == pytest.approx(plain[0, 6])
-
-
-def test_only_one_farm_turn_in_three_goes_ahead_where_something_stands_already() -> None:
-    constructions = Constructions(make_map())
-    build(constructions, (5, 5), BuildingKind.ORCHARD, 1)
-    growth = Growth(constructions, NO_TRADE)
-    rng = np.random.default_rng(0)
-
-    fell_through = [growth._not_open(FARMS, (5, 5), rng) for _ in range(3000)]
-
-    assert np.mean(fell_through) == pytest.approx(1 - 1 / OPEN_FIELD, abs=0.03)
-    assert not growth._not_open(FARMS, (8, 8), rng)
 
 
 def test_sixteen_houses_nearby_let_six_make_way_for_a_tenement_the_cells_own_first() -> None:

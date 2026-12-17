@@ -273,8 +273,6 @@ def _land(land: Land) -> str:
         rules.append(
             f"only between {_degrees(west, east, 'E', 'W')} and {_degrees(south, north, 'N', 'S')}"
         )
-    if land.open_field != 1.0:
-        rules.append(f"empty flat grass x{land.open_field:g}")
     return ", ".join(rules)
 
 

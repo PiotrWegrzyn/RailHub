@@ -130,7 +130,7 @@ from railroads.sim.station_trade import StationTrade
 from railroads.sim.stats import History
 from railroads.sim.steps import Steps, finish
 from railroads.sim.surroundings import Land, Surroundings
-from railroads.sim.tilemap import REFERENCE_LAND, Relief, Terrain, TileMap, Vegetation
+from railroads.sim.tilemap import REFERENCE_LAND, Terrain, TileMap
 from railroads.sim.tiles import (
     KIND_OPENED_BY,
     SUPPLY_ORDERS,
@@ -1154,7 +1154,7 @@ class Growth:
             and self.as_many_as_first(ladder) >= self._land_cells // ladder.land_cells_each
         ):
             return set()
-        if not allows(ladder, cell) or self._not_open(ladder, cell, rng):
+        if not allows(ladder, cell):
             return set()
         if not self.inputs_on_map(ladder):
             return set()
@@ -1493,16 +1493,6 @@ class Growth:
         if stood is None:
             stood = self._stood[kind] = self._built.get(kind, 0) > 0
         return stood
-
-    def _not_open(self, ladder: Ladder, cell: Cell, rng: np.random.Generator) -> bool:
-        """Whether a turn on flat grassland that is not empty falls through, as all but one in
-        the land's open field weight do."""
-        if ladder.land.open_field == 1.0 or not self.constructions.at(cell):
-            return False
-        tile = self.constructions.tile_map.tile(cell)
-        if tile.relief != Relief.FLAT or tile.vegetation != Vegetation.GRASS:
-            return False
-        return bool(rng.random() * ladder.land.open_field >= 1.0)
 
     def ladder_allows(self, ladder: Ladder, cell: Cell) -> bool:
         """Whether the ladder's own caps let one more of its first kind go up in the cell."""

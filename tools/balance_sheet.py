@@ -407,7 +407,6 @@ def rules_rows() -> list[list[object]]:
         ["FAR_SHARE", breeding.FAR_SHARE, "breeding.py", "Ring two cells away, x near."],
         ["NEIGHBOURHOOD_STEPS", growth.NEIGHBOURHOOD_STEPS, "growth.py", "Cells counted around."],
         ["ANIMALS_DRAW", breeding.ANIMALS_DRAW, "breeding.py", "Animal farms draw butchers."],
-        ["OPEN_FIELD", ladders.OPEN_FIELD, "ladders.py", "Fields on open flat grass."],
         ["FARMS_CROWDED_OUT", ladders.FARMS_CROWDED_OUT, "ladders.py", "Fields go here."],
         ["KEY_LEAST", growth.KEY_LEAST, "growth.py", "Oil wells, refineries kept."],
         ["CLEARING_PER_POINT", forests.CLEARING_PER_POINT, "forests.py", "A month a cell."],
