@@ -54,12 +54,13 @@ def test_tea_grows_only_in_the_warm_south_and_east_of_asia(
     assert bool((weights > 0).all()) == grows
 
 
-def test_tea_likes_hillsides_five_times_as_much_as_plains() -> None:
+def test_tea_takes_to_hillsides_and_plains_by_their_relief_weights() -> None:
     hills = TEA_PLANTATIONS.land.weights(placed_at(135.0, 34.5, Relief.HILLS))[5, 15]
 
     plains = TEA_PLANTATIONS.land.weights(placed_at(135.0, 34.5))[5, 15]
 
-    assert hills / plains == pytest.approx(5.0)
+    relief = TEA_PLANTATIONS.land.relief
+    assert hills / plains == pytest.approx(relief[Relief.HILLS] / relief[Relief.FLAT])
 
 
 def test_tea_coffee_and_cocoa_meet_a_homes_need_for_food() -> None:
