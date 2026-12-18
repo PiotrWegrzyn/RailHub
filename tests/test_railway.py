@@ -14,6 +14,7 @@ from railroads.sim.finance import (
     TRACK_UPKEEP,
     TRAIN_PRICE,
     car_trip_price,
+    crew_wage,
     level_price,
     station_upkeep,
 )
@@ -634,6 +635,17 @@ def test_every_car_costs_its_generations_price_and_a_dollar_for_every_ten_it_hol
         for car in train.cars
     ]
     assert railway.finances.month["car trips"] == pytest.approx(-sum(each))
+
+
+def test_each_month_every_trains_crew_is_paid_the_eras_wage_whether_it_runs_or_not() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+
+    railway.turn_month({})
+
+    crew = ENGINES[train.engine].crew
+    assert railway.finances.month["crew wages"] == -crew * crew_wage(railway.era())
 
 
 def test_cars_cost_nothing_leaving_a_stop_only_for_fuel() -> None:

@@ -609,11 +609,11 @@ def test_a_butcher_cuts_more_meat_from_an_animal_worth_more() -> None:
         (BuildingKind.BAKERY, {"WHEAT": 48.0}, Good.BREAD, 70.0, Need.WHEAT, 48.0 - 70 / 3),
         (
             BuildingKind.MEAT_FACTORY,
-            {"CATTLE": 60.0},
+            {"CATTLE": 50.0},
             Good.MEAT,
             BUTCHER_MOST,
             Need.CATTLE,
-            60.0 - BUTCHER_MOST / meat_from(Good.CATTLE),
+            50.0 - BUTCHER_MOST / meat_from(Good.CATTLE),
         ),
         (BuildingKind.DAIRY, {"MILK": 60.0}, Good.DAIRY, 70.0, Need.MILK, 13.8),
         (

@@ -452,6 +452,16 @@ SLOWDOWN = {
     Kind.HEAVY: 0.3,
     Kind.EXPRESS: 0.3,
 }
+# How many people work an engine of a kind, each paid the era's wage every month, whether it runs
+# or stands (railroads.sim.finance.CREW_WAGES): a pioneer as many as the Planet it leads up to.
+CREW = {
+    Kind.PIONEER: 3,
+    Kind.LIGHT: 2,
+    Kind.REGIONAL: 2,
+    Kind.GENERAL: 3,
+    Kind.HEAVY: 5,
+    Kind.EXPRESS: 6,
+}
 
 
 class Fuel(Keyed):
@@ -527,7 +537,7 @@ class Engine:
     # What it costs to run a cell, in dollars, whatever it pulls and whenever it runs: from the
     # fifth era on by the real one's power over its speed. An electric costs what a diesel of its
     # day pulling as much would, less its share of the wires' upkeep with five trains on a line of
-    # 100 cells, but at least $5.
+    # 100 cells, but at least $10.
     cell_cost: float = 0.0
 
     @property
@@ -561,6 +571,11 @@ class Engine:
     def slowdown(self) -> float:
         """How much of its top speed it loses pulling as much as it can (SLOWDOWN)."""
         return 0.0 if self.maglev else SLOWDOWN[self.kind]
+
+    @property
+    def crew(self) -> int:
+        """How many people work it (CREW)."""
+        return CREW[self.kind]
 
     @property
     def kmh(self) -> float:
@@ -608,7 +623,7 @@ ENGINES: dict[str, Engine] = {
         tank=4.0,
         pull=7.0,
         top_generation=1,
-        cell_cost=2.6,
+        cell_cost=5.2,
     ),
     "catch_me": Engine(
         "Catch Me Who Can",
@@ -622,7 +637,7 @@ ENGINES: dict[str, Engine] = {
         tank=5.0,
         pull=7.0,
         top_generation=1,
-        cell_cost=2.6,
+        cell_cost=5.2,
     ),
     "salamanca": Engine(
         "Salamanca",
@@ -636,7 +651,7 @@ ENGINES: dict[str, Engine] = {
         tank=6.0,
         pull=7.0,
         top_generation=1,
-        cell_cost=2.6,
+        cell_cost=5.2,
     ),
     "puffing_billy": Engine(
         "Puffing Billy",
@@ -650,7 +665,7 @@ ENGINES: dict[str, Engine] = {
         tank=7.0,
         pull=7.0,
         top_generation=1,
-        cell_cost=2.6,
+        cell_cost=5.2,
     ),
     "locomotion": Engine(
         "Locomotion",
@@ -664,7 +679,7 @@ ENGINES: dict[str, Engine] = {
         tank=8.0,
         pull=14.0,
         top_generation=1,
-        cell_cost=5.3,
+        cell_cost=10.6,
     ),
     "rocket": Engine(
         "Rocket",
@@ -678,7 +693,7 @@ ENGINES: dict[str, Engine] = {
         tank=10.0,
         pull=8.0,
         top_generation=1,
-        cell_cost=5.3,
+        cell_cost=10.6,
     ),
     "lion": Engine(
         "Lion",
@@ -692,112 +707,112 @@ ENGINES: dict[str, Engine] = {
         tank=12.0,
         pull=14.0,
         top_generation=1,
-        cell_cost=5.3,
+        cell_cost=10.6,
     ),
     "novelty": Engine(
         "Novelty",
         1829,
         45 / KMH_PER_SPEED,
         1,
-        4_000.0,
+        4_500.0,
         (Tile.FARMING, 8),
         L,
         pickup=3.0,
         tank=13.0,
         pull=6.0,
         top_generation=2,
-        cell_cost=4.0,
+        cell_cost=6.0,
     ),
     "adler": Engine(
         "Adler",
         1835,
         50 / KMH_PER_SPEED,
         1,
-        5_500.0,
+        6_000.0,
         (Tile.FARMING, 9),
         L,
         pickup=3.0,
         tank=14.0,
         pull=11.0,
         top_generation=2,
-        cell_cost=5.0,
+        cell_cost=7.5,
     ),
     "coppernob": Engine(
         "Furness Coppernob",
         1846,
         50 / KMH_PER_SPEED,
         2,
-        6_500.0,
+        7_500.0,
         (Tile.FARMING, 10),
         L,
         pickup=3.0,
         tank=15.0,
         pull=16.0,
         top_generation=2,
-        cell_cost=6.4,
+        cell_cost=9.6,
     ),
     "met_a": Engine(
         "Metropolitan A Class",
         1864,
         60 / KMH_PER_SPEED,
         2,
-        9_000.0,
+        9_500.0,
         (Tile.FARMING, 12),
         L,
         pickup=3.0,
         tank=16.0,
         pull=22.0,
         top_generation=3,
-        cell_cost=7.7,
+        cell_cost=11.6,
     ),
     "prussian_t3": Engine(
         "Prussian T 3",
         1882,
         40 / KMH_PER_SPEED,
         3,
-        10_000.0,
+        11_000.0,
         (Tile.FARMING, 16),
         L,
         pickup=3.0,
         tank=18.0,
         pull=50.0,
         top_generation=4,
-        cell_cost=13.7,
+        cell_cost=20.6,
     ),
     "lbscr_e2": Engine(
         "LB&SCR E2",
         1913,
         55 / KMH_PER_SPEED,
         3,
-        13_000.0,
+        14_000.0,
         (Tile.FARMING, 20),
         L,
         pickup=3.0,
         tank=25.0,
         pull=60.0,
         top_generation=5,
-        cell_cost=22.0,
+        cell_cost=33.0,
     ),
     "pannier": Engine(
         "GWR 5700 Pannier",
         1929,
         65 / KMH_PER_SPEED,
         3,
-        17_000.0,
+        18_000.0,
         (Tile.FARMING, 22),
         L,
         pickup=3.0,
         tank=30.0,
         pull=70.0,
         top_generation=5,
-        cell_cost=23.0,
+        cell_cost=34.5,
     ),
     "ge44": Engine(
         "GE 44-tonner",
         1940,
         56 / KMH_PER_SPEED,
         2,
-        18_000.0,
+        20_000.0,
         (Tile.FARMING, 24),
         L,
         DIESEL,
@@ -805,14 +820,14 @@ ENGINES: dict[str, Engine] = {
         tank=60.0,
         pull=80.0,
         top_generation=6,
-        cell_cost=15.0,
+        cell_cost=22.5,
     ),
     "class08": Engine(
         "BR Class 08",
         1952,
         32 / KMH_PER_SPEED,
         3,
-        19_000.0,
+        21_000.0,
         (Tile.FARMING, 25),
         L,
         DIESEL,
@@ -820,14 +835,14 @@ ENGINES: dict[str, Engine] = {
         tank=90.0,
         pull=150.0,
         top_generation=6,
-        cell_cost=20.0,
+        cell_cost=30.0,
     ),
     "sm42": Engine(
         "PKP SM42",
         1963,
         90 / KMH_PER_SPEED,
         3,
-        51_000.0,
+        54_000.0,
         (Tile.FARMING, 26),
         L,
         DIESEL,
@@ -835,14 +850,14 @@ ENGINES: dict[str, Engine] = {
         tank=90.0,
         pull=185.0,
         top_generation=7,
-        cell_cost=18.0,
+        cell_cost=27.0,
     ),
     "de10": Engine(
         "JNR DE10",
         1966,
         85 / KMH_PER_SPEED,
         3,
-        54_000.0,
+        57_000.0,
         (Tile.FARMING, 27),
         L,
         DIESEL,
@@ -850,14 +865,14 @@ ENGINES: dict[str, Engine] = {
         tank=100.0,
         pull=220.0,
         top_generation=7,
-        cell_cost=24.0,
+        cell_cost=36.0,
     ),
     "mp15": Engine(
         "EMD MP15",
         1974,
         105 / KMH_PER_SPEED,
         4,
-        72_000.0,
+        75_000.0,
         (Tile.FARMING, 28),
         L,
         DIESEL,
@@ -865,14 +880,14 @@ ENGINES: dict[str, Engine] = {
         tank=120.0,
         pull=245.0,
         top_generation=7,
-        cell_cost=24.0,
+        cell_cost=36.0,
     ),
     "df7": Engine(
         "Dongfeng DF7",
         1982,
         100 / KMH_PER_SPEED,
         4,
-        70_000.0,
+        72_000.0,
         (Tile.FARMING, 29),
         L,
         DIESEL,
@@ -880,14 +895,14 @@ ENGINES: dict[str, Engine] = {
         tank=120.0,
         pull=260.0,
         top_generation=7,
-        cell_cost=35.0,
+        cell_cost=52.5,
     ),
     "dg6": Engine(
         "Newag 6Dg",
         2010,
         90 / KMH_PER_SPEED,
         4,
-        76_000.0,
+        80_000.0,
         (Tile.FARMING, 32),
         L,
         DIESEL,
@@ -895,7 +910,7 @@ ENGINES: dict[str, Engine] = {
         tank=150.0,
         pull=290.0,
         top_generation=7,
-        cell_cost=20.0,
+        cell_cost=30.0,
     ),
     "railmotor": Engine(
         "GWR steam railmotor",
@@ -909,7 +924,7 @@ ENGINES: dict[str, Engine] = {
         tank=25.0,
         pull=23.0,
         top_generation=4,
-        cell_cost=13.7,
+        cell_cost=27.4,
         fare=1.5,
     ),
     "red_car": Engine(
@@ -924,7 +939,7 @@ ENGINES: dict[str, Engine] = {
         pickup=1.5,
         pull=37.0,
         top_generation=5,
-        cell_cost=5.0,
+        cell_cost=10.0,
         fare=1.5,
     ),
     "aec_railcar": Engine(
@@ -940,7 +955,7 @@ ENGINES: dict[str, Engine] = {
         tank=60.0,
         pull=51.0,
         top_generation=6,
-        cell_cost=10.0,
+        cell_cost=20.0,
         fare=1.5,
     ),
     "et167": Engine(
@@ -955,7 +970,7 @@ ENGINES: dict[str, Engine] = {
         pickup=1.5,
         pull=101.0,
         top_generation=6,
-        cell_cost=5.0,
+        cell_cost=10.0,
         fare=1.5,
         own_cars=2,
     ),
@@ -972,7 +987,7 @@ ENGINES: dict[str, Engine] = {
         tank=70.0,
         pull=101.0,
         top_generation=6,
-        cell_cost=12.0,
+        cell_cost=24.0,
         fare=1.5,
         own_cars=2,
     ),
@@ -989,7 +1004,7 @@ ENGINES: dict[str, Engine] = {
         tank=80.0,
         pull=101.0,
         top_generation=6,
-        cell_cost=12.0,
+        cell_cost=24.0,
         fare=1.5,
     ),
     "en57": Engine(
@@ -1004,7 +1019,7 @@ ENGINES: dict[str, Engine] = {
         pickup=1.2,
         pull=217.0,
         top_generation=7,
-        cell_cost=5.0,
+        cell_cost=10.0,
         fare=1.5,
         own_cars=3,
     ),
@@ -1021,7 +1036,7 @@ ENGINES: dict[str, Engine] = {
         tank=100.0,
         pull=217.0,
         top_generation=7,
-        cell_cost=16.0,
+        cell_cost=32.0,
         fare=1.5,
         own_cars=3,
     ),
@@ -1038,7 +1053,7 @@ ENGINES: dict[str, Engine] = {
         tank=120.0,
         pull=217.0,
         top_generation=7,
-        cell_cost=16.0,
+        cell_cost=32.0,
         fare=1.5,
         own_cars=2,
     ),
@@ -1054,7 +1069,7 @@ ENGINES: dict[str, Engine] = {
         pickup=1.0,
         pull=217.0,
         top_generation=7,
-        cell_cost=5.0,
+        cell_cost=10.0,
         fare=1.5,
         own_cars=2,
     ),
@@ -1070,7 +1085,7 @@ ENGINES: dict[str, Engine] = {
         pickup=1.2,
         pull=225.0,
         top_generation=7,
-        cell_cost=5.0,
+        cell_cost=10.0,
         fare=1.5,
         own_cars=2,
     ),
@@ -1086,7 +1101,7 @@ ENGINES: dict[str, Engine] = {
         tank=21.0,
         pull=30.0,
         top_generation=2,
-        cell_cost=6.7,
+        cell_cost=13.4,
     ),
     "general": Engine(
         "The General",
@@ -1101,7 +1116,7 @@ ENGINES: dict[str, Engine] = {
         wood=True,
         pull=35.0,
         top_generation=3,
-        cell_cost=10.2,
+        cell_cost=20.4,
     ),
     "midland_158a": Engine(
         "Midland Railway 158A",
@@ -1115,7 +1130,7 @@ ENGINES: dict[str, Engine] = {
         tank=28.0,
         pull=45.0,
         top_generation=3,
-        cell_cost=12.0,
+        cell_cost=24.0,
     ),
     "gladstone": Engine(
         "LB&SCR Gladstone",
@@ -1129,7 +1144,7 @@ ENGINES: dict[str, Engine] = {
         tank=32.0,
         pull=48.0,
         top_generation=4,
-        cell_cost=15.0,
+        cell_cost=30.0,
     ),
     "sierra3": Engine(
         "Sierra Railway No. 3",
@@ -1143,7 +1158,7 @@ ENGINES: dict[str, Engine] = {
         tank=35.0,
         pull=65.0,
         top_generation=4,
-        cell_cost=18.4,
+        cell_cost=36.8,
     ),
     "gwr_4300": Engine(
         "GWR 4300",
@@ -1157,7 +1172,7 @@ ENGINES: dict[str, Engine] = {
         tank=42.0,
         pull=85.0,
         top_generation=5,
-        cell_cost=24.0,
+        cell_cost=48.0,
     ),
     "flying_scotsman": Engine(
         "LNER Flying Scotsman",
@@ -1171,7 +1186,7 @@ ENGINES: dict[str, Engine] = {
         tank=50.0,
         pull=100.0,
         top_generation=5,
-        cell_cost=32.0,
+        cell_cost=64.0,
     ),
     "ae36": Engine(
         "SBB Ae 3/6 II",
@@ -1185,7 +1200,7 @@ ENGINES: dict[str, Engine] = {
         pickup=6.0,
         pull=150.0,
         top_generation=5,
-        cell_cost=5.0,
+        cell_cost=10.0,
     ),
     "p5a": Engine(
         "PRR P5a Modified",
@@ -1199,7 +1214,7 @@ ENGINES: dict[str, Engine] = {
         pickup=5.0,
         pull=150.0,
         top_generation=6,
-        cell_cost=5.0,
+        cell_cost=10.0,
     ),
     "sncf_141r": Engine(
         "SNCF 141 R",
@@ -1213,7 +1228,7 @@ ENGINES: dict[str, Engine] = {
         tank=60.0,
         pull=215.0,
         top_generation=6,
-        cell_cost=50.0,
+        cell_cost=100.0,
     ),
     "f7": Engine(
         "EMD F7",
@@ -1228,7 +1243,7 @@ ENGINES: dict[str, Engine] = {
         tank=100.0,
         pull=220.0,
         top_generation=6,
-        cell_cost=22.0,
+        cell_cost=44.0,
     ),
     "eu07": Engine(
         "PKP EU07",
@@ -1242,7 +1257,7 @@ ENGINES: dict[str, Engine] = {
         pickup=5.0,
         pull=335.0,
         top_generation=7,
-        cell_cost=5.6,
+        cell_cost=11.2,
     ),
     "su46": Engine(
         "PKP SU46",
@@ -1257,7 +1272,7 @@ ENGINES: dict[str, Engine] = {
         tank=120.0,
         pull=400.0,
         top_generation=7,
-        cell_cost=28.0,
+        cell_cost=56.0,
     ),
     "e60": Engine(
         "GE E60",
@@ -1271,7 +1286,7 @@ ENGINES: dict[str, Engine] = {
         pickup=5.0,
         pull=430.0,
         top_generation=7,
-        cell_cost=12.2,
+        cell_cost=24.5,
     ),
     "db103": Engine(
         "DB Class 103",
@@ -1285,7 +1300,7 @@ ENGINES: dict[str, Engine] = {
         pickup=4.5,
         pull=400.0,
         top_generation=7,
-        cell_cost=10.1,
+        cell_cost=20.3,
     ),
     "db101": Engine(
         "DB Class 101",
@@ -1299,7 +1314,7 @@ ENGINES: dict[str, Engine] = {
         pickup=4.0,
         pull=480.0,
         top_generation=7,
-        cell_cost=8.9,
+        cell_cost=17.8,
     ),
     "eurorunner": Engine(
         "Siemens Eurorunner",
@@ -1314,7 +1329,7 @@ ENGINES: dict[str, Engine] = {
         tank=160.0,
         pull=700.0,
         top_generation=7,
-        cell_cost=29.0,
+        cell_cost=58.0,
     ),
     "eu44": Engine(
         "PKP EU44 Husarz",
@@ -1328,7 +1343,7 @@ ENGINES: dict[str, Engine] = {
         pickup=3.0,
         pull=600.0,
         top_generation=7,
-        cell_cost=7.0,
+        cell_cost=14.0,
     ),
     "dx_goods": Engine(
         "LNWR DX Goods",
@@ -1342,7 +1357,7 @@ ENGINES: dict[str, Engine] = {
         tank=20.0,
         pull=55.0,
         top_generation=3,
-        cell_cost=12.2,
+        cell_cost=24.4,
     ),
     "empire": Engine(
         "V&T No. 13 Empire",
@@ -1357,7 +1372,7 @@ ENGINES: dict[str, Engine] = {
         wood=True,
         pull=65.0,
         top_generation=3,
-        cell_cost=12.6,
+        cell_cost=25.2,
     ),
     "consolidation": Engine(
         "Lehigh Valley Consolidation",
@@ -1371,7 +1386,7 @@ ENGINES: dict[str, Engine] = {
         tank=40.0,
         pull=125.0,
         top_generation=4,
-        cell_cost=21.8,
+        cell_cost=43.6,
     ),
     "old_maud": Engine(
         "B&O Old Maud",
@@ -1385,7 +1400,7 @@ ENGINES: dict[str, Engine] = {
         tank=50.0,
         pull=250.0,
         top_generation=5,
-        cell_cost=55.0,
+        cell_cost=110.0,
     ),
     "ty2": Engine(
         "PKP Ty2",
@@ -1399,7 +1414,7 @@ ENGINES: dict[str, Engine] = {
         tank=55.0,
         pull=313.0,
         top_generation=6,
-        cell_cost=38.0,
+        cell_cost=76.0,
     ),
     "big_boy": Engine(
         "Union Pacific Big Boy",
@@ -1413,7 +1428,7 @@ ENGINES: dict[str, Engine] = {
         tank=60.0,
         pull=365.0,
         top_generation=6,
-        cell_cost=90.0,
+        cell_cost=180.0,
     ),
     "sd24": Engine(
         "EMD SD24",
@@ -1428,7 +1443,7 @@ ENGINES: dict[str, Engine] = {
         tank=100.0,
         pull=640.0,
         top_generation=7,
-        cell_cost=33.0,
+        cell_cost=66.0,
     ),
     "gtel": Engine(
         "Union Pacific GTEL",
@@ -1443,7 +1458,7 @@ ENGINES: dict[str, Engine] = {
         tank=120.0,
         pull=1000.0,
         top_generation=6,
-        cell_cost=120.0,
+        cell_cost=240.0,
     ),
     "et22": Engine(
         "PKP ET22",
@@ -1457,7 +1472,7 @@ ENGINES: dict[str, Engine] = {
         pickup=8.0,
         pull=585.0,
         top_generation=7,
-        cell_cost=12.3,
+        cell_cost=24.6,
     ),
     "centennial": Engine(
         "Union Pacific Centennial",
@@ -1472,7 +1487,7 @@ ENGINES: dict[str, Engine] = {
         tank=150.0,
         pull=800.0,
         top_generation=7,
-        cell_cost=58.0,
+        cell_cost=116.0,
     ),
     "ac6000cw": Engine(
         "GE AC6000CW",
@@ -1487,7 +1502,7 @@ ENGINES: dict[str, Engine] = {
         tank=160.0,
         pull=1150.0,
         top_generation=7,
-        cell_cost=65.0,
+        cell_cost=130.0,
     ),
     "iore": Engine(
         "LKAB IORE",
@@ -1501,7 +1516,7 @@ ENGINES: dict[str, Engine] = {
         pickup=15.0,
         pull=1870.0,
         top_generation=7,
-        cell_cost=71.7,
+        cell_cost=143.4,
     ),
     "sd70ace_t4": Engine(
         "EMD SD70ACe-T4",
@@ -1516,7 +1531,7 @@ ENGINES: dict[str, Engine] = {
         tank=200.0,
         pull=1325.0,
         top_generation=7,
-        cell_cost=52.0,
+        cell_cost=104.0,
     ),
     "shen24": Engine(
         "Shenhua 24",
@@ -1530,7 +1545,7 @@ ENGINES: dict[str, Engine] = {
         pickup=12.0,
         pull=1780.0,
         top_generation=7,
-        cell_cost=52.0,
+        cell_cost=104.0,
     ),
     "stirling": Engine(
         "GNR Stirling Single",
@@ -1544,7 +1559,7 @@ ENGINES: dict[str, Engine] = {
         tank=30.0,
         pull=75.0,
         top_generation=3,
-        cell_cost=11.3,
+        cell_cost=22.6,
         fare=2.0,
     ),
     "gcr_8b": Engine(
@@ -1559,7 +1574,7 @@ ENGINES: dict[str, Engine] = {
         tank=50.0,
         pull=135.0,
         top_generation=4,
-        cell_cost=20.1,
+        cell_cost=40.2,
         fare=2.0,
     ),
     "a4": Engine(
@@ -1574,7 +1589,7 @@ ENGINES: dict[str, Engine] = {
         tank=60.0,
         pull=335.0,
         top_generation=6,
-        cell_cost=31.0,
+        cell_cost=62.0,
         fare=2.0,
     ),
     "gg1": Engine(
@@ -1589,7 +1604,7 @@ ENGINES: dict[str, Engine] = {
         pickup=5.0,
         pull=335.0,
         top_generation=6,
-        cell_cost=6.1,
+        cell_cost=12.3,
         fare=2.0,
     ),
     "e8": Engine(
@@ -1605,7 +1620,7 @@ ENGINES: dict[str, Engine] = {
         tank=100.0,
         pull=335.0,
         top_generation=6,
-        cell_cost=24.0,
+        cell_cost=48.0,
         fare=2.0,
     ),
     "shinkansen": Engine(
@@ -1620,7 +1635,7 @@ ENGINES: dict[str, Engine] = {
         pickup=7.0,
         pull=550.0,
         top_generation=7,
-        cell_cost=15.1,
+        cell_cost=30.3,
         fare=2.0,
     ),
     "hst": Engine(
@@ -1636,7 +1651,7 @@ ENGINES: dict[str, Engine] = {
         tank=140.0,
         pull=550.0,
         top_generation=7,
-        cell_cost=33.0,
+        cell_cost=66.0,
         fare=2.0,
     ),
     "tgv": Engine(
@@ -1651,7 +1666,7 @@ ENGINES: dict[str, Engine] = {
         pickup=6.0,
         pull=620.0,
         top_generation=7,
-        cell_cost=19.3,
+        cell_cost=38.7,
         fare=2.0,
     ),
     "n700": Engine(
@@ -1666,7 +1681,7 @@ ENGINES: dict[str, Engine] = {
         pickup=4.0,
         pull=692.0,
         top_generation=7,
-        cell_cost=23.7,
+        cell_cost=47.3,
         fare=2.0,
     ),
     "transrapid": Engine(
@@ -1681,7 +1696,7 @@ ENGINES: dict[str, Engine] = {
         pickup=5.0,
         pull=765.0,
         top_generation=7,
-        cell_cost=12.0,
+        cell_cost=24.0,
         fare=10.0,
     ),
 }
