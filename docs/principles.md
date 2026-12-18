@@ -333,13 +333,17 @@ The ideas every change to the game should follow.
   fuel market and no fuel bought at stations. What it runs on, coal, wood, diesel fuel, heavy oil or
   electricity, decides how far it goes and how long it stands for fuel. From the fifth era on it follows the real
   engine's power over its speed.
+- Every engine has a crew, paid every month whether it runs or stands: 2 people on a light engine
+  or a regional unit, 3 on a general one, 5 on a heavy freight engine and 6 on an express or the
+  maglev, each paid the era's wage, $50 when play begins and $300 in the seventh era. A long train
+  waiting for a load costs its big crew, so a small station is served best by a light engine.
 - An electric costs what a diesel of its day pulling as much would, less its share of the wires'
-  upkeep with five trains on a line of 100 cells, at least $5: wires pay from about the sixth train.
+  upkeep with five trains on a line of 100 cells, at least $10: wires pay from about the sixth train.
   Its price counts that share too.
 - An engine that burns fuel stands at every station while it takes it on: a steam engine 5 seconds and
   1 more for each car, a diesel 2 and half a second more. Loading goes on meanwhile. Electrics never
   stand for fuel.
-- Wires cost $500 a cell over single track and $25 a month to keep, and as many times more over double
+- Wires cost $500 a cell over single track and $50 a month to keep, and as many times more over double
   and quadruple track as the track itself.
 - An engine's pull is a fixed number of tonnes of its own and never grows with the cars: a
   freight engine pulls just a full train of coal in the cars of the era it comes in, so with the

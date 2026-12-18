@@ -1985,7 +1985,7 @@ def _draw_tiles(railway: Railway, ride: Ride, onward: str) -> None:
     stations, track = railway.network_upkeep()
     upkeep = (
         f"\n\nNot counted in any one ride: the whole network's upkeep, stations "
-        f"{dollars(stations)} and track {dollars(track)} a month"
+        f"{dollars(stations)}, track {dollars(track)} and crews {dollars(railway.crew_wages())} a month"
     )
     gap = 8.0
     width = (imgui.get_content_region_avail().x - 2 * gap) / 3

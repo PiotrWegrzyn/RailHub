@@ -815,7 +815,7 @@ window (H) lists the same.
 | Orange farm | 5 oranges |  |  |
 | Banana plantation | 6 bananas |  |  |
 | Sugar field | 2 sugar |  |  |
-| Bakery | 70 bread | 23.33 wheat | 3 refined sugar (from 1800), 3 cocoa, 5 chemicals (from era 3), 0.1753 building materials |
+| Bakery | 70 bread | 23.33 wheat | 3 refined sugar (from 1800), 3 cocoa, 5 chemicals (from era 3), 0.1292 building materials |
 | Fishery | 5 fish |  | 12 fuel (from era 2) |
 | Sheep farm | 2.1 wool, 1 sheep |  | 11 feed (from farming demand 2), 0.5 machinery (from machines and tools demand 10) |
 | Cotton field | 25 cotton |  |  |
@@ -833,25 +833,25 @@ window (H) lists the same.
 | Soy field | 6 soybeans |  | 1.75 fuel (from oil and fuel demand 11) |
 | Maize field | 13 maize |  | 1.75 fuel (from oil and fuel demand 11) |
 | Tea plantation | 3.5 tea |  |  |
-| Tofu maker | 40 tofu | 16 soybeans | 0.2247 building materials |
-| Miso maker | 40 miso | 7.2 soybeans, 4.4 rice, 2.92 salt | 0.2945 building materials |
-| Fish drying shed | 40 dried fish | 16 fish, 4 salt | 0.3995 building materials |
+| Tofu maker | 40 tofu | 16 soybeans | 0.2623 building materials |
+| Miso maker | 40 miso | 7.2 soybeans, 4.4 rice, 2.92 salt | 0.2495 building materials |
+| Fish drying shed | 40 dried fish | 16 fish, 4 salt | 0.6647 building materials |
 | Cattle ranch | 1.5 cattle, 4 milk |  | 20 feed (from farming demand 2) |
 | Pig farm | 3 pigs |  | 20 feed (from farming demand 2), 10 potatoes (from 1600) |
 | Chicken farm | 4 chickens, 4 eggs |  | 20 feed (from farming demand 2) |
-| Sausage maker (1850) | 150 sausages | 60 meat, 30 salt | 1.513 building materials |
+| Sausage maker (1850) | 150 sausages | 60 meat, 30 salt | 2.542 building materials |
 | Flax field | 20 flax |  |  |
 | Hop garden | 11 hops |  |  |
-| Big sausage maker (1850) | 525 sausages | 210 meat, 105 salt | 5.294 building materials |
-| Mega sausage maker (1850) | 1,312 sausages | 525 meat, 262.5 salt | 13.24 building materials |
-| Big bakery | 245 bread | 81.67 wheat | 10.5 refined sugar (from 1800), 10.5 cocoa, 17.5 chemicals (from era 3), 0.6137 building materials |
-| Mega bakery | 612.5 bread | 204.2 wheat | 26.25 refined sugar (from 1800), 26.25 cocoa, 43.75 chemicals (from era 3), 1.534 building materials |
-| Big tofu maker | 140 tofu | 56 soybeans | 0.7863 building materials |
-| Mega tofu maker | 350 tofu | 140 soybeans | 1.966 building materials |
-| Big miso maker | 140 miso | 25.2 soybeans, 15.4 rice, 10.22 salt | 1.031 building materials |
-| Mega miso maker | 350 miso | 63 soybeans, 38.5 rice, 25.55 salt | 2.577 building materials |
-| Big fish drying shed | 140 dried fish | 56 fish, 14 salt | 1.398 building materials |
-| Mega fish drying shed | 350 dried fish | 140 fish, 35 salt | 3.496 building materials |
+| Big sausage maker (1850) | 525 sausages | 210 meat, 105 salt | 8.897 building materials |
+| Mega sausage maker (1850) | 1,312 sausages | 525 meat, 262.5 salt | 22.24 building materials |
+| Big bakery | 245 bread | 81.67 wheat | 10.5 refined sugar (from 1800), 10.5 cocoa, 17.5 chemicals (from era 3), 0.4523 building materials |
+| Mega bakery | 612.5 bread | 204.2 wheat | 26.25 refined sugar (from 1800), 26.25 cocoa, 43.75 chemicals (from era 3), 1.131 building materials |
+| Big tofu maker | 140 tofu | 56 soybeans | 0.918 building materials |
+| Mega tofu maker | 350 tofu | 140 soybeans | 2.295 building materials |
+| Big miso maker | 140 miso | 25.2 soybeans, 15.4 rice, 10.22 salt | 0.8732 building materials |
+| Mega miso maker | 350 miso | 63 soybeans, 38.5 rice, 25.55 salt | 2.183 building materials |
+| Big fish drying shed | 140 dried fish | 56 fish, 14 salt | 2.326 building materials |
+| Mega fish drying shed | 350 dried fish | 140 fish, 35 salt | 5.816 building materials |
 | Mine (1700) | 20 coal |  | 6 planks (from wood demand 2), 3 machinery (from machines and tools demand 8), 35 fuel (from oil and fuel demand 11) |
 | Iron mine (era 2) | 22.5 iron ore |  | 1.5 machinery (from machines and tools demand 8), 35 fuel (from oil and fuel demand 11) |
 | Copper mine (era 4) | 19 copper |  | 35 fuel (from oil and fuel demand 11) |
@@ -867,175 +867,175 @@ window (H) lists the same.
 | Port |  |  | 60 fuel (from era 2) |
 | Big port |  |  | 120 fuel (from era 2) |
 | Mega port |  |  | 250 fuel (from era 2) |
-| Factory (1780) | 10 goods | 10 planks, 5 steel (from era 2) | 8 copper (from era 4), 16 paper (from mail and press demand 10), 0.385 building materials |
-| Big factory (1780) | 30 goods | 30 planks, 15 steel (from era 2) | 24 copper (from era 4), 48 paper (from mail and press demand 10), 20 rubber (from era 4), 1.155 building materials |
-| Mega factory (1780) | 60 goods | 60 planks, 30 steel (from era 2) | 48 copper (from era 4), 96 paper (from mail and press demand 10), 40 rubber (from era 4), 20 plastics (from era 6), 50 machinery (from era 3), 2.31 building materials |
-| Cannery (1810) | 200 cans | 60 fruit, 20 steel (from era 2) | 3.603 building materials |
-| Textile mill (1780) | 37.5 clothes, 6 luxury goods | 93.75 fibre, 9 silk | 1.264 building materials |
-| Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from basic goods demand 9), 10 chemicals (from era 3), 0.859 building materials |
-| Tool works (era 3) | 50 tools | 50 steel (from era 2) | 2.75 building materials |
-| Winery | 1.8 wine | 14.4 grapes | 3.6 barrels, 0.1375 building materials |
-| Barrel maker | 25 barrels | 12.25 planks | 0.2605 building materials |
-| Refinery (era 2) | 600 fuel | 600 oil (from era 2) | 6.593 building materials |
-| Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone, 1.372 building materials |
-| Nitrogen works (era 3) | 60 fertiliser | 60 gas (from era 2) | 0.5407 building materials |
-| Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver, 2.376 building materials |
-| Car factory (era 4) | 10 cars | 50 steel (from era 2), 100 fuel (from era 2) | 15 leather (from vehicles demand 12), 15 castings (from 1800), 6 tools (from era 3), 30 chemicals (from era 3), 17.6 building materials |
-| Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand | 0.3019 building materials |
-| Piano factory (1820) | 5 luxury goods | 30 planks, 10 castings (from 1800), 10 fibre, 3 chemicals (from era 3) | 1.289 building materials |
-| Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk | 0.147 building materials |
-| Gun factory (era 2) | 60 guns | 32.4 steel (from era 2), 16.2 planks | 2.144 building materials |
-| Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 100 fuel (from era 2) | 303.5 building materials |
-| Aircraft factory (era 7) | 1 planes | 2,000 steel (from era 2), 150 copper (from era 4), 100 fuel (from era 2), 150 chemicals (from era 3), 200 plastics (from era 6), 1,000 castings (from 1800), 250 machinery (from era 3), 50 appliances (from era 6), 200 electronics (from era 6) | 628.4 building materials |
-| Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from oil and fuel demand 13) | 1.65 building materials |
-| Shipyard | 20 goods | 10.8 steel (from era 2), 5.4 planks | 0.7146 building materials |
-| Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 20 fuel (from oil and fuel demand 11), 0.2747 building materials |
-| Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt | 0.1614 building materials |
-| Gasworks (era 2) | 60 gas | 20 coal (from 1700) | 0.3108 building materials |
-| Potter | 25 pots | 12.5 clay | 0.2844 building materials |
-| Tile works | 20 stove tiles | 10 clay, 5 sand, 10 heating | 0.3015 building materials |
-| Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand | 0.1871 building materials |
-| Dairy | 70 dairy products | 46.2 milk | 10 chemicals (from era 3), 0.6266 building materials |
+| Factory (1780) | 10 goods | 10 planks, 5 steel (from era 2) | 8 copper (from era 4), 16 paper (from mail and press demand 10), 0.497 building materials |
+| Big factory (1780) | 30 goods | 30 planks, 15 steel (from era 2) | 24 copper (from era 4), 48 paper (from mail and press demand 10), 20 rubber (from era 4), 1.491 building materials |
+| Mega factory (1780) | 60 goods | 60 planks, 30 steel (from era 2) | 48 copper (from era 4), 96 paper (from mail and press demand 10), 40 rubber (from era 4), 20 plastics (from era 6), 50 machinery (from era 3), 2.982 building materials |
+| Cannery (1810) | 200 cans | 60 fruit, 20 steel (from era 2) | 2.56 building materials |
+| Textile mill (1780) | 37.5 clothes, 6 luxury goods | 93.75 fibre, 9 silk | 1.131 building materials |
+| Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from basic goods demand 9), 10 chemicals (from era 3), 0.7261 building materials |
+| Tool works (era 3) | 50 tools | 50 steel (from era 2) | 4.027 building materials |
+| Winery | 1.8 wine | 14.4 grapes | 3.6 barrels, 0.1619 building materials |
+| Barrel maker | 25 barrels | 12.25 planks | 0.2612 building materials |
+| Refinery (era 2) | 600 fuel | 600 oil (from era 2) | 6.916 building materials |
+| Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone, 0.9826 building materials |
+| Nitrogen works (era 3) | 60 fertiliser | 60 gas (from era 2) | 0.4132 building materials |
+| Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver, 1.749 building materials |
+| Car factory (era 4) | 10 cars | 50 steel (from era 2), 100 fuel (from era 2) | 15 leather (from vehicles demand 12), 15 castings (from 1800), 6 tools (from era 3), 30 chemicals (from era 3), 15.88 building materials |
+| Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand | 0.4353 building materials |
+| Piano factory (1820) | 5 luxury goods | 30 planks, 10 castings (from 1800), 10 fibre, 3 chemicals (from era 3) | 1.634 building materials |
+| Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk | 0.2006 building materials |
+| Gun factory (era 2) | 60 guns | 32.4 steel (from era 2), 16.2 planks | 2.838 building materials |
+| Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 100 fuel (from era 2) | 304.9 building materials |
+| Aircraft factory (era 7) | 1 planes | 2,000 steel (from era 2), 150 copper (from era 4), 100 fuel (from era 2), 150 chemicals (from era 3), 200 plastics (from era 6), 1,000 castings (from 1800), 250 machinery (from era 3), 50 appliances (from era 6), 200 electronics (from era 6) | 680.6 building materials |
+| Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from oil and fuel demand 13) | 2.066 building materials |
+| Shipyard | 20 goods | 10.8 steel (from era 2), 5.4 planks | 0.9938 building materials |
+| Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 20 fuel (from oil and fuel demand 11), 0.1534 building materials |
+| Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt | 0.179 building materials |
+| Gasworks (era 2) | 60 gas | 20 coal (from 1700) | 0.2455 building materials |
+| Potter | 25 pots | 12.5 clay | 0.3799 building materials |
+| Tile works | 20 stove tiles | 10 clay, 5 sand, 10 heating | 0.4708 building materials |
+| Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand | 0.2626 building materials |
+| Dairy | 70 dairy products | 46.2 milk | 10 chemicals (from era 3), 0.8603 building materials |
 | Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
-| Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800), 4.062 building materials |
+| Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800), 4.829 building materials |
 | Brickworks | 60 bricks | 180 clay | 30 heating |
 | Cement works (era 3) | 20 cement | 100 limestone, 30 heating |  |
 | Glassworks | 20 glass | 30 sand, 20 heating | 10 limestone |
-| Brewery | 20 beer | 10 hops | 10 barrels (from wood demand 4), 10 heating, 0.1647 building materials |
-| Distillery (1600) | 5 vodka | 20 potatoes | 5 glass, 0.1302 building materials |
-| Sake brewery | 10 sake | 20 rice | 0.1099 building materials |
-| Tannery | 37.5 leather | 12.5 cattle, 18.75 sheep | 6.25 limestone, 0.625 building materials |
-| Shoe factory (1850) | 12 shoes | 14.4 leather | 6 wax, 0.324 building materials |
-| Plastics works (era 6) | 60 plastics | 21 oil (from era 2), 21 chemicals (from era 3) | 1.425 building materials |
-| Appliance factory (era 6) | 20 appliances | 6.4 steel (from era 2), 3.2 copper (from era 4), 3.2 plastics (from era 6), 1.6 electronics (from era 6) | 2.464 building materials |
-| Paper mill (1150) | 60 paper | 11.4 wood chips | 15 chemicals (from era 3), 0.8536 building materials |
-| Printing works (1600) | 300 newspapers | 60 paper (from 1150) | 2.404 building materials |
-| Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone, 0.095 building materials |
-| Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating, 0.366 building materials |
-| Butcher (1600) | 300 meat | 25 cattle, 39.95 pigs, 66.8 sheep, 142.7 chickens | 10 chemicals (from era 3), 2 building materials |
-| Power plant (era 3) | 1,500 electricity | 150 coal (from 1700) | 2.007 building materials |
-| Diesel power plant (era 5) | 3,000 electricity | 600 fuel (from era 2) | 6.557 building materials |
-| Gas power plant (era 6) | 3,000 electricity | 400 gas (from era 2) | 4.569 building materials |
+| Brewery | 20 beer | 10 hops | 10 barrels (from wood demand 4), 10 heating, 0.2904 building materials |
+| Distillery (1600) | 5 vodka | 20 potatoes | 5 glass, 0.11 building materials |
+| Sake brewery | 10 sake | 20 rice | 0.1183 building materials |
+| Tannery | 37.5 leather | 12.5 cattle, 18.75 sheep | 6.25 limestone, 0.9543 building materials |
+| Shoe factory (1850) | 12 shoes | 14.4 leather | 6 wax, 0.3557 building materials |
+| Plastics works (era 6) | 60 plastics | 21 oil (from era 2), 21 chemicals (from era 3) | 0.9207 building materials |
+| Appliance factory (era 6) | 20 appliances | 6.4 steel (from era 2), 3.2 copper (from era 4), 3.2 plastics (from era 6), 1.6 electronics (from era 6) | 1.859 building materials |
+| Paper mill (1150) | 60 paper | 11.4 wood chips | 15 chemicals (from era 3), 1.142 building materials |
+| Printing works (1600) | 300 newspapers | 60 paper (from 1150) | 3.746 building materials |
+| Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone, 0.08144 building materials |
+| Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating, 0.5189 building materials |
+| Butcher (1600) | 300 meat | 19.58 cattle, 49.47 pigs, 79.66 sheep, 213.6 chickens | 10 chemicals (from era 3), 2.814 building materials |
+| Power plant (era 3) | 1,500 electricity | 150 coal (from 1700) | 0.9656 building materials |
+| Diesel power plant (era 5) | 3,000 electricity | 600 fuel (from era 2) | 5.03 building materials |
+| Gas power plant (era 6) | 3,000 electricity | 400 gas (from era 2) | 2.725 building materials |
 | Battery gigafactory |  | 120 steel (from era 2), 120 electronics (from era 6), 200 chemicals (from era 3) | 200 copper (from era 4) |
-| Juice works (1870) | 200 juice | 100 fruit, 30 glass, 30 plastics (from era 6) | 20 refined sugar (from 1800), 20 chemicals (from era 3), 3.273 building materials |
-| Big juice works (1870) | 700 juice | 350 fruit, 105 glass, 105 plastics (from era 6) | 70 refined sugar (from 1800), 70 chemicals (from era 3), 11.46 building materials |
-| Mega juice works (1870) | 1,750 juice | 875 fruit, 262.5 glass, 262.5 plastics (from era 6) | 175 refined sugar (from 1800), 175 chemicals (from era 3), 28.64 building materials |
-| Cola bottling plant | 150 cola | 30 refined sugar (from 1800), 30 chemicals (from era 3), 10 coffee (from 1700), 50 glass, 50 plastics (from era 6), 10 steel (from era 2) | 3.481 building materials |
-| Big steel mill (era 2) | 105 steel | 131.2 iron ore (from era 2), 262.5 coal (from 1700), 262.5 gas (from oil and fuel demand 13) | 5.776 building materials |
-| Mega steel mill (era 2) | 262.5 steel | 328.1 iron ore (from era 2), 656.2 coal (from 1700), 656.2 gas (from oil and fuel demand 13) | 14.44 building materials |
-| Big potter | 87.5 pots | 43.75 clay | 0.9955 building materials |
-| Mega potter | 218.8 pots | 109.4 clay | 2.489 building materials |
-| Big tile works | 70 stove tiles | 35 clay, 17.5 sand, 35 heating | 1.055 building materials |
-| Mega tile works | 175 stove tiles | 87.5 clay, 43.75 sand, 87.5 heating | 2.638 building materials |
-| Big foundry (1800) | 17.5 castings | 6.65 iron ore (from era 2), 3.325 sand | 0.6549 building materials |
-| Mega foundry (1800) | 43.75 castings | 16.62 iron ore (from era 2), 8.312 sand | 1.637 building materials |
-| Big dairy | 245 dairy products | 161.7 milk | 35 chemicals (from era 3), 2.193 building materials |
-| Mega dairy | 612.5 dairy products | 404.2 milk | 87.5 chemicals (from era 3), 5.483 building materials |
-| Big gun factory (era 2) | 210 guns | 113.4 steel (from era 2), 56.7 planks | 7.504 building materials |
-| Mega gun factory (era 2) | 525 guns | 283.5 steel (from era 2), 141.8 planks | 18.76 building materials |
-| Big tank factory (era 5) | 42 tanks | 252 steel (from era 2), 350 fuel (from era 2) | 1,062 building materials |
-| Mega tank factory (era 5) | 105 tanks | 630 steel (from era 2), 875 fuel (from era 2) | 2,655 building materials |
-| Big aircraft factory (era 7) | 3.5 planes | 7,000 steel (from era 2), 525 copper (from era 4), 350 fuel (from era 2), 525 chemicals (from era 3), 700 plastics (from era 6), 3,500 castings (from 1800), 875 machinery (from era 3), 175 appliances (from era 6), 700 electronics (from era 6) | 2,200 building materials |
-| Mega aircraft factory (era 7) | 8.75 planes | 1.75e+04 steel (from era 2), 1,312 copper (from era 4), 875 fuel (from era 2), 1,312 chemicals (from era 3), 1,750 plastics (from era 6), 8,750 castings (from 1800), 2,188 machinery (from era 3), 437.5 appliances (from era 6), 1,750 electronics (from era 6) | 5,499 building materials |
-| Big cannery (1810) | 700 cans | 210 fruit, 70 steel (from era 2) | 12.61 building materials |
-| Mega cannery (1810) | 1,750 cans | 525 fruit, 175 steel (from era 2) | 31.53 building materials |
-| Big textile mill (1780) | 131.2 clothes, 21 luxury goods | 328.1 fibre, 31.5 silk | 4.425 building materials |
-| Mega textile mill (1780) | 328.1 clothes, 52.5 luxury goods | 820.3 fibre, 78.75 silk | 11.06 building materials |
-| Big furniture maker | 42 furniture | 46.2 planks | 21 wax, 21 leather (from basic goods demand 9), 35 chemicals (from era 3), 3.007 building materials |
-| Mega furniture maker | 105 furniture | 115.5 planks | 52.5 wax, 52.5 leather (from basic goods demand 9), 87.5 chemicals (from era 3), 7.517 building materials |
-| Big tool works (era 3) | 175 tools | 175 steel (from era 2) | 9.625 building materials |
-| Mega tool works (era 3) | 437.5 tools | 437.5 steel (from era 2) | 24.06 building materials |
-| Big barrel maker | 87.5 barrels | 42.88 planks | 0.9117 building materials |
-| Mega barrel maker | 218.8 barrels | 107.2 planks | 2.279 building materials |
-| Big winery | 6.3 wine | 50.4 grapes | 12.6 barrels, 0.4814 building materials |
-| Mega winery | 15.75 wine | 126 grapes | 31.5 barrels, 1.203 building materials |
-| Big refinery (era 2) | 2,100 fuel | 2,100 oil (from era 2) | 23.07 building materials |
-| Mega refinery (era 2) | 5,250 fuel | 5,250 oil (from era 2) | 57.69 building materials |
-| Big chemical works (era 3) | 210 chemicals, 105 fertiliser | 92.4 salt, 92.4 boiler fuel | 52.5 limestone, 4.8 building materials |
-| Mega chemical works (era 3) | 525 chemicals, 262.5 fertiliser | 231 salt, 231 boiler fuel | 131.2 limestone, 12 building materials |
-| Big electronics plant (era 6) | 105 electronics | 50.4 copper (from era 4), 50.4 chemicals (from era 3) | 5.25 silver, 8.316 building materials |
-| Mega electronics plant (era 6) | 262.5 electronics | 126 copper (from era 4), 126 chemicals (from era 3) | 13.12 silver, 20.79 building materials |
-| Big car factory (era 4) | 35 cars | 175 steel (from era 2), 350 fuel (from era 2) | 52.5 leather (from vehicles demand 12), 52.5 castings (from 1800), 21 tools (from era 3), 105 chemicals (from era 3), 61.6 building materials |
-| Mega car factory (era 4) | 87.5 cars | 437.5 steel (from era 2), 875 fuel (from era 2) | 131.2 leather (from vehicles demand 12), 131.2 castings (from 1800), 52.5 tools (from era 3), 262.5 chemicals (from era 3), 154 building materials |
-| Big machine works (era 3) | 87.5 machinery | 65.62 steel (from era 2), 32.81 copper (from era 4) | 4.375 castings (from 1800), 14.22 building materials |
-| Mega machine works (era 3) | 218.8 machinery | 164.1 steel (from era 2), 82.03 copper (from era 4) | 10.94 castings (from 1800), 35.55 building materials |
+| Juice works (1870) | 200 juice | 100 fruit, 30 glass, 30 plastics (from era 6) | 20 refined sugar (from 1800), 20 chemicals (from era 3), 2.717 building materials |
+| Big juice works (1870) | 700 juice | 350 fruit, 105 glass, 105 plastics (from era 6) | 70 refined sugar (from 1800), 70 chemicals (from era 3), 9.51 building materials |
+| Mega juice works (1870) | 1,750 juice | 875 fruit, 262.5 glass, 262.5 plastics (from era 6) | 175 refined sugar (from 1800), 175 chemicals (from era 3), 23.77 building materials |
+| Cola bottling plant | 150 cola | 30 refined sugar (from 1800), 30 chemicals (from era 3), 10 coffee (from 1700), 50 glass, 50 plastics (from era 6), 10 steel (from era 2) | 3.286 building materials |
+| Big steel mill (era 2) | 105 steel | 131.2 iron ore (from era 2), 262.5 coal (from 1700), 262.5 gas (from oil and fuel demand 13) | 7.231 building materials |
+| Mega steel mill (era 2) | 262.5 steel | 328.1 iron ore (from era 2), 656.2 coal (from 1700), 656.2 gas (from oil and fuel demand 13) | 18.08 building materials |
+| Big potter | 87.5 pots | 43.75 clay | 1.33 building materials |
+| Mega potter | 218.8 pots | 109.4 clay | 3.324 building materials |
+| Big tile works | 70 stove tiles | 35 clay, 17.5 sand, 35 heating | 1.648 building materials |
+| Mega tile works | 175 stove tiles | 87.5 clay, 43.75 sand, 87.5 heating | 4.12 building materials |
+| Big foundry (1800) | 17.5 castings | 6.65 iron ore (from era 2), 3.325 sand | 0.9191 building materials |
+| Mega foundry (1800) | 43.75 castings | 16.62 iron ore (from era 2), 8.312 sand | 2.298 building materials |
+| Big dairy | 245 dairy products | 161.7 milk | 35 chemicals (from era 3), 3.011 building materials |
+| Mega dairy | 612.5 dairy products | 404.2 milk | 87.5 chemicals (from era 3), 7.528 building materials |
+| Big gun factory (era 2) | 210 guns | 113.4 steel (from era 2), 56.7 planks | 9.932 building materials |
+| Mega gun factory (era 2) | 525 guns | 283.5 steel (from era 2), 141.8 planks | 24.83 building materials |
+| Big tank factory (era 5) | 42 tanks | 252 steel (from era 2), 350 fuel (from era 2) | 1,067 building materials |
+| Mega tank factory (era 5) | 105 tanks | 630 steel (from era 2), 875 fuel (from era 2) | 2,668 building materials |
+| Big aircraft factory (era 7) | 3.5 planes | 7,000 steel (from era 2), 525 copper (from era 4), 350 fuel (from era 2), 525 chemicals (from era 3), 700 plastics (from era 6), 3,500 castings (from 1800), 875 machinery (from era 3), 175 appliances (from era 6), 700 electronics (from era 6) | 2,382 building materials |
+| Mega aircraft factory (era 7) | 8.75 planes | 1.75e+04 steel (from era 2), 1,312 copper (from era 4), 875 fuel (from era 2), 1,312 chemicals (from era 3), 1,750 plastics (from era 6), 8,750 castings (from 1800), 2,188 machinery (from era 3), 437.5 appliances (from era 6), 1,750 electronics (from era 6) | 5,955 building materials |
+| Big cannery (1810) | 700 cans | 210 fruit, 70 steel (from era 2) | 8.96 building materials |
+| Mega cannery (1810) | 1,750 cans | 525 fruit, 175 steel (from era 2) | 22.4 building materials |
+| Big textile mill (1780) | 131.2 clothes, 21 luxury goods | 328.1 fibre, 31.5 silk | 3.959 building materials |
+| Mega textile mill (1780) | 328.1 clothes, 52.5 luxury goods | 820.3 fibre, 78.75 silk | 9.898 building materials |
+| Big furniture maker | 42 furniture | 46.2 planks | 21 wax, 21 leather (from basic goods demand 9), 35 chemicals (from era 3), 2.541 building materials |
+| Mega furniture maker | 105 furniture | 115.5 planks | 52.5 wax, 52.5 leather (from basic goods demand 9), 87.5 chemicals (from era 3), 6.353 building materials |
+| Big tool works (era 3) | 175 tools | 175 steel (from era 2) | 14.09 building materials |
+| Mega tool works (era 3) | 437.5 tools | 437.5 steel (from era 2) | 35.24 building materials |
+| Big barrel maker | 87.5 barrels | 42.88 planks | 0.914 building materials |
+| Mega barrel maker | 218.8 barrels | 107.2 planks | 2.285 building materials |
+| Big winery | 6.3 wine | 50.4 grapes | 12.6 barrels, 0.5668 building materials |
+| Mega winery | 15.75 wine | 126 grapes | 31.5 barrels, 1.417 building materials |
+| Big refinery (era 2) | 2,100 fuel | 2,100 oil (from era 2) | 24.21 building materials |
+| Mega refinery (era 2) | 5,250 fuel | 5,250 oil (from era 2) | 60.52 building materials |
+| Big chemical works (era 3) | 210 chemicals, 105 fertiliser | 92.4 salt, 92.4 boiler fuel | 52.5 limestone, 3.439 building materials |
+| Mega chemical works (era 3) | 525 chemicals, 262.5 fertiliser | 231 salt, 231 boiler fuel | 131.2 limestone, 8.598 building materials |
+| Big electronics plant (era 6) | 105 electronics | 50.4 copper (from era 4), 50.4 chemicals (from era 3) | 5.25 silver, 6.121 building materials |
+| Mega electronics plant (era 6) | 262.5 electronics | 126 copper (from era 4), 126 chemicals (from era 3) | 13.12 silver, 15.3 building materials |
+| Big car factory (era 4) | 35 cars | 175 steel (from era 2), 350 fuel (from era 2) | 52.5 leather (from vehicles demand 12), 52.5 castings (from 1800), 21 tools (from era 3), 105 chemicals (from era 3), 55.59 building materials |
+| Mega car factory (era 4) | 87.5 cars | 437.5 steel (from era 2), 875 fuel (from era 2) | 131.2 leather (from vehicles demand 12), 131.2 castings (from 1800), 52.5 tools (from era 3), 262.5 chemicals (from era 3), 139 building materials |
+| Big machine works (era 3) | 87.5 machinery | 65.62 steel (from era 2), 32.81 copper (from era 4) | 4.375 castings (from 1800), 16.9 building materials |
+| Mega machine works (era 3) | 218.8 machinery | 164.1 steel (from era 2), 82.03 copper (from era 4) | 10.94 castings (from 1800), 42.25 building materials |
 | Big brickworks | 210 bricks | 630 clay | 105 heating |
 | Mega brickworks | 525 bricks | 1,575 clay | 262.5 heating |
 | Big cement works (era 3) | 70 cement | 350 limestone, 105 heating |  |
 | Mega cement works (era 3) | 175 cement | 875 limestone, 262.5 heating |  |
 | Big glassworks | 70 glass | 105 sand, 70 heating | 35 limestone |
 | Mega glassworks | 175 glass | 262.5 sand, 175 heating | 87.5 limestone |
-| Big brewery | 70 beer | 35 hops | 35 barrels (from wood demand 4), 35 heating, 0.5763 building materials |
-| Mega brewery | 175 beer | 87.5 hops | 87.5 barrels (from wood demand 4), 87.5 heating, 1.441 building materials |
-| Big distillery (1600) | 17.5 vodka | 70 potatoes | 17.5 glass, 0.4558 building materials |
-| Mega distillery (1600) | 43.75 vodka | 175 potatoes | 43.75 glass, 1.14 building materials |
-| Big sake brewery | 35 sake | 70 rice | 0.3846 building materials |
-| Mega sake brewery | 87.5 sake | 175 rice | 0.9615 building materials |
-| Big soy sauce brewery | 59.5 soy sauce | 17.85 soybeans, 17.85 wheat, 7.14 salt | 0.5651 building materials |
-| Mega soy sauce brewery | 148.8 soy sauce | 44.62 soybeans, 44.62 wheat, 17.85 salt | 1.413 building materials |
-| Big tannery | 131.2 leather | 43.75 cattle, 65.62 sheep | 21.88 limestone, 2.188 building materials |
-| Mega tannery | 328.1 leather | 109.4 cattle, 164.1 sheep | 54.69 limestone, 5.469 building materials |
-| Big butcher (1600) | 1,050 meat | 87.5 cattle, 139.8 pigs, 233.8 sheep, 499.6 chickens | 35 chemicals (from era 3), 7 building materials |
-| Mega butcher (1600) | 2,625 meat | 218.8 cattle, 349.6 pigs, 584.5 sheep, 1,249 chickens | 87.5 chemicals (from era 3), 17.5 building materials |
-| Big shoe factory (1850) | 42 shoes | 50.4 leather | 21 wax, 1.134 building materials |
-| Mega shoe factory (1850) | 105 shoes | 126 leather | 52.5 wax, 2.835 building materials |
-| Big plastics works (era 6) | 210 plastics | 73.5 oil (from era 2), 73.5 chemicals (from era 3) | 4.987 building materials |
-| Mega plastics works (era 6) | 525 plastics | 183.8 oil (from era 2), 183.8 chemicals (from era 3) | 12.47 building materials |
-| Big appliance factory (era 6) | 70 appliances | 22.4 steel (from era 2), 11.2 copper (from era 4), 11.2 plastics (from era 6), 5.6 electronics (from era 6) | 8.624 building materials |
-| Mega appliance factory (era 6) | 175 appliances | 56 steel (from era 2), 28 copper (from era 4), 28 plastics (from era 6), 14 electronics (from era 6) | 21.56 building materials |
-| Big paper mill (1150) | 210 paper | 39.9 wood chips | 52.5 chemicals (from era 3), 2.988 building materials |
-| Mega paper mill (1150) | 525 paper | 99.75 wood chips | 131.2 chemicals (from era 3), 7.469 building materials |
-| Big printing works (1600) | 1,050 newspapers | 210 paper (from 1150) | 8.413 building materials |
-| Mega printing works (1600) | 2,625 newspapers | 525 paper (from 1150) | 21.03 building materials |
-| Big sugar refinery (1800) | 35 refined sugar | 31.5 sugar | 23.33 heating, 3.5 paper (from 1150), 3.5 limestone, 0.3325 building materials |
-| Mega sugar refinery (1800) | 87.5 refined sugar | 78.75 sugar | 58.33 heating, 8.75 paper (from 1150), 8.75 limestone, 0.8313 building materials |
-| Big gasworks (era 2) | 210 gas | 70 coal (from 1700) | 1.088 building materials |
-| Mega gasworks (era 2) | 525 gas | 175 coal (from 1700) | 2.719 building materials |
-| Big porcelain works (1710) | 70 porcelain | 147 clay | 17.5 heating, 1.281 building materials |
-| Mega porcelain works (1710) | 175 porcelain | 367.5 clay | 43.75 heating, 3.202 building materials |
+| Big brewery | 70 beer | 35 hops | 35 barrels (from wood demand 4), 35 heating, 1.016 building materials |
+| Mega brewery | 175 beer | 87.5 hops | 87.5 barrels (from wood demand 4), 87.5 heating, 2.541 building materials |
+| Big distillery (1600) | 17.5 vodka | 70 potatoes | 17.5 glass, 0.3851 building materials |
+| Mega distillery (1600) | 43.75 vodka | 175 potatoes | 43.75 glass, 0.9628 building materials |
+| Big sake brewery | 35 sake | 70 rice | 0.4139 building materials |
+| Mega sake brewery | 87.5 sake | 175 rice | 1.035 building materials |
+| Big soy sauce brewery | 59.5 soy sauce | 17.85 soybeans, 17.85 wheat, 7.14 salt | 0.6265 building materials |
+| Mega soy sauce brewery | 148.8 soy sauce | 44.62 soybeans, 44.62 wheat, 17.85 salt | 1.566 building materials |
+| Big tannery | 131.2 leather | 43.75 cattle, 65.62 sheep | 21.88 limestone, 3.34 building materials |
+| Mega tannery | 328.1 leather | 109.4 cattle, 164.1 sheep | 54.69 limestone, 8.35 building materials |
+| Big butcher (1600) | 1,050 meat | 68.54 cattle, 173.2 pigs, 278.8 sheep, 747.7 chickens | 35 chemicals (from era 3), 9.85 building materials |
+| Mega butcher (1600) | 2,625 meat | 171.4 cattle, 432.9 pigs, 697 sheep, 1,869 chickens | 87.5 chemicals (from era 3), 24.63 building materials |
+| Big shoe factory (1850) | 42 shoes | 50.4 leather | 21 wax, 1.245 building materials |
+| Mega shoe factory (1850) | 105 shoes | 126 leather | 52.5 wax, 3.112 building materials |
+| Big plastics works (era 6) | 210 plastics | 73.5 oil (from era 2), 73.5 chemicals (from era 3) | 3.222 building materials |
+| Mega plastics works (era 6) | 525 plastics | 183.8 oil (from era 2), 183.8 chemicals (from era 3) | 8.056 building materials |
+| Big appliance factory (era 6) | 70 appliances | 22.4 steel (from era 2), 11.2 copper (from era 4), 11.2 plastics (from era 6), 5.6 electronics (from era 6) | 6.507 building materials |
+| Mega appliance factory (era 6) | 175 appliances | 56 steel (from era 2), 28 copper (from era 4), 28 plastics (from era 6), 14 electronics (from era 6) | 16.27 building materials |
+| Big paper mill (1150) | 210 paper | 39.9 wood chips | 52.5 chemicals (from era 3), 3.997 building materials |
+| Mega paper mill (1150) | 525 paper | 99.75 wood chips | 131.2 chemicals (from era 3), 9.992 building materials |
+| Big printing works (1600) | 1,050 newspapers | 210 paper (from 1150) | 13.11 building materials |
+| Mega printing works (1600) | 2,625 newspapers | 525 paper (from 1150) | 32.77 building materials |
+| Big sugar refinery (1800) | 35 refined sugar | 31.5 sugar | 23.33 heating, 3.5 paper (from 1150), 3.5 limestone, 0.285 building materials |
+| Mega sugar refinery (1800) | 87.5 refined sugar | 78.75 sugar | 58.33 heating, 8.75 paper (from 1150), 8.75 limestone, 0.7126 building materials |
+| Big gasworks (era 2) | 210 gas | 70 coal (from 1700) | 0.8593 building materials |
+| Mega gasworks (era 2) | 525 gas | 175 coal (from 1700) | 2.148 building materials |
+| Big porcelain works (1710) | 70 porcelain | 147 clay | 17.5 heating, 1.816 building materials |
+| Mega porcelain works (1710) | 175 porcelain | 367.5 clay | 43.75 heating, 4.54 building materials |
 | Skyscraper |  | 337.5 food, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 180 fuel (from vehicles demand 1), 9 appliances (from era 6) | 337.5 food, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 180 fuel (from vehicles demand 1), 9 appliances (from era 6), 108 work, 6 cars (from era 4), 60 newspapers (from 1600), 20 electronics (from era 6), 12 paper (from 1150), 24 faith, 144 entertainment |
 | Car dealer | 50 entertainment | 10 cars (from era 4) | 10 rubber (from era 4) |
-| Jeweller | 10 luxury goods | 10 precious metals | 1.575 building materials |
+| Jeweller | 10 luxury goods | 10 precious metals | 2.305 building materials |
 | Mint |  | 100 bullion | 150 copper (from era 4), 1,000 paper (from 1150) |
-| Sculptor | 1 luxury goods | 15 limestone | 0.1663 building materials |
-| Fashion house (1858) | 4 luxury goods | 0.6 clothes (from 1780), 0.3 shoes (from 1850) | 2 furs, 0.5135 building materials |
-| Perfumery (1700) | 4 luxury goods | 30 fruit, 30 chemicals (from era 3), 30 glass | 1.52 building materials |
-| Carpet weaver (1700) | 3 luxury goods | 12 fibre | 0.4648 building materials |
-| Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass | 0.15 precious metals, 0.522 building materials |
-| Mirror maker (1700) | 3 luxury goods | 7.2 glass | 0.15 precious metals, 0.4399 building materials |
-| Saddler | 3 luxury goods | 50 leather | 0.875 building materials |
+| Sculptor | 1 luxury goods | 15 limestone | 0.2088 building materials |
+| Fashion house (1858) | 4 luxury goods | 0.6 clothes (from 1780), 0.3 shoes (from 1850) | 2 furs, 0.7279 building materials |
+| Perfumery (1700) | 4 luxury goods | 30 fruit, 30 chemicals (from era 3), 30 glass | 1.725 building materials |
+| Carpet weaver (1700) | 3 luxury goods | 12 fibre | 0.6413 building materials |
+| Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass | 0.15 precious metals, 0.7019 building materials |
+| Mirror maker (1700) | 3 luxury goods | 7.2 glass | 0.15 precious metals, 0.6413 building materials |
+| Saddler | 3 luxury goods | 50 leather | 1.213 building materials |
 | Manor |  | 60 food, 3 luxury goods (from 1700), 8 alcohol, 6 heating | 2 furniture, 0.5 furs, 3 cola (from food and drink demand 13) |
 | Hospital (1850) |  | 185 food, 37 chemicals (from era 3), 40 common goods, 18 heating, 18 glass | 37 wax |
 | Space center |  | 200 electronics (from era 6), 50 fuel (from era 2), 200 food | 1 planes (from era 7) |
 | Pear Company headquarters |  | 300 electronics (from era 6), 600 food |  |
 | Royal palace |  | 120 food, 60 wine, 20 porcelain | 12 furniture, 12 wax |
 | World's Fair hall |  | 120 goods, 40 electronics (from era 6), 2 cars (from era 4), 10 luxury goods (from 1700), 1 planes (from era 7), 60 common goods |  |
-| Big carpet weaver (1700) | 10.5 luxury goods | 42 fibre | 1.627 building materials |
-| Mega carpet weaver (1700) | 26.25 luxury goods | 105 fibre | 4.067 building materials |
-| Big clock maker (1880) | 10.5 luxury goods | 21 copper (from era 4), 10.5 glass | 0.525 precious metals, 1.827 building materials |
-| Mega clock maker (1880) | 26.25 luxury goods | 52.5 copper (from era 4), 26.25 glass | 1.312 precious metals, 4.568 building materials |
-| Big mirror maker (1700) | 10.5 luxury goods | 25.2 glass | 0.525 precious metals, 1.54 building materials |
-| Mega mirror maker (1700) | 26.25 luxury goods | 63 glass | 1.312 precious metals, 3.849 building materials |
-| Big saddler | 10.5 luxury goods | 175 leather | 3.063 building materials |
-| Mega saddler | 26.25 luxury goods | 437.5 leather | 7.656 building materials |
+| Big carpet weaver (1700) | 10.5 luxury goods | 42 fibre | 2.245 building materials |
+| Mega carpet weaver (1700) | 26.25 luxury goods | 105 fibre | 5.612 building materials |
+| Big clock maker (1880) | 10.5 luxury goods | 21 copper (from era 4), 10.5 glass | 0.525 precious metals, 2.457 building materials |
+| Mega clock maker (1880) | 26.25 luxury goods | 52.5 copper (from era 4), 26.25 glass | 1.312 precious metals, 6.142 building materials |
+| Big mirror maker (1700) | 10.5 luxury goods | 25.2 glass | 0.525 precious metals, 2.245 building materials |
+| Mega mirror maker (1700) | 26.25 luxury goods | 63 glass | 1.312 precious metals, 5.612 building materials |
+| Big saddler | 10.5 luxury goods | 175 leather | 4.244 building materials |
+| Mega saddler | 26.25 luxury goods | 437.5 leather | 10.61 building materials |
 | Military outpost (1800) |  | 20 guns (from era 2), 30 food, 2 cars (from era 4), 10 heating, 30 common goods |  |
 | Military base (1800) |  | 60 guns (from era 2), 1 tanks (from era 5), 100 food, 6 cars (from era 4), 30 heating, 90 common goods |  |
 | Headquarters (1800) |  | 180 guns (from era 2), 5 tanks (from era 5), 1 planes (from era 7), 300 food, 18 cars (from era 4), 90 heating, 180 common goods |  |
 | Airport (1920) |  | 200 fuel (from era 2) | 1 planes (from era 7) |
-| Church | 99 faith | 1.2 wax | 1.2 incense, 10 bread, 1 wine, 0.1158 building materials |
-| Basilica | 1,230 faith | 20 wax | 12 incense, 30 bread, 3 wine, 1.515 building materials |
-| Cathedral | 2,512 faith | 40 wax | 25 incense, 100 bread, 10 wine, 3.082 building materials |
+| Church | 99 faith | 1.2 wax | 1.2 incense, 10 bread, 1 wine, 0.04105 building materials |
+| Basilica | 1,230 faith | 20 wax | 12 incense, 30 bread, 3 wine, 0.6213 building materials |
+| Cathedral | 2,512 faith | 40 wax | 25 incense, 100 bread, 10 wine, 1.25 building materials |
 | St. Peter's Basilica | 2.138e+05 faith, 100 wine, 3,000 bread, 2,000 fish | 120 wax, 70 incense, 5 bread, 2 fish |  |
 | Salt mine cathedral | 100 faith, 150 salt |  |  |
-| Theatre | 561 entertainment | 6 clothes (from 1780), 3 glass, 3 paper (from 1150) | 3 wax, 1 luxury goods (from 1700), 2.96 building materials |
+| Theatre | 561 entertainment | 6 clothes (from 1780), 3 glass, 3 paper (from 1150) | 3 wax, 1 luxury goods (from 1700), 2.166 building materials |
 | Spa resort |  | 60 food, 12 alcohol, 20 luxury goods (from 1700) | 12 beer, 12 newspapers (from 1600) |
 | Film studio |  | 30 clothes (from 1780), 20 electronics (from era 6), 30 chemicals (from era 3) |  |
-| Amusement park | 1,000 entertainment | 120 food, 60 beer | 5.449 building materials |
-| Olympic stadium | 1,000 entertainment | 300 food, 120 beer | 5.988 building materials |
-| Tavern | 100 entertainment | 50 alcohol | 50 food, 0.7246 building materials |
+| Amusement park | 1,000 entertainment | 120 food, 60 beer | 4.249 building materials |
+| Olympic stadium | 1,000 entertainment | 300 food, 120 beer | 4.967 building materials |
+| Tavern | 100 entertainment | 50 alcohol | 50 food, 0.8009 building materials |
 | Hotel (1900) |  | 200 food, 40 alcohol | 40 furniture, 5 newspapers (from 1600), 3 luxury goods (from 1700) |
-| Club (1900) | 250 entertainment | 50 alcohol | 8 chemicals (from era 3), 1.475 building materials |
-| Sushi hut | 250 entertainment | 50 fish, 50 rice | 10 soy sauce, 1.6 building materials |
+| Club (1900) | 250 entertainment | 50 alcohol | 8 chemicals (from era 3), 1.34 building materials |
+| Sushi hut | 250 entertainment | 50 fish, 50 rice | 10 soy sauce, 1.325 building materials |
 <!-- end table -->
 
 #### Ports
@@ -1057,10 +1057,10 @@ newspapers are never drawn.
 <!-- table: ports -->
 | Tier | Worth a month | Goods, units a month |
 |---|---|---|
-| Common | $5,010 | wheat 100.2, logs 30, potatoes 37.39, rice 100.2, chickens 42.82, milk 33.4, apples 30, bananas 30, dates 25.05, oranges 28.63, sugar 30, fish 27.23, sand 54.46, soybeans 37.39, maize 100.2, tofu 37.39, bricks 10, meat 30, dairy products 25.05, planks 25.05, wood chips 16.64, coal 42.82, gas 37.39, clay 54.46, limestone 54.46, miso 23.97, cement 5, steel 3.75 |
-| Rare | $20,040 | refined sugar 120, sausages 80.16, fertiliser 120, barrels 80.16, salt 200.4, iron ore 120, cans 47.94, wool 80.16, grapes 89.07, fuel 100.2, soy sauce 80.16, hops 80.16, glass 66.58, paper 47.94, juice 47.94, oil 120, cotton 58.6, flax 80.16, chemicals 30, leather 60, stove tiles 47.94, copper 30, wax 40, castings 17.14, incense 47.94, steel 15 |
-| Epic | $40,080 | rubber 240, tea 80, plastics 80, coffee 400.8, furniture 18.46, beer 267.2, porcelain 95.89, clothes 80, sake 150.1, shoes 80, electronics 20, goods 95.89, vodka 120, tools 80, wine 53.3, guns 95.89, machinery 9.6, appliances 12, luxury goods 9.6, steel 30 |
-| Legendary | $83,500 | gold 25, diamonds 10, cars 1.667, tanks 0.1, planes 0.005487 |
+| Common | $5,010 | wheat 143.1, logs 52.74, potatoes 45.55, rice 100.2, chickens 45.55, milk 28.63, apples 28.63, bananas 28.63, dates 16.98, oranges 28.63, sugar 27.83, fish 21.32, sand 77.08, soybeans 45.55, maize 100.2, tofu 28.63, bricks 6.549, meat 21.32, dairy products 16.98, planks 45.55, wood chips 37.11, coal 77.08, gas 43.57, clay 77.08, limestone 77.08, miso 28.63, cement 6.423, steel 2.505 |
+| Rare | $20,040 | refined sugar 182.2, sausages 44.53, fertiliser 174.3, barrels 67.93, salt 182.2, iron ore 182.2, cans 114.5, wool 67.93, grapes 67.93, fuel 97.76, soy sauce 67.93, hops 52.74, glass 42.19, paper 32.85, juice 67.93, oil 111.3, cotton 70.32, flax 52.74, chemicals 42.64, leather 44.53, stove tiles 27.45, copper 29.91, wax 27.45, castings 11.79, incense 44.53, steel 10.02 |
+| Epic | $40,080 | rubber 160.3, tea 222.7, plastics 140.6, coffee 364.4, furniture 21.09, beer 135.9, porcelain 54.9, clothes 135.9, sake 135.9, shoes 89.07, electronics 28.63, goods 72.87, vodka 135.9, tools 58.09, wine 62.14, guns 85.28, machinery 8.528, appliances 18.22, luxury goods 6.68, steel 20.04 |
+| Legendary | $83,500 | gold 13.92, diamonds 6.68, cars 2.037, tanks 0.1, planes 0.005487 |
 <!-- end table -->
 
 A port the player controls can ship goods to another port they control: an ordinary port one
@@ -1414,7 +1414,7 @@ hundreds under $10,000; the maglev, priced apart, costs $2,500,000. Power is 2,1
 times the mean of three figures, each taken against the Planet's:
 
 - economy: its pull in tonnes times one plus 0.3 of the natural log of one plus its cars, over what
-  a cell costs it to run, for an electric with $17.86 more for its share of the wires' upkeep;
+  a cell costs it to run, for an electric with $35.71 more for its share of the wires' upkeep;
 - work: its pull times the mean of its top speed and its speed pulling all it can;
 - quickness: that mean speed, times one plus 0.22 of the natural log of one plus a fifth of its range
   past 13 cells (200 cells for an electric), times one plus a tenth of the natural log of 12 over
@@ -1422,10 +1422,16 @@ times the mean of three figures, each taken against the Planet's:
 
 Every engine costs a set amount to run a cell, the same loaded or empty and in every year, paid for
 the way to its next stop as the train sets off. From the fifth era on it follows the real engine's
-power over its speed, from $10 for the AEC railcar to $120 for Union Pacific's gas turbine. An
-electric costs what a diesel of its day pulling as much would, less $17.86, its share of the
-$25 a month each cell of wires costs with five trains on a line of 100 cells, but at least $5: so
-a train under wires is cheap to run, while the wires cost the same however many trains use them. Steam
+power over its speed, from $20 for the AEC railcar to $240 for Union Pacific's gas turbine. An
+electric costs what a diesel of its day pulling as much would, less $35.71, its share of the
+$50 a month each cell of wires costs with five trains on a line of 100 cells, each running 28 cells
+a month, but at least $10: so
+a train under wires is cheap to run, while the wires cost the same however many trains use them. Every engine
+also has a crew, paid every month whether it runs or stands (`CREW`, `CREW_WAGES`): 2 people on a
+light engine or a regional unit, 3 on a general one, 5 on a heavy freight engine and 6 on an express
+or the maglev, each paid $40 a month in the first era, $50 in the second, then $75, $100, $150,
+$200 and $300 in the seventh, so a train standing in a queue or waiting for a load costs too, and a
+big crew pays only where the goods come fast enough to fill its train. Steam
 engines run on coal, except the General and the Empire, which run on wood as the real ones did, diesels on diesel
 fuel, Union Pacific's gas turbine on heavy oil, electrics and the maglev on electricity; what an
 engine runs on decides how far it goes and how long it stands for fuel. Engines that burn fuel carry only so much, so a train
@@ -1469,80 +1475,80 @@ are our own.
 <!-- table: engines -->
 | Engine | Class | First built | For sale from | Power | Speed | To full speed | Cars | Price | Costs a cell | Range | Drawn after |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Penydarren steam wagon | pioneer | 1804 | coal supply level 1 | steam | 15 km/h | 45 s | 1 | $460 | $2.60 | 4 cells | [Penydarren locomotive, 1804](https://en.wikipedia.org/wiki/Penydarren_(locomotive)) |
-| Catch Me Who Can | pioneer | 1808 | passengers supply level 3 | steam | 12 km/h | 43 s | 1 | $690 | $2.60 | 5 cells | [Catch Me Who Can, 1808](https://en.wikipedia.org/wiki/Catch_Me_Who_Can) |
-| Salamanca | pioneer | 1812 | coal supply level 4 | steam | 12 km/h | 42 s | 1 | $920 | $2.60 | 6 cells | [Salamanca, 1812](https://en.wikipedia.org/wiki/Salamanca_(locomotive)) |
-| Puffing Billy | pioneer | 1813 | passengers supply level 5 | steam | 15 km/h | 40 s | 1 | $1,150 | $2.60 | 7 cells | [Puffing Billy, 1813](https://en.wikipedia.org/wiki/Puffing_Billy_(locomotive)) |
-| Locomotion | pioneer | 1825 | coal supply level 6 | steam | 18 km/h | 38 s | 2 | $1,840 | $5.30 | 8 cells | [Locomotion No. 1, 1825](https://en.wikipedia.org/wiki/Locomotion_No._1) |
-| Rocket | pioneer | 1829 | passengers supply level 7 | steam | 24 km/h | 36 s | 2 | $2,760 | $5.30 | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
-| Lion | pioneer | 1838 | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $3,680 | $5.30 | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
-| Novelty | light | 1829 | farming supply level 8 | steam | 45 km/h | 3 s | 1 | $4,000 | $4.00 | 13 cells | [Novelty, 1829](https://en.wikipedia.org/wiki/Novelty_(locomotive)) |
-| Adler | light | 1835 | farming supply level 9 | steam | 50 km/h | 3 s | 1 | $5,500 | $5.00 | 14 cells | [Adler, 1835](https://en.wikipedia.org/wiki/Adler_(locomotive)) |
-| Furness Coppernob | light | 1846 | farming supply level 10 | steam | 50 km/h | 3 s | 2 | $6,500 | $6.40 | 15 cells | [Furness Railway No. 3 Coppernob, 1846](https://en.wikipedia.org/wiki/Furness_Railway_No._3) |
-| Stephenson Planet | general | 1830 | coal supply level 10 | steam | 55 km/h | 12 s | 3 | $11,000 | $6.70 | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
-| Metropolitan A Class | light | 1864 | farming supply level 12 | steam | 60 km/h | 3 s | 2 | $9,000 | $7.70 | 16 cells | [Metropolitan Railway A Class, 1864](https://en.wikipedia.org/wiki/Metropolitan_Railway_A_Class) |
-| The General | general | 1855 | wood supply level 12 | steam | 90 km/h | 11 s | 4 | $16,000 | $10.20 | 25 cells | [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
-| LNWR DX Goods | heavy freight | 1858 | coal supply level 12 | steam | 45 km/h | 50 s | 4 | $13,000 | $12.20 | 20 cells | [LNWR DX Goods, 1858](https://en.wikipedia.org/wiki/LNWR_DX_Goods_class) |
-| GNR Stirling Single | express | 1870 | passengers supply level 13 | steam | 135 km/h | 12 s | 4 + dining car | $42,000 | $11.30 | 30 cells | [GNR Stirling 4-2-2, 1870](https://en.wikipedia.org/wiki/GNR_Stirling_4-2-2) |
-| Midland Railway 158A | general | 1866 | coal supply level 14 | steam | 85 km/h | 10.5 s | 4 | $18,000 | $12.00 | 28 cells | [Midland Railway 158A, 1866](https://en.wikipedia.org/wiki/Midland_Railway_156_Class) |
-| V&T No. 13 Empire | heavy freight | 1873 | coal supply level 14 | steam | 60 km/h | 45 s | 5 | $19,000 | $12.60 | 30 cells | [2-6-0 Mogul (V&T No. 13 Empire, 1873)](https://en.wikipedia.org/wiki/2-6-0) |
-| Lehigh Valley Consolidation | heavy freight | 1866 | coal supply level 15 | steam | 65 km/h | 42 s | 6 | $31,000 | $21.80 | 40 cells | [2-8-0 Consolidation, 1866](https://en.wikipedia.org/wiki/2-8-0) |
-| Prussian T 3 | light | 1882 | farming supply level 16 | steam | 40 km/h | 3 s | 3 | $10,000 | $13.70 | 18 cells | [Prussian T 3, 1882](https://en.wikipedia.org/wiki/Prussian_T_3) |
-| LB&SCR Gladstone | general | 1882 | coal supply level 16 | steam | 90 km/h | 10 s | 5 | $19,000 | $15.00 | 32 cells | [LB&SCR B1 class No. 214 Gladstone, 1882](https://en.wikipedia.org/wiki/LB%26SCR_B1_class) |
-| Sierra Railway No. 3 | general | 1891 | coal supply level 17 | steam | 80 km/h | 10 s | 5 | $21,000 | $18.40 | 35 cells | [Sierra No. 3, 1891](https://en.wikipedia.org/wiki/Sierra_No._3) |
-| GWR steam railmotor | regional | 1903 | farming supply level 18 | steam | 55 km/h | 2.5 s | 1 | $8,000 | $13.70 | 25 cells | [GWR steam rail motors, 1903](https://en.wikipedia.org/wiki/GWR_steam_rail_motors) |
-| Pacific Electric Red Car | regional | 1902 | basic goods supply level 19 | electric | 65 km/h | 1.5 s | 1 | $13,000 | $5.00 | - | [Pacific Electric Red Car, 1902](https://en.wikipedia.org/wiki/Pacific_Electric) |
-| GCR Class 8B | express | 1903 | passengers supply level 19 | steam | 140 km/h | 10 s | 5 + dining car | $66,000 | $20.10 | 50 cells | [GCR Class 8B, 1903](https://en.wikipedia.org/wiki/GCR_Class_8B) |
-| LB&SCR E2 | light | 1913 | farming supply level 20 | steam | 55 km/h | 3 s | 3 | $13,000 | $22.00 | 25 cells | [LB&SCR E2 class, 1913](https://en.wikipedia.org/wiki/LB%26SCR_E2_class) |
-| GWR 4300 | general | 1911 | coal supply level 20 | steam | 100 km/h | 9.5 s | 5 | $30,000 | $24.00 | 42 cells | [GWR 4300 Class, 1911](https://en.wikipedia.org/wiki/GWR_4300_Class) |
-| B&O Old Maud | heavy freight | 1904 | coal supply level 20 | steam | 50 km/h | 40 s | 6 | $39,000 | $55.00 | 50 cells | [Mallet locomotive (B&O No. 2400, 1904)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
-| LNER Flying Scotsman | general | 1923 | coal supply level 21 | steam | 130 km/h | 9 s | 5 | $42,000 | $32.00 | 50 cells | [LNER Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman) |
-| SBB Ae 3/6 II | general | 1921 | copper and rubber supply level 21 | electric | 100 km/h | 6 s | 5 | $50,000 | $5.00 | - | [SBB Ae 3/6 II, 1921](https://en.wikipedia.org/wiki/SBB_Ae_3/6_series) |
-| GWR 5700 Pannier | light | 1929 | farming supply level 22 | steam | 65 km/h | 3 s | 3 | $17,000 | $23.00 | 30 cells | [GWR 5700 Class, 1929](https://en.wikipedia.org/wiki/GWR_5700_Class) |
-| GWR AEC railcar | regional | 1940 | farming supply level 23 | diesel | 120 km/h | 2 s | 1 | $27,000 | $10.00 | 60 cells | [GWR railcar No. 22, 1940](https://en.wikipedia.org/wiki/GWR_railcars) |
-| Berlin S-Bahn ET 167 | regional | 1938 | basic goods supply level 23 | electric | 80 km/h | 1.5 s | 2 | $29,000 | $5.00 | - | [DRG Class ET 167, 1938](https://en.wikipedia.org/wiki/DRG_Class_ET_167) |
-| PRR P5a Modified | general | 1935 | copper and rubber supply level 23 | electric | 145 km/h | 5 s | 5 | $69,000 | $5.00 | - | [Pennsylvania Railroad class P5, 1935](https://en.wikipedia.org/wiki/Pennsylvania_Railroad_class_P5) |
-| PKP Ty2 | heavy freight | 1942 | coal supply level 23 | steam | 80 km/h | 38 s | 6 | $77,000 | $38.00 | 55 cells | [PKP class Ty2 (DRB Class 52), 1942](https://en.wikipedia.org/wiki/DRB_Class_52) |
-| LNER A4 | express | 1935 | passengers supply level 23 | steam | 160 km/h | 8 s | 6 + dining car | $160,000 | $31.00 | 60 cells | [LNER Class A4, 1935](https://en.wikipedia.org/wiki/LNER_Class_A4) |
-| GE 44-tonner | light | 1940 | farming supply level 24 | diesel | 56 km/h | 2 s | 2 | $18,000 | $15.00 | 60 cells | [GE 44-ton switcher, 1940](https://en.wikipedia.org/wiki/GE_44-ton_switcher) |
-| SNCF 141 R | general | 1945 | coal supply level 24 | steam | 100 km/h | 8 s | 6 | $60,000 | $50.00 | 60 cells | [SNCF Class 141R, 1945](https://en.wikipedia.org/wiki/SNCF_Class_141R) |
-| Union Pacific Big Boy | heavy freight | 1941 | coal supply level 24 | steam | 110 km/h | 35 s | 7 | $114,000 | $90.00 | 60 cells | [Union Pacific Big Boy, 1941](https://en.wikipedia.org/wiki/Union_Pacific_Big_Boy) |
-| PRR GG1 | express | 1935 | passengers supply level 24 | electric | 160 km/h | 5 s | 6 + dining car | $167,000 | $6.10 | - | [Pennsylvania Railroad class GG1, 1935](https://en.wikipedia.org/wiki/Pennsylvania_Railroad_class_GG1) |
-| BR Class 08 | light | 1952 | farming supply level 25 | diesel | 32 km/h | 2 s | 3 | $19,000 | $20.00 | 90 cells | [British Rail Class 08, 1952](https://en.wikipedia.org/wiki/British_Rail_Class_08) |
-| Uerdingen Railbus VT 98 | regional | 1955 | farming supply level 25 | diesel | 90 km/h | 2 s | 2 | $34,000 | $12.00 | 70 cells | [Uerdingen railbus, 1955](https://en.wikipedia.org/wiki/Uerdingen_railbus) |
-| EMD F7 | general | 1949 | oil and fuel supply level 25 | diesel | 120 km/h | 7 s | 6 | $79,000 | $22.00 | 100 cells | [EMD F7, 1949](https://en.wikipedia.org/wiki/EMD_F7) |
-| EMD SD24 | heavy freight | 1958 | oil and fuel supply level 25 | diesel | 105 km/h | 30 s | 5 | $195,000 | $33.00 | 100 cells | [EMD SD24, 1958](https://en.wikipedia.org/wiki/EMD_SD24) |
-| EMD E8 | express | 1949 | passengers supply level 25 | diesel | 150 km/h | 7 s | 6 + dining car | $155,000 | $24.00 | 100 cells | [EMD E8, 1949](https://en.wikipedia.org/wiki/EMD_E8) |
-| PKP SM42 | light | 1963 | farming supply level 26 | diesel | 90 km/h | 2 s | 3 | $51,000 | $18.00 | 90 cells | [PKP class SM42 (Fablok 6D), 1963](https://en.wikipedia.org/wiki/PKP_class_SM42) |
-| Budd RDC | regional | 1949 | farming supply level 26 | diesel | 137 km/h | 2 s | 2 | $48,000 | $12.00 | 80 cells | [Budd Rail Diesel Car, 1949](https://en.wikipedia.org/wiki/Budd_Rail_Diesel_Car) |
-| PKP EN57 | regional | 1961 | basic goods supply level 26 | electric | 110 km/h | 1.2 s | 3 | $69,000 | $5.00 | - | [PKP class EN57, 1961](https://en.wikipedia.org/wiki/PKP_class_EN57) |
-| PKP EU07 | general | 1965 | copper and rubber supply level 26 | electric | 125 km/h | 5 s | 7 | $119,000 | $5.60 | - | [PKP class EU07, 1965](https://en.wikipedia.org/wiki/PKP_class_EU07) |
-| Union Pacific GTEL | heavy freight | 1958 | oil and fuel supply level 26 | gas turbine | 105 km/h | 30 s | 12 | $282,000 | $120.00 | 120 cells | [Union Pacific GTELs, 1958](https://en.wikipedia.org/wiki/Union_Pacific_GTELs) |
-| JNR DE10 | light | 1966 | farming supply level 27 | diesel | 85 km/h | 2 s | 3 | $54,000 | $24.00 | 100 cells | [JNR Class DE10, 1966](https://en.wikipedia.org/wiki/JNR_Class_DE10) |
-| PKP SU46 | general | 1974 | oil and fuel supply level 27 | diesel | 120 km/h | 6 s | 7 | $131,000 | $28.00 | 120 cells | [PKP class SU46, 1974](https://en.wikipedia.org/wiki/PKP_class_SU46) |
-| GE E60 | general | 1972 | copper and rubber supply level 27 | electric | 145 km/h | 5 s | 7 | $167,000 | $12.20 | - | [GE E60, 1972](https://en.wikipedia.org/wiki/GE_E60) |
-| PKP ET22 | heavy freight | 1969 | copper and rubber supply level 27 | electric | 125 km/h | 8 s | 5 | $215,000 | $12.30 | - | [PKP class ET22, 1969](https://en.wikipedia.org/wiki/PKP_class_ET22) |
-| Union Pacific Centennial | heavy freight | 1969 | oil and fuel supply level 27 | diesel | 145 km/h | 28 s | 7 | $318,000 | $58.00 | 150 cells | [EMD DDA40X Centennial, 1969](https://en.wikipedia.org/wiki/EMD_DDA40X) |
-| Shinkansen 0 Series | express | 1964 | passengers supply level 27 | electric | 210 km/h | 7 s | 7 + dining car | $330,000 | $15.10 | - | [0 Series Shinkansen, 1964](https://en.wikipedia.org/wiki/0_Series_Shinkansen) |
-| EMD MP15 | light | 1974 | farming supply level 28 | diesel | 105 km/h | 2 s | 4 | $72,000 | $24.00 | 120 cells | [EMD MP15DC, 1974](https://en.wikipedia.org/wiki/EMD_MP15DC) |
-| JNR KiHa 40 | regional | 1977 | farming supply level 28 | diesel | 95 km/h | 2 s | 3 | $63,000 | $16.00 | 100 cells | [JNR KiHa 40, 1977](https://en.wikipedia.org/wiki/KiHa_40) |
-| DB Class 103 | general | 1970 | copper and rubber supply level 28 | electric | 200 km/h | 4.5 s | 7 | $212,000 | $10.10 | - | [DB Class 103, 1970](https://en.wikipedia.org/wiki/DB_Class_103) |
-| BR InterCity 125 | express | 1976 | passengers supply level 28 | diesel | 200 km/h | 5 s | 7 + dining car | $314,000 | $33.00 | 140 cells | [InterCity 125, 1976](https://en.wikipedia.org/wiki/InterCity_125) |
-| Dongfeng DF7 | light | 1982 | farming supply level 29 | diesel | 100 km/h | 2 s | 4 | $70,000 | $35.00 | 120 cells | [China Railways DF7, 1982](https://en.wikipedia.org/wiki/List_of_locomotives_in_China) |
-| DB Class 101 | general | 1996 | copper and rubber supply level 29 | electric | 220 km/h | 4 s | 8 | $275,000 | $8.90 | - | [DB Class 101, 1996](https://en.wikipedia.org/wiki/DB_Class_101) |
-| SNCF TGV Sud-Est | express | 1981 | passengers supply level 29 | electric | 270 km/h | 6 s | 8 + dining car | $468,000 | $19.30 | - | [SNCF TGV Sud-Est, 1981](https://en.wikipedia.org/wiki/SNCF_TGV_Sud-Est) |
-| GE AC6000CW | heavy freight | 1995 | oil and fuel supply level 30 | diesel | 120 km/h | 25 s | 9 | $375,000 | $65.00 | 160 cells | [GE AC6000CW, 1995](https://en.wikipedia.org/wiki/GE_AC6000CW) |
-| Alstom Coradia LINT | regional | 1999 | farming supply level 31 | diesel | 120 km/h | 1.5 s | 3 | $77,000 | $16.00 | 120 cells | [Alstom Coradia LINT, 1999](https://en.wikipedia.org/wiki/Alstom_Coradia_LINT) |
-| Stadler FLIRT | regional | 2004 | basic goods supply level 31 | electric | 160 km/h | 1 s | 3 | $98,000 | $5.00 | - | [Stadler FLIRT, 2004](https://en.wikipedia.org/wiki/Stadler_FLIRT) |
-| Siemens Eurorunner | general | 2002 | oil and fuel supply level 31 | diesel | 140 km/h | 5 s | 8 | $254,000 | $29.00 | 160 cells | [Siemens Eurorunner, 2002](https://en.wikipedia.org/wiki/Eurorunner) |
-| LKAB IORE | heavy freight | 2000 | copper and rubber supply level 31 | electric | 80 km/h | 15 s | 15 | $406,000 | $71.70 | - | [LKAB IORE, 2000](https://en.wikipedia.org/wiki/Iore) |
-| Transrapid Shanghai | express | 2004 | passengers supply level 31 | maglev | 431 km/h | 5 s | 10 + dining car | $2,500,000 | $12.00 | - | [Transrapid, 2004](https://en.wikipedia.org/wiki/Transrapid) |
-| Newag 6Dg | light | 2010 | farming supply level 32 | diesel | 90 km/h | 1.5 s | 4 | $76,000 | $20.00 | 150 cells | [Newag 6Dg, 2010](https://en.wikipedia.org/wiki/Newag_6Dg) |
-| Newag Impuls | regional | 2012 | basic goods supply level 32 | electric | 160 km/h | 1.2 s | 3 | $100,000 | $5.00 | - | [Newag Impuls, 2012](https://en.wikipedia.org/wiki/Newag_Impuls) |
-| PKP EU44 Husarz | general | 2008 | copper and rubber supply level 32 | electric | 230 km/h | 3 s | 8 | $354,000 | $7.00 | - | [Siemens EuroSprinter (PKP EU44), 2008](https://en.wikipedia.org/wiki/EuroSprinter) |
-| Shinkansen N700 | express | 2007 | passengers supply level 32 | electric | 300 km/h | 4 s | 9 + dining car | $574,000 | $23.70 | - | [N700 Series Shinkansen, 2007](https://en.wikipedia.org/wiki/N700_Series_Shinkansen) |
-| EMD SD70ACe-T4 | heavy freight | 2016 | oil and fuel supply level 33 | diesel | 113 km/h | 22 s | 10 | $412,000 | $52.00 | 200 cells | [EMD SD70ACe-T4, 2016](https://en.wikipedia.org/wiki/EMD_SD70_series) |
-| Shenhua 24 | heavy freight | 2020 | copper and rubber supply level 33 | electric | 120 km/h | 12 s | 14 | $575,000 | $52.00 | - | [Shen 24, 2020](https://en.wikipedia.org/wiki/List_of_most_powerful_locomotives) |
+| Penydarren steam wagon | pioneer | 1804 | coal supply level 1 | steam | 15 km/h | 45 s | 1 | $460 | $5.20 a cell, crew of 3 | 4 cells | [Penydarren locomotive, 1804](https://en.wikipedia.org/wiki/Penydarren_(locomotive)) |
+| Catch Me Who Can | pioneer | 1808 | passengers supply level 3 | steam | 12 km/h | 43 s | 1 | $690 | $5.20 a cell, crew of 3 | 5 cells | [Catch Me Who Can, 1808](https://en.wikipedia.org/wiki/Catch_Me_Who_Can) |
+| Salamanca | pioneer | 1812 | coal supply level 4 | steam | 12 km/h | 42 s | 1 | $920 | $5.20 a cell, crew of 3 | 6 cells | [Salamanca, 1812](https://en.wikipedia.org/wiki/Salamanca_(locomotive)) |
+| Puffing Billy | pioneer | 1813 | passengers supply level 5 | steam | 15 km/h | 40 s | 1 | $1,150 | $5.20 a cell, crew of 3 | 7 cells | [Puffing Billy, 1813](https://en.wikipedia.org/wiki/Puffing_Billy_(locomotive)) |
+| Locomotion | pioneer | 1825 | coal supply level 6 | steam | 18 km/h | 38 s | 2 | $1,840 | $10.60 a cell, crew of 3 | 8 cells | [Locomotion No. 1, 1825](https://en.wikipedia.org/wiki/Locomotion_No._1) |
+| Rocket | pioneer | 1829 | passengers supply level 7 | steam | 24 km/h | 36 s | 2 | $2,760 | $10.60 a cell, crew of 3 | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
+| Lion | pioneer | 1838 | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $3,680 | $10.60 a cell, crew of 3 | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
+| Novelty | light | 1829 | farming supply level 8 | steam | 45 km/h | 3 s | 1 | $4,500 | $6.00 a cell, crew of 2 | 13 cells | [Novelty, 1829](https://en.wikipedia.org/wiki/Novelty_(locomotive)) |
+| Adler | light | 1835 | farming supply level 9 | steam | 50 km/h | 3 s | 1 | $6,000 | $7.50 a cell, crew of 2 | 14 cells | [Adler, 1835](https://en.wikipedia.org/wiki/Adler_(locomotive)) |
+| Furness Coppernob | light | 1846 | farming supply level 10 | steam | 50 km/h | 3 s | 2 | $7,500 | $9.60 a cell, crew of 2 | 15 cells | [Furness Railway No. 3 Coppernob, 1846](https://en.wikipedia.org/wiki/Furness_Railway_No._3) |
+| Stephenson Planet | general | 1830 | coal supply level 10 | steam | 55 km/h | 12 s | 3 | $11,000 | $13.40 a cell, crew of 3 | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
+| Metropolitan A Class | light | 1864 | farming supply level 12 | steam | 60 km/h | 3 s | 2 | $9,500 | $11.60 a cell, crew of 2 | 16 cells | [Metropolitan Railway A Class, 1864](https://en.wikipedia.org/wiki/Metropolitan_Railway_A_Class) |
+| The General | general | 1855 | wood supply level 12 | steam | 90 km/h | 11 s | 4 | $16,000 | $20.40 a cell, crew of 3 | 25 cells | [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
+| LNWR DX Goods | heavy freight | 1858 | coal supply level 12 | steam | 45 km/h | 50 s | 4 | $13,000 | $24.40 a cell, crew of 5 | 20 cells | [LNWR DX Goods, 1858](https://en.wikipedia.org/wiki/LNWR_DX_Goods_class) |
+| GNR Stirling Single | express | 1870 | passengers supply level 13 | steam | 135 km/h | 12 s | 4 + dining car | $42,000 | $22.60 a cell, crew of 6 | 30 cells | [GNR Stirling 4-2-2, 1870](https://en.wikipedia.org/wiki/GNR_Stirling_4-2-2) |
+| Midland Railway 158A | general | 1866 | coal supply level 14 | steam | 85 km/h | 10.5 s | 4 | $18,000 | $24.00 a cell, crew of 3 | 28 cells | [Midland Railway 158A, 1866](https://en.wikipedia.org/wiki/Midland_Railway_156_Class) |
+| V&T No. 13 Empire | heavy freight | 1873 | coal supply level 14 | steam | 60 km/h | 45 s | 5 | $19,000 | $25.20 a cell, crew of 5 | 30 cells | [2-6-0 Mogul (V&T No. 13 Empire, 1873)](https://en.wikipedia.org/wiki/2-6-0) |
+| Lehigh Valley Consolidation | heavy freight | 1866 | coal supply level 15 | steam | 65 km/h | 42 s | 6 | $31,000 | $43.60 a cell, crew of 5 | 40 cells | [2-8-0 Consolidation, 1866](https://en.wikipedia.org/wiki/2-8-0) |
+| Prussian T 3 | light | 1882 | farming supply level 16 | steam | 40 km/h | 3 s | 3 | $11,000 | $20.60 a cell, crew of 2 | 18 cells | [Prussian T 3, 1882](https://en.wikipedia.org/wiki/Prussian_T_3) |
+| LB&SCR Gladstone | general | 1882 | coal supply level 16 | steam | 90 km/h | 10 s | 5 | $19,000 | $30.00 a cell, crew of 3 | 32 cells | [LB&SCR B1 class No. 214 Gladstone, 1882](https://en.wikipedia.org/wiki/LB%26SCR_B1_class) |
+| Sierra Railway No. 3 | general | 1891 | coal supply level 17 | steam | 80 km/h | 10 s | 5 | $21,000 | $36.80 a cell, crew of 3 | 35 cells | [Sierra No. 3, 1891](https://en.wikipedia.org/wiki/Sierra_No._3) |
+| GWR steam railmotor | regional | 1903 | farming supply level 18 | steam | 55 km/h | 2.5 s | 1 | $8,000 | $27.40 a cell, crew of 2 | 25 cells | [GWR steam rail motors, 1903](https://en.wikipedia.org/wiki/GWR_steam_rail_motors) |
+| Pacific Electric Red Car | regional | 1902 | basic goods supply level 19 | electric | 65 km/h | 1.5 s | 1 | $13,000 | $10.00 a cell, crew of 2 | - | [Pacific Electric Red Car, 1902](https://en.wikipedia.org/wiki/Pacific_Electric) |
+| GCR Class 8B | express | 1903 | passengers supply level 19 | steam | 140 km/h | 10 s | 5 + dining car | $66,000 | $40.20 a cell, crew of 6 | 50 cells | [GCR Class 8B, 1903](https://en.wikipedia.org/wiki/GCR_Class_8B) |
+| LB&SCR E2 | light | 1913 | farming supply level 20 | steam | 55 km/h | 3 s | 3 | $14,000 | $33.00 a cell, crew of 2 | 25 cells | [LB&SCR E2 class, 1913](https://en.wikipedia.org/wiki/LB%26SCR_E2_class) |
+| GWR 4300 | general | 1911 | coal supply level 20 | steam | 100 km/h | 9.5 s | 5 | $30,000 | $48.00 a cell, crew of 3 | 42 cells | [GWR 4300 Class, 1911](https://en.wikipedia.org/wiki/GWR_4300_Class) |
+| B&O Old Maud | heavy freight | 1904 | coal supply level 20 | steam | 50 km/h | 40 s | 6 | $39,000 | $110.00 a cell, crew of 5 | 50 cells | [Mallet locomotive (B&O No. 2400, 1904)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
+| LNER Flying Scotsman | general | 1923 | coal supply level 21 | steam | 130 km/h | 9 s | 5 | $42,000 | $64.00 a cell, crew of 3 | 50 cells | [LNER Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman) |
+| SBB Ae 3/6 II | general | 1921 | copper and rubber supply level 21 | electric | 100 km/h | 6 s | 5 | $50,000 | $10.00 a cell, crew of 3 | - | [SBB Ae 3/6 II, 1921](https://en.wikipedia.org/wiki/SBB_Ae_3/6_series) |
+| GWR 5700 Pannier | light | 1929 | farming supply level 22 | steam | 65 km/h | 3 s | 3 | $18,000 | $34.50 a cell, crew of 2 | 30 cells | [GWR 5700 Class, 1929](https://en.wikipedia.org/wiki/GWR_5700_Class) |
+| GWR AEC railcar | regional | 1940 | farming supply level 23 | diesel | 120 km/h | 2 s | 1 | $27,000 | $20.00 a cell, crew of 2 | 60 cells | [GWR railcar No. 22, 1940](https://en.wikipedia.org/wiki/GWR_railcars) |
+| Berlin S-Bahn ET 167 | regional | 1938 | basic goods supply level 23 | electric | 80 km/h | 1.5 s | 2 | $29,000 | $10.00 a cell, crew of 2 | - | [DRG Class ET 167, 1938](https://en.wikipedia.org/wiki/DRG_Class_ET_167) |
+| PRR P5a Modified | general | 1935 | copper and rubber supply level 23 | electric | 145 km/h | 5 s | 5 | $69,000 | $10.00 a cell, crew of 3 | - | [Pennsylvania Railroad class P5, 1935](https://en.wikipedia.org/wiki/Pennsylvania_Railroad_class_P5) |
+| PKP Ty2 | heavy freight | 1942 | coal supply level 23 | steam | 80 km/h | 38 s | 6 | $77,000 | $76.00 a cell, crew of 5 | 55 cells | [PKP class Ty2 (DRB Class 52), 1942](https://en.wikipedia.org/wiki/DRB_Class_52) |
+| LNER A4 | express | 1935 | passengers supply level 23 | steam | 160 km/h | 8 s | 6 + dining car | $160,000 | $62.00 a cell, crew of 6 | 60 cells | [LNER Class A4, 1935](https://en.wikipedia.org/wiki/LNER_Class_A4) |
+| GE 44-tonner | light | 1940 | farming supply level 24 | diesel | 56 km/h | 2 s | 2 | $20,000 | $22.50 a cell, crew of 2 | 60 cells | [GE 44-ton switcher, 1940](https://en.wikipedia.org/wiki/GE_44-ton_switcher) |
+| SNCF 141 R | general | 1945 | coal supply level 24 | steam | 100 km/h | 8 s | 6 | $60,000 | $100.00 a cell, crew of 3 | 60 cells | [SNCF Class 141R, 1945](https://en.wikipedia.org/wiki/SNCF_Class_141R) |
+| Union Pacific Big Boy | heavy freight | 1941 | coal supply level 24 | steam | 110 km/h | 35 s | 7 | $114,000 | $180.00 a cell, crew of 5 | 60 cells | [Union Pacific Big Boy, 1941](https://en.wikipedia.org/wiki/Union_Pacific_Big_Boy) |
+| PRR GG1 | express | 1935 | passengers supply level 24 | electric | 160 km/h | 5 s | 6 + dining car | $167,000 | $12.30 a cell, crew of 6 | - | [Pennsylvania Railroad class GG1, 1935](https://en.wikipedia.org/wiki/Pennsylvania_Railroad_class_GG1) |
+| BR Class 08 | light | 1952 | farming supply level 25 | diesel | 32 km/h | 2 s | 3 | $21,000 | $30.00 a cell, crew of 2 | 90 cells | [British Rail Class 08, 1952](https://en.wikipedia.org/wiki/British_Rail_Class_08) |
+| Uerdingen Railbus VT 98 | regional | 1955 | farming supply level 25 | diesel | 90 km/h | 2 s | 2 | $34,000 | $24.00 a cell, crew of 2 | 70 cells | [Uerdingen railbus, 1955](https://en.wikipedia.org/wiki/Uerdingen_railbus) |
+| EMD F7 | general | 1949 | oil and fuel supply level 25 | diesel | 120 km/h | 7 s | 6 | $79,000 | $44.00 a cell, crew of 3 | 100 cells | [EMD F7, 1949](https://en.wikipedia.org/wiki/EMD_F7) |
+| EMD SD24 | heavy freight | 1958 | oil and fuel supply level 25 | diesel | 105 km/h | 30 s | 5 | $195,000 | $66.00 a cell, crew of 5 | 100 cells | [EMD SD24, 1958](https://en.wikipedia.org/wiki/EMD_SD24) |
+| EMD E8 | express | 1949 | passengers supply level 25 | diesel | 150 km/h | 7 s | 6 + dining car | $155,000 | $48.00 a cell, crew of 6 | 100 cells | [EMD E8, 1949](https://en.wikipedia.org/wiki/EMD_E8) |
+| PKP SM42 | light | 1963 | farming supply level 26 | diesel | 90 km/h | 2 s | 3 | $54,000 | $27.00 a cell, crew of 2 | 90 cells | [PKP class SM42 (Fablok 6D), 1963](https://en.wikipedia.org/wiki/PKP_class_SM42) |
+| Budd RDC | regional | 1949 | farming supply level 26 | diesel | 137 km/h | 2 s | 2 | $48,000 | $24.00 a cell, crew of 2 | 80 cells | [Budd Rail Diesel Car, 1949](https://en.wikipedia.org/wiki/Budd_Rail_Diesel_Car) |
+| PKP EN57 | regional | 1961 | basic goods supply level 26 | electric | 110 km/h | 1.2 s | 3 | $69,000 | $10.00 a cell, crew of 2 | - | [PKP class EN57, 1961](https://en.wikipedia.org/wiki/PKP_class_EN57) |
+| PKP EU07 | general | 1965 | copper and rubber supply level 26 | electric | 125 km/h | 5 s | 7 | $119,000 | $11.20 a cell, crew of 3 | - | [PKP class EU07, 1965](https://en.wikipedia.org/wiki/PKP_class_EU07) |
+| Union Pacific GTEL | heavy freight | 1958 | oil and fuel supply level 26 | gas turbine | 105 km/h | 30 s | 12 | $282,000 | $240.00 a cell, crew of 5 | 120 cells | [Union Pacific GTELs, 1958](https://en.wikipedia.org/wiki/Union_Pacific_GTELs) |
+| JNR DE10 | light | 1966 | farming supply level 27 | diesel | 85 km/h | 2 s | 3 | $57,000 | $36.00 a cell, crew of 2 | 100 cells | [JNR Class DE10, 1966](https://en.wikipedia.org/wiki/JNR_Class_DE10) |
+| PKP SU46 | general | 1974 | oil and fuel supply level 27 | diesel | 120 km/h | 6 s | 7 | $131,000 | $56.00 a cell, crew of 3 | 120 cells | [PKP class SU46, 1974](https://en.wikipedia.org/wiki/PKP_class_SU46) |
+| GE E60 | general | 1972 | copper and rubber supply level 27 | electric | 145 km/h | 5 s | 7 | $167,000 | $24.50 a cell, crew of 3 | - | [GE E60, 1972](https://en.wikipedia.org/wiki/GE_E60) |
+| PKP ET22 | heavy freight | 1969 | copper and rubber supply level 27 | electric | 125 km/h | 8 s | 5 | $215,000 | $24.60 a cell, crew of 5 | - | [PKP class ET22, 1969](https://en.wikipedia.org/wiki/PKP_class_ET22) |
+| Union Pacific Centennial | heavy freight | 1969 | oil and fuel supply level 27 | diesel | 145 km/h | 28 s | 7 | $318,000 | $116.00 a cell, crew of 5 | 150 cells | [EMD DDA40X Centennial, 1969](https://en.wikipedia.org/wiki/EMD_DDA40X) |
+| Shinkansen 0 Series | express | 1964 | passengers supply level 27 | electric | 210 km/h | 7 s | 7 + dining car | $330,000 | $30.30 a cell, crew of 6 | - | [0 Series Shinkansen, 1964](https://en.wikipedia.org/wiki/0_Series_Shinkansen) |
+| EMD MP15 | light | 1974 | farming supply level 28 | diesel | 105 km/h | 2 s | 4 | $75,000 | $36.00 a cell, crew of 2 | 120 cells | [EMD MP15DC, 1974](https://en.wikipedia.org/wiki/EMD_MP15DC) |
+| JNR KiHa 40 | regional | 1977 | farming supply level 28 | diesel | 95 km/h | 2 s | 3 | $63,000 | $32.00 a cell, crew of 2 | 100 cells | [JNR KiHa 40, 1977](https://en.wikipedia.org/wiki/KiHa_40) |
+| DB Class 103 | general | 1970 | copper and rubber supply level 28 | electric | 200 km/h | 4.5 s | 7 | $212,000 | $20.30 a cell, crew of 3 | - | [DB Class 103, 1970](https://en.wikipedia.org/wiki/DB_Class_103) |
+| BR InterCity 125 | express | 1976 | passengers supply level 28 | diesel | 200 km/h | 5 s | 7 + dining car | $314,000 | $66.00 a cell, crew of 6 | 140 cells | [InterCity 125, 1976](https://en.wikipedia.org/wiki/InterCity_125) |
+| Dongfeng DF7 | light | 1982 | farming supply level 29 | diesel | 100 km/h | 2 s | 4 | $72,000 | $52.50 a cell, crew of 2 | 120 cells | [China Railways DF7, 1982](https://en.wikipedia.org/wiki/List_of_locomotives_in_China) |
+| DB Class 101 | general | 1996 | copper and rubber supply level 29 | electric | 220 km/h | 4 s | 8 | $275,000 | $17.80 a cell, crew of 3 | - | [DB Class 101, 1996](https://en.wikipedia.org/wiki/DB_Class_101) |
+| SNCF TGV Sud-Est | express | 1981 | passengers supply level 29 | electric | 270 km/h | 6 s | 8 + dining car | $468,000 | $38.70 a cell, crew of 6 | - | [SNCF TGV Sud-Est, 1981](https://en.wikipedia.org/wiki/SNCF_TGV_Sud-Est) |
+| GE AC6000CW | heavy freight | 1995 | oil and fuel supply level 30 | diesel | 120 km/h | 25 s | 9 | $375,000 | $130.00 a cell, crew of 5 | 160 cells | [GE AC6000CW, 1995](https://en.wikipedia.org/wiki/GE_AC6000CW) |
+| Alstom Coradia LINT | regional | 1999 | farming supply level 31 | diesel | 120 km/h | 1.5 s | 3 | $77,000 | $32.00 a cell, crew of 2 | 120 cells | [Alstom Coradia LINT, 1999](https://en.wikipedia.org/wiki/Alstom_Coradia_LINT) |
+| Stadler FLIRT | regional | 2004 | basic goods supply level 31 | electric | 160 km/h | 1 s | 3 | $98,000 | $10.00 a cell, crew of 2 | - | [Stadler FLIRT, 2004](https://en.wikipedia.org/wiki/Stadler_FLIRT) |
+| Siemens Eurorunner | general | 2002 | oil and fuel supply level 31 | diesel | 140 km/h | 5 s | 8 | $254,000 | $58.00 a cell, crew of 3 | 160 cells | [Siemens Eurorunner, 2002](https://en.wikipedia.org/wiki/Eurorunner) |
+| LKAB IORE | heavy freight | 2000 | copper and rubber supply level 31 | electric | 80 km/h | 15 s | 15 | $406,000 | $143.40 a cell, crew of 5 | - | [LKAB IORE, 2000](https://en.wikipedia.org/wiki/Iore) |
+| Transrapid Shanghai | express | 2004 | passengers supply level 31 | maglev | 431 km/h | 5 s | 10 + dining car | $2,500,000 | $24.00 a cell, crew of 6 | - | [Transrapid, 2004](https://en.wikipedia.org/wiki/Transrapid) |
+| Newag 6Dg | light | 2010 | farming supply level 32 | diesel | 90 km/h | 1.5 s | 4 | $80,000 | $30.00 a cell, crew of 2 | 150 cells | [Newag 6Dg, 2010](https://en.wikipedia.org/wiki/Newag_6Dg) |
+| Newag Impuls | regional | 2012 | basic goods supply level 32 | electric | 160 km/h | 1.2 s | 3 | $100,000 | $10.00 a cell, crew of 2 | - | [Newag Impuls, 2012](https://en.wikipedia.org/wiki/Newag_Impuls) |
+| PKP EU44 Husarz | general | 2008 | copper and rubber supply level 32 | electric | 230 km/h | 3 s | 8 | $354,000 | $14.00 a cell, crew of 3 | - | [Siemens EuroSprinter (PKP EU44), 2008](https://en.wikipedia.org/wiki/EuroSprinter) |
+| Shinkansen N700 | express | 2007 | passengers supply level 32 | electric | 300 km/h | 4 s | 9 + dining car | $574,000 | $47.30 a cell, crew of 6 | - | [N700 Series Shinkansen, 2007](https://en.wikipedia.org/wiki/N700_Series_Shinkansen) |
+| EMD SD70ACe-T4 | heavy freight | 2016 | oil and fuel supply level 33 | diesel | 113 km/h | 22 s | 10 | $412,000 | $104.00 a cell, crew of 5 | 200 cells | [EMD SD70ACe-T4, 2016](https://en.wikipedia.org/wiki/EMD_SD70_series) |
+| Shenhua 24 | heavy freight | 2020 | copper and rubber supply level 33 | electric | 120 km/h | 12 s | 14 | $575,000 | $104.00 a cell, crew of 5 | - | [Shen 24, 2020](https://en.wikipedia.org/wiki/List_of_most_powerful_locomotives) |
 <!-- end table -->
 
 What each engine was and what it was known for, as the Buy screen tells it under its figures and the
@@ -1743,7 +1749,7 @@ $50,000, $250,000, $1,500,000 and $10,000,000 to raise to levels 2 to 5, with it
 at the prices of 1850, a fifth more with every era after (`era_price`). Every year it costs 2% of
 what its level costs this era to keep: building it at level 1, the last raise above that, so $300
 a year at level 1 and $5,000 at level 3 in 1850. Every month each cell of track costs $2,
-twice as much where it is double and 4 times where it is quadruple, $40 more for each track where
+twice as much where it is double and 4 times where it is quadruple, $50 more for each track where
 it is electric and $600 more for each beam of a maglev guideway, charged once a cell for
 the dearest track in it (`track_upkeep`). Building needs the cash for it, but upkeep is charged
 anyway and can run into debt, which bankrupts the company after six months (see The goal). The top bar shows the cash, with this month's and last month's books on hover, the Reports window the last and this month's, quarter's or year's books by what the money went on, and the
@@ -1783,11 +1789,11 @@ demand screen, the Reports window and what buildings' shares cost show the marke
 <!-- table: freight -->
 | Freight a unit | Goods |
 |---|---|
-| $10 or less | maize 10, rice 10, wheat 10 |
-| $11-20 | bread 13.4, eggs 16.8, clay 18.4, limestone 18.4, sand 18.4, coffee 20, salt 20 |
-| $21-40 | chickens 23.4, coal 23.4, gas 26.8, potatoes 26.8, soybeans 26.8, tofu 26.8, beer 30, milk 30, apples 33.4, bananas 33.4, fertiliser 33.4, iron ore 33.4, logs 33.4, meat 33.4, oil 33.4, refined sugar 33.4, rubber 33.4, sugar 33.4, cocoa 35, oranges 35, fish 36.8, newspapers 36.8, dairy products 40, dates 40, fuel 40, planks 40 |
-| $41-200 | miso 41.8, grapes 45, barrels 50, dried fish 50, flax 50, hops 50, sausages 50, sheep 50, soy sauce 50, wool 50, sake 53.4, glass 60.2, wood chips 60.2, leather 66.8, pots 66.8, vodka 66.8, cotton 68.4, cans 83.6, furs 83.6, goods 83.6, guns 83.6, honey 83.6, incense 83.6, juice 83.6, paper 83.6, pigs 83.6, porcelain 83.6, silk 83.6, stove tiles 83.6, bricks 100.2, clothes 100.2, cola 100.2, plastics 100.2, shoes 100.2, tea 100.2, tools 100.2, wax 100.2, cattle 133.6, chemicals 133.6, copper 133.6, wine 150.4 |
-| over $200 | cement 200.4, silver 217.2, castings 233.8, steel 267.2, electronics 400.8, furniture 434.2, appliances 668, gold 668, luxury goods 835, machinery 835, diamonds 1,670, cars 1.002e+04, tanks 1.67e+05, planes 3.043e+06 |
+| $10 or less | wheat 7, bread 10, maize 10, rice 10 |
+| $11-20 | clay 13, coal 13, limestone 13, sand 13, logs 19 |
+| $21-40 | chickens 22, coffee 22, iron ore 22, planks 22, potatoes 22, refined sugar 22, salt 22, soybeans 22, fertiliser 23, gas 23, wood chips 27, apples 35, bananas 35, cans 35, cocoa 35, eggs 35, milk 35, miso 35, oranges 35, tofu 35, oil 36, sugar 36, tea 36 |
+| $41-200 | fuel 41, fish 47, meat 47, rubber 50, cotton 57, plastics 57, barrels 59, beer 59, clothes 59, dairy products 59, dates 59, grapes 59, juice 59, newspapers 59, sake 59, sheep 59, soy sauce 59, vodka 59, wool 59, flax 76, hops 76, cola 90, dried fish 90, incense 90, leather 90, sausages 90, shoes 90, chemicals 94, guns 94, glass 95, honey 95, pigs 95, pots 95, goods 110, paper 122, wine 129, copper 134, tools 138, furs 146, porcelain 146, silk 146, stove tiles 146, wax 146, bricks 153, cement 156 |
+| over $200 | cattle 240, electronics 280, castings 340, silver 340, furniture 380, steel 400, appliances 440, machinery 940, gold 1,200, luxury goods 1,200, diamonds 2,500, cars 8,200, tanks 1.67e+05, planes 3.043e+06 |
 <!-- end table -->
 
 Passengers pay $20 and mail $53, as they get off the train. A good is worth nothing where no

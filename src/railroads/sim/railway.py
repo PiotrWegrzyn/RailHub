@@ -64,6 +64,7 @@ from railroads.sim.finance import (
     TRAIN_RESALE,
     Finances,
     car_trip_price,
+    crew_wage,
     level_price,
     station_price,
     station_upkeep,
@@ -1025,7 +1026,7 @@ class Railway:
         homes: Mapping[Cell, Mapping[Need, float]] | None = None,
     ) -> None:
         """Starts a new month: each station's demand for it, from its capacity and the share of
-        each need the homes want, and the upkeep of stations and track."""
+        each need the homes want, the upkeep of stations and track and the wages of the trains' crews."""
         for station in self.stations():
             demand = self.station_demand(station)
             demand.year = self.year
@@ -1036,6 +1037,11 @@ class Railway:
         stations = sum(self.station_upkeep(station) for station in self.stations())
         self.finances.spend(stations, "station upkeep")
         self.finances.spend(track_upkeep(track), "track upkeep")
+        self.finances.spend(self.crew_wages(), "crew wages")
+
+    def crew_wages(self) -> float:
+        """What the trains' crews are paid a month this era, running or standing (Engine.crew)."""
+        return sum(ENGINES[train.engine].crew for train in self.trains) * crew_wage(self.era())
 
     def big_parts(self) -> list[object]:
         """What of the railway takes longest to pickle (railroads.sim.game.Game.big_parts)."""

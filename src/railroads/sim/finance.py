@@ -50,6 +50,9 @@ ERA_PRICE_RISE = 0.2
 # What a station costs to keep a year: STATION_UPKEEP_SHARE of what its level costs today, building
 # it at the first level and raising it to its level above that.
 STATION_UPKEEP_SHARE = 0.02
+# What each of a train's crew is paid a month in eras 1 to 7, whether the train runs or stands,
+# the second shift included (railroads.sim.trains.CREW).
+CREW_WAGES = (40.0, 50.0, 75.0, 100.0, 150.0, 200.0, 300.0)
 # Every cell of track costs TRACK_UPKEEP a month times TRACK_WIDTH_UPKEEP_FACTORS for as many
 # tracks as it has, ELECTRIC_TRACK_UPKEEP more for each of its tracks where it is electric, and
 # MAGLEV_TRACK_UPKEEP more for each beam of its guideway.
@@ -57,7 +60,7 @@ TRACK_UPKEEP = 2.0
 TRACK_WIDTH_UPKEEP_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(
     {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 2.0, TrackWidth.QUADRUPLE: 4.0}
 )
-ELECTRIC_TRACK_UPKEEP = 25.0
+ELECTRIC_TRACK_UPKEEP = 50.0
 MAGLEV_TRACK_UPKEEP = 600.0
 
 
@@ -88,6 +91,11 @@ def level_price(level: int, era: int) -> float:
 def station_upkeep(level: int, era: int) -> float:
     """What a station of a level costs to keep a month in an era."""
     return STATION_UPKEEP_SHARE * level_price(level, era) / 12
+
+
+def crew_wage(era: int) -> float:
+    """What each of a train's crew is paid a month in an era (CREW_WAGES)."""
+    return CREW_WAGES[min(max(era, 1), len(CREW_WAGES)) - 1]
 
 
 def storage_price(upgrades: int, era: int = PRICES_ERA) -> float:
