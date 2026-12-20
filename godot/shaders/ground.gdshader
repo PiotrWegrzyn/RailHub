@@ -4,6 +4,9 @@ render_mode diffuse_lambert_wrap, specular_disabled;
 #include "res://shaders/noise.gdshaderinc"
 
 varying vec3 world;
+uniform bool grid_on = false;
+uniform vec2 grid_centre = vec2(0.0);
+uniform vec2 half_extent = vec2(0.0);
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -22,6 +25,17 @@ void fragment() {
 	c = mix(c, dry, smoothstep(0.55, 0.75, patches) * 0.55);
 	c *= 0.86 + 0.22 * tufts;
 	c *= 0.93 + 0.12 * grain;
+	if (grid_on) {
+		float u = world.x - grid_centre.x;
+		float w = world.z - grid_centre.y;
+		vec2 q = vec2((u - w) * 0.70710678, (u + w) * 0.70710678) + half_extent;
+		vec2 small_d = abs(fract(q / 5.0 + 0.5) - 0.5) * 5.0;
+		vec2 big_d = abs(fract(q / 20.0 + 0.5) - 0.5) * 20.0;
+		vec2 fw = fwidth(q);
+		vec2 small_l = 1.0 - smoothstep(fw * 0.5, fw * 1.5 + 0.04, small_d);
+		vec2 big_l = 1.0 - smoothstep(fw * 0.5, fw * 1.5 + 0.12, big_d);
+		c *= 1.0 - 0.07 * max(small_l.x, small_l.y) - 0.13 * max(big_l.x, big_l.y);
+	}
 	ALBEDO = c * c * 1.15;
 	ROUGHNESS = 1.0;
 }
