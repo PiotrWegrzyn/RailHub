@@ -24,6 +24,7 @@ var dragging := false
 var want_size := 70.0
 var want_position := Vector3.ZERO
 var off := PackedStringArray()
+var bench := false
 
 
 func _ready() -> void:
@@ -40,6 +41,8 @@ func _ready() -> void:
 		elif arg.begins_with("--scale3d="):
 			get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 			get_viewport().scaling_3d_scale = float(arg.substr(10))
+		elif arg == "--bench":
+			bench = true
 		elif arg.begins_with("--off="):
 			off = arg.substr(6).split(",")
 	_environment()
@@ -77,7 +80,9 @@ func _ready() -> void:
 	_train(main_line)
 	_camera()
 	_window()
-	if shot != "":
+	if bench:
+		_bench()
+	elif shot != "":
 		_capture()
 	print("instances ", _count_instances(), " window ", get_viewport().get_visible_rect().size, " screen scale ", DisplayServer.screen_get_scale())
 
@@ -133,8 +138,11 @@ func ground_height(x: float, z: float) -> float:
 
 func _environment() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.62, 0.7, 0.78)
 	var sky := Sky.new()
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color(0.55, 0.68, 0.85)
 	sky_mat.sky_horizon_color = Color(0.82, 0.85, 0.86)
@@ -151,7 +159,7 @@ func _environment() -> void:
 	env.ssao_intensity = 2.2
 	env.ssao_power = 1.4
 	env.ssao_detail = 0.8
-	env.ssil_enabled = true
+	env.ssil_enabled = false
 	env.ssil_radius = 4.0
 	env.ssil_intensity = 0.6
 	env.glow_enabled = true
@@ -169,8 +177,8 @@ func _environment() -> void:
 	sun.shadow_enabled = true
 	sun.light_angular_distance = 1.2
 	sun.shadow_blur = 1.2
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 1600.0 if shot == "far" else 420.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 1700.0 if shot == "far" else 520.0
 	sun.shadow_bias = 0.03
 	sun.shadow_normal_bias = 1.0
 	add_child(sun)
@@ -684,7 +692,7 @@ func _tufts() -> void:
 	var cs: Array[Color] = []
 	var grass := [Color(0.27, 0.36, 0.13), Color(0.33, 0.42, 0.16), Color(0.40, 0.44, 0.20), Color(0.24, 0.31, 0.12)]
 	var bloom := [Color(0.95, 0.94, 0.88), Color(0.95, 0.82, 0.25), Color(0.66, 0.48, 0.80), Color(0.85, 0.25, 0.2)]
-	for i in 160000:
+	for i in 90000:
 		var p := Vector3(rng.randf_range(120, 520), 0, rng.randf_range(120, 330))
 		if _in_town(p, -6.0):
 			continue
@@ -696,6 +704,8 @@ func _tufts() -> void:
 		ts.append(Transform3D(ybasis(rng.randf() * TAU, Vector3(s, s * rng.randf_range(0.8, 1.8), s)), p))
 		cs.append(bloom[rng.randi() % 4] if flower else grass[rng.randi() % 4])
 	_multimesh(cone, ts, cs)
+	var tufts: MultiMeshInstance3D = get_child(get_child_count() - 1)
+	tufts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _train(main_line: Curve3D) -> void:
@@ -725,8 +735,8 @@ func _camera() -> void:
 	elif shot == "train":
 		target = cell_centre(STATION_CELL) + Vector3(-2, 0, 0)
 		cam.size = 22.0
-	cam.near = 1.0
-	cam.far = 3000.0
+	cam.near = 120.0 if shot != "far" else 400.0
+	cam.far = 520.0 if shot != "far" else 1700.0
 	var pitch := deg_to_rad(30.0)
 	var back := Vector3(0, sin(pitch), cos(pitch)) * (1000.0 if shot == "far" else 300.0)
 	add_child(cam)
@@ -746,7 +756,22 @@ func _camera() -> void:
 	rect.material = mat
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(rect)
-	add_child(layer)
+	if not "tilt" in off:
+		add_child(layer)
+	if "msaa" in off:
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
+	if "glow" in off:
+		for n in get_children():
+			if n is WorldEnvironment:
+				n.environment.glow_enabled = false
+				n.environment.adjustment_enabled = false
+	if "ground" in off:
+		for n in get_children():
+			if n is MeshInstance3D and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).shader.resource_path.ends_with("ground.gdshader"):
+				var plain := StandardMaterial3D.new()
+				plain.albedo_color = Color(0.35, 0.45, 0.2)
+				n.material_override = plain
 
 
 func _window() -> void:
@@ -915,6 +940,26 @@ func _process(delta: float) -> void:
 	var k := 1.0 - exp(-delta * 14.0)
 	cam.size = lerpf(cam.size, want_size, k)
 	cam.position = cam.position.lerp(want_position, k)
+
+
+func _bench() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	for i in 90:
+		await get_tree().process_frame
+	var gpu := 0.0
+	var cpu := 0.0
+	var frames := 300
+	var start := Time.get_ticks_usec()
+	for i in frames:
+		await get_tree().process_frame
+		gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
+		cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+	var wall := (Time.get_ticks_usec() - start) / 1000.0 / frames
+	print("BENCH %s fps %.0f frame %.2f ms gpu %.2f ms cpu %.2f ms size %s" % [shot, 1000.0 / wall, wall, gpu / frames, cpu / frames, get_viewport().get_texture().get_size()])
+	get_tree().quit()
 
 
 func _capture() -> void:
