@@ -6,6 +6,8 @@ render_mode diffuse_lambert_wrap, specular_disabled;
 varying vec3 world;
 uniform bool grid_on = false;
 uniform vec2 grid_centre = vec2(0.0);
+uniform float small_size = 5.0;
+uniform float big_size = 20.0;
 uniform vec2 half_extent = vec2(0.0);
 
 void vertex() {
@@ -29,8 +31,8 @@ void fragment() {
 		float u = world.x - grid_centre.x;
 		float w = world.z - grid_centre.y;
 		vec2 q = vec2((u - w) * 0.70710678, (u + w) * 0.70710678) + half_extent;
-		vec2 small_d = abs(fract(q / 5.0 + 0.5) - 0.5) * 5.0;
-		vec2 big_d = abs(fract(q / 20.0 + 0.5) - 0.5) * 20.0;
+		vec2 small_d = abs(fract(q / small_size + 0.5) - 0.5) * small_size;
+		vec2 big_d = abs(fract(q / big_size + 0.5) - 0.5) * big_size;
 		vec2 fw = fwidth(q);
 		vec2 small_l = 1.0 - smoothstep(fw * 0.5, fw * 1.5 + 0.04, small_d);
 		vec2 big_l = 1.0 - smoothstep(fw * 0.5, fw * 1.5 + 0.12, big_d);
