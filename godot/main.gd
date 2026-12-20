@@ -69,6 +69,12 @@ var forest := {}
 var water_mask := {}
 var town_cells: Array = TOWN
 var town_centre := Vector3.ZERO
+var layout_path := ""
+var sq_cells := MAP_CELLS
+var sq_centre := MAP_CENTRE
+var ground_lo := Vector2(-320.0, -420.0)
+var ground_hi := Vector2.ZERO
+var wood_z_hi := 0.0
 
 
 func _ready() -> void:
@@ -99,17 +105,29 @@ func _ready() -> void:
 			per_cell = 8 if slot > 6.0 else 15
 			cm = slot * per_cell
 		elif arg.begins_with("--layout="):
-			_load_layout(arg.substr(9))
+			layout_path = arg.substr(9)
 		elif arg == "--bench":
 			bench = true
 		elif arg.begins_with("--off="):
 			off = arg.substr(6).split(",")
+	if layout_path != "":
+		_load_layout(layout_path)
+	ground_hi = Vector2(CELL * map_cols + 320.0, ROW * map_rows + 420.0)
+	wood_z_hi = ROW * map_rows + 30.0
+	if squares and not layout.is_empty():
+		var lo := Vector2(INF, INF)
+		var hi := -lo
+		for q: Vector2 in [Vector2.ZERO, Vector2(map_cols, 0), Vector2(0, map_rows), Vector2(map_cols, map_rows)]:
+			var w := _sq_world(q * cm)
+			lo = Vector2(minf(lo.x, w.x), minf(lo.y, w.z))
+			hi = Vector2(maxf(hi.x, w.x), maxf(hi.y, w.z))
+		ground_lo = lo - Vector2(220, 260)
+		ground_hi = hi + Vector2(220, 300)
+		wood_z_hi = hi.y + 100.0
 	_environment()
 	var lines: Array[Curve3D] = []
-	if squares:
-		lines = _fine_lines()
-	elif layout.is_empty():
-		lines = _hex_lines()
+	if layout.is_empty():
+		lines = _fine_lines() if squares else _hex_lines()
 	for path in lines:
 		for p in path.get_baked_points():
 			track_points.append(p)
@@ -127,13 +145,18 @@ func _ready() -> void:
 	if not layout.is_empty():
 		_water()
 	_ground()
-	if squares:
+	if squares and not layout.is_empty():
+		_layout_sq_roads()
+	elif squares:
 		_fine_roads()
 	else:
 		_roads()
 	for path in lines:
 		_track(path)
-	if squares:
+	if squares and not layout.is_empty():
+		_layout_sq_town()
+		_layout_farms()
+	elif squares:
 		_fine_town()
 		_place("station_1850", station_at + Basis(Vector3.UP, station_yaw) * Vector3(0, 0, -7.6), station_yaw)
 	elif not layout.is_empty():
@@ -324,6 +347,20 @@ func _mark_flat() -> void:
 				var f := clampf(1.0 - (d - 8.0) / 12.0, 0.0, 1.0)
 				var key := Vector2i(i, j)
 				flat_mask[key] = maxf(flat_mask.get(key, 0.0), f)
+	if squares and not layout.is_empty():
+		for c: Vector2i in flat_cells:
+			var lo := Vector2(c) * cm
+			var hi := lo + Vector2(cm, cm)
+			var w := _sq_world((lo + hi) / 2.0)
+			var reach := cm * 0.75 + 30.0
+			for i in range(int((w.x - reach) / 4.0), int((w.x + reach) / 4.0) + 1):
+				for j in range(int((w.z - reach) / 4.0), int((w.z + reach) / 4.0) + 1):
+					var q := _sq_local(Vector3(i * 4.0 + 2.0, 0, j * 4.0 + 2.0))
+					var f := clampf(1.0 - q.clamp(lo, hi).distance_to(q) / 15.0 + slot * 1.5 / 15.0, 0.0, 1.0)
+					if f > 0.0:
+						var key := Vector2i(i, j)
+						flat_mask[key] = maxf(flat_mask.get(key, 0.0), f)
+		return
 	if squares:
 		for i in range(-100, 260):
 			for j in range(-120, 220):
@@ -352,10 +389,10 @@ func _ground() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var step := 2.5
-	var x0 := -320.0
-	var z0 := -420.0
-	var nx := int((CELL * map_cols + 640.0) / step)
-	var nz := int((ROW * map_rows + 840.0) / step)
+	var x0 := ground_lo.x
+	var z0 := ground_lo.y
+	var nx := int((ground_hi.x - ground_lo.x) / step)
+	var nz := int((ground_hi.y - ground_lo.y) / step)
 	for j in nz + 1:
 		for i in nx + 1:
 			var x := x0 + i * step
@@ -379,8 +416,8 @@ func _ground() -> void:
 	mat.shader = load("res://shaders/ground.gdshader")
 	if squares and not "grid" in off:
 		mat.set_shader_parameter("grid_on", true)
-		mat.set_shader_parameter("grid_centre", Vector2(MAP_CENTRE.x, MAP_CENTRE.z))
-		mat.set_shader_parameter("half_extent", MAP_CELLS * cm / 2.0)
+		mat.set_shader_parameter("grid_centre", Vector2(sq_centre.x, sq_centre.z))
+		mat.set_shader_parameter("half_extent", sq_cells * cm / 2.0)
 		mat.set_shader_parameter("small_size", slot)
 		mat.set_shader_parameter("big_size", cm)
 	mi.material_override = mat
@@ -728,16 +765,17 @@ func _near_track(p: Vector3, d: float) -> bool:
 
 
 func _in_town(p: Vector3, margin: float) -> bool:
-	if squares:
-		var q := _sq_local(p) / cm
-		for r: Array in _areas():
-			var m := margin / cm
-			if q.x > r[0] - m and q.y > r[1] - m and q.x < r[2] + m and q.y < r[3] + m:
-				return true
-		return false
 	if not layout.is_empty():
 		if water_mask.has(Vector2i(int(floor(p.x / 4.0)), int(floor(p.z / 4.0)))):
 			return true
+		if squares:
+			var q := _sq_local(p) / cm
+			var m := margin / cm
+			for dq: Vector2 in [Vector2(-m, -m), Vector2(m, -m), Vector2(-m, m), Vector2(m, m)]:
+				var at := q + dq
+				if occupied.has(Vector2i(int(floor(at.x)), int(floor(at.y)))):
+					return true
+			return false
 		var here := cell_of(p)
 		if occupied.has(here):
 			return true
@@ -745,6 +783,13 @@ func _in_town(p: Vector3, margin: float) -> bool:
 			for c: Vector2i in neighbours(here):
 				if occupied.has(c) and cell_centre(c).distance_to(Vector3(p.x, 0, p.z)) < R + margin:
 					return true
+		return false
+	if squares:
+		var q := _sq_local(p) / cm
+		for r: Array in _areas():
+			var m := margin / cm
+			if q.x > r[0] - m and q.y > r[1] - m and q.x < r[2] + m and q.y < r[3] + m:
+				return true
 		return false
 	for c in TOWN + [STATION_CELL] + FIELD_CELLS + [WORKS_CELL]:
 		if cell_centre(c).distance_to(Vector3(p.x, 0, p.z)) < R + margin:
@@ -756,10 +801,10 @@ func _wood() -> void:
 	var broad := [_model_mesh("broadleaf_1"), _model_mesh("broadleaf_2"), _model_mesh("broadleaf_3")]
 	var spr := [_model_mesh("spruce_1"), _model_mesh("spruce_2")]
 	var groups := {}
-	var x := -320.0
-	while x < CELL * map_cols + 320.0:
-		var z := -420.0
-		while z < ROW * map_rows + 30.0:
+	var x := ground_lo.x
+	while x < ground_hi.x:
+		var z := ground_lo.y
+		while z < wood_z_hi:
 			var px := x + rng.randf_range(-2.0, 2.0)
 			var pz := z + rng.randf_range(-2.0, 2.0)
 			var edge := wood_noise.get_noise_2d(px, pz) * 70.0
@@ -769,7 +814,7 @@ func _wood() -> void:
 				var e := edge / cm
 				inside = (q.x > 8.4 + e and q.y < 3.0 + e * 0.5) or (q.y > 5.1 + e * 0.6 and q.x > 3.3 + e) or (q.x < 0.7 + e * 0.5 and q.y > 3.4 + e * 0.5)
 			if not layout.is_empty():
-				inside = forest.has(cell_of(Vector3(px + edge * 0.5, 0, pz + edge * 0.35)))
+				inside = forest.has(cell_at(Vector3(px + edge * 0.5, 0, pz + edge * 0.35)))
 			var glade := wood_noise.get_noise_2d(px * 3.0 + 100.0, pz * 3.0) > 0.45
 			var p := Vector3(px, 0, pz)
 			if inside and not glade and not _near_track(p, 7.0) and not _in_town(p, 4.0):
@@ -875,7 +920,7 @@ func _bushes() -> void:
 	var mesh := _model_mesh("broadleaf_2")
 	var ts: Array[Transform3D] = []
 	for cluster in 70:
-		var c := Vector3(rng.randf_range(-200, CELL * map_cols + 200), 0, rng.randf_range(-150, ROW * map_rows + 250))
+		var c := Vector3(rng.randf_range(ground_lo.x + 120, ground_hi.x - 120), 0, rng.randf_range(ground_lo.y + 270, ground_hi.y - 170))
 		for i in rng.randi_range(2, 6):
 			var p := c + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-5, 5))
 			if _near_track(p, 6.0) or _in_town(p, 3.0):
@@ -958,7 +1003,9 @@ func _camera() -> void:
 		target = town_centre
 		cam.size = {"far": 640.0, "mid": 300.0}.get(shot, 150.0)
 		if shot == "far":
-			target = Vector3(CELL * map_cols / 2.0, 0, ROW * map_rows / 2.0)
+			target = sq_centre if squares else Vector3(CELL * map_cols / 2.0, 0, ROW * map_rows / 2.0)
+			if squares:
+				cam.size = 780.0
 		cam.near = 200.0
 		cam.far = 3200.0
 		back = view_back() * 1400.0
@@ -1202,16 +1249,16 @@ func _bench() -> void:
 
 
 func _sq_world(q: Vector2) -> Vector3:
-	var v := q - MAP_CELLS * cm / 2.0
+	var v := q - sq_cells * cm / 2.0
 	var c := cos(PI / 4.0)
-	return MAP_CENTRE + Vector3(v.x * c + v.y * c, 0.0, -v.x * c + v.y * c)
+	return sq_centre + Vector3(v.x * c + v.y * c, 0.0, -v.x * c + v.y * c)
 
 
 func _sq_local(p: Vector3) -> Vector2:
-	var u := p.x - MAP_CENTRE.x
-	var w := p.z - MAP_CENTRE.z
+	var u := p.x - sq_centre.x
+	var w := p.z - sq_centre.z
 	var c := cos(PI / 4.0)
-	return Vector2(u * c - w * c, u * c + w * c) + MAP_CELLS * cm / 2.0
+	return Vector2(u * c - w * c, u * c + w * c) + sq_cells * cm / 2.0
 
 
 func _yaw_of(dir: Vector3) -> float:
@@ -1476,6 +1523,21 @@ func _load_layout(path: String) -> void:
 		if small:
 			town_cells.append(c)
 	town_centre = homes / maxf(count, 1)
+	if squares:
+		sq_cells = Vector2(map_cols, map_rows)
+		sq_centre = Vector3(sq_cells.length() * cm / 2.0, 0.0, sq_cells.length() * cm / 2.0)
+		var sum := Vector3.ZERO
+		for c: Vector2i in town_cells:
+			sum += _sq_world((Vector2(c) + Vector2(0.5, 0.5)) * cm)
+		town_centre = sum / maxf(town_cells.size(), 1)
+
+
+## The cell a point of the ground lies in, on hexes or on the turned squares.
+func cell_at(p: Vector3) -> Vector2i:
+	if squares:
+		var q := _sq_local(p) / cm
+		return Vector2i(int(floor(q.x)), int(floor(q.y)))
+	return cell_of(p)
 
 
 func _flat_cells() -> Array:
@@ -1534,6 +1596,7 @@ func _layout_farms() -> void:
 	var rows: Array[Transform3D] = []
 	var cols: Array[Color] = []
 	var trees: Array[Transform3D] = []
+	var soils: Array[Transform3D] = []
 	var crops := {
 		"farm": [Color(0.52, 0.38, 0.11), 1.0, 0.8, 0.55],
 		"maize_field": [Color(0.34, 0.40, 0.12), 2.2, 1.0, 0.6],
@@ -1550,6 +1613,9 @@ func _layout_farms() -> void:
 			continue
 		var kind: String = d.b[0][0]
 		var centre := cell_centre(c)
+		if squares:
+			_sq_farm(c, kind, crops.get(kind, []), rows, cols, trees, soils)
+			continue
 		if kind == "orchard":
 			for dz in range(int(-R * 0.15), int(R - 6.0), 7):
 				var half := CELL / 2.0 if absf(dz) <= R / 2.0 else (R - absf(dz)) * sqrt(3.0)
@@ -1592,6 +1658,10 @@ func _layout_farms() -> void:
 	box.material = mat
 	_multimesh(box, rows, cols)
 	_multimesh(_model_mesh("broadleaf_3"), trees)
+	if not soils.is_empty():
+		var soil := BoxMesh.new()
+		soil.material = soil_mat
+		_multimesh(soil, soils)
 
 
 ## Rivers, lakes and the sea of the layout: a river as a band of water some 24 m wide winding
@@ -1627,8 +1697,11 @@ func _water() -> void:
 		left.erase(next)
 	var pts := []
 	for c: Vector2i in chain:
-		var p := cell_centre(c)
-		pts.append(Vector2(p.x, p.z))
+		if squares:
+			pts.append((Vector2(c) + Vector2(0.5, 0.5)) * cm)
+		else:
+			var p := cell_centre(c)
+			pts.append(Vector2(p.x, p.z))
 	if pts.size() >= 2:
 		var a: Vector2 = pts[0]
 		var b: Vector2 = pts[1]
@@ -1636,7 +1709,7 @@ func _water() -> void:
 		var y: Vector2 = pts[-1]
 		var z: Vector2 = pts[-2]
 		pts.append(y + (y - z).normalized() * 300.0)
-	var curve := _round_line(pts, 0.0, false)
+	var curve := _round_line(pts, 0.0, squares)
 	var baked := curve.get_baked_points()
 	for p in baked:
 		var ci := int(floor(p.x / 4.0))
@@ -1674,3 +1747,123 @@ func _water() -> void:
 	banks.material_override = bmat
 	banks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(banks)
+
+
+## A farm on squares: its farmstead along the cell's top two slots, the rest ploughed and sown in rows
+## of its crop, or planted with fruit trees for an orchard.
+func _sq_farm(c: Vector2i, kind: String, crop: Array, rows: Array[Transform3D], cols: Array[Color], trees: Array[Transform3D], soils: Array[Transform3D]) -> void:
+	var base: float = _yaw_of(_at(Vector2(1, 0)) - _at(Vector2.ZERO))
+	var yard := 2.0 * slot if slot > 6.0 else 4.0 * slot
+	var c0 := Vector2(c) * cm
+	var lo := c0 + Vector2(1.0, yard + 1.0)
+	var hi := c0 + Vector2(cm - 1.0, cm - 1.0)
+	if kind == "orchard":
+		var y := lo.y + 3.0
+		while y < hi.y - 2.0:
+			var x := lo.x + 3.0
+			while x < hi.x - 2.0:
+				trees.append(Transform3D(ybasis(rng.randf() * TAU, Vector3.ONE * rng.randf_range(0.4, 0.5)), _at(Vector2(x, y))))
+				x += 7.0
+			y += 7.0
+	elif not crop.is_empty():
+		soils.append(Transform3D(Basis(Vector3.UP, base) * Basis.from_scale(Vector3(hi.x - lo.x, 0.1, hi.y - lo.y)), _at((lo + hi) / 2.0) + Vector3.UP * 0.05))
+		var height: float = crop[1]
+		var y := lo.y + 0.4
+		while height > 0.0 and y < hi.y - 0.3:
+			var mid: Vector3 = _at(Vector2((lo.x + hi.x) / 2.0, y))
+			rows.append(Transform3D(Basis(Vector3.UP, base) * Basis.from_scale(Vector3(hi.x - lo.x - 0.6, height, crop[3])), mid + Vector3.UP * height / 2.0))
+			var t := rng.randf_range(0.9, 1.08)
+			var colour: Color = crop[0]
+			cols.append(Color(colour.r * t, colour.g * t, colour.b * t))
+			y += crop[2]
+	else:
+		return
+	_place("barn", _at(c0 + Vector2(0.36 * cm, yard / 2.0)), base)
+	_place("cottage", _at(c0 + Vector2(0.84 * cm, yard / 2.0)), base)
+
+
+## Streets a slot wide along the first row and column of slots of every town cell and of the cells
+## after it, so every town cell is framed by streets.
+func _layout_sq_roads() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var kerbs := SurfaceTool.new()
+	kerbs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var done := {}
+	var h := slot / 2.0
+	for c: Vector2i in town_cells:
+		var x0 := c.x * cm + h
+		var y0 := c.y * cm + h
+		var edges := [[Vector2(x0, y0), Vector2(x0 + cm, y0)], [Vector2(x0, y0 + cm), Vector2(x0 + cm, y0 + cm)], [Vector2(x0, y0), Vector2(x0, y0 + cm)], [Vector2(x0 + cm, y0), Vector2(x0 + cm, y0 + cm)]]
+		for e: Array in edges:
+			var key := str(e)
+			if done.has(key):
+				continue
+			done[key] = true
+			_road_strip(st, kerbs, e[0], e[1])
+	var road := MeshInstance3D.new()
+	road.mesh = st.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/road.gdshader")
+	road.material_override = mat
+	add_child(road)
+	var kerb := MeshInstance3D.new()
+	kerb.mesh = kerbs.commit()
+	var kmat := StandardMaterial3D.new()
+	kmat.albedo_color = Color(0.72, 0.7, 0.66)
+	kmat.roughness = 0.9
+	kmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	kerb.material_override = kmat
+	add_child(kerb)
+
+
+## What the 1850 map has in a town cell, on squares: inside its streets 7 x 7 plots, homes and small
+## works on plots round the edge facing the street, picked at random, a works of half the cell or
+## more in its middle, and gardens with fruit trees in the middle plots left.
+func _layout_sq_town() -> void:
+	var base: float = _yaw_of(_at(Vector2(1, 0)) - _at(Vector2.ZERO))
+	var unit := slot * (1 if slot > 6.0 else 2)
+	var fruit: Array[Transform3D] = []
+	var houses := {"cottage": [], "townhouse": [], "bakery": []}
+	for c: Vector2i in town_cells:
+		var edge_plots := []
+		for uy in 7:
+			for ux in 7:
+				if ux == 0 or ux == 6 or uy == 0 or uy == 6:
+					edge_plots.append(Vector2i(ux, uy))
+		edge_plots.shuffle()
+		var middle_taken := false
+		var origin := Vector2(c) * cm + Vector2(slot, slot)
+		for b: Array in layout[c].b:
+			var space := int(b[1])
+			if space >= 3:
+				_place("factory", _at(origin + Vector2(3.5, 3.5) * unit), base, 1.3 if space >= 6 else 1.0)
+				middle_taken = true
+				continue
+			if edge_plots.is_empty():
+				continue
+			var plot: Vector2i = edge_plots.pop_back()
+			var at := origin + (Vector2(plot) + Vector2(0.5, 0.5)) * unit
+			var yaw := base
+			if plot.y == 0:
+				yaw = base + PI
+			elif plot.x == 0:
+				yaw = base - PI / 2.0
+			elif plot.x == 6:
+				yaw = base + PI / 2.0
+			var what: String = {"house": "cottage", "tenement": "townhouse"}.get(b[0], "bakery")
+			houses[what].append(Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * (1.25 if space == 2 else 1.0)), _at(at)))
+		if middle_taken:
+			continue
+		for uy in range(1, 6):
+			for ux in range(1, 6):
+				if rng.randf() < 0.45:
+					var at := origin + (Vector2(ux, uy) + Vector2(0.5, 0.5)) * unit
+					var jitter := Vector2(rng.randf_range(-0.25, 0.25), rng.randf_range(-0.25, 0.25)) * unit
+					fruit.append(Transform3D(ybasis(rng.randf() * TAU, Vector3.ONE * rng.randf_range(0.4, 0.55)), _at(at + jitter)))
+	for kind in houses:
+		var list: Array[Transform3D] = []
+		list.assign(houses[kind])
+		if not list.is_empty():
+			_multimesh(_model_mesh(kind), list)
+	_multimesh(_model_mesh("broadleaf_3"), fruit)
