@@ -19,21 +19,18 @@ const FIELD_CELLS := [Vector2i(1, 2), Vector2i(2, 2), Vector2i(1, 3), Vector2i(2
 const FARMYARD_CELL := Vector2i(2, 2)
 const WORKS_CELL := Vector2i(3, 5)
 const BAKERY_SIXTH := [Vector2i(4, 3), 2]
-## The same piece of layout on a fine grid of squares, seen from a corner (the map turned 45 degrees
-## under the fixed camera): a small square is as wide as tracks lie apart, 5 m, so single track takes
-## one row, double two and quadruple four; a big square is 4 x 4 small ones, 20 m.
-const FINE := 5.0
-const BIG := 4
-const MAP_W := 140
-const MAP_H := 90
+## The same piece of layout on squares, seen from a corner (the map turned 45 degrees under the
+## fixed camera). A big square is a cell, as a hex is in the game, big enough for the largest works;
+## it is cut into small squares, a slot each. `--slot=9`: slots of 9 m, 8 x 8 to a cell of 72 m, a
+## house to a slot and a slot to every track. `--slot=5`: slots of 5 m, 15 x 15 to a cell of 75 m,
+## a house on 2 x 2 and track on three slots and one more for every further track.
+const MAP_CELLS := Vector2(10, 6)
 const CURVE := 60.0
-## Rectangles of small squares: [x0, y0, x1, y1).
-const TOWN_AREA := [44, 16, 100, 44]
-const FIELD := [12, 20, 36, 40]
-const FARMYARD := [36, 36, 40, 40]
-const WORKS := [40, 60, 44, 64]
-const STATION_AREA := [68, 44, 76, 48]
 const MAP_CENTRE := Vector3(328.0, 0.0, 190.0)
+const TRACKS_APART := 5.0
+var slot := 9.0
+var per_cell := 8
+var cm := 72.0
 
 var rng := RandomNumberGenerator.new()
 var height_noise := FastNoiseLite.new()
@@ -49,6 +46,15 @@ var want_position := Vector3.ZERO
 var off := PackedStringArray()
 var bench := false
 var squares := false
+## Where the camera looks from: turned `view_yaw` about the vertical and `view_pitch` down. The game's
+## view is 30 degrees down looking north; `--iso` turns it 45 degrees and tilts it to the true
+## isometric angle, atan(1 / sqrt(2)), about 35.3 degrees, so the sun turns with it.
+var view_yaw := 0.0
+## `--persp=N` swaps the parallel view for a lens of N degrees, so what lies further off looks
+## smaller; the zoom then moves the camera nearer or further rather than widening the view.
+var persp_fov := 0.0
+var persp_ground := Vector3.ZERO
+var view_pitch := deg_to_rad(30.0)
 var station_at := Vector3.ZERO
 var station_yaw := 0.0
 var track_cells := {}
@@ -70,6 +76,17 @@ func _ready() -> void:
 			get_viewport().scaling_3d_scale = float(arg.substr(10))
 		elif arg == "--squares":
 			squares = true
+		elif arg == "--iso":
+			view_yaw = deg_to_rad(45.0)
+			view_pitch = atan(1.0 / sqrt(2.0))
+		elif arg.begins_with("--persp="):
+			persp_fov = float(arg.substr(8))
+		elif arg.begins_with("--yaw="):
+			view_yaw = deg_to_rad(float(arg.substr(6)))
+		elif arg.begins_with("--slot="):
+			slot = float(arg.substr(7))
+			per_cell = 8 if slot > 6.0 else 15
+			cm = slot * per_cell
 		elif arg == "--bench":
 			bench = true
 		elif arg.begins_with("--off="):
@@ -88,7 +105,7 @@ func _ready() -> void:
 					track_cells[Vector2i(i, j)] = true
 	if squares:
 		station_yaw = _yaw_of(_sq_world(Vector2(10, 0)) - _sq_world(Vector2.ZERO))
-		station_at = _sq_world(Vector2(72, 48.5) * FINE)
+		station_at = _sq_world(Vector2(5.5 * cm, _main_mid() - 1.5 * TRACKS_APART))
 	else:
 		station_at = cell_centre(STATION_CELL) + Vector3(0, 0, -7.5)
 	_mark_flat()
@@ -151,6 +168,22 @@ func _count_instances() -> int:
 			tris += t * c.multimesh.instance_count
 	print("triangles in instances ", tris)
 	return n
+
+
+func view_back() -> Vector3:
+	return Basis(Vector3.UP, view_yaw) * Vector3(0, sin(view_pitch), cos(view_pitch))
+
+
+func view_up() -> Vector3:
+	return Basis(Vector3.UP, view_yaw) * Vector3(0, cos(view_pitch), -sin(view_pitch))
+
+
+func view_right() -> Vector3:
+	return Basis(Vector3.UP, view_yaw) * Vector3.RIGHT
+
+
+func sun_way() -> Vector3:
+	return Basis(Vector3.UP, view_yaw) * SUN.normalized()
 
 
 func ybasis(yaw: float, scale: Vector3) -> Basis:
@@ -232,7 +265,7 @@ func _environment() -> void:
 	sun.shadow_bias = 0.03
 	sun.shadow_normal_bias = 1.0
 	add_child(sun)
-	sun.look_at_from_position(SUN.normalized() * 100.0, Vector3.ZERO, Vector3.UP)
+	sun.look_at_from_position(sun_way() * 100.0, Vector3.ZERO, Vector3.UP)
 
 
 ## Quadruple main line along the station, tracks 5 m apart, a double branch off its upper two
@@ -272,9 +305,9 @@ func _mark_flat() -> void:
 			for j in range(-120, 220):
 				var q := _sq_local(Vector3(i * 4.0 + 2.0, 0, j * 4.0 + 2.0))
 				var best := INF
-				for r: Array in [TOWN_AREA, FIELD, FARMYARD, WORKS, STATION_AREA]:
-					var lo := Vector2(r[0], r[1]) * FINE
-					var hi := Vector2(r[2], r[3]) * FINE
+				for r: Array in _areas():
+					var lo := Vector2(r[0], r[1]) * cm
+					var hi := Vector2(r[2], r[3]) * cm
 					best = minf(best, q.clamp(lo, hi).distance_to(q))
 				var f := clampf(1.0 - best / 15.0, 0.0, 1.0)
 				if f > 0.0:
@@ -323,7 +356,9 @@ func _ground() -> void:
 	if squares and not "grid" in off:
 		mat.set_shader_parameter("grid_on", true)
 		mat.set_shader_parameter("grid_centre", Vector2(MAP_CENTRE.x, MAP_CENTRE.z))
-		mat.set_shader_parameter("half_extent", Vector2(MAP_W, MAP_H) * FINE / 2.0)
+		mat.set_shader_parameter("half_extent", MAP_CELLS * cm / 2.0)
+		mat.set_shader_parameter("small_size", slot)
+		mat.set_shader_parameter("big_size", cm)
 	mi.material_override = mat
 	add_child(mi)
 
@@ -656,9 +691,9 @@ func _near_track(p: Vector3, d: float) -> bool:
 
 func _in_town(p: Vector3, margin: float) -> bool:
 	if squares:
-		var q := _sq_local(p) / FINE
-		for r: Array in [TOWN_AREA, FIELD, FARMYARD, WORKS, STATION_AREA]:
-			var m := margin / FINE
+		var q := _sq_local(p) / cm
+		for r: Array in _areas():
+			var m := margin / cm
 			if q.x > r[0] - m and q.y > r[1] - m and q.x < r[2] + m and q.y < r[3] + m:
 				return true
 		return false
@@ -681,8 +716,9 @@ func _wood() -> void:
 			var edge := wood_noise.get_noise_2d(px, pz) * 70.0
 			var inside := (px + pz * 0.9) < 60.0 + edge or (px > 560.0 + edge and pz < 170.0 + edge * 0.5) or (pz > 300.0 + edge * 0.4 and px > 420.0 + edge) or (px < 180.0 + edge and pz > 290.0 + edge * 0.4)
 			if squares:
-				var q := _sq_local(Vector3(px, 0, pz)) / FINE
-				inside = (q.x > 104 + edge * 0.15 and q.y < 46 + edge * 0.1) or (q.y > 66 + edge * 0.12 and q.x > 60 + edge * 0.2) or (q.x < 40 + edge * 0.1 and q.y > 46 + edge * 0.1)
+				var q := _sq_local(Vector3(px, 0, pz)) / cm
+				var e := edge / cm
+				inside = (q.x > 8.4 + e and q.y < 3.0 + e * 0.5) or (q.y > 5.1 + e * 0.6 and q.x > 3.3 + e) or (q.x < 0.7 + e * 0.5 and q.y > 3.4 + e * 0.5)
 			var glade := wood_noise.get_noise_2d(px * 3.0 + 100.0, pz * 3.0) > 0.45
 			var p := Vector3(px, 0, pz)
 			if inside and not glade and not _near_track(p, 7.0) and not _in_town(p, 4.0):
@@ -700,10 +736,9 @@ func _wood() -> void:
 		for mesh in groups:
 			_multimesh(mesh, groups[mesh])
 		return
-	var pitch := deg_to_rad(30.0)
-	var up_cam := Vector3(0, cos(pitch), -sin(pitch))
-	var toward := Vector3(0, sin(pitch), cos(pitch))
-	var card_basis := Basis(Vector3.RIGHT, up_cam, toward)
+	var up_cam := view_up()
+	var toward := view_back()
+	var card_basis := Basis(view_right(), up_cam, toward)
 	for mesh in groups:
 		var card: Dictionary = await _impostor(mesh)
 		var quad := QuadMesh.new()
@@ -757,7 +792,7 @@ func _impostor(mesh: Mesh) -> Dictionary:
 	sun.light_angular_distance = 1.2
 	sun.directional_shadow_max_distance = 80.0
 	vp.add_child(sun)
-	sun.look_at_from_position(SUN.normalized() * 30.0, Vector3.ZERO, Vector3.UP)
+	sun.look_at_from_position(sun_way() * 30.0, Vector3.ZERO, Vector3.UP)
 	var model := MeshInstance3D.new()
 	model.mesh = mesh
 	vp.add_child(model)
@@ -767,8 +802,7 @@ func _impostor(mesh: Mesh) -> Dictionary:
 	shot_cam.near = 0.5
 	shot_cam.far = 200.0
 	vp.add_child(shot_cam)
-	var pitch := deg_to_rad(30.0)
-	shot_cam.look_at_from_position(centre + Vector3(0, sin(pitch), cos(pitch)) * 60.0, centre, Vector3.UP)
+	shot_cam.look_at_from_position(centre + view_back() * 60.0, centre, Vector3.UP)
 	shot_cam.current = true
 	for i in 4:
 		await RenderingServer.frame_post_draw
@@ -848,10 +882,13 @@ func _camera() -> void:
 	var target := station_at + Vector3(0, 0, -30)
 	cam.size = 70.0
 	if shot == "far":
-		target = _sq_world(Vector2(70, 42) * FINE) if squares else Vector3(300.0, 0, 200.0)
+		target = _sq_world(Vector2(5.0, 2.7) * cm) if squares else Vector3(300.0, 0, 200.0)
 		cam.size = 290.0 if squares else 320.0
 	elif shot == "mid":
 		cam.size = 140.0
+	elif shot == "junction":
+		target = Vector3(560, 0, 170)
+		cam.size = 120.0
 	elif shot == "field":
 		target = cell_centre(Vector2i(2, 2)) + Vector3(0, 0, 20)
 		cam.size = 110.0
@@ -863,13 +900,19 @@ func _camera() -> void:
 		cam.size = 22.0
 	cam.near = 120.0 if shot != "far" else 400.0
 	cam.far = 520.0 if shot != "far" else 1700.0
-	var pitch := deg_to_rad(30.0)
-	var back := Vector3(0, sin(pitch), cos(pitch)) * (1000.0 if shot == "far" else 300.0)
+	var back := view_back() * (1000.0 if shot == "far" else 300.0)
+	if persp_fov > 0.0:
+		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+		cam.fov = persp_fov
+		cam.near = 1.0
+		cam.far = 6000.0
+		back = view_back() * _persp_distance(cam.size)
 	add_child(cam)
 	cam.look_at_from_position(target + back, target, Vector3.UP)
 	cam.current = true
+	persp_ground = target
 	want_size = cam.size
-	want_position = cam.position
+	want_position = persp_ground if persp_fov > 0.0 else cam.position
 	var layer := CanvasLayer.new()
 	layer.layer = 1
 	var rect := ColorRect.new()
@@ -1054,7 +1097,8 @@ func _zoom(by: float) -> void:
 
 func _pan(pixels: Vector2) -> void:
 	var metres := want_size / get_viewport().get_visible_rect().size.y
-	want_position += Vector3(pixels.x * metres, 0, pixels.y * metres * 2.0)
+	var down := Basis(Vector3.UP, view_yaw) * Vector3.BACK
+	want_position += view_right() * pixels.x * metres + down * pixels.y * metres / sin(view_pitch)
 
 
 func _process(delta: float) -> void:
@@ -1065,7 +1109,15 @@ func _process(delta: float) -> void:
 		_pan(move * 600.0 * delta)
 	var k := 1.0 - exp(-delta * 14.0)
 	cam.size = lerpf(cam.size, want_size, k)
-	cam.position = cam.position.lerp(want_position, k)
+	if persp_fov > 0.0:
+		persp_ground = persp_ground.lerp(want_position, k)
+		cam.position = persp_ground + view_back() * _persp_distance(cam.size)
+	else:
+		cam.position = cam.position.lerp(want_position, k)
+
+
+func _persp_distance(view_size: float) -> float:
+	return view_size / 2.0 / tan(deg_to_rad(persp_fov) / 2.0)
 
 
 func _bench() -> void:
@@ -1089,7 +1141,7 @@ func _bench() -> void:
 
 
 func _sq_world(q: Vector2) -> Vector3:
-	var v := q - Vector2(MAP_W, MAP_H) * FINE / 2.0
+	var v := q - MAP_CELLS * cm / 2.0
 	var c := cos(PI / 4.0)
 	return MAP_CENTRE + Vector3(v.x * c + v.y * c, 0.0, -v.x * c + v.y * c)
 
@@ -1098,20 +1150,11 @@ func _sq_local(p: Vector3) -> Vector2:
 	var u := p.x - MAP_CENTRE.x
 	var w := p.z - MAP_CENTRE.z
 	var c := cos(PI / 4.0)
-	return Vector2(u * c - w * c, u * c + w * c) + Vector2(MAP_W, MAP_H) * FINE / 2.0
+	return Vector2(u * c - w * c, u * c + w * c) + MAP_CELLS * cm / 2.0
 
 
 func _yaw_of(dir: Vector3) -> float:
 	return atan2(-dir.z, dir.x)
-
-
-## Track through the middles of small squares, straight along the grid or its diagonals, every
-## bend rounded on an arc of CURVE metres, the whole line moved aside by `offset` metres.
-func _sq_line(corners: Array, offset := 0.0) -> Curve3D:
-	var pts: Array[Vector2] = []
-	for c: Vector2 in corners:
-		pts.append(c * FINE)
-	return _round_line(pts, offset, true)
 
 
 ## A polyline in metres, moved aside by `offset` and rounded at every bend, on the squares' turned
@@ -1154,40 +1197,82 @@ func _round_line(corners: Array, offset: float, on_squares: bool) -> Curve3D:
 	return curve
 
 
+## Rectangles of cells, [x0, y0, x1, y1): the town, the four farms, the works and the station.
+func _areas() -> Array:
+	return [[4, 0, 8, 3], [1, 1, 3, 3], [2, 4, 3, 5], [5, 3, 6, 4]]
+
+
+## How wide a band of `n` tracks lies, in metres: a slot a track on 9 m slots, three slots and one
+## more a track on 5 m ones.
+func _band(n: int) -> float:
+	return (n if slot > 6.0 else n + 2) * slot
+
+
+## The middle of the main line's band, which lies in the fourth row of cells a slot above the next.
+func _main_mid() -> float:
+	return 4.0 * cm - slot - _band(4) / 2.0
+
+
 ## Quadruple main line along the station, a double branch off its upper two tracks to the north-east
-## and a single siding off its lowest track into the works' yard.
+## and a single siding off its lowest track to the works, each track 5 m from the next.
 func _fine_lines() -> Array[Curve3D]:
 	var lines: Array[Curve3D] = []
+	var mid := _main_mid()
 	for k in 4:
-		lines.append(_sq_line([Vector2(-20, 48.5 + k), Vector2(160, 48.5 + k)]))
-	var branch := [Vector2(84, 49.5), Vector2(96, 49.5), Vector2(126.5, 19.0), Vector2(126.5, -10)]
-	lines.append(_sq_line(branch))
-	lines.append(_sq_line(branch, -FINE))
-	lines.append(_sq_line([Vector2(-4, 51.5), Vector2(10, 51.5), Vector2(18, 59.5), Vector2(44, 59.5)]))
+		var y := mid + (k - 1.5) * TRACKS_APART
+		lines.append(_round_line([Vector2(-2.0 * cm, y), Vector2(12.0 * cm, y)], 0.0, true))
+	var y1 := mid - 0.5 * TRACKS_APART
+	var x1 := 7.4 * cm
+	var x2 := 9.5 * cm
+	var branch := [Vector2(7.0 * cm, y1), Vector2(x1, y1), Vector2(x2, y1 - (x2 - x1)), Vector2(x2, -1.5 * cm)]
+	lines.append(_round_line(branch, 0.0, true))
+	lines.append(_round_line(branch, -TRACKS_APART, true))
+	var y3 := mid + 1.5 * TRACKS_APART
+	var lane := _siding_y()
+	var x3 := 0.4 * cm
+	lines.append(_round_line([Vector2(-1.5 * cm, y3), Vector2(x3, y3), Vector2(x3 + lane - y3, lane), Vector2(3.0 * cm, lane)], 0.0, true))
 	return lines
 
 
+## The siding runs through the works' cell in the first band of slots far enough below the main line
+## for its bends.
+func _siding_y() -> float:
+	var y3 := _main_mid() + 1.5 * TRACKS_APART
+	var top := 4.0 * cm
+	while top + _band(1) / 2.0 < y3 + 36.0:
+		top += slot
+	return top + _band(1) / 2.0
+
+
 func _road_strip(st: SurfaceTool, kerbs: SurfaceTool, a: Vector2, b: Vector2) -> void:
-	var wa := _sq_world(a * FINE)
-	var wb := _sq_world(b * FINE)
-	var along := (wb - wa).normalized()
-	_strip(st, wa - along * 1.2, wb + along * 1.2, 2.4, 0.06)
-	var side := along.cross(Vector3.UP).normalized()
+	var wa: Vector3 = _sq_world(a)
+	var wb: Vector3 = _sq_world(b)
+	var along: Vector3 = (wb - wa).normalized()
+	var w := slot - 1.0
+	_strip(st, wa - along * w / 2.0, wb + along * w / 2.0, w, 0.06)
+	var side: Vector3 = along.cross(Vector3.UP).normalized()
 	for sgn: float in [-1.0, 1.0]:
-		_strip(kerbs, wa + side * sgn * 1.25, wb + side * sgn * 1.25, 0.15, 0.1)
+		_strip(kerbs, wa + side * sgn * (w / 2.0 + 0.1), wb + side * sgn * (w / 2.0 + 0.1), 0.2, 0.1)
 
 
-## Lanes along every edge between the town's cells, as every town cell in the game has a road all
-## round it.
+## A street a slot wide along the first row and column of slots of every town cell, so the town's
+## cells are framed by streets, as every town cell in the game has a road all round it.
 func _fine_roads() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var kerbs := SurfaceTool.new()
 	kerbs.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for y in range(TOWN_AREA[1], TOWN_AREA[3] + 1, BIG):
-		_road_strip(st, kerbs, Vector2(TOWN_AREA[0], y), Vector2(TOWN_AREA[2], y))
-	for x in range(TOWN_AREA[0], TOWN_AREA[2] + 1, BIG):
-		_road_strip(st, kerbs, Vector2(x, TOWN_AREA[1]), Vector2(x, TOWN_AREA[3]))
+	var town: Array = _areas()[0]
+	var x0: float = town[0] * cm + slot / 2.0
+	var x1: float = town[2] * cm + slot / 2.0
+	var y0: float = town[1] * cm + slot / 2.0
+	var y1: float = town[3] * cm + slot / 2.0
+	for cy in range(town[1], town[3] + 1):
+		var y := cy * cm + slot / 2.0
+		_road_strip(st, kerbs, Vector2(x0, y), Vector2(x1, y))
+	for cx in range(town[0], town[2] + 1):
+		var x := cx * cm + slot / 2.0
+		_road_strip(st, kerbs, Vector2(x, y0), Vector2(x, y1))
 	var road := MeshInstance3D.new()
 	road.mesh = st.commit()
 	var mat := ShaderMaterial.new()
@@ -1205,71 +1290,70 @@ func _fine_roads() -> void:
 
 
 func _at(q: Vector2) -> Vector3:
-	return _sq_world(q * FINE)
+	return _sq_world(q)
 
 
-func _fence(a: Vector3, b: Vector3, posts: Array[Transform3D], rails: Array[Transform3D]) -> void:
-	var n := maxi(int(a.distance_to(b) / 1.2), 1)
-	for q in n:
-		posts.append(Transform3D(Basis.from_scale(Vector3(0.07, 0.9, 0.07)), a.lerp(b, float(q) / n) + Vector3.UP * 0.45))
-	rails.append(Transform3D(Basis(Vector3.UP, _yaw_of(b - a)) * Basis.from_scale(Vector3(a.distance_to(b), 0.06, 0.04)), (a + b) / 2.0 + Vector3.UP * 0.7))
-
-
-## Every cell is a big square of 4 x 4 small ones, as a hex is in the game, and everything stands
-## inside its cell: town cells hold four plots of 2 x 2, each a house or a fenced garden, one of them
-## the bakery; the works fills a cell of its own by its siding; the farm is a farmstead cell with
-## cells of wheat beside it.
+## Everything stands inside its cell. A town cell, inside its streets, has 7 x 7 plots of a house each
+## (a slot, or 2 x 2 slots of 5 m): houses round the edge face the streets, gardens with fruit trees
+## fill the middle, and one plot by the station is the bakery. The works fills its cell below its
+## siding; a farm cell has its farmstead along the top and wheat over the rest.
 func _fine_town() -> void:
-	var base := _yaw_of(_at(Vector2(1, 0)) - _at(Vector2.ZERO))
+	var base: float = _yaw_of(_at(Vector2(1, 0)) - _at(Vector2.ZERO))
 	var fruit: Array[Transform3D] = []
-	var posts: Array[Transform3D] = []
-	var rails: Array[Transform3D] = []
 	var houses := {"cottage": [], "townhouse": []}
-	var bakery_plot := Vector2i(68, 42)
-	for cy in range(TOWN_AREA[1] / BIG, TOWN_AREA[3] / BIG):
-		for cx in range(TOWN_AREA[0] / BIG, TOWN_AREA[2] / BIG):
-			var near_middle := Vector2(cx - 17.5, (cy - 7.0) * 1.4).length()
-			var full := clampf(1.1 - near_middle / 9.0, 0.25, 0.95)
-			for oy in [0, 2]:
-				for ox in [0, 2]:
-					var plot := Vector2i(cx * BIG + ox, cy * BIG + oy)
-					var mid := Vector2(plot) + Vector2(1.0, 1.0)
-					var inward := (Vector2(cx * BIG + 2, cy * BIG + 2) - mid) * 0.04
-					if plot == bakery_plot:
-						_place("bakery", _at(mid + inward), base)
-					elif rng.randf() < full:
+	var unit := slot * (1 if slot > 6.0 else 2)
+	var town: Array = _areas()[0]
+	for cy: int in range(town[1], town[3]):
+		for cx: int in range(town[0], town[2]):
+			var near_middle := Vector2(cx - 5.5, (cy - 1.5) * 1.3).length()
+			var full := clampf(1.15 - near_middle / 4.0, 0.3, 0.95)
+			for uy in 7:
+				for ux in 7:
+					var at := Vector2(cx, cy) * cm + Vector2(slot, slot) + (Vector2(ux, uy) + Vector2(0.5, 0.5)) * unit
+					var edge := ux == 0 or ux == 6 or uy == 0 or uy == 6
+					if Vector2i(cx, cy) == Vector2i(5, 2) and uy == 6 and ux == 3:
+						_place("bakery", _at(at), base)
+						continue
+					if Vector2i(cx, cy) == Vector2i(5, 2) and uy == 6 and (ux == 2 or ux == 4):
+						continue
+					if edge and rng.randf() < full:
+						var yaw := base
+						if uy == 0:
+							yaw = base + PI
+						elif ux == 0:
+							yaw = base - PI / 2.0
+						elif ux == 6:
+							yaw = base + PI / 2.0
 						var kind := "townhouse" if rng.randf() < 0.2 + 0.3 * full else "cottage"
-						houses[kind].append(Transform3D(Basis(Vector3.UP, base), _at(mid + inward)))
-					else:
-						var lo := Vector2(plot) + Vector2(0.3, 0.3)
-						var hi := Vector2(plot) + Vector2(1.7, 1.7)
-						var cs := [_at(lo), _at(Vector2(hi.x, lo.y)), _at(hi), _at(Vector2(lo.x, hi.y))]
-						for k in 4:
-							_fence(cs[k], cs[(k + 1) % 4], posts, rails)
-						for t in rng.randi_range(1, 2):
-							var at := mid + Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.4, 0.4))
-							fruit.append(Transform3D(ybasis(rng.randf() * TAU, Vector3.ONE * rng.randf_range(0.4, 0.5)), _at(at)))
+						houses[kind].append(Transform3D(Basis(Vector3.UP, yaw), _at(at)))
+					elif not edge and rng.randf() < 0.45:
+						var jitter := Vector2(rng.randf_range(-0.25, 0.25), rng.randf_range(-0.25, 0.25)) * unit
+						fruit.append(Transform3D(ybasis(rng.randf() * TAU, Vector3.ONE * rng.randf_range(0.4, 0.55)), _at(at + jitter)))
 	for kind in houses:
 		var list: Array[Transform3D] = []
 		list.assign(houses[kind])
 		_multimesh(_model_mesh(kind), list)
-	_place("factory", _at(Vector2(WORKS[0] + 2, WORKS[1] + 2)), base)
+	var works_top := _siding_y() + _band(1) / 2.0
+	_place("factory", _at(Vector2(2.5 * cm, (works_top + 5.0 * cm) / 2.0)), base)
 	var rows: Array[Transform3D] = []
 	var cols: Array[Color] = []
 	var soils: Array[Transform3D] = []
-	for cy in range(FIELD[1] / BIG, FIELD[3] / BIG):
-		for cx in range(FIELD[0] / BIG, FIELD[2] / BIG):
-			var lo := Vector2(cx * BIG, cy * BIG) + Vector2(0.15, 0.15)
-			var hi := Vector2(cx * BIG + BIG, cy * BIG + BIG) - Vector2(0.15, 0.15)
-			soils.append(Transform3D(Basis(Vector3.UP, base) * Basis.from_scale(Vector3((hi.x - lo.x) * FINE, 0.1, (hi.y - lo.y) * FINE)), _at((lo + hi) / 2.0) + Vector3.UP * 0.05))
-			var shade := rng.randf_range(0.92, 1.1)
-			var y := lo.y + 0.08
-			while y < hi.y - 0.05:
-				var mid := _at(Vector2((lo.x + hi.x) / 2.0, y))
-				rows.append(Transform3D(Basis(Vector3.UP, base) * Basis.from_scale(Vector3((hi.x - lo.x) * FINE - 0.6, 1.0, 0.5)), mid + Vector3.UP * 0.5))
-				var t := shade * rng.randf_range(0.95, 1.05)
-				cols.append(Color(0.70 * t, 0.50 * t, 0.14 * t))
-				y += 0.15
+	var yard := 2.0 * slot if slot > 6.0 else 4.0 * slot
+	for farm: Vector2i in [Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 2), Vector2i(2, 2)]:
+		var c0 := Vector2(farm) * cm
+		var lo := c0 + Vector2(1.0, yard + 1.0)
+		var hi := c0 + Vector2(cm - 1.0, cm - 1.0)
+		soils.append(Transform3D(Basis(Vector3.UP, base) * Basis.from_scale(Vector3(hi.x - lo.x, 0.1, hi.y - lo.y)), _at((lo + hi) / 2.0) + Vector3.UP * 0.05))
+		var shade := rng.randf_range(0.92, 1.1)
+		var y := lo.y + 0.4
+		while y < hi.y - 0.3:
+			var mid: Vector3 = _at(Vector2((lo.x + hi.x) / 2.0, y))
+			rows.append(Transform3D(Basis(Vector3.UP, base) * Basis.from_scale(Vector3(hi.x - lo.x - 0.6, 1.0, 0.5)), mid + Vector3.UP * 0.5))
+			var t := shade * rng.randf_range(0.95, 1.05)
+			cols.append(Color(0.70 * t, 0.50 * t, 0.14 * t))
+			y += 0.8
+		_place("barn", _at(c0 + Vector2(0.36 * cm, yard / 2.0)), base)
+		_place("cottage", _at(c0 + Vector2(0.84 * cm, yard / 2.0)), base)
 	var soil := BoxMesh.new()
 	var soil_mat := StandardMaterial3D.new()
 	soil_mat.albedo_color = Color(0.42, 0.33, 0.22)
@@ -1282,18 +1366,6 @@ func _fine_town() -> void:
 	wheat_mat.roughness = 1.0
 	wheat.material = wheat_mat
 	_multimesh(wheat, rows, cols)
-	_place("barn", _at(Vector2(FARMYARD[0] + 2, FARMYARD[1] + 1)), base)
-	_place("cottage", _at(Vector2(FARMYARD[0] + 1, FARMYARD[1] + 3)), base)
-	fruit.append(Transform3D(ybasis(1.0, Vector3.ONE * 0.5), _at(Vector2(FARMYARD[0] + 3, FARMYARD[1] + 3))))
-	var white := StandardMaterial3D.new()
-	white.albedo_color = Color(0.93, 0.92, 0.88)
-	white.roughness = 0.8
-	var post := BoxMesh.new()
-	post.material = white
-	_multimesh(post, posts)
-	var rail := BoxMesh.new()
-	rail.material = white
-	_multimesh(rail, rails)
 	_multimesh(_model_mesh("broadleaf_3"), fruit)
 
 
