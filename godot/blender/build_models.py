@@ -226,7 +226,7 @@ def townhouse():
 
 
 def displaced_blob(radius, at, mat, seed, bumps=0.35):
-    bpy.ops.mesh.primitive_ico_sphere_add(radius=radius, subdivisions=3, location=at)
+    bpy.ops.mesh.primitive_ico_sphere_add(radius=radius, subdivisions=2, location=at)
     obj = bpy.context.active_object
     rng = random.Random(seed)
     phase = [rng.uniform(0, 6.28) for _ in range(9)]
@@ -248,7 +248,7 @@ def broadleaf(seed, height):
     parts = [cylinder(0.32, trunk_h + 1.0, (0, 0, (trunk_h + 1.0) / 2), BARK, radius2=0.2, vertices=10)]
     crown_r = height * 0.33
     centre = Vector((0, 0, trunk_h + crown_r * 0.9))
-    for i in range(9):
+    for i in range(7):
         a = rng.uniform(0, math.tau)
         r = rng.uniform(0.2, 0.75) * crown_r
         off = Vector((math.cos(a) * r, math.sin(a) * r, rng.uniform(-0.45, 0.6) * crown_r))
