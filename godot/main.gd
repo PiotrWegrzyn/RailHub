@@ -1092,10 +1092,10 @@ func _sq_roads() -> void:
 		var wa := _sq_world(a)
 		var wb := _sq_world(b)
 		var along := (wb - wa).normalized()
-		_strip(st, wa - along * 2.5, wb + along * 2.5, 5.0, 0.06)
+		_strip(st, wa - along * 3.0, wb + along * 3.0, 6.0, 0.06)
 		var side := along.cross(Vector3.UP).normalized()
 		for sgn: float in [-1.0, 1.0]:
-			_strip(kerbs, wa + side * sgn * 2.6 + along * 2.6, wb + side * sgn * 2.6 - along * 2.6, 0.3, 0.12)
+			_strip(kerbs, wa + side * sgn * 3.1 + along * 3.1, wb + side * sgn * 3.1 - along * 3.1, 0.3, 0.12)
 	var road := MeshInstance3D.new()
 	road.mesh = st.commit()
 	var mat := ShaderMaterial.new()
@@ -1119,11 +1119,22 @@ func _sq_town() -> void:
 	var fruit: Array[Transform3D] = []
 	var beds: Array[Transform3D] = []
 	var sheds: Array[Transform3D] = []
+	var posts: Array[Transform3D] = []
+	var rails: Array[Transform3D] = []
 	for c: Vector2i in SQ_TOWN:
 		for i in 3:
 			for j in 3:
 				var lo := Vector2(c) * SQ + Vector2(i, j) * SMALL_SQ
 				var mid := lo + Vector2(SMALL_SQ, SMALL_SQ) / 2.0
+				var inset := [lo + Vector2(3, 3), lo + Vector2(SMALL_SQ - 3, 3), lo + Vector2(SMALL_SQ - 3, SMALL_SQ - 3), lo + Vector2(3, SMALL_SQ - 3)]
+				for k in 4:
+					var a: Vector3 = _sq_world(inset[k])
+					var b: Vector3 = _sq_world(inset[(k + 1) % 4])
+					var yaw := _yaw_of(b - a)
+					var n := int(a.distance_to(b) / 1.2)
+					for q in n:
+						posts.append(Transform3D(Basis.from_scale(Vector3(0.07, 0.9, 0.07)), a.lerp(b, float(q) / n) + Vector3.UP * 0.45))
+					rails.append(Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(a.distance_to(b), 0.06, 0.04)), (a + b) / 2.0 + Vector3.UP * 0.7))
 				if rng.randf() < 0.62:
 					var at := mid + Vector2(rng.randf_range(-2, 2), rng.randf_range(-2, 2))
 					var yaw := base_yaw + (0.0 if rng.randf() < 0.5 else PI / 2.0) + (PI if rng.randf() < 0.5 else 0.0)
@@ -1153,6 +1164,15 @@ func _sq_town() -> void:
 	shed.material = planks
 	_multimesh(shed, sheds)
 	_multimesh(_model_mesh("broadleaf_3"), fruit)
+	var white := StandardMaterial3D.new()
+	white.albedo_color = Color(0.93, 0.92, 0.88)
+	white.roughness = 0.8
+	var post := BoxMesh.new()
+	post.material = white
+	_multimesh(post, posts)
+	var rail := BoxMesh.new()
+	rail.material = white
+	_multimesh(rail, rails)
 
 
 func _capture() -> void:
