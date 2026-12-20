@@ -410,6 +410,106 @@ def station():
     export("station_1850", parts)
 
 
+BARN_RED = material("barn_red", srgb("8E3A2A"), 0.9)
+GALVANISED = material("galvanised", srgb("A7ADB0"), 0.45, 0.6)
+AWNING = material("awning", srgb("B5463A"), 0.8)
+GOLD = material("gold", srgb("C9A14A"), 0.4, 0.7)
+SIGN = material("sign", srgb("2E3B2F"), 0.6)
+
+
+def text(body, size, at, mat, rot=(math.pi / 2, 0, 0)):
+    bpy.ops.object.text_add(location=at, rotation=rot)
+    obj = bpy.context.active_object
+    obj.data.body = body
+    obj.data.size = size
+    obj.data.extrude = 0.02
+    obj.data.align_x = "CENTER"
+    obj.data.align_y = "CENTER"
+    bpy.ops.object.convert(target="MESH")
+    return finish(bpy.context.active_object, mat)
+
+
+def bakery():
+    """A baker's shop of two storeys, 10 by 8 m, with a shop window, an awning and the oven's chimney."""
+    w, d, eave = 10.0, 8.0, 6.4
+    parts = [body(w, d, eave, 40, BRICK)]
+    parts.append(box((w + 0.1, d + 0.1, 0.4), (0, 0, 0.2), PLINTH))
+    roof, rise = gable_roof(w, d, eave, 40, 0.3, 0.18, TILES)
+    parts += roof
+    front = -d / 2
+    parts.append(box((5.4, 0.12, 2.3), (-1.6, front - 0.04, 1.75), FRAME))
+    parts.append(box((5.0, 0.1, 2.0), (-1.6, front - 0.08, 1.75), GLASS))
+    for x in (-3.0, -1.6, -0.2):
+        parts.append(box((0.08, 0.12, 2.0), (x, front - 0.1, 1.75), FRAME))
+    parts.append(box((1.1, 0.12, 2.3), (3.1, front - 0.04, 1.55), DOOR_GREEN))
+    parts.append(box((7.4, 0.12, 0.7), (0, front - 0.06, 3.35), SIGN))
+    parts.append(text("BAKERY", 0.55, (0, front - 0.14, 3.33), GOLD))
+    parts.append(box((6.0, 1.4, 0.06), (-1.6, front - 0.75, 3.05), AWNING, rot=(-0.35, 0, 0)))
+    for x in (-3.3, 0, 3.3):
+        parts += window(x, front, 4.9, 1.0, 1.3)
+    parts.append(box((1.2, 1.2, 4.0), (3.4, 2.4, eave + rise - 0.5), BRICK))
+    parts.append(box((1.3, 1.3, 0.15), (3.4, 2.4, eave + rise + 1.5), PLINTH))
+    export("bakery", parts)
+
+
+def factory():
+    """A brick works hall, 40 by 20 m, under a north-light sawtooth roof, with a 30 m chimney."""
+    w, d, eave = 40.0, 20.0, 7.0
+    parts = [box((w, d, eave), (0, 0, eave / 2), BRICK)]
+    parts.append(box((w + 0.2, d + 0.2, 0.5), (0, 0, 0.25), PLINTH))
+    parts.append(box((w + 0.3, d + 0.3, 0.3), (0, 0, eave), STONE))
+    teeth = 5
+    span = w / teeth
+    for k in range(teeth):
+        x0 = -w / 2 + k * span
+        parts.append(prism([(x0, eave), (x0 + span, eave), (x0 + span, eave + 3.2)], d, -d / 2, SLATE))
+        parts.append(box((0.1, d - 0.6, 2.6), (x0 + span - 0.06, 0, eave + 1.6), GLASS))
+    front = -d / 2
+    for k in range(12):
+        x = -w / 2 + 2.2 + k * 3.25
+        parts.append(box((1.6, 0.12, 3.6), (x, front - 0.04, 3.4), FRAME))
+        parts.append(box((1.4, 0.1, 3.4), (x, front - 0.08, 3.4), GLASS))
+        parts.append(box((1.9, 0.2, 0.3), (x, front - 0.1, 5.4), STONE))
+    parts.append(box((4.0, 0.15, 4.5), (w / 2 - 5, front - 0.05, 2.25), DOOR_RED))
+    parts.append(box((8.0, 8.0, 5.0), (w / 2 + 4.0, d / 2 - 4.0, 2.5), BRICK))
+    roof, _ = gable_roof(8.0, 8.0, 5.0, 30, 0.3, 0.15, SLATE)
+    for p in roof:
+        p.location.x += w / 2 + 4.0
+        p.location.y += d / 2 - 4.0
+    parts += roof
+    parts.append(cylinder(1.4, 30.0, (w / 2 + 4.0, d / 2 - 1.5, 15.0), BRICK, vertices=20, radius2=0.9))
+    parts.append(cylinder(1.05, 0.6, (w / 2 + 4.0, d / 2 - 1.5, 30.2), PLINTH, vertices=20))
+    parts.append(box((w * 0.5, 0.12, 0.9), (-w / 4, front - 0.12, 6.0), SIGN))
+    parts.append(text("IRON WORKS", 0.7, (-w / 4, front - 0.2, 5.98), FRAME))
+    export("factory", parts)
+
+
+def barn():
+    """A red barn of a wheat farm, 18 by 10 m, with a pair of silos beside it."""
+    w, d, eave = 18.0, 10.0, 4.5
+    parts = [body(w, d, eave, 48, BARN_RED)]
+    parts.append(box((w + 0.1, d + 0.1, 0.35), (0, 0, 0.17), PLINTH))
+    roof, rise = gable_roof(w, d, eave, 48, 0.4, 0.2, SLATE)
+    parts += roof
+    front = -d / 2
+    parts.append(box((4.0, 0.12, 4.0), (0, front - 0.04, 2.0), BARN_RED))
+    for a in (0.785, -0.785):
+        parts.append(box((5.4, 0.1, 0.18), (0, front - 0.12, 2.0), FRAME, rot=(0, a, 0)))
+    parts.append(box((4.2, 0.12, 0.18), (0, front - 0.12, 4.05), FRAME))
+    parts.append(box((4.2, 0.12, 0.18), (0, front - 0.12, 0.05), FRAME))
+    for side in (-1, 1):
+        parts.append(box((0.18, 0.12, 4.1), (side * 2.05, front - 0.12, 2.05), FRAME))
+    for x in (w / 2 + 3.4, w / 2 + 9.0):
+        parts.append(cylinder(2.5, 12.0, (x, 1.5, 6.0), GALVANISED, vertices=28))
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=2.55, location=(x, 1.5, 12.0), segments=28, ring_count=14)
+        dome = bpy.context.active_object
+        dome.scale = (1, 1, 0.45)
+        parts.append(finish(dome, GALVANISED))
+        for z in (2.0, 5.0, 8.0, 11.0):
+            parts.append(cylinder(2.54, 0.12, (x, 1.5, z), STEEL, vertices=28))
+    export("barn", parts)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     clear()
@@ -423,6 +523,9 @@ def main():
     tender()
     coach()
     station()
+    bakery()
+    factory()
+    barn()
 
 
 main()
