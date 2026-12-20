@@ -21,6 +21,9 @@ var shot := ""
 var out_path := ""
 var cam: Camera3D
 var dragging := false
+var want_size := 70.0
+var want_position := Vector3.ZERO
+var off := PackedStringArray()
 
 
 func _ready() -> void:
@@ -34,6 +37,11 @@ func _ready() -> void:
 			shot = arg.substr(7)
 		elif arg.begins_with("--out="):
 			out_path = arg.substr(6)
+		elif arg.begins_with("--scale3d="):
+			get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+			get_viewport().scaling_3d_scale = float(arg.substr(10))
+		elif arg.begins_with("--off="):
+			off = arg.substr(6).split(",")
 	_environment()
 	var main_line := _main_line()
 	var branch := _branch()
@@ -47,14 +55,47 @@ func _ready() -> void:
 		_track(path)
 	_town()
 	_station(main_line)
-	_wood()
-	_bushes()
-	_tufts()
+	if not "trees" in off:
+		_wood()
+		_bushes()
+	if not "tufts" in off:
+		_tufts()
+	if "treeshadow" in off:
+		for n in get_children():
+			if n is MultiMeshInstance3D:
+				n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if "shadows" in off:
+		for n in get_children():
+			if n is DirectionalLight3D:
+				n.shadow_enabled = false
+	if "ssil" in off or "post" in off:
+		for n in get_children():
+			if n is WorldEnvironment:
+				n.environment.ssil_enabled = false
+				if "post" in off:
+					n.environment.ssao_enabled = false
 	_train(main_line)
 	_camera()
 	_window()
 	if shot != "":
 		_capture()
+	print("instances ", _count_instances(), " window ", get_viewport().get_visible_rect().size, " screen scale ", DisplayServer.screen_get_scale())
+
+
+func _count_instances() -> int:
+	var n := 0
+	var tris := 0
+	for c in get_children():
+		if c is MultiMeshInstance3D:
+			n += c.multimesh.instance_count
+			var m: Mesh = c.multimesh.mesh
+			var t := 0
+			for sidx in m.get_surface_count():
+				var arr := m.surface_get_arrays(sidx)
+				t += (arr[Mesh.ARRAY_INDEX].size() if arr[Mesh.ARRAY_INDEX] != null else arr[Mesh.ARRAY_VERTEX].size()) / 3
+			tris += t * c.multimesh.instance_count
+	print("triangles in instances ", tris)
+	return n
 
 
 func ybasis(yaw: float, scale: Vector3) -> Basis:
@@ -602,6 +643,8 @@ func _camera() -> void:
 	add_child(cam)
 	cam.look_at_from_position(target + back, target, Vector3.UP)
 	cam.current = true
+	want_size = cam.size
+	want_position = cam.position
 	var layer := CanvasLayer.new()
 	layer.layer = 1
 	var rect := ColorRect.new()
@@ -750,33 +793,39 @@ func _unhandled_input(event: InputEvent) -> void:
 	if cam == null:
 		return
 	if event is InputEventMouseButton:
+		var notch := maxf(event.factor, 0.05) if event.factor > 0.0 else 1.0
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
-			cam.size = clampf(cam.size * 0.9, 8.0, 420.0)
+			_zoom(pow(0.97, notch))
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
-			cam.size = clampf(cam.size / 0.9, 8.0, 420.0)
+			_zoom(pow(1.0 / 0.97, notch))
 		elif event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			dragging = event.pressed
 	elif event is InputEventMouseMotion and dragging:
 		_pan(-event.relative)
 	elif event is InputEventMagnifyGesture:
-		cam.size = clampf(cam.size / event.factor, 8.0, 420.0)
+		_zoom(1.0 / event.factor)
 	elif event is InputEventPanGesture:
-		_pan(event.delta * 12.0)
+		_pan(event.delta * 3.0)
+
+
+func _zoom(by: float) -> void:
+	want_size = clampf(want_size * by, 8.0, 420.0)
 
 
 func _pan(pixels: Vector2) -> void:
-	var metres := cam.size / get_viewport().get_visible_rect().size.y
-	cam.position += Vector3(pixels.x * metres, 0, pixels.y * metres * 2.0)
+	var metres := want_size / get_viewport().get_visible_rect().size.y
+	want_position += Vector3(pixels.x * metres, 0, pixels.y * metres * 2.0)
 
 
 func _process(delta: float) -> void:
-	if cam == null:
+	if cam == null or shot != "":
 		return
-	var move := Vector2(
-		Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down")
-	)
+	var move := Vector2(Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down"))
 	if move != Vector2.ZERO:
-		_pan(move * 900.0 * delta)
+		_pan(move * 600.0 * delta)
+	var k := 1.0 - exp(-delta * 14.0)
+	cam.size = lerpf(cam.size, want_size, k)
+	cam.position = cam.position.lerp(want_position, k)
 
 
 func _capture() -> void:
