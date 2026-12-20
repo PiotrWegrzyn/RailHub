@@ -19,6 +19,8 @@ var flat_mask := {}
 var track_points: PackedVector3Array = []
 var shot := ""
 var out_path := ""
+var cam: Camera3D
+var dragging := false
 
 
 func _ready() -> void:
@@ -581,7 +583,7 @@ func _train(main_line: Curve3D) -> void:
 
 
 func _camera() -> void:
-	var cam := Camera3D.new()
+	cam = Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	var target := cell_centre(STATION_CELL) + Vector3(0, 0, -30)
 	cam.size = 70.0
@@ -742,6 +744,39 @@ func _window() -> void:
 		bs.shadow_offset = Vector2(0, 2)
 		b.add_theme_stylebox_override("normal", bs)
 		buttons.add_child(b)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if cam == null:
+		return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			cam.size = clampf(cam.size * 0.9, 8.0, 420.0)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			cam.size = clampf(cam.size / 0.9, 8.0, 420.0)
+		elif event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+			dragging = event.pressed
+	elif event is InputEventMouseMotion and dragging:
+		_pan(-event.relative)
+	elif event is InputEventMagnifyGesture:
+		cam.size = clampf(cam.size / event.factor, 8.0, 420.0)
+	elif event is InputEventPanGesture:
+		_pan(event.delta * 12.0)
+
+
+func _pan(pixels: Vector2) -> void:
+	var metres := cam.size / get_viewport().get_visible_rect().size.y
+	cam.position += Vector3(pixels.x * metres, 0, pixels.y * metres * 2.0)
+
+
+func _process(delta: float) -> void:
+	if cam == null:
+		return
+	var move := Vector2(
+		Input.get_axis("ui_left", "ui_right"), Input.get_axis("ui_up", "ui_down")
+	)
+	if move != Vector2.ZERO:
+		_pan(move * 900.0 * delta)
 
 
 func _capture() -> void:
