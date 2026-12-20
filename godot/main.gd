@@ -791,7 +791,7 @@ func _camera() -> void:
 	var target := station_at + Vector3(0, 0, -30)
 	cam.size = 70.0
 	if shot == "far":
-		target = _sq_world(Vector2(3.6, 4.2) * SQ) if squares else Vector3(CELL * COLS / 2.0, 0, ROW * ROWS / 2.0 - 20.0)
+		target = _sq_world(Vector2(3.4, 2.4) * SQ) if squares else Vector3(CELL * COLS / 2.0, 0, ROW * ROWS / 2.0 - 20.0)
 		cam.size = 290.0
 	elif shot == "mid":
 		cam.size = 140.0
