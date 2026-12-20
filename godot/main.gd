@@ -56,7 +56,7 @@ func _ready() -> void:
 	_town()
 	_station(main_line)
 	if not "trees" in off:
-		_wood()
+		await _wood()
 		_bushes()
 	if not "tufts" in off:
 		_tufts()
@@ -564,8 +564,94 @@ func _wood() -> void:
 				groups[mesh].append(t)
 			z += 6.2
 		x += 6.2
+	if "impostors" in off:
+		for mesh in groups:
+			_multimesh(mesh, groups[mesh])
+		return
+	var pitch := deg_to_rad(30.0)
+	var up_cam := Vector3(0, cos(pitch), -sin(pitch))
+	var toward := Vector3(0, sin(pitch), cos(pitch))
+	var card_basis := Basis(Vector3.RIGHT, up_cam, toward)
 	for mesh in groups:
-		_multimesh(mesh, groups[mesh])
+		var card: Dictionary = await _impostor(mesh)
+		var quad := QuadMesh.new()
+		quad.size = Vector2(card.size, card.size)
+		quad.material = card.material
+		var ts: Array[Transform3D] = []
+		for t: Transform3D in groups[mesh]:
+			var s := t.basis.get_scale().x
+			ts.append(Transform3D(card_basis * Basis.from_scale(Vector3.ONE * s), t.origin + card.centre * s))
+		_multimesh(quad, ts)
+
+
+## Renders a tree once, from the game's fixed angle and in the game's light, to a picture with a
+## transparent background, so that a wood of thousands of trees is drawn as flat cards. The camera
+## never turns, so the card is exactly what the model would show.
+func _impostor(mesh: Mesh) -> Dictionary:
+	var aabb := mesh.get_aabb()
+	var centre := aabb.get_center()
+	var size := maxf(aabb.size.y, maxf(aabb.size.x, aabb.size.z)) * 1.12
+	var vp := SubViewport.new()
+	vp.size = Vector2i(640, 640)
+	vp.transparent_bg = true
+	vp.own_world_3d = true
+	vp.msaa_3d = Viewport.MSAA_4X
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.55, 0.68, 0.85)
+	sky_mat.sky_horizon_color = Color(0.82, 0.85, 0.86)
+	sky_mat.ground_bottom_color = Color(0.35, 0.38, 0.28)
+	sky_mat.ground_horizon_color = Color(0.7, 0.72, 0.66)
+	sky.sky_material = sky_mat
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.75
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.ssao_enabled = true
+	env.ssao_radius = 2.5
+	env.ssao_intensity = 2.2
+	env.ssao_power = 1.4
+	var world_env := WorldEnvironment.new()
+	world_env.environment = env
+	vp.add_child(world_env)
+	var sun := DirectionalLight3D.new()
+	sun.light_energy = 1.6
+	sun.light_color = Color(1.0, 0.96, 0.9)
+	sun.shadow_enabled = true
+	sun.light_angular_distance = 1.2
+	sun.directional_shadow_max_distance = 80.0
+	vp.add_child(sun)
+	sun.look_at_from_position(SUN.normalized() * 30.0, Vector3.ZERO, Vector3.UP)
+	var model := MeshInstance3D.new()
+	model.mesh = mesh
+	vp.add_child(model)
+	var shot_cam := Camera3D.new()
+	shot_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	shot_cam.size = size
+	shot_cam.near = 0.5
+	shot_cam.far = 200.0
+	vp.add_child(shot_cam)
+	var pitch := deg_to_rad(30.0)
+	shot_cam.look_at_from_position(centre + Vector3(0, sin(pitch), cos(pitch)) * 60.0, centre, Vector3.UP)
+	shot_cam.current = true
+	for i in 4:
+		await RenderingServer.frame_post_draw
+	var img := vp.get_texture().get_image()
+	img.generate_mipmaps()
+	vp.queue_free()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	mat.alpha_scissor_threshold = 0.5
+	mat.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return {"size": size, "centre": centre, "material": mat}
 
 
 func _bushes() -> void:
@@ -633,6 +719,9 @@ func _camera() -> void:
 		cam.size = 290.0
 	elif shot == "mid":
 		cam.size = 140.0
+	elif shot == "wood":
+		target = Vector3(120, 0, 60)
+		cam.size = 45.0
 	elif shot == "train":
 		target = cell_centre(STATION_CELL) + Vector3(-2, 0, 0)
 		cam.size = 22.0
