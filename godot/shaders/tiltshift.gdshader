@@ -5,10 +5,9 @@ uniform float focus = 0.55;
 uniform float band = 0.22;
 uniform float strength = 2.2;
 
-const vec2 TAPS[12] = vec2[](
-	vec2(-0.326, -0.406), vec2(-0.840, -0.074), vec2(-0.696, 0.457), vec2(-0.203, 0.621),
-	vec2(0.962, -0.195), vec2(0.473, -0.480), vec2(0.519, 0.767), vec2(0.185, -0.893),
-	vec2(0.507, 0.064), vec2(0.896, 0.412), vec2(-0.322, -0.933), vec2(-0.792, -0.598)
+const vec2 TAPS[6] = vec2[](
+	vec2(-0.840, -0.074), vec2(-0.203, 0.621), vec2(0.473, -0.480),
+	vec2(0.896, 0.412), vec2(-0.322, -0.933), vec2(0.519, 0.767)
 );
 
 void fragment() {
@@ -18,10 +17,10 @@ void fragment() {
 	vec4 c = textureLod(screen_tex, SCREEN_UV, 0.0);
 	if (radius > 0.01) {
 		c = vec4(0.0);
-		for (int i = 0; i < 12; i++) {
-			c += textureLod(screen_tex, SCREEN_UV + TAPS[i] * px, radius * 0.8);
+		for (int i = 0; i < 6; i++) {
+			c += textureLod(screen_tex, SCREEN_UV + TAPS[i] * px, radius * 1.1);
 		}
-		c /= 12.0;
+		c /= 6.0;
 	}
 	float vignette = smoothstep(1.25, 0.45, length((SCREEN_UV - 0.5) * vec2(1.2, 1.0)));
 	c.rgb *= mix(0.88, 1.0, vignette);

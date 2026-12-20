@@ -22,10 +22,6 @@ void fragment() {
 	c = mix(c, dry, smoothstep(0.55, 0.75, patches) * 0.55);
 	c *= 0.86 + 0.22 * tufts;
 	c *= 0.93 + 0.12 * grain;
-	float flowers = step(0.992, hash21(floor(p * 4.0))) * smoothstep(0.5, 0.7, fbm(p * 0.03 + 11.0));
-	float kind = hash21(floor(p * 4.0) + 7.31);
-	vec3 bloom = kind < 0.45 ? vec3(0.93, 0.92, 0.85) : (kind < 0.8 ? vec3(0.92, 0.80, 0.25) : vec3(0.62, 0.45, 0.75));
-	c = mix(c, bloom, flowers * 0.0);
 	ALBEDO = c * c * 1.15;
 	ROUGHNESS = 1.0;
 }
