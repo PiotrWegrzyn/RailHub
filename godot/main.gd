@@ -1,0 +1,752 @@
+extends Node3D
+## A small piece of the layout on the game's hex grid: meadow, a wood, a town of three cells, a
+## station and a train, lit by the game's sun and seen from its angle, 30 degrees down.
+
+const CELL := 73.0
+const R := CELL / sqrt(3.0)
+const ROW := 1.5 * R
+const COLS := 9
+const ROWS := 6
+const GAUGE := 1.435
+const SUN := Vector3(-0.62, 0.80, 0.34)
+const TOWN := [Vector2i(4, 2), Vector2i(5, 2), Vector2i(4, 3), Vector2i(3, 3)]
+const STATION_CELL := Vector2i(4, 4)
+
+var rng := RandomNumberGenerator.new()
+var height_noise := FastNoiseLite.new()
+var wood_noise := FastNoiseLite.new()
+var flat_mask := {}
+var track_points: PackedVector3Array = []
+var shot := ""
+var out_path := ""
+
+
+func _ready() -> void:
+	rng.seed = 7
+	height_noise.seed = 3
+	height_noise.frequency = 0.012
+	wood_noise.seed = 11
+	wood_noise.frequency = 0.02
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot="):
+			shot = arg.substr(7)
+		elif arg.begins_with("--out="):
+			out_path = arg.substr(6)
+	_environment()
+	var main_line := _main_line()
+	var branch := _branch()
+	for path in [main_line, branch]:
+		for p in path.get_baked_points():
+			track_points.append(p)
+	_mark_flat()
+	_ground()
+	_roads()
+	for path in [main_line, branch]:
+		_track(path)
+	_town()
+	_station(main_line)
+	_wood()
+	_bushes()
+	_tufts()
+	_train(main_line)
+	_camera()
+	_window()
+	if shot != "":
+		_capture()
+
+
+func ybasis(yaw: float, scale: Vector3) -> Basis:
+	return Basis(Vector3.UP, yaw) * Basis.from_scale(scale)
+
+
+func cell_centre(c: Vector2i) -> Vector3:
+	return Vector3(CELL * (c.x + 0.5 * (c.y & 1)), 0.0, ROW * c.y)
+
+
+func corner(c: Vector2i, k: int) -> Vector3:
+	var a := deg_to_rad(60.0 * k - 30.0)
+	return cell_centre(c) + Vector3(cos(a) * R, 0.0, sin(a) * R)
+
+
+func cell_of(p: Vector3) -> Vector2i:
+	var best := Vector2i.ZERO
+	var best_d := INF
+	var row := int(round(p.z / ROW))
+	for j in range(row - 1, row + 2):
+		for i in range(int(p.x / CELL) - 1, int(p.x / CELL) + 2):
+			var d := cell_centre(Vector2i(i, j)).distance_squared_to(Vector3(p.x, 0, p.z))
+			if d < best_d:
+				best_d = d
+				best = Vector2i(i, j)
+	return best
+
+
+func ground_height(x: float, z: float) -> float:
+	var h := height_noise.get_noise_2d(x, z) * 0.9 + height_noise.get_noise_2d(x * 3.1, z * 3.1) * 0.15
+	var key := Vector2i(int(x / 4.0), int(z / 4.0))
+	var flat: float = flat_mask.get(key, 0.0)
+	return h * (1.0 - flat)
+
+
+func _environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.55, 0.68, 0.85)
+	sky_mat.sky_horizon_color = Color(0.82, 0.85, 0.86)
+	sky_mat.ground_bottom_color = Color(0.35, 0.38, 0.28)
+	sky_mat.ground_horizon_color = Color(0.7, 0.72, 0.66)
+	sky.sky_material = sky_mat
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.75
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.05
+	env.ssao_enabled = true
+	env.ssao_radius = 2.5
+	env.ssao_intensity = 2.2
+	env.ssao_power = 1.4
+	env.ssao_detail = 0.8
+	env.ssil_enabled = true
+	env.ssil_radius = 4.0
+	env.ssil_intensity = 0.6
+	env.glow_enabled = true
+	env.glow_intensity = 0.25
+	env.glow_bloom = 0.04
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 0.92
+	env.adjustment_contrast = 1.04
+	var world := WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.light_energy = 1.6
+	sun.light_color = Color(1.0, 0.96, 0.9)
+	sun.shadow_enabled = true
+	sun.light_angular_distance = 1.2
+	sun.shadow_blur = 1.2
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 1600.0 if shot == "far" else 420.0
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.0
+	add_child(sun)
+	sun.look_at_from_position(SUN.normalized() * 100.0, Vector3.ZERO, Vector3.UP)
+
+
+func _main_line() -> Curve3D:
+	var curve := Curve3D.new()
+	var z := cell_centre(STATION_CELL).z
+	curve.add_point(Vector3(-20, 0, z))
+	curve.add_point(Vector3(CELL * COLS + 20, 0, z))
+	curve.bake_interval = 0.5
+	return curve
+
+
+func _branch() -> Curve3D:
+	var curve := Curve3D.new()
+	var z := cell_centre(STATION_CELL).z
+	var start := Vector3(cell_centre(Vector2i(6, 4)).x - 10, 0, z)
+	var turn := 55.0
+	var out := Vector3(0.5, 0, -0.866)
+	var bend_end := start + Vector3(turn, 0, 0) + out * turn * 0.6
+	curve.add_point(start, Vector3.ZERO, Vector3(turn * 0.5, 0, 0))
+	curve.add_point(bend_end, -out * turn * 0.45, out * 10)
+	curve.add_point(bend_end + out * 260.0)
+	curve.bake_interval = 0.5
+	return curve
+
+
+func _mark_flat() -> void:
+	for p in track_points:
+		var ci := int(p.x / 4.0)
+		var cj := int(p.z / 4.0)
+		for i in range(ci - 5, ci + 6):
+			for j in range(cj - 5, cj + 6):
+				var d := Vector2(i * 4.0 + 2.0 - p.x, j * 4.0 + 2.0 - p.z).length()
+				var f := clampf(1.0 - (d - 8.0) / 12.0, 0.0, 1.0)
+				var key := Vector2i(i, j)
+				flat_mask[key] = maxf(flat_mask.get(key, 0.0), f)
+	for c in TOWN + [STATION_CELL]:
+		var centre := cell_centre(c)
+		for i in range(int((centre.x - R) / 4.0) - 2, int((centre.x + R) / 4.0) + 3):
+			for j in range(int((centre.z - R) / 4.0) - 2, int((centre.z + R) / 4.0) + 3):
+				var d := Vector2(i * 4.0 + 2.0 - centre.x, j * 4.0 + 2.0 - centre.z).length()
+				var f := clampf(1.0 - (d - R) / 15.0, 0.0, 1.0)
+				var key := Vector2i(i, j)
+				flat_mask[key] = maxf(flat_mask.get(key, 0.0), f)
+
+
+func _ground() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var step := 2.5
+	var x0 := -320.0
+	var z0 := -420.0
+	var nx := int((CELL * COLS + 640.0) / step)
+	var nz := int((ROW * ROWS + 840.0) / step)
+	for j in nz + 1:
+		for i in nx + 1:
+			var x := x0 + i * step
+			var z := z0 + j * step
+			st.set_uv(Vector2(x, z))
+			st.add_vertex(Vector3(x, ground_height(x, z), z))
+	for j in nz:
+		for i in nx:
+			var a := j * (nx + 1) + i
+			st.add_index(a)
+			st.add_index(a + 1)
+			st.add_index(a + nx + 1)
+			st.add_index(a + 1)
+			st.add_index(a + nx + 2)
+			st.add_index(a + nx + 1)
+	st.generate_normals()
+	var mesh := st.commit()
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/ground.gdshader")
+	mi.material_override = mat
+	add_child(mi)
+
+
+func _strip(st: SurfaceTool, a: Vector3, b: Vector3, width: float, lift: float, uv_scale := 1.0) -> void:
+	var along := (b - a).normalized()
+	var side := along.cross(Vector3.UP).normalized() * width / 2.0
+	var length := a.distance_to(b)
+	var quad := [a - side, a + side, b + side, b - side]
+	var uvs := [Vector2(0, 0), Vector2(0, width), Vector2(length, width), Vector2(length, 0)]
+	for k in [0, 2, 1, 0, 3, 2]:
+		var v: Vector3 = quad[k]
+		st.set_normal(Vector3.UP)
+		st.set_uv(uvs[k] * uv_scale)
+		st.add_vertex(Vector3(v.x, lift, v.z))
+
+
+func _roads() -> void:
+	var edges := {}
+	var corners := {}
+	for c in TOWN:
+		for k in 6:
+			var a := corner(c, k)
+			var b := corner(c, (k + 1) % 6)
+			var key := [Vector2i(round(a.x * 10), round(a.z * 10)), Vector2i(round(b.x * 10), round(b.z * 10))]
+			key.sort()
+			edges[str(key)] = [a, b]
+			corners[Vector2i(round(a.x * 10), round(a.z * 10))] = a
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var kerbs := SurfaceTool.new()
+	kerbs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for pair in edges.values():
+		var a: Vector3 = pair[0]
+		var b: Vector3 = pair[1]
+		var along := (b - a).normalized()
+		_strip(st, a - along * 1.2, b + along * 1.2, 5.0, 0.06)
+		var side := along.cross(Vector3.UP).normalized()
+		for s: float in [-1.0, 1.0]:
+			_strip(kerbs, a + side * s * 2.6 + along * 1.6, b + side * s * 2.6 - along * 1.6, 0.3, 0.12)
+	st.generate_tangents()
+	var road := MeshInstance3D.new()
+	road.mesh = st.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/road.gdshader")
+	road.material_override = mat
+	add_child(road)
+	var kerb := MeshInstance3D.new()
+	kerb.mesh = kerbs.commit()
+	var kmat := StandardMaterial3D.new()
+	kmat.albedo_color = Color(0.72, 0.7, 0.66)
+	kmat.roughness = 0.9
+	kmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	kerb.material_override = kmat
+	add_child(kerb)
+
+
+func _track(path: Curve3D) -> void:
+	var pts := path.get_baked_points()
+	var bank := SurfaceTool.new()
+	bank.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rails := SurfaceTool.new()
+	rails.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile := [Vector2(-2.9, 0.0), Vector2(-1.7, 0.32), Vector2(1.7, 0.32), Vector2(2.9, 0.0)]
+	var rail_profile := [Vector2(-0.035, 0.32), Vector2(-0.035, 0.47), Vector2(0.035, 0.47), Vector2(0.035, 0.32)]
+	var sleepers: Array[Transform3D] = []
+	var walked := 0.0
+	var next_sleeper := 0.0
+	for i in pts.size() - 1:
+		var a := pts[i]
+		var b := pts[i + 1]
+		var along := (b - a).normalized()
+		var side := along.cross(Vector3.UP).normalized()
+		var a_prev := pts[maxi(i - 1, 0)]
+		var side_a := (b - a_prev).normalized().cross(Vector3.UP).normalized()
+		var b_next := pts[mini(i + 2, pts.size() - 1)]
+		var side_b := (b_next - a).normalized().cross(Vector3.UP).normalized()
+		for k in profile.size() - 1:
+			var p0: Vector2 = profile[k]
+			var p1: Vector2 = profile[k + 1]
+			var q := [
+				a + side_a * p0.x + Vector3.UP * p0.y, a + side_a * p1.x + Vector3.UP * p1.y,
+				b + side_b * p1.x + Vector3.UP * p1.y, b + side_b * p0.x + Vector3.UP * p0.y,
+			]
+			var uvy := [p0.x / 2.9, p1.x / 2.9, p1.x / 2.9, p0.x / 2.9]
+			for idx in [0, 2, 1, 0, 3, 2]:
+				bank.set_uv(Vector2(walked, uvy[idx]))
+				bank.add_vertex(q[idx])
+		for rail_side: float in [-GAUGE / 2.0, GAUGE / 2.0]:
+			for k in rail_profile.size() - 1:
+				var p0: Vector2 = rail_profile[k]
+				var p1: Vector2 = rail_profile[k + 1]
+				var q := [
+					a + side_a * (rail_side + p0.x) + Vector3.UP * p0.y, a + side_a * (rail_side + p1.x) + Vector3.UP * p1.y,
+					b + side_b * (rail_side + p1.x) + Vector3.UP * p1.y, b + side_b * (rail_side + p0.x) + Vector3.UP * p0.y,
+				]
+				for idx in [0, 2, 1, 0, 3, 2]:
+					rails.add_vertex(q[idx])
+		var seg := a.distance_to(b)
+		while next_sleeper < walked + seg:
+			var t := (next_sleeper - walked) / seg
+			var at := a.lerp(b, t) + Vector3.UP * 0.33
+			var basis := Basis(side, Vector3.UP, -along).orthonormalized() * Basis.from_scale(Vector3(2.6, 0.15, 0.25))
+			sleepers.append(Transform3D(basis, at))
+			next_sleeper += 0.68
+		walked += seg
+	bank.generate_normals()
+	var bank_mi := MeshInstance3D.new()
+	bank_mi.mesh = bank.commit()
+	var bmat := ShaderMaterial.new()
+	bmat.shader = load("res://shaders/ballast.gdshader")
+	bank_mi.material_override = bmat
+	add_child(bank_mi)
+	rails.generate_normals()
+	var rails_mi := MeshInstance3D.new()
+	rails_mi.mesh = rails.commit()
+	var rmat := StandardMaterial3D.new()
+	rmat.albedo_color = Color(0.42, 0.36, 0.30)
+	rmat.metallic = 0.6
+	rmat.roughness = 0.45
+	rails_mi.material_override = rmat
+	add_child(rails_mi)
+	var box := BoxMesh.new()
+	var smat := StandardMaterial3D.new()
+	smat.albedo_color = Color(0.24, 0.19, 0.15)
+	smat.roughness = 1.0
+	box.material = smat
+	_multimesh(box, sleepers)
+
+
+func _multimesh(mesh: Mesh, transforms: Array, colours: Array = []) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = not colours.is_empty()
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i in transforms.size():
+		mm.set_instance_transform(i, transforms[i])
+		if mm.use_colors:
+			mm.set_instance_color(i, colours[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	add_child(mmi)
+
+
+func _model_mesh(name: String) -> Mesh:
+	var scene: PackedScene = load("res://models/%s.glb" % name)
+	var node := scene.instantiate()
+	var mesh: Mesh = _find_mesh(node)
+	node.free()
+	return mesh
+
+
+func _find_mesh(node: Node) -> Mesh:
+	if node is MeshInstance3D:
+		return node.mesh
+	for child in node.get_children():
+		var m: Mesh = _find_mesh(child)
+		if m != null:
+			return m
+	return null
+
+
+func _place(name: String, at: Vector3, yaw: float, scale := 1.0) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _model_mesh(name)
+	add_child(mi)
+	mi.transform = Transform3D(ybasis(yaw, Vector3.ONE * scale), at)
+
+
+func _town() -> void:
+	var yaw := deg_to_rad(-30.0)
+	var fence_posts: Array[Transform3D] = []
+	var fence_rails: Array[Transform3D] = []
+	var beds: Array[Transform3D] = []
+	var fruit: Array[Transform3D] = []
+	var hedges: Array[Transform3D] = []
+	var sheds: Array[Transform3D] = []
+	var plan := {
+		Vector2i(4, 2): ["cottage", "townhouse", "garden", "cottage", "townhouse", "garden"],
+		Vector2i(5, 2): ["townhouse", "cottage", "cottage", "garden", "townhouse", "cottage"],
+		Vector2i(4, 3): ["garden", "cottage", "townhouse", "townhouse", "garden", "cottage"],
+		Vector2i(3, 3): ["cottage", "garden", "garden", "cottage", "cottage", "townhouse"],
+	}
+	for c in TOWN:
+		var centre := cell_centre(c)
+		for k in 6:
+			var a := deg_to_rad(60.0 * k)
+			var out := Vector3(cos(a), 0, sin(a))
+			var what: String = plan[c][k]
+			if what == "garden":
+				var e0 := corner(c, k)
+				var e1 := corner(c, (k + 1) % 6)
+				var inset0 := e0.lerp(centre, 0.12)
+				var inset1 := e1.lerp(centre, 0.12)
+				var mid := centre.lerp((inset0 + inset1) / 2.0, 0.62)
+				var n := int(inset0.distance_to(inset1) / 0.9)
+				var along := (inset1 - inset0).normalized()
+				var fyaw := atan2(-along.z, along.x)
+				for i in n + 1:
+					var p := inset0.lerp(inset1, float(i) / n)
+					fence_posts.append(Transform3D(ybasis(fyaw, Vector3(0.08, 1.0, 0.08)), p + Vector3.UP * 0.5))
+				for h: float in [0.35, 0.8]:
+					var m := (inset0 + inset1) / 2.0 + Vector3.UP * h
+					fence_rails.append(Transform3D(ybasis(fyaw, Vector3(inset0.distance_to(inset1), 0.07, 0.04)), m))
+				for b in 4:
+					var off := (b - 1.5) * 2.4
+					beds.append(Transform3D(ybasis(fyaw, Vector3(9.0, 0.18, 1.4)), mid + along * 0.0 + (centre - mid).normalized() * off + Vector3.UP * 0.08))
+				for t in 3:
+					var p := mid + along * (t - 1) * 6.0 + (mid - centre).normalized() * 6.0
+					fruit.append(Transform3D(ybasis(rng.randf() * TAU, Vector3.ONE * 0.45), p))
+			else:
+				var at := centre + out * 19.0
+				_place(what, at, yaw)
+				_plot(at, yaw, hedges, fruit, sheds)
+	var post := BoxMesh.new()
+	var white := StandardMaterial3D.new()
+	white.albedo_color = Color(0.93, 0.92, 0.88)
+	white.roughness = 0.8
+	post.material = white
+	_multimesh(post, fence_posts)
+	var rail := BoxMesh.new()
+	rail.material = white
+	_multimesh(rail, fence_rails)
+	var bed := BoxMesh.new()
+	var soil := StandardMaterial3D.new()
+	soil.albedo_color = Color(0.33, 0.24, 0.17)
+	soil.roughness = 1.0
+	bed.material = soil
+	_multimesh(bed, beds)
+	_multimesh(_model_mesh("broadleaf_3"), fruit)
+	_multimesh(_model_mesh("broadleaf_1"), hedges)
+	var shed := BoxMesh.new()
+	var planks := StandardMaterial3D.new()
+	planks.albedo_color = Color(0.36, 0.27, 0.2)
+	planks.roughness = 1.0
+	shed.material = planks
+	_multimesh(shed, sheds)
+
+
+func _plot(at: Vector3, yaw: float, hedges: Array[Transform3D], fruit: Array[Transform3D], sheds: Array[Transform3D]) -> void:
+	var b := Basis(Vector3.UP, yaw)
+	var across := b.x
+	var back := -b.z
+	var corners := [-across * 8.0 + back * 2.0, across * 8.0 + back * 2.0, across * 8.0 + back * 12.0, -across * 8.0 + back * 12.0]
+	for k in [0, 1, 2]:
+		var p0: Vector3 = at + corners[(k + 3) % 4]
+		var p1: Vector3 = at + corners[k]
+		if k == 0:
+			p0 = at + corners[0]
+			p1 = at + corners[3]
+		elif k == 1:
+			p0 = at + corners[3]
+			p1 = at + corners[2]
+		else:
+			p0 = at + corners[2]
+			p1 = at + corners[1]
+		var n := int(p0.distance_to(p1) / 1.1)
+		for i in n + 1:
+			var p := p0.lerp(p1, float(i) / n)
+			var s := rng.randf_range(0.11, 0.14)
+			hedges.append(Transform3D(ybasis(rng.randf() * TAU, Vector3(s, s * 0.85, s)), p + Vector3.DOWN * 0.3))
+	for t in rng.randi_range(1, 3):
+		var p := at + across * rng.randf_range(-5.5, 5.5) + back * rng.randf_range(7.0, 10.0)
+		fruit.append(Transform3D(ybasis(rng.randf() * TAU, Vector3.ONE * rng.randf_range(0.42, 0.55)), p))
+	var shed_at := at + across * rng.randf_range(-5.0, 5.0) + back * 6.5 + Vector3.UP * 1.1
+	sheds.append(Transform3D(b * Basis.from_scale(Vector3(3.0, 2.2, 2.2)), shed_at))
+
+
+func _station(main_line: Curve3D) -> void:
+	var centre := cell_centre(STATION_CELL)
+	_place("station_1850", Vector3(centre.x, 0, centre.z - 7.6 - 0.0), 0.0)
+
+
+func _near_track(p: Vector3, d: float) -> bool:
+	var d2 := d * d
+	for i in range(0, track_points.size(), 6):
+		var q := track_points[i]
+		if absf(q.x - p.x) < d and absf(q.z - p.z) < d and Vector2(q.x - p.x, q.z - p.z).length_squared() < d2:
+			return true
+	return false
+
+
+func _in_town(p: Vector3, margin: float) -> bool:
+	for c in TOWN + [STATION_CELL]:
+		if cell_centre(c).distance_to(Vector3(p.x, 0, p.z)) < R + margin:
+			return true
+	return false
+
+
+func _wood() -> void:
+	var broad := [_model_mesh("broadleaf_1"), _model_mesh("broadleaf_2"), _model_mesh("broadleaf_3")]
+	var spr := [_model_mesh("spruce_1"), _model_mesh("spruce_2")]
+	var groups := {}
+	var x := -320.0
+	while x < CELL * COLS + 320.0:
+		var z := -420.0
+		while z < ROW * ROWS + 30.0:
+			var px := x + rng.randf_range(-2.0, 2.0)
+			var pz := z + rng.randf_range(-2.0, 2.0)
+			var edge := wood_noise.get_noise_2d(px, pz) * 70.0
+			var inside := (px + pz * 0.9) < 230.0 + edge or (px > 520.0 + edge and pz < 150.0 + edge * 0.5)
+			var glade := wood_noise.get_noise_2d(px * 3.0 + 100.0, pz * 3.0) > 0.45
+			var p := Vector3(px, 0, pz)
+			if inside and not glade and not _near_track(p, 7.0) and not _in_town(p, 4.0):
+				p.y = ground_height(px, pz) - 0.2
+				var is_spruce := wood_noise.get_noise_2d(px * 0.5 + 400.0, pz * 0.5) > 0.05
+				var mesh: Mesh = spr[rng.randi() % 2] if is_spruce else broad[rng.randi() % 3]
+				var s := rng.randf_range(0.8, 1.15)
+				var t := Transform3D(ybasis(rng.randf() * TAU, Vector3(s, s * rng.randf_range(0.9, 1.1), s)), p)
+				if not groups.has(mesh):
+					groups[mesh] = []
+				groups[mesh].append(t)
+			z += 6.2
+		x += 6.2
+	for mesh in groups:
+		_multimesh(mesh, groups[mesh])
+
+
+func _bushes() -> void:
+	var mesh := _model_mesh("broadleaf_2")
+	var ts: Array[Transform3D] = []
+	for cluster in 70:
+		var c := Vector3(rng.randf_range(-200, CELL * COLS + 200), 0, rng.randf_range(-150, ROW * ROWS + 250))
+		for i in rng.randi_range(2, 6):
+			var p := c + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-5, 5))
+			if _near_track(p, 6.0) or _in_town(p, 3.0):
+				continue
+			p.y = ground_height(p.x, p.z) - 0.1
+			var s := rng.randf_range(0.22, 0.34)
+			ts.append(Transform3D(ybasis(rng.randf() * TAU, Vector3(s * 1.3, s, s * 1.3)), p))
+	_multimesh(mesh, ts)
+
+
+func _tufts() -> void:
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.09
+	cone.height = 0.2
+	cone.radial_segments = 5
+	cone.rings = 1
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 1.0
+	cone.material = mat
+	var ts: Array[Transform3D] = []
+	var cs: Array[Color] = []
+	var grass := [Color(0.27, 0.36, 0.13), Color(0.33, 0.42, 0.16), Color(0.40, 0.44, 0.20), Color(0.24, 0.31, 0.12)]
+	var bloom := [Color(0.95, 0.94, 0.88), Color(0.95, 0.82, 0.25), Color(0.66, 0.48, 0.80), Color(0.85, 0.25, 0.2)]
+	for i in 160000:
+		var p := Vector3(rng.randf_range(120, 520), 0, rng.randf_range(120, 330))
+		if _in_town(p, -6.0):
+			continue
+		if absf(p.z - cell_centre(STATION_CELL).z) < 3.2:
+			continue
+		p.y = ground_height(p.x, p.z) + 0.08
+		var flower := rng.randf() < 0.012
+		var s := rng.randf_range(0.7, 1.6)
+		ts.append(Transform3D(ybasis(rng.randf() * TAU, Vector3(s, s * rng.randf_range(0.8, 1.8), s)), p))
+		cs.append(bloom[rng.randi() % 4] if flower else grass[rng.randi() % 4])
+	_multimesh(cone, ts, cs)
+
+
+func _train(main_line: Curve3D) -> void:
+	var z := cell_centre(STATION_CELL).z
+	var head := cell_centre(STATION_CELL).x + 14.0
+	var parts := [["engine_1850", 7.4], ["tender_1850", 4.6], ["coach_1850", 6.6], ["coach_1850", 6.6], ["coach_1850", 6.6]]
+	var x := head
+	for part in parts:
+		var length: float = part[1]
+		_place(part[0], Vector3(x - length / 2.0, 0.32 + 0.15, z), 0.0)
+		x -= length + 0.3
+
+
+func _camera() -> void:
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var target := cell_centre(STATION_CELL) + Vector3(0, 0, -30)
+	cam.size = 70.0
+	if shot == "far":
+		target = Vector3(CELL * COLS / 2.0, 0, ROW * ROWS / 2.0 - 20.0)
+		cam.size = 290.0
+	elif shot == "mid":
+		cam.size = 140.0
+	elif shot == "train":
+		target = cell_centre(STATION_CELL) + Vector3(-2, 0, 0)
+		cam.size = 22.0
+	cam.near = 1.0
+	cam.far = 3000.0
+	var pitch := deg_to_rad(30.0)
+	var back := Vector3(0, sin(pitch), cos(pitch)) * (1000.0 if shot == "far" else 300.0)
+	add_child(cam)
+	cam.look_at_from_position(target + back, target, Vector3.UP)
+	cam.current = true
+	var layer := CanvasLayer.new()
+	layer.layer = 1
+	var rect := ColorRect.new()
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/tiltshift.gdshader")
+	if shot == "far":
+		mat.set_shader_parameter("strength", 1.6)
+		mat.set_shader_parameter("band", 0.3)
+	rect.material = mat
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(rect)
+	add_child(layer)
+
+
+func _window() -> void:
+	var walnut := Color("4E3324")
+	var bronze := Color("A98057")
+	var cream := Color("EFE6DA")
+	var ink := Color("26231F")
+	var muted := Color("8A7562")
+	var bone := Color("F4EADC")
+	var regular: FontFile = load("res://fonts/Bitter-Regular.ttf")
+	var bold: FontFile = load("res://fonts/Bitter-Bold.ttf")
+	var layer := CanvasLayer.new()
+	layer.layer = 2
+	add_child(layer)
+	var panel := PanelContainer.new()
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = cream
+	frame.border_color = bronze
+	frame.set_border_width_all(3)
+	frame.set_corner_radius_all(6)
+	frame.shadow_color = Color(0, 0, 0, 0.35)
+	frame.shadow_size = 14
+	frame.shadow_offset = Vector2(4, 6)
+	panel.add_theme_stylebox_override("panel", frame)
+	panel.position = Vector2(1430, 120)
+	panel.custom_minimum_size = Vector2(420, 0)
+	layer.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+	panel.add_child(box)
+	var header := PanelContainer.new()
+	var head_style := StyleBoxFlat.new()
+	head_style.bg_color = walnut
+	head_style.corner_radius_top_left = 4
+	head_style.corner_radius_top_right = 4
+	head_style.content_margin_left = 16
+	head_style.content_margin_right = 12
+	head_style.content_margin_top = 10
+	head_style.content_margin_bottom = 10
+	head_style.border_color = walnut.darkened(0.3)
+	head_style.border_width_bottom = 2
+	header.add_theme_stylebox_override("panel", head_style)
+	box.add_child(header)
+	var head_row := HBoxContainer.new()
+	header.add_child(head_row)
+	var title := Label.new()
+	title.text = "Wieliczka station"
+	title.add_theme_font_override("font", bold)
+	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_color_override("font_color", bone)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head_row.add_child(title)
+	var close := Label.new()
+	close.text = "✕"
+	close.add_theme_font_size_override("font_size", 20)
+	close.add_theme_color_override("font_color", bronze.lightened(0.3))
+	head_row.add_child(close)
+	var body := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		body.add_theme_constant_override("margin_" + side, 16)
+	box.add_child(body)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 8)
+	body.add_child(rows)
+	var sub := Label.new()
+	sub.text = "Level 1 · opened March 1851"
+	sub.add_theme_font_override("font", regular)
+	sub.add_theme_font_size_override("font_size", 15)
+	sub.add_theme_color_override("font_color", muted)
+	rows.add_child(sub)
+	var lines := [["Wheat", "34 of 50", 0.68], ["Bread", "12 of 50", 0.24], ["Passengers", "41 of 60", 0.68], ["Mail", "9 of 30", 0.3]]
+	for line in lines:
+		var row := HBoxContainer.new()
+		var name := Label.new()
+		name.text = line[0]
+		name.custom_minimum_size = Vector2(120, 0)
+		name.add_theme_font_override("font", regular)
+		name.add_theme_font_size_override("font_size", 17)
+		name.add_theme_color_override("font_color", ink)
+		row.add_child(name)
+		var bar := ProgressBar.new()
+		bar.value = line[2] * 100.0
+		bar.show_percentage = false
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.custom_minimum_size = Vector2(0, 14)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var track := StyleBoxFlat.new()
+		track.bg_color = Color("E2D4C1")
+		track.set_corner_radius_all(3)
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = bronze
+		fill.set_corner_radius_all(3)
+		bar.add_theme_stylebox_override("background", track)
+		bar.add_theme_stylebox_override("fill", fill)
+		row.add_child(bar)
+		var amount := Label.new()
+		amount.text = line[1]
+		amount.custom_minimum_size = Vector2(90, 0)
+		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		amount.add_theme_font_override("font", regular)
+		amount.add_theme_font_size_override("font_size", 16)
+		amount.add_theme_color_override("font_color", ink)
+		row.add_child(amount)
+		rows.add_child(row)
+	var sep := HSeparator.new()
+	rows.add_child(sep)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	rows.add_child(buttons)
+	for label in ["Upgrade · $12,000", "Facilities"]:
+		var b := Button.new()
+		b.text = label
+		b.add_theme_font_override("font", bold)
+		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_color_override("font_color", ink)
+		var bs := StyleBoxFlat.new()
+		bs.bg_color = cream.lightened(0.3)
+		bs.border_color = bronze
+		bs.set_border_width_all(2)
+		bs.set_corner_radius_all(5)
+		bs.content_margin_left = 14
+		bs.content_margin_right = 14
+		bs.content_margin_top = 7
+		bs.content_margin_bottom = 7
+		bs.shadow_color = Color(0.3, 0.2, 0.1, 0.25)
+		bs.shadow_size = 2
+		bs.shadow_offset = Vector2(0, 2)
+		b.add_theme_stylebox_override("normal", bs)
+		buttons.add_child(b)
+
+
+func _capture() -> void:
+	for i in 40:
+		await get_tree().process_frame
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(out_path)
+	get_tree().quit()
