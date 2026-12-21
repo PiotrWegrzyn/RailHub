@@ -145,7 +145,9 @@ func _ready() -> void:
 	if not layout.is_empty():
 		_water()
 	_ground()
-	if squares and not layout.is_empty():
+	if "roads" in off:
+		pass
+	elif squares and not layout.is_empty():
 		_layout_sq_roads()
 	elif squares:
 		_fine_roads()
@@ -635,10 +637,10 @@ func _town() -> void:
 				var n := int(inset0.distance_to(inset1) / 0.9)
 				var along := (inset1 - inset0).normalized()
 				var fyaw := atan2(-along.z, along.x)
-				for i in n + 1:
+				for i in (0 if "roads" in off else n + 1):
 					var p := inset0.lerp(inset1, float(i) / n)
 					fence_posts.append(Transform3D(ybasis(fyaw, Vector3(0.08, 1.0, 0.08)), p + Vector3.UP * 0.5))
-				for h: float in [0.35, 0.8]:
+				for h: float in ([] if "roads" in off else [0.35, 0.8]):
 					var m := (inset0 + inset1) / 2.0 + Vector3.UP * h
 					fence_rails.append(Transform3D(ybasis(fyaw, Vector3(inset0.distance_to(inset1), 0.07, 0.04)), m))
 				for b in 4:
