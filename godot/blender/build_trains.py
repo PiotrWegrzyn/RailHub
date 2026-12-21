@@ -28,16 +28,26 @@ IRON = material("iron_grey", srgb("3A3B3D"), 0.6, 0.3)
 WOOD_DARK = material("wood_dark", srgb("5A3A22"), 0.7)
 LOG = material("log", srgb("8A6A44"), 0.9)
 LOG_END = material("log_end", srgb("B79A6B"), 0.9)
-GEN_RED = material("general_red", srgb("9C2B22"), 0.55)
-GEN_CAB = material("general_cab", srgb("6E3B20"), 0.6)
-GEN_TENDER = material("general_tender", srgb("8E2A22"), 0.6)
+GEN_RED = material("general_red", srgb("B22E22"), 0.5)
+GEN_CAB = material("general_cab", srgb("B02C1E"), 0.5)
+GEN_TENDER = material("general_tender", srgb("1D1D1F"), 0.4)
+GEN_BLACK = material("general_black", srgb("19191B"), 0.32)
+GEN_PLATE = material("general_plate", srgb("4A2A1A"), 0.5)
 LNWR_BLACK = material("lnwr_black", srgb("232325"), 0.55)
+LNWR_GREEN = material("lnwr_green", srgb("2B5E38"), 0.5)
 LNWR_RED = material("lnwr_red", srgb("A8342A"), 0.6)
 MET_OLIVE = material("met_olive", srgb("56652B"), 0.55)
 MIDLAND_RED = material("midland_red", srgb("7D1D26"), 0.5)
+MIDLAND_VERM = material("midland_vermilion", srgb("D9501E"), 0.55)
 CONS_BLACK = material("cons_black", srgb("1F1D1B"), 0.6)
 CONS_WALNUT = material("cons_walnut", srgb("5C3A24"), 0.6)
-GNR_GREEN = material("gnr_green", srgb("6F9B3F"), 0.5)
+CONS_SILVER = material("cons_silver", srgb("A6A9AB"), 0.35, 0.5)
+CONS_MAROON = material("cons_maroon", srgb("6A1E2A"), 0.7)
+CONS_PLATE = material("cons_plate", srgb("2E2A27"), 0.6)
+CONS_RED = material("cons_red", srgb("C4381F"), 0.5)
+GNR_GREEN = material("gnr_green", srgb("669628"), 0.45)
+GNR_BROWN = material("gnr_brown", srgb("4E2A1E"), 0.6)
+GNR_VERM = material("gnr_vermilion", srgb("C9401F"), 0.55)
 GNR_DARK = material("gnr_dark", srgb("2F4A2A"), 0.6)
 COACH_YELLOW = material("coach_yellow", srgb("C8963A"), 0.6)
 COACH_ROOF = material("coach_roof", srgb("6A665E"), 0.9)
@@ -50,6 +60,33 @@ BRAKE_GREY = material("brake_grey", srgb("6C6C66"), 0.95)
 WHITE = material("white_lettering", srgb("E4DCC8"), 0.7)
 
 PARTS: list = []
+
+
+def text(body, size, at, mat, rot=(math.pi / 2, 0, 0)):
+    """Lettering as a low-poly mesh (bm.text with its curves cut to two segments)."""
+    bpy.ops.object.text_add(location=at, rotation=rot)
+    obj = bpy.context.active_object
+    obj.data.body = body
+    obj.data.size = size
+    obj.data.extrude = 0.012
+    obj.data.resolution_u = 2
+    obj.data.align_x = "CENTER"
+    obj.data.align_y = "CENTER"
+    bpy.ops.object.convert(target="MESH")
+    return bm.finish(bpy.context.active_object, mat)
+
+
+def letters(body, size, x, z, y_face, mat, sides=(-1, 1)):
+    """Real lettering on a flat side: reads left to right on both sides of the vehicle."""
+    for s in sides:
+        o = text(body, size, (x, s * (abs(y_face) + 0.012), z), mat, rot=(math.pi / 2, 0, 0 if s < 0 else math.pi))
+        PARTS.append(o)
+
+
+def ends(body, size, x, z, mat, sign=1):
+    """Lettering on a face looking along x (an end plate), centred across."""
+    o = text(body, size, (x, 0, z), mat, rot=(math.pi / 2, 0, sign * math.pi / 2))
+    PARTS.append(o)
 
 
 def add(obj):
@@ -123,7 +160,7 @@ def extrude(pts, axis, off, depth, mat):
     return _mesh_obj(b, mat)
 
 
-def ring(x, z, ro, ri, y0, w, mat, n=40):
+def ring(x, z, ro, ri, y0, w, mat, n=24):
     """An annulus in the xz plane about (x, z), spanning y0 to y0 + w."""
     b = bmesh.new()
     rows = []
@@ -246,10 +283,16 @@ def lamp_iron(x, z, d=1):
 
 def boiler_bands(xs, z, r, mat, w=0.06):
     for x in xs:
-        hx(r + 0.015, x - w / 2, x + w / 2, 0, z, mat, v=40)
+        hx(r + 0.015, x - w / 2, x + w / 2, 0, z, mat, v=28)
 
 
 def finish_model(name, flip=False):
+    bpy.context.view_layer.update()
+    xs = [(o.matrix_world @ Vector(c)).x for o in PARTS for c in o.bound_box]
+    mid = (min(xs) + max(xs)) / 2
+    for o in PARTS:
+        o.location.x -= mid
+    bpy.context.view_layer.update()
     bm.export(name, list(PARTS))
     PARTS.clear()
     return name
@@ -279,8 +322,8 @@ def cordwood(x0, x1, z0, rows, ylen, mat=LOG, end=LOG_END, r=0.075):
         for i in range(n - (1 if row % 2 else 0)):
             x = x0 + r + off + i * dx
             z = z0 + r + row * dx * 0.88
-            hy(r, -ylen / 2, ylen / 2, x, z, mat, v=8)
-            hy(r * 0.8, -ylen / 2 - 0.004, -ylen / 2 + 0.002, x, z, end, v=8)
+            hy(r, -ylen / 2, ylen / 2, x, z, mat, v=6)
+            hy(r * 0.8, -ylen / 2 - 0.004, -ylen / 2 + 0.002, x, z, end, v=6)
 
 
 def coal_heap(x0, x1, y_half, z_base, height, seed, n=70):
@@ -316,74 +359,96 @@ def bogie_wheels(x_list, R, mat):
 
 
 def general():
-    """The Western & Atlantic's General, a Rogers 4-4-0 with outside cylinders and a balloon stack; 8.3 m."""
-    red, cab, gold = GEN_RED, GEN_CAB, GOLD
+    """The Western & Atlantic's General, a Rogers 4-4-0 as at Kennesaw, 9.8 m with her pilot.
+
+    Measured from the game's approved drawing (runda-4: seven photos solved, 15.3 m with the tender, 5 ft drivers
+    2.083 m apart, engine wheelbase 6.25 m): black boiler and smokebox, red cab, roof, pilot and wheels, a funnel stack,
+    a headlight box with a gilt 3, brass domes, a bell and the GENERAL plate.
+    """
+    blk, cab, gold, red = GEN_BLACK, GEN_CAB, GOLD, GEN_RED
     fz = 1.5
-    # footplate, frames and pilot
-    B((7.55, 2.0, 0.1), (0.3 - 0.15, 0, fz - 0.05), IRON)
+    xd1, xd2 = -0.2, -0.2 - 2.083
+    # footplate, frames and the red slatted pilot
+    B((8.9, 2.0, 0.1), (0.1, 0, fz - 0.05), IRON)
     for s in (-1, 1):
-        B((6.4, 0.06, 0.4), (0.45, s * 0.58, 1.2), BLACK)
-        B((6.5, 0.04, 0.05), (0.45, s * 1.0, fz - 0.02), gold)
-    B((0.22, 1.95, 0.32), (3.28, 0, 1.2), red)
+        B((6.8, 0.06, 0.4), (0.9, s * 0.58, 1.2), BLACK)
+        B((8.9, 0.04, 0.05), (0.1, s * 1.0, fz - 0.02), gold)
+    B((0.24, 2.0, 0.34), (4.45, 0, 1.2), red)
     for s in (-1, 1):
-        B((0.1, 0.08, 0.2), (3.42, s * 0.8, 1.2), BLACK)
-    for k in range(7):
-        t = k / 6
-        xk = 4.2 - 0.75 * t
-        wk = 0.05 + 1.9 * t
-        B((0.045, wk, 0.05), (xk, 0, 0.5 + 0.38 * t), WOOD_DARK)
-    for s in (-1, 1):
-        tube((4.2, 0, 0.5), (3.42, s * 0.92, 0.9), 0.04, BLACK, v=8)
-    B((0.1, 0.2, 0.2), (3.75, 0, 0.75), BLACK)
+        B((0.1, 0.08, 0.2), (4.6, s * 0.8, 1.2), BLACK)
+    for k in range(-5, 6):
+        y1 = k * 0.17
+        tube((5.35, y1 * 0.12, 0.5), (4.5, y1, 1.0), 0.035, red, v=8)
+    B((0.05, 0.3, 0.06), (5.1, 0, 0.62), red)
+    B((0.06, 1.2, 0.07), (4.85, 0, 0.78), red)
+    B((0.06, 1.9, 0.07), (4.62, 0, 0.98), red)
+    B((0.1, 0.2, 0.2), (4.75, 0, 0.75), BLACK)
     # bogie and drivers
-    bogie_wheels([3.0, 1.55], 0.38, red)
+    bogie_wheels([3.97, 2.7], 0.38, blk)
     for s in (-1, 1):
-        B((1.9, 0.06, 0.16), (2.27, s * 0.6, 0.9), BLACK)
-    B((0.2, 1.2, 0.2), (2.27, 0, 0.95), BLACK)
-    p1 = wheelset(-0.2, 0.76, red, spokes=14, cr=0.28, phase=-0.55, cw=True, boss=0.14)
-    p2 = wheelset(-2.2, 0.76, red, spokes=14, cr=0.28, phase=-0.55, cw=True, boss=0.14)
+        B((1.5, 0.06, 0.16), (3.33, s * 0.6, 0.9), BLACK)
+    B((0.2, 1.2, 0.2), (3.33, 0, 0.95), BLACK)
+    p1 = wheelset(xd1, 0.76, red, spokes=14, cr=0.28, phase=-0.55, cw=True, boss=0.14)
+    p2 = wheelset(xd2, 0.76, red, spokes=14, cr=0.28, phase=-0.55, cw=True, boss=0.14)
     coupling_rods([p1, p2])
-    outside_cylinder([p1], 1.08, 0.72, BLACK, 1.95)
+    outside_cylinder([p1], 1.08, 0.72, BLACK, 2.0)
     # saddle and smokebox
-    B((0.9, 1.1, 0.4), (2.7, 0, fz + 0.05), BLACK)
-    cz, r = 2.1, 0.52
-    hx(0.6, 2.45, 3.3, 0, cz, SMOKE, v=40)
-    hx(0.62, 3.26, 3.34, 0, cz, SMOKE, v=40)
-    smokebox_door(3.32, cz, 0.58)
-    # boiler, lagging bands, firebox
-    hx(r, -1.0, 2.45, 0, cz, red, v=40, r2=r)
-    hx(r + 0.0, -1.0, 2.45, 0, cz, red, v=40)
-    boiler_bands([2.35, 1.5, 0.6, -0.3], cz, r, BRASS, 0.07)
-    hx(0.66, -2.0, -0.95, 0, cz + 0.05, red, v=40)
-    boiler_bands([-1.0, -1.95], cz + 0.05, 0.66, BRASS, 0.07)
+    B((0.9, 1.1, 0.5), (3.0, 0, fz + 0.1), BLACK)
+    cz, r = 1.98, 0.54
+    hx(0.6, 2.45, 3.62, 0, cz, SMOKE, v=40)
+    hx(0.62, 3.56, 3.65, 0, cz, SMOKE, v=40)
+    smokebox_door(3.63, cz, 0.56)
+    vz(0.2, cz + 0.02, cz + 0.1, 3.7, 0, gold, v=24)
+    hx(0.19, 3.7, 3.73, 0, cz, WHITE, v=24)
+    ends("3", 0.26, 3.745, cz - 0.02, BLACK)
+    # boiler in black with brass bands and a gilt-edged plate, firebox
+    hx(r, -1.0, 2.45, 0, cz, blk, v=40)
+    boiler_bands([2.35, 1.5, 0.6, -0.3], cz, r, BRASS, 0.05)
+    hx(0.66, -2.0, -0.95, 0, cz + 0.05, blk, v=40)
+    boiler_bands([-1.0, -1.95], cz + 0.05, 0.66, BRASS, 0.05)
     for s in (-1, 1):
-        B((1.05, 0.04, 0.22), (-1.45, s * 0.68, cz + 0.05), gold)
-    # domes, sand box and valves
-    vz(0.3, cz + r - 0.1, cz + r + 0.55, -0.35, 0, BRASS, v=24, r2=0.26)
-    sph(0.27, (-0.35, 0, cz + r + 0.55), BRASS, (1, 1, 0.8))
+        B((1.25, 0.03, 0.24), (-0.55, s * 0.5, cz + 0.2), GEN_PLATE)
+        B((1.3, 0.025, 0.02), (-0.55, s * 0.512, cz + 0.33), gold)
+        B((1.3, 0.025, 0.02), (-0.55, s * 0.512, cz + 0.07), gold)
+    letters("GENERAL", 0.17, -0.55, cz + 0.2, 0.5, gold)
+    # handrails
+    for s in (-1, 1):
+        hx(0.014, -0.9, 3.2, s * 0.62, cz + 0.42, BRASS, v=6)
+        for x in (-0.9, 0.7, 2.3, 3.2):
+            vz(0.012, cz + 0.2, cz + 0.42, x, s * 0.62, BRASS, v=6)
+    # domes: the big brass steam dome and a black sand dome with a brass cap
+    vz(0.3, cz + r - 0.1, cz + r + 0.5, -0.35, 0, BRASS, v=24, r2=0.26)
+    sph(0.27, (-0.35, 0, cz + r + 0.5), BRASS, (1, 1, 0.8))
+    vz(0.02, cz + r + 0.6, cz + r + 0.85, -0.35, 0, BRASS, v=8)
+    sph(0.05, (-0.35, 0, cz + r + 0.87), BRASS, seg=10)
     vz(0.19, cz + r - 0.08, cz + r + 0.35, 1.25, 0, BLACK, v=18, r2=0.16)
-    sph(0.17, (1.25, 0, cz + r + 0.35), BLACK, (1, 1, 0.7), seg=14)
+    sph(0.17, (1.25, 0, cz + r + 0.35), BRASS, (1, 1, 0.7), seg=14)
     safety_valves(-1.45, cz + 0.05 + 0.62)
-    # balloon stack
-    sx = 2.7
-    vz(0.24, cz + r - 0.05, cz + r + 0.2, sx, 0, BLACK, v=24, r2=0.2)
-    vz(0.2, cz + r + 0.2, cz + r + 1.05, sx, 0, BLACK, v=24, r2=0.12)
-    vz(0.12, cz + r + 1.05, cz + r + 1.5, sx, 0, BLACK, v=24, r2=0.46)
-    vz(0.46, cz + r + 1.5, cz + r + 1.62, sx, 0, BLACK, v=28)
-    vz(0.5, cz + r + 1.62, cz + r + 1.66, sx, 0, IRON, v=28)
-    vz(0.12, cz + r + 1.66, cz + r + 1.75, sx, 0, BLACK, v=16, r2=0.02)
-    # headlamp and bell
-    B((0.08, 0.2, 0.1), (3.12, 0, cz + r + 0.02), BLACK)
-    B((0.3, 0.3, 0.34), (3.12, 0, cz + r + 0.24), BLACK)
-    B((0.02, 0.2, 0.22), (3.28, 0, cz + r + 0.25), GLASS)
-    B((0.34, 0.34, 0.04), (3.12, 0, cz + r + 0.43), gold)
-    vz(0.05, cz + r + 0.43, cz + r + 0.55, 3.12, 0, BLACK, v=10)
+    # the funnel stack, 3.9 m over the rail, with a saw-toothed rim
+    sx = 3.0
+    top = cz + r
+    vz(0.24, top - 0.05, top + 0.2, sx, 0, BLACK, v=24, r2=0.2)
+    vz(0.2, top + 0.2, top + 0.7, sx, 0, BLACK, v=24, r2=0.12)
+    vz(0.12, top + 0.7, top + 1.15, sx, 0, BLACK, v=28, r2=0.44)
+    vz(0.44, top + 1.15, top + 1.25, sx, 0, BLACK, v=28)
+    vz(0.46, top + 1.25, top + 1.27, sx, 0, IRON, v=28)
+    for k in range(16):
+        a = k * math.tau / 16
+        B((0.05, 0.06, 0.08), (sx + 0.45 * math.cos(a), 0.45 * math.sin(a), top + 1.3), BLACK, rot=(0, 0, a))
+    # headlight box on its bracket, a bell and the whistle
+    B((0.5, 0.1, 0.1), (3.35, 0, top + 0.02), BLACK)
+    B((0.5, 0.5, 0.78), (3.4, 0, top + 0.45), BLACK)
+    B((0.02, 0.42, 0.62), (3.66, 0, top + 0.45), WHITE)
+    ends("3", 0.3, 3.675, top + 0.43, BLACK)
+    B((0.56, 0.56, 0.04), (3.4, 0, top + 0.86), gold)
+    vz(0.05, top + 0.86, top + 1.0, 3.4, 0, BLACK, v=10)
     bell(1.7, cz + r - 0.05)
-    # splasher over the front driver
+    vz(0.03, cz + r, cz + r + 0.3, 0.95, 0, BRASS, v=8)
+    # splashers over the drivers
     for s in (-1, 1):
-        arcband(-0.2, 0.76, 0.8, 0.84, 0, math.pi, s * 0.92 - 0.02, 0.04, red)
-        arcband(-0.2, 0.76, 0.8, 0.86, 0.15, math.pi - 0.15, s * 0.72, 0.2, red)
-    # the cab: wooden, with a curved roof, windows and a gilt frieze
+        for xd in (xd1, xd2):
+            arcband(xd, 0.76, 0.8, 0.84, 0, math.pi, s * 0.92 - 0.02, 0.04, blk)
+    # the cab: red wooden panels, windows, a deep-eaved roof reaching over the tender
     x0, x1 = -4.05, -1.95
     for s in (-1, 1):
         y = s * 0.95
@@ -397,43 +462,46 @@ def general():
     B((0.07, 1.9, 1.6), (x1, 0, fz + 0.85), cab)
     for s in (-1, 1):
         B((0.04, 0.5, 0.55), (x1 + 0.04, s * 0.55, 2.45), GLASS)
-    roof_arc(x0, x1, 1.0, 3.28, 0.3, 0.06, GEN_CAB, overhang=0.1)
+    roof_arc(x0, x1, 1.0, 3.28, 0.2, 0.06, cab, overhang=0.25)
     B((x1 - x0, 1.92, 0.04), ((x0 + x1) / 2, 0, fz + 0.02), WOOD_DARK)
     B((0.08, 0.9, 0.5), (x0 + 0.05, 0, fz + 0.3), cab)
-    B((0.14, 0.4, 0.14), (-4.15, 0, fz - 0.15), BLACK)
+    B((0.14, 0.4, 0.14), (-4.25, 0, fz - 0.15), BLACK)
     lamp_iron(-4.05, fz + 0.3)
     finish_model("eng_general")
 
 
 def tender_general():
-    """A four-wheeled wood tender, 5.1 m, with a rack of cordwood; red with gilt lettering."""
+    """A black wood tender on two four-wheel trucks, 5.0 m, gilt-lined, P&P.W on its side, with a rack of cordwood."""
     zf = 0.95
-    B((4.7, 0.1, 0.12), (0, -0.62, zf), BLACK)
-    B((4.7, 0.1, 0.12), (0, 0.62, zf), BLACK)
+    B((4.6, 0.1, 0.12), (0, -0.62, zf), BLACK)
+    B((4.6, 0.1, 0.12), (0, 0.62, zf), BLACK)
     B((0.14, 2.0, 0.18), (2.45, 0, zf + 0.04), WOOD_DARK)
     B((0.14, 2.0, 0.18), (-2.45, 0, zf + 0.04), WOOD_DARK)
-    B((4.9, 2.3, 0.1), (0, 0, zf + 0.12), WOOD_DARK)
+    B((4.9, 2.3, 0.1), (0, 0, zf + 0.12), BLACK)
     for s in (-1, 1):
-        B((4.9, 0.08, 0.8), (0, s * 1.1, zf + 0.57), GEN_TENDER)
-        B((4.9, 0.1, 0.06), (0, s * 1.12, zf + 0.97), GOLD)
-        B((3.6, 0.02, 0.1), (0, s * 1.15, zf + 0.57), GOLD)
-    B((0.08, 2.3, 0.8), (2.4, 0, zf + 0.57), GEN_TENDER)
-    B((0.08, 2.3, 0.8), (-2.4, 0, zf + 0.57), GEN_TENDER)
-    B((4.7, 2.1, 0.06), (0, 0, zf + 0.97), WOOD_DARK)
-    cordwood(-2.2, 2.2, zf + 0.97, 5, 2.0)
-    for x in (-2.35, 2.35):
+        B((4.9, 0.08, 0.95), (0, s * 1.1, zf + 0.65), GEN_TENDER)
+        B((4.9, 0.1, 0.05), (0, s * 1.12, zf + 1.14), GOLD)
+        for dz in (-0.28, 0.28):
+            B((4.4, 0.02, 0.025), (0, s * 1.15, zf + 0.65 + dz), GOLD)
+        for dx in (-2.2, 2.2):
+            B((0.025, 0.02, 0.56), (dx, s * 1.15, zf + 0.65), GOLD)
+    letters("P&P.W", 0.34, 0, zf + 0.62, 1.14, GOLD)
+    B((0.08, 2.3, 0.95), (2.45, 0, zf + 0.65), GEN_TENDER)
+    B((0.08, 2.3, 0.95), (-2.45, 0, zf + 0.65), GEN_TENDER)
+    B((4.7, 2.1, 0.06), (0, 0, zf + 1.1), BLACK)
+    cordwood(-2.2, 2.2, zf + 1.1, 5, 2.0)
+    for x in (-2.3, 2.3):
         for s in (-1, 1):
-            B((0.08, 0.08, 1.0), (x, s * 1.05, zf + 1.45), WOOD_DARK)
-    for x in (-1.3, 1.3):
+            B((0.08, 0.08, 1.0), (x, s * 1.05, zf + 1.6), WOOD_DARK)
+    B((0.28, 0.2, 0.2), (2.65, 0, zf - 0.02), BLACK)
+    B((0.3, 0.2, 0.2), (-2.65, 0, zf - 0.02), BLACK)
+    for cx in (1.55, -1.55):
+        B((1.3, 1.4, 0.12), (cx, 0, 0.78), BLACK)
+        for dx in (-0.5, 0.5):
+            wheelset(cx + dx, 0.42, GEN_RED, spokes=10, boss=0.08)
         for s in (-1, 1):
-            B((0.12, 0.04, 0.12), (x, s * 1.16, 0.6), BLACK)
-    B((0.28, 0.2, 0.2), (2.6, 0, zf - 0.02), BLACK)
-    B((0.3, 0.2, 0.2), (-2.6, 0, zf - 0.02), BLACK)
-    wheelset(1.3, 0.46, GEN_RED, spokes=10, boss=0.09)
-    wheelset(-1.3, 0.46, GEN_RED, spokes=10, boss=0.09)
-    for s in (-1, 1):
-        B((0.6, 0.03, 0.04), (1.3, s * 1.0, zf - 0.06), BLACK)
-    vz(0.02, zf + 1.8, zf + 2.3, -2.3, 1.0, BLACK, v=8)
+            B((1.2, 0.05, 0.12), (cx, s * 0.6, 0.7), BLACK)
+    vz(0.02, zf + 1.9, zf + 2.4, -2.3, 1.0, BLACK, v=8)
     finish_model("tnd_general")
 
 
@@ -447,83 +515,95 @@ def splasher_outside(x, R, zbase, y_in, y_out, mat, gap=0.04):
 
 
 def dx_goods():
-    """LNWR DX Goods: 0-6-0 of 1858 with inside cylinders, 5 ft 2 in wheels, a half cab; 8.4 m."""
-    fz, cz, rb = 1.35, 2.1, 0.62
-    B((7.6, 2.3, 0.08), (0.0, 0, fz - 0.04), LNWR_BLACK)
+    """LNWR DX Goods No. 578: 0-6-0 of 1858 in Crewe green, inside cylinders, 5 ft 2 in wheels 7 ft 3 in + 8 ft 3 in apart.
+
+    Measured from the game's approved drawing and the photos of No. 578 (runda-4): 14.1 m over the buffers with her
+    tender, wheels of 1.575 m, a tall plain chimney, a bell-shaped dome, Ramsbottom valves on the firebox, a half cab.
+    """
+    fz, cz, rb = 1.35, 2.08, 0.62
+    G1 = LNWR_GREEN
+    xs = (1.8, -0.41, -2.92)
+    B((7.9, 2.3, 0.08), (0.1, 0, fz - 0.04), BLACK)
     for s in (-1, 1):
-        B((7.6, 0.05, 0.3), (0, s * 1.15, fz - 0.15), LNWR_BLACK)
-        B((6.2, 0.05, 0.4), (0.2, s * 0.56, 1.0), BLACK)
-    buffers(4.2, 1, 1.05, LNWR_RED)
-    buffers(-4.2, -1, 1.05, LNWR_RED)
-    # wheels, six coupled
-    pins = [wheelset(x, 0.79, BLACK, spokes=14, cr=0.3, phase=-0.5, cw=True, boss=0.13) for x in (1.95, -0.39, -2.83)]
+        B((7.9, 0.05, 0.1), (0.1, s * 1.15, fz - 0.05), BLACK)
+        B((6.4, 0.05, 0.4), (0.2, s * 0.56, 1.0), BLACK)
+    buffers(4.1, 1, 1.05, LNWR_RED)
+    pins = [wheelset(x, 0.79, G1, spokes=14, cr=0.3, phase=-0.5, cw=True, boss=0.13) for x in xs]
     coupling_rods(pins)
-    for x in (1.95, -0.39, -2.83):
-        splasher_outside(x, 0.79, fz, 0.62, 1.0, LNWR_BLACK)
-        B((0.5, 0.05, 0.12), (x, -1.0, 1.05), LNWR_BLACK)
+    for x in xs:
+        splasher_outside(x, 0.79, fz, 0.62, 1.0, G1)
+        B((0.5, 0.05, 0.12), (x, -1.0, 1.05), G1)
     for s in (-1, 1):
-        B((0.03, 0.02, 0.55), (-0.39, s * 1.0, 1.0), GOLD)
+        B((0.9, 0.03, 0.04), (-0.41 + 0.0, s * 1.0, 2.0 - 0.0), BLACK)
+    # the brass plate across the middle splasher and the number on the cab
+    arcband(-0.41, 0.79, 0.88, 0.99, 0.25, math.pi - 0.25, -1.045, 0.04, BRASS)
+    letters("CREWE", 0.11, -0.41, 1.72, 1.04, BLACK)
     # smokebox, boiler and firebox
-    hx(0.64, 2.9, 3.75, 0, cz, SMOKE, v=40)
-    smokebox_door(3.75, cz, 0.6)
-    hx(rb, -0.35, 2.9, 0, cz, LNWR_BLACK, v=40)
-    boiler_bands([2.8, 1.5, 0.3], cz, rb, BRASS, 0.05)
-    hx(0.68, -2.25, -0.35, 0, cz + 0.04, LNWR_BLACK, v=40)
-    B((1.9, 1.5, 0.45), (-1.3, 0, fz + 0.28), LNWR_BLACK)
-    boiler_bands([-0.4], cz + 0.04, 0.68, BRASS, 0.05)
-    # chimney, dome and valves
-    vz(0.2, cz + rb - 0.04, cz + rb + 0.35, 3.35, 0, LNWR_BLACK, v=24, r2=0.17)
-    vz(0.17, cz + rb + 0.35, cz + rb + 1.0, 3.35, 0, LNWR_BLACK, v=24, r2=0.2)
-    vz(0.24, cz + rb + 1.0, cz + rb + 1.08, 3.35, 0, COPPER, v=28)
-    vz(0.3, cz + rb - 0.1, cz + rb + 0.45, 0.9, 0, BRASS, v=28, r2=0.27)
-    sph(0.28, (0.9, 0, cz + rb + 0.45), BRASS, (1, 1, 0.7))
+    hx(0.64, 2.55, 3.4, 0, cz, SMOKE, v=28)
+    smokebox_door(3.4, cz, 0.6)
+    hx(rb, -0.3, 2.55, 0, cz, G1, v=28)
+    boiler_bands([2.45, 1.4, 0.3], cz, rb, BLACK, 0.06)
+    hx(0.68, -2.3, -0.3, 0, cz + 0.04, G1, v=28)
+    B((1.9, 1.5, 0.45), (-1.3, 0, fz + 0.28), G1)
+    boiler_bands([-0.4], cz + 0.04, 0.68, BLACK, 0.06)
+    # tall plain chimney with a thin rim, bell dome, Ramsbottom valves
+    cx = 3.0
+    vz(0.2, cz + rb - 0.04, cz + rb + 0.35, cx, 0, SMOKE, v=24, r2=0.17)
+    vz(0.17, cz + rb + 0.35, cz + rb + 1.05, cx, 0, SMOKE, v=24, r2=0.2)
+    vz(0.23, cz + rb + 1.05, cz + rb + 1.13, cx, 0, SMOKE, v=28)
+    vz(0.3, cz + rb - 0.1, cz + rb + 0.45, 0.85, 0, G1, v=28, r2=0.27)
+    sph(0.28, (0.85, 0, cz + rb + 0.45), G1, (1, 1, 0.7))
     safety_valves(-1.0, cz + 0.04 + 0.66)
-    # weatherboard and cab roof
-    B((0.07, 2.1, 1.9), (-2.35, 0, fz + 0.95), LNWR_BLACK)
+    # weatherboard and half cab
+    B((0.07, 2.1, 1.9), (-2.3, 0, fz + 0.95), G1)
     for s in (-1, 1):
-        B((0.04, 0.5, 0.55), (-2.4, s * 0.55, fz + 1.2), GLASS)
-        B((0.04, 0.56, 0.06), (-2.4, s * 0.55, fz + 1.5), BRASS)
+        B((0.04, 0.5, 0.55), (-2.35, s * 0.55, fz + 1.2), GLASS)
+        B((0.04, 0.56, 0.06), (-2.35, s * 0.55, fz + 1.5), BRASS)
     for s in (-1, 1):
-        B((1.55, 0.05, 1.1), (-3.1, s * 1.0, fz + 0.65), LNWR_BLACK)
-        B((0.06, 0.06, 1.55), (-3.85, s * 1.0, fz + 0.9), LNWR_BLACK)
-    roof_arc(-3.95, -2.3, 1.05, fz + 1.7, 0.2, 0.06, LNWR_BLACK, overhang=0.0)
-    B((1.2, 1.5, 0.35), (-3.3, 0, fz + 0.18), LNWR_BLACK)
-    B((0.5, 0.06, 0.35), (-2.4, -0.8, fz + 0.9), BRASS)
-    # inside gear hints: the cylinders' covers and the sandboxes under the boiler
+        B((1.5, 0.05, 1.1), (-3.05, s * 1.0, fz + 0.65), G1)
+        B((0.06, 0.06, 1.55), (-3.8, s * 1.0, fz + 0.9), G1)
+    letters("578", 0.3, -3.05, fz + 0.62, 1.0, GOLD)
+    roof_arc(-3.9, -2.25, 1.05, fz + 1.7, 0.2, 0.06, G1)
+    B((1.2, 1.5, 0.35), (-3.25, 0, fz + 0.18), G1)
+    # inside gear: cylinder covers, sandboxes, reversing rod
     for s in (-1, 1):
-        B((0.5, 0.1, 0.35), (2.55, s * 0.62, 1.05), LNWR_BLACK)
-    B((0.6, 1.3, 0.3), (2.7, 0, 1.25), LNWR_BLACK)
-    for s in (-1, 1):
-        B((0.35, 0.1, 0.45), (-1.3, s * 0.95, 0.6), LNWR_BLACK)
+        B((0.5, 0.1, 0.35), (2.35, s * 0.62, 1.05), BLACK)
+        B((0.5, 0.2, 0.3), (1.25 if s else 0, s * 0.8, 0.9), G1)
+    B((0.6, 1.3, 0.3), (2.5, 0, 1.25), BLACK)
+    hx(0.015, -2.0, 0.9, 0.75, fz + 0.15, STEEL, v=6)
     finish_model("eng_dx_goods")
 
 
 def tender_dx():
-    """A six-wheeled LNWR tender, 6.3 m, with a coal load and coal rails."""
+    """A six-wheeled LNWR tender in Crewe green, 6.0 m over the buffers, with coal rails, a coal load and L&NWR in gilt."""
     zf = 0.95
+    G1 = LNWR_GREEN
     for s in (-1, 1):
-        B((5.9, 0.08, 0.3), (0, s * 0.66, zf), BLACK)
-    B((5.9, 2.2, 0.1), (0, 0, zf + 0.1), LNWR_BLACK)
-    B((5.4, 2.3, 1.25), (0, 0, zf + 0.78), LNWR_BLACK)
-    B((5.45, 2.35, 0.05), (0, 0, zf + 1.42), BRASS)
-    B((2.4, 1.3, 0.08), (-1.5, 0, zf + 1.43), LNWR_BLACK)
-    B((0.07, 2.3, 0.5), (-2.65, 0, zf + 1.65), LNWR_BLACK)
-    B((0.07, 2.3, 0.5), (2.65, 0, zf + 1.65), LNWR_BLACK)
+        B((5.4, 0.08, 0.3), (0, s * 0.66, zf), BLACK)
+    B((5.4, 2.2, 0.1), (0, 0, zf + 0.1), BLACK)
+    B((4.9, 2.3, 1.25), (0, 0, zf + 0.78), G1)
+    B((4.95, 2.35, 0.05), (0, 0, zf + 1.42), BLACK)
+    B((2.2, 1.3, 0.08), (-1.4, 0, zf + 1.43), BLACK)
+    B((0.07, 2.3, 0.5), (-2.4, 0, zf + 1.65), G1)
+    B((0.07, 2.3, 0.5), (2.4, 0, zf + 1.65), G1)
     for s in (-1, 1):
-        B((5.3, 0.06, 0.5), (0, s * 1.15, zf + 1.65), LNWR_BLACK)
-        B((1.3, 0.55, 0.5), (2.0, s * 0.82, zf + 1.65), LNWR_BLACK)
-    coal_heap(-2.5, 2.6, 1.05, zf + 1.8, 0.35, 11)
-    B((0.8, 0.7, 0.04), (1.8, 0, zf + 1.46), IRON)
-    vz(0.03, zf + 1.4, zf + 2.2, 2.55, 0.95, IRON, v=8)
-    B((0.3, 0.02, 0.3), (2.55, 0.95, zf + 2.25), IRON)
-    buffers(3.15, 1, zf + 0.0, LNWR_RED)
-    buffers(-3.15, -1, zf + 0.0, LNWR_RED)
-    for x in (-2.13, 0, 2.13):
-        wheelset(x, 0.61, BLACK, spokes=10, boss=0.1)
+        B((4.8, 0.06, 0.5), (0, s * 1.15, zf + 1.65), G1)
+        B((1.2, 0.55, 0.5), (1.8, s * 0.82, zf + 1.65), G1)
+        B((4.3, 0.02, 0.03), (0, s * 1.16, zf + 0.35), BLACK)
+        B((4.3, 0.02, 0.03), (0, s * 1.16, zf + 1.2), BLACK)
+    letters("L&NWR", 0.3, 0, zf + 0.78, 1.15, GOLD)
+    coal_heap(-2.3, 2.4, 1.05, zf + 1.8, 0.35, 11)
+    B((0.8, 0.7, 0.04), (1.6, 0, zf + 1.46), IRON)
+    vz(0.03, zf + 1.4, zf + 2.2, 2.35, 0.95, IRON, v=8)
+    B((0.3, 0.02, 0.3), (2.35, 0.95, zf + 2.25), IRON)
+    buffers(2.95, 1, zf + 0.0, LNWR_RED)
+    buffers(-2.95, -1, zf + 0.0, LNWR_RED)
+    for x in (-1.9, 0, 1.9):
+        wheelset(x, 0.61, G1, spokes=10, boss=0.1)
         for s in (-1, 1):
             B((0.4, 0.04, 0.5), (x, s * 0.9, 0.95), BLACK)
     for s in (-1, 1):
-        B((4.3, 0.05, 0.05), (0, s * 0.88, 0.5), IRON)
+        B((3.8, 0.05, 0.05), (0, s * 0.88, 0.5), IRON)
     finish_model("tnd_dx_goods")
 
 
@@ -531,60 +611,85 @@ def tender_dx():
 
 
 def met_a():
-    """Metropolitan Railway A class: Beyer Peacock 4-4-0 condensing tank, 5 ft 9 in wheels; 10.0 m."""
+    """Metropolitan Railway A class No. 23 of 1864: Beyer Peacock 4-4-0 condensing tank in olive green, 9.95 m, 2.5 wide.
+
+    From the game's approved drawing laid over the photograph of No. 27 (runda-5): wheelbase 6.33 m, drivers of 5 ft 9 in
+    at the back with the bogie ahead, outside cylinders above the bogie, side tanks along the boiler, a roofless cab
+    with a round window before a coal bunker, a big dome and the condenser pipe along the boiler, METROPOLITAN RAILWAY
+    with the shield on the tanks, a copper-capped chimney, a BAKER ST. board on the beam.
+    """
     fz, cz, rb = 1.25, 2.0, 0.6
-    B((9.0, 2.35, 0.08), (0, 0, fz - 0.04), MET_OLIVE)
+    olive = MET_OLIVE
+    B((9.7, 2.3, 0.08), (-0.1, 0, fz - 0.04), olive)
     for s in (-1, 1):
-        B((9.0, 0.05, 0.28), (0, s * 1.17, fz - 0.14), MET_OLIVE)
-        B((7.8, 0.05, 0.4), (0.2, s * 0.56, 0.95), BLACK)
-    buffers(5.0, 1, 1.05, BEAM_RED)
-    buffers(-5.0, -1, 1.05, BEAM_RED)
-    bogie_wheels([3.4, 1.9], 0.46, BLACK)
+        B((9.7, 0.05, 0.1), (-0.1, s * 1.15, fz - 0.05), olive)
+        B((8.2, 0.05, 0.4), (0.0, s * 0.56, 0.95), BLACK)
+    buffers(5.2, 1, 1.05, BEAM_RED)
+    buffers(-4.75, -1, 1.05, BEAM_RED)
+    bogie_wheels([3.6, 1.7], 0.5, olive)
     for s in (-1, 1):
         B((1.9, 0.06, 0.16), (2.65, s * 0.62, 0.85), BLACK)
-    pins = [wheelset(x, 0.875, BLACK, spokes=14, cr=0.28, phase=-0.5, cw=True, boss=0.14) for x in (0.0, -2.45)]
+    xd = (-0.29, -2.73)
+    pins = [wheelset(x, 0.875, olive, spokes=14, cr=0.28, phase=-0.5, cw=True, boss=0.14) for x in xd]
     coupling_rods(pins)
-    for x in (0.0, -2.45):
-        splasher_outside(x, 0.875, fz, 0.8, 1.05, MET_OLIVE, gap=0.03)
-        B((0.7, 0.04, 0.2), (x, -1.07, 1.35), GOLD)
+    for x in xd:
+        splasher_outside(x, 0.875, fz, 0.8, 1.05, olive, gap=0.03)
+    # outside cylinders over the bogie: lagged barrels, steel covers, slide bars
+    for s in (-1, 1):
+        hx(0.17, 3.05, 3.95, s * 0.93, 1.1, olive, v=24)
+        hx(0.19, 3.93, 3.98, s * 0.93, 1.1, STEEL, v=24)
+        hx(0.19, 3.02, 3.07, s * 0.93, 1.1, GOLD, v=24)
+        B((0.8, 0.03, 0.03), (2.6, s * 0.93, 1.1), STEEL)
     # smokebox, boiler, firebox
-    hx(0.62, 2.45, 3.4, 0, cz, SMOKE, v=40)
-    smokebox_door(3.4, cz, 0.58)
-    hx(rb, -1.0, 2.45, 0, cz, MET_OLIVE, v=40)
-    boiler_bands([2.3, 1.3, 0.3, -0.7], cz, rb, BRASS, 0.05)
-    hx(0.66, -2.2, -1.0, 0, cz + 0.04, MET_OLIVE, v=40)
-    B((1.5, 1.3, 0.9), (-1.6, 0, fz + 0.5), MET_OLIVE)
-    # chimney, dome, valves
-    vz(0.19, cz + rb - 0.04, cz + rb + 0.3, 3.0, 0, BLACK, v=24, r2=0.15)
-    vz(0.15, cz + rb + 0.3, cz + rb + 0.75, 3.0, 0, BLACK, v=24, r2=0.19)
-    vz(0.23, cz + rb + 0.75, cz + rb + 0.82, 3.0, 0, COPPER, v=28)
-    vz(0.28, cz + rb - 0.1, cz + rb + 0.38, 0.6, 0, BRASS, v=28, r2=0.24)
-    sph(0.25, (0.6, 0, cz + rb + 0.38), BRASS, (1, 1, 0.7))
-    safety_valves(-1.6, cz + 0.04 + 0.66)
-    # side tanks with sloping tops and the condensing pipes
+    hx(0.62, 3.45, 4.35, 0, cz, SMOKE, v=28)
+    smokebox_door(4.35, cz, 0.58)
+    hx(rb, -1.4, 3.45, 0, cz, olive, v=28)
+    boiler_bands([3.3, 2.5, 1.5, 0.5], cz, rb, BRASS, 0.04)
+    hx(0.66, -2.0, -1.4, 0, cz + 0.04, olive, v=28)
+    B((1.6, 1.4, 0.9), (-2.2, 0, fz + 0.5), olive)
+    # chimney with a copper cap and 23 on it, a big brass dome
+    cx = 3.9
+    vz(0.19, cz + rb - 0.04, cz + rb + 0.3, cx, 0, BLACK, v=24, r2=0.15)
+    vz(0.15, cz + rb + 0.3, cz + rb + 0.75, cx, 0, BLACK, v=24, r2=0.19)
+    vz(0.23, cz + rb + 0.75, cz + rb + 0.85, cx, 0, COPPER, v=28)
+    vz(0.28, cz + rb - 0.1, cz + rb + 0.5, 2.3, 0, BRASS, v=28, r2=0.25)
+    sph(0.26, (2.3, 0, cz + rb + 0.5), BRASS, (1, 1, 0.8))
+    safety_valves(-1.0, cz + 0.04 + 0.66)
+    # the condenser pipe along the boiler's top, down into the tanks
+    hx(0.1, -0.6, 3.6, 0, cz + rb + 0.12, IRON, v=14)
+    sph(0.1, (3.6, 0, cz + rb + 0.12), IRON, seg=10)
+    sph(0.1, (-0.6, 0, cz + rb + 0.12), IRON, seg=10)
+    for s in (-1, 1):
+        vz(0.07, fz + 1.0, cz + rb + 0.1, -0.6, s * 0.18, IRON, v=10)
+        vz(0.06, cz - 0.1, cz + rb, 3.5, s * 0.3, IRON, v=10)
+    # side tanks with sloping tops, shield and lettering
     for s in (-1, 1):
         y = s * 0.9
-        B((3.6, 0.07, 1.0), (0.25, s * 1.05, fz + 0.55), MET_OLIVE)
-        B((3.6, 0.9, 0.06), (0.25, s * 0.62, fz + 1.07), MET_OLIVE)
-        B((0.07, 0.9, 1.0), (2.05, y - s * 0.3, fz + 0.55), MET_OLIVE)
-        B((0.07, 0.9, 1.0), (-1.55, y - s * 0.3, fz + 0.55), MET_OLIVE)
-        B((3.65, 0.1, 0.05), (0.25, s * 1.05, fz + 1.05), BRASS)
-        B((0.75, 0.02, 0.4), (0.25, s * 1.095, fz + 0.58), GOLD)
-        tube((2.9, s * 0.62, cz - 0.05), (2.6, s * 0.85, fz + 1.25), 0.08, IRON)
-        tube((2.6, s * 0.85, fz + 1.25), (2.2, s * 0.85, fz + 1.12), 0.08, IRON)
-        sph(0.09, (2.6, s * 0.85, fz + 1.25), IRON, seg=10)
-        B((0.35, 0.14, 0.1), (2.05, s * 0.85, fz + 1.12), BRASS)
-        hx(0.12, 2.05, 2.4, s * 0.62, cz + rb + 0.06, IRON, v=12)
-    # cab with a rear bunker
-    B((0.07, 2.2, 2.1), (-2.2, 0, fz + 1.05), MET_OLIVE)
+        B((4.75, 0.07, 1.0), (-0.95, s * 1.1, fz + 0.55), olive)
+        B((4.75, 0.9, 0.06), (-0.95, s * 0.65, fz + 1.07), olive)
+        B((0.07, 0.9, 1.0), (1.4, y - s * 0.25, fz + 0.55), olive)
+        B((4.8, 0.1, 0.05), (-0.95, s * 1.1, fz + 1.05), BRASS)
+        B((3.6, 0.02, 0.5), (-0.95, s * 1.145, fz + 0.58), GOLD)
+        B((3.5, 0.025, 0.4), (-0.95, s * 1.15, fz + 0.58), olive)
+        yy = s * 1.165
+        o = add(bm.cylinder(0.2, 0.02, (-0.9, yy, fz + 0.58), BEAM_RED, rot=(math.pi / 2, 0, 0), vertices=24))
+        o2 = add(bm.cylinder(0.12, 0.02, (-0.9, yy + s * 0.004, fz + 0.58), WHITE, rot=(math.pi / 2, 0, 0), vertices=24))
+        B((0.05, 0.02, 0.3), (-0.9, yy + s * 0.01, fz + 0.58), BEAM_RED)
+        B((0.3, 0.02, 0.05), (-0.9, yy + s * 0.01, fz + 0.58), BEAM_RED)
+    letters("METROPOLITAN", 0.15, -1.9, fz + 0.58, 1.15, GOLD)
+    letters("RAILWAY", 0.15, 0.1, fz + 0.58, 1.15, GOLD)
+    # roofless cab: spectacle plate with a round window, a short roof strip, a coal bunker behind
+    B((0.07, 2.2, 1.5), (-3.3, 0, fz + 0.9), olive)
     for s in (-1, 1):
-        B((0.04, 0.5, 0.55), (-2.24, s * 0.58, fz + 1.35), GLASS)
-        B((1.9, 0.05, 1.3), (-3.2, s * 1.05, fz + 0.7), MET_OLIVE)
-        B((0.05, 0.4, 0.55), (-3.2, s * 1.09, fz + 1.35), GLASS)
-        B((0.07, 0.07, 1.8), (-4.15, s * 1.05, fz + 0.95), MET_OLIVE)
-    B((0.07, 2.2, 1.0), (-4.15, 0, fz + 0.55), MET_OLIVE)
-    roof_arc(-4.2, -2.15, 1.1, fz + 1.8, 0.22, 0.06, MET_OLIVE, overhang=0.0)
-    B((1.5, 1.6, 0.9), (-3.4, 0, fz + 0.5), COAL)
+        o = add(bm.cylinder(0.14, 0.04, (-3.33, s * 0.55, fz + 1.3), GLASS, rot=(0, math.pi / 2, 0), vertices=20))
+        B((1.45, 0.05, 1.0), (-4.05, s * 1.1, fz + 0.55), olive)
+        B((1.4, 0.03, 0.04), (-4.05, s * 1.13, fz + 0.9), GOLD)
+    letters("23", 0.28, -4.05, fz + 0.55, 1.1, GOLD)
+    B((0.07, 2.2, 0.9), (-4.75, 0, fz + 0.45), olive)
+    coal_heap(-4.7, -3.4, 0.95, fz + 0.9, 0.3, 4, n=40)
+    # destination board on the beam
+    B((0.03, 0.7, 0.2), (4.73, 0, 1.45), BLACK)
+    ends("BAKER ST.", 0.1, 4.75, 1.45, WHITE)
     finish_model("eng_met_a")
 
 
@@ -592,81 +697,94 @@ def met_a():
 
 
 def midland_158a():
-    """Midland Railway No. 158A: Kirtley 2-4-0 with 6 ft 2.5 in wheels and deep outside frames; 8.5 m."""
-    fz, cz, rb = 1.42, 2.08, 0.64
+    """Midland Railway No. 158A: Kirtley 2-4-0 of 1866 in crimson lake, 7.75 m over the buffers, 2.32 wide, 3.85 high.
+
+    From the game's approved drawing (runda-6, photos at Barrow Hill and Swanwick): drivers 1.85 m across 2.59 m apart,
+    leading wheels 2.44 m ahead of them, deep outside frames, a running plate that rises over each driver, closed
+    splashers rimmed in black, a big black smokebox, a crimson bell dome, a brass Salter trumpet, orange-vermilion beam
+    and cranks, 158A in gold on the cab.
+    """
+    fz, cz, rb = 1.42, 2.12, 0.66
     red = MIDLAND_RED
-    B((7.6, 2.2, 0.08), (0, 0, fz - 0.04), red)
+    xd = (0.1, -2.49)
+    B((7.2, 2.32, 0.08), (0.2, 0, fz - 0.04), red)
     for s in (-1, 1):
-        B((7.6, 0.05, 0.18), (0, s * 1.1, fz - 0.1), red)
+        B((7.2, 0.05, 0.1), (0.2, s * 1.16, fz - 0.05), red)
         B((6.4, 0.04, 0.5), (0.0, s * 0.9, 1.0), IRON)
-    buffers(4.25, 1, 1.05, BEAM_RED)
-    buffers(-4.25, -1, 1.05, BEAM_RED)
-    wheelset(2.05, 0.635, red, spokes=12, boss=0.1)
-    pins = [wheelset(x, 0.945, red, spokes=16, cr=0.3, phase=-0.5, cw=True, boss=0.15) for x in (0.1, -2.4)]
+        B((7.2, 0.02, 0.03), (0.2, s * 1.17, fz - 0.05), GOLD)
+    buffers(4.0, 1, 1.05, MIDLAND_VERM)
+    wheelset(2.54, 0.635, red, spokes=12, boss=0.1)
+    pins = [wheelset(x, 0.925, red, spokes=16, cr=0.3, phase=-0.5, cw=True, boss=0.15) for x in xd]
     coupling_rods(pins)
-    for x in (0.1, -2.4):
-        splasher_outside(x, 0.945, fz, 0.64, 1.0, red, gap=0.035)
+    for x in xd:
+        splasher_outside(x, 0.925, fz, 0.64, 1.0, red, gap=0.035)
+        arcband(x, 0.925, 0.96, 1.0, 0.0, math.pi, -1.0, 0.03, BLACK)
+        arcband(x, 0.925, 0.96, 1.0, 0.0, math.pi, 0.97, 0.03, BLACK)
         for s in (-1, 1):
             B((0.8, 0.02, 0.2), (x, s * 1.015, fz + 0.3), GOLD)
+        for s in (-1, 1):
+            B((0.18, 0.07, 0.34), (x + 0.0, s * 0.96, 1.05), MIDLAND_VERM)
+    letters("158A", 0.26, -3.15, fz + 0.62, 1.0, GOLD)
     # smokebox, boiler, firebox
-    hx(0.66, 2.95, 3.8, 0, cz, SMOKE, v=40)
-    smokebox_door(3.8, cz, 0.62)
-    hx(rb, -0.5, 2.95, 0, cz, red, v=40)
-    boiler_bands([2.85, 1.7, 0.6, -0.4], cz, rb, BRASS, 0.05)
-    hx(0.7, -2.4, -0.5, 0, cz + 0.05, red, v=40)
+    hx(0.7, 2.3, 3.2, 0, cz, SMOKE, v=28)
+    smokebox_door(3.2, cz, 0.66)
+    hx(rb, -0.5, 2.3, 0, cz, red, v=28)
+    boiler_bands([2.2, 1.7, 0.6, -0.4], cz, rb, GOLD, 0.03)
+    hx(0.7, -2.4, -0.5, 0, cz + 0.05, red, v=28)
     B((1.8, 1.5, 0.45), (-1.45, 0, fz + 0.25), red)
-    # chimney: slender, flared at the foot, brass-capped
-    vz(0.21, cz + rb - 0.04, cz + rb + 0.3, 3.45, 0, SMOKE, v=24, r2=0.14)
-    vz(0.14, cz + rb + 0.3, cz + rb + 0.95, 3.45, 0, SMOKE, v=24, r2=0.17)
-    vz(0.21, cz + rb + 0.95, cz + rb + 1.03, 3.45, 0, BRASS, v=28)
-    # a low brass dome and the tall Salter-valve column on the firebox
-    vz(0.34, cz + rb - 0.12, cz + rb + 0.3, 0.9, 0, BRASS, v=28, r2=0.3)
-    sph(0.31, (0.9, 0, cz + rb + 0.3), BRASS, (1, 1, 0.55))
-    vz(0.12, cz + 0.05 + 0.66, cz + 0.05 + 1.0, -1.7, 0, BRASS, v=20, r2=0.1)
-    sph(0.11, (-1.7, 0, cz + 0.05 + 1.0), BRASS, seg=14)
+    # chimney: slender, flared at the foot, black with a brass-lipped rim
+    cx = 2.7
+    vz(0.22, cz + rb - 0.04, cz + rb + 0.3, cx, 0, SMOKE, v=24, r2=0.14)
+    vz(0.14, cz + rb + 0.3, cz + rb + 0.97, cx, 0, SMOKE, v=24, r2=0.17)
+    vz(0.21, cz + rb + 0.97, cz + rb + 1.05, cx, 0, SMOKE, v=28)
+    # the crimson bell dome and the tall brass trumpet of the Salter valves
+    vz(0.36, cz + rb - 0.12, cz + rb + 0.32, 0.9, 0, red, v=28, r2=0.3)
+    sph(0.31, (0.9, 0, cz + rb + 0.32), red, (1, 1, 0.6))
+    vz(0.1, cz + 0.05 + 0.66, cz + 0.05 + 1.0, -1.7, 0, BRASS, v=20, r2=0.22)
+    vz(0.2, cz + 0.05 + 1.0, cz + 0.05 + 1.06, -1.7, 0, BRASS, v=20)
     B((0.55, 0.05, 0.03), (-1.7, 0, cz + 0.05 + 0.75), STEEL)
     # cab: spectacle plate, side sheets and a roof
-    B((0.07, 2.1, 1.9), (-2.45, 0, fz + 0.95), red)
+    B((0.07, 2.1, 1.9), (-2.5, 0, fz + 0.95), red)
     for s in (-1, 1):
-        B((0.04, 0.5, 0.55), (-2.5, s * 0.55, fz + 1.2), GLASS)
-        B((1.5, 0.05, 1.1), (-3.2, s * 1.0, fz + 0.55), red)
-        B((1.5, 0.05, 0.04), (-3.2, s * 1.03, fz + 1.1), GOLD)
-    roof_arc(-3.95, -2.42, 1.05, fz + 1.75, 0.2, 0.06, red)
-    B((0.07, 2.05, 0.7), (-3.9, 0, fz + 0.35), red)
+        B((0.04, 0.5, 0.55), (-2.55, s * 0.55, fz + 1.2), GLASS)
+        B((1.3, 0.05, 1.1), (-3.15, s * 1.0, fz + 0.55), red)
+        B((1.3, 0.05, 0.04), (-3.15, s * 1.03, fz + 1.1), GOLD)
+    roof_arc(-3.8, -2.48, 1.05, fz + 1.75, 0.2, 0.06, red)
+    B((0.07, 2.05, 0.7), (-3.75, 0, fz + 0.35), red)
     # inside gear under the boiler
-    B((0.7, 1.4, 0.3), (2.7, 0, 1.3), BLACK)
+    B((0.7, 1.4, 0.3), (2.6, 0, 1.3), BLACK)
     for s in (-1, 1):
-        B((0.5, 0.1, 0.4), (2.65, s * 0.62, 0.9), BLACK)
+        B((0.5, 0.1, 0.4), (2.55, s * 0.62, 0.9), BLACK)
     finish_model("eng_midland_158a")
 
 
 def tender_midland():
-    """A six-wheeled Midland tender in crimson lake, 6.2 m, with toolboxes and a coal load."""
+    """A six-wheeled Midland tender in crimson lake, 6.7 m over the buffers, with a lined panel and a coal load."""
     zf = 0.95
     red = MIDLAND_RED
     for s in (-1, 1):
-        B((5.8, 0.08, 0.3), (0, s * 0.66, zf), BLACK)
-    B((5.8, 2.2, 0.1), (0, 0, zf + 0.1), BLACK)
-    B((5.3, 2.28, 1.2), (0, 0, zf + 0.75), red)
-    B((5.35, 2.33, 0.05), (0, 0, zf + 1.38), BRASS)
+        B((6.2, 0.08, 0.3), (0, s * 0.66, zf), BLACK)
+    B((6.2, 2.2, 0.1), (0, 0, zf + 0.1), BLACK)
+    B((5.7, 2.28, 1.2), (0, 0, zf + 0.75), red)
+    B((5.75, 2.33, 0.05), (0, 0, zf + 1.38), BRASS)
     for s in (-1, 1):
-        B((3.4, 0.02, 0.5), (0.0, s * 1.15, zf + 0.78), GOLD)
-        B((3.3, 0.02, 0.4), (0.0, s * 1.155, zf + 0.78), red)
-    B((5.2, 2.2, 0.08), (0, 0, zf + 1.4), red)
-    B((0.07, 2.28, 0.5), (-2.6, 0, zf + 1.62), red)
+        B((4.0, 0.02, 0.5), (0.0, s * 1.15, zf + 0.78), GOLD)
+        B((3.9, 0.02, 0.4), (0.0, s * 1.155, zf + 0.78), red)
+    B((5.6, 2.2, 0.08), (0, 0, zf + 1.4), red)
+    B((0.07, 2.28, 0.5), (-2.8, 0, zf + 1.62), red)
     for s in (-1, 1):
-        B((5.2, 0.06, 0.45), (0, s * 1.12, zf + 1.6), red)
-        B((1.0, 0.75, 0.45), (2.15, s * 0.72, zf + 1.62), red)
-    B((0.07, 2.28, 0.5), (2.6, 0, zf + 1.62), red)
-    coal_heap(-2.5, 1.5, 1.05, zf + 1.65, 0.38, 5)
-    vz(0.2, zf + 1.4, zf + 1.5, 0.4, 0.2, BRASS, v=20)
-    for x in (-2.1, 0.1):
+        B((5.6, 0.06, 0.45), (0, s * 1.12, zf + 1.6), red)
+        B((1.0, 0.75, 0.45), (2.3, s * 0.72, zf + 1.62), red)
+    B((0.07, 2.28, 0.5), (2.8, 0, zf + 1.62), red)
+    coal_heap(-2.7, 1.6, 1.05, zf + 1.65, 0.38, 5)
+    vz(0.2, zf + 1.4, zf + 1.5, 0.5, 0.2, BRASS, v=20)
+    for x in (-2.2, 0.1):
         B((1.0, 0.55, 0.06), (x, 0, zf + 1.43), IRON)
-    vz(0.03, zf + 1.4, zf + 2.1, -2.5, 0.98, IRON, v=8)
-    hx(0.14, -2.5 - 0.08, -2.5 + 0.08, 0.98, zf + 2.15, IRON, v=14)
-    buffers(3.1, 1, zf, BEAM_RED)
-    buffers(-3.1, -1, zf, BEAM_RED)
-    for x in (-2.0, 0, 2.0):
+    vz(0.03, zf + 1.4, zf + 2.1, -2.7, 0.98, IRON, v=8)
+    hx(0.14, -2.7 - 0.08, -2.7 + 0.08, 0.98, zf + 2.15, IRON, v=14)
+    buffers(3.35, 1, zf, MIDLAND_VERM)
+    buffers(-3.35, -1, zf, MIDLAND_VERM)
+    for x in (-2.2, 0, 2.2):
         wheelset(x, 0.635, red, spokes=10, boss=0.1)
         for s in (-1, 1):
             B((0.4, 0.04, 0.5), (x, s * 0.9, 0.95), BLACK)
@@ -677,99 +795,110 @@ def tender_midland():
 
 
 def consolidation():
-    """Lehigh Valley No. 63, a Baldwin Consolidation 2-8-0: outside cylinders, a straight stack, a wooden cab; 10.6 m."""
-    fz, cz, rb = 1.45, 2.15, 0.7
+    """Lehigh Valley No. 63, a Baldwin Consolidation 2-8-0 of 1866 in the black of the later 2-8-0s: 12 m.
+
+    From the game's approved drawing (runda-5 and the repaint after the user's picture): drivers of 48 in (R 0.61 m)
+    1.43 m apart, 4.28 m from the first to the last, 6.58 m from the pony truck; a long silver smokebox over the pony
+    truck, a short straight stack, round-topped domes, a headlight and a red 63 on the smokebox, a wooden cab in black
+    with a maroon roof and a CONSOLIDATION plate, outside cylinders, a wedge pilot.
+    """
+    fz, cz, rb = 1.45, 2.2, 0.7
     blk = CONS_BLACK
-    # footplate, frames and pilot
-    B((9.2, 2.2, 0.1), (-0.15, 0, fz - 0.05), IRON)
+    xs = (0.58, -0.84, -2.27, -3.7)
+    # footplate, frames, front deck and the pilot
+    B((11.0, 2.2, 0.1), (0.1, 0, fz - 0.05), IRON)
     for s in (-1, 1):
-        B((8.4, 0.07, 0.5), (0.0, s * 0.55, 1.1), BLACK)
-        B((9.3, 0.04, 0.05), (-0.1, s * 1.1, fz - 0.02), BRASS)
-    B((0.24, 2.0, 0.34), (4.1, 0, 1.1), CONS_WALNUT)
-    for k in range(8):
-        t = k / 7
-        B((0.045, 0.05 + 2.0 * t, 0.05), (5.3 - 1.2 * t, 0, 0.45 + 0.5 * t), WOOD_DARK)
-    for s in (-1, 1):
-        tube((5.3, 0, 0.45), (4.1, s * 1.0, 0.95), 0.045, BLACK, v=8)
-    B((0.2, 0.3, 0.2), (4.35, 0, 1.0), BLACK)
+        B((9.4, 0.07, 0.5), (0.4, s * 0.55, 1.1), BLACK)
+        B((10.9, 0.04, 0.05), (0.1, s * 1.1, fz - 0.02), CONS_PLATE)
+    B((0.24, 2.0, 0.34), (5.3, 0, 1.1), BLACK)
+    for k in range(-5, 6):
+        y1 = k * 0.17
+        tube((6.0, y1 * 0.1, 0.45), (5.4, y1, 1.0), 0.035, BLACK, v=8)
+    B((0.06, 1.2, 0.07), (5.75, 0, 0.7), BLACK)
+    B((0.06, 1.9, 0.07), (5.45, 0, 0.95), BLACK)
+    B((0.2, 0.3, 0.2), (5.55, 0, 1.0), BLACK)
     # pony truck and four coupled axles
-    wheelset(3.4, 0.36, BLACK, spokes=8, boss=0.07)
-    B((0.2, 1.3, 0.2), (3.4, 0, 0.95), BLACK)
-    xs = (1.35, -0.12, -1.59, -3.06)
-    pins = [wheelset(x, 0.635, BLACK, spokes=12, cr=0.3, phase=-0.5, cw=True, boss=0.11) for x in xs]
+    wheelset(2.88, 0.36, BLACK, spokes=8, boss=0.07)
+    B((0.2, 1.3, 0.2), (2.88, 0, 0.95), BLACK)
+    pins = [wheelset(x, 0.61, BLACK, spokes=12, cr=0.3, phase=-0.5, cw=True, boss=0.11) for x in xs]
     coupling_rods(pins)
     outside_cylinder([pins[0]], 1.1, 0.8, blk, 2.3)
     for x in xs[:3]:
         for s in (-1, 1):
             B((0.6, 0.03, 0.04), (x, s * 0.95, 1.15), IRON)
-    # smokebox and boiler
-    hx(0.72, 3.4, 4.3, 0, cz, SMOKE, v=40)
-    smokebox_door(4.3, cz, 0.68)
-    hx(rb, -2.2, 3.4, 0, cz, blk, v=40, r2=rb - 0.03)
-    boiler_bands([3.3, 2.2, 1.0, -0.2, -1.4], cz, rb, BRASS, 0.07)
-    hx(0.84, -4.1, -2.2, 0, cz + 0.05, blk, v=40)
-    boiler_bands([-2.3, -4.0], cz + 0.05, 0.84, BRASS, 0.07)
-    # tall straight stack
-    sx = 3.85
-    vz(0.3, cz + rb - 0.05, cz + rb + 0.15, sx, 0, BLACK, v=24, r2=0.21)
-    vz(0.2, cz + rb + 0.15, cz + rb + 1.7, sx, 0, BLACK, v=24)
-    vz(0.26, cz + rb + 1.7, cz + rb + 1.8, sx, 0, BLACK, v=28)
-    vz(0.22, cz + rb + 1.8, cz + rb + 1.84, sx, 0, SMOKE, v=24)
-    # domes, bell, lamp
-    vz(0.34, cz + rb - 0.12, cz + rb + 0.5, 0.4, 0, BRASS, v=28, r2=0.3)
-    sph(0.31, (0.4, 0, cz + rb + 0.5), BRASS, (1, 1, 0.7))
-    vz(0.2, cz + rb - 0.1, cz + rb + 0.4, 2.0, 0, BLACK, v=20, r2=0.17)
-    sph(0.18, (2.0, 0, cz + rb + 0.4), BLACK, (1, 1, 0.7), seg=14)
+    # the long silver smokebox over the pony truck, the black boiler
+    sb0, sb1 = 2.0, 4.6
+    hx(0.73, sb0, sb1, 0, cz, CONS_SILVER, v=28)
+    smokebox_door(sb1, cz, 0.69, mat=CONS_SILVER)
+    hx(0.3, sb1 + 0.04, sb1 + 0.09, 0, cz, CONS_RED, v=24)
+    ends("63", 0.2, sb1 + 0.1, cz - 0.02, WHITE)
+    hx(rb, -2.2, sb0, 0, cz, blk, v=28)
+    boiler_bands([1.9, 1.0, 0.0, -1.0, -2.0], cz, rb, BRASS, 0.05)
+    hx(0.84, -4.1, -2.2, 0, cz + 0.05, blk, v=28)
+    boiler_bands([-2.3, -4.0], cz + 0.05, 0.84, BRASS, 0.05)
+    # short straight stack
+    sx = 4.1
+    vz(0.3, cz + rb - 0.05, cz + rb + 0.12, sx, 0, BLACK, v=24, r2=0.2)
+    vz(0.2, cz + rb + 0.12, cz + rb + 0.85, sx, 0, BLACK, v=24)
+    vz(0.25, cz + rb + 0.85, cz + rb + 0.93, sx, 0, BLACK, v=28)
+    # round-topped domes, bell, headlight with a 63
+    vz(0.34, cz + rb - 0.12, cz + rb + 0.5, -0.5, 0, blk, v=28, r2=0.3)
+    sph(0.31, (-0.5, 0, cz + rb + 0.5), blk, (1, 1, 0.8))
+    vz(0.2, cz + rb - 0.1, cz + rb + 0.4, 1.3, 0, blk, v=20, r2=0.17)
+    sph(0.18, (1.3, 0, cz + rb + 0.4), blk, (1, 1, 0.8), seg=14)
     vz(0.2, cz + 0.05 + 0.84 - 0.1, cz + 0.05 + 0.84 + 0.2, -3.0, 0, BRASS, v=20, r2=0.18)
     safety_valves(-2.7, cz + 0.05 + 0.84)
-    bell(1.3, cz + rb - 0.05)
-    B((0.4, 0.4, 0.5), (3.4, 0, cz + rb + 0.4), BRASS)
-    B((0.02, 0.28, 0.32), (3.61, 0, cz + rb + 0.42), GLASS)
-    add(bm.cylinder(0.3, 0.2, (3.4, 0, cz + rb + 0.75), BLACK, vertices=4, radius2=0.14))
-    vz(0.02, cz + rb, cz + rb + 0.15, 3.4, 0, BLACK, v=8)
-    # wooden cab
-    x0, x1 = -5.3, -3.2
+    bell(0.4, cz + rb - 0.05)
+    B((0.4, 0.4, 0.5), (4.4, 0, cz + rb + 0.3), blk)
+    B((0.02, 0.28, 0.32), (4.61, 0, cz + rb + 0.32), GLASS)
+    # wooden cab in black, maroon roof, CONSOLIDATION plate
+    x0, x1 = -5.9, -3.8
     for s in (-1, 1):
         y = s * 1.0
-        B((x1 - x0, 0.06, 0.5), ((x0 + x1) / 2, y, fz + 0.3), CONS_WALNUT)
-        B((x1 - x0, 0.06, 0.4), ((x0 + x1) / 2, y, 3.1), CONS_WALNUT)
+        B((x1 - x0, 0.06, 0.5), ((x0 + x1) / 2, y, fz + 0.3), blk)
+        B((x1 - x0, 0.06, 0.4), ((x0 + x1) / 2, y, 3.1), blk)
         for x in (x0 + 0.04, x1 - 0.04, (x0 + x1) / 2):
-            B((0.1, 0.07, 1.6), (x, y, fz + 1.1), CONS_WALNUT)
+            B((0.1, 0.07, 1.6), (x, y, fz + 1.1), blk)
         for x in (x0 + 0.5, x1 - 0.5):
             B((0.55, 0.03, 0.75), (x, y, 2.45), GLASS)
         B((x1 - x0, 0.03, 0.04), ((x0 + x1) / 2, y - s * 0.035, 3.0), BRASS)
-    B((0.07, 2.0, 1.6), (x1, 0, fz + 0.85), CONS_WALNUT)
+        B((1.5, 0.025, 0.2), ((x0 + x1) / 2, y + s * 0.045, fz + 0.4), BRASS)
+    letters("CONSOLIDATION", 0.11, (x0 + x1) / 2, fz + 0.4, 1.05, BLACK)
+    B((0.07, 2.0, 1.6), (x1, 0, fz + 0.85), blk)
     for s in (-1, 1):
         B((0.04, 0.5, 0.55), (x1 + 0.04, s * 0.55, 2.45), GLASS)
-    roof_arc(x0, x1, 1.05, 3.28, 0.26, 0.06, CONS_WALNUT, overhang=0.12)
-    B((0.9, 0.9, 0.06), (-4.2, 0, 3.58), CONS_WALNUT)
-    B((0.9, 0.04, 0.22), (-4.2, 0, 3.66), CONS_WALNUT)
+    roof_arc(x0, x1, 1.05, 3.28, 0.26, 0.06, CONS_MAROON, overhang=0.12)
+    B((0.9, 0.9, 0.06), (-4.8, 0, 3.58), CONS_MAROON)
+    B((0.9, 0.04, 0.22), (-4.8, 0, 3.66), CONS_MAROON)
     B((x1 - x0, 2.0, 0.04), ((x0 + x1) / 2, 0, fz + 0.02), WOOD_DARK)
-    B((0.14, 0.4, 0.14), (-5.4, 0, fz - 0.15), BLACK)
+    B((0.14, 0.4, 0.14), (-6.0, 0, fz - 0.15), BLACK)
     finish_model("eng_consolidation")
 
 
 def tender_consolidation():
-    """An eight-wheeled tender on two bogies, 7.2 m, with a coal pile and a water hatch."""
+    """An eight-wheeled tender on two bogies, 7.2 m, black with LEHIGH VALLEY in white in a lined panel, a coal pile and a water hatch."""
     zf = 1.0
-    B((6.4, 2.3, 0.12), (0, 0, zf), IRON)
-    B((6.8, 2.3, 0.12), (0, 0, zf - 0.06), BLACK)
-    B((6.2, 2.4, 1.1), (0, 0, zf + 0.68), CONS_BLACK)
-    B((6.3, 2.45, 0.06), (0, 0, zf + 1.26), BRASS)
-    B((6.0, 2.2, 0.08), (0, 0, zf + 1.28), CONS_BLACK)
-    B((0.07, 2.4, 0.55), (-3.0, 0, zf + 1.55), CONS_BLACK)
+    B((6.6, 2.3, 0.12), (0, 0, zf), IRON)
+    B((7.0, 2.3, 0.12), (0, 0, zf - 0.06), BLACK)
+    B((6.4, 2.4, 1.1), (0, 0, zf + 0.68), CONS_BLACK)
+    B((6.5, 2.45, 0.06), (0, 0, zf + 1.26), BRASS)
+    B((6.2, 2.2, 0.08), (0, 0, zf + 1.28), CONS_BLACK)
+    B((0.07, 2.4, 0.55), (-3.1, 0, zf + 1.55), CONS_BLACK)
     for s in (-1, 1):
-        B((6.1, 0.07, 0.5), (0.2, s * 1.18, zf + 1.55), CONS_BLACK)
-    B((0.07, 2.4, 0.9), (3.0, 0, zf + 1.45), CONS_BLACK)
-    coal_heap(-2.9, 2.8, 1.1, zf + 1.4, 0.55, 9, n=110)
+        B((6.3, 0.07, 0.5), (0.2, s * 1.18, zf + 1.55), CONS_BLACK)
+        B((5.4, 0.02, 0.03), (0, s * 1.215, zf + 0.25), WHITE)
+        B((5.4, 0.02, 0.03), (0, s * 1.215, zf + 1.1), WHITE)
+        B((0.03, 0.02, 0.88), (-2.7, s * 1.215, zf + 0.675), WHITE)
+        B((0.03, 0.02, 0.88), (2.7, s * 1.215, zf + 0.675), WHITE)
+    letters("LEHIGH VALLEY", 0.3, 0, zf + 0.66, 1.2, WHITE)
+    B((0.07, 2.4, 0.9), (3.1, 0, zf + 1.45), CONS_BLACK)
+    coal_heap(-3.0, 2.9, 1.1, zf + 1.4, 0.55, 9, n=110)
     vz(0.3, zf + 1.28, zf + 1.34, 2.0, 0, IRON, v=20)
     vz(0.02, zf + 1.3, zf + 1.4, 2.2, 0.0, BRASS, v=8)
-    for s in (-1, 1):
-        B((0.04, 0.02, 0.6), (-2.2, s * 1.2, zf + 0.7), BRASS)
-    B((0.5, 0.24, 0.3), (3.45, 0, zf - 0.05), BLACK)
-    B((0.5, 0.24, 0.3), (-3.45, 0, zf - 0.05), BLACK)
-    B((0.14, 0.3, 0.18), (-3.55, 0, zf - 0.1), IRON)
-    for cx in (1.9, -1.9):
+    B((0.5, 0.24, 0.3), (3.5, 0, zf - 0.05), BLACK)
+    B((0.5, 0.24, 0.3), (-3.5, 0, zf - 0.05), BLACK)
+    B((0.14, 0.3, 0.18), (-3.6, 0, zf - 0.1), IRON)
+    for cx in (2.0, -2.0):
         B((2.4, 1.5, 0.14), (cx, 0, 0.75), BLACK)
         for dx in (-0.55, 0.55):
             wheelset(cx + dx, 0.42, BLACK, spokes=10, boss=0.08)
@@ -782,53 +911,63 @@ def tender_consolidation():
 
 
 def stirling():
-    """Great Northern Stirling Single: a 4-2-2 with one 8 ft 1 in driving wheel, domeless boiler, apple green; 8.6 m."""
-    fz, cz, rb = 1.4, 2.2, 0.66
+    """Great Northern Stirling Single No. 1 of 1870, a 4-2-2 in light green: 8.8 m, 2.37 wide, 4.07 high.
+
+    From the game's approved drawing (runda-6; the 1870 drawing and the photos at York): one driver of 8 ft 1 in
+    (R 1.232 m) with a huge splasher of eleven slots and a brass bead, bogie 1.194 m, trailing wheels 2.64 m behind
+    the driver, a boiler 1.33 m across with no dome, a big brass safety-valve cover on the firebox, a smokebox that
+    spreads over the cylinders, a vermilion beam, brown frames, No 1 in gold on the cab.
+    """
+    fz, cz, rb = 1.4, 2.28, 0.665
     gr = GNR_GREEN
-    B((7.7, 2.15, 0.08), (0, 0, fz - 0.04), gr)
+    B((8.0, 2.37, 0.08), (0.1, 0, fz - 0.04), gr)
     for s in (-1, 1):
-        B((7.7, 0.05, 0.22), (0, s * 1.075, fz - 0.11), gr)
-        B((6.8, 0.05, 0.45), (0.0, s * 0.56, 1.0), BLACK)
-    buffers(4.3, 1, 1.05, BEAM_RED)
-    buffers(-4.3, -1, 1.05, BEAM_RED)
-    bogie_wheels([2.95, 1.0], 0.58, BLACK)
+        B((8.0, 0.05, 0.12), (0.1, s * 1.185, fz - 0.06), GNR_BROWN)
+        B((6.8, 0.05, 0.45), (0.0, s * 0.56, 1.0), GNR_BROWN)
+    buffers(4.45, 1, 1.05, GNR_VERM)
+    bogie_wheels([2.95, 1.756], 0.58, gr)
     for s in (-1, 1):
-        B((2.3, 0.06, 0.2), (1.98, s * 0.62, 0.85), BLACK)
+        B((1.5, 0.06, 0.2), (2.35, s * 0.62, 0.85), GNR_BROWN)
     wheelset(-0.55, 1.232, gr, spokes=20, cw=True, boss=0.2, cr=0.0, phase=-0.5)
-    wheelset(-3.1, 0.61, BLACK, spokes=12, boss=0.1)
-    # the huge splasher over the driving wheel, with its brass beading
+    wheelset(-3.19, 0.61, gr, spokes=12, boss=0.1)
+    # the huge splasher over the driving wheel with its brass bead and eleven slots
     for s in (-1, 1):
         y_in, y_out = (0.64, 0.98) if s > 0 else (-0.98, -0.64)
         arcband(-0.55, 1.232, 1.28, 1.32, 0.0, math.pi, y_in, y_out - y_in, gr)
         disc_segment(-0.55, 1.232, 1.32, (y_out - 0.03) if s > 0 else y_in, 0.03, gr)
         arcband(-0.55, 1.232, 1.3, 1.34, 0.02, math.pi - 0.02, (y_out - 0.01) if s > 0 else y_in - 0.01, 0.02, BRASS)
-        B((0.9, 0.02, 0.28), (-0.55, s * 1.005, 1.9), GOLD)
-    # smokebox, domeless boiler, firebox
-    hx(0.69, 3.0, 3.9, 0, cz, SMOKE, v=40)
-    smokebox_door(3.9, cz, 0.65)
-    hx(rb, -1.6, 3.0, 0, cz, gr, v=40)
-    boiler_bands([2.9, 1.9, 0.7, -0.5], cz, rb, BRASS, 0.05)
-    hx(0.72, -2.7, -1.6, 0, cz + 0.05, gr, v=40)
-    B((1.8, 1.55, 0.3), (-2.0, 0, fz + 0.15), gr)
-    # chimney and the polished safety-valve cover
-    cx = 3.55
+        yf = (y_out + 0.006) if s > 0 else (y_in - 0.006)
+        for k in range(11):
+            a = 0.22 + k * (math.pi - 0.44) / 10
+            B((0.3, 0.015, 0.07), (-0.55 + 1.08 * math.cos(a), yf, 1.232 + 1.08 * math.sin(a)), GNR_DARK, rot=(0, -a, 0))
+    # smokebox that spreads over the cylinders, domeless boiler, firebox
+    hx(0.69, 3.0, 3.75, 0, cz, SMOKE, v=28)
+    smokebox_door(3.75, cz, 0.65)
+    B((0.9, 1.5, 0.7), (3.3, 0, 1.2), SMOKE)
+    hx(rb, -1.6, 3.0, 0, cz, gr, v=28)
+    boiler_bands([2.9, 1.9, 0.7, -0.5], cz, rb, WHITE, 0.025)
+    hx(0.72, -2.8, -1.6, 0, cz + 0.05, gr, v=28)
+    B((2.0, 1.55, 0.3), (-2.0, 0, fz + 0.15), gr)
+    # chimney 4.07 m over the rail and the brass safety-valve cover
+    cx = 3.4
     vz(0.2, cz + rb - 0.04, cz + rb + 0.3, cx, 0, SMOKE, v=24, r2=0.15)
-    vz(0.15, cz + rb + 0.3, cz + rb + 0.85, cx, 0, SMOKE, v=24, r2=0.17)
-    vz(0.2, cz + rb + 0.85, cz + rb + 0.95, cx, 0, COPPER, v=28)
-    vz(0.28, cz + 0.05 + 0.7 - 0.1, cz + 0.05 + 0.75, -1.9, 0, BRASS, v=28)
-    sph(0.28, (-1.9, 0, cz + 0.05 + 0.75), BRASS, (1, 1, 0.7))
-    vz(0.04, cz + 0.05 + 0.75, cz + 0.05 + 1.0, -1.9, 0, BRASS, v=8)
-    # cab with a rounded roof
-    B((0.07, 2.0, 1.85), (-2.9, 0, fz + 0.92), gr)
+    vz(0.15, cz + rb + 0.3, cz + rb + 1.0, cx, 0, SMOKE, v=24, r2=0.17)
+    vz(0.2, cz + rb + 1.0, cz + rb + 1.12, cx, 0, SMOKE, v=28)
+    vz(0.2, cz + 0.05 + 0.7 - 0.05, cz + 0.05 + 0.78, -2.0, 0, BRASS, v=28)
+    vz(0.2, cz + 0.05 + 0.78, cz + 0.05 + 1.2, -2.0, 0, BRASS, v=28, r2=0.38)
+    vz(0.38, cz + 0.05 + 1.2, cz + 0.05 + 1.24, -2.0, 0, BRASS, v=28)
+    # cab with a rounded roof, No 1 on its side
+    B((0.07, 2.0, 1.85), (-3.1, 0, fz + 0.92), gr)
     for s in (-1, 1):
-        B((0.04, 0.5, 0.55), (-2.95, s * 0.5, fz + 1.2), GLASS)
-        B((0.04, 0.56, 0.06), (-2.95, s * 0.5, fz + 1.5), BRASS)
-        B((1.45, 0.05, 1.0), (-3.62, s * 0.98, fz + 0.5), gr)
-        B((1.45, 0.03, 0.04), (-3.62, s * 1.0, fz + 1.0), BRASS)
+        B((0.04, 0.5, 0.55), (-3.15, s * 0.5, fz + 1.2), GLASS)
+        B((0.04, 0.56, 0.06), (-3.15, s * 0.5, fz + 1.5), BRASS)
+        B((1.2, 0.05, 1.0), (-3.7, s * 0.98, fz + 0.5), gr)
+        B((1.2, 0.03, 0.04), (-3.7, s * 1.0, fz + 1.0), WHITE)
         B((0.07, 0.07, 1.55), (-4.3, s * 0.98, fz + 0.78), gr)
-    roof_arc(-4.35, -2.88, 1.02, fz + 1.7, 0.2, 0.06, gr, overhang=0.0)
+    letters("No 1", 0.26, -3.7, fz + 0.55, 0.98, GOLD)
+    roof_arc(-4.35, -3.08, 1.02, fz + 1.7, 0.2, 0.06, gr, overhang=0.0)
     B((0.07, 2.0, 0.8), (-4.3, 0, fz + 0.4), gr)
-    # inside cylinders, sandboxes, ashpan hints
+    # beam lettering, inside gear hints
     for s in (-1, 1):
         B((0.7, 0.1, 0.4), (3.0, s * 0.62, 1.05), BLACK)
     B((0.6, 1.3, 0.3), (3.1, 0, 1.25), BLACK)
@@ -836,36 +975,40 @@ def stirling():
 
 
 def tender_stirling():
-    """A six-wheeled GNR tender, 6.4 m, with coal rails and a heaped load; apple green with a black frame."""
+    """A six-wheeled GNR tender, 6.3 m over the buffers: dark green border round a light green panel, G N R in gilt, coal rails."""
     zf = 0.95
     gr = GNR_GREEN
     for s in (-1, 1):
-        B((6.0, 0.08, 0.3), (0, s * 0.66, zf), BLACK)
-    B((6.0, 2.2, 0.1), (0, 0, zf + 0.1), BLACK)
-    B((5.5, 2.28, 1.2), (0, 0, zf + 0.75), gr)
-    B((5.55, 2.33, 0.05), (0, 0, zf + 1.37), GNR_DARK)
+        B((5.6, 0.08, 0.3), (0, s * 0.66, zf), GNR_BROWN)
+    B((5.6, 2.2, 0.1), (0, 0, zf + 0.1), GNR_BROWN)
+    B((5.1, 2.28, 1.2), (0, 0, zf + 0.75), GNR_DARK)
+    B((5.15, 2.33, 0.05), (0, 0, zf + 1.37), GNR_DARK)
     for s in (-1, 1):
-        B((3.5, 0.02, 0.45), (0, s * 1.15, zf + 0.78), GNR_DARK)
-        B((3.3, 0.02, 0.3), (0, s * 1.16, zf + 0.78), gr)
-        B((3.0, 0.02, 0.05), (0, s * 1.165, zf + 0.78), GOLD)
-    B((5.4, 2.2, 0.08), (0, 0, zf + 1.4), gr)
-    B((0.07, 2.28, 0.5), (-2.7, 0, zf + 1.62), gr)
-    B((0.07, 2.28, 0.5), (2.7, 0, zf + 1.62), gr)
+        B((4.4, 0.02, 0.8), (0, s * 1.15, zf + 0.78), gr)
+        for dz in (-0.42, 0.42):
+            B((4.5, 0.02, 0.02), (0, s * 1.16, zf + 0.78 + dz), WHITE)
+        for dx in (-2.22, 2.22):
+            B((0.02, 0.02, 0.86), (dx, s * 1.16, zf + 0.78), WHITE)
+    for x, ch in ((-1.2, "G"), (0, "N"), (1.2, "R")):
+        letters(ch, 0.46, x, zf + 0.8, 1.15, GOLD)
+    B((5.0, 2.2, 0.08), (0, 0, zf + 1.4), GNR_DARK)
+    B((0.07, 2.28, 0.5), (-2.5, 0, zf + 1.62), GNR_DARK)
+    B((0.07, 2.28, 0.5), (2.5, 0, zf + 1.62), GNR_DARK)
     for s in (-1, 1):
-        B((5.4, 0.06, 0.45), (0, s * 1.12, zf + 1.6), gr)
-        for x in (-1.35, 0, 1.35):
+        B((5.0, 0.06, 0.45), (0, s * 1.12, zf + 1.6), GNR_DARK)
+        for x in (-1.3, 0, 1.3):
             B((0.04, 0.05, 0.4), (x, s * 1.12, zf + 1.65), GNR_DARK)
-    coal_heap(-2.6, 1.8, 1.05, zf + 1.65, 0.4, 21)
-    B((0.9, 0.55, 0.05), (2.2, 0, zf + 1.43), IRON)
-    vz(0.2, zf + 1.4, zf + 1.48, 0.9, 0.25, BRASS, v=20)
-    vz(0.03, zf + 1.4, zf + 2.1, 2.62, 1.0, IRON, v=8)
-    hx(0.13, 2.62 - 0.07, 2.62 + 0.07, 1.0, zf + 2.15, IRON, v=14)
-    buffers(3.2, 1, zf, BEAM_RED)
-    buffers(-3.2, -1, zf, BEAM_RED)
-    for x in (-2.1, 0, 2.1):
+    coal_heap(-2.4, 1.6, 1.05, zf + 1.65, 0.4, 21)
+    B((0.9, 0.55, 0.05), (2.0, 0, zf + 1.43), IRON)
+    vz(0.2, zf + 1.4, zf + 1.48, 0.8, 0.25, BRASS, v=20)
+    vz(0.03, zf + 1.4, zf + 2.1, 2.42, 1.0, IRON, v=8)
+    hx(0.13, 2.42 - 0.07, 2.42 + 0.07, 1.0, zf + 2.15, IRON, v=14)
+    buffers(3.13, 1, zf, GNR_VERM)
+    buffers(-3.13, -1, zf, GNR_VERM)
+    for x in (-1.95, 0, 1.95):
         wheelset(x, 0.61, gr, spokes=10, boss=0.1)
         for s in (-1, 1):
-            B((0.4, 0.04, 0.5), (x, s * 0.9, 0.95), BLACK)
+            B((0.4, 0.04, 0.5), (x, s * 0.9, 0.95), GNR_BROWN)
     finish_model("tnd_stirling")
 
 
