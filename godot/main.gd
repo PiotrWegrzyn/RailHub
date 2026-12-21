@@ -49,8 +49,11 @@ var bench := false
 var squares := false
 ## Where the camera looks from: turned `view_yaw` about the vertical and `view_pitch` down. The game's
 ## view is 30 degrees down looking north; `--iso` turns it 45 degrees and tilts it to the true
-## isometric angle, atan(1 / sqrt(2)), about 35.3 degrees, so the sun turns with it.
+## isometric angle, atan(1 / sqrt(2)), about 35.3 degrees, so the sun turns with it. Squares turn
+## only 15 degrees, so their streets run 30 degrees off the screen's sides.
 var view_yaw := 0.0
+var iso := false
+var yaw_given := false
 ## `--persp=N` swaps the parallel view for a lens of N degrees, so what lies further off looks
 ## smaller; the zoom then moves the camera nearer or further rather than widening the view.
 var persp_fov := 0.0
@@ -97,11 +100,12 @@ func _ready() -> void:
 		elif arg == "--squares":
 			squares = true
 		elif arg == "--iso":
-			view_yaw = deg_to_rad(45.0)
+			iso = true
 			view_pitch = atan(1.0 / sqrt(2.0))
 		elif arg.begins_with("--persp="):
 			persp_fov = float(arg.substr(8))
 		elif arg.begins_with("--yaw="):
+			yaw_given = true
 			view_yaw = deg_to_rad(float(arg.substr(6)))
 		elif arg.begins_with("--slot="):
 			slot = float(arg.substr(7))
@@ -113,6 +117,8 @@ func _ready() -> void:
 			bench = true
 		elif arg.begins_with("--off="):
 			off = arg.substr(6).split(",")
+	if iso and not yaw_given:
+		view_yaw = deg_to_rad(15.0 if squares else 45.0)
 	if layout_path != "":
 		_load_layout(layout_path)
 	ground_hi = Vector2(CELL * map_cols + 320.0, ROW * map_rows + 420.0)
