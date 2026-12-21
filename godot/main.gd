@@ -657,7 +657,7 @@ func _town() -> void:
 				for h: float in ([] if "roads" in off else [0.35, 0.8]):
 					var m := (inset0 + inset1) / 2.0 + Vector3.UP * h
 					fence_rails.append(Transform3D(ybasis(fyaw, Vector3(inset0.distance_to(inset1), 0.07, 0.04)), m))
-				for b in 4:
+				for b in (0 if not layout.is_empty() else 4):
 					var off := (b - 1.5) * 2.4
 					beds.append(Transform3D(ybasis(fyaw, Vector3(9.0, 0.18, 1.4)), mid + along * 0.0 + (centre - mid).normalized() * off + Vector3.UP * 0.08))
 				for t in 3:
