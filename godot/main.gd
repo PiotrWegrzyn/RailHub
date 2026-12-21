@@ -28,6 +28,7 @@ const MAP_CELLS := Vector2(10, 6)
 const CURVE := 60.0
 const MAP_CENTRE := Vector3(328.0, 0.0, 190.0)
 const TRACKS_APART := 5.0
+const LAYOUT_ROW := 7
 var slot := 9.0
 var per_cell := 8
 var cm := 72.0
@@ -128,13 +129,22 @@ func _ready() -> void:
 	var lines: Array[Curve3D] = []
 	if layout.is_empty():
 		lines = _fine_lines() if squares else _hex_lines()
+	elif not "rail" in off:
+		lines = _layout_lines()
+		_load_layout(layout_path, _cut_cells(lines))
 	for path in lines:
 		for p in path.get_baked_points():
 			track_points.append(p)
 			for i in range(int(floor(p.x / 2.0)) - 2, int(floor(p.x / 2.0)) + 3):
 				for j in range(int(floor(p.z / 2.0)) - 2, int(floor(p.z / 2.0)) + 3):
 					track_cells[Vector2i(i, j)] = true
-	if not layout.is_empty():
+	if not layout.is_empty() and not lines.is_empty():
+		if squares:
+			station_yaw = _yaw_of(_sq_world(Vector2(10, 0)) - _sq_world(Vector2.ZERO))
+			station_at = _sq_world(Vector2(7.6 * cm, (LAYOUT_ROW + 0.5) * cm - 0.5 * TRACKS_APART))
+		else:
+			station_at = Vector3(CELL * 7.6, 0, ROW * LAYOUT_ROW - 0.5 * TRACKS_APART)
+	elif not layout.is_empty():
 		station_at = town_centre
 	elif squares:
 		station_yaw = _yaw_of(_sq_world(Vector2(10, 0)) - _sq_world(Vector2.ZERO))
@@ -158,12 +168,16 @@ func _ready() -> void:
 	if squares and not layout.is_empty():
 		_layout_sq_town()
 		_layout_farms()
+		if not lines.is_empty():
+			_place("station_1850", station_at + Basis(Vector3.UP, station_yaw) * Vector3(0, 0, -7.6), station_yaw)
 	elif squares:
 		_fine_town()
 		_place("station_1850", station_at + Basis(Vector3.UP, station_yaw) * Vector3(0, 0, -7.6), station_yaw)
 	elif not layout.is_empty():
 		_town()
 		_layout_farms()
+		if not lines.is_empty():
+			_station(lines[0])
 	else:
 		_town()
 		_station(lines[0])
@@ -189,7 +203,7 @@ func _ready() -> void:
 				n.environment.ssil_enabled = false
 				if "post" in off:
 					n.environment.ssao_enabled = false
-	if layout.is_empty():
+	if layout.is_empty() or not lines.is_empty():
 		_train()
 	_camera()
 	if not "window" in off:
@@ -1002,7 +1016,7 @@ func _camera() -> void:
 	cam.far = 520.0 if shot != "far" else 1700.0
 	var back := view_back() * (1000.0 if shot == "far" else 300.0)
 	if not layout.is_empty():
-		target = town_centre
+		target = station_at if shot not in ["far", "mid"] and not track_points.is_empty() else town_centre
 		cam.size = {"far": 640.0, "mid": 300.0}.get(shot, 150.0)
 		if shot == "far":
 			target = sq_centre if squares else Vector3(CELL * map_cols / 2.0, 0, ROW * map_rows / 2.0)
@@ -1496,15 +1510,21 @@ func neighbours(c: Vector2i) -> Array:
 	return out
 
 
-func _load_layout(path: String) -> void:
+func _load_layout(path: String, cut := {}) -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	map_cols = int(data.cols)
 	map_rows = int(data.rows)
 	town_cells = []
+	layout.clear()
+	occupied.clear()
+	forest.clear()
+	flat_cells.clear()
 	var homes := Vector3.ZERO
 	var count := 0
 	for d: Dictionary in data.cells:
 		var c := Vector2i(int(d.i), int(d.j))
+		if cut.has(c) and int(d.terrain) == 0:
+			d.b = []
 		layout[c] = d
 		if int(d.terrain) != 0:
 			flat_cells.append(c)
@@ -1532,6 +1552,45 @@ func _load_layout(path: String) -> void:
 		for c: Vector2i in town_cells:
 			sum += _sq_world((Vector2(c) + Vector2(0.5, 0.5)) * cm)
 		town_centre = sum / maxf(town_cells.size(), 1)
+
+
+## A double main line along one row of the 1850 map from the river east past the map's edge, its
+## station at the west end beside the town, and a single branch leaving it to the north-east, at 60
+## degrees through the hexes' edges or at 45 degrees over the squares' corners.
+func _layout_lines() -> Array[Curve3D]:
+	var lines: Array[Curve3D] = []
+	if squares:
+		var y := (LAYOUT_ROW + 0.5) * cm
+		for k in 2:
+			var yk := y + (k - 0.5) * TRACKS_APART
+			lines.append(_round_line([Vector2(6.15 * cm, yk), Vector2((map_cols + 3) * cm, yk)], 0.0, true))
+		var y1 := y - 0.5 * TRACKS_APART
+		var x1 := 11.5 * cm + (y - y1)
+		lines.append(_round_line([Vector2(10.3 * cm, y1), Vector2(x1, y1), Vector2(x1 + 9.0 * cm, y1 - 9.0 * cm)], 0.0, true))
+		return lines
+	var z := ROW * LAYOUT_ROW
+	for k in 2:
+		var zk := z + (k - 0.5) * TRACKS_APART
+		lines.append(_round_line([Vector2(CELL * 6.6, zk), Vector2(CELL * map_cols + 340.0, zk)], 0.0, false))
+	var z1 := z - 0.5 * TRACKS_APART
+	var up := Vector2(0.5, -0.866)
+	var bend := Vector2(CELL * 11.5 + 0.5 * TRACKS_APART * 0.5 / 0.866, z1)
+	lines.append(_round_line([Vector2(CELL * 10.4, z1), bend, bend + up * 640.0], 0.0, false))
+	return lines
+
+
+## The cells track runs through for more than a few metres: what stood there moves aside.
+func _cut_cells(lines: Array[Curve3D]) -> Dictionary:
+	var hits := {}
+	for path in lines:
+		for p in path.get_baked_points():
+			var c := cell_at(p)
+			hits[c] = hits.get(c, 0) + 1
+	var cut := {}
+	for c: Vector2i in hits:
+		if hits[c] >= 4:
+			cut[c] = true
+	return cut
 
 
 ## The cell a point of the ground lies in, on hexes or on the turned squares.
