@@ -1,0 +1,1314 @@
+"""What the trial's trains are built of: boilers, wheels, rods, pipes, rivets, lettering and loads, in metres.
+
+x runs forward, y to the left and z up from the rail tops, so a train facing right turns its right side, -y, to the
+viewer. Angles are in degrees. Colours are the game's, 0-255.
+
+A `Train` gathers faces and saves them as one glTF model of two meshes: `body`, what shows at every zoom, and
+`fine`, what is drawn only up close (`with train.fine():`), such as rivets, bolts, gauges and thin pipes.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+import sys
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
+from itertools import combinations, pairwise
+from pathlib import Path
+from typing import NamedTuple
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector, noise
+from mathutils.geometry import normal, tessellate_polygon
+
+type Point = Sequence[float]
+type Outline = list[tuple[float, float]]
+
+REST = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+OUT = Path(REST[0]) if REST else Path(__file__).resolve().parents[1] / "models"
+
+RAIL = 0.7535
+"""From the middle of the track to the middle of a rail's head."""
+WHEEL_BACK = 0.68
+"""From the middle of the track to the back of a wheel: 1.36 m between a pair."""
+TYRE = 0.135
+"""How wide a tyre is, from its flange to its outer face."""
+
+FINISHES = {
+    "gloss": (0.35, 0.0),
+    "paint": (0.5, 0.0),
+    "matte": (0.95, 0.0),
+    "metal": (0.3, 0.8),
+    "iron": (0.5, 0.5),
+    "glass": (0.08, 0.0),
+}
+"""Roughness and metalness of each finish. A model draws once for every finish it uses, so there are only these."""
+
+FONTS = {
+    "block": "Arial Bold.ttf",
+    "narrow": "DIN Condensed Bold.ttf",
+    "gill": "GillSans.ttc",
+    "roman": "Times New Roman Bold.ttf",
+    "slab": "Rockwell.ttc",
+    "clarendon": "SuperClarendon.ttc",
+    "engraved": "Copperplate.ttc",
+}
+"""The Mac's own fonts, by the look of their letters. They stand in for free ones until anything is given out."""
+FONT_FOLDER = Path("/System/Library/Fonts/Supplemental")
+
+
+class Paint(NamedTuple):
+    rgb: tuple[float, float, float]
+    finish: str = "paint"
+
+    def shaded(self, by: float) -> Paint:
+        """The same paint lighter (over 1) or darker."""
+        return Paint(tuple(min(255.0, c * by) for c in self.rgb), self.finish)
+
+    def varied(self, rng: random.Random, spread: float = 0.08) -> Paint:
+        """A board, a log or a lump of it, a little lighter or darker than its neighbours."""
+        return self.shaded(1.0 + rng.uniform(-spread, spread))
+
+    def as_(self, finish: str) -> Paint:
+        return Paint(self.rgb, finish)
+
+
+STEEL = Paint((168, 170, 174), "metal")
+IRON = Paint((62, 63, 66), "iron")
+BLACK = Paint((30, 30, 32))
+SMOKEBOX = Paint((38, 38, 40), "matte")
+BRASS = Paint((196, 156, 74), "metal")
+COPPER = Paint((190, 106, 64), "metal")
+GLASS = Paint((28, 38, 44), "glass")
+WHITE = Paint((226, 220, 206))
+COAL = Paint((34, 34, 37), "matte")
+OAK = Paint((132, 98, 66), "matte")
+DUST = (104, 92, 76)
+SOOT = (30, 29, 30)
+
+GOLDEN = (1 + math.sqrt(5)) / 2
+TIPS = [
+    Vector(p) for a in (-1, 1) for b in (-GOLDEN, GOLDEN) for p in ((a, b, 0), (0, a, b), (b, 0, a))
+]
+TWENTY = [
+    three
+    for three in combinations(range(12), 3)
+    if all(abs((TIPS[i] - TIPS[j]).length - 2.0) < 0.01 for i, j in combinations(three, 2))
+]
+"""The corners and sides of a twenty-sided lump."""
+
+
+def arc(cu: float, cv: float, r: float, start: float, end: float, n: int = 12) -> Outline:
+    turns = [math.radians(start + (end - start) * i / n) for i in range(n + 1)]
+    return [(cu + r * math.cos(a), cv + r * math.sin(a)) for a in turns]
+
+
+def circle(cu: float, cv: float, r: float, n: int = 32) -> Outline:
+    return arc(cu, cv, r, 0.0, 360.0, n)[:-1]
+
+
+def rect(u0: float, u1: float, v0: float, v1: float, r: float = 0.0, n: int = 5) -> Outline:
+    """A rectangle with corners rounded by r or, where r is below nothing, cut in as on a Victorian panel."""
+    if not r:
+        return [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+    corners = ((u1, v0, -90.0), (u1, v1, 0.0), (u0, v1, 90.0), (u0, v0, 180.0))
+    out: Outline = []
+    for u, v, turn in corners:
+        if r > 0:
+            out += arc(
+                u - r * (1 if u == u1 else -1),
+                v - r * (1 if v == v1 else -1),
+                r,
+                turn,
+                turn + 90.0,
+                n,
+            )
+        else:
+            out += arc(u, v, -r, turn + 270.0, turn + 180.0, n)
+    return out
+
+
+def rounded(
+    points: Sequence[tuple[float, float]], r: float | Sequence[float], n: int = 5
+) -> Outline:
+    """An outline with its corners rounded, by one radius or one for each corner."""
+    out: Outline = []
+    for i, p in enumerate(points):
+        radius = r if isinstance(r, int | float) else r[i]
+        out += [
+            (q.x, q.y) for q in _bend(points[i - 1], p, points[(i + 1) % len(points)], radius, n)
+        ]
+    return out
+
+
+def _bend(before: Point, at: Point, after: Point, radius: float, n: int) -> list[Vector]:
+    """The points a line runs through where it turns at a corner on a curve of a radius."""
+    p, a, b = Vector(at), Vector(before), Vector(after)
+    into, out = (p - a), (b - p)
+    if radius <= 0 or not into.length or not out.length:
+        return [p]
+    turn = into.angle(out)
+    if turn < 0.02 or turn > math.pi - 0.02:
+        return [p]
+    run = min(radius * math.tan(turn / 2), 0.49 * into.length, 0.49 * out.length)
+    start, end = p - into.normalized() * run, p + out.normalized() * run
+    steps = [i / n for i in range(n + 1)]
+    return [start * (1 - t) ** 2 + p * 2 * t * (1 - t) + end * t**2 for t in steps]
+
+
+def spaced(a: Point, b: Point, step: float, ends: bool = True) -> list[Vector]:
+    """Points evenly along a line about a step apart, for rivets and bolts."""
+    start, end = Vector(a), Vector(b)
+    n = max(1, round((end - start).length / step))
+    return [start.lerp(end, i / n) for i in range(0 if ends else 1, n + 1 if ends else n)]
+
+
+def around(centre: Point, axis: Point, r: float, n: int, start: float = 0.0) -> list[Vector]:
+    """Points evenly round a circle about an axis, the first at the top."""
+    first, second = _across(Vector(axis).normalized())
+    turns = [math.radians(start + 360.0 * i / n) for i in range(n)]
+    return [Vector(centre) + (first * math.cos(a) + second * math.sin(a)) * r for a in turns]
+
+
+def _across(axis: Vector) -> tuple[Vector, Vector]:
+    """Two ways across an axis, the first upwards or, along an upright one, forwards."""
+    up = Vector((1, 0, 0)) if abs(axis.z) > 0.99 else Vector((0, 0, 1))
+    first = (up - axis * up.dot(axis)).normalized()
+    return first, axis.cross(first)
+
+
+def _anticlockwise(outline: Sequence[tuple[float, float]]) -> Outline:
+    points = list(outline)
+    twice = sum(
+        a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:] + points[:1], strict=True)
+    )
+    return points if twice > 0 else points[::-1]
+
+
+PLANES: dict[str, Callable[[float, float, float], Vector]] = {
+    "side": lambda u, v, w: Vector((u, w, v)),
+    "front": lambda u, v, w: Vector((w, u, v)),
+    "top": lambda u, v, w: Vector((u, v, w)),
+}
+"""Where an outline lies: (x, z) on a side, (y, z) across the front and (x, y) seen from above."""
+
+FACES: dict[str, tuple[str, int]] = {
+    "right": ("side", -1),
+    "left": ("side", 1),
+    "front": ("front", 1),
+    "back": ("front", -1),
+    "top": ("top", 1),
+}
+"""The way each face of a train turns, by the plane it lies in. The right side is the viewer's."""
+
+
+class Train:
+    """One vehicle, gathered face by face."""
+
+    def __init__(self) -> None:
+        self.faces: list[tuple[list[Vector], Paint, bool]] = []
+        self._fine = False
+        self._grime: Callable[[Vector, Vector, tuple[float, ...]], tuple[float, ...]] | None = None
+
+    def face(self, points: Iterable[Point], paint: Paint, outward: Point | None = None) -> None:
+        """A flat face, its corners anticlockwise from outside, or turned to face `outward`."""
+        corners = [Vector(p) for p in points]
+        if outward is not None and normal(corners).dot(Vector(outward)) < 0:
+            corners.reverse()
+        self.faces.append((corners, paint, self._fine))
+
+    @contextmanager
+    def fine(self) -> Iterator[None]:
+        """What is drawn in here shows only up close."""
+        before, self._fine = self._fine, True
+        yield
+        self._fine = before
+
+    @contextmanager
+    def both_sides(self) -> Iterator[None]:
+        """What is drawn in here, on one side, stands on the other too. Lettering goes on each side by itself."""
+        start = len(self.faces)
+        yield
+        self.faces += [
+            ([Vector((p.x, -p.y, p.z)) for p in reversed(points)], paint, fine)
+            for points, paint, fine in self.faces[start:]
+        ]
+
+    @contextmanager
+    def moved(
+        self, x: float = 0.0, y: float = 0.0, z: float = 0.0, turn: float = 0.0, axis: str = "Z"
+    ) -> Iterator[None]:
+        """What is drawn in here, about the origin, stands turned about an axis and moved, as a bogie is."""
+        start = len(self.faces)
+        yield
+        place = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, axis)
+        self.faces[start:] = [
+            ([place @ p for p in points], *rest) for points, *rest in self.faces[start:]
+        ]
+
+    # Plain shapes
+
+    def box(
+        self,
+        x: tuple[float, float],
+        y: tuple[float, float],
+        z: tuple[float, float],
+        paint: Paint,
+        chamfer: float = 0.0,
+        edge: Paint | None = None,
+    ) -> None:
+        """A block. A chamfer of a few millimetres gives its edges the light a real one catches, in its own paint or
+        another, such as the dark of a gap between boards."""
+        middle = Vector((sum(x) / 2, sum(y) / 2, sum(z) / 2))
+        ends = tuple(tuple(sorted(e)) for e in (x, y, z))
+        if not chamfer:
+            for axis in range(3):
+                a, b = (axis + 1) % 3, (axis + 2) % 3
+                for side in range(2):
+                    corners = []
+                    for i, j in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                        p = [0.0, 0.0, 0.0]
+                        p[axis], p[a], p[b] = ends[axis][side], ends[a][i], ends[b][j]
+                        corners.append(Vector(p))
+                    way = Vector((0, 0, 0))
+                    way[axis] = 2 * side - 1
+                    self.face(corners, paint, way)
+            return
+
+        def corner(which: tuple[int, int, int], flat: int) -> Vector:
+            """A corner's point on the face across the flat axis, drawn in from the other two."""
+            return Vector(
+                [
+                    ends[i][which[i]] + (0.0 if i == flat else chamfer * (1 - 2 * which[i]))
+                    for i in range(3)
+                ]
+            )
+
+        for axis in range(3):
+            a, b = (axis + 1) % 3, (axis + 2) % 3
+            for side in range(2):
+                ring = []
+                for i, j in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                    which = [0, 0, 0]
+                    which[axis], which[a], which[b] = side, i, j
+                    ring.append(tuple(which))
+                way = Vector((0, 0, 0))
+                way[axis] = 2 * side - 1
+                self.face([corner(w, axis) for w in ring], paint, way)
+            for i in range(2):
+                for j in range(2):
+                    low, high = [0, 0, 0], [0, 0, 0]
+                    low[axis], high[axis] = 0, 1
+                    low[a] = high[a] = i
+                    low[b] = high[b] = j
+                    line = [
+                        corner(tuple(low), a),
+                        corner(tuple(high), a),
+                        corner(tuple(high), b),
+                        corner(tuple(low), b),
+                    ]
+                    self.face(line, edge or paint, sum(line, Vector()) / 4 - middle)
+        for i in range(8):
+            which = (i & 1, i >> 1 & 1, i >> 2 & 1)
+            tip = [corner(which, axis) for axis in range(3)]
+            self.face(tip, edge or paint, sum(tip, Vector()) / 3 - middle)
+
+    def turned(
+        self,
+        a: Point,
+        b: Point,
+        profile: Sequence[tuple[float, float]],
+        paint: Paint,
+        sides: int = 32,
+        closed: bool = False,
+        caps: bool = True,
+        start: float = 0.0,
+        sweep: float = 360.0,
+    ) -> None:
+        """A round body about the line from a towards b, such as a boiler, a dome, a chimney or a gauge.
+
+        The profile is (metres from a, radius), along the line. A closed one comes back on its inside, so a ring or a
+        hollow chimney is one. A sweep under 360 is a part of the round, from `start` degrees off the top.
+        """
+        foot = Vector(a)
+        axis = (Vector(b) - foot).normalized()
+        first, second = _across(axis)
+        whole = sweep >= 359.99
+        turns = [math.radians(start + sweep * i / sides) for i in range(sides + (not whole))]
+        ways = [first * math.cos(t) + second * math.sin(t) for t in turns]
+        rings = [[foot + axis * along + way * r for way in ways] for along, r in profile]
+        steps = len(profile) if closed else len(profile) - 1
+        for k in range(steps):
+            here, there = rings[k], rings[(k + 1) % len(rings)]
+            r0, r1 = profile[k][1], profile[(k + 1) % len(profile)][1]
+            if max(r0, r1) < 1e-6:
+                continue
+            for i in range(sides):
+                j = (i + 1) % len(ways)
+                corners = [here[i], here[j], there[j], there[i]]
+                if r0 < 1e-6:
+                    corners = [here[i], there[j], there[i]]
+                elif r1 < 1e-6:
+                    corners = [here[i], here[j], there[i]]
+                self.face(corners, paint)
+        if caps and whole and not closed:
+            for ring, r, way in (
+                (rings[0], profile[0][1], -axis),
+                (rings[-1], profile[-1][1], axis),
+            ):
+                if r > 1e-6:
+                    self.face(ring, paint, way)
+
+    def tube(self, a: Point, b: Point, r: float, paint: Paint, sides: int = 16) -> None:
+        """A plain round bar from a to b."""
+        self.turned(a, b, [(0.0, r), ((Vector(b) - Vector(a)).length, r)], paint, sides)
+
+    def ball(self, at: Point, r: float, paint: Paint, sides: int = 16, squash: float = 1.0) -> None:
+        rows = max(4, sides // 2)
+        turns = [math.pi * i / rows for i in range(rows + 1)]
+        profile = [(-r * squash * math.cos(t), r * math.sin(t)) for t in turns]
+        self.turned(at, Vector(at) + Vector((0, 0, 1)), profile, paint, sides)
+
+    def seated(
+        self,
+        x: float,
+        boiler: tuple[float, float],
+        profile: Sequence[tuple[float, float]],
+        paint: Paint,
+        flare: float = 0.1,
+        sides: int = 40,
+        caps: bool = True,
+        y: float = 0.0,
+    ) -> None:
+        """A chimney, dome or safety valve casing upright on a boiler of a middle height and radius.
+
+        The profile is (height over the boiler's top, radius). Its foot follows the boiler's round and levels out over
+        `flare` metres, as a real casing's skirt does.
+        """
+        middle, r_boiler = boiler
+        top = middle + r_boiler
+        turns = [math.tau * i / sides for i in range(sides)]
+
+        def ring(height: float, r: float) -> list[Vector]:
+            level = min(1.0, height / flare) if flare else 1.0
+            out = []
+            for t in turns:
+                across = y + r * math.sin(t)
+                drop = r_boiler - math.sqrt(max(0.0, r_boiler**2 - across**2))
+                out.append(
+                    Vector((x + r * math.cos(t), across, top + height - drop * (1.0 - level)))
+                )
+            return out
+
+        rings = [ring(h, r) for h, r in profile]
+        for low, high in pairwise(rings):
+            for i in range(sides):
+                j = (i + 1) % sides
+                self.face([low[i], low[j], high[j], high[i]], paint)
+        if caps and profile[-1][1] > 1e-6:
+            self.face(rings[-1], paint, (0, 0, 1))
+
+    def pipe(
+        self,
+        points: Sequence[Point],
+        r: float,
+        paint: Paint,
+        sides: int = 10,
+        bend: float | None = None,
+        closed: bool = False,
+    ) -> None:
+        """A round pipe, rail or wire through some points, bent at each on a radius (three times its own if not said)."""
+        spots = [Vector(p) for p in points]
+        radius = 3 * r if bend is None else bend
+        line: list[Vector] = []
+        for i, p in enumerate(spots):
+            if not closed and i in (0, len(spots) - 1):
+                line.append(p)
+            else:
+                line += _bend(spots[i - 1], p, spots[(i + 1) % len(spots)], radius, 4)
+        self._swept(
+            line,
+            [
+                (r * math.cos(t), r * math.sin(t))
+                for t in (math.tau * i / sides for i in range(sides))
+            ],
+            paint,
+            closed,
+        )
+
+    def bar(
+        self,
+        points: Sequence[Point],
+        width: float,
+        height: float,
+        paint: Paint,
+        up: Point = (0, 0, 1),
+    ) -> None:
+        """A flat bar through some points, `width` across and `height` along the way `up`."""
+        w, h = width / 2, height / 2
+        self._swept(
+            [Vector(p) for p in points], [(h, -w), (h, w), (-h, w), (-h, -w)], paint, up=Vector(up)
+        )
+
+    def _swept(
+        self,
+        line: list[Vector],
+        section: list[tuple[float, float]],
+        paint: Paint,
+        closed: bool = False,
+        up: Vector | None = None,
+    ) -> None:
+        """A section carried along a line without twisting."""
+        n = len(line)
+        ways = []
+        for i in range(n):
+            before = line[i] - line[i - 1] if closed or i else line[1] - line[0]
+            after = line[(i + 1) % n] - line[i] if closed or i < n - 1 else before
+            ways.append((before.normalized() + after.normalized()).normalized())
+        first = _across(ways[0])[0] if up is None else (up - ways[0] * up.dot(ways[0])).normalized()
+        rings = []
+        for i, way in enumerate(ways):
+            if i:
+                first = ways[i - 1].rotation_difference(way) @ first
+            if up is not None:
+                first = (up - way * up.dot(way)).normalized()
+            second = way.cross(first)
+            rings.append([line[i] + first * a + second * b for a, b in section])
+        for i in range(n if closed else n - 1):
+            here, there = rings[i], rings[(i + 1) % n]
+            middle = (line[i] + line[(i + 1) % n]) / 2
+            for k in range(len(section)):
+                j = (k + 1) % len(section)
+                corners = [here[k], here[j], there[j], there[k]]
+                self.face(corners, paint, sum(corners, Vector()) / 4 - middle)
+        if not closed:
+            self.face(rings[0], paint, -ways[0])
+            self.face(rings[-1], paint, ways[-1])
+
+    def sheet(
+        self,
+        plane: str,
+        outline: Sequence[tuple[float, float]],
+        across: tuple[float, float],
+        paint: Paint,
+        holes: Sequence[Sequence[tuple[float, float]]] = (),
+        edge: Paint | None = None,
+    ) -> None:
+        """A plate cut to an outline, with holes right through it: frames, splashers, cab sides, rods.
+
+        It lies on the "side" (x, z), across the "front" (y, z) or on "top" (x, y), from one end to the other across.
+        """
+        place = PLANES[plane]
+        low, high = sorted(across)
+        origin = place(0, 0, 0)
+        axis = place(0, 0, 1) - origin
+        loops = [_anticlockwise(outline)] + [_anticlockwise(hole)[::-1] for hole in holes]
+        for w, way in ((low, -axis), (high, axis)):
+            if holes:
+                flat = [p for loop in loops for p in loop]
+                for tri in tessellate_polygon(
+                    [[Vector((u, v, 0.0)) for u, v in loop] for loop in loops]
+                ):
+                    self.face([place(*flat[i], w) for i in tri], paint, way)
+            else:
+                self.face([place(u, v, w) for u, v in loops[0]], paint, way)
+        for loop in loops:
+            for (u0, v0), (u1, v1) in zip(loop, loop[1:] + loop[:1], strict=True):
+                corners = [
+                    place(u0, v0, low),
+                    place(u1, v1, low),
+                    place(u1, v1, high),
+                    place(u0, v0, high),
+                ]
+                self.face(corners, edge or paint, place(v1 - v0, u0 - u1, 0) - origin)
+
+    def loft(self, sections: Sequence[Sequence[Point]], paint: Paint, caps: bool = True) -> None:
+        """A skin over sections of as many points each: fireboxes, saddles, tapered barrels, curved cab roofs."""
+        rows = [[Vector(p) for p in section] for section in sections]
+        middles = [sum(row, Vector()) / len(row) for row in rows]
+        for k in range(len(rows) - 1):
+            middle = (middles[k] + middles[k + 1]) / 2
+            for i in range(len(rows[k])):
+                j = (i + 1) % len(rows[k])
+                corners = [rows[k][i], rows[k][j], rows[k + 1][j], rows[k + 1][i]]
+                self.face(corners, paint, sum(corners, Vector()) / 4 - middle)
+        if caps:
+            self.face(rows[0], paint, middles[0] - middles[1])
+            self.face(rows[-1], paint, middles[-1] - middles[-2])
+
+    # What holds it together
+
+    def rivets(self, points: Iterable[Point], way: Point, paint: Paint, r: float = 0.014) -> None:
+        """Round heads standing out of a plate, always fine. `spaced` and `around` lay their rows."""
+        out = Vector(way).normalized()
+        with self.fine():
+            for p in points:
+                self.turned(
+                    p,
+                    Vector(p) + out,
+                    [(0.0, r), (0.55 * r, 0.8 * r), (0.8 * r, 0.0)],
+                    paint,
+                    6,
+                    caps=False,
+                )
+
+    def bolts(
+        self, points: Iterable[Point], way: Point, paint: Paint = IRON, r: float = 0.018
+    ) -> None:
+        """Hexagon heads, always fine."""
+        out = Vector(way).normalized()
+        with self.fine():
+            for p in points:
+                self.turned(p, Vector(p) + out, [(0.0, r), (1.1 * r, r)], paint, 6)
+
+    def bands(
+        self, xs: Iterable[float], boiler: tuple[float, float], paint: Paint, width: float = 0.05
+    ) -> None:
+        """Bands round a boiler of a middle height and radius, a few millimetres proud of its cladding."""
+        middle, r = boiler
+        ring = [
+            (0.0, r + 0.002),
+            (0.004, r + 0.007),
+            (width - 0.004, r + 0.007),
+            (width, r + 0.002),
+        ]
+        for x in xs:
+            self.turned((x - width / 2, 0, middle), (x + 1, 0, middle), ring, paint, 48, caps=False)
+
+    def lining(
+        self,
+        side: str,
+        at: float,
+        line: Sequence[tuple[float, float]],
+        width: float,
+        paint: Paint,
+        closed: bool = True,
+        lift: float = 0.002,
+    ) -> None:
+        """A painted line on a face: at is where that face stands, the line's points lie in its plane."""
+        plane, way = FACES[side]
+        place = PLANES[plane]
+        points = [Vector(p) for p in line]
+        n = len(points)
+        inner, outer = [], []
+        for i, p in enumerate(points):
+            before = (
+                (p - points[i - 1]).normalized() if closed or i else (points[1] - p).normalized()
+            )
+            after = (points[(i + 1) % n] - p).normalized() if closed or i < n - 1 else before
+            across = Vector((-(before + after).y, (before + after).x)).normalized()
+            reach = width / 2 / max(0.35, across.dot(Vector((-before.y, before.x))))
+            inner.append(p - across * reach)
+            outer.append(p + across * reach)
+        w = at + way * lift
+        out = place(0, 0, way) - place(0, 0, 0)
+        for i in range(n if closed else n - 1):
+            j = (i + 1) % n
+            self.face(
+                [place(q.x, q.y, w) for q in (inner[i], inner[j], outer[j], outer[i])], paint, out
+            )
+
+    def lettering(
+        self,
+        words: str,
+        side: str,
+        at: float,
+        middle: tuple[float, float],
+        height: float,
+        paint: Paint,
+        font: str = "block",
+        length: float | None = None,
+        shade: Paint | None = None,
+        depth: float = 0.004,
+        turn: float = 0.0,
+    ) -> None:
+        """Real letters on a face, about a middle in its plane, capitals of a height and, if given, words of a length.
+
+        They read the right way round on every face. A shade stands below and beside them, as on Victorian tenders.
+        """
+        plane, way = FACES[side]
+        place = PLANES[plane]
+        reading = -1 if side in ("left", "back") else 1
+        flat, low, high, cap = _glyphs(words, font)
+        tall = height / cap
+        wide = length / (high - low) if length else tall
+        spin = Matrix.Rotation(math.radians(turn), 2)
+        out = place(0, 0, way) - place(0, 0, 0)
+        copies = [(paint, (0.0, 0.0), depth)]
+        if shade:
+            copies.append((shade, (0.09 * height, -0.09 * height), depth / 2))
+        for colour, (du, dv), proud in copies:
+            for corners in flat:
+                points = []
+                for q in corners:
+                    p = spin @ Vector(
+                        ((q.x - (low + high) / 2) * wide + du, (q.y - cap / 2) * tall + dv)
+                    )
+                    points.append(
+                        place(middle[0] + reading * p.x, middle[1] + p.y, at + way * proud)
+                    )
+                self.face(points, colour, out)
+
+    # Wheels and motion. Every wheel, crank and rod goes through these, so that they can be made to turn one day.
+
+    def wheels(
+        self,
+        x: float,
+        r: float,
+        paint: Paint,
+        spokes: int = 12,
+        tyre: Paint = STEEL,
+        rim: Paint | None = None,
+        spoke: tuple[float, float] = (0.075, 0.05),
+        boss: float = 0.13,
+        crank: float = 0.0,
+        angle: float = 0.0,
+        weight: tuple[float, float] | None = None,
+        pin: float = 0.12,
+        sides: int = 56,
+        y: float = WHEEL_BACK,
+    ) -> dict[int, tuple[float, float]]:
+        """A pair of wheels on their axle, standing on the rails at x.
+
+        `rim` paints the tyre's outer face, `spoke` is how wide each is at the boss and at the rim, and none make a
+        plain disc. `crank` is the throw of the pins and `angle` where the right side's stands from straight ahead,
+        the left side's a quarter of a turn on; `weight` is how many degrees a balance weight takes across from it and
+        how deep. Gives back where the pins are, {-1: (x, z) on the right, 1: on the left}, for `rod`.
+        """
+        pins = {}
+        for s in (-1, 1):
+            back, out = Vector((x, s * y, r)), Vector((x, s * (y + 1), r))
+            inner = r - 0.065
+            tread = [
+                (0.0, inner),
+                (0.0, r + 0.012),
+                (0.008, r + 0.028),
+                (0.022, r + 0.028),
+                (0.034, r + 0.006),
+                (0.042, r),
+            ]
+            self.turned(
+                back,
+                out,
+                [*tread, (TYRE - 0.01, r - 0.004), (TYRE, r - 0.012)],
+                tyre,
+                sides,
+                caps=False,
+            )
+            self.turned(
+                back, out, [(TYRE, r - 0.012), (TYRE, inner)], rim or tyre, sides, caps=False
+            )
+            felloe = [
+                (0.02, inner - 0.05),
+                (0.02, inner),
+                (TYRE - 0.02, inner),
+                (TYRE - 0.02, inner - 0.05),
+            ]
+            self.turned(back, out, felloe, paint, sides, closed=True)
+            hub = min(boss, 0.4 * r)
+            self.turned(
+                back, out, [(-0.02, hub * 0.9), (0.14, hub), (0.155, hub * 0.85)], paint, 24
+            )
+            self.turned(back, out, [(0.155, 0.055), (0.165, 0.05)], STEEL, 16)
+            turn = angle + (0.0 if s < 0 else 90.0)
+            if spokes:
+                self._spokes(
+                    x, s * (y + TYRE / 2), r, hub * 0.9, inner - 0.045, spokes, spoke, turn, paint
+                )
+            else:
+                self.turned(
+                    back,
+                    out,
+                    [(0.05, hub), (0.09, hub), (0.07, inner), (0.04, inner)],
+                    paint,
+                    sides,
+                    closed=True,
+                )
+            if weight:
+                self._weight(
+                    x,
+                    r,
+                    inner - 0.04,
+                    turn + 180.0,
+                    *weight,
+                    s * (y + 0.03),
+                    s * (y + TYRE - 0.015),
+                    paint,
+                )
+            if crank:
+                away = math.radians(turn)
+                at = (x + crank * math.cos(away), r + crank * math.sin(away))
+                web = _hull((x, r), hub * 0.95, at, 0.095)
+                self.sheet("side", web, (s * (y + 0.06), s * (y + 0.15)), paint)
+                self.tube(
+                    (at[0], s * (y + 0.14), at[1]),
+                    (at[0], s * (y + 0.15 + pin), at[1]),
+                    0.045,
+                    STEEL,
+                )
+                pins[s] = at
+        self.tube((x, -y, r), (x, y, r), 0.08, IRON)
+        return pins
+
+    def _spokes(
+        self,
+        x: float,
+        y: float,
+        r: float,
+        low: float,
+        high: float,
+        n: int,
+        size: tuple[float, float],
+        turn: float,
+        paint: Paint,
+    ) -> None:
+        oval = [(math.cos(a), math.sin(a)) for a in (math.tau * i / 8 for i in range(8))]
+        for k in range(n):
+            a = math.radians(turn + 360.0 * k / n)
+            along, across = (
+                Vector((math.cos(a), 0, math.sin(a))),
+                Vector((-math.sin(a), 0, math.cos(a))),
+            )
+            rings = []
+            for reach, wide, deep in ((low, size[0], 0.075), (high, size[1], 0.05)):
+                foot = Vector((x, y, r)) + along * reach
+                rings.append(
+                    [foot + across * c * wide / 2 + Vector((0, d * deep / 2, 0)) for c, d in oval]
+                )
+            self.loft(rings, paint, caps=False)
+
+    def _weight(
+        self,
+        x: float,
+        r: float,
+        reach: float,
+        turn: float,
+        wide: float,
+        deep: float,
+        y0: float,
+        y1: float,
+        paint: Paint,
+    ) -> None:
+        """A crescent inside the rim, across from the crank."""
+        outer = arc(x, r, reach, turn - wide / 2, turn + wide / 2, 16)
+        inner = []
+        for i in range(17):
+            share = 2 * i / 16 - 1
+            a = math.radians(turn - share * wide / 2)
+            near = reach - deep * (1 - share**2)
+            inner.append((x + near * math.cos(a), r + near * math.sin(a)))
+        self.sheet("side", outer + inner[1:-1], (y0, y1), paint)
+
+    def rod(
+        self,
+        a: tuple[float, float],
+        b: tuple[float, float],
+        y: float,
+        paint: Paint = STEEL,
+        ends: tuple[float, float] = (0.085, 0.085),
+        width: float = 0.08,
+        thick: float = 0.05,
+        flute: bool = False,
+    ) -> None:
+        """A coupling or connecting rod between two pins (x, z), its inner face y metres out to the side y points.
+
+        `ends` are its bosses' radii. A fluted one is milled out along its outer face.
+        """
+        s = 1 if y > 0 else -1
+        start, end = Vector(a), Vector(b)
+        along = (end - start).normalized()
+        across = Vector((-along.y, along.x))
+        reach = (end - start).length
+        shape: Outline = []
+        for at, r, turn in ((0.0, ends[0], 0.0), (reach, ends[1], 180.0)):
+            lean = math.degrees(math.asin(min(0.99, width / 2 / r)))
+            shape += arc(at, 0.0, r, turn + lean, turn + 360.0 - lean, 18)
+
+        def lay(points: Outline) -> Outline:
+            return [tuple(start + along * u + across * v) for u, v in points]
+
+        slot = rect(
+            ends[0] * 1.25, reach - ends[1] * 1.25, -0.28 * width, 0.28 * width, 0.27 * width, 4
+        )
+        if flute:
+            self.sheet("side", lay(shape), (y, y + s * (thick - 0.015)), paint)
+            self.sheet(
+                "side", lay(shape), (y + s * (thick - 0.015), y + s * thick), paint, [lay(slot)]
+            )
+        else:
+            self.sheet("side", lay(shape), (y, y + s * thick), paint)
+        for at in (start, end):
+            foot = (at.x, y + s * thick, at.y)
+            self.turned(
+                foot,
+                (at.x, y + s * 9, at.y),
+                [(0.0, 0.05), (0.012, 0.05), (0.018, 0.043)],
+                paint,
+                20,
+            )
+            self.bolts([(at.x, y + s * (thick + 0.018), at.y)], (0, s, 0), paint, 0.024)
+
+    def cylinder(
+        self,
+        x: tuple[float, float],
+        y: float,
+        z: float,
+        r: float,
+        paint: Paint,
+        cover: Paint = STEEL,
+        studs: int = 12,
+    ) -> None:
+        """A steam cylinder lying along the engine: a clad barrel, a flange at each end and the front's domed cover."""
+        back, front = sorted(x)
+        long = front - back
+        barrel = [
+            (0.0, r + 0.03),
+            (0.035, r + 0.03),
+            (0.04, r),
+            (long - 0.04, r),
+            (long - 0.035, r + 0.03),
+            (long, r + 0.03),
+        ]
+        self.turned((back, y, z), (front, y, z), barrel, paint, 32)
+        dome = [
+            (0.0, r + 0.022),
+            (0.02, r + 0.02),
+            (0.028, 0.72 * r),
+            (0.055, 0.6 * r),
+            (0.066, 0.25 * r),
+            (0.068, 0.0),
+        ]
+        self.turned((front, y, z), (front + 1, y, z), dome, cover, 32)
+        self.turned(
+            (back, y, z),
+            (back - 1, y, z),
+            [(0.0, 0.6 * r), (0.05, 0.5 * r), (0.09, 0.32 * r)],
+            cover,
+            24,
+        )
+        self.bolts(
+            around((front + 0.02, y, z), (1, 0, 0), 0.86 * r + 0.01, studs), (1, 0, 0), cover, 0.013
+        )
+        self.bolts(
+            around((back, y, z), (-1, 0, 0), 0.86 * r + 0.01, studs), (-1, 0, 0), cover, 0.013
+        )
+
+    def spring(
+        self,
+        x: float,
+        y: float,
+        z: float,
+        length: float,
+        paint: Paint = IRON,
+        leaves: int = 7,
+        camber: float = 0.07,
+        width: float = 0.08,
+        leaf: float = 0.012,
+    ) -> None:
+        """A leaf spring along the train, the ends of its longest leaf at z and its middle `camber` lower.
+
+        A camber below nothing makes it stand upside down, its middle higher, as over an engine's axlebox.
+        """
+        s = 1 if camber > 0 else -1
+        for k in range(leaves):
+            half = length / 2 * (1 - 0.8 * k / leaves)
+            line = []
+            for i in range(9):
+                u = -half + 2 * half * i / 8
+                line.append(
+                    (x + u, y, z - camber * (1 - (2 * u / length) ** 2) - s * (k + 0.5) * leaf)
+                )
+            self.bar(line, width, leaf * 0.92, paint)
+        middle = z - camber
+        self.box(
+            (x - 0.05, x + 0.05),
+            (y - width / 2 - 0.012, y + width / 2 + 0.012),
+            (middle + s * 0.012, middle - s * (leaves * leaf + 0.012)),
+            paint,
+            0.005,
+        )
+
+    # Ends, rails and fittings
+
+    def buffer(
+        self,
+        x: float,
+        y: float,
+        z: float,
+        way: int,
+        housing: Paint = IRON,
+        reach: float = 0.45,
+        head: float = 0.17,
+        steel: Paint = STEEL,
+    ) -> None:
+        """A sprung buffer on a beam whose face stands at x, forward (way 1) or back (-1), reaching out to its head."""
+        self.box((x, x + way * 0.025), (y - 0.16, y + 0.16), (z - 0.16, z + 0.16), housing, 0.006)
+        self.bolts(
+            [(x + way * 0.025, y + a, z + b) for a in (-0.12, 0.12) for b in (-0.12, 0.12)],
+            (way, 0, 0),
+            housing,
+        )
+        foot, ahead = (x + way * 0.02, y, z), (x + way * 9, y, z)
+        stock = 0.55 * reach
+        self.turned(
+            foot,
+            ahead,
+            [
+                (0.0, 0.125),
+                (0.02, 0.11),
+                (stock - 0.03, 0.085),
+                (stock - 0.02, 0.095),
+                (stock, 0.095),
+            ],
+            housing,
+            24,
+        )
+        self.turned(foot, ahead, [(stock, 0.052), (reach - 0.07, 0.052)], steel, 20, caps=False)
+        plate = [
+            (reach - 0.09, 0.06),
+            (reach - 0.06, head),
+            (reach - 0.045, head),
+            (reach - 0.032, 0.72 * head),
+            (reach - 0.02, 0.0),
+        ]
+        self.turned(foot, ahead, plate, steel, 32)
+
+    def hook(self, x: float, z: float, way: int, paint: Paint = IRON) -> None:
+        """A drawhook out of a beam's plate at x."""
+        self.box((x, x + way * 0.02), (-0.11, 0.11), (z - 0.11, z + 0.11), paint, 0.005)
+        self.bolts(
+            [(x + way * 0.02, a, z + b) for a in (-0.08, 0.08) for b in (-0.08, 0.08)],
+            (way, 0, 0),
+            paint,
+            0.014,
+        )
+        shape = [
+            (0.0, -0.035),
+            (0.13, -0.035),
+            (0.2, -0.075),
+            (0.27, -0.045),
+            (0.285, 0.02),
+            (0.25, 0.075),
+            (0.215, 0.07),
+        ]
+        shape += [(0.235, 0.015), (0.205, -0.015), (0.16, 0.0), (0.13, 0.035), (0.0, 0.035)]
+        self.sheet(
+            "side",
+            [(x + way * u, z + v) for u, v in rounded(shape, 0.018, 3)],
+            (-0.022, 0.022),
+            paint,
+        )
+
+    def links(
+        self, points: Sequence[Point], paint: Paint = IRON, length: float = 0.13, r: float = 0.011
+    ) -> None:
+        """A chain hanging through some points, link by link, each a quarter of a turn from the last."""
+        spots = [Vector(p) for p in points]
+        runs = [(a, b, (b - a).length) for a, b in pairwise(spots)]
+        whole = sum(run for *_, run in runs)
+        n = max(1, round(whole / (length - 3 * r)))
+
+        def at(along: float) -> Vector:
+            for a, b, run in runs:
+                if along <= run:
+                    return a.lerp(b, along / run)
+                along -= run
+            return spots[-1]
+
+        with self.fine():
+            for k in range(n):
+                a, b = at(whole * k / n), at(whole * (k + 1) / n)
+                way = (b - a).normalized()
+                first, second = _across(way)
+                side = first if k % 2 else second
+                middle, half, wide = (a + b) / 2, length / 2 - r, 2.2 * r
+                oval = [(-half, -wide), (half, -wide), (half, wide), (-half, wide)]
+                self.pipe(
+                    [middle + way * u + side * v for u, v in oval], r, paint, 6, wide, closed=True
+                )
+
+    def handrail(
+        self,
+        points: Sequence[Point],
+        posts: Sequence[tuple[Point, Point]],
+        paint: Paint = STEEL,
+        r: float = 0.016,
+    ) -> None:
+        """A rail through some points on turned posts, each from its foot on the engine to where it meets the rail."""
+        self.pipe(points, r, paint, 10, 0.06)
+        with self.fine():
+            for foot, head in posts:
+                reach = (Vector(head) - Vector(foot)).length
+                post = [
+                    (0.0, 0.024),
+                    (0.01, 0.022),
+                    (0.02, 0.011),
+                    (reach - 0.03, 0.01),
+                    (reach - 0.014, 0.022),
+                ]
+                self.turned(
+                    foot,
+                    head,
+                    [*post, (reach, 0.026), (reach + 0.014, 0.022), (reach + 0.026, 0.0)],
+                    paint,
+                    10,
+                )
+
+    def gauge(
+        self, at: Point, way: Point, r: float = 0.075, case: Paint = BRASS, hand: float = 40.0
+    ) -> None:
+        """A steam gauge: a brass case, a white dial and its hand."""
+        out = Vector(way).normalized()
+        with self.fine():
+            self.turned(
+                at,
+                Vector(at) + out,
+                [(0.0, r * 0.9), (0.03, r), (0.05, r), (0.055, 0.86 * r)],
+                case,
+                24,
+            )
+            face = Vector(at) + out * 0.056
+            self.turned(face, face + out, [(0.0, 0.84 * r), (0.001, 0.84 * r)], WHITE, 24)
+            tip = around(face + out * 0.003, out, 0.7 * r, 1, hand)[0]
+            self.tube(face + out * 0.003, tip, 0.004, BLACK, 4)
+
+    def lamp(
+        self, x: float, y: float, z: float, way: int, paint: Paint = BLACK, lens: Paint = WHITE
+    ) -> None:
+        """An oil lamp on its iron, its foot at z, looking forward (way 1) or back (-1)."""
+        self.box((x - 0.075, x + 0.075), (y - 0.075, y + 0.075), (z + 0.02, z + 0.22), paint, 0.012)
+        self.turned(
+            (x, y, z + 0.215),
+            (x, y, 9),
+            [
+                (0.0, 0.07),
+                (0.03, 0.055),
+                (0.035, 0.035),
+                (0.075, 0.035),
+                (0.08, 0.05),
+                (0.095, 0.02),
+            ],
+            paint,
+            16,
+        )
+        front, ahead = (x + way * 0.07, y, z + 0.12), (x + way * 9, y, z + 0.12)
+        self.turned(front, ahead, [(0.0, 0.062), (0.03, 0.062), (0.035, 0.052)], BRASS, 20)
+        self.turned(
+            front, ahead, [(0.036, 0.05), (0.046, 0.03), (0.05, 0.0)], lens.as_("glass"), 20
+        )
+        with self.fine():
+            self.pipe(
+                [
+                    (x, y - 0.08, z + 0.2),
+                    (x, y - 0.08, z + 0.36),
+                    (x, y + 0.08, z + 0.36),
+                    (x, y + 0.08, z + 0.2),
+                ],
+                0.006,
+                paint,
+                6,
+            )
+            self.box(
+                (x - way * 0.09, x - way * 0.075), (y - 0.02, y + 0.02), (z - 0.06, z + 0.16), IRON
+            )
+
+    # Wood, coal and loads
+
+    def boards(
+        self,
+        plane: str,
+        u: tuple[float, float],
+        v: tuple[float, float],
+        across: tuple[float, float],
+        n: int,
+        paint: Paint = OAK,
+        upright: bool = False,
+        seed: int = 1,
+        spread: float = 0.08,
+        groove: float = 0.006,
+    ) -> None:
+        """A floor, a wagon's side or a cab's wall of n boards, each a little off its neighbours' colour.
+
+        They run along u and lie one above another in v, or the other way round when upright.
+        """
+        rng = random.Random(seed)
+        place = PLANES[plane]
+        low, high = u if upright else v
+        for k in range(n):
+            a, b = low + (high - low) * k / n, low + (high - low) * (k + 1) / n
+            us, vs = ((a, b), v) if upright else (u, (a, b))
+            p, q = place(us[0], vs[0], across[0]), place(us[1], vs[1], across[1])
+            board = paint.varied(rng, spread)
+            self.box((p.x, q.x), (p.y, q.y), (p.z, q.z), board, groove, board.shaded(0.4))
+
+    def coal(
+        self,
+        x: tuple[float, float],
+        y: tuple[float, float],
+        top: Callable[[float, float], float],
+        seed: int = 1,
+        lump: tuple[float, float] = (0.09, 0.2),
+        paint: Paint = COAL,
+    ) -> None:
+        """A heap of lumps over a floor of the same black, `top` giving its height at (x, y)."""
+        rng = random.Random(seed)
+        step = sum(lump) / 2 * 0.8
+        nx, ny = max(2, round((x[1] - x[0]) / step)), max(2, round((y[1] - y[0]) / step))
+
+        def spot(i: float, j: float) -> tuple[float, float]:
+            return x[0] + (x[1] - x[0]) * i / nx, y[0] + (y[1] - y[0]) * j / ny
+
+        ground = [
+            [Vector((*spot(i, j), top(*spot(i, j)) - lump[0] / 2)) for j in range(ny + 1)]
+            for i in range(nx + 1)
+        ]
+        for i in range(nx):
+            for j in range(ny):
+                self.face(
+                    [ground[i][j], ground[i + 1][j], ground[i + 1][j + 1], ground[i][j + 1]],
+                    paint.shaded(0.7),
+                    (0, 0, 1),
+                )
+                cx, cy = spot(i + rng.random(), j + rng.random())
+                self.lump(
+                    (cx, cy, top(cx, cy)), rng.uniform(*lump) / 2, paint.varied(rng, 0.3), rng
+                )
+
+    def lump(self, at: Point, r: float, paint: Paint, rng: random.Random) -> None:
+        """A broken stone or a piece of coal: twenty flat sides, no two pieces alike."""
+        turn = Matrix.Rotation(
+            rng.uniform(0, math.tau), 3, Vector([rng.uniform(-1, 1) for _ in range(3)]).normalized()
+        )
+        squash = Vector([rng.uniform(0.75, 1.2) for _ in range(3)])
+        points = [
+            turn @ (tip.normalized() * rng.uniform(0.8, 1.15) * r * squash) + Vector(at)
+            for tip in TIPS
+        ]
+        for i, j, k in TWENTY:
+            corners = [points[i], points[j], points[k]]
+            self.face(corners, paint, sum(corners, Vector()) / 3 - Vector(at))
+
+    def grime(
+        self, dust: float = 0.3, up_to: float = 1.1, soot: float = 0.0, chimney: float | None = None
+    ) -> None:
+        """Weathers the whole model as it is saved: road dust from the rails up, soot on what faces up near the chimney."""
+
+        def dirty(p: Vector, way: Vector, colour: tuple[float, ...]) -> tuple[float, ...]:
+            patch = 1.0 + 0.2 * noise.noise(p * 3.1)
+            low = dust * patch * max(0.0, 1.0 - p.z / up_to)
+            high = 0.0
+            if chimney is not None:
+                high = soot * patch * max(0.0, way.z) * math.exp(-(((p.x - chimney) / 2.5) ** 2))
+            colour = tuple(c + (d - c) * low for c, d in zip(colour, DUST, strict=True))
+            return tuple(c + (d - c) * high for c, d in zip(colour, SOOT, strict=True))
+
+        self._grime = dirty
+
+    def save(self, name: str) -> None:
+        """Writes the model as `NAME.glb` and says how big it came out."""
+        for obj in list(bpy.data.objects):
+            bpy.data.objects.remove(obj, do_unlink=True)
+        counts = []
+        for part, fine in (("body", False), ("fine", True)):
+            faces = [face for face in self.faces if face[2] is fine]
+            if faces:
+                counts.append(f"{part} {sum(len(f[0]) - 2 for f in faces):,}")
+                self._mesh(part, faces)
+        points = [p for corners, *_ in self.faces for p in corners]
+        low = [min(p[i] for p in points) for i in range(3)]
+        high = [max(p[i] for p in points) for i in range(3)]
+        bpy.ops.object.select_all(action="SELECT")
+        OUT.mkdir(parents=True, exist_ok=True)
+        bpy.ops.export_scene.gltf(
+            filepath=str(OUT / f"{name}.glb"),
+            export_format="GLB",
+            use_selection=True,
+            export_apply=True,
+        )
+        size = " x ".join(f"{b - a:.2f}" for a, b in zip(low, high, strict=True))
+        print(
+            f"KIT {name}: {size} m, x {low[0]:.2f} to {high[0]:.2f}, triangles {', '.join(counts)}"
+        )
+
+    def _mesh(self, name: str, faces: list[tuple[list[Vector], Paint, bool]]) -> None:
+        finishes = sorted({paint.finish for _, paint, _ in faces})
+        mesh = bpy.data.meshes.new(name)
+        points, polys, tints = [], [], []
+        for corners, paint, _ in faces:
+            polys.append(range(len(points), len(points) + len(corners)))
+            points += corners
+            way = normal(corners)
+            for p in corners:
+                rgb = self._grime(p, way, paint.rgb) if self._grime else paint.rgb
+                tints += [*(_linear(c) for c in rgb), 1.0]
+        mesh.from_pydata(points, [], polys)
+        for finish in finishes:
+            mesh.materials.append(_material(finish))
+        mesh.polygons.foreach_set(
+            "material_index", [finishes.index(paint.finish) for _, paint, _ in faces]
+        )
+        mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER").data.foreach_set("color", tints)
+        joined = bmesh.new()
+        joined.from_mesh(mesh)
+        bmesh.ops.remove_doubles(joined, verts=joined.verts, dist=0.0002)
+        joined.to_mesh(mesh)
+        joined.free()
+        mesh.shade_smooth()
+        mesh.set_sharp_from_angle(angle=math.radians(35))
+        bpy.context.collection.objects.link(bpy.data.objects.new(name, mesh))
+
+
+def _hull(a: tuple[float, float], ra: float, b: tuple[float, float], rb: float) -> Outline:
+    """The outline round two circles, as a crank's web has."""
+    along = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    lean = math.degrees(math.acos((ra - rb) / math.dist(a, b)))
+    return arc(*a, ra, along + lean, along + 360.0 - lean, 20) + arc(
+        *b, rb, along - lean, along + lean, 12
+    )
+
+
+def _linear(c: float) -> float:
+    c = min(255.0, c) / 255
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _material(finish: str) -> bpy.types.Material:
+    """A finish painted by the mesh's own colours."""
+    name = f"train_{finish}"
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    material = bpy.data.materials.new(name)
+    material.use_nodes = True
+    nodes = material.node_tree.nodes
+    surface = nodes["Principled BSDF"]
+    colour = nodes.new("ShaderNodeVertexColor")
+    colour.layer_name = "Color"
+    material.node_tree.links.new(colour.outputs["Color"], surface.inputs["Base Color"])
+    surface.inputs["Roughness"].default_value, surface.inputs["Metallic"].default_value = FINISHES[
+        finish
+    ]
+    return material
+
+
+def _glyphs(words: str, font: str) -> tuple[list[list[Vector]], float, float, float]:
+    """The flat faces of some words set one unit big, where they begin and end, and how tall its capitals are."""
+    path = str(FONT_FOLDER / FONTS[font])
+    loaded = next((f for f in bpy.data.fonts if f.filepath == path), None) or bpy.data.fonts.load(
+        path
+    )
+
+    def flat(text: str) -> list[list[Vector]]:
+        curve = bpy.data.curves.new("words", "FONT")
+        curve.body, curve.font, curve.resolution_u = text, loaded, 4
+        obj = bpy.data.objects.new("words", curve)
+        bpy.context.collection.objects.link(obj)
+        mesh = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        out = [[mesh.vertices[i].co.copy() for i in polygon.vertices] for polygon in mesh.polygons]
+        bpy.data.objects.remove(obj, do_unlink=True)
+        return out
+
+    faces = flat(words)
+    across = [p.x for face in faces for p in face]
+    return faces, min(across), max(across), max(p.y for face in flat("H") for p in face)
