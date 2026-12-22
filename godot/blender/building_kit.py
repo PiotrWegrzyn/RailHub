@@ -318,16 +318,24 @@ class Building(Train):
         proud: float = 0.06,
         gaps: Sequence[tuple[float, float]] = (),
     ) -> None:
-        """The foot of a wall: blocks of stone in two courses, each its own shade, under a sloping lighter weathering."""
+        """The foot of a wall: blocks of stone in two courses, each its own shade, under a sloping lighter weathering, but for
+        its `gaps`, (x from, to), where a gate or a door comes down to the ground."""
         rng = random.Random(seed)
         reach = long / 2 + proud
+        ends = [-reach, *(x for gap in sorted(gaps) for x in gap), reach]
+        for start, stop in zip(ends[::2], ends[1::2], strict=True):
+            self._footing(start, stop, high, paint, rng, proud)
+
+    def _footing(
+        self, start: float, stop: float, high: float, paint: Paint, rng: random.Random, proud: float
+    ) -> None:
         lap = 0.07
         rows = [(-0.25, high * 0.45), (high * 0.45, high - lap)]
         for row, (z0, z1) in enumerate(rows):
-            x = -reach
-            while x < reach - 1e-6:
-                end = min(reach, x + rng.uniform(0.6, 1.05) * (0.5 if row and x == -reach else 1.0))
-                end = reach if reach - end < 0.3 else end
+            x = start
+            while x < stop - 1e-6:
+                end = min(stop, x + rng.uniform(0.6, 1.05) * (0.5 if row and x == start else 1.0))
+                end = stop if stop - end < 0.3 else end
                 block = paint.varied(rng, 0.09)
                 corners = [(x, -proud, z0), (end, -proud, z0), (end, -proud, z1), (x, -proud, z1)]
                 self.face(corners, block, (0, -1, 0))
@@ -338,7 +346,7 @@ class Building(Train):
                     self._strip((x, z1 - 0.004), (end, z1 - 0.004), 0.012, joint, y)
                 x = end
         cap = paint.shaded(1.12)
-        for x0, x1 in pairwise(cuts(-reach, reach, 1.4)):
+        for x0, x1 in pairwise(cuts(start, stop, 1.4)):
             lip = proud + 0.015
             stone = cap.varied(rng, 0.04)
             front = [(x0, -lip, high - lap), (x1, -lip, high - lap)]
@@ -762,13 +770,17 @@ class Building(Train):
         lift: float = 0.024,
         spread: float = 0.09,
         origin: float = 0.0,
+        bond: float = 0.5,
+        pattern: Callable[[int, float], Paint | None] = lambda row, a: None,
     ) -> None:
-        """Courses of plain tiles or slates laid over a slope to a convex outline, every course lapping the one below it.
+        """Courses of plain tiles or slates laid over a slope to a convex outline, every course lapping the one below it and
+        lying `bond` of a tile along from it.
 
         From afar they are runs of a few tiles, each in its own shade and darker up its slope, where the next course
         shades it, so that the courses show with no line to break into dots. Up close come tiles of odd shades and the
         joints between them and under every course, each a shade that deepens towards the joint for the same reason.
-        `origin` is where the first course starts up the slope.
+        `origin` is where the first course starts up the slope. A `pattern` picks out tiles of another colour, by which course
+        a tile lies in and how far along its middle is.
         """
         rng = random.Random(seed)
         soft = 0.16 * width
@@ -777,7 +789,7 @@ class Building(Train):
         rows = math.ceil((b_high - origin) / course - 1e-6)
         for row in range(rows):
             b0, b1 = origin + row * course, origin + (row + 1) * course
-            start = a_low - (width / 2 if row % 2 else 0.0)
+            start = a_low - (bond * width if row % 2 else 0.0)
             count = math.ceil((a_high - start) / width - 1e-6)
             whole = clipped([(a_low, b0), (a_high, b0), (a_high, b1), (a_low, b1)], outline)
             if not whole:
@@ -787,14 +799,17 @@ class Building(Train):
                 ends = [(foot[0], 0.0), (foot[-1], 0.0), (foot[-1], lift), (foot[0], lift)]
                 with self.even():
                     self.face([(a, b0, h) for a, h in ends], paint.shaded(0.8), (0, -1, 0))
+            glazes = [pattern(row, start + (i + 0.5) * width) for i in range(count)]
             k = 0
             while k < count:
                 run = rng.choice((1, 2, 2, 3, 4))
+                alike = (i for i in range(1, run) if k + i < count and glazes[k + i] != glazes[k])
+                run = next(alike, run)
                 a0, a1 = start + k * width, start + min(count, k + run) * width
-                k += run
                 tone = 1.0 + rng.uniform(-spread, spread)
                 piece = clipped([(a0, b0), (a1, b0), (a1, b1), (a0, b1)], outline)
-                self._course(piece, b0, course, lift, paint, lambda a, b, t=tone: t)
+                self._course(piece, b0, course, lift, glazes[k] or paint, lambda a, b, t=tone: t)
+                k += run
             with self.fine(), self.even():
                 for i in range(count):
                     a = start + i * width
@@ -806,7 +821,7 @@ class Building(Train):
                             b0,
                             course,
                             lift,
-                            paint,
+                            glazes[i] or paint,
                             lambda a, b, t=tone: t,
                             0.001,
                         )
@@ -992,7 +1007,13 @@ class Building(Train):
             self.pot(spot, z1, 0.12, 0.42)
 
     def pot(
-        self, at: tuple[float, float], z: float, r: float, tall: float, paint: Paint = CLAY
+        self,
+        at: tuple[float, float],
+        z: float,
+        r: float,
+        tall: float,
+        paint: Paint = CLAY,
+        sides: int = 10,
     ) -> None:
         """A chimney pot, sooty inside."""
         foot, top = (*at, z), (*at, z + 1)
@@ -1004,16 +1025,18 @@ class Building(Train):
             (tall - 0.07, 1.04 * r),
             (tall, 1.04 * r),
         ]
-        self.turned(foot, top, profile, paint, 10, caps=False)
+        self.turned(foot, top, profile, paint, sides, caps=False)
         self.turned(
             foot,
             top,
             [(tall, 1.04 * r), (tall - 0.002, 0.7 * r)],
             paint.shaded(0.8),
-            10,
+            sides,
             caps=False,
         )
-        self.turned(foot, top, [(tall - 0.03, 0.72 * r), (tall - 0.031, 0.0)], SOOT, 10, caps=False)
+        self.turned(
+            foot, top, [(tall - 0.03, 0.72 * r), (tall - 0.031, 0.0)], SOOT, sides, caps=False
+        )
 
     def plaster_stack(
         self,

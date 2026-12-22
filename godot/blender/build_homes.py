@@ -11,6 +11,8 @@ import math
 import random
 import sys
 from contextlib import contextmanager
+from functools import partial
+from itertools import pairwise
 from pathlib import Path
 
 import bmesh
@@ -27,6 +29,8 @@ from building_kit import (
     MARIGOLD,
     OAK,
     PETUNIA,
+    RED_BRICK,
+    STEP,
     WHITE,
     Building,
     Paint,
@@ -35,6 +39,11 @@ from building_kit import (
 from building_kit import (
     STONE as FOOT_STONE,
 )
+from town_kit import GILT, SHOP_GLASS, Townhouse, arched, lattice, segmental, square
+from train_kit import arc
+
+QUICK = "--quick" in sys.argv
+"""Leaves the faces nobody can see where they are, which takes most of the time: only to look at a model being drawn."""
 
 
 def lamp(name, hex_colour, strength):
@@ -528,200 +537,861 @@ def shed_dormer(b, turn, rng):
 
 
 # ------------------------------------------------------------------------------------------------
-# The Krakow tenement
+# The tenements, each on two plots along its street
 
-PLASTER = material("kam_plaster", srgb("E1C58C"), 0.95)
-PLASTER_G = material("kam_ground", srgb("BBA583"), 0.95)
-TRIM = material("kam_trim", srgb("F0E8D6"), 0.9)
-TRIM_SHADOW = material("kam_trim_dark", srgb("D2C6AE"), 0.9)
-BLUE_ROOF = material("kam_roof", srgb("5C6C80"), 0.85)
-BLUE_ROOF_DARK = material("kam_roof_dark", srgb("4C5B6D"), 0.85)
-FASCIA_GREEN = material("kam_fascia_green", srgb("2F4B3A"), 0.7)
-FASCIA_RED = material("kam_fascia_red", srgb("7E2E28"), 0.7)
-FASCIA_BLUE = material("kam_fascia_blue", srgb("2D3F5C"), 0.7)
-AWNING_STRIPE = material("kam_awning", srgb("A8453A"), 0.85)
-GLASS_SHOP = lamp("kam_shop_glass", "F2C47C", 0.9)
+LONG, DEEP = 8.5, 4.9
+"""From a tenement's middle to its ends and to its front and back."""
+CORNICE = 13.33
+GROUND = 4.15
+"""Where the ground floor ends."""
+FLOORS = (4.15, 7.15, 10.15)
+OVER = 0.32
+"""How far a tenement's roof reaches out over its walls."""
+
+GRANITE = Paint((112, 113, 115), "matte")
+ROOF_BLUE = Paint((22, 20, 80), "matte")
+
+# The first, after the Art Nouveau one of the game (look 5 of its tenements)
+IVORY = Paint((250, 232, 196), "matte")
+IVORY_STONE = Paint((228, 208, 172), "matte")
+DRESSING = Paint((255, 252, 240), "matte")
+MAJOLICA = (
+    Paint((73, 56, 143), "matte"),
+    Paint((104, 78, 184), "matte"),
+    Paint((52, 26, 114), "matte"),
+)
+OCHRE = Paint((170, 134, 20), "matte")
+SHOP_GREEN = Paint((14, 90, 70), "matte")
+PLUM = Paint((102, 18, 70), "matte")
+CANVAS = Paint((255, 250, 236), "matte")
+GATE_WOOD = Paint((86, 52, 24), "matte")
 
 
-def tenement():
-    """A Krakow kamienica of about 1890, 14 by 12 m: a ground floor of shops either side of an
-    arched gate, three floors of windows under cornices, a balcony over the gate, a deep cornice
-    and a blue-grey roof with three dormers."""
-    w, d = 14.0, 12.0
-    floors = [(4.2, 3.7), (7.9, 3.6), (11.5, 3.4)]
-    eave, pitch = 15.0, 32
-    b = Build()
-    top = gabled_walls(b, w, d, eave, pitch, PLASTER)
-    b.box((w + 0.04, d + 0.04, 4.2), (0, 0, 2.1), PLASTER_G)
-    b.box((w + 0.12, d + 0.12, 0.6), (0, 0, 0.3), STONE)
-    roof_slopes(b, w, d, eave, pitch, 0.15, 0.12, 0.16, BLUE_ROOF, BLUE_ROOF_DARK, 0.45)
-    for x in (-4.6, 4.6):
-        chimney(b, x, 0.0, top - 1.5, top + 1.5, 1.0, 1.0, BRICK, STONE)
+def shop(b, x, words, goods, dress, rng, paint, stripes, wall, length=None):
+    """A shop along an oblong of the ground floor: a door between two windows under striped awnings, and its name."""
+    x0, x1 = x
+    middle, foot, top = (x0 + x1) / 2, 0.3, 3.0
+    door = 0.62
+    windows = ((x0 + 0.16, middle - door - 0.12), (middle + door + 0.12, x1 - 0.16))
+    holes = [(x0, x1, foot, top)]
+    for u0, u1 in windows:
+        b.shop_window((u0, u1), (foot, top), paint, goods, rng, dress=dress)
+        b.awning((u0 - 0.1, u1 + 0.1), top + 0.02, 1.12, 0.52, stripes)
+    for u in (x0 + 0.08, middle - door - 0.06, middle + door + 0.06, x1 - 0.08):
+        wide = 0.08 if u in (x0 + 0.08, x1 - 0.08) else 0.06
+        b.box((u - wide, u + wide), (-0.09, 0.1), (foot, top), paint)
+    b.panel_door(middle, foot, 2 * door - 0.15, 2.16, paint.shaded(0.92), paint, wall, 0.1, True)
+    light = [(middle - door, 2.6), (middle + door, 2.6), (middle + door, top), (middle - door, top)]
+    b._sky(light, 0.09, SHOP_GLASS)
+    b.box((middle - door, middle + door), (0.0, 0.1), (2.52, 2.62), paint)
+    b.fascia((x0, x1), (top, top + 0.6), paint, words, length=length)
+    b.steps(middle, 1.34, foot, 0.4, rng, 1, GRANITE)
+    return holes
 
-    def window(x, zc, w_, h_, d_, style):
-        """A window of two sashes with a transom, sunk behind a plaster surround."""
-        b.box((w_ - 0.1, 0.05, h_ - 0.1), (x, -d_ - 0.06, zc), GLASS)
-        b.box((w_, 0.06, 0.06), (x, -d_ - 0.1, zc + h_ * 0.2), TRIM)
-        b.box((0.05, 0.06, h_), (x, -d_ - 0.1, zc), TRIM)
-        b.box((w_, 0.06, 0.05), (x, -d_ - 0.1, zc - h_ / 2 + 0.02), TRIM)
-        for sx in (-1, 1):
-            b.box((0.16, 0.15, h_ + 0.1), (x + sx * (w_ / 2 + 0.08), -d_ - 0.06, zc), TRIM)
-        b.box((w_ + 0.34, 0.2, 0.12), (x, -d_ - 0.12, zc - h_ / 2 - 0.1), TRIM)
-        zt = zc + h_ / 2
-        if style == "triangle":
-            b.box((w_ + 0.5, 0.24, 0.16), (x, -d_ - 0.1, zt + 0.15), TRIM)
-            b.prof_y(
-                [(-w_ / 2 - 0.35, 0), (w_ / 2 + 0.35, 0), (0, 0.5)], -d_ - 0.2, -d_ - 0.01, TRIM
-            )
-        elif style == "hood":
-            b.box((w_ + 0.6, 0.3, 0.14), (x, -d_ - 0.15, zt + 0.2), TRIM)
-            b.box((w_ + 0.4, 0.22, 0.2), (x, -d_ - 0.1, zt + 0.07), TRIM_SHADOW)
-            for sx in (-1, 1):
-                b.box((0.14, 0.2, 0.3), (x + sx * (w_ / 2 + 0.12), -d_ - 0.12, zt - 0.1), TRIM)
-        else:
-            b.box((w_ + 0.5, 0.2, 0.22), (x, -d_ - 0.08, zt + 0.15), TRIM)
-            b.box((0.22, 0.24, 0.3), (x, -d_ - 0.1, zt + 0.2), TRIM_SHADOW)
 
-    styles = {0: "triangle", 1: "hood", 2: "plain"}
-    axes = [-5.4, -2.7, 0.0, 2.7, 5.4]
-    f = -d / 2
-    for i, (z_f, h_f) in enumerate(floors):
-        for j, x in enumerate(axes):
-            st = styles[i]
-            if i == 0 and j % 2:
-                st = "hood"
-            tall = i == 0 and j in (1, 2, 3)
-            if i == 1 and j == 2:
-                tall = True
-            if tall:
-                window(x, z_f + 1.35, 1.2, 2.4, -f, st)
+def hipped_roof(b, paint, seed, rise, ends, pattern=None, crest=None):
+    """A tenement's hipped roof of tiles over its cornice, its ridge ending `ends` in from the end walls, capped along its
+    ridge and hips. Gives back its pitch towards the street."""
+    foot = CORNICE + 0.05
+    half, deep, ridge = LONG + OVER, DEEP + OVER, LONG - ends
+    tiled = {"bond": 0.0, "pattern": pattern, "course": 0.28, "width": 0.32} if pattern else {}
+    front, side = rise / deep, rise / (half - ridge)
+    for turn in (0, 180):
+        up = math.hypot(deep, rise)
+        with b.on_slope((0, -deep if turn == 0 else deep, foot), turn, front):
+            b.tiles([(-half, 0), (half, 0), (ridge, up), (-ridge, up)], paint, seed + turn, **tiled)
+    for turn in (90, 270):
+        up = math.hypot(half - ridge, rise)
+        with b.on_slope((half if turn == 90 else -half, 0, foot), turn, side):
+            b.tiles([(-deep, 0), (deep, 0), (0, up)], paint, seed + turn, **tiled)
+    crest = crest or paint.shaded(1.2)
+    top = foot + rise + 0.01
+    b.capping((-ridge, 0, top), (ridge, 0, top), crest, seed + 3, long=0.7)
+    for x in (-1, 1):
+        for y in (-1, 1):
+            hip = (x * ridge, 0, top), (x * half, y * deep, foot + 0.02)
+            b.capping(*hip, crest, seed + 5 + x + 2 * y, long=0.7)
+    return front
+
+
+def gutters(b, paint, pipes=()):
+    """Gutters along a tenement's eaves on all its sides, and pipes down its walls: each the wall it runs down, turned as in
+    `on_wall`, and how far along."""
+    z, out = CORNICE + 0.02, OVER + 0.07
+    for turn in (0, 90, 180, 270):
+        long, deep = (LONG, DEEP) if turn in (0, 180) else (DEEP, LONG)
+        with b.on_wall(turn, deep):
+            b.gutter((-long - out, -out, z), (long + out, -out, z), (0, -1, 0), paint)
+    for turn, x in pipes:
+        with b.on_wall(turn, DEEP if turn in (0, 180) else LONG):
+            line = [(x, -out, z - 0.05), (x, -out, z - 0.14), (x, -0.2, z - 0.75), (x, -0.2, 0.34)]
+            b.downpipe([*line, (x, -0.34, 0.12)], r=0.055)
+
+
+def art_nouveau_tenement():
+    """An Art Nouveau house after the game's own: ivory walls set with strips of violet majolica that end in gilt flowers, a
+    frieze of sunflowers under the eaves, a gateway under a horseshoe arch between two green shops, bowed balconies of
+    whiplash ironwork, a curved gable round a great window under gilt rays, and grey-blue tiles in a net of ochre."""
+    b = Townhouse()
+    rng = random.Random(1904)
+    look = {"wall": IVORY, "surround": DRESSING}
+    drapes = (LACE, None, LINEN, None, LACE, LINEN, None, LACE)
+    curtains = iter(drapes * 12)
+    outer, strips = (4.05, 6.75), (2.42, 5.4)
+    rise = 5.6
+    for turn in (0, 90, 180, 270):
+        long, out = (LONG, DEEP) if turn in (0, 180) else (DEEP, LONG)
+        tint = plaster(turn / 45 + 5, -9, 0.035)
+        with b.on_wall(turn, out):
+            holes, low = [], []
+            window = partial(b.arched_window, tint=tint, n=6 if turn else 8, **look)
+            if turn == 180:
+                axes = [s * x for x in outer for s in (-1, 1)]
             else:
-                window(x, z_f + 0.9 + 0.825, 1.2, 1.65, -f, st)
-    for z in (4.2, 7.9, 11.5):
-        b.box((w + 0.3, 0.4, 0.32), (0, f - 0.1, z - 0.1), TRIM)
-        b.box((w + 0.3, 0.12, 0.12), (0, f - 0.25, z + 0.1), TRIM_SHADOW)
-    for sx in (-1, 1):
-        b.box((0.55, 0.14, 15.0 - 4.2), (sx * 6.75, f - 0.04, 4.2 + (15.0 - 4.2) / 2), TRIM)
-        for z in range(5, 15, 2):
-            b.box((0.62, 0.17, 0.9), (sx * 6.75, f - 0.05, z), TRIM_SHADOW)
-    # rustication of the ground floor between the openings
-    for z in [0.6 + 0.55 * k for k in range(6)]:
-        for lo, hi in (
-            (-6.95, -6.0),
-            (-4.45, -3.65),
-            (-1.75, -1.3 - 0.1),
-            (1.4, 1.75),
-            (3.65, 4.45),
-            (6.0, 6.95),
-        ):
-            if hi - lo > 0.2:
-                b.box((hi - lo, 0.06, 0.05), ((lo + hi) / 2, f - 0.01, z), TRIM_SHADOW)
-    # the arched gate
-    b.box((3.0, 0.12, 2.0), (0, f - 0.04, 0.6 + 1.0), TRIM)
-    b.cyl(1.5, 0.12, (0, f - 0.04, 2.6), TRIM, axis="y", n=24)
-    b.box((2.5, 0.12, 2.05), (0, f - 0.1, 0.6 + 1.025), WOOD_BROWN)
-    b.cyl(1.25, 0.12, (0, f - 0.1, 2.65), WOOD_BROWN, axis="y", n=24)
-    for k in (-1.0, -0.5, 0.0, 0.5, 1.0):
-        b.box(
-            (0.04, 0.14, 2.4 if abs(k) < 0.9 else 1.9),
-            (k, f - 0.12, 1.8 if abs(k) < 0.9 else 1.55),
-            WOOD_DARK,
-        )
-    b.box((0.4, 0.2, 0.5), (0, f - 0.1, 3.95), TRIM_SHADOW)
-    b.box((3.4, 0.1, 0.25), (0, f - 0.06, 0.62), STONE)
-    # shop fronts and doors
-    for sx in (-1, 1):
-        x = sx * 2.7
-        b.box((2.4, 0.12, 3.0), (x, f - 0.04, 0.6 + 1.5), TRIM)
-        b.box((2.0, 0.06, 2.4), (x, f - 0.1, 2.1), GLASS_SHOP)
-        for k in (-0.5, 0.5):
-            b.box((0.05, 0.08, 2.4), (x + k, f - 0.12, 2.1), FRAME)
-        b.box((2.0, 0.08, 0.05), (x, f - 0.12, 2.5), FRAME)
-        b.box((2.0, 0.1, 0.9), (x, f - 0.08, 1.05), WOOD_DARK)
-        b.box((2.5, 0.14, 0.55), (x, f - 0.12, 3.5), FASCIA_GREEN if sx < 0 else FASCIA_RED)
-        b.box((2.6, 0.9, 0.06), (x, f - 0.55, 3.3), AWNING_STRIPE, rot=(math.radians(-28), 0, 0))
-        for k in range(-2, 3):
-            b.box(
-                (0.02, 0.9, 0.07),
-                (x + k * 0.5, f - 0.55, 3.31),
-                TRIM,
-                rot=(math.radians(-28), 0, 0),
-            )
-        door_x = sx * 5.4
-        b.box((1.5, 0.12, 3.0), (door_x, f - 0.04, 2.1), TRIM)
-        b.box(
-            (1.1, 0.08, 2.3), (door_x, f - 0.1, 0.6 + 1.15), FASCIA_BLUE if sx > 0 else WOOD_BROWN
-        )
-        b.box((0.7, 0.05, 1.0), (door_x, f - 0.15, 2.0), GLASS)
-        b.box((1.1, 0.06, 0.5), (door_x, f - 0.11, 3.1), GLASS_SHOP)
-        b.box((1.5, 0.14, 0.4), (door_x, f - 0.12, 3.75), FASCIA_BLUE if sx < 0 else FASCIA_GREEN)
-        b.box((1.5, 0.3, 0.14), (door_x, f - 0.15, 0.68), STONE)
-
-    # balconies with iron rails
-    def balcony(width, deep, z, bars):
-        b.box((width, deep, 0.16), (0, f - deep / 2 - 0.05, z - 0.08), TRIM)
-        for k in range(3):
-            b.box(
-                (0.18, deep * 0.8, 0.5),
-                (-width / 2 + 0.4 + k * (width - 0.8) / 2, f - deep * 0.45, z - 0.4),
-                TRIM_SHADOW,
-            )
-        y = f - deep - 0.02
-        b.box((width, 0.06, 0.06), (0, y, z + 0.95), IRON)
-        b.box((width, 0.04, 0.05), (0, y, z + 0.1), IRON)
-        n = int(width / 0.15)
-        for k in range(n + 1):
-            b.box((0.025, 0.025, 0.9), (-width / 2 + k * width / n, y, z + 0.5), IRON)
-        for sx in (-1, 1):
-            x = sx * (width / 2 - 0.02)
-            b.box((0.06, deep, 0.06), (x, f - deep / 2 - 0.03, z + 0.95), IRON)
-            for k in range(1, int(deep / 0.15)):
-                b.box((0.025, 0.025, 0.9), (x, f - 0.05 - k * 0.15, z + 0.5), IRON)
-
-    balcony(5.4, 1.0, 4.2, True)
-    balcony(1.9, 0.8, 7.9, True)
-    # cornice
-    b.box((w + 1.2, 0.8, 0.34), (0, f - 0.3, 14.78), TRIM)
-    b.box((w + 0.5, 0.5, 0.22), (0, f - 0.15, 14.4), TRIM_SHADOW)
-    b.box((w + 0.2, 0.2, 0.7), (0, f - 0.08, 14.0), TRIM)
-    for k in range(int(w / 0.45)):
-        b.box((0.24, 0.3, 0.2), (-w / 2 + 0.3 + k * 0.45, f - 0.4, 14.5), TRIM)
-    for sx in (-1, 1):
-        b.box((0.8, d + 0.6, 0.34), (sx * (w / 2 + 0.2), 0, 14.78), TRIM)
-        b.box((0.5, d, 0.22), (sx * (w / 2 + 0.05), 0, 14.4), TRIM_SHADOW)
-    b.box((w + 1.2, 0.8, 0.34), (0, -f + 0.3, 14.78), TRIM)
-    # rear and sides
-    with b.spun(180):
-        for i, (z_f, h_f) in enumerate(floors):
+                axes = [s * x for x in outer for s in (-1, 1)] if turn == 0 else [-3.05, 0.0, 3.05]
             for x in axes:
-                window(x, z_f + 0.9 + 0.825, 1.2, 1.65, d / 2, "plain" if i != 1 else "hood")
-        for x in (-5.4, 0, 5.4):
-            window(x, 2.2, 1.2, 1.6, d / 2, "plain")
-    for k in (90, 270):
-        with b.spun(k):
-            for i, (z_f, h_f) in enumerate(floors):
-                for x in (-3.6, 0.0, 3.6):
-                    window(x, z_f + 0.9 + 0.825, 1.2, 1.65, w / 2, "plain")
-            for x in (-3.6, 3.6):
-                window(x, 2.2, 1.2, 1.6, w / 2, "plain")
-    # dormers
-    p = math.radians(pitch)
-    for x in (-2.7, 0.0, 2.7):
-        y_front = -3.9
-        z_surface = eave + (d / 2 + y_front) * math.tan(p)
-        b.box((1.7, 2.2, 1.7), (x, y_front + 1.1, z_surface + 0.5), PLASTER)
-        b.prof_y(
-            [(x - 1.0, z_surface + 1.35), (x + 1.0, z_surface + 1.35), (x, z_surface + 2.2)],
-            y_front - 0.25,
-            y_front + 2.0,
-            BLUE_ROOF,
+                for z in FLOORS[:2]:
+                    holes.append(window(x, (z + 0.6, z + 2.45), 1.1, 0.3, curtain=next(curtains)))
+                    if turn != 180:
+                        b.apron(x, (z + 0.02, z + 0.46), 1.2, DRESSING, MAJOLICA, rng)
+                holes.append(
+                    window(x, (FLOORS[2] + 0.45, FLOORS[2] + 2.0), 1.0, 0.5, curtain=next(curtains))
+                )
+                if turn:
+                    low.append(
+                        b.arched_window(
+                            x,
+                            (1.2, 3.2),
+                            0.95,
+                            0.47,
+                            IVORY_STONE,
+                            DRESSING,
+                            curtain=next(curtains),
+                            n=6,
+                        )
+                    )
+            if turn == 0:
+                for z in FLOORS[:2]:
+                    holes.append(
+                        window(
+                            0.0,
+                            (z + 0.03, z + 2.5),
+                            1.2,
+                            0.34,
+                            sill=0.0,
+                            curtain=LACE,
+                            architrave=0.13,
+                        )
+                    )
+                    for x in (-1.2, 1.2):
+                        holes.append(
+                            window(
+                                x,
+                                (z + 0.75, z + 2.35),
+                                0.62,
+                                0.2,
+                                upright=False,
+                                fan=False,
+                                architrave=0.13,
+                                n=6,
+                            )
+                        )
+                for x, wide in ((-1.2, 0.62), (0.0, 1.0), (1.2, 0.62)):
+                    holes.append(
+                        window(
+                            x,
+                            (FLOORS[2] + 0.45, FLOORS[2] + 1.5 + wide / 2),
+                            wide,
+                            wide / 2,
+                            upright=x == 0,
+                            fan=x == 0,
+                            architrave=0.13,
+                            n=8 if x == 0 else 6,
+                        )
+                    )
+                low.append(
+                    b.gateway(
+                        0.0,
+                        2.3,
+                        1.15,
+                        IVORY_STONE,
+                        [(0.3, 0.05, MAJOLICA[0]), (0.1, 0.08, DRESSING)],
+                        GATE_WOOD,
+                        rng,
+                    )
+                )
+                stripes = (PLUM, CANVAS)
+                low += shop(
+                    b,
+                    (-8.08, -1.86),
+                    "FLORIST",
+                    FLOWERS,
+                    "flowers",
+                    rng,
+                    SHOP_GREEN,
+                    stripes,
+                    IVORY_STONE,
+                )
+                low += shop(
+                    b,
+                    (1.86, 8.08),
+                    "CHOCOLATE",
+                    SWEETS,
+                    "boxes",
+                    rng,
+                    SHOP_GREEN,
+                    stripes,
+                    IVORY_STONE,
+                )
+            elif turn == 180:
+                holes.append(stair_window(b, 0.0, (5.5, 11.7), 1.3, tint))
+                for x in (-2.35, 2.35):
+                    for z in FLOORS[:2]:
+                        door = window(x, (z + 0.03, z + 2.45), 1.0, 0.3, sill=0.0, curtain=LINEN)
+                        holes.append(door)
+                        ledge = [(x - 0.85, 0.0), (x - 0.85, 0.8), (x + 0.85, 0.8), (x + 0.85, 0.0)]
+                        flower = (GERANIUM, MARIGOLD)[(x > 0) == (z > 5)]
+                        b.balcony(
+                            ledge,
+                            z,
+                            DRESSING,
+                            rng,
+                            flower,
+                            0.16,
+                            brackets=(x - 0.6, x + 0.6),
+                            scrolls=False,
+                        )
+                    span = (FLOORS[2] + 0.45, FLOORS[2] + 2.0)
+                    holes.append(window(x, span, 1.0, 0.5, curtain=next(curtains)))
+                low.append(
+                    b.gateway(
+                        0.0,
+                        2.1,
+                        1.0,
+                        IVORY_STONE,
+                        [(0.16, 0.05, DRESSING)],
+                        GATE_WOOD,
+                        rng,
+                        shape=lambda x, z, r: arched(x, (0.0, z + r), 2 * r, r),
+                    )
+                )
+            b.panel(
+                [(-long, GROUND), (long, GROUND), (long, CORNICE), (-long, CORNICE)],
+                IVORY,
+                holes,
+                2.6,
+                tint=tint,
+            )
+            b.ashlar((-long, long), (0.28, GROUND), IVORY_STONE, turn + 1, low)
+            gaps = [(-1.12, 1.12)] if turn == 0 else ([(-1.05, 1.05)] if turn == 180 else [])
+            b.plinth(2 * long, 0.3, GRANITE, turn + 2, gaps=gaps)
+            if turn != 180:
+                for x in [s * x for x in strips for s in (-1, 1)] if turn == 0 else (-1.52, 1.52):
+                    b.tile_strip(x, (4.5, 11.55), MAJOLICA, DRESSING, rng)
+            b.flower_frieze(2 * long, (12.4, 13.0), MAJOLICA)
+            if turn == 0:
+                bow = [
+                    (-1.85 * math.cos(math.pi * k / 12), 0.95 * math.sin(math.pi * k / 12))
+                    for k in range(13)
+                ]
+                for z in FLOORS[:2]:
+                    b.balcony(bow, z, DRESSING, rng, PETUNIA, brackets=(-1.42, 1.42))
+    half = (LONG, DEEP)
+    b.girdle(
+        half,
+        [(0.0, 4.02), (0.1, 4.04), (0.16, 4.12), (0.16, 4.21), (0.1, 4.26), (0.0, 4.28)],
+        DRESSING,
+    )
+    for z in FLOORS[1:]:
+        b.girdle(
+            half, [(0.0, z - 0.05), (0.08, z - 0.03), (0.08, z + 0.04), (0.0, z + 0.06)], DRESSING
         )
-        zc = z_surface + 0.55
-        b.box((1.2, 0.08, 1.2), (x, y_front - 0.02, zc), TRIM)
-        b.box((1.0, 0.05, 1.0), (x, y_front - 0.06, zc), GLASS)
-        b.box((1.0, 0.06, 0.05), (x, y_front - 0.08, zc), TRIM)
-        b.box((0.05, 0.06, 1.0), (x, y_front - 0.08, zc), TRIM)
-    export("home_tenement", b.finish("home_tenement"))
+    b.girdle(half, [(0.02, 12.36), (0.02, 13.02)], MAJOLICA[0])
+    b.girdle(half, [(0.0, 12.3), (0.07, 12.31), (0.07, 12.38), (0.02, 12.4)], DRESSING)
+    b.girdle(
+        half,
+        [
+            (0.02, 13.0),
+            (0.08, 13.02),
+            (0.1, 13.09),
+            (0.2, 13.15),
+            (0.28, 13.19),
+            (0.31, 13.27),
+            (0.31, 13.39),
+        ],
+        DRESSING,
+    )
+    pitch = hipped_roof(
+        b, ROOF_BLUE, 50, rise, 2.9, lattice(OCHRE, width=0.32), MAJOLICA[2].towards(ROOF_BLUE, 0.4)
+    )
+    gutters(b, DRESSING.shaded(0.93), ((0, 8.28), (0, -8.28), (180, 8.28), (180, -8.28)))
+    curved_gable(b, pitch)
+    for x in (-4.5, 4.5):
+        b.plaster_stack((x - 0.62, x + 0.62), (0.75, 1.35), (16.4, 19.9), IVORY, MAJOLICA[2], 8)
+    for side in (-1, 1):
+        at = (side * (LONG - 2.9), 0.0)
+        b.pipe([(*at, 19.0), (*at, 19.75)], 0.03, GILT, 5)
+        b.ball((*at, 19.45), 0.15, GILT, 8)
+    if not QUICK:
+        b.drop_hidden()
+    b.save("home_tenement")
+
+
+def stair_window(b, x, z, wide, tint):
+    """The tall window that lights a staircase from the yard, glazed in colours."""
+    hole = b.arched_window(
+        x, z, wide, wide / 2, IVORY, DRESSING, tint=tint, fan=False, curtain=None
+    )
+    x0, x1 = x - wide / 2 + 0.075, x + wide / 2 - 0.075
+    low, high = z[0] + 0.075, z[1] - wide / 2
+    rows = 11
+    tones = (MAJOLICA[1], OCHRE.shaded(1.3), Paint((60, 140, 104), "glass"))
+    for row in range(rows):
+        c, d = low + (high - low) * row / rows, low + (high - low) * (row + 1) / rows
+        for k, (a, e) in enumerate(((x0, x0 + 0.24), (x1 - 0.24, x1))):
+            pane = [(a, 0.17, c), (e, 0.17, c), (e, 0.17, d), (a, 0.17, d)]
+            b.face(pane, tones[(row + k) % 3].as_("glass"), (0, -1, 0))
+        with b.fine():
+            b._strip((x0, d), (x1, d), 0.03, DRESSING, 0.165)
+    with b.fine():
+        for u in (x0 + 0.24, x1 - 0.24):
+            b._strip((u, low), (u, high), 0.03, DRESSING, 0.165)
+    return hole
+
+
+def curved_gable(b, pitch):
+    """The gable over the middle of the Art Nouveau front, its great window, the rays over it, the sun on its top and the
+    roof that runs back from it into the main one."""
+    h = CORNICE
+    side = [
+        (2.9, h - 0.02),
+        (2.9, h + 1.35),
+        (3.2, h + 1.6),
+        (3.15, h + 1.95),
+        (2.85, h + 2.02),
+        (2.55, h + 2.4),
+        (2.25, h + 2.9),
+        (2.1, h + 3.3),
+    ]
+    top = arc(0.0, h + 3.3, 2.1, 0, 90, 8)[1:]
+    right = side + top
+    line = [(-x, z) for x, z in right] + right[::-1][1:]
+    middle, wide = h + 2.45, 1.9
+    span = (h + 0.62, middle + wide / 2)
+    with b.on_wall(0, DEEP):
+        hole = arched(0.0, span, wide, wide / 2)
+        b.gable(line, (0.0, 0.4), IVORY, DRESSING, MAJOLICA[0], hole)
+        with b.even():
+            ring = arched(0.0, (h + 0.36, span[1]), wide, wide / 2, 0.31)
+            inner = arched(0.0, (h + 0.36, span[1]), wide, wide / 2, 0.15)
+            b.band(
+                [*ring[1:], ring[0]], 0.16, (-0.03, 0.0), MAJOLICA[1], inner=[*inner[1:], inner[0]]
+            )
+            b.face(
+                [
+                    (-1.26, -0.03, h + 0.36),
+                    (1.26, -0.03, h + 0.36),
+                    (1.26, -0.03, h + 0.6),
+                    (-1.26, -0.03, h + 0.6),
+                ],
+                MAJOLICA[1],
+                (0, -1, 0),
+            )
+        b.arched_window(0.0, span, wide, wide / 2, IVORY, DRESSING, curtain=LACE)
+        for k in range(9):
+            t = math.pi * (k + 0.5) / 9
+            way = Vector((math.cos(t), math.sin(t)))
+            foot = Vector((0.0, middle)) + way * 1.38
+            tip = Vector((0.0, h + 3.3)) + way * 1.78
+            over = Vector((-way.y, way.x))
+            ray = [foot - over * 0.025, foot + over * 0.025, tip + over * 0.055, tip - over * 0.055]
+            with b.even(), b.slight():
+                b.face([(p.x, -0.02, p.y) for p in ray], GILT, (0, -1, 0))
+        peak = h + 5.4
+        b.pipe([(0.0, 0.2, peak), (0.0, 0.2, peak + 1.0)], 0.035, GILT, 5)
+        b.ball((0.0, 0.2, peak + 0.5), 0.25, GILT, 10)
+        with b.fine():
+            for k in range(12):
+                t = math.tau * (k + 0.5) / 12
+                way = Vector((math.cos(t), 0.0, math.sin(t)))
+                over = Vector((-way.z, 0.0, way.x)) * 0.05
+                at = Vector((0.0, 0.2, peak + 0.5))
+                b.face(
+                    [at + way * 0.2 - over, at + way * 0.2 + over, at + way * 0.42],
+                    GILT,
+                    (0, -1, 0),
+                )
+    half, eave, ridge = 2.5, h + 1.42, h + 4.5
+    lean = (ridge - eave) / half
+    up = math.hypot(half, ridge - eave)
+    foot = h + 0.05
+
+    def back(z):
+        return (z - foot) / pitch - OVER - 0.38
+
+    for turn in (90, 270):
+        way = 1 if turn == 90 else -1
+        with b.on_slope((way * half, -DEEP + 0.38, eave), turn, lean):
+            slope = [(0.0, 0.0), (way * back(eave), 0.0), (way * back(ridge), up), (0.0, up)]
+            slope = slope if way > 0 else slope[::-1]
+            b.tiles(slope, ROOF_BLUE, 61 + turn, bond=0.0, pattern=lattice(OCHRE))
+        cheek = [
+            (way * half, -DEEP + 0.38, h),
+            (way * half, -DEEP + 0.38, eave),
+            (way * half, -DEEP + 0.38 + back(eave), eave),
+        ]
+        b.face(cheek, IVORY, (way, 0, 0))
+    b.capping(
+        (0, -DEEP + 0.4, ridge + 0.01),
+        (0, -DEEP + 0.38 + back(ridge), ridge + 0.01),
+        MAJOLICA[2].towards(ROOF_BLUE, 0.4),
+        71,
+    )
+
+
+FLOWERS = (
+    PETUNIA,
+    GERANIUM,
+    MARIGOLD,
+    Paint((250, 240, 226), "matte"),
+    Paint((150, 90, 190), "matte"),
+)
+SWEETS = (
+    Paint((226, 186, 84), "matte"),
+    Paint((190, 96, 140), "matte"),
+    Paint((240, 228, 204), "matte"),
+    Paint((70, 128, 116), "matte"),
+    Paint((96, 52, 34), "matte"),
+)
+
+
+# The second, after the Victorian one of the game (look 6 of its tenements)
+BUFF = Paint((250, 206, 132), "matte")
+BAY = Paint((255, 250, 232), "matte")
+BOTTLE = Paint((8, 58, 38), "matte")
+AWNING_GREEN = Paint((0, 84, 34), "matte")
+RIDGE_TILE = Paint((116, 40, 14), "matte")
+BLUE_SLATE = Paint((46, 59, 94), "matte")
+PALE_BLUE_SLATE = Paint((82, 96, 124), "matte")
+NAVY = Paint((16, 30, 92), "matte")
+CAST_IRON = Paint((14, 44, 30), "matte")
+LEAD = Paint((98, 104, 112), "matte")
+
+RISE = 5.6
+"""How high both tenements' ridges stand over their eaves."""
+BAYS = (-4.75, 4.75)
+"""Where the brick one's two bays stand along its front."""
+WITHIN = LONG - 0.38
+"""How far its slates reach along it, up to the gables at its ends."""
+
+
+def slates_from(z):
+    """How far out from the middle of the house the slates over its front are where they are so high."""
+    return DEEP + OVER - (z - CORNICE - 0.05) * (DEEP + OVER) / RISE
+
+
+def brick_tenement():
+    """A Victorian house of red brick after the game's own: two white bays rising past every floor to gables of their own,
+    bands, quoins and arches of buff brick, a grocer's and a bookshop under long green awnings, slates between gables of
+    brick, tall stacks crowded with pots, and galleries of white timber over the yard."""
+    b = Townhouse()
+    rng = random.Random(1887)
+    curtains = iter((LACE, CRETONNE, None, LINEN, LACE, None, CRETONNE) * 20)
+    look = {"head": segmental, "n": 4, "rail": 0.5, "architrave": 0.0, "fan": False}
+
+    def sash(x, z, wide=1.0, key=None, rise=0.14, arch=True):
+        if arch:
+            b.gauged(x, z[1], wide, rise, BUFF, key=key)
+        more = {"curtain": next(curtains), "upright": wide > 0.8, **look}
+        return b.arched_window(x, z, wide, rise, RED_BRICK, STEP, **more)
+
+    storeys = [(z + 0.72, z + 2.48) for z in FLOORS[:2]] + [(FLOORS[2] + 0.68, FLOORS[2] + 2.2)]
+    top, apex = CORNICE + 0.4, CORNICE + RISE + 0.42
+    for turn in (0, 180):
+        with b.on_wall(turn, DEEP):
+            if turn:
+                holes = yard_wall(b, rng, sash)
+            else:
+                holes = [
+                    sash(x, z, key=DRESSING) for z in storeys for x in (-7.32, -1.5, 1.5, 7.32)
+                ]
+                for x in BAYS:
+                    canted_bay(b, x, curtains)
+                holes += side_door_shop(b, -1, "GROCER", FRUIT, "boxes", rng)
+                holes += side_door_shop(b, 1, "BOOKS", BINDINGS, "books", rng)
+                holes += street_door(b)
+            wall = [(-LONG, 0.28), (LONG, 0.28), (LONG, CORNICE), (-LONG, CORNICE)]
+            b.panel(wall, RED_BRICK, holes, 2.0)
+            b.plinth(2 * LONG, 0.3, GRANITE, turn + 2, gaps=[(-0.5, 0.5)] if turn else [])
+            eaves = [(0.0, 12.8), (0.07, 12.82), (0.07, 13.0), (0.16, 13.04), (0.2, 13.12)]
+            eaves += [(0.31, 13.16), (0.31, 13.34), (0.0, 13.38)]
+            b.cornice((-LONG, LONG), eaves, DRESSING)
+            with b.fine(), b.slight():
+                for k in range(29):
+                    x = -LONG + 0.3 + (2 * LONG - 0.6) * k / 28
+                    b.box(
+                        (x - 0.06, x + 0.06), (-0.26, -0.07), (12.86, 13.12), DRESSING.shaded(0.96)
+                    )
+    for turn in (90, 270):
+        with b.on_wall(turn, LONG):
+            holes = [sash(x, z) for z in ((1.3, 3.1), *storeys) for x in (-3.1, 3.1)]
+            holes += [sash(x, (14.45, 15.7), 0.7) for x in (-1.95, 1.95)]
+            wall = [(-DEEP, 0.28), (DEEP, 0.28), (DEEP, top), (0.0, apex), (-DEEP, top)]
+            b.panel(wall, RED_BRICK, holes, 2.0, rim=0.35)
+            b.plinth(2 * DEEP, 0.3, GRANITE, turn + 2)
+            b.tall_stack(2.2, (-0.3, 0.62), (0.28, 21.6), 13.4, RED_BRICK, BUFF, rng)
+            breast = [(-1.1, 0.0), (-1.1, -0.3), (1.1, -0.3), (1.1, 0.0)]
+            for low, high in ((4.02, 4.28), (7.04, 7.24), (10.04, 10.24), (13.2, 13.4)):
+                b.moulded(breast, [(0.0, low), (0.045, low), (0.045, high), (0.0, high)], BUFF)
+    half = (LONG, DEEP)
+    for low, high in ((4.02, 4.28), (7.04, 7.24), (10.04, 10.24)):
+        b.girdle(half, [(0.0, low), (0.045, low), (0.045, high), (0.0, high)], BUFF)
+    b.quoins(half, (0.3, CORNICE), BUFF, 12)
+    slated_roof(b, top, apex, rng)
+    for x in BAYS:
+        gablet(b, x, DEEP + 0.74, 1.5, (13.4, 13.7), 1.45, RED_BRICK, 90 + round(x))
+    gablet(b, 0.0, 4.25, 0.72, (14.3, 15.75), 0.95, BAY, 97)
+    if not QUICK:
+        b.drop_hidden()
+    b.save("home_tenement_2")
+
+
+def slated_roof(b, top, apex, rng):
+    """The brick tenement's slates in bands of two shades between its end gables, a crest along the ridge, gutters and pipes."""
+
+    def banded(row, a):
+        plain = row in (8, 10, 18, 20) or (row in (9, 19) and math.floor(a / 0.3) % 2)
+        return PALE_BLUE_SLATE if plain else None
+
+    deep, foot = DEEP + OVER, CORNICE + 0.05
+    up = math.hypot(deep, RISE)
+    for turn in (0, 180):
+        with b.on_slope((0, -deep if turn == 0 else deep, foot), turn, RISE / deep):
+            slope = [(-WITHIN, 0), (WITHIN, 0), (WITHIN, up), (-WITHIN, up)]
+            b.tiles(slope, BLUE_SLATE, 80 + turn, pattern=banded)
+        with b.on_wall(turn, DEEP):
+            out, z = OVER + 0.07, CORNICE + 0.02
+            b.gutter((-WITHIN, -out, z), (WITHIN, -out, z), (0, -1, 0), BAY)
+            for x in (-2.75, 2.75) if turn == 0 else (-7.35, 7.35):
+                line = [
+                    (x, -out, z - 0.05),
+                    (x, -out, z - 0.2),
+                    (x, -0.12, z - 0.75),
+                    (x, -0.12, 3.8),
+                ]
+                b.downpipe(line if turn == 0 else [*line[:3], (x, -0.12, 0.2)], CAST_IRON, 0.055)
+    ridge = foot + RISE
+    b.capping((-WITHIN, 0, ridge + 0.01), (WITHIN, 0, ridge + 0.01), RIDGE_TILE, 83, 0.15, 0.5)
+    with b.fine():
+        n = round(2 * WITHIN / 0.34)
+        for k in range(n):
+            x = -WITHIN + 2 * WITHIN * (k + 0.5) / n
+            crest = [(x + u, 0.0, ridge + 0.13 + v) for u, v in CREST]
+            b.face(crest, RIDGE_TILE.varied(rng, 0.1), (0, -1, 0))
+    for side in (-1, 1):
+        near, far = side * WITHIN, side * (LONG + 0.06)
+        for y in (-1, 1):
+            inner = [(near, y * deep, foot - 0.1), (near, 0.0, ridge - 0.1), (near, 0.0, apex)]
+            b.face([*inner, (near, y * DEEP, top)], RED_BRICK, (-side, 0, 0))
+            knee = [
+                (y * (DEEP - 0.05), 13.0),
+                (y * (DEEP + 0.36), 13.42),
+                (y * (DEEP + 0.36), 13.72),
+            ]
+            knee.append((y * (DEEP - 0.05), 14.05))
+            b.sheet("front", knee, (near - side * 0.05, far), BUFF)
+        lean = (apex - top) / DEEP
+        rake = [(-DEEP - 0.2, top - 0.2 * lean), (0.0, apex), (DEEP + 0.2, top - 0.2 * lean)]
+        coping = [*rake, *((y, z + 0.14) for y, z in rake[::-1])]
+        b.sheet("front", coping, (near - side * 0.05, far), BUFF)
+
+
+CREST = (
+    (-0.13, 0.0),
+    (0.13, 0.0),
+    (0.11, 0.07),
+    (0.04, 0.1),
+    (0.075, 0.2),
+    (0.0, 0.31),
+    (-0.075, 0.2),
+    (-0.04, 0.1),
+    (-0.11, 0.07),
+)
+"""One tile of the brick tenement's ridge crest."""
+
+
+def gablet(b, x, front, half, z, lean, wall, seed):
+    """A small gable standing `front` out from the middle of the brick tenement and rising from z[0], its slopes starting at
+    z[1]: a round-headed window, carved white bargeboards under a finial, and slates that run back into the main roof."""
+    foot, top = z
+    over, start = 0.22, -front - 0.24
+    eave, ridge = top - over * lean, top + half * lean
+    reach = half + over
+    with b.on_wall(0, front):
+        wide = 0.62 if wall is RED_BRICK else 0.9
+        sill = foot + (0.5 if wall is RED_BRICK else 0.3)
+        crown = sill + (1.05 if wall is RED_BRICK else 1.3)
+        dress = {"architrave": 0.12, "fan": False, "rail": 0.5, "ring": 0.055}
+        dress["upright"] = wall is not RED_BRICK
+        surround = BUFF if wall is RED_BRICK else BAY
+        hole = b.arched_window(x, (sill, crown), wide, wide / 2, wall, surround, **dress)
+        outline = [(x - half, foot), (x + half, foot), (x + half, top), (x, ridge), (x - half, top)]
+        b.panel(outline, wall, [hole], 2.0, rim=0.2)
+    for way in (-1, 1):
+        edge = x + way * half
+        cheek = [(edge, -front, foot), (edge, -min(front, slates_from(foot)), foot)]
+        cheek += [(edge, -slates_from(top), top), (edge, -front, top)]
+        b.face(cheek, wall, (way, 0, 0))
+        up = math.hypot(reach, ridge - eave)
+        with b.on_slope((x + way * reach, start, eave), 90 * way, lean):
+            far = [(way * (-slates_from(v) - start), w) for v, w in ((eave, 0.0), (ridge, up))]
+            slope = [(0.0, 0.0), *far, (0.0, up)]
+            b.tiles(slope if way > 0 else slope[::-1], BLUE_SLATE, seed + way, 0.24, 0.26)
+    b.capping(
+        (x, start + 0.02, ridge + 0.01),
+        (x, -slates_from(ridge), ridge + 0.01),
+        RIDGE_TILE,
+        seed,
+        0.11,
+        0.5,
+    )
+    verge = [(x - reach, start, eave), (x, start, ridge), (x + reach, start, eave)]
+    b.board(verge, 0.25, BAY, (0, -1, 0))
+    with b.on_wall(0, -start):
+        with b.fine(), b.slight():
+            for (u0, _, v0), (u1, _, v1) in pairwise(verge):
+                n = max(3, round(math.hypot(u1 - u0, v1 - v0) / 0.2))
+                for k in range(n):
+                    u, v = u0 + (u1 - u0) * (k + 0.5) / n, v0 + (v1 - v0) * (k + 0.5) / n
+                    b._stud((u, -0.002, v - 0.11), 0.045, BAY.shaded(0.42), 6)
+                    b._stud((u, 0.004, v - 0.25), 0.075, BAY.shaded(0.97), 8)
+        b.box((x - 0.05, x + 0.05), (-0.04, 0.06), (ridge - 0.3, ridge + 0.55), BAY)
+        b.ball((x, 0.01, ridge + 0.62), 0.09, BAY, 8)
+
+
+def canted_bay(b, x, curtains):
+    """A white bay of three sides over a shop, standing on a moulded corbel and rising past every floor, a sash window in each
+    side over a sunk panel and a moulding round it at every floor, under a square entablature on brackets."""
+    half, cheek, out = 1.5, 0.58, 0.72
+    plan = [(x - half, 0.0), (x - half + cheek, -out), (x + half - cheek, -out), (x + half, 0.0)]
+    corbel = [(-0.6, 3.74), (-0.5, 3.86), (-0.32, 3.95), (-0.18, 3.98), (-0.1, 4.08), (0.07, 4.12)]
+    b.moulded(plan, [*corbel, (0.07, 4.24), (0.0, 4.29)], BAY)
+    for z in FLOORS:
+        high = 2.86 if z < 10 else 2.8
+        crown = z + (2.5 if z < 10 else 2.3)
+        for p, q in pairwise(plan):
+            long = math.dist(p, q)
+            with b.facet(p, q):
+                dress = {"head": square, "rail": 0.5, "architrave": 0.0, "sill": 0.0, "fan": False}
+                dress |= {"deep": 0.07, "curtain": next(curtains), "upright": long > 1.2}
+                wide = long - 0.34
+                hole = b.arched_window(0.0, (z + 0.88, crown), wide, 0.0, BAY, BAY, **dress)
+                face = [
+                    (-long / 2, z + 0.1),
+                    (long / 2, z + 0.1),
+                    (long / 2, z + high),
+                    (-long / 2, z + high),
+                ]
+                b.panel(face, BAY, [hole], 2.0)
+                a, c, d = long / 2 - 0.15, z + 0.24, z + 0.7
+                b.face(
+                    [(-a, -0.002, c), (a, -0.002, c), (a, -0.002, d), (-a, -0.002, d)],
+                    BAY.shaded(0.8),
+                    (0, -1, 0),
+                )
+                with b.fine():
+                    a, c, d = a - 0.05, c + 0.05, d - 0.05
+                    b.face(
+                        [(-a, -0.02, c), (a, -0.02, c), (a, -0.02, d), (-a, -0.02, d)],
+                        BAY,
+                        (0, -1, 0),
+                    )
+        b.moulded(plan, [(0.0, z + 0.76), (0.07, z + 0.78), (0.07, z + 0.85), (0.0, z + 0.89)], BAY)
+        if z < 10:
+            ledge = [(0.0, z + 2.84), (0.09, z + 2.92), (0.11, z + 3.06), (0.0, z + 3.13)]
+            b.moulded(plan, ledge, BAY)
+    box = [(x - half - 0.04, 0.0), (x - half - 0.04, -out - 0.02), (x + half + 0.04, -out - 0.02)]
+    box.append((x + half + 0.04, 0.0))
+    frieze = [(0.0, 12.93), (0.05, 12.95), (0.05, 13.05), (0.0, 13.08), (0.0, 13.2), (0.1, 13.28)]
+    b.moulded(box, [*frieze, (0.12, 13.4), (0.0, 13.42)], BAY)
+    for side in (-1, 1):
+        u = x + side * (half - 0.08)
+        bracket = [
+            (-out - 0.02, 12.95),
+            (-out - 0.02, 12.8),
+            (-out + 0.2, 12.5),
+            (-0.28, 12.3),
+            (-0.18, 12.95),
+        ]
+        b.sheet("front", bracket, (u - 0.07, u + 0.07), BAY)
+
+
+def side_door_shop(b, side, words, goods, dress, rng):
+    """A shop on one side of the brick tenement's street door: a door beside a long window under one awning, its name and a
+    stand of what it sells before it. Gives back the openings its wall is to leave."""
+
+    def at(near, far):
+        return tuple(sorted((side * near, side * far)))
+
+    foot, top = 0.3, 3.0
+    b.shop_window(at(3.06, 7.9), (foot, top), BOTTLE, goods, rng, bars=5, dress=dress)
+    b.awning(at(2.96, 8.0), top + 0.02, 1.12, 0.52, (AWNING_GREEN, CANVAS))
+    for u in (1.72, 3.0, 7.96):
+        b.box(at(u - 0.08, u + 0.08), (-0.09, 0.1), (foot, top), BOTTLE)
+    door = side * 2.36
+    b.panel_door(door, foot, 0.98, 2.16, BOTTLE.shaded(1.3), BOTTLE, RED_BRICK, 0.1, True)
+    light = at(1.8, 2.92)
+    pane = [(light[0], 2.6), (light[1], 2.6), (light[1], top), (light[0], top)]
+    b._sky(pane, 0.09, SHOP_GLASS)
+    b.box(light, (0.0, 0.1), (2.52, 2.62), BOTTLE)
+    b.fascia(at(1.64, 8.04), (top, top + 0.6), BOTTLE, words)
+    b.steps(door, 1.24, foot, 0.4, rng, 1, GRANITE)
+    b.stand(
+        at(3.4, 7.2) if dress != "books" else at(4.2, 6.6), goods, rng, BOTTLE, dress == "books"
+    )
+    return [(*at(1.64, 8.04), foot, top)]
+
+
+def street_door(b):
+    """The door to the flats between the two shops, navy blue under a fanlight, in a white frame of pilasters with the
+    house's name over it."""
+    holes = [b.panel_door(0.0, 0.3, 1.0, 2.2, NAVY, BAY, RED_BRICK, 0.16)]
+    light = {"architrave": 0.0, "sill": 0.0, "upright": False, "deep": 0.16, "ring": 0.05}
+    holes.append(b.arched_window(0.0, (2.57, 3.15), 1.15, 0.57, BAY, BAY, **light))
+    for u in (-0.84, 0.84):
+        b.box((u - 0.13, u + 0.13), (-0.1, 0.0), (0.3, 3.26), BAY)
+        b.box((u - 0.16, u + 0.16), (-0.14, 0.0), (0.3, 0.56), BAY.shaded(0.95))
+        b.box((u - 0.17, u + 0.17), (-0.15, 0.0), (3.14, 3.28), BAY)
+    b.box((-1.04, 1.04), (-0.13, 0.0), (3.28, 3.46), BAY)
+    b.box((-1.14, 1.14), (-0.28, 0.0), (3.46, 3.55), BAY.shaded(1.02))
+    b.box((-1.0, 1.0), (-0.05, 0.0), (3.6, 3.97), BUFF)
+    with b.fine():
+        b.lettering("OAK HOUSE", "right", -0.053, (0.0, 3.785), 0.2, BUFF.shaded(0.3), "roman", 1.5)
+    b.steps(0.0, 2.1, 0.3, 0.44, random.Random(4), 1, GRANITE)
+    return holes
+
+
+def yard_wall(b, rng, sash):
+    """The brick tenement's back: doors and windows behind galleries of white timber on every floor, with posts and braces,
+    flower boxes and washing hung out, and a roof of lead over the top one. Gives back the openings its wall is to leave."""
+    half, out = 6.95, 1.2
+    holes = [sash(x, (1.15, 2.95)) for x in (-5.6, -2.9, 2.9, 5.6)]
+    holes.append(b.panel_door(0.0, 0.0, 1.0, 2.3, BOTTLE, BAY, RED_BRICK, 0.12))
+    posts = [-half + 0.07 + (2 * half - 0.14) * k / 4 for k in range(5)]
+    for z in FLOORS:
+        crown = z + (2.4 if z < 10 else 2.15)
+        holes += [sash(x, (z + 0.72, crown), arch=False) for x in (-5.6, -1.3, 1.3, 5.6)]
+        holes += [
+            b.panel_door(x, z, 0.95, 2.1, BOTTLE, BAY, RED_BRICK, 0.12, True) for x in (-3.5, 3.5)
+        ]
+        b.box((-half, half), (-out, 0.0), (z - 0.16, z), BAY.shaded(0.86))
+        b.box((-half - 0.04, half + 0.04), (-out - 0.05, -out + 0.05), (z - 0.26, z + 0.03), BAY)
+        sides = [
+            ((-half, -out), (half, -out)),
+            ((half, -out), (half, 0.0)),
+            ((-half, 0.0), (-half, -out)),
+        ]
+        for p, q in sides:
+            long = math.dist(p, q)
+            with b.facet(p, q):
+                b.box((-long / 2, long / 2), (-0.02, 0.03), (z + 0.1, z + 0.93), BAY)
+                b.box(
+                    (-long / 2 - 0.02, long / 2 + 0.02),
+                    (-0.06, 0.07),
+                    (z + 0.93, z + 1.0),
+                    BAY.shaded(1.04),
+                )
+                with b.fine():
+                    n = round(long / 0.16)
+                    for k in range(n):
+                        u = long * ((k + 0.5) / n - 0.5)
+                        b._strip((u, z + 0.18), (u, z + 0.85), 0.045, BAY.shaded(0.36), -0.021)
+    for x in posts:
+        b.box((x - 0.07, x + 0.07), (-out - 0.03, -out + 0.11), (0.0, 12.4), BAY)
+        b.box((x - 0.13, x + 0.13), (-out - 0.09, -out + 0.17), (-0.2, 0.32), GRANITE)
+        with b.fine(), b.moved(0.0, -out, 0.0):
+            for head in (*(z - 0.26 for z in FLOORS), 12.36):
+                for side in (-1, 1):
+                    if abs(x + side * 0.5) > half:
+                        continue
+                    bow = [
+                        (
+                            x + side * (0.07 + 0.55 * (1 - math.cos(t))),
+                            head - 0.55 * (1 - math.sin(t)),
+                        )
+                        for t in BEND
+                    ]
+                    brace = [
+                        *bow,
+                        (x + side * 0.62, head),
+                        (x + side * 0.07, head),
+                        (x + side * 0.07, head - 0.55),
+                    ]
+                    b.sheet("side", brace, (0.0, 0.05), BAY.shaded(0.97))
+    lid = [
+        (-half - 0.15, -out - 0.18, 12.36),
+        (half + 0.15, -out - 0.18, 12.36),
+        (half + 0.15, 0.0, 12.74),
+    ]
+    lid.append((-half - 0.15, 0.0, 12.74))
+    b.face(lid, LEAD, (0, -0.3, 1))
+    b.box((-half - 0.15, half + 0.15), (-out - 0.18, -out - 0.12), (12.24, 12.36), BAY)
+    for side in (-1, 1):
+        u = side * (half + 0.15)
+        b.face(
+            [(u, -out - 0.18, 12.24), (u, 0.0, 12.62), (u, 0.0, 12.74), (u, -out - 0.18, 12.36)],
+            BAY,
+            (side, 0, 0),
+        )
+    with b.fine():
+        for k in range(24):
+            u = -half + 2 * half * k / 23
+            seam = [(u - 0.02, -out - 0.18, 12.372), (u + 0.02, -out - 0.18, 12.372)]
+            b.face(
+                [*seam, (u + 0.02, 0.0, 12.752), (u - 0.02, 0.0, 12.752)],
+                LEAD.shaded(1.25),
+                (0, -0.3, 1),
+            )
+    b.washing((posts[0] + 0.15, posts[1] - 0.15), -out - 0.06, FLOORS[1] + 2.0, WASHING, rng)
+    b.washing((posts[3] + 0.15, posts[4] - 0.15), -out - 0.06, FLOORS[0] + 2.0, WASHING, rng)
+    boxes = (
+        (-1.7, 0, GERANIUM),
+        (1.7, 1, MARIGOLD),
+        (5.2, 2, GERANIUM),
+        (-5.2, 2, PETUNIA),
+        (5.2, 0, PETUNIA),
+    )
+    with b.moved(0.0, -out - 0.04, 0.0):
+        for x, floor, flower in boxes:
+            b.flower_box(x, FLOORS[floor] + 0.99, 1.5, flower, rng)
+    return holes
+
+
+BEND = [math.radians(a) for a in (0, 18, 36, 54, 72, 90)]
+FRUIT = (
+    Paint((214, 30, 22), "matte"),
+    Paint((244, 134, 10), "matte"),
+    Paint((110, 158, 34), "matte"),
+    Paint((246, 200, 30), "matte"),
+    Paint((92, 30, 92), "matte"),
+    Paint((190, 214, 120), "matte"),
+    Paint((150, 96, 48), "matte"),
+)
+BINDINGS = (
+    Paint((132, 28, 26), "matte"),
+    Paint((24, 60, 108), "matte"),
+    Paint((26, 84, 54), "matte"),
+    Paint((196, 146, 62), "matte"),
+    Paint((92, 54, 32), "matte"),
+    Paint((226, 212, 180), "matte"),
+)
+WASHING = (
+    Paint((255, 252, 244), "matte"),
+    Paint((255, 252, 244), "matte"),
+    Paint((120, 160, 214), "matte"),
+    Paint((214, 74, 66), "matte"),
+    Paint((240, 212, 140), "matte"),
+)
 
 
 # ------------------------------------------------------------------------------------------------
@@ -729,8 +1399,8 @@ def tenement():
 
 BLACK_BRICK = material("deco_brick", srgb("4A3F3A"), 0.9)
 BRICK_PIER = material("deco_pier", srgb("655850"), 0.9)
-GRANITE = material("deco_granite", srgb("2E2A29"), 0.45)
-GILT = material("deco_gilt", srgb("D9A93C"), 0.35, 0.75)
+DECO_GRANITE = material("deco_granite", srgb("2E2A29"), 0.45)
+DECO_GILT = material("deco_gilt", srgb("D9A93C"), 0.35, 0.75)
 GILT_DEEP = material("deco_gilt_deep", srgb("A87A28"), 0.4, 0.7)
 GILT_GLOW = lamp("deco_gilt_glow", "FFB65A", 2.4)
 DECK = material("deco_deck", srgb("6C6862"), 0.95)
@@ -760,9 +1430,9 @@ def octagon(h, c):
 
 def gilt_cap(b, x, y, z, size, high):
     for wide, lo, hi, mat in (
-        (1.0, 0.0, 0.5, GILT),
+        (1.0, 0.0, 0.5, DECO_GILT),
         (0.72, 0.5, 0.82, GILT_DEEP),
-        (0.42, 0.82, 1.0, GILT),
+        (0.42, 0.82, 1.0, DECO_GILT),
     ):
         b.box((size * wide, size * wide, (hi - lo) * high), (x, y, z + (lo + hi) / 2 * high), mat)
 
@@ -802,12 +1472,12 @@ def deco_tier(b, rng, h, z0, z1, cut, floors, last):
                 )
                 if not last:
                     gilt_cap(b, u, f - 0.15, z1 + 0.5, 0.95, 1.2)
-            b.box((span + 1.8, 0.9, 0.5), (0, f - 0.2, z1 - 0.1), GILT)
+            b.box((span + 1.8, 0.9, 0.5), (0, f - 0.2, z1 - 0.1), DECO_GILT)
             b.box((span + 1.6, 0.5, 0.25), (0, f - 0.1, z1 - 1.1), GILT_DEEP)
         with b.spun(k * 90 + 45):
             dist = (2 * h - cut) / math.sqrt(2)
             length = cut * math.sqrt(2)
-            b.box((length + 0.4, 0.5, 0.5), (0, -dist - 0.1, z1 - 0.1), GILT)
+            b.box((length + 0.4, 0.5, 0.5), (0, -dist - 0.1, z1 - 0.1), DECO_GILT)
             b.box((0.7, 0.5, z1 - z0 + 0.3), (0, -dist - 0.1, (z0 + z1) / 2 + 0.15), BRICK_PIER)
 
 
@@ -818,7 +1488,7 @@ def skyscraper():
     rng = random.Random(1924)
     b = Build()
     foot_h, foot = 12.5, 14.0
-    b.poly_z(octagon(foot_h, 1.0), 0, foot, GRANITE)
+    b.poly_z(octagon(foot_h, 1.0), 0, foot, DECO_GRANITE)
     for k in range(4):
         with b.spun(k * 90):
             f = -foot_h
@@ -830,10 +1500,10 @@ def skyscraper():
                 b.box((4.0, 0.3, 8.9), (u, f - 0.25, 4.45), GLASS_WARM)
                 b.cyl(2.0, 0.3, (u, f - 0.25, 8.9), GLASS_WARM, axis="y", n=24)
                 for m in (-1.0, 0.0, 1.0):
-                    b.box((0.1, 0.34, 9.0), (u + m, f - 0.3, 4.5), GILT)
-                b.box((4.0, 0.34, 0.12), (u, f - 0.3, 3.5), GILT)
-                b.box((4.0, 0.34, 0.12), (u, f - 0.3, 6.3), GILT)
-                b.box((5.2, 0.5, 0.8), (u, f - 0.15, 0.4), GRANITE)
+                    b.box((0.1, 0.34, 9.0), (u + m, f - 0.3, 4.5), DECO_GILT)
+                b.box((4.0, 0.34, 0.12), (u, f - 0.3, 3.5), DECO_GILT)
+                b.box((4.0, 0.34, 0.12), (u, f - 0.3, 6.3), DECO_GILT)
+                b.box((5.2, 0.5, 0.8), (u, f - 0.15, 0.4), DECO_GRANITE)
             for u in (-10.5, -3.5, 3.5, 10.5):
                 b.box((0.9, 0.6, foot - 0.6), (u, f - 0.15, (foot - 0.6) / 2), BRICK_PIER)
             for i in range(-3, 4):
@@ -844,12 +1514,12 @@ def skyscraper():
                         (i * 3.0, f - 0.03, z + 0.5),
                         GLASS_WARM if lit else GLASS_DARK,
                     ) if abs(i * 3.0) < span / 2 - 1 else None
-            b.box((span + 2, 1.0, 0.7), (0, f - 0.25, foot - 0.45), GILT)
+            b.box((span + 2, 1.0, 0.7), (0, f - 0.25, foot - 0.45), DECO_GILT)
             b.box((span + 1.6, 0.5, 0.3), (0, f - 0.1, foot - 1.4), GILT_DEEP)
         b.box((7.0, 3.0, 0.3), (0, -foot_h - 1.5, 0.15), STONE) if k == 0 else None
     b.box((6.2, 1.0, 0.18), (0, -foot_h - 0.5, 0.45), STONE)
     b.box((7.2, 1.6, 0.18), (0, -foot_h - 1.1, 0.09), STONE)
-    for i, (h, z0, z1, cut, floors) in enumerate(TIERS):
+    for h, z0, z1, cut, floors in TIERS:
         deco_tier(b, rng, h, z0, z1, cut, floors, False)
     # arched top
     h, z0, z1, cut = 4.6, 108.0, 120.0, 1.0
@@ -867,15 +1537,15 @@ def skyscraper():
                 u = -span / 2 + i * span / 3
                 b.box((0.5, 0.6, 12.5), (u, f - 0.15, z0 + 6.25), BRICK_PIER)
                 gilt_cap(b, u, f - 0.15, z1 + 0.4, 0.8, 1.3)
-            b.box((span + 1.2, 0.8, 0.5), (0, f - 0.2, z1 - 0.1), GILT)
+            b.box((span + 1.2, 0.8, 0.5), (0, f - 0.2, z1 - 0.1), DECO_GILT)
     # crown
     z = z1 + 0.14
     for u in (-3.5, 3.5):
         for v in (-3.5, 3.5):
             b.box((1.0, 1.0, 2.6), (u, v, z + 1.3), BRICK_PIER)
-            b.box((1.3, 1.3, 0.4), (u, v, z + 2.8), GILT)
+            b.box((1.3, 1.3, 0.4), (u, v, z + 2.8), DECO_GILT)
             gilt_cap(b, u, v, z + 3.0, 1.0, 1.6)
-    b.poly_z(octagon(3.0, 1.0), z, z + 6.4, GILT)
+    b.poly_z(octagon(3.0, 1.0), z, z + 6.4, DECO_GILT)
     for k in range(4):
         with b.spun(k * 90):
             for u in (-1.5, 0.0, 1.5):
@@ -884,16 +1554,17 @@ def skyscraper():
             b.box((7.4, 1.0, 0.4), (0, -3.0, z + 6.2), GILT_DEEP)
     top = z + 6.4
     b.poly_z(octagon(2.4, 0.8), top, top + 1.6, GILT_DEEP)
-    b.poly_z(octagon(1.5, 0.5), top + 1.6, top + 2.8, GILT)
-    b.cyl(0.55, 4.0, (0, 0, top + 4.8), GILT, radius2=0.1, n=12)
-    b.cyl(0.07, 5.0, (0, 0, top + 9.5), GILT, n=6)
+    b.poly_z(octagon(1.5, 0.5), top + 1.6, top + 2.8, DECO_GILT)
+    b.cyl(0.55, 4.0, (0, 0, top + 4.8), DECO_GILT, radius2=0.1, n=12)
+    b.cyl(0.07, 5.0, (0, 0, top + 9.5), DECO_GILT, n=6)
     export("home_skyscraper", b.finish("home_skyscraper"))
 
 
 BUILDS = {
     "home_house": timbered_house,
     "home_house_2": salmon_house,
-    "home_tenement": tenement,
+    "home_tenement": art_nouveau_tenement,
+    "home_tenement_2": brick_tenement,
     "home_skyscraper": skyscraper,
 }
 
@@ -901,7 +1572,8 @@ BUILDS = {
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     clear()
-    for name in sys.argv[sys.argv.index("--") + 2 :] or BUILDS:
+    names = [a for a in sys.argv[sys.argv.index("--") + 2 :] if a != "--quick"]
+    for name in names or BUILDS:
         BUILDS[name]()
 
 
