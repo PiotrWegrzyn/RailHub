@@ -60,7 +60,7 @@ CREAM = Paint((240, 236, 214))
 WHITED = Paint((232, 232, 224))
 TREAD = Paint((134, 128, 120), "iron")
 FLOORING = Paint((124, 88, 54), "matte")
-CORD = Paint((206, 200, 186), "matte")
+CORD = Paint((172, 162, 142), "matte")
 WINDOW = Paint((104, 118, 128), "window")
 CUSHION = Paint((116, 118, 122), "matte")
 SOOT = Paint((20, 19, 19), "matte")
@@ -1512,7 +1512,7 @@ def bell(t: Train, look: Livery) -> None:
             (-2.5, 0.5, 3.05),
             (CAB[1] + 0.05, 0.6, 3.115),
         ]
-        t.pipe(curved(ends, 8), 0.0075, CORD, 6, 0.0)
+        t.pipe(curved(ends, 8), 0.009, CORD, 6, 0.0)
         t.turned(
             (CAB[1], 0.6, 3.115),
             (9, 0.6, 3.115),
@@ -2156,9 +2156,9 @@ def _roof(t: Train, look: Livery) -> None:
                         0.0075,
                     )
         with t.fine():
-            strip((x0, x1), (y1, y1 - 0.015), 0.0168, RED)
-            for x in ((x0, x0 + 0.015), (x1 - 0.015, x1)):
-                strip(x, (y1 - 0.015, 0.0), 0.0168, RED)
+            strip((x0, x1), (y1, y1 - 0.028), 0.0168, RED)
+            for x in ((x0, x0 + 0.028), (x1 - 0.028, x1)):
+                strip(x, (y1 - 0.028, 0.0), 0.0168, RED)
             rim = [
                 (x0 - 0.001, 0.0),
                 (x0 - 0.001, y1 + 0.001),
@@ -2179,12 +2179,12 @@ def _roof(t: Train, look: Livery) -> None:
                 )
             for x in spaced((rear + 0.08, 0), (ahead - 0.08, 0), 0.155):
                 t.rivets(
-                    [(x.x, half - 0.045, _roof_height(half - 0.045) + 0.012)],
+                    [(x.x, half - 0.055, _roof_height(half - 0.055) + 0.012)],
                     (0, pitch, 1),
                     look.roof,
                     0.0075,
                 )
-            strip((x0 + 0.015, x1 - 0.015), (0.012, 0.0), 0.0182, look.roof.shaded(0.92))
+            strip((x0 + 0.028, x1 - 0.028), (0.012, 0.0), 0.0182, look.roof.shaded(0.92))
 
     ceiling = Paint((92, 74, 52), "matte")
     with t.both_sides():
@@ -3338,7 +3338,7 @@ def bogies(t: Train, look: Livery) -> None:
                 disc,
                 spokes=0,
                 tyre=TREAD,
-                rim=Paint((96, 92, 88), "iron"),
+                rim=Paint((126, 122, 116), "iron"),
                 boss=0.085,
                 sides=48,
                 dress=dress,
