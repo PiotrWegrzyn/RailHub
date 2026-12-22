@@ -7,24 +7,37 @@ meshes: `body`, what shows at every zoom, and `fine`, what is drawn only up clos
 A wall is drawn as if it faced the viewer: x runs along it from its middle to the right, y into it from its face at 0, so
 what stands proud of it has y below nothing, and z up from the ground. `on_wall` then stands it where it belongs. A slope
 of a roof is drawn flat: x along its eave, y up the slope and z out of it, and `on_slope` lays it in place.
+
+Besides `train_kit`'s finishes there is `brick`: a paint such as `RED_BRICK` laid in courses, every brick a shade of its own,
+from the one picture of brickwork in `godot/textures` that all models share.
 """
 
 from __future__ import annotations
 
+import json
 import math
 import random
+import struct
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from functools import wraps
 from itertools import pairwise
+from pathlib import Path
 
+import bpy
 from mathutils import Vector, noise
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import normal
-from train_kit import Outline, Paint, Point, Tint, Train, arc, grain, ribbon
+from train_kit import FINISHES, OUT, Outline, Paint, Point, Tint, Train, arc, grain, ribbon
 
 type Hole = tuple[float, float, float, float]
 """An oblong opening in a wall: x from and to, z from and to."""
+
+FINISHES["brick"] = (0.95, 0.0)
+BRICKWORK = 4.0
+"""How many metres of wall, both ways, the picture of brickwork covers before it comes again."""
+BRICKS = "../textures/brick.png"
+"""Where that picture lies, seen from a saved model. `build_textures.py` draws it."""
 
 # The scene's sun and its tone curve make every paint paler and its shaded side bluer, so these are deeper and warmer than
 # what they are to look like: a lit wall, roof or board comes out as the game draws it.
@@ -36,6 +49,7 @@ ZINC = Paint((116, 120, 124), "matte")
 IRON = Paint((40, 40, 44), "matte")
 BRASS = Paint((232, 186, 70), "matte")
 BRICK = Paint((166, 72, 38), "matte")
+RED_BRICK = Paint((216, 78, 46), "brick")
 MORTAR = Paint((186, 168, 140), "matte")
 CLAY = Paint((190, 88, 40), "matte")
 SOOT = Paint((40, 32, 28), "matte")
@@ -1312,6 +1326,46 @@ class Building(Train):
                 paint = paint._replace(tints=tints)
             lit.append((corners, paint, fine))
         super()._mesh(name, lit)
+        if any(paint.finish == "brick" for _, paint, _ in faces):
+            _lay_bricks(bpy.data.objects[name].data)
+
+    def save(self, name: str) -> None:
+        super().save(name)
+        if any(paint.finish == "brick" for _, paint, _ in self.faces):
+            _share_bricks(OUT / f"{name}.glb")
+
+
+def _lay_bricks(mesh: bpy.types.Mesh) -> None:
+    """Lays the picture of brickwork over a mesh: its courses level from the ground up, along whichever way a wall runs."""
+    spots = mesh.uv_layers.new(name="bricks").data
+    brick = next(i for i, m in enumerate(mesh.materials) if m.name.endswith("brick"))
+    for face in mesh.polygons:
+        if face.material_index != brick:
+            continue
+        out = face.normal
+        flat = abs(out.z) > 0.7
+        along = Vector((1, 0, 0)) if flat else Vector((-out.y, out.x, 0.0)).normalized()
+        up = Vector((0, 1, 0)) if flat else Vector((0, 0, 1))
+        for corner in face.loop_indices:
+            p = mesh.vertices[mesh.loops[corner].vertex_index].co
+            spots[corner].uv = (p.dot(along) / BRICKWORK, p.dot(up) / BRICKWORK)
+
+
+def _share_bricks(path: Path) -> None:
+    """Points the brick finish of a saved model at the one picture of brickwork, instead of a copy of it in every model."""
+    data = path.read_bytes()
+    long = struct.unpack_from("<I", data, 12)[0]
+    model, rest = json.loads(data[20 : 20 + long]), data[20 + long :]
+    model["images"] = [{"uri": BRICKS}]
+    model["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
+    model["textures"] = [{"source": 0, "sampler": 0}]
+    for material in model["materials"]:
+        if material["name"].endswith("brick"):
+            material["pbrMetallicRoughness"]["baseColorTexture"] = {"index": 0}
+    head = json.dumps(model, separators=(",", ":")).encode()
+    head += b" " * (-len(head) % 4)
+    size = 20 + len(head) + len(rest)
+    path.write_bytes(data[:8] + struct.pack("<II", size, len(head)) + data[16:20] + head + rest)
 
 
 def _sky_ways(n: int = 20) -> list[tuple[float, float]]:
