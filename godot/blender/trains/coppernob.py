@@ -9,7 +9,7 @@ import sys
 from bisect import bisect
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
-from itertools import pairwise
+from itertools import pairwise, product
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -476,18 +476,13 @@ def chimney(t: Train) -> None:
         (3.744, 0.183),
         (3.746, 0.177),
     ]
-    stem += [
-        (3.78, 0.181),
-        (3.81, 0.19),
-        (3.845, 0.206),
-        (3.88, 0.23),
-        (3.915, 0.255),
-        (3.94, 0.272),
-        (3.965, 0.282),
-    ]
-    stem += [(3.982, 0.286), (3.99, 0.284), (3.99, 0.262)]
-    t.turned((x, 0, 0), (x, 0, 9), stem, BLACK, 40, caps=False)
-    inside = [(3.99, 0.262), (3.94, 0.246), (3.88, 0.205), (3.82, 0.172), (3.7, 0.155), (3.2, 0.15)]
+    # The rim is nearly a flat dish: the pipe runs up straight almost to its top.
+    stem += [(3.78, 0.174), (3.83, 0.1745), (3.866, 0.177), (3.895, 0.186), (3.92, 0.201)]
+    stem += [(3.94, 0.225), (3.955, 0.251), (3.965, 0.277), (3.972, 0.285), (3.98, 0.286)]
+    stem += [(3.987, 0.281), (3.988, 0.268)]
+    t.turned((x, 0, 0), (x, 0, 9), stem, BLACK, 48, caps=False)
+    inside = [(3.988, 0.268), (3.972, 0.248), (3.95, 0.216), (3.92, 0.186), (3.88, 0.166)]
+    inside += [(3.8, 0.157), (3.2, 0.15)]
     t.turned((x, 0, 0), (x, 0, 9), inside, SOOT, 28, caps=False)
     t.turned((x, 0, 3.2), (x, 0, 9), [(0.0, 0.15), (0.0, 0.0)], SOOT, 28, caps=False)
     with t.fine():
@@ -601,7 +596,10 @@ def copper(t: Train) -> None:
             )
         )
         end = Vector((front, spot.y, spot.z))
-        strip = [settled(end.lerp(spot, i / 8), 0.4) for i in range(8)]
+        strip = []
+        for i in range(8):
+            q = end.lerp(spot, i / 8)
+            strip.append(settled(q, 0.4 * min(1.0, max(0.0, (front - 0.02 - q.x) / 0.08))))
         strips.append([*strip, foot])
     for here, there in pairwise(strips):
         for i in range(8):
@@ -616,80 +614,113 @@ def copper(t: Train) -> None:
         t.pipe(seam, 0.0022, COPPER.shaded(0.6), 5, 0)
 
 
+TAILS = {
+    (1, 1): (
+        146.0,
+        (
+            (-0.748, 0.3),
+            (-0.803, 0.175),
+            (-0.861, 0.045),
+            (-0.925, -0.075),
+            (-1.008, -0.205),
+            (-1.11, -0.35),
+        ),
+    ),
+    (1, -1): (
+        164.0,
+        (
+            (-0.776, 0.108),
+            (-0.795, 0.005),
+            (-0.813, -0.097),
+            (-0.838, -0.2),
+            (-0.872, -0.29),
+            (-0.932, -0.425),
+        ),
+    ),
+    (0, 1): (
+        158.0,
+        (
+            (-0.771, 0.168),
+            (-0.809, 0.047),
+            (-0.857, -0.08),
+            (-0.909, -0.198),
+            (-0.961, -0.3),
+            (-1.002, -0.375),
+        ),
+    ),
+}
+"""How the brass strips leave their wheels: up to where they follow them, in degrees, and on from there, from the axle.
+The back one on the right hugs its wheel, the one on the left runs out from it."""
+
+
 def splashers(t: Train) -> None:
     """The black splashers with a brass strip bent round the outer edge of each, running on down behind the wheel."""
-    far, near, inside, face = 0.802, 0.714, 0.6, 0.93
+    far, wide, inside, face = 0.798, 0.085, 0.6, 0.862
 
-    def tarnished(p: Vector) -> Paint:
-        return OLD_BRASS.shaded(1.0 + 0.14 * noise.noise(p * 5.3) + 0.12 * noise.noise(p * 17.0))
+    def tarnish(p: Vector) -> float:
+        return 1.0 + 0.16 * noise.noise(p * 5.3) + 0.12 * noise.noise(p * 17.0)
 
-    def path(x: float, r: float, last: float, n: int) -> Line:
+    def path(x: float, last: float, tail: Line, inset: float) -> Line:
+        """The strip's outer edge, or a line so far inside it."""
+        n = round((last - 18) / 4)
         turns = [math.radians(18 + (last - 18) * k / n) for k in range(n + 1)]
-        line = [(x + r * math.cos(a), WHEEL + r * math.sin(a)) for a in turns]
-        end = turns[-1]
-        long = (WHEEL + far * math.sin(end) - 0.33) / -math.cos(end)
-        for k in range(1, 7):
-            along = long * k / 6
-            sweep = 0.05 * (k / 6) ** 3
-            u = line[n][0] - math.sin(end) * along - sweep
-            line.append((u, line[n][1] + math.cos(end) * along))
-        return line
+        line = [Vector((x + far * math.cos(a), WHEEL + far * math.sin(a))) for a in turns]
+        line += [Vector((x + u, WHEEL + v)) for u, v in tail]
+        out = []
+        for k, at in enumerate(line):
+            along = (line[min(k + 1, len(line) - 1)] - line[max(k - 1, 0)]).normalized()
+            out.append((at.x - along.y * inset, at.y + along.x * inset))
+        return out
 
-    for x, last in zip(WHEELS, (160.0, 150.0), strict=True):
-        n = 34
-        outer, lower = path(x, far, last, n), path(x, near, last, n)
-        under = path(x, far - 0.012, last, n)
-        with t.both_sides():
+    for at, s in product((0, 1), (-1, 1)):
+        x = WHEELS[at]
+        last, tail = TAILS.get((at, s)) or TAILS[at, -s]
+        outer, lower, under = (path(x, last, tail, inset) for inset in (0.0, wide, 0.012))
+        rim, back, deep = s * face, s * (face - 0.009), s * inside
+        with t.tinted(tarnish):
             for k in range(len(outer) - 1):
                 (a, b), (c, d), (e, f), (g, h) = outer[k], outer[k + 1], lower[k], lower[k + 1]
-                brass = tarnished(Vector((a, b, x)))
-                middle = Vector((a + c, 0, b + d)) / 2 - Vector((x, 0, WHEEL))
-                t.face([(a, face, b), (c, face, d), (g, face, h), (e, face, f)], brass, (0, 1, 0))
-                back = face - 0.009
+                up = (a - e, 0, b - f)
+                down = (e - a, 0, f - b)
+                t.face([(a, rim, b), (c, rim, d), (g, rim, h), (e, rim, f)], OLD_BRASS, (0, s, 0))
+                t.face([(a, rim, b), (c, rim, d), (c, back, d), (a, back, b)], OLD_BRASS, up)
+                t.face([(e, rim, f), (g, rim, h), (g, back, h), (e, back, f)], OLD_BRASS, down)
                 t.face(
                     [(a, back, b), (c, back, d), (g, back, h), (e, back, f)],
-                    brass.shaded(0.6),
-                    (0, -1, 0),
+                    OLD_BRASS.shaded(0.6),
+                    (0, -s, 0),
                 )
-                t.face([(a, face, b), (c, face, d), (c, back, d), (a, back, b)], brass, middle)
-                t.face([(e, face, f), (g, face, h), (g, back, h), (e, back, f)], brass, -middle)
-                (m, q), (r, w) = under[k], under[k + 1]
-                t.face([(a, inside, b), (c, inside, d), (c, back, d), (a, back, b)], LID, middle)
-                t.face([(m, inside, q), (r, inside, w), (r, back, w), (m, back, q)], LID, -middle)
-                t.face(
-                    [(a, inside, b), (c, inside, d), (r, inside, w), (m, inside, q)],
-                    LID,
-                    (0, -1, 0),
-                )
-            for k, way in ((0, 1), (-1, -1)):
-                (a, b), (e, f), (m, q) = outer[k], lower[k], under[k]
-                t.face(
-                    [(a, back, b), (a, face, b), (e, face, f), (e, back, f)],
-                    OLD_BRASS,
-                    (way * 0.3, 0, -1),
-                )
-                t.face(
-                    [(a, inside, b), (a, back, b), (m, back, q), (m, inside, q)],
-                    LID,
-                    (way * 0.3, 0, -1),
-                )
-            ribs = arc(x, WHEEL, far - 0.012, 24.0, last - 3.0, 22) + arc(
-                x, WHEEL, 0.5, last - 3.0, 24.0, 22
+        for k in range(len(outer) - 1):
+            (a, b), (c, d), (e, f) = outer[k], outer[k + 1], lower[k]
+            (m, q), (r, w) = under[k], under[k + 1]
+            up = (a - e, 0, b - f)
+            down = (e - a, 0, f - b)
+            t.face([(a, deep, b), (c, deep, d), (c, back, d), (a, back, b)], LID, up)
+            t.face([(m, deep, q), (r, deep, w), (r, back, w), (m, back, q)], LID, down)
+            t.face([(a, deep, b), (c, deep, d), (r, deep, w), (m, deep, q)], LID, (0, -s, 0))
+        for k, way in ((0, 1), (-1, -1)):
+            (a, b), (e, f), (m, q) = outer[k], lower[k], under[k]
+            t.face(
+                [(a, back, b), (a, rim, b), (e, rim, f), (e, back, f)],
+                OLD_BRASS,
+                (way * 0.3, 0, -1),
             )
-            t.sheet("side", ribs, (inside, inside + 0.01), LID)
-            nails = path(x, (far + near) / 2, last, n)
-            t.rivets(
-                strung([(u, face, v) for u, v in nails], 0.13),
-                (0, 1, 0),
-                OLD_BRASS.shaded(0.8),
-                0.006,
+            t.face(
+                [(a, deep, b), (a, back, b), (m, back, q), (m, deep, q)], LID, (way * 0.3, 0, -1)
             )
+        ribs = arc(x, WHEEL, far - 0.012, 24.0, last - 3.0, 22)
+        ribs += arc(x, WHEEL, 0.5, last - 3.0, 24.0, 22)
+        t.sheet("side", ribs, sorted((deep, deep + s * 0.01)), LID)
+        nails = path(x, last, tail, wide / 2)
+        t.rivets(
+            strung([(u, rim, v) for u, v in nails], 0.13), (0, s, 0), OLD_BRASS.shaded(0.8), 0.006
+        )
     ends = (WHEELS[1] + 0.745, WHEELS[0] - 0.745)
     with t.both_sides():
         t.box(ends, (0.5, face - 0.009), (1.006, 1.02), LID, 0.002)
-        for a, b in pairwise([ends[0] + (ends[1] - ends[0]) * k / 10 for k in range(11)]):
-            brass = tarnished(Vector((a, 2.0, 7.0)))
-            t.box((a, b), (face - 0.009, face), (0.934, 1.02), brass)
+        with t.tinted(tarnish):
+            for a, b in pairwise([ends[0] + (ends[1] - ends[0]) * k / 14 for k in range(15)]):
+                t.box((a, b), (face - 0.009, face), (0.934, 1.02), OLD_BRASS)
         t.box((-0.066, 0.018), (0.594, 0.664), (1.02, 1.498), RED, 0.006)
         t.bolts([(-0.024, 0.664, z) for z in (1.07, 1.45)], (0, 1, 0), RED, 0.014)
         with t.fine():
@@ -894,7 +925,9 @@ def firebox(t: Train) -> None:
     ]
     t.turned(at, up, hoop, black, 48, caps=False)
     # Beside the boiler the plates are painted as it is.
-    t.turned(at, up, [(1.0, 0.6625), (1.9, 0.6625)], RED, 20, caps=False, start=-78.0, sweep=156.0)
+    t.turned(
+        at, up, [(1.0, 0.6625), (1.806, 0.6625)], RED, 20, caps=False, start=-78.0, sweep=156.0
+    )
     for s in (-1, 1):
         a = math.radians(78.0)
         edge = Vector((DOME + 0.668 * math.cos(a), s * 0.668 * math.sin(a), 0))
