@@ -8,7 +8,7 @@ import random
 import sys
 from bisect import bisect
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from itertools import pairwise, product
 from pathlib import Path
 
@@ -208,17 +208,30 @@ def boiler(t: Train) -> None:
     """The boiler's cladding in five lengths under black bands, a sheet over its top and the ridged ring at the smokebox."""
     middle, r = BOILER
     ahead = (9, 0, middle)
-    t.turned((-2.1, 0, middle), ahead, [(0.0, r), (3.81, r)], RED, 60, caps=False)
     lid = math.degrees(math.atan2(0.555, 2.131 - middle))
-    t.turned(
-        (-1.449, 0, middle),
-        ahead,
-        [(0.0, r + 0.004), (3.142, r + 0.004)],
-        RED,
-        28,
-        start=-lid,
-        sweep=2 * lid,
-    )
+    # From afar each band between is paler and wider, as a line narrower than a pixel looks.
+    reach = 0.045
+    edges = [x + s * reach for x in BANDS[-2:0:-1] for s in (-1, 1)]
+    pale = RED.towards(BLACK, 0.017 / reach)
+    for start, end, out, turn, sides in (
+        (-2.1, 1.71, r, 180.0, 60),
+        (-1.449, 1.693, r + 0.004, lid, 28),
+    ):
+        for k, (a, b) in enumerate(pairwise([start, *edges, end])):
+            for proud in (0.0, 0.0012)[: 1 + k % 2]:
+                paint = pale if k % 2 and not proud else RED
+                skin = [(0.0, out + proud), (b - a, out + proud)]
+                with t.fine() if proud else nullcontext():
+                    t.turned(
+                        (a, 0, middle),
+                        ahead,
+                        skin,
+                        paint,
+                        sides,
+                        caps=False,
+                        start=-turn,
+                        sweep=2 * turn,
+                    )
     for s in (-1, 1):
         a = math.radians(lid)
         low, high = (
@@ -2047,6 +2060,7 @@ def engine() -> None:
     clacks(t)
     number_plates(t)
     t.grime(0.25, 1.0, 0.25, 2.2)
+    t.drop_hidden(20.0)
     t.save("eng_coppernob")
 
 
@@ -2962,6 +2976,7 @@ def tender() -> None:
     tail(t)
     couplings(t)
     t.grime(0.25, 1.0)
+    t.drop_hidden(20.0)
     t.save("tnd_coppernob")
 
 
