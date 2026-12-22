@@ -1,2 +1,4 @@
 .godot/
 *.import
+models/game_*
+shots/

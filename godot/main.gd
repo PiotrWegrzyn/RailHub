@@ -8,6 +8,8 @@ const ROW := 1.5 * R
 const COLS := 9
 const ROWS := 6
 const GAUGE := 1.435
+## From the middle of a track to the middle of a rail's head: the gauge is measured between the heads.
+const RAIL_OUT := GAUGE / 2.0 + 0.036
 const SUN := Vector3(-0.62, 0.80, 0.34)
 const TOWN := [
 	Vector2i(3, 1), Vector2i(4, 1), Vector2i(5, 1),
@@ -75,6 +77,17 @@ var town_cells: Array = TOWN
 var town_centre := Vector3.ZERO
 var layout_path := ""
 var stops: Array = []
+## `--train=eng_general,tnd_general,car_us_coach` stands one train of these models alone on the open line
+## for `--shot=train`, `--size=METRES` tall in the picture; `--flip` turns it round to show its other side.
+var train_names := PackedStringArray()
+var train_flipped := false
+var train_size := 16.0
+var train_at := Vector3.ZERO
+## A train model's second mesh, `fine`, its rivets, bolts, gauges and thin pipes, shows only while the
+## picture is no taller than this many metres.
+const FINE_SIZE := 70.0
+## Where on the main line, in cells, one train stands alone to be looked at: open meadow on both sides.
+const TRAIN_VIEW := 10.35
 var meshes := {}
 var sq_cells := MAP_CELLS
 var sq_centre := MAP_CENTRE
@@ -113,6 +126,12 @@ func _ready() -> void:
 			cm = slot * per_cell
 		elif arg.begins_with("--layout="):
 			layout_path = arg.substr(9)
+		elif arg.begins_with("--train="):
+			train_names = arg.substr(8).split(",")
+		elif arg == "--flip":
+			train_flipped = true
+		elif arg.begins_with("--size="):
+			train_size = float(arg.substr(7))
 		elif arg == "--bench":
 			bench = true
 		elif arg.begins_with("--off="):
@@ -544,7 +563,7 @@ func _track(path: Curve3D) -> void:
 			for idx in [0, 2, 1, 0, 3, 2]:
 				bank.set_uv(Vector2(walked, uvy[idx]))
 				bank.add_vertex(q[idx])
-		for rail_side: float in [-GAUGE / 2.0, GAUGE / 2.0]:
+		for rail_side: float in [-RAIL_OUT, RAIL_OUT]:
 			for mirror: float in [-1.0, 1.0]:
 				for k in rail_profile.size() - 1:
 					var p0: Vector2 = rail_profile[k]
@@ -576,7 +595,7 @@ func _track(path: Curve3D) -> void:
 			var tone := rng.randf_range(0.8, 1.15)
 			var grey := rng.randf() < 0.18
 			sleeper_cols.append(Color(0.31, 0.26, 0.22) * tone if grey else Color(0.25, 0.19, 0.14) * tone)
-			for rail_side: float in [-GAUGE / 2.0, GAUGE / 2.0]:
+			for rail_side: float in [-RAIL_OUT, RAIL_OUT]:
 				plates.append(Transform3D(Basis(side, Vector3.UP, -along).orthonormalized() * Basis.from_scale(Vector3(0.36, 0.04, 0.2)), at + side * rail_side + Vector3.UP * 0.085))
 			next_sleeper += 0.68
 		walked += seg
@@ -635,15 +654,16 @@ func _multimesh(mesh: Mesh, transforms: Array, colours: Array = []) -> void:
 	add_child(mmi)
 
 
-func _model_mesh(name: String) -> Mesh:
-	if meshes.has(name):
-		return meshes[name]
+func _model_mesh(name: String, part := "") -> Mesh:
+	var key := name + part
+	if meshes.has(key):
+		return meshes[key]
 	if not ResourceLoader.exists("res://models/%s.glb" % name):
-		meshes[name] = null
+		meshes[key] = null
 		return null
 	var scene: PackedScene = load("res://models/%s.glb" % name)
 	var node := scene.instantiate()
-	var found := _find_mesh(node, Transform3D.IDENTITY)
+	var found := _find_mesh(node, Transform3D.IDENTITY, part)
 	node.free()
 	var mesh: Mesh = found[0]
 	var xform: Transform3D = found[1]
@@ -655,18 +675,18 @@ func _model_mesh(name: String) -> Mesh:
 			st.set_material(mesh.surface_get_material(i))
 			st.commit(baked)
 		mesh = baked
-	meshes[name] = mesh
+	meshes[key] = mesh
 	return mesh
 
 
-## The first mesh in a model's scene with where its node puts it, so the mesh is baked where the
-## exporter left it and every model stands on its own origin.
-func _find_mesh(node: Node, parent: Transform3D) -> Array:
+## The first mesh in a model's scene, or the one of a name, with where its node puts it, so the mesh is
+## baked where the exporter left it and every model stands on its own origin.
+func _find_mesh(node: Node, parent: Transform3D, part := "") -> Array:
 	var here: Transform3D = parent * (node as Node3D).transform if node is Node3D else parent
-	if node is MeshInstance3D:
+	if node is MeshInstance3D and (part == "" or node.name == part):
 		return [node.mesh, here]
 	for child in node.get_children():
-		var m: Array = _find_mesh(child, here)
+		var m: Array = _find_mesh(child, here, part)
 		if m[0] != null:
 			return m
 	return [null, here]
@@ -1091,7 +1111,10 @@ func _camera() -> void:
 	if not layout.is_empty():
 		target = station_at if shot not in ["far", "mid"] and not track_points.is_empty() else town_centre
 		cam.size = {"far": 640.0, "mid": 300.0, "train": 34.0, "street": 70.0}.get(shot, 150.0)
-		if shot == "street":
+		if shot == "train" and not train_names.is_empty():
+			target = train_at
+			cam.size = train_size
+		elif shot == "street":
 			target = town_centre
 		elif shot.begins_with("stop") and stops.size() > int(shot.substr(4)):
 			var stop: Array = stops[int(shot.substr(4))]
@@ -1120,6 +1143,7 @@ func _camera() -> void:
 	persp_ground = target
 	want_size = cam.size
 	want_position = persp_ground if persp_fov > 0.0 else cam.position
+	get_tree().set_group("fine", "visible", cam.size <= FINE_SIZE)
 	var layer := CanvasLayer.new()
 	layer.layer = 1
 	var rect := ColorRect.new()
@@ -1315,7 +1339,10 @@ func _process(delta: float) -> void:
 	if move != Vector2.ZERO:
 		_pan(move * 600.0 * delta)
 	var k := 1.0 - exp(-delta * 14.0)
+	var was := cam.size
 	cam.size = lerpf(cam.size, want_size, k)
+	if (was <= FINE_SIZE) != (cam.size <= FINE_SIZE):
+		get_tree().set_group("fine", "visible", cam.size <= FINE_SIZE)
 	if persp_fov > 0.0:
 		persp_ground = persp_ground.lerp(want_position, k)
 		cam.position = persp_ground + view_back() * _persp_distance(cam.size)
@@ -2216,26 +2243,39 @@ func _stop_cells(stop: Array) -> Array:
 	return cells
 
 
-## Six trains of the first years on the line: expresses and locals standing at the stations, goods
-## trains out on the main line and the American train on the branch.
+## The trains of the first years on the line: expresses and locals standing at the stations or running
+## between them, goods trains out on the main line and the American train on the branch.
 func _layout_trains(lines: Array[Curve3D]) -> void:
 	var near := lines[0]
 	var far := lines[1]
 	var start := 6.15 * cm
 	var at := func(x_cells: float) -> float:
 		return x_cells * cm - start
-	_consist(near, at.call(8.0) + 34.0, ["eng_stirling", "tnd_stirling", "coach_1850", "coach_1850", "coach_1850", "coach_1850"])
-	_consist(near, at.call(13.0) + 22.0, ["eng_midland_158a", "tnd_midland_158a", "coach_1850", "coach_1850", "coach_1850"])
-	_consist(near, at.call(15.6) + 14.0, ["eng_met_a", "coach_1850", "coach_1850"])
-	_consist(far, at.call(10.6), ["eng_dx_goods", "tnd_dx_goods", "car_open", "car_open", "car_van", "car_open", "car_open", "car_van", "car_open", "car_brake"], false)
-	_consist(far, at.call(17.0), ["eng_consolidation", "tnd_consolidation", "car_open", "car_open", "car_open", "car_van", "car_van", "car_open", "car_open", "car_open", "car_brake"], false)
+	if not train_names.is_empty():
+		var long := 0.0
+		for name: String in train_names:
+			if _model_mesh(name) != null:
+				long += _model_mesh(name).get_aabb().size.x + 0.1
+		var middle: float = at.call(TRAIN_VIEW)
+		_consist(near, middle + (-0.5 if train_flipped else 0.5) * long, train_names, not train_flipped)
+		train_at = near.sample_baked(middle) + Vector3.UP * 1.8
+		return
+	var riders := "car_passengers_2"
+	_consist(near, at.call(8.0) + 34.0, ["eng_stirling", "tnd_stirling", riders, riders, "car_dining_2", riders, "car_mail_2"])
+	_consist(near, at.call(10.5) + 12.0, ["eng_adler", "tnd_adler", riders, riders])
+	_consist(near, at.call(13.0) + 22.0, ["eng_midland_158a", "tnd_midland_158a", riders, riders, "car_mail_2"])
+	_consist(near, at.call(15.6) + 14.0, ["eng_met_a", riders, riders])
+	_consist(near, at.call(17.8) + 11.0, ["eng_planet", "tnd_planet", riders, "car_mail_2"])
+	_consist(far, at.call(10.6), ["eng_dx_goods", "tnd_dx_goods", "car_iron_2", "car_iron_2", "car_bricks_2", "car_bricks_2", "car_milk_2", "car_beer_2", "car_goods_2", "car_goods_2"], false)
+	_consist(far, at.call(14.0), ["eng_coppernob", "tnd_coppernob", "car_coal_2", "car_coal_2", "car_coal_2", "car_coal_2_empty", "car_coal_2_empty"], false)
+	_consist(far, at.call(17.0), ["eng_consolidation", "tnd_consolidation", "car_logs_2", "car_logs_2", "car_planks_2", "car_planks_2", "car_wheat_2", "car_wheat_2", "car_cattle_2", "car_cattle_2"], false)
 	if lines.size() > 2:
 		var branch := lines[2]
-		_consist(branch, branch.get_baked_length() * 0.72 + 14.0, ["eng_general", "tnd_general", "car_us_coach", "car_us_coach"])
+		_consist(branch, branch.get_baked_length() * 0.72 + 14.0, ["eng_general", "tnd_general", riders, riders])
 
 
-## A train standing on a track, its head `head` metres along the line, each vehicle set back by its
-## own length over the buffers, from its model. Running forwards it faces the way the line runs.
+## A train standing on a track, its head `head` metres along the line, each vehicle set back by how far
+## its model reaches ahead of its own origin and behind. Running forwards it faces the way the line runs.
 func _consist(path: Curve3D, head: float, names: Array, forward := true) -> void:
 	var total := path.get_baked_length()
 	var d := head
@@ -2243,16 +2283,24 @@ func _consist(path: Curve3D, head: float, names: Array, forward := true) -> void
 		var mesh := _model_mesh(name)
 		if mesh == null:
 			continue
-		var length := mesh.get_aabb().size.x
-		var mid := d - length / 2.0 if forward else d + length / 2.0
+		var box := mesh.get_aabb()
+		var mid := d - box.end.x if forward else d + box.end.x
 		var p := path.sample_baked(clampf(mid, 0.0, total))
 		var q := path.sample_baked(clampf(mid + 1.0, 0.0, total))
 		var dir := (q - p).normalized() * (1.0 if forward else -1.0)
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		add_child(mi)
-		mi.transform = Transform3D(ybasis(_yaw_of(dir), Vector3.ONE), p + Vector3.UP * 0.48)
-		d += (-1.0 if forward else 1.0) * (length + 0.3)
+		mi.transform = Transform3D(ybasis(_yaw_of(dir), Vector3.ONE), p + Vector3.UP * 0.482)
+		var fine := _model_mesh(name, "fine")
+		if fine != null:
+			var small := MeshInstance3D.new()
+			small.mesh = fine
+			small.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			small.add_to_group("fine")
+			add_child(small)
+			small.transform = mi.transform
+		d += (-1.0 if forward else 1.0) * (box.size.x + 0.1)
 
 
 ## The farms on squares: a farmstead after its crop along the top of the cell, below a street if the
