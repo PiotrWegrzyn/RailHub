@@ -1,6 +1,7 @@
-"""Builds the farmsteads, crop rows and farm extras in true metres.
+"""Builds the farmsteads, crop rows and farm extras in true metres. The wheat farm and its reapers are drawn in `wheat_farm.py`,
+and its field, stooks and sheaves are pictures, drawn by `wheat_field.py`.
 
-Run: blender -b --factory-startup --python godot/blender/build_farms.py -- OUT_DIR
+Run: blender -b --factory-startup --python godot/blender/build_farms.py -- OUT_DIR [names…]
 
 A farmstead fills a band 70 m (x) by 17 m (y) with its origin in the middle, fronts towards -y.
 A crop row is 10 m along x, centred on the origin, meant to be laid side by side along y.
@@ -15,6 +16,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import wheat_farm
 from build_models import (  # noqa: E402
     BARK,
     BARN_RED,
@@ -22,11 +24,9 @@ from build_models import (  # noqa: E402
     DOOR_GREEN,
     DOOR_RED,
     FRAME,
-    GALVANISED,
     GLASS,
     PLINTH,
     SLATE,
-    STEEL,
     THATCH,
     TILES,
     WHITEWASH,
@@ -57,8 +57,6 @@ STRAW = material("farm_straw", srgb("D2B65F"), 1.0)
 EARTH = material("farm_earth", srgb("5E4630"), 1.0)
 EARTH_DARK = material("farm_earth_dark", srgb("46331F"), 1.0)
 DIRT = material("farm_dirt", srgb("7A6648"), 1.0)
-GOLD = material("farm_wheat_gold", srgb("D1A93A"), 1.0)
-GOLD_EAR = material("farm_wheat_ear", srgb("B98A22"), 1.0)
 MAIZE_GREEN = material("farm_maize_green", srgb("5C7A2C"), 1.0)
 MAIZE_LIGHT = material("farm_maize_light", srgb("86993A"), 1.0)
 TASSEL = material("farm_tassel", srgb("C9B168"), 1.0)
@@ -270,21 +268,6 @@ def red_barn(w, d, eave, wall=BARN_RED, roof=SLATE, pitch=40, door_w=4.0, trim=F
 BEAM = material("farm_beam", srgb("6E2A20"), 0.9)
 
 
-def silo(x, y, r, h, mat=GALVANISED):
-    parts = [cylinder(r, h, (x, y, h / 2), mat, vertices=24)]
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=r + 0.04, location=(x, y, h), segments=24, ring_count=8)
-    dome = bpy.context.active_object
-    dome.scale = (1, 1, 0.45)
-    parts.append(finish(dome, mat))
-    z = 1.8
-    while z < h:
-        parts.append(cylinder(r + 0.04, 0.1, (x, y, z), STEEL, vertices=24))
-        z += 2.2
-    parts.append(cylinder(r + 0.2, 0.3, (x, y, 0.15), PLINTH, vertices=24))
-    parts.append(box((0.4, 0.4, 0.4), (x, y, h + r * 0.45), STEEL))
-    return parts
-
-
 def haystack_parts(r=2.2, h=3.6, seed=3):
     parts = [cylinder(r * 0.95, h * 0.45, (0, 0, h * 0.225), HAY_DARK, vertices=18, radius2=r)]
     top = lumpy(r, (0, 0, h * 0.42), HAY, seed, bumps=0.2, subdiv=3)
@@ -413,21 +396,6 @@ def hen(x, y, rz, mat):
 
 
 # ---------------------------------------------------------------- farmsteads
-
-
-def farmstead_wheat():
-    parts = gravel_yard(-27, 20, -7.8, 0.2, 1)
-    parts += gravel_yard(7.5, 10.5, -2.6, 0.5, 2)
-    parts += place(red_barn(14, 8, 4.4), -17, 1.8)
-    for x in (-6.0, -2.4):
-        parts += silo(x, 3.2, 1.55, 9.0)
-    parts += place(house(9, 6.4, 3.6, 40, WHITEWASH, TILES, shutters=GREEN_TRIM), 9, 2.2)
-    parts += place(haystack_parts(2.2, 3.8, 3), 25, 3.5)
-    parts += place(haystack_parts(1.7, 3.0, 5), 29.5, 1.0)
-    parts += place(cart(), 19, -4.2, 0.12)
-    parts += place(stook_parts(), -24, -6.0)
-    parts += place(stook_parts(), 27, -5.0, 0.4)
-    export("farmstead_wheat", parts)
 
 
 def crib(w=9.0, d=2.6):
@@ -698,20 +666,6 @@ def ridge_strip(m, mat, length, half_w, base, hfn, n, ear_mat=None, ear_h=0.0, r
     m.add(mat, (xs[-1], half_w, base), (xs[-1], 0, hs[-1]), (xs[-1], -half_w, base))
 
 
-def row_wheat():
-    rng = random.Random(1)
-    m = Mesh()
-    n = 30
-    ridge_strip(m, GOLD, 10.0, 0.36, 0.0, lambda i: 0.8 + 0.16 * (i % 2) + rng.uniform(-0.05, 0.08), n, rng=rng)
-    for i in range(n):
-        x = -5 + 10 * (i + rng.uniform(0.3, 0.7)) / n
-        y = rng.uniform(-0.12, 0.12)
-        z = 0.94 + rng.uniform(-0.05, 0.08)
-        lean = (rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04))
-        m.frustum(GOLD_EAR, (x, y, z), 0.06, 0.0, 0.22, 3, rng.random(), lean, cap=False)
-    export("row_wheat", [m.to_object("row_wheat")])
-
-
 def row_maize():
     rng = random.Random(2)
     m = Mesh()
@@ -833,32 +787,6 @@ def row_flax():
 # ---------------------------------------------------------------- extras
 
 
-def stook_parts():
-    rng = random.Random(7)
-    parts = []
-    n = 8
-    for i in range(n):
-        a = math.tau * i / n
-        base = Vector((math.cos(a), math.sin(a), 0)) * 0.34
-        sheaf = cylinder(0.17, 1.15, (0, 0, 0.55), HAY if i % 2 else STRAW, vertices=7, radius2=0.07)
-        tilt = math.atan2(0.3, 1.1)
-        sheaf.rotation_euler = (math.sin(a) * tilt, -math.cos(a) * tilt, 0)
-        sheaf.location = (base.x * 0.85, base.y * 0.85, 0.57)
-        parts.append(sheaf)
-        parts.append(cylinder(0.19, 0.06, (base.x * 0.95, base.y * 0.95, 0.35), ROPE, vertices=8))
-        parts[-1].location = (base.x * 0.98, base.y * 0.98, 0.34)
-        ear = cylinder(0.08, 0.2, (0, 0, 0), GOLD_EAR, vertices=5, radius2=0.02)
-        ear.location = (base.x * 0.35 + rng.uniform(-0.03, 0.03), base.y * 0.35, 1.1)
-        parts.append(ear)
-    cap = cylinder(0.62, 0.55, (0, 0, 1.2), HAY_DARK, vertices=10, radius2=0.04)
-    parts.append(cap)
-    return parts
-
-
-def stook():
-    export("stook", stook_parts())
-
-
 def haystack():
     export("haystack", haystack_parts(2.2, 3.8, 3))
 
@@ -888,27 +816,28 @@ def fruit_tree():
     export("fruit_tree", parts)
 
 
+BUILDS = {
+    **wheat_farm.BUILDS,
+    "farmstead_maize": farmstead_maize,
+    "farmstead_potato": farmstead_potato,
+    "farmstead_hops": farmstead_hops,
+    "farmstead_orchard": farmstead_orchard,
+    "farmstead_chicken": farmstead_chicken,
+    "row_maize": row_maize,
+    "row_potato": row_potato,
+    "row_hops": row_hops,
+    "row_beet": row_beet,
+    "row_flax": row_flax,
+    "haystack": haystack,
+    "fruit_tree": fruit_tree,
+}
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     clear()
-    for fn in (
-        farmstead_wheat,
-        farmstead_maize,
-        farmstead_potato,
-        farmstead_hops,
-        farmstead_orchard,
-        farmstead_chicken,
-        row_wheat,
-        row_maize,
-        row_potato,
-        row_hops,
-        row_beet,
-        row_flax,
-        stook,
-        haystack,
-        fruit_tree,
-    ):
-        fn()
+    for name in sys.argv[sys.argv.index("--") + 2 :] or BUILDS:
+        BUILDS[name]()
         clear()
 
 
