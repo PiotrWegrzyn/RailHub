@@ -88,6 +88,14 @@ var train_at := Vector3.ZERO
 ## thinner than one breaks into dots.
 const FINE_SIZE := 24.0
 var fine_shown := true
+## Buildings and vehicles are drawn whole at every zoom: the simplified meshes the importer makes leave out thin
+## roofs and sheets, and with a camera standing this far off the shadows come from the simplest of them.
+const WHOLE := 100.0
+## How far the camera stands from the ground it looks at. It sees nothing higher than the usual height, but for
+## the towers standing in its picture.
+const CAM_BACK := 1400.0
+const USUAL_HEIGHT := 30.0
+var towers: Array[AABB] = []
 ## Where on the main line, in cells, one train stands alone to be looked at: open meadow on both sides.
 const TRAIN_VIEW := 10.35
 var meshes := {}
@@ -361,12 +369,14 @@ func _environment() -> void:
 	sun.shadow_enabled = true
 	sun.light_angular_distance = 1.2
 	sun.shadow_blur = 1.2
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 1700.0 if shot == "far" else 520.0
-	if not layout.is_empty():
-		sun.directional_shadow_max_distance = 3000.0 if shot == "far" else 1500.0
-	sun.shadow_bias = 0.03
-	sun.shadow_normal_bias = 1.0
+	if persp_fov > 0.0:
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_max_distance = 1700.0 if shot == "far" else 520.0
+		if not layout.is_empty():
+			sun.directional_shadow_max_distance = 3000.0 if shot == "far" else 1500.0
+	else:
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_fade_start = 1.0
 	add_child(sun)
 	sun.look_at_from_position(sun_way() * 100.0, Vector3.ZERO, Vector3.UP)
 
@@ -684,11 +694,11 @@ func _model_mesh(name: String, part := "") -> Mesh:
 	return mesh
 
 
-## The first mesh in a model's scene, or the one of a name, with where its node puts it, so the mesh is
-## baked where the exporter left it and every model stands on its own origin.
+## The first mesh in a model's scene but `fine`, or the one of a name, with where its node puts it, so the mesh
+## is baked where the exporter left it and every model stands on its own origin.
 func _find_mesh(node: Node, parent: Transform3D, part := "") -> Array:
 	var here: Transform3D = parent * (node as Node3D).transform if node is Node3D else parent
-	if node is MeshInstance3D and (part == "" or node.name == part):
+	if node is MeshInstance3D and (node.name == part or part == "" and node.name != "fine"):
 		return [node.mesh, here]
 	for child in node.get_children():
 		var m: Array = _find_mesh(child, here, part)
@@ -698,10 +708,44 @@ func _find_mesh(node: Node, parent: Transform3D, part := "") -> Array:
 
 
 func _place(name: String, at: Vector3, yaw: float, scale := 1.0) -> void:
+	_stand(name, Transform3D(ybasis(yaw, Vector3.ONE * scale), at))
+
+
+## One building or vehicle standing in the scene, with its `fine` mesh, if it has one, for up close.
+func _stand(name: String, where: Transform3D) -> void:
+	var mesh := _model_mesh(name)
+	if mesh == null:
+		return
 	var mi := MeshInstance3D.new()
-	mi.mesh = _model_mesh(name)
+	mi.mesh = mesh
+	mi.lod_bias = WHOLE
 	add_child(mi)
-	mi.transform = Transform3D(ybasis(yaw, Vector3.ONE * scale), at)
+	mi.transform = where
+	var box: AABB = where * mesh.get_aabb()
+	if box.end.y > USUAL_HEIGHT:
+		towers.append(box)
+	var fine := _model_mesh(name, "fine")
+	if fine == null:
+		return
+	var small := MeshInstance3D.new()
+	small.mesh = fine
+	small.lod_bias = WHOLE
+	small.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	small.add_to_group("fine")
+	add_child(small)
+	small.transform = where
+
+
+## The kinds a home is drawn in, `home_house`, `home_house_2` and on, or the old model while there is none.
+func _kinds(name: String, old: String) -> Array[String]:
+	var kinds: Array[String] = []
+	var next := name
+	while _model_mesh(next) != null:
+		kinds.append(next)
+		next = "%s_%d" % [name, kinds.size() + 1]
+	if kinds.is_empty():
+		kinds.append(old)
+	return kinds
 
 
 func _town() -> void:
@@ -1110,9 +1154,7 @@ func _camera() -> void:
 	elif shot == "train":
 		target = station_at + Vector3(-2, 0, 0)
 		cam.size = 22.0
-	cam.near = 120.0 if shot != "far" else 400.0
-	cam.far = 520.0 if shot != "far" else 1700.0
-	var back := view_back() * (1000.0 if shot == "far" else 300.0)
+	var back := view_back() * CAM_BACK
 	if not layout.is_empty():
 		target = station_at if shot not in ["far", "mid"] and not track_points.is_empty() else town_centre
 		cam.size = {"far": 640.0, "mid": 300.0, "train": 34.0, "street": 70.0}.get(shot, 150.0)
@@ -1133,9 +1175,6 @@ func _camera() -> void:
 			target = sq_centre if squares else Vector3(CELL * map_cols / 2.0, 0, ROW * map_rows / 2.0)
 			if squares:
 				cam.size = 780.0
-		cam.near = 200.0
-		cam.far = 3200.0
-		back = view_back() * 1400.0
 	if persp_fov > 0.0:
 		cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 		cam.fov = persp_fov
@@ -1148,6 +1187,7 @@ func _camera() -> void:
 	persp_ground = target
 	want_size = cam.size
 	want_position = persp_ground if persp_fov > 0.0 else cam.position
+	_fit_depth()
 	_show_fine()
 	var layer := CanvasLayer.new()
 	layer.layer = 1
@@ -1353,6 +1393,25 @@ func _process(delta: float) -> void:
 		cam.position = persp_ground + view_back() * _persp_distance(cam.size)
 	else:
 		cam.position = cam.position.lerp(want_position, k)
+	_fit_depth()
+
+
+## An orthographic camera sees only as deep as something can stand in its picture, from the highest thing whose
+## foot is below it to the ground at its top: the sun's map of shadows covers all of that depth, so every metre
+## of empty air in it makes the shadows coarser.
+func _fit_depth() -> void:
+	if persp_fov > 0.0:
+		return
+	var reach := cam.size / 2.0 / tan(view_pitch)
+	var near := CAM_BACK - reach - USUAL_HEIGHT / sin(view_pitch)
+	var screen := get_viewport().get_visible_rect().size
+	var half := Vector2(screen.x / screen.y, 1.0) * cam.size / 2.0
+	for box in towers:
+		var seen: AABB = cam.transform.affine_inverse() * box
+		if seen.position.x < half.x and seen.end.x > -half.x and seen.position.y < half.y and seen.end.y > -half.y:
+			near = minf(near, -seen.end.z)
+	cam.near = near
+	cam.far = CAM_BACK + reach + 10.0
 
 
 func _show_fine() -> void:
@@ -2092,9 +2151,8 @@ func _layout_sq_town() -> void:
 	var base: float = _yaw_of(_at(Vector2(1, 0)) - _at(Vector2.ZERO))
 	var unit := slot * (1 if slot > 6.0 else 2)
 	var fruit: Array[Transform3D] = []
-	var placed := {}
-	var house_model := "home_house" if _model_mesh("home_house") != null else "cottage"
-	var tenement_model := "home_tenement" if _model_mesh("home_tenement") != null else "townhouse"
+	var kinds := {"house": _kinds("home_house", "cottage"), "tenement": _kinds("home_tenement", "townhouse")}
+	var built := {"house": 0, "tenement": 0}
 	var busiest := Vector2i(-1, -1)
 	var most := 0
 	for c: Vector2i in town_cells:
@@ -2156,7 +2214,7 @@ func _layout_sq_town() -> void:
 			for e: Vector2i in edge_plots:
 				if taken.has(e):
 					continue
-				if b[0] != "tenement" or tenement_model == "townhouse":
+				if b[0] != "tenement" or kinds.tenement == ["townhouse"]:
 					plot = e
 					break
 				var step := Vector2i(1, 0) if e.y == 0 or e.y == 6 else Vector2i(0, 1)
@@ -2185,12 +2243,13 @@ func _layout_sq_town() -> void:
 			elif plot.x == 6:
 				yaw = base + PI / 2.0
 				inward = Vector2(-1, 0)
-			var what: String = house_model if b[0] == "house" else (tenement_model if b[0] == "tenement" else ("bakery" if _model_mesh(str(b[0])) == null else str(b[0])))
-			if what == "home_house":
+			var what := str(b[0]) if _model_mesh(str(b[0])) != null else "bakery"
+			if kinds.has(b[0]):
+				what = kinds[b[0]][built[b[0]] % kinds[b[0]].size()]
+				built[b[0]] += 1
+			if what.begins_with("home_house"):
 				yaw += PI / 2.0 + rng.randf_range(-0.04, 0.04)
-			if not placed.has(what):
-				placed[what] = []
-			placed[what].append(Transform3D(Basis(Vector3.UP, yaw), _at(origin + spot * unit)))
+			_place(what, _at(origin + spot * unit), yaw)
 			var back := Vector2i(spot + inward - Vector2(0.5, 0.5))
 			if not taken.has(back) and back.x > 0 and back.x < 6 and back.y > 0 and back.y < 6:
 				taken[back] = true
@@ -2204,10 +2263,6 @@ func _layout_sq_town() -> void:
 					var at := origin + (Vector2(ux, uy) + Vector2(0.5, 0.5)) * unit
 					var jitter := Vector2(rng.randf_range(-0.25, 0.25), rng.randf_range(-0.25, 0.25)) * unit
 					fruit.append(Transform3D(ybasis(rng.randf() * TAU, Vector3.ONE * rng.randf_range(0.4, 0.55)), _at(at + jitter)))
-	for kind in placed:
-		var list: Array[Transform3D] = []
-		list.assign(placed[kind])
-		_multimesh(_model_mesh(kind), list)
 	var tree := "fruit_tree" if _model_mesh("fruit_tree") != null else "broadleaf_3"
 	if tree == "fruit_tree":
 		for i in fruit.size():
@@ -2300,18 +2355,7 @@ func _consist(path: Curve3D, head: float, names: Array, forward := true) -> void
 		var p := path.sample_baked(clampf(mid, 0.0, total))
 		var q := path.sample_baked(clampf(mid + 1.0, 0.0, total))
 		var dir := (q - p).normalized() * (1.0 if forward else -1.0)
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		add_child(mi)
-		mi.transform = Transform3D(ybasis(_yaw_of(dir), Vector3.ONE), p + Vector3.UP * 0.482)
-		var fine := _model_mesh(name, "fine")
-		if fine != null:
-			var small := MeshInstance3D.new()
-			small.mesh = fine
-			small.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			small.add_to_group("fine")
-			add_child(small)
-			small.transform = mi.transform
+		_stand(name, Transform3D(ybasis(_yaw_of(dir), Vector3.ONE), p + Vector3.UP * 0.482))
 		d += (-1.0 if forward else 1.0) * (box.size.x + 0.1)
 
 
