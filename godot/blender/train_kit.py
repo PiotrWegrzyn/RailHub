@@ -250,6 +250,11 @@ def around(centre: Point, axis: Point, r: float, n: int, start: float = 0.0) -> 
     return [Vector(centre) + (first * math.cos(a) + second * math.sin(a)) * r for a in turns]
 
 
+def _legs(line: Sequence[tuple[float, float]]) -> Iterator[tuple[tuple[float, float], ...]]:
+    """The sides of a closed outline, each by its two ends."""
+    return zip(line, [*line[1:], line[0]], strict=True)
+
+
 def _turns(n: int) -> list[float]:
     return [math.tau * i / n for i in range(n)]
 
@@ -441,8 +446,11 @@ class Train:
         """A round body about the line from a towards b, such as a boiler, a dome, a chimney or a gauge.
 
         The profile is (metres from a, radius), along the line. A closed one comes back on its inside, so a ring or a
-        hollow chimney is one. A sweep under 360 is a part of the round, from `start` degrees off the top.
+        hollow chimney is one, and it may run either way round. A sweep under 360 is a part of the round, from `start`
+        degrees off the top.
         """
+        if closed and sum(u * s - v * r for (u, r), (v, s) in _legs(profile)) > 0:
+            profile = profile[::-1]
         foot = Vector(a)
         axis = (Vector(b) - foot).normalized()
         first, second = _across(axis)
@@ -925,6 +933,7 @@ class Train:
             back, out = Vector((x, s * y, r)), Vector((x, s * (y + 1), r))
             inner = r - 0.065
             tread = [
+                (0.02, inner),
                 (0.0, inner),
                 (0.0, r + 0.012),
                 (0.008, r + 0.028),
@@ -940,9 +949,8 @@ class Train:
                 sides,
                 caps=False,
             )
-            self.turned(
-                back, out, [(TYRE, r - 0.012), (TYRE, inner)], rim or tyre, sides, caps=False
-            )
+            face = [(TYRE, r - 0.012), (TYRE, inner), (TYRE - 0.02, inner)]
+            self.turned(back, out, face, rim or tyre, sides, caps=False)
             felloe = [
                 (0.02, inner - 0.05),
                 (0.02, inner),
@@ -1652,7 +1660,10 @@ class Train:
         lump: tuple[float, float] = (0.09, 0.2),
         paint: Paint = COAL,
     ) -> None:
-        """A heap of lumps over a floor of the same black, `top` giving its height at (x, y)."""
+        """A heap of lumps over a floor of the same black, `top` giving its height at (x, y).
+
+        The sides of a lump that lie wholly under the floor are left out.
+        """
         rng = random.Random(seed)
         step = sum(lump) / 2 * 0.8
         nx, ny = max(2, round((x[1] - x[0]) / step)), max(2, round((y[1] - y[0]) / step))
@@ -1672,9 +1683,15 @@ class Train:
                     (0, 0, 1),
                 )
                 cx, cy = spot(i + rng.random(), j + rng.random())
+                start = len(self.faces)
                 self.lump(
                     (cx, cy, top(cx, cy)), rng.uniform(*lump) / 2, paint.varied(rng, 0.3), rng
                 )
+                self.faces[start:] = [
+                    face
+                    for face in self.faces[start:]
+                    if any(p.z > top(p.x, p.y) - lump[0] / 2 - 0.005 for p in face[0])
+                ]
 
     def lump(self, at: Point, r: float, paint: Paint, rng: random.Random) -> None:
         """A broken stone or a piece of coal: twenty flat sides, no two pieces alike."""
