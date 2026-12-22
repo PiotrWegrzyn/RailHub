@@ -1829,13 +1829,22 @@ class Train:
         seed: int = 1,
         spread: float = 0.08,
         groove: float = 0.006,
+        plain: bool = False,
     ) -> None:
         """A floor, a wagon's side or a cab's wall of n boards, each a little off its neighbours' colour.
 
-        They run along u and lie one above another in v, or the other way round when upright.
+        They run along u and lie one above another in v, or the other way round when upright. If `plain`, they are one
+        board from afar, where the gaps between them would break into dots.
         """
         rng = random.Random(seed)
         place = PLANES[plane]
+        if plain:
+            sunk = groove + 0.0005
+            ends = zip(*(place(u[i], v[i], across[i]) for i in (0, 1)), strict=True)
+            self.box(*((min(e) + sunk, max(e) - sunk) for e in ends), paint)
+            with self.fine():
+                self.boards(plane, u, v, across, n, paint, upright, seed, spread, groove)
+            return
         low, high = u if upright else v
         for k in range(n):
             a, b = low + (high - low) * k / n, low + (high - low) * (k + 1) / n
@@ -1852,13 +1861,17 @@ class Train:
         seed: int = 1,
         lump: tuple[float, float] = (0.09, 0.2),
         paint: Paint = COAL,
+        spread: float = 0.8,
+        loose: float = 1.0,
     ) -> None:
         """A heap of lumps over a floor of the same black, `top` giving its height at (x, y).
 
-        The sides of a lump that lie wholly under the floor are left out.
+        Each lump lies anywhere in a cell of its own, `spread` of a middling lump across, and the nearer its middle the
+        smaller `loose`: closer and evener lumps bare less of the floor. The sides of a lump that lie wholly under the
+        floor are left out.
         """
         rng = random.Random(seed)
-        step = sum(lump) / 2 * 0.8
+        step = sum(lump) / 2 * spread
         nx, ny = max(2, round((x[1] - x[0]) / step)), max(2, round((y[1] - y[0]) / step))
 
         def spot(i: float, j: float) -> tuple[float, float]:
@@ -1875,7 +1888,7 @@ class Train:
                     paint.shaded(0.7),
                     (0, 0, 1),
                 )
-                cx, cy = spot(i + rng.random(), j + rng.random())
+                cx, cy = spot(*(n + 0.5 + loose * (rng.random() - 0.5) for n in (i, j)))
                 start = len(self.faces)
                 self.lump(
                     (cx, cy, top(cx, cy)), rng.uniform(*lump) / 2, paint.varied(rng, 0.3), rng
