@@ -469,7 +469,8 @@ def rack(t: Train, x: float, y: float, top: float, rise: float, slats: Sequence[
             (at, a, max(roof_height(at, a, top, rise) + 0.01, deck - 0.03))
             for a in (-y, -y / 2, 0, y / 2, y)
         ]
-        t.bar(points, 0.045, 0.03, DARK_TEAK)
+        with t.fine():
+            t.bar(points, 0.045, 0.03, DARK_TEAK)
     with t.tinted(grain(strength=0.35)):
         for k, at in enumerate(slats):
             t.box(
@@ -481,14 +482,13 @@ def rack(t: Train, x: float, y: float, top: float, rise: float, slats: Sequence[
             )
     rail = crown + 0.1
     line = [(-x, -y, rail), (x, -y, rail), (x, y, rail), (-x, y, rail)]
-    t.pipe(line, 0.0165, BRIGHT, 7, 0.05, closed=True)
-    with t.fine():
-        t.pipe([(a, b, rail - 0.055) for a, b, _ in line], 0.008, BRIGHT, 5, 0, closed=True)
     posts = [(p.x, s * y) for p in spaced((-x + 0.05, 0), (x - 0.05, 0), 0.75) for s in (-1, 1)]
-    for a, b in [*posts, (-x, 0), (x, 0)]:
-        foot = roof_height(a, b, top, rise)
-        t.tube((a, b, foot), (a, b, rail), 0.0125, IRONWORK, 6)
-        with t.fine():
+    with t.fine():
+        t.pipe(line, 0.0165, BRIGHT, 7, 0.05, closed=True)
+        t.pipe([(a, b, rail - 0.055) for a, b, _ in line], 0.008, BRIGHT, 5, 0, closed=True)
+        for a, b in [*posts, (-x, 0), (x, 0)]:
+            foot = roof_height(a, b, top, rise)
+            t.tube((a, b, foot), (a, b, rail), 0.0125, IRONWORK, 6)
             t.turned(
                 (a, b, foot - 0.006),
                 (a, b, 9),
@@ -562,9 +562,10 @@ def _bay(
     r = 0.17 if corner else 0.0
     _spandrel(t, panel, PANELS[0], corner, r, TEAK)
     cove = [(0.0, 0.0), (0.012, -0.003), (0.032, -0.013), (0.043, -0.013)]
-    t.moulding("left", y, _cut(_loop(panel, PANELS, corner, r)), cove, DARK_TEAK)
+    with t.fine():
+        t.moulding("left", y, _cut(_loop(panel, PANELS, corner, r)), cove, DARK_TEAK)
     with t.tinted(grain((1, 0, 0), 0.34, rng.uniform(0, 90))):
-        field = (panel[0] + 0.03, panel[1] - 0.03), (PANELS[0] + 0.03, PANELS[1] - 0.03)
+        field = (panel[0] - 0.02, panel[1] + 0.02), (PANELS[0] - 0.02, PANELS[1] + 0.02)
         t.wall("left", y - 0.0125, *field, PALE_TEAK.varied(rng, 0.05), step=(0.17, 0.047))
     with t.fine():
         inner = [(p.x, p.y) for p in _drawn_in(_loop(panel, PANELS, corner, r), 0.056)]
@@ -572,7 +573,8 @@ def _bay(
 
     if door:
         reveal = [(0.0, 0.0), (0.0, 0.005), (0.007, 0.004), (0.007, -0.05)]
-        t.moulding("left", y, _loop(hole, tall, 0, 0), reveal, DARK_TEAK)
+        with t.fine():
+            t.moulding("left", y, _loop(hole, tall, 0, 0), reveal, DARK_TEAK)
         glass = _loop(light, (LIGHTS[0] - drop, LIGHTS[1] - drop), 0, 0)
         t.moulding(
             "left",
@@ -599,14 +601,15 @@ def _bay(
         (0, 1, 0),
     )
 
-    t.moulding(
-        "left",
-        y,
-        [(u[0] + 0.017, 1.9275), (u[1] - 0.017, 1.9275)],
-        half_round(0.067, 0.015, 4),
-        GILT,
-        closed=False,
-    )
+    with t.faint(TEAK, 0.4):
+        t.moulding(
+            "left",
+            y,
+            [(u[0] + 0.017, 1.9275), (u[1] - 0.017, 1.9275)],
+            half_round(0.067, 0.015, 4),
+            GILT,
+            closed=False,
+        )
 
 
 def _drawn_in(loop: Outline, by: float) -> list[Vector]:
@@ -639,14 +642,15 @@ def coach_sides(t: Train, lowered: Sequence[tuple[int, int]]) -> None:
                 - {COMPARTMENTS[-1] + 0.883}
             )
             for x in ups:
-                t.moulding(
-                    "left",
-                    WIDE,
-                    [(x, z) for z in (*BENDS, CORNICE)],
-                    half_round(0.037, 0.017, 4),
-                    DARK_TEAK,
-                    closed=False,
-                )
+                with t.faint(TEAK):
+                    t.moulding(
+                        "left",
+                        WIDE,
+                        [(x, z) for z in (*BENDS, CORNICE)],
+                        half_round(0.037, 0.017, 4),
+                        DARK_TEAK,
+                        closed=False,
+                    )
             sill = [(-0.043, -0.03), (-0.043, 0.014), (0.03, 0.014), (0.043, 0.0)]
             t.moulding(
                 "left", WIDE, [(-HALF, 1.195), (HALF, 1.195)], sill, TEAK.shaded(0.7), closed=False
@@ -985,8 +989,8 @@ def _strap(t: Train, x: float, deep: float, high: float, paint: Paint, wide: flo
         (x, deep / 2 + 0.003, high + 0.003),
         (x, deep / 2 + 0.003, 0.01),
     ]
-    t.bar(line, wide, 0.006, paint, (0, 1, 1))
     with t.fine():
+        t.bar(line, wide, 0.006, paint, (0, 1, 1))
         y = -deep / 2 - 0.007
         buckle, hole = rect(-0.022, 0.022, -0.017, 0.017), rect(-0.013, 0.013, -0.009, 0.009)
         with t.moved(x, y, high * 0.68):
@@ -1256,17 +1260,14 @@ def _planked(
         paint = PURPLE.varied(rng, 0.09)
         holes = [hole] if hole else []
         with t.tinted(patches(0.4, 0.1, rng.uniform(0, 60))):
-            t.wall("left", y, u, (low + 0.006, high - 0.006), paint, holes, (0.34, 0.13))
-        for z, lip in ((low, low + 0.006), (high, high - 0.006)):
-            runs = [u]
-            if hole and hole[2] < (z + lip) / 2 < hole[3]:
-                runs = [(u[0], hole[0]), (hole[1], u[1])]
+            t.wall("left", y, u, (low, high), paint, holes, (0.34, 0.13))
+        runs = [u]
+        if hole and hole[2] < low < hole[3]:
+            runs = [(u[0], hole[0]), (hole[1], u[1])]
+        with t.fine():
             for a, b in runs:
-                t.face(
-                    [(a, y, lip), (b, y, lip), (b, y - 0.007, z), (a, y - 0.007, z)],
-                    paint.shaded(0.42),
-                    (0, 1, 0),
-                )
+                groove = [(a, low - 0.006), (b, low - 0.006), (b, low + 0.006), (a, low + 0.006)]
+                t.face([(x, y + 0.001, z) for x, z in groove], paint.shaded(0.42), (0, 1, 0))
 
 
 def van_sides(t: Train) -> None:
@@ -1294,23 +1295,25 @@ def van_sides(t: Train) -> None:
             with t.fine():
                 for z in (2.13, 2.28, 2.43):
                     t.tube((g0, y - 0.03, z), (g1, y - 0.03, z), 0.0065, BRASS, 6)
-            t.moulding(
-                "left",
-                WIDE,
-                [(a + 0.03, 1.854), (b - 0.03, 1.854)],
-                half_round(0.05, 0.013, 4),
-                GILT,
-                closed=False,
-            )
+            with t.faint(PURPLE, 0.7):
+                t.moulding(
+                    "left",
+                    WIDE,
+                    [(a + 0.03, 1.854), (b - 0.03, 1.854)],
+                    half_round(0.05, 0.013, 4),
+                    GILT,
+                    closed=False,
+                )
         for a, b in pairwise(BAYS):
-            t.moulding(
-                "left",
-                WIDE,
-                [(a + 0.03, 2.7325), (b - 0.03, 2.7325)],
-                half_round(0.051, 0.013, 4),
-                GILT,
-                closed=False,
-            )
+            with t.faint(PURPLE, 0.7):
+                t.moulding(
+                    "left",
+                    WIDE,
+                    [(a + 0.03, 2.7325), (b - 0.03, 2.7325)],
+                    half_round(0.051, 0.013, 4),
+                    GILT,
+                    closed=False,
+                )
         dark = PURPLE.shaded(0.66)
         for x in BAYS[1:-1]:
             line = [(x, z) for z in (*BENDS, 2.76)]
@@ -1334,8 +1337,9 @@ def van_sides(t: Train) -> None:
             t.bar(post, 0.056, 0.056, dark, (1, 0, 0))
         _doorway(t)
         _letter_box(t, 1.412)
-        _post_horn(t, 2.8245)
-        _catcher(t)
+        with t.fine():
+            _post_horn(t, 2.8245)
+            _catcher(t)
 
 
 def _doorway(t: Train) -> None:
@@ -1359,8 +1363,8 @@ def _doorway(t: Train) -> None:
     )
     for x in (-0.625, 0.625):
         rail = [(x, WIDE, 1.42), (x, WIDE + 0.055, 1.44), (x, WIDE + 0.055, 2.1), (x, WIDE, 2.12)]
-        t.pipe(rail, 0.0135, BRASS, 7, 0)
         with t.fine():
+            t.pipe(rail, 0.0135, BRASS, 7, 0)
             for z in (1.42, 2.12):
                 t.turned(
                     (x, WIDE, z), (x, 9, z), [(0, 0.028), (0.008, 0.026), (0.012, 0.014)], BRASS, 10
@@ -1379,9 +1383,9 @@ def _letter_box(t: Train, c: float) -> None:
     """The brass box let into the side for letters posted late, its slot under a lip."""
     low, high, y = 1.483, 1.642, WIDE
     t.box((c - 0.187, c + 0.187), (y - 0.01, y + 0.018), (low, high), BRASS, 0.007)
-    t.box((c - 0.14, c + 0.14), (y + 0.012, y + 0.0195), (1.519, 1.553), GAP)
-    t.box((c - 0.15, c + 0.15), (y + 0.01, y + 0.032), (1.553, 1.565), BRASS, 0.003)
     with t.fine():
+        t.box((c - 0.14, c + 0.14), (y + 0.012, y + 0.0195), (1.519, 1.553), GAP)
+        t.box((c - 0.15, c + 0.15), (y + 0.01, y + 0.032), (1.553, 1.565), BRASS, 0.003)
         for a in (-0.17, 0.17):
             for z in (low + 0.018, high - 0.018):
                 t.turned(
@@ -1504,14 +1508,15 @@ def van_ends(t: Train) -> None:
         with t.bent(turned_under), _across_the_end(t, way):
             _planked(t, (-1.1, 1.1), None, 97 + way)
             _gable(t, VAN_TOP, VAN_RISE, VAN_TOP - 0.006, PURPLE, dark)
-            t.moulding(
-                "left",
-                0.0,
-                [(-1.08, 2.7325), (1.08, 2.7325)],
-                half_round(0.051, 0.013, 4),
-                GILT,
-                closed=False,
-            )
+            with t.faint(PURPLE, 0.7):
+                t.moulding(
+                    "left",
+                    0.0,
+                    [(-1.08, 2.7325), (1.08, 2.7325)],
+                    half_round(0.051, 0.013, 4),
+                    GILT,
+                    closed=False,
+                )
             sill = [(-0.047, -0.03), (-0.047, 0.014), (0.034, 0.014), (0.047, 0.0)]
             t.moulding(
                 "left",
@@ -1549,18 +1554,20 @@ def sorting(t: Train) -> None:
     x0, x1, z0, z1, front, deep = -0.94, 0.94, 1.5, 2.34, 0.82, 0.2
     columns, rows = 8, 4
     for s in (-1, 1):
-        t.box((x0, x1), (s * (front - deep), s * (front - deep + 0.012)), (z0, z1 + 0.16), back)
-        for i in range(columns + 1):
-            x = x0 + (x1 - x0) * i / columns
-            t.box((x - 0.007, x + 0.007), (s * (front - deep), s * front), (z0, z1), wood)
-        for j in range(rows + 1):
-            z = z0 + (z1 - z0) * j / rows
-            t.box(
-                (x0, x1),
-                (s * (front - deep), s * (front + 0.004)),
-                (z - 0.007, z + 0.007),
-                wood.shaded(1.15),
-            )
+        with t.faint(papers[1], 0.45):
+            t.box((x0, x1), (s * (front - deep), s * (front - deep + 0.012)), (z0, z1 + 0.16), back)
+        with t.fine():
+            for i in range(columns + 1):
+                x = x0 + (x1 - x0) * i / columns
+                t.box((x - 0.007, x + 0.007), (s * (front - deep), s * front), (z0, z1), wood)
+            for j in range(rows + 1):
+                z = z0 + (z1 - z0) * j / rows
+                t.box(
+                    (x0, x1),
+                    (s * (front - deep), s * (front + 0.004)),
+                    (z - 0.007, z + 0.007),
+                    wood.shaded(1.15),
+                )
         t.box((x0, x1), (s * (front - 0.02), s * front), (z1, z1 + 0.16), wood)
         t.box(
             (x0, x1),
@@ -1579,6 +1586,7 @@ def sorting(t: Train) -> None:
                 for k in range(3):
                     wide, tall = rng.uniform(0.12, 0.17), rng.uniform(0.09, 0.145)
                     with (
+                        t.fine(),
                         t.moved(
                             x + rng.uniform(-0.02, 0.02),
                             s * (front - 0.03 - 0.045 * k),
@@ -1588,29 +1596,27 @@ def sorting(t: Train) -> None:
                         t.moved(0, 0, 0, s * rng.uniform(4, 15), "X"),
                     ):
                         letter = papers[int(rng.random() * 4)]
+                        thick = 0.008 if k else 0.01
+                        t.box((-wide / 2, wide / 2), (-thick, thick), (0, tall), letter)
                         if k:
-                            with t.fine():
-                                t.box((-wide / 2, wide / 2), (-0.008, 0.008), (0, tall), letter)
                             continue
-                        t.box((-wide / 2, wide / 2), (-0.01, 0.01), (0, tall), letter)
-                        with t.fine():
-                            if rng.random() < 0.45:
-                                seal = Paint((168, 40, 36))
-                                t.turned(
-                                    (0, s * 0.01, tall * 0.55),
-                                    (0, s * 9, tall * 0.55),
-                                    [(0, 0.011), (0.003, 0.008)],
-                                    seal,
-                                    7,
+                        if rng.random() < 0.45:
+                            seal = Paint((168, 40, 36))
+                            t.turned(
+                                (0, s * 0.01, tall * 0.55),
+                                (0, s * 9, tall * 0.55),
+                                [(0, 0.011), (0.003, 0.008)],
+                                seal,
+                                7,
+                            )
+                        else:
+                            for line in (0.38, 0.55, 0.72):
+                                t.box(
+                                    (-wide * 0.3, wide * (0.3 if line > 0.5 else 0.1)),
+                                    (s * 0.01, s * 0.0105),
+                                    (tall * line - 0.003, tall * line + 0.003),
+                                    INK.shaded(1.8),
                                 )
-                            else:
-                                for line in (0.38, 0.55, 0.72):
-                                    t.box(
-                                        (-wide * 0.3, wide * (0.3 if line > 0.5 else 0.1)),
-                                        (s * 0.01, s * 0.0105),
-                                        (tall * line - 0.003, tall * line + 0.003),
-                                        INK.shaded(1.8),
-                                    )
         for x, tie, seed in ((-0.27, SCARLET, 3), (0.2, PURPLE.shaded(1.2), 8)):
             with (
                 t.moved(x, s * 0.965, DOORWAY[0] + 0.21, 7 * s * (1 if x < 0 else -2)),
@@ -1705,8 +1711,8 @@ def mail_bag(
         t.loft(rings, cloth)
     knot = rings[8]
     middle = sum(knot, Vector()) / n
-    t.pipe([middle + (p - middle) * 1.16 for p in knot[::2]], 0.013, tie, 5, 0, closed=True)
     with t.fine():
+        t.pipe([middle + (p - middle) * 1.16 for p in knot[::2]], 0.013, tie, 5, 0, closed=True)
         a = middle + Vector((0.0, -0.1 * wide, 0.16 * high))
         t.pipe(
             [a, a + Vector((0.03, -0.05, -0.02)), a + Vector((0.02, -0.09, -0.06))], 0.005, tie, 5
@@ -1800,33 +1806,11 @@ def van() -> Train:
     van_sides(t)
     van_ends(t)
     for side, way in (("right", -1), ("left", 1)):
-        with t.bent(turned_under):
-            t.lettering(
-                "MAIL",
-                side,
-                way * WIDE,
-                (-1.412, 1.545),
-                0.27,
-                GILT,
-                "clarendon",
-                1.02,
-                PURPLE.shaded(0.35),
-                0.005,
-                curves=3,
-            )
-            with t.fine():
-                t.lettering(
-                    "LETTERS",
-                    side,
-                    way * (WIDE + 0.018),
-                    (1.412, 1.6),
-                    0.034,
-                    INK,
-                    "clarendon",
-                    0.24,
-                    depth=0.002,
-                    curves=2,
-                )
+        with t.bent(turned_under), t.fine():
+            t.lettering("MAIL", side, way * WIDE, (-1.412, 1.545), 0.27, GILT, "clarendon", 1.02, PURPLE.shaded(0.35),
+                        0.005, curves=3)  # fmt: skip
+            t.lettering("LETTERS", side, way * (WIDE + 0.018), (1.412, 1.6), 0.034, INK, "clarendon", 0.24, None, 0.002,
+                        curves=2)  # fmt: skip
     sorting(t)
     roof(t, VAN_TOP, VAN_RISE, 8.0)
     for x in (-2.33, 2.33):
