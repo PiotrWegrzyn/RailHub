@@ -372,11 +372,14 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
   - **Gardens, parks, squares and markets** (`town_fillers`, `plots`, `plot_layouts`): what
     fills the empty sixths of town cells, by the people round them. A layout says what stands
     where, in metres, on one sixth of a cell, on two side by side or in the middle of a cell with
-    room for it, and in which ages of the streets; what it leaves to chance, such as what grows in
-    a bed, comes out different for every bed of a cell. Each cell takes its layouts in an order of
-    its own, and their things, every one a sprite, are set down a chunk at a time as it is drawn,
-    like the trees of the woods. To add a thing, build it in one of the modules
-    `art.plot_things` names and list it there; to add a layout, write it into `plot_layouts`.
+    room for it, how often, and in which ages of the streets; what it leaves to chance, such as
+    what grows in a bed, comes out different for every bed of a cell. Each cell takes its layouts
+    in an order of its own, the commoner ones likeliest first, and fences run along the road and
+    between some gardens. All the layouts are kept ready in one table for each age
+    (`plots.PlotLooks.table`), from which the things of a chunk, every one a sprite, are set down
+    at once as it is drawn, like the trees of the woods. To add a thing, build it in one of the
+    modules `art.plot_things` names and list it there; to add a layout, write it into
+    `plot_layouts`.
   - **Farmsteads** (`farmsteads`): each stands in the corner at the back of its field, or, where a
     minor river would run through it there, on the nearest dry ground, with nothing growing under
     it. Where it is not hot a sugar field grows beet rather than cane, before a farmstead of its
