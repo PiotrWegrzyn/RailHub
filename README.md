@@ -1067,8 +1067,8 @@ A port the player controls can ship goods to another port they control: an ordin
 good, a big port two, a mega port four, of any tier. The sending port buys each from trains into
 its store, and every month a ship carries two wagons of the era's worth of it, free, to the other
 port, which gives it to trains. Ports that merge keep what they shipped and held, ships bound for
-them sail to the merged port, and the player keeps their biggest stake in any of them. A port sends 11 passengers a month, about as many as a block of flats, a big
-port 22 and a mega port 44; from 1910 ports burn diesel in their boats like fisheries.
+them sail to the merged port, and the player keeps their biggest stake in any of them. A port sends 5 passengers a month, about half as many as a block of flats, a big
+port 10 and a mega port 20; from 1910 ports burn diesel in their boats like fisheries.
 
 Steel mills, canneries, factories, shipyards and every works are processors: each keeps a stockpile of three
 months of every input it uses at most for every building, takes in what reaches it even while it
@@ -1240,8 +1240,8 @@ game that begins after 1800 starts with one base and two outposts on each patch 
 (`muster_garrisons` in `src/railroads/mapgen/seeding.py`). Three outposts in
 a neighbourhood become a base and two bases a headquarters. They are
 judged on what they get like any other building, so a garrison that is kept supplied grows far
-faster than one left alone, though one left without supplies never dies out. Each military point sends and wants 12 passengers and 6 pieces of mail
-(outpost 3, base 9, headquarters 18), as much as a small town. Soldiers want guns, food, heating and common
+faster than one left alone, though one left without supplies never dies out. Each military point sends and wants 2 passengers and a piece of mail
+(outpost 3, base 9, headquarters 18). Soldiers want guns, food, heating and common
 goods (outposts 35, 36, 6 and 24 a month, bases 110, 108, 18 and 72, headquarters 300, 324, 54
 and 200), cars from the fourth era, tanks from the fifth and planes from the seventh (outposts 3
 tanks and no planes).
@@ -1263,21 +1263,21 @@ picks under its buildings, each with its chance and, where none can come up now,
 
 | Novelty | From | Where | Wants each month | Sends |
 |---|---|---|---|---|
-| Royal palace | 1850 | by the biggest town, best on a hill or a river | 200 food, 50 wine, 20 porcelain, 20 furniture, 20 wax | 300 passengers |
-| Salt mine cathedral | 1850 | in hills or mountains | | 200 salt, 200 passengers |
-| Spa resort | 1850 | hills beside a river or lake | 100 food, 20 wine, 20 beer, 20 newspapers | 300 passengers |
-| World's Fair hall | 1880 to 1940 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 goods, 100 glass, 100 steel | 1,000 passengers |
-| Film studio | 1920 | by the biggest town, once it is a metropolis (100 population points nearby) | 50 chemicals, 50 clothes, 30 electronics (from 1960) | 200 passengers |
-| Amusement park | 1950 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 food, 100 beer, 50 fuel | 800 passengers |
-| Space center | 1960 | anywhere on flat land, 20 times likelier within 10 hexes of military ground | 300 electronics, 1,000 fuel, 300 food | 500 passengers |
-| Pear Company headquarters | 1980 | once a skyscraper stands, as near as it can to the one with most people around | 500 electronics, 1,000 food | 1,000 passengers |
-| Battery gigafactory | 2030 | by the biggest town, once it is a metropolis (100 population points nearby) | 300 copper, 300 chemicals, 200 electronics, 200 steel | 400 passengers |
+| Royal palace | 1850 | by the biggest town, best on a hill or a river | 200 food, 50 wine, 20 porcelain, 20 furniture, 20 wax | 45 passengers |
+| Salt mine cathedral | 1850 | in hills or mountains | | 200 salt, 120 passengers |
+| Spa resort | 1850 | hills beside a river or lake | 100 food, 20 wine, 20 beer, 20 newspapers | 60 passengers |
+| World's Fair hall | 1880 to 1940 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 goods, 100 glass, 100 steel | 150 passengers |
+| Film studio | 1920 | by the biggest town, once it is a metropolis (100 population points nearby) | 50 chemicals, 50 clothes, 30 electronics (from 1960) | 40 passengers |
+| Amusement park | 1950 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 food, 100 beer, 50 fuel | 160 passengers |
+| Space center | 1960 | anywhere on flat land, 20 times likelier within 10 hexes of military ground | 300 electronics, 1,000 fuel, 300 food | 75 passengers |
+| Pear Company headquarters | 1980 | once a skyscraper stands, as near as it can to the one with most people around | 500 electronics, 1,000 food | 150 passengers |
+| Battery gigafactory | 2030 | by the biggest town, once it is a metropolis (100 population points nearby) | 300 copper, 300 chemicals, 200 electronics, 200 steel | 40 passengers |
 
 Olympic stadiums are apart from the pick. In every real Summer Games year (1896 to 1912, 1920 to
 1936, 1948 to 2016, 2021, then every four years) a map hosts one with a 5% chance on Poland's land,
 scaled by the place's whole land up to 50%. The stadium goes up on the free hex nearest the biggest town
 that has not hosted yet, at least 10 hexes from every earlier host, and wants 300 food and 120 beer
-and sends 1,200 passengers.
+and sends 400 passengers.
 
 Railway works are apart from the pick too: from 1855 a map gets two or three, scaled by its land,
 one a year at most with a 15% chance, each by the biggest town no other stands near, a town within
@@ -1801,8 +1801,9 @@ building wants it.
 
 Stations also send and want passengers and mail. Every month each building in a station's inner
 ring sends passengers by its points, the same number it wants to receive: 0.6 per population or worship point,
-3 per food or timber point, 6 per ore, oil or industry point, 11 per trade point, 12 per corporate,
-entertainment or military point and 120 per air point. Half as many pieces of mail go with them, rounded down for the station as a whole. As many
+0.3 per food or timber point, 1 per ore, oil or industry point, 2 per military point, 3 per corporate
+point, 4 per entertainment point, 5 per trade point and 120 per air point, so that most of a town's
+passengers come from its homes, shops and venues rather than from the fields round it. Half as many pieces of mail go with them, rounded down for the station as a whole. As many
 coaches of passengers and vans of mail as it holds cars of each good wait at a station, and only
 for a month: those no train took are gone when the next month's come. They ride
 in passenger coaches of 34 and mail vans of 21 and earn money where they get off just like cargo,
