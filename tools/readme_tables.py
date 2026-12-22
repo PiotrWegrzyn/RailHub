@@ -181,21 +181,18 @@ def _weights(weights: Mapping[object, float]) -> str:
 
 def _ladder_chance(ladder: Ladder) -> str:
     """A ladder's chance a month: its base, what it gains per doubling of what draws it, and
-    what each satisfied point adds, for homes per doubling too."""
+    what each satisfied building adds, for homes each point per doubling."""
     bred = breeding_of(ladder, POINTS)
-    served = bred.served_by or {bred.own: 1.0}
-    by = "" if list(served.values()) == [1.0] else f" ({_weights(served)})"
-    pull = f"{_chance(bred.pull)} per satisfied point{by}"
     if bred.pull_drawn:
+        pull = f"{_chance(bred.pull)} per satisfied point"
         return f"{_chance(bred.spawn)} + ({_chance(bred.spawn)} + {pull}) per doubling"
+    pull = f"{_chance(bred.pull)} per satisfied building"
     return f"{_chance(bred.spawn)} + {_chance(bred.spawn)} per doubling + {pull}"
 
 
 def _drawn_by(ladder: Ladder) -> str:
     bred = breeding_of(ladder, POINTS)
     drawn = _weights(bred.drawn_by)
-    if ladder.draws_from > 1:
-        drawn += f", each only from {ladder.draws_from} nearby"
     if bred.shunned_by:
         drawn += f"; kept off by {_weights(bred.shunned_by)}"
     flipped = {what: weight for what, weight in bred.drawn_far.items() if what in bred.shunned_by}
@@ -276,8 +273,6 @@ def _land(land: Land) -> str:
         rules.append(
             f"only between {_degrees(west, east, 'E', 'W')} and {_degrees(south, north, 'N', 'S')}"
         )
-    if land.open_field != 1.0:
-        rules.append(f"empty flat grass x{land.open_field:g}")
     return ", ".join(rules)
 
 
@@ -285,7 +280,7 @@ def growth_table() -> list[str]:
     """Every ladder's chance a month, what draws it, what it needs, its limits and its land."""
     head = (
         "| Ladder | Chance per month: base + base per doubling of what draws it + per satisfied"
-        " point, by the square of its satisfaction (for homes per doubling too)"
+        " building, by the square of its satisfaction (for homes each point, per doubling)"
         " | Drawn by (half as much two cells away)"
         " | Needs nearby | Limits | Land |"
     )

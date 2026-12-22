@@ -123,15 +123,19 @@ A new game is set up first with:
   the US Northeast, California, the Colorado Rockies, Central Chile, Japan (Osaka to Nagoya),
   China's Yangtze delta and Southeast Australia, listed in `START_MAPS` in
   `src/railroads/maps/__init__.py`. Each is baked cut to its land, so some are long and thin or
-  wide, and all are 2 km a hex; a game starts on a honeycomb of seven big hexagons, or lots, in
-  the middle of the place, holding a quarter of its cells (`Lots.around_middle`): one lot in
-  the middle and six around it, each about 140 km across on Poland. A random place is cut the
-  same way. The cut is for speed: every hex grows every
+  wide, and all are 2 km a hex; a game starts on a honeycomb of seven big hexagons, or lots, 8,200 hexes about
+  200 km across on every map (`START_CELLS`), around the point each map sets (`StartMap.start`,
+  `Lots.around`): one lot in the middle and six around it, each about 80 km across. Poland starts
+  round Kraków, from the uplands to the Beskids and the Tatras. The new game page sorts the maps
+  by how hard they are, Balanced, Hard and Extreme (`StartMap.level`), set by hand. A random place starts on a quarter of
+  its land, in its middle (`Lots.around_middle`). The cut is for speed: every hex grows every
   month, before play and in it, so setting up a game and running a month both take about as
   long as the map is big. On an M3 Pro, seed 7, Poland's whole land (131,500 hexes) grows to
-  1850 in 10.0 s and runs a month in 67 ms; half of it (65,700) in 5.6 s and 43 ms; the
-  quarter a game starts on (32,700) in 3.4 s and 24 ms; twice and four times the land take
-  18 s and 118 ms, 34 s and 214 ms. About 1 s and 5 ms of that does not shrink with the map.
+  1850 in 10.0 s and runs a month in 67 ms; half of it (65,700) in 5.6 s and 43 ms; a
+  quarter of it (32,700) in 3.4 s and 24 ms; twice and four times the land take
+  18 s and 118 ms, 34 s and 214 ms. About 1 s and 5 ms of that does not shrink with the map. On the code of 0.7.6 the
+  start round Kraków sets up in about 3.4 s and runs a month in 27 ms, against 8 s and 63 ms for
+  a quarter of Poland in its middle.
   The browser takes about twice as long. Drawing barely depends on the map's size, as only the
   chunks in view are drawn. The in-game help explains it under Map.
 
@@ -368,11 +372,14 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
   - **Gardens, parks, squares and markets** (`town_fillers`, `plots`, `plot_layouts`): what
     fills the empty sixths of town cells, by the people round them. A layout says what stands
     where, in metres, on one sixth of a cell, on two side by side or in the middle of a cell with
-    room for it, and in which ages of the streets; what it leaves to chance, such as what grows in
-    a bed, comes out different for every bed of a cell. Each cell takes its layouts in an order of
-    its own, and their things, every one a sprite, are set down a chunk at a time as it is drawn,
-    like the trees of the woods. To add a thing, build it in one of the modules
-    `art.plot_things` names and list it there; to add a layout, write it into `plot_layouts`.
+    room for it, how often, and in which ages of the streets; what it leaves to chance, such as
+    what grows in a bed, comes out different for every bed of a cell. Each cell takes its layouts
+    in an order of its own, the commoner ones likeliest first, and fences run along the road and
+    between some gardens. All the layouts are kept ready in one table for each age
+    (`plots.PlotLooks.table`), from which the things of a chunk, every one a sprite, are set down
+    at once as it is drawn, like the trees of the woods. To add a thing, build it in one of the
+    modules `art.plot_things` names and list it there; to add a layout, write it into
+    `plot_layouts`.
   - **Farmsteads** (`farmsteads`): each stands in the corner at the back of its field, or, where a
     minor river would run through it there, on the nearest dry ground, with nothing growing under
     it. Where it is not hot a sugar field grows beet rather than cane, before a farmstead of its
@@ -581,14 +588,13 @@ Each kind of building grows on its own ladder. Every month each cell may take a 
 ladder, with the ladder's base chance, plus its chance for every doubling of each kind of points
 nearby (log2 of one more than the points), plus the worth of the served buildings in the cell
 itself, but none until the neighbourhood holds the points the ladder needs. Because points nearby
-count by their doublings, growth from neighbours alone stays steady instead of compounding. A lone
-house draws no more houses: population nearby only counts once there are 2 points of it, so
-houses dot the countryside on their own and a town starts only where two land close together.
+count by their doublings, growth from neighbours alone stays steady instead of compounding. Every
+house draws more houses, from the first one on, so that they gather into towns.
 Buildings breed by the square of how satisfied they are (`railroads.sim.growth`): a cell's
 chance of another of a ladder's kinds is its base chance plus, for every doubling of the points
-around that draw it, the base chance again and, for every point of its own kind in the cell times
-the square of that point's satisfaction, `BREEDING_TIMES` the base chance or what the ladder sets
-instead. Half satisfied, a building breeds a quarter as fast as fully satisfied, and at 150% more
+around that draw it, the base chance again and, for every building of its kind in the cell times
+the square of its satisfaction, the ladder's own breeding number (`own_pull`, the Chance column
+below; for homes every point of population per doubling). Half satisfied, a building breeds a quarter as fast as fully satisfied, and at 150% more
 than twice as fast, so the base chance holds anywhere the land allows, good surroundings raise it,
 and what the player keeps well supplied breeds far faster than what makes do on its own.
 What draws and what keeps away each kind of points is one table, by kinds of points only, never
@@ -597,9 +603,8 @@ weight above nothing draws, and points that keep a ladder away divide its whole 
 plus them, each times its weight. The ring two cells away counts half as much
 (`railroads.sim.breeding.FAR_SHARE`), except where it turns round (`FAR`): mines, heavy
 industry and soldiers keep homes away from right beside them but draw them from two cells away,
-where those who work there live. A works breeds by the satisfied points of its own kind ten times
-(`SERVED_OWN_TIMES`) and by the rest of industry's a tenth (`SERVED_CATEGORY_SHARE`), so a served
-sawmill breeds sawmills and hardly any other works.
+where those who work there live. Only a building's own kind breeds it, so a served sawmill
+breeds sawmills and no other works.
 The land weighs a kind's coming up, its base chance and what the points around add to it, by its
 vegetation, relief, temperature and the best water next to the cell; what its satisfied buildings
 breed it only allows or not, so a kind comes up likelier where the land suits it and then breeds
@@ -608,120 +613,120 @@ too. Rivers, lakes and minor rivers (in their own cell only) are fresh water; th
 than dry land unless a row names it:
 
 <!-- table: growth -->
-| Ladder | Chance per month: base + base per doubling of what draws it + per satisfied point, by the square of its satisfaction (for homes per doubling too) | Drawn by (half as much two cells away) | Needs nearby | Limits | Land |
+| Ladder | Chance per month: base + base per doubling of what draws it + per satisfied building, by the square of its satisfaction (for homes each point, per doubling) | Drawn by (half as much two cells away) | Needs nearby | Limits | Land |
 |---|---|---|---|---|---|
-| House, tenement, block of flats | 0.0000015 + (0.0000015 + 0.0003 per satisfied point) per doubling | population x3, trade, industry, entertainment x2, corporate x2, worship, each only from 2 nearby; kept off by ore, heavy industry x8, military; two cells away drawn by ore, heavy industry, military |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Farm | 0.00000024 + 0.00000024 per doubling + 0.00000094 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.02, hills x0.6, none in mountains, cold x0.2, hot x0.6, by river x4, by lake x4, empty flat grass x10 |
-| Orchard | 0.00000011 + 0.00000011 per doubling + 0.00000045 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.2, forest x0.1, hills x1.5, none in mountains, cold x0.05, hot x0.01, by river x3, by lake x3, empty flat grass x10 |
-| Date palms | 0.00000017 + 0.00000017 per doubling + 0.00000068 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | grass x0.2, none on forest, hills x0.7, none in mountains, none in the cold, none in the mild, by river x20, by lake x20 |
-| Banana plantation | 0.00000085 + 0.00000085 per doubling + 0.0000034 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on grass, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
-| Orange farm | 0.00000011 + 0.00000011 per doubling + 0.00000045 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on forest, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
-| Cocoa plantation | 0.00000045 + 0.00000045 per doubling + 0.0000018 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on grass, none in mountains, none in the cold, none in the mild, by river x2, by lake x2, empty flat grass x10 |
-| Trapper | 0.00000015 + 0.00000015 per doubling + 0.0000006 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 2 a neighbourhood | none on barren, none on grass, none in mountains, mild x0.3, none in the hot |
-| Mink farm | 0.000000075 + 0.000000075 per doubling + 0.0000003 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1900 | none on barren, forest x0.2, none in mountains, none in the hot, empty flat grass x10 |
-| Silk farm | 0.0000000022 + 0.0000000022 per doubling + 0.000000009 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on forest, none in mountains, none in the cold, mild x0.6, hot x1, empty flat grass x10 |
-| Vineyard | 0.0000000075 + 0.0000000075 per doubling + 0.00000003 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on forest, flat x0.5, hills x1.5, none in mountains, none in the cold, mild x0.8, hot x1, by river x1.5, by lake x1.5, empty flat grass x10 |
-| Sugar field | 0.000000066 + 0.000000066 per doubling + 0.00000026 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, mild x0.6, hot x1, by river x3, by lake x2, empty flat grass x10 |
-| Mine | 0.0000015 + 0.0000015 per doubling + 0.000006 per satisfied point | ore, industry |  | from 1700, 2 a cell, 8 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
-| Iron mine | 0.000000032 + 0.000000032 per doubling + 0.00000013 per satisfied point | ore, industry |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
-| Silver mine | 0.000000015 + 0.000000015 per doubling + 0.00000006 per satisfied point | ore, industry |  | 1 a cell, 1 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
-| Copper mine | 0.00000019 + 0.00000019 per doubling + 0.00000076 per satisfied point | ore, industry |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
-| Logging camp | 0.0000029 + 0.0000029 per doubling + 0.00015 per satisfied point | ore x2, timber, industry |  | 1 a cell, 3 a neighbourhood | none on barren, none on grass, hills x0.8, none in mountains, hot x0.6, by river x1.5, by lake x1.2, by sea x1, only where forest meets open flat land, at least 4 forest cells around, by the share of forest around |
-| Port, big port, mega port | 0.00000022 + 0.00000022 per doubling + 0.0000009 per satisfied point | population, trade, industry, corporate |  | 1 a cell | hills x0.5, none in mountains, never away from water, by river x0.3, by sea x1, by lake x0.3 |
-| Fishery | 0.0000067 + 0.0000067 per doubling + 0.000082 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  |  | none in mountains, never away from water, by sea x2, by lake x0.15, by river x0.07, minor rivers count for nothing |
-| Factory, big factory, mega factory | 0.0000003 + 0.0000003 per doubling + 0.0000012 per satisfied point (factory x10, industry x0.1) | population, ore x2, industry, trade x4, military, each only from 5 nearby |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Cannery, big cannery, mega cannery | 0.00000011 + 0.00000011 per doubling + 0.0016 per satisfied point (cannery x0.5) | population, ore x2, industry, trade x4, military | 1 food | from 1810 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Steel mill, big steel mill, mega steel mill | 0.00000042 + 0.00000042 per doubling + 0.004 per satisfied point (steel mill x0.333333) | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  |  | forest x0.2, hills x0.8, none in mountains, by river x1.5, by lake x1.2, by sea x1.2 |
-| Shipyard | 0.000003 + 0.000003 per doubling + 0.000012 per satisfied point (shipyard x10, industry x0.1) | population, ore x2, industry, trade x4, military | 1 trade |  | hills x0.3, none in mountains, never away from water, by sea x1, by lake x0.4, by river x0.3 |
-| Gold mine | 0.000000006 + 0.000000006 per doubling + 0.000000024 per satisfied point | ore, industry |  | 1 a cell, 1 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
-| Diamond mine | 0.0000000018 + 0.0000000018 per doubling + 0.0000000072 per satisfied point | ore, industry |  | 1 a cell, 1 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
-| Oil well | 0.000000015 + 0.000000015 per doubling + 0.00000006 per satisfied point | oil, industry |  | 1 a cell, 2 a neighbourhood | barren x5, forest x0.3, hills x0.5, none in mountains, never by river, never by lake, never by sea |
-| Salt works | 0.000000015 + 0.000000015 per doubling + 0.00000006 per satisfied point | ore, industry |  | 1 a cell, 1 a neighbourhood | hot x1.5, by sea x3, by lake x1.5, none on flat land away from the sea and lakes |
-| Cotton field | 0.00000015 + 0.00000015 per doubling + 0.0000006 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, none on forest, none in hills, none in mountains, none in the cold, none in the mild, by river x2, by lake x1.5 |
-| Coffee plantation | 0.000000075 + 0.000000075 per doubling + 0.0000003 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1700 | none on barren, none in flat, none in mountains, none in the cold, none in the mild |
-| Rubber plantation | 0.000000037 + 0.000000037 per doubling + 0.00000015 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 2 a neighbourhood | none on barren, none on grass, none in mountains, none in the cold, none in the mild |
-| Incense grove | 0.000000015 + 0.000000015 per doubling + 0.00000006 per satisfied point | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 1 a neighbourhood | none on grass, none on forest, hills x3, none in mountains, none in the cold, none in the mild |
-| Sawmill | 0.00000018 + 0.00000018 per doubling + 0.0031 per satisfied point | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Textile mill, big textile mill, mega textile mill | 0.000000097 + 0.000000097 per doubling + 0.0016 per satisfied point (textile mill x0.5) | population, ore x2, industry, trade x4, military |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Furniture maker, big furniture maker, mega furniture maker | 0.000000059 + 0.000000059 per doubling + 0.0016 per satisfied point (furniture maker x0.5) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Winery, big winery, mega winery | 0.000000024 + 0.000000024 per doubling + 0.0016 per satisfied point (winery x0.5) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Barrel maker, big barrel maker, mega barrel maker | 0.000000015 + 0.000000015 per doubling + 0.0016 per satisfied point (barrel maker x0.5) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Tool works, big tool works, mega tool works | 0.000000097 + 0.000000097 per doubling + 0.0016 per satisfied point (tool works x0.5) | population, ore x2, industry, trade x4, military | 3 industry |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Chemical works, big chemical works, mega chemical works | 0.00000022 + 0.00000022 per doubling + 0.004 per satisfied point (chemical works x0.333333) | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 | 4 industry | one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Nitrogen works | 0.00000072 + 0.00000072 per doubling + 0.0000029 per satisfied point (nitrogen works x10, industry x0.1) | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 | 4 industry | one per 8,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Refinery, big refinery, mega refinery | 0.00000019 + 0.00000019 per doubling + 0.004 per satisfied point (refinery x0.333333) | heavy industry x2, ore x2, oil, industry, trade x4; kept off by population; two cells away drawn by population x2 |  | one per 10,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Car factory, big car factory, mega car factory | 0.0000022 + 0.0000022 per doubling + 0.0016 per satisfied point (car factory x0.2) | population, ore x2, industry, trade x4, military | 9 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Electronics plant, big electronics plant, mega electronics plant | 0.00000022 + 0.00000022 per doubling + 0.0016 per satisfied point (electronics plant x0.333333) | population, ore x2, industry, trade x4, military | 4 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Aircraft factory, big aircraft factory, mega aircraft factory | 0.0000054 + 0.0000054 per doubling + 0.004 per satisfied point (aircraft factory x0.2) | heavy industry x2, ore x2, oil x2, industry, trade x4, air travel x20; kept off by population; two cells away drawn by population x2 | 9 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Tank factory, big tank factory, mega tank factory | 0.0000024 + 0.0000024 per doubling + 0.0016 per satisfied point (tank factory x0.2) | population, ore x2, industry, trade x4, military | 9 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Brickworks, big brickworks, mega brickworks | 0.000000043 + 0.000000043 per doubling + 0.004 per satisfied point (brickworks x0.5) | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Glassworks, big glassworks, mega glassworks | 0.000000019 + 0.000000019 per doubling + 0.004 per satisfied point (glassworks x0.5) | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Brewery, big brewery, mega brewery | 0.00000028 + 0.00000028 per doubling + 0.0016 per satisfied point | population, ore x2, industry, trade x4, military | 2 population |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Distillery, big distillery, mega distillery | 0.00000034 + 0.00000034 per doubling + 0.0016 per satisfied point | population, ore x2, industry, trade x4, military | 2 population | from 1600 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Sake brewery, big sake brewery, mega sake brewery | 0.0000016 + 0.0000016 per doubling + 0.0016 per satisfied point | population, ore x2, industry, trade x4, military | 2 population |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Soy sauce brewery, big soy sauce brewery, mega soy sauce brewery | 0.0000016 + 0.0000016 per doubling + 0.0016 per satisfied point | population, ore x2, industry, trade x4, military | 2 population |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Tannery, big tannery, mega tannery | 0.000000027 + 0.000000027 per doubling + 0.0016 per satisfied point (tannery x0.5) | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Shoe factory, big shoe factory, mega shoe factory | 0.000000048 + 0.000000048 per doubling + 0.0016 per satisfied point (shoe factory x0.5) | population, ore x2, industry, trade x4, military | 2 population | from 1850 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Paper mill, big paper mill, mega paper mill | 0.000000081 + 0.000000081 per doubling + 0.0016 per satisfied point (paper mill x0.5) | population, ore x2, industry, trade x4, military |  | from 1150 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Printing works, big printing works, mega printing works | 0.00000022 + 0.00000022 per doubling + 0.0016 per satisfied point (printing works x0.5) | population, ore x2, industry, trade x4, military |  | from 1600, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Sugar refinery, big sugar refinery, mega sugar refinery | 0.000000049 + 0.000000049 per doubling + 0.0016 per satisfied point (sugar refinery x0.5) | population, ore x2, industry, trade x4, military |  | from 1800 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Porcelain works, big porcelain works, mega porcelain works | 0.00000006 + 0.00000006 per doubling + 0.0016 per satisfied point (porcelain works x0.5) | population, ore x2, industry, trade x4, military |  | from 1710 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Machine works, big machine works, mega machine works | 0.0000011 + 0.0000011 per doubling + 0.0016 per satisfied point (machine works x0.333333) | population, ore x2, industry, trade x4, military | 3 industry |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Cement works, big cement works, mega cement works | 0.00000011 + 0.00000011 per doubling + 0.004 per satisfied point (cement works x0.5) | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  | from 1840 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Plastics works, big plastics works, mega plastics works | 0.00000022 + 0.00000022 per doubling + 0.0016 per satisfied point (plastics works x0.333333) | population, ore x2, industry, trade x4, military | 4 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Appliance factory, big appliance factory, mega appliance factory | 0.00000022 + 0.00000022 per doubling + 0.0016 per satisfied point (appliance factory x0.333333) | population, ore x2, industry, trade x4, military | 4 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Jeweller | 0.00003 + 0.00003 per doubling + 0.00012 per satisfied point | population x2, corporate; kept off by heavy industry | 65 population | 10 cells apart, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Mint | 0.000037 + 0.000037 per doubling + 0.00015 per satisfied point | population x2, corporate; kept off by heavy industry | 65 population | 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Piano factory | 0.0000024 + 0.0000024 per doubling + 0.0000096 per satisfied point (piano factory x10, industry x0.1) | population, ore x2, industry, trade x4, military | 65 population | from 1820, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Fashion house | 0.0000024 + 0.0000024 per doubling + 0.0000096 per satisfied point | population x2, corporate; kept off by heavy industry | 65 population | from 1858, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Car dealer | 0.00000075 + 0.00000075 per doubling + 0.000003 per satisfied point | population x2, corporate; kept off by heavy industry | 65 population | one per 16,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Military outpost, military base, headquarters | 0.00000015 + 0.00000015 per doubling + 0.0000006 per satisfied point | military; kept off by population |  | from 1800 | forest x6, none in mountains |
-| Gun factory, big gun factory, mega gun factory | 0.00000016 + 0.00000016 per doubling + 0.0016 per satisfied point (gun factory x0.333333) | population, ore x2, industry, trade x4, military |  | from 1800, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Airport | 0.00000075 + 0.00000075 per doubling + 0.000003 per satisfied point | population x2, aircraft factory x20 | 65 population | from 1920, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Church, basilica, cathedral, St. Peter's Basilica | 0.0000037 + 0.0000037 per doubling + 0.000015 per satisfied point | population x2; kept off by heavy industry | 15 population | 1 a cell, 4 cells apart | none in mountains |
-| Beekeeper | 0.000000026 + 0.000000026 per doubling + 0.00000011 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | 1 a cell, 1 a neighbourhood | none on barren, forest x0.4, none in mountains, cold x0.1 |
-| Bakery, big bakery, mega bakery | 0.00000096 + 0.00000096 per doubling + 0.0016 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | 2 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Butcher, big butcher, mega butcher | 0.0000006 + 0.0000006 per doubling + 0.0016 per satisfied point | population, ore x2, industry, trade x4, military, cattle ranch x2, pig farm x2, chicken farm x2, sheep farm x2 | 2 population | from 1600 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Gasworks, big gasworks, mega gasworks | 0.000000081 + 0.000000081 per doubling + 0.004 per satisfied point | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  | from 1820 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
-| Potter, big potter, mega potter | 0.00000048 + 0.00000048 per doubling + 0.0016 per satisfied point | population, ore x2, industry, trade x4, military | 2 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Dairy, big dairy, mega dairy | 0.00000009 + 0.00000009 per doubling + 0.0016 per satisfied point | population, ore x2, industry, trade x4, military | 2 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Tile works, big tile works, mega tile works | 0.000000019 + 0.000000019 per doubling + 0.0016 per satisfied point | population, ore x2, industry, trade x4, military | 15 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Foundry, big foundry, mega foundry | 0.00000011 + 0.00000011 per doubling + 0.004 per satisfied point (foundry x0.5) | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  | from 1800 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Sausage maker, big sausage maker, mega sausage maker | 0.00000036 + 0.00000036 per doubling + 0.0016 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | 15 population | from 1850 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Tofu maker, big tofu maker, mega tofu maker | 0.00000027 + 0.00000027 per doubling + 0.0016 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | 2 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Miso maker, big miso maker, mega miso maker | 0.00000027 + 0.00000027 per doubling + 0.0016 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | 2 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Fish drying shed, big fish drying shed, mega fish drying shed | 0.00000054 + 0.00000054 per doubling + 0.0016 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | 2 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Juice works, big juice works, mega juice works | 0.00000018 + 0.00000018 per doubling + 0.0016 per satisfied point | population, ore x2, industry, trade x4, military |  | from 1870 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Cola bottling plant | 0.000000054 + 0.000000054 per doubling + 0.00000022 per satisfied point (cola bottling plant x10, industry x0.1) | population, ore x2, industry, trade x4, military |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Carpet weaver, big carpet weaver, mega carpet weaver | 0.00000011 + 0.00000011 per doubling + 0.0016 per satisfied point (carpet weaver x0.5) | population x2, corporate; kept off by heavy industry | 15 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Sculptor | 0.00000036 + 0.00000036 per doubling + 0.0000014 per satisfied point | population x2, corporate; kept off by heavy industry | 15 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Perfumery | 0.00000011 + 0.00000011 per doubling + 0.00000043 per satisfied point | population x2, corporate; kept off by heavy industry | 35 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Chocolate factory | 0.00000024 + 0.00000024 per doubling + 0.00000096 per satisfied point (chocolate factory x10, industry x0.1) | population, ore x2, industry, trade x4, military | 15 population | from 1830 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Crystal glassworks | 0.00000011 + 0.00000011 per doubling + 0.00000043 per satisfied point (crystal glassworks x10, industry x0.1) | population, ore x2, industry, trade x4, military | 35 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Clock maker, big clock maker, mega clock maker | 0.00000054 + 0.00000054 per doubling + 0.0016 per satisfied point (clock maker x0.5) | population x2, corporate; kept off by heavy industry | 35 population | from 1880 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Mirror maker, big mirror maker, mega mirror maker | 0.00000054 + 0.00000054 per doubling + 0.0016 per satisfied point (mirror maker x0.5) | population x2, corporate; kept off by heavy industry | 35 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Saddler, big saddler, mega saddler | 0.00000011 + 0.00000011 per doubling + 0.0016 per satisfied point (saddler x0.5) | population x2, corporate; kept off by heavy industry | 15 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Manor | 0.0000003 + 0.0000003 per doubling + 0.0000012 per satisfied point | population x2, corporate; kept off by heavy industry | 35 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Theatre | 0.0000003 + 0.0000003 per doubling + 0.0000012 per satisfied point | population x2; kept off by heavy industry | 65 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Hospital | 0.0000003 + 0.0000003 per doubling + 0.0000012 per satisfied point | population x2, corporate; kept off by heavy industry | 65 population | from 1850, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Potato farm | 0.00000045 + 0.00000045 per doubling + 0.0000018 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1600 | barren x0.05, forest x0.02, hills x0.8, none in mountains, mild x0.8, hot x0.05, by river x2, by lake x2, empty flat grass x10 |
-| Rice paddy | 0.00000024 + 0.00000024 per doubling + 0.00000094 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, none on forest, hills x0.8, none in mountains, none in the cold, hot x1.2, away from water x1, by sea x1, by river x4, by lake x4, only within 41° of the equator, empty flat grass x10 |
-| Soy field | 0.000000079 + 0.000000079 per doubling + 0.00000032 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.02, hills x0.6, none in mountains, none in the cold, by river x2, by lake x2, only between 95°E to 150°E and 18°N to 50°N, empty flat grass x10 |
-| Maize field | 0.0000001 + 0.0000001 per doubling + 0.00000042 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.05, hills x0.6, none in mountains, none in the cold, hot x1.2, by river x2, by lake x2, empty flat grass x10 |
-| Tea plantation | 0.000000047 + 0.000000047 per doubling + 0.00000019 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.2, flat x0.3, hills x1.5, none in mountains, none in the cold, by river x1.5, by lake x1.5, only between 65°E to 150°E and 10°S to 36°N |
-| Cattle ranch | 0.00000002 + 0.00000002 per doubling + 0.000000078 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, empty flat grass x10 |
-| Pig farm | 0.00000001 + 0.00000001 per doubling + 0.00000004 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, hot x0.3, empty flat grass x10 |
-| Chicken farm | 0.000000019 + 0.000000019 per doubling + 0.000000077 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.05, hills x1, none in mountains, hot x0.3, empty flat grass x10 |
-| Sheep farm | 0.000000075 + 0.000000075 per doubling + 0.0000003 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x1.5, forest x0.05, hills x1.5, none in mountains, cold x0.1, hot x0.1 |
-| Flax field | 0.0000000076 + 0.0000000076 per doubling + 0.00000003 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.02, hills x0.6, none in mountains, mild x0.6, none in the hot, away from water x0.3, by river x3, by lake x2, empty flat grass x10 |
-| Hop garden | 0.000000014 + 0.000000014 per doubling + 0.000000057 per satisfied point | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.05, hills x0.9, none in mountains, cold x0.3, hot x0.2, empty flat grass x10 |
-| Clay pit | 0.00000004 + 0.00000004 per doubling + 0.0037 per satisfied point | ore, industry |  | 1 a cell | forest x0.3, hills x0.3, none in mountains, away from water x0.1, by river x4, by lake x2 |
-| Limestone quarry | 0.00000003 + 0.00000003 per doubling + 0.0000011 per satisfied point | ore, industry |  | 1 a cell | forest x0.5, flat x0.02, hills x1, mountains x0.4 |
-| Sand pit | 0.000000051 + 0.000000051 per doubling + 0.0037 per satisfied point | ore, industry |  | 1 a cell | barren x3, forest x0.3, hills x0.3, none in mountains, away from water x0.1, by sea x4, by river x3, by lake x2 |
-| Tavern | 0.0000045 + 0.0000045 per doubling + 0.000018 per satisfied point | population x2; kept off by heavy industry | 2 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Club | 0.000011 + 0.000011 per doubling + 0.000045 per satisfied point | population x2; kept off by heavy industry | 35 population | from 1900, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Sushi hut | 0.00000045 + 0.00000045 per doubling + 0.0000018 per satisfied point | population x2; kept off by heavy industry | 15 population | 1 a cell, 1 a neighbourhood, 6 cells apart, one per 4,000 land cells | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
-| Hotel | 0.000037 + 0.000037 per doubling + 0.00015 per satisfied point | population x2; kept off by heavy industry | 65 population | from 1900, 1 a cell, 5 cells apart | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| House, tenement, block of flats | 0.0000015 + (0.0000015 + 0.0003 per satisfied point) per doubling | population x3, trade, industry, entertainment x2, corporate x2, worship; kept off by ore, heavy industry x8, military; two cells away drawn by ore, heavy industry, military |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Farm | 0.00000024 + 0.00000024 per doubling + 0.00000094 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.02, grass x10, hills x0.1, none in mountains, cold x0.2, hot x0.6, by river x4, by lake x4 |
+| Orchard | 0.00000011 + 0.00000011 per doubling + 0.00000045 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.2, forest x0.1, grass x10, hills x0.3, none in mountains, cold x0.05, hot x0.01, by river x3, by lake x3 |
+| Date palms | 0.00000017 + 0.00000017 per doubling + 0.00000068 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | grass x0.2, none on forest, hills x0.7, none in mountains, none in the cold, none in the mild, by river x20, by lake x20 |
+| Banana plantation | 0.00000085 + 0.00000085 per doubling + 0.0000034 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on grass, none in mountains, none in the cold, none in the mild, by river x2, by lake x2 |
+| Orange farm | 0.00000011 + 0.00000011 per doubling + 0.00000045 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on forest, grass x10, hills x0.3, none in mountains, none in the cold, none in the mild, by river x2, by lake x2 |
+| Cocoa plantation | 0.00000045 + 0.00000045 per doubling + 0.0000018 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on grass, none in mountains, none in the cold, none in the mild, by river x2, by lake x2 |
+| Trapper | 0.00000015 + 0.00000015 per doubling + 0.0000006 per satisfied building | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 2 a neighbourhood | none on barren, none on grass, none in mountains, mild x0.3, none in the hot |
+| Mink farm | 0.000000075 + 0.000000075 per doubling + 0.0000003 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1900 | none on barren, forest x0.2, grass x10, none in mountains, none in the hot |
+| Silk farm | 0.0000000022 + 0.0000000022 per doubling + 0.000000009 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on forest, grass x10, none in mountains, none in the cold, mild x0.6, hot x1 |
+| Vineyard | 0.0000000075 + 0.0000000075 per doubling + 0.00000003 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, none on forest, grass x10, flat x0.5, hills x0.5, none in mountains, none in the cold, mild x0.8, hot x1, by river x1.5, by lake x1.5 |
+| Sugar field | 0.000000066 + 0.000000066 per doubling + 0.00000026 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.02, grass x10, hills x0.1, none in mountains, none in the cold, mild x0.6, hot x1, by river x3, by lake x2 |
+| Mine | 0.0000015 + 0.0000015 per doubling + 0.000006 per satisfied building | ore, industry |  | from 1700, 2 a cell, 8 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
+| Iron mine | 0.000000032 + 0.000000032 per doubling + 0.00000013 per satisfied building | ore, industry |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
+| Silver mine | 0.000000015 + 0.000000015 per doubling + 0.00000006 per satisfied building | ore, industry |  | 1 a cell, 1 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
+| Copper mine | 0.00000019 + 0.00000019 per doubling + 0.00000076 per satisfied building | ore, industry |  | 1 a cell, 2 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
+| Logging camp | 0.0000029 + 0.0000029 per doubling + 0.00015 per satisfied building | ore x2, timber, industry |  | 1 a cell, 3 a neighbourhood | none on barren, none on grass, hills x0.8, none in mountains, hot x0.6, by river x1.5, by lake x1.2, by sea x1, only where forest meets open flat land, at least 4 forest cells around, by the share of forest around |
+| Port, big port, mega port | 0.00000022 + 0.00000022 per doubling + 0.0000009 per satisfied building | population, trade, industry, corporate |  | 1 a cell | hills x0.5, none in mountains, never away from water, by river x0.3, by sea x1, by lake x0.3 |
+| Fishery | 0.0000067 + 0.0000067 per doubling + 0.000082 per satisfied building | population, food x2; kept off by ore, heavy industry x2 |  |  | none in mountains, never away from water, by sea x2, by lake x0.15, by river x0.07, minor rivers count for nothing |
+| Factory, big factory, mega factory | 0.0000003 + 0.0000003 per doubling + 0.000012 per satisfied building | population, ore x2, industry, trade x4, military |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Cannery, big cannery, mega cannery | 0.00000011 + 0.00000011 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 1 food | from 1810 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Steel mill, big steel mill, mega steel mill | 0.00000042 + 0.00000042 per doubling + 0.004 per satisfied building | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  |  | forest x0.2, hills x0.8, none in mountains, by river x1.5, by lake x1.2, by sea x1.2 |
+| Shipyard | 0.000003 + 0.000003 per doubling + 0.00036 per satisfied building | population, ore x2, industry, trade x4, military | 1 trade |  | hills x0.3, none in mountains, never away from water, by sea x1, by lake x0.4, by river x0.3 |
+| Gold mine | 0.000000006 + 0.000000006 per doubling + 0.000000024 per satisfied building | ore, industry |  | 1 a cell, 1 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
+| Diamond mine | 0.0000000018 + 0.0000000018 per doubling + 0.0000000072 per satisfied building | ore, industry |  | 1 a cell, 1 a neighbourhood | forest x0.6, grass x0.8, flat x0.01, hills x0.4, mountains x1, cold x0.8, beside mountains x3 |
+| Oil well | 0.000000015 + 0.000000015 per doubling + 0.00000006 per satisfied building | oil, industry |  | 1 a cell, 2 a neighbourhood | barren x5, forest x0.3, hills x0.5, none in mountains, never by river, never by lake, never by sea |
+| Salt works | 0.000000015 + 0.000000015 per doubling + 0.00000006 per satisfied building | ore, industry |  | 1 a cell, 1 a neighbourhood | hot x1.5, by sea x3, by lake x1.5, none on flat land away from the sea and lakes |
+| Cotton field | 0.00000015 + 0.00000015 per doubling + 0.0000006 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, none on forest, hills x0.1, none in mountains, none in the cold, none in the mild, by river x2, by lake x1.5 |
+| Coffee plantation | 0.000000075 + 0.000000075 per doubling + 0.0000003 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1700 | none on barren, none in flat, none in mountains, none in the cold, none in the mild |
+| Rubber plantation | 0.000000037 + 0.000000037 per doubling + 0.00000015 per satisfied building | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 2 a neighbourhood | none on barren, none on grass, none in mountains, none in the cold, none in the mild |
+| Incense grove | 0.000000015 + 0.000000015 per doubling + 0.00000006 per satisfied building | population, food x2; kept off by ore, heavy industry x2 |  | 1 a cell, 1 a neighbourhood | none on grass, none on forest, hills x3, none in mountains, none in the cold, none in the mild |
+| Sawmill | 0.00000018 + 0.00000018 per doubling + 0.0031 per satisfied building | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Textile mill, big textile mill, mega textile mill | 0.000000097 + 0.000000097 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military |  | from 1780 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Furniture maker, big furniture maker, mega furniture maker | 0.000000059 + 0.000000059 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Winery, big winery, mega winery | 0.000000024 + 0.000000024 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Barrel maker, big barrel maker, mega barrel maker | 0.000000015 + 0.000000015 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Tool works, big tool works, mega tool works | 0.000000097 + 0.000000097 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 3 industry |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Chemical works, big chemical works, mega chemical works | 0.00000022 + 0.00000022 per doubling + 0.004 per satisfied building | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 | 4 industry | one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Nitrogen works | 0.00000072 + 0.00000072 per doubling + 0.000087 per satisfied building | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 | 4 industry | one per 8,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Refinery, big refinery, mega refinery | 0.00000019 + 0.00000019 per doubling + 0.004 per satisfied building | heavy industry x2, ore x2, oil, industry, trade x4; kept off by population; two cells away drawn by population x2 |  | one per 10,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Car factory, big car factory, mega car factory | 0.0000022 + 0.0000022 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 9 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Electronics plant, big electronics plant, mega electronics plant | 0.00000022 + 0.00000022 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 4 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Aircraft factory, big aircraft factory, mega aircraft factory | 0.0000054 + 0.0000054 per doubling + 0.004 per satisfied building | heavy industry x2, ore x2, oil x2, industry, trade x4, air travel x20; kept off by population; two cells away drawn by population x2 | 9 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Tank factory, big tank factory, mega tank factory | 0.0000024 + 0.0000024 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 9 industry | one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Brickworks, big brickworks, mega brickworks | 0.000000043 + 0.000000043 per doubling + 0.004 per satisfied building | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Glassworks, big glassworks, mega glassworks | 0.000000019 + 0.000000019 per doubling + 0.004 per satisfied building | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Brewery, big brewery, mega brewery | 0.00000028 + 0.00000028 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 2 population |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Distillery, big distillery, mega distillery | 0.00000034 + 0.00000034 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 2 population | from 1600 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Sake brewery, big sake brewery, mega sake brewery | 0.0000016 + 0.0000016 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 2 population |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Soy sauce brewery, big soy sauce brewery, mega soy sauce brewery | 0.0000016 + 0.0000016 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 2 population |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Tannery, big tannery, mega tannery | 0.000000027 + 0.000000027 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military |  |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Shoe factory, big shoe factory, mega shoe factory | 0.000000048 + 0.000000048 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 2 population | from 1850 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Paper mill, big paper mill, mega paper mill | 0.000000081 + 0.000000081 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military |  | from 1150 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Printing works, big printing works, mega printing works | 0.00000022 + 0.00000022 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military |  | from 1600, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Sugar refinery, big sugar refinery, mega sugar refinery | 0.000000049 + 0.000000049 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military |  | from 1800 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Porcelain works, big porcelain works, mega porcelain works | 0.00000006 + 0.00000006 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military |  | from 1710 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Machine works, big machine works, mega machine works | 0.0000011 + 0.0000011 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 3 industry |  | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Cement works, big cement works, mega cement works | 0.00000011 + 0.00000011 per doubling + 0.004 per satisfied building | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  | from 1840 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Plastics works, big plastics works, mega plastics works | 0.00000022 + 0.00000022 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 4 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Appliance factory, big appliance factory, mega appliance factory | 0.00000022 + 0.00000022 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 4 industry | one per 30,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Jeweller | 0.00003 + 0.00003 per doubling + 0.00012 per satisfied building | population x2, corporate; kept off by heavy industry | 65 population | 10 cells apart, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Mint | 0.000037 + 0.000037 per doubling + 0.00015 per satisfied building | population x2, corporate; kept off by heavy industry | 65 population | 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Piano factory | 0.0000024 + 0.0000024 per doubling + 0.00019 per satisfied building | population, ore x2, industry, trade x4, military | 65 population | from 1820, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Fashion house | 0.0000024 + 0.0000024 per doubling + 0.000019 per satisfied building | population x2, corporate; kept off by heavy industry | 65 population | from 1858, 10 cells apart, one per 40,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Car dealer | 0.00000075 + 0.00000075 per doubling + 0.000003 per satisfied building | population x2, corporate; kept off by heavy industry | 65 population | one per 16,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Military outpost, military base, headquarters | 0.00000015 + 0.00000015 per doubling + 0.0000018 per satisfied building | military; kept off by population |  | from 1800 | forest x6, none in mountains |
+| Gun factory, big gun factory, mega gun factory | 0.00000016 + 0.00000016 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military |  | from 1800, one per 26,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Airport | 0.00000075 + 0.00000075 per doubling + 0.000003 per satisfied building | population x2, aircraft factory x20 | 65 population | from 1920, one per 20,000 land cells | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Church, basilica, cathedral, St. Peter's Basilica | 0.0000037 + 0.0000037 per doubling + 0.000075 per satisfied building | population x2; kept off by heavy industry | 15 population | 1 a cell, 4 cells apart | none in mountains |
+| Beekeeper | 0.000000026 + 0.000000026 per doubling + 0.00000011 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | 1 a cell, 1 a neighbourhood | none on barren, forest x0.4, none in mountains, cold x0.1 |
+| Bakery, big bakery, mega bakery | 0.00000096 + 0.00000096 per doubling + 0.0016 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | 2 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Butcher, big butcher, mega butcher | 0.0000006 + 0.0000006 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military, cattle ranch x2, pig farm x2, chicken farm x2, sheep farm x2 | 2 population | from 1600 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Gasworks, big gasworks, mega gasworks | 0.000000081 + 0.000000081 per doubling + 0.004 per satisfied building | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  | from 1820 | forest x0.2, hills x0.8, none in mountains, cold x0.7, by river x1.5, by sea x1.3, by lake x1.2 |
+| Potter, big potter, mega potter | 0.00000048 + 0.00000048 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 2 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Dairy, big dairy, mega dairy | 0.00000009 + 0.00000009 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 2 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Tile works, big tile works, mega tile works | 0.000000019 + 0.000000019 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military | 15 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Foundry, big foundry, mega foundry | 0.00000011 + 0.00000011 per doubling + 0.004 per satisfied building | heavy industry x2, ore x2, oil x2, industry, trade x4; kept off by population; two cells away drawn by population x2 |  | from 1800 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Sausage maker, big sausage maker, mega sausage maker | 0.00000036 + 0.00000036 per doubling + 0.0016 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | 15 population | from 1850 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Tofu maker, big tofu maker, mega tofu maker | 0.00000027 + 0.00000027 per doubling + 0.0016 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | 2 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Miso maker, big miso maker, mega miso maker | 0.00000027 + 0.00000027 per doubling + 0.0016 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | 2 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Fish drying shed, big fish drying shed, mega fish drying shed | 0.00000054 + 0.00000054 per doubling + 0.0016 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | 2 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Juice works, big juice works, mega juice works | 0.00000018 + 0.00000018 per doubling + 0.0016 per satisfied building | population, ore x2, industry, trade x4, military |  | from 1870 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Cola bottling plant | 0.000000054 + 0.000000054 per doubling + 0.0000044 per satisfied building | population, ore x2, industry, trade x4, military |  |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Carpet weaver, big carpet weaver, mega carpet weaver | 0.00000011 + 0.00000011 per doubling + 0.0016 per satisfied building | population x2, corporate; kept off by heavy industry | 15 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Sculptor | 0.00000036 + 0.00000036 per doubling + 0.0000014 per satisfied building | population x2, corporate; kept off by heavy industry | 15 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Perfumery | 0.00000011 + 0.00000011 per doubling + 0.00000043 per satisfied building | population x2, corporate; kept off by heavy industry | 35 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Chocolate factory | 0.00000024 + 0.00000024 per doubling + 0.0000097 per satisfied building | population, ore x2, industry, trade x4, military | 15 population | from 1830 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Crystal glassworks | 0.00000011 + 0.00000011 per doubling + 0.0000044 per satisfied building | population, ore x2, industry, trade x4, military | 35 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Clock maker, big clock maker, mega clock maker | 0.00000054 + 0.00000054 per doubling + 0.0016 per satisfied building | population x2, corporate; kept off by heavy industry | 35 population | from 1880 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Mirror maker, big mirror maker, mega mirror maker | 0.00000054 + 0.00000054 per doubling + 0.0016 per satisfied building | population x2, corporate; kept off by heavy industry | 35 population | from 1700 | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Saddler, big saddler, mega saddler | 0.00000011 + 0.00000011 per doubling + 0.0016 per satisfied building | population x2, corporate; kept off by heavy industry | 15 population |  | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Manor | 0.0000003 + 0.0000003 per doubling + 0.0000096 per satisfied building | population x2, corporate; kept off by heavy industry | 35 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Theatre | 0.0000003 + 0.0000003 per doubling + 0.000006 per satisfied building | population x2; kept off by heavy industry | 65 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Hospital | 0.0000003 + 0.0000003 per doubling + 0.000006 per satisfied building | population x2, corporate; kept off by heavy industry | 65 population | from 1850, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Potato farm | 0.00000045 + 0.00000045 per doubling + 0.0000018 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population | from 1600 | barren x0.05, forest x0.02, grass x10, hills x0.2, none in mountains, mild x0.8, hot x0.05, by river x2, by lake x2 |
+| Rice paddy | 0.00000024 + 0.00000024 per doubling + 0.00000094 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, none on forest, grass x10, hills x0.3, none in mountains, none in the cold, hot x1.2, away from water x1, by sea x1, by river x4, by lake x4, only within 41° of the equator |
+| Soy field | 0.000000079 + 0.000000079 per doubling + 0.00000032 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.02, grass x10, hills x0.1, none in mountains, none in the cold, by river x2, by lake x2, only between 95°E to 150°E and 18°N to 50°N |
+| Maize field | 0.0000001 + 0.0000001 per doubling + 0.00000042 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.05, forest x0.05, grass x10, hills x0.1, none in mountains, none in the cold, hot x1.2, by river x2, by lake x2 |
+| Tea plantation | 0.000000047 + 0.000000047 per doubling + 0.00000019 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.2, flat x0.3, hills x0.3, none in mountains, none in the cold, by river x1.5, by lake x1.5, only between 65°E to 150°E and 10°S to 36°N |
+| Cattle ranch | 0.00000002 + 0.00000002 per doubling + 0.000000078 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.05, grass x10, hills x0.1, none in mountains |
+| Pig farm | 0.00000001 + 0.00000001 per doubling + 0.00000004 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.05, grass x10, hills x0.1, none in mountains, hot x0.3 |
+| Chicken farm | 0.000000019 + 0.000000019 per doubling + 0.000000077 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x0.1, forest x0.05, grass x10, hills x0.2, none in mountains, hot x0.3 |
+| Sheep farm | 0.000000075 + 0.000000075 per doubling + 0.0000003 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | barren x1.5, forest x0.05, hills x1, none in mountains, cold x0.1, hot x0.1 |
+| Flax field | 0.0000000076 + 0.0000000076 per doubling + 0.00000003 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.02, grass x10, hills x0.1, none in mountains, mild x0.6, none in the hot, away from water x0.3, by river x3, by lake x2 |
+| Hop garden | 0.000000014 + 0.000000014 per doubling + 0.000000057 per satisfied building | population, food x2; kept off by ore, heavy industry x2 | fewer than 7 population |  | none on barren, forest x0.05, grass x10, hills x0.1, none in mountains, cold x0.3, hot x0.2 |
+| Clay pit | 0.00000004 + 0.00000004 per doubling + 0.0037 per satisfied building | ore, industry |  | 1 a cell | forest x0.3, hills x0.3, none in mountains, away from water x0.1, by river x4, by lake x2 |
+| Limestone quarry | 0.00000003 + 0.00000003 per doubling + 0.0000011 per satisfied building | ore, industry |  | 1 a cell | forest x0.5, flat x0.02, hills x1, mountains x0.4 |
+| Sand pit | 0.000000051 + 0.000000051 per doubling + 0.0037 per satisfied building | ore, industry |  | 1 a cell | barren x3, forest x0.3, hills x0.3, none in mountains, away from water x0.1, by sea x4, by river x3, by lake x2 |
+| Tavern | 0.0000045 + 0.0000045 per doubling + 0.000018 per satisfied building | population x2; kept off by heavy industry | 2 population | 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Club | 0.000011 + 0.000011 per doubling + 0.00014 per satisfied building | population x2; kept off by heavy industry | 35 population | from 1900, 1 a cell, 1 a neighbourhood | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Sushi hut | 0.00000045 + 0.00000045 per doubling + 0.0000018 per satisfied building | population x2; kept off by heavy industry | 15 population | 1 a cell, 1 a neighbourhood, 6 cells apart, one per 4,000 land cells | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
+| Hotel | 0.000037 + 0.000037 per doubling + 0.00075 per satisfied building | population x2; kept off by heavy industry | 65 population | from 1900, 1 a cell, 5 cells apart | barren x0.5, forest x0.3, hills x1, mountains x0.2, cold x0.6, hot x0.8, by river x1.5, by lake x1.3 |
 <!-- end table -->
 
 Farms, orchards and works may crowd together, held back only by the room in each cell; logging
@@ -735,9 +740,9 @@ many pulled down as the merge says, and the new one looks again, up the chain: 9
 make a tenement, six tenements a block of flats and six blocks of flats a skyscraper. A home that merges gathers as many people as it houses from the homes up to 2 hexes away,
 the smallest first and the nearest first: a block of flats takes 16 houses before it takes a
 tenement, so the kind it grew from stays standing while smaller homes are left. Works merge with
-their kind up to 2 hexes away: three works make a big one and two big ones a mega one, each making
-a quarter more than the works merged into it, so a big works makes 3.75 times a small one and a
-mega one 9.38 times. Factories merge as many, three into a big factory and two big ones into a
+their kind up to 2 hexes away: three works make a big one and two big ones a mega one: a big works makes
+3.5 times what a small one does and a mega one 2.5 times what a big one does, 8.75 times a small one
+(`MERGED_MAKES`). Factories merge as many, three into a big factory and two big ones into a
 mega factory, but by recipes of their own, which make 60 and 170 goods to a small one's 20; two ports make a big port and two big ports a mega port. A big works takes at least half
 its hex and a mega works the whole hex, pulling down what else stands there. Six blocks of flats in a neighbourhood make a skyscraper, as
 houses merge into tenements: a business centre that takes half its hex, worth 10 corporate points,
@@ -813,7 +818,7 @@ window (H) lists the same.
 | Orange farm | 5 oranges |  |  |
 | Banana plantation | 6 bananas |  |  |
 | Sugar field | 2 sugar |  |  |
-| Bakery | 70 bread | 23.33 wheat | 3 refined sugar (from 1800), 3 cocoa, 5 chemicals (from era 3), 0.175 building materials |
+| Bakery | 70 bread | 23.33 wheat | 3 refined sugar (from 1800), 3 cocoa, 5 chemicals (from era 3), 0.1292 building materials |
 | Fishery | 5 fish |  | 12 fuel (from era 2) |
 | Sheep farm | 2.1 wool, 1 sheep |  | 11 feed (from farming demand 2), 0.5 machinery (from machines and tools demand 10) |
 | Cotton field | 25 cotton |  |  |
@@ -831,25 +836,25 @@ window (H) lists the same.
 | Soy field | 6 soybeans |  | 1.75 fuel (from oil and fuel demand 11) |
 | Maize field | 13 maize |  | 1.75 fuel (from oil and fuel demand 11) |
 | Tea plantation | 3.5 tea |  |  |
-| Tofu maker | 40 tofu | 16 soybeans | 0.224 building materials |
-| Miso maker | 40 miso | 7.2 soybeans, 4.4 rice, 2.92 salt | 0.2942 building materials |
-| Fish drying shed | 40 dried fish | 16 fish, 4 salt | 0.4 building materials |
+| Tofu maker | 40 tofu | 16 soybeans | 0.2623 building materials |
+| Miso maker | 40 miso | 7.2 soybeans, 4.4 rice, 2.92 salt | 0.2495 building materials |
+| Fish drying shed | 40 dried fish | 16 fish, 4 salt | 0.6647 building materials |
 | Cattle ranch | 1.5 cattle, 4 milk |  | 20 feed (from farming demand 2) |
 | Pig farm | 3 pigs |  | 20 feed (from farming demand 2), 10 potatoes (from 1600) |
 | Chicken farm | 4 chickens, 4 eggs |  | 20 feed (from farming demand 2) |
-| Sausage maker (1850) | 150 sausages | 60 meat, 30 salt | 1.515 building materials |
+| Sausage maker (1850) | 150 sausages | 60 meat, 30 salt | 2.542 building materials |
 | Flax field | 20 flax |  |  |
 | Hop garden | 11 hops |  |  |
-| Big sausage maker (1850) | 562.5 sausages | 225 meat, 112.5 salt | 5.681 building materials |
-| Mega sausage maker (1850) | 1,406 sausages | 562.5 meat, 281.2 salt | 14.2 building materials |
-| Big bakery | 262.5 bread | 87.5 wheat | 11.25 refined sugar (from 1800), 11.25 cocoa, 18.75 chemicals (from era 3), 0.6562 building materials |
-| Mega bakery | 656.2 bread | 218.8 wheat | 28.12 refined sugar (from 1800), 28.12 cocoa, 46.88 chemicals (from era 3), 1.641 building materials |
-| Big tofu maker | 150 tofu | 60 soybeans | 0.84 building materials |
-| Mega tofu maker | 375 tofu | 150 soybeans | 2.1 building materials |
-| Big miso maker | 150 miso | 27 soybeans, 16.5 rice, 10.95 salt | 1.103 building materials |
-| Mega miso maker | 375 miso | 67.5 soybeans, 41.25 rice, 27.38 salt | 2.758 building materials |
-| Big fish drying shed | 150 dried fish | 60 fish, 15 salt | 1.5 building materials |
-| Mega fish drying shed | 375 dried fish | 150 fish, 37.5 salt | 3.75 building materials |
+| Big sausage maker (1850) | 525 sausages | 210 meat, 105 salt | 8.897 building materials |
+| Mega sausage maker (1850) | 1,312 sausages | 525 meat, 262.5 salt | 22.24 building materials |
+| Big bakery | 245 bread | 81.67 wheat | 10.5 refined sugar (from 1800), 10.5 cocoa, 17.5 chemicals (from era 3), 0.4523 building materials |
+| Mega bakery | 612.5 bread | 204.2 wheat | 26.25 refined sugar (from 1800), 26.25 cocoa, 43.75 chemicals (from era 3), 1.131 building materials |
+| Big tofu maker | 140 tofu | 56 soybeans | 0.918 building materials |
+| Mega tofu maker | 350 tofu | 140 soybeans | 2.295 building materials |
+| Big miso maker | 140 miso | 25.2 soybeans, 15.4 rice, 10.22 salt | 0.8732 building materials |
+| Mega miso maker | 350 miso | 63 soybeans, 38.5 rice, 25.55 salt | 2.183 building materials |
+| Big fish drying shed | 140 dried fish | 56 fish, 14 salt | 2.326 building materials |
+| Mega fish drying shed | 350 dried fish | 140 fish, 35 salt | 5.816 building materials |
 | Mine (1700) | 20 coal |  | 6 planks (from wood demand 2), 3 machinery (from machines and tools demand 8), 35 fuel (from oil and fuel demand 11) |
 | Iron mine (era 2) | 22.5 iron ore |  | 1.5 machinery (from machines and tools demand 8), 35 fuel (from oil and fuel demand 11) |
 | Copper mine (era 4) | 19 copper |  | 35 fuel (from oil and fuel demand 11) |
@@ -865,175 +870,175 @@ window (H) lists the same.
 | Port |  |  | 60 fuel (from era 2) |
 | Big port |  |  | 120 fuel (from era 2) |
 | Mega port |  |  | 250 fuel (from era 2) |
-| Factory (1780) | 10 goods | 10 planks, 5 steel (from era 2) | 8 copper (from era 4), 16 paper (from mail and press demand 10), 0.385 building materials |
-| Big factory (1780) | 30 goods | 30 planks, 15 steel (from era 2) | 24 copper (from era 4), 48 paper (from mail and press demand 10), 20 rubber (from era 4), 1.155 building materials |
-| Mega factory (1780) | 60 goods | 60 planks, 30 steel (from era 2) | 48 copper (from era 4), 96 paper (from mail and press demand 10), 40 rubber (from era 4), 20 plastics (from era 6), 50 machinery (from era 3), 2.31 building materials |
-| Cannery (1810) | 200 cans | 60 fruit, 20 steel (from era 2) | 3.6 building materials |
-| Textile mill (1780) | 37.5 clothes, 6 luxury goods | 93.75 fibre, 9 silk | 1.266 building materials |
-| Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from basic goods demand 9), 10 chemicals (from era 3), 0.8592 building materials |
-| Tool works (era 3) | 50 tools | 50 steel (from era 2) | 2.75 building materials |
-| Winery | 1.8 wine | 14.4 grapes | 3.6 barrels, 0.1377 building materials |
-| Barrel maker | 25 barrels | 12.25 planks | 0.261 building materials |
-| Refinery (era 2) | 600 fuel | 600 oil (from era 2) | 6.6 building materials |
-| Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone, 1.372 building materials |
-| Nitrogen works (era 3) | 60 fertiliser | 60 gas (from era 2) | 0.54 building materials |
-| Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver, 2.376 building materials |
-| Car factory (era 4) | 10 cars | 50 steel (from era 2), 100 fuel (from era 2) | 15 leather (from vehicles demand 12), 15 castings (from 1800), 6 tools (from era 3), 30 chemicals (from era 3), 17.6 building materials |
-| Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand | 0.3019 building materials |
-| Piano factory (1820) | 5 luxury goods | 30 planks, 10 castings (from 1800), 10 fibre, 3 chemicals (from era 3) | 1.29 building materials |
-| Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk | 0.147 building materials |
-| Gun factory (era 2) | 60 guns | 32.4 steel (from era 2), 16.2 planks | 2.143 building materials |
-| Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 100 fuel (from era 2) | 303.5 building materials |
-| Aircraft factory (era 5) | 1 planes | 2,000 steel (from era 2), 150 copper (from era 4), 100 fuel (from era 2), 150 chemicals (from era 3), 200 plastics (from era 6), 1,000 castings (from 1800), 250 machinery (from era 3), 50 appliances (from era 6), 200 electronics (from era 6) | 628.5 building materials |
-| Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from oil and fuel demand 13) | 1.65 building materials |
-| Shipyard | 20 goods | 10.8 steel (from era 2), 5.4 planks | 0.7144 building materials |
-| Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 20 fuel (from oil and fuel demand 11), 0.275 building materials |
-| Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt | 0.1617 building materials |
-| Gasworks (era 2) | 60 gas | 20 coal (from 1700) | 0.31 building materials |
-| Potter | 25 pots | 12.5 clay | 0.2844 building materials |
-| Tile works | 20 stove tiles | 10 clay, 5 sand, 10 heating | 0.3013 building materials |
-| Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand | 0.1871 building materials |
-| Dairy | 70 dairy products | 46.2 milk | 10 chemicals (from era 3), 0.6279 building materials |
+| Factory (1780) | 10 goods | 10 planks, 5 steel (from era 2) | 8 copper (from era 4), 16 paper (from mail and press demand 10), 0.497 building materials |
+| Big factory (1780) | 30 goods | 30 planks, 15 steel (from era 2) | 24 copper (from era 4), 48 paper (from mail and press demand 10), 20 rubber (from era 4), 1.491 building materials |
+| Mega factory (1780) | 60 goods | 60 planks, 30 steel (from era 2) | 48 copper (from era 4), 96 paper (from mail and press demand 10), 40 rubber (from era 4), 20 plastics (from era 6), 50 machinery (from era 3), 2.982 building materials |
+| Cannery (1810) | 200 cans | 60 fruit, 20 steel (from era 2) | 2.56 building materials |
+| Textile mill (1780) | 37.5 clothes, 6 luxury goods | 93.75 fibre, 9 silk | 1.131 building materials |
+| Furniture maker | 12 furniture | 13.2 planks | 6 wax, 6 leather (from basic goods demand 9), 10 chemicals (from era 3), 0.7261 building materials |
+| Tool works (era 3) | 50 tools | 50 steel (from era 2) | 4.027 building materials |
+| Winery | 1.8 wine | 14.4 grapes | 3.6 barrels, 0.1619 building materials |
+| Barrel maker | 25 barrels | 12.25 planks | 0.2612 building materials |
+| Refinery (era 2) | 600 fuel | 600 oil (from era 2) | 6.916 building materials |
+| Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone, 0.9826 building materials |
+| Nitrogen works (era 3) | 60 fertiliser | 60 gas (from era 2) | 0.4132 building materials |
+| Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver, 1.749 building materials |
+| Car factory (era 4) | 10 cars | 50 steel (from era 2), 100 fuel (from era 2) | 15 leather (from vehicles demand 12), 15 castings (from 1800), 6 tools (from era 3), 30 chemicals (from era 3), 15.88 building materials |
+| Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand | 0.4353 building materials |
+| Piano factory (1820) | 5 luxury goods | 30 planks, 10 castings (from 1800), 10 fibre, 3 chemicals (from era 3) | 1.634 building materials |
+| Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk | 0.2006 building materials |
+| Gun factory (era 2) | 60 guns | 32.4 steel (from era 2), 16.2 planks | 2.838 building materials |
+| Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 100 fuel (from era 2) | 304.9 building materials |
+| Aircraft factory (era 7) | 1 planes | 2,000 steel (from era 2), 150 copper (from era 4), 100 fuel (from era 2), 150 chemicals (from era 3), 200 plastics (from era 6), 1,000 castings (from 1800), 250 machinery (from era 3), 50 appliances (from era 6), 200 electronics (from era 6) | 680.6 building materials |
+| Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from oil and fuel demand 13) | 2.066 building materials |
+| Shipyard | 20 goods | 10.8 steel (from era 2), 5.4 planks | 0.9938 building materials |
+| Sawmill | 25 planks, 5 wood chips | 25 logs | 3 machinery (from era 3), 20 fuel (from oil and fuel demand 11), 0.1534 building materials |
+| Soy sauce brewery | 17 soy sauce | 5.1 soybeans, 5.1 wheat, 2.04 salt | 0.179 building materials |
+| Gasworks (era 2) | 60 gas | 20 coal (from 1700) | 0.2455 building materials |
+| Potter | 25 pots | 12.5 clay | 0.3799 building materials |
+| Tile works | 20 stove tiles | 10 clay, 5 sand, 10 heating | 0.4708 building materials |
+| Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand | 0.2626 building materials |
+| Dairy | 70 dairy products | 46.2 milk | 10 chemicals (from era 3), 0.8603 building materials |
 | Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
-| Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800), 4.062 building materials |
+| Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800), 4.829 building materials |
 | Brickworks | 60 bricks | 180 clay | 30 heating |
 | Cement works (era 3) | 20 cement | 100 limestone, 30 heating |  |
 | Glassworks | 20 glass | 30 sand, 20 heating | 10 limestone |
-| Brewery | 20 beer | 10 hops | 10 barrels (from wood demand 4), 10 heating, 0.165 building materials |
-| Distillery (1600) | 5 vodka | 20 potatoes | 5 glass, 0.13 building materials |
-| Sake brewery | 10 sake | 20 rice | 0.11 building materials |
-| Tannery | 37.5 leather | 12.5 cattle, 18.75 sheep | 6.25 limestone, 0.625 building materials |
-| Shoe factory (1850) | 12 shoes | 14.4 leather | 6 wax, 0.324 building materials |
-| Plastics works (era 6) | 60 plastics | 21 oil (from era 2), 21 chemicals (from era 3) | 1.425 building materials |
-| Appliance factory (era 6) | 20 appliances | 6.4 steel (from era 2), 3.2 copper (from era 4), 3.2 plastics (from era 6), 1.6 electronics (from era 6) | 2.464 building materials |
-| Paper mill (1150) | 60 paper | 11.4 wood chips | 15 chemicals (from era 3), 0.8526 building materials |
-| Printing works (1600) | 300 newspapers | 60 paper (from 1150) | 2.4 building materials |
-| Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone, 0.095 building materials |
-| Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating, 0.3655 building materials |
-| Butcher (1600) | 300 meat | 25 cattle, 40 pigs, 66.67 sheep, 142.9 chickens | 10 chemicals (from era 3), 2 building materials |
-| Power plant (era 3) | 1,500 electricity | 150 coal (from 1700) | 2.025 building materials |
-| Diesel power plant (era 5) | 3,000 electricity | 600 fuel (from era 2) | 6.6 building materials |
-| Gas power plant (era 6) | 3,000 electricity | 400 gas (from era 2) | 4.6 building materials |
+| Brewery | 20 beer | 10 hops | 10 barrels (from wood demand 4), 10 heating, 0.2904 building materials |
+| Distillery (1600) | 5 vodka | 20 potatoes | 5 glass, 0.11 building materials |
+| Sake brewery | 10 sake | 20 rice | 0.1183 building materials |
+| Tannery | 37.5 leather | 12.5 cattle, 18.75 sheep | 6.25 limestone, 0.9543 building materials |
+| Shoe factory (1850) | 12 shoes | 14.4 leather | 6 wax, 0.3557 building materials |
+| Plastics works (era 6) | 60 plastics | 21 oil (from era 2), 21 chemicals (from era 3) | 0.9207 building materials |
+| Appliance factory (era 6) | 20 appliances | 6.4 steel (from era 2), 3.2 copper (from era 4), 3.2 plastics (from era 6), 1.6 electronics (from era 6) | 1.859 building materials |
+| Paper mill (1150) | 60 paper | 11.4 wood chips | 15 chemicals (from era 3), 1.142 building materials |
+| Printing works (1600) | 300 newspapers | 60 paper (from 1150) | 3.746 building materials |
+| Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone, 0.08144 building materials |
+| Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating, 0.5189 building materials |
+| Butcher (1600) | 300 meat | 19.58 cattle, 49.47 pigs, 79.66 sheep, 213.6 chickens | 10 chemicals (from era 3), 2.814 building materials |
+| Power plant (era 3) | 1,500 electricity | 150 coal (from 1700) | 0.9656 building materials |
+| Diesel power plant (era 5) | 3,000 electricity | 600 fuel (from era 2) | 5.03 building materials |
+| Gas power plant (era 6) | 3,000 electricity | 400 gas (from era 2) | 2.725 building materials |
 | Battery gigafactory |  | 120 steel (from era 2), 120 electronics (from era 6), 200 chemicals (from era 3) | 200 copper (from era 4) |
-| Juice works (1870) | 200 juice | 100 fruit, 30 glass, 30 plastics (from era 6) | 20 refined sugar (from 1800), 20 chemicals (from era 3), 3.27 building materials |
-| Big juice works (1870) | 750 juice | 375 fruit, 112.5 glass, 112.5 plastics (from era 6) | 75 refined sugar (from 1800), 75 chemicals (from era 3), 12.26 building materials |
-| Mega juice works (1870) | 1,875 juice | 937.5 fruit, 281.2 glass, 281.2 plastics (from era 6) | 187.5 refined sugar (from 1800), 187.5 chemicals (from era 3), 30.66 building materials |
-| Cola bottling plant | 150 cola | 30 refined sugar (from 1800), 30 chemicals (from era 3), 10 coffee (from 1700), 50 glass, 50 plastics (from era 6), 10 steel (from era 2) | 3.48 building materials |
-| Big steel mill (era 2) | 112.5 steel | 140.6 iron ore (from era 2), 281.2 coal (from 1700), 281.2 gas (from oil and fuel demand 13) | 6.188 building materials |
-| Mega steel mill (era 2) | 281.2 steel | 351.6 iron ore (from era 2), 703.1 coal (from 1700), 703.1 gas (from oil and fuel demand 13) | 15.47 building materials |
-| Big potter | 93.75 pots | 46.88 clay | 1.066 building materials |
-| Mega potter | 234.4 pots | 117.2 clay | 2.666 building materials |
-| Big tile works | 75 stove tiles | 37.5 clay, 18.75 sand, 37.5 heating | 1.13 building materials |
-| Mega tile works | 187.5 stove tiles | 93.75 clay, 46.88 sand, 93.75 heating | 2.824 building materials |
-| Big foundry (1800) | 18.75 castings | 7.125 iron ore (from era 2), 3.562 sand | 0.7017 building materials |
-| Mega foundry (1800) | 46.88 castings | 17.81 iron ore (from era 2), 8.906 sand | 1.754 building materials |
-| Big dairy | 262.5 dairy products | 173.2 milk | 37.5 chemicals (from era 3), 2.355 building materials |
-| Mega dairy | 656.2 dairy products | 433.1 milk | 93.75 chemicals (from era 3), 5.887 building materials |
-| Big gun factory (era 2) | 225 guns | 121.5 steel (from era 2), 60.75 planks | 8.037 building materials |
-| Mega gun factory (era 2) | 562.5 guns | 303.8 steel (from era 2), 151.9 planks | 20.09 building materials |
-| Big tank factory (era 5) | 45 tanks | 270 steel (from era 2), 375 fuel (from era 2) | 1,138 building materials |
-| Mega tank factory (era 5) | 112.5 tanks | 675 steel (from era 2), 937.5 fuel (from era 2) | 2,845 building materials |
-| Big aircraft factory (era 5) | 3.75 planes | 7,500 steel (from era 2), 562.5 copper (from era 4), 375 fuel (from era 2), 562.5 chemicals (from era 3), 750 plastics (from era 6), 3,750 castings (from 1800), 937.5 machinery (from era 3), 187.5 appliances (from era 6), 750 electronics (from era 6) | 2,357 building materials |
-| Mega aircraft factory (era 5) | 9.375 planes | 1.875e+04 steel (from era 2), 1,406 copper (from era 4), 937.5 fuel (from era 2), 1,406 chemicals (from era 3), 1,875 plastics (from era 6), 9,375 castings (from 1800), 2,344 machinery (from era 3), 468.8 appliances (from era 6), 1,875 electronics (from era 6) | 5,892 building materials |
-| Big cannery (1810) | 750 cans | 225 fruit, 75 steel (from era 2) | 13.5 building materials |
-| Mega cannery (1810) | 1,875 cans | 562.5 fruit, 187.5 steel (from era 2) | 33.75 building materials |
-| Big textile mill (1780) | 140.6 clothes, 22.5 luxury goods | 351.6 fibre, 33.75 silk | 4.746 building materials |
-| Mega textile mill (1780) | 351.6 clothes, 56.25 luxury goods | 878.9 fibre, 84.38 silk | 11.87 building materials |
-| Big furniture maker | 45 furniture | 49.5 planks | 22.5 wax, 22.5 leather (from basic goods demand 9), 37.5 chemicals (from era 3), 3.222 building materials |
-| Mega furniture maker | 112.5 furniture | 123.8 planks | 56.25 wax, 56.25 leather (from basic goods demand 9), 93.75 chemicals (from era 3), 8.055 building materials |
-| Big tool works (era 3) | 187.5 tools | 187.5 steel (from era 2) | 10.31 building materials |
-| Mega tool works (era 3) | 468.8 tools | 468.8 steel (from era 2) | 25.78 building materials |
-| Big barrel maker | 93.75 barrels | 45.94 planks | 0.9788 building materials |
-| Mega barrel maker | 234.4 barrels | 114.8 planks | 2.447 building materials |
-| Big winery | 6.75 wine | 54 grapes | 13.5 barrels, 0.5164 building materials |
-| Mega winery | 16.88 wine | 135 grapes | 33.75 barrels, 1.291 building materials |
-| Big refinery (era 2) | 2,250 fuel | 2,250 oil (from era 2) | 24.75 building materials |
-| Mega refinery (era 2) | 5,625 fuel | 5,625 oil (from era 2) | 61.88 building materials |
-| Big chemical works (era 3) | 225 chemicals, 112.5 fertiliser | 99 salt, 99 boiler fuel | 56.25 limestone, 5.144 building materials |
-| Mega chemical works (era 3) | 562.5 chemicals, 281.2 fertiliser | 247.5 salt, 247.5 boiler fuel | 140.6 limestone, 12.86 building materials |
-| Big electronics plant (era 6) | 112.5 electronics | 54 copper (from era 4), 54 chemicals (from era 3) | 5.625 silver, 8.91 building materials |
-| Mega electronics plant (era 6) | 281.2 electronics | 135 copper (from era 4), 135 chemicals (from era 3) | 14.06 silver, 22.27 building materials |
-| Big car factory (era 4) | 37.5 cars | 187.5 steel (from era 2), 375 fuel (from era 2) | 56.25 leather (from vehicles demand 12), 56.25 castings (from 1800), 22.5 tools (from era 3), 112.5 chemicals (from era 3), 66 building materials |
-| Mega car factory (era 4) | 93.75 cars | 468.8 steel (from era 2), 937.5 fuel (from era 2) | 140.6 leather (from vehicles demand 12), 140.6 castings (from 1800), 56.25 tools (from era 3), 281.2 chemicals (from era 3), 165 building materials |
-| Big machine works (era 3) | 93.75 machinery | 70.31 steel (from era 2), 35.16 copper (from era 4) | 4.688 castings (from 1800), 15.23 building materials |
-| Mega machine works (era 3) | 234.4 machinery | 175.8 steel (from era 2), 87.89 copper (from era 4) | 11.72 castings (from 1800), 38.09 building materials |
-| Big brickworks | 225 bricks | 675 clay | 112.5 heating |
-| Mega brickworks | 562.5 bricks | 1,688 clay | 281.2 heating |
-| Big cement works (era 3) | 75 cement | 375 limestone, 112.5 heating |  |
-| Mega cement works (era 3) | 187.5 cement | 937.5 limestone, 281.2 heating |  |
-| Big glassworks | 75 glass | 112.5 sand, 75 heating | 37.5 limestone |
-| Mega glassworks | 187.5 glass | 281.2 sand, 187.5 heating | 93.75 limestone |
-| Big brewery | 75 beer | 37.5 hops | 37.5 barrels (from wood demand 4), 37.5 heating, 0.6188 building materials |
-| Mega brewery | 187.5 beer | 93.75 hops | 93.75 barrels (from wood demand 4), 93.75 heating, 1.547 building materials |
-| Big distillery (1600) | 18.75 vodka | 75 potatoes | 18.75 glass, 0.4875 building materials |
-| Mega distillery (1600) | 46.88 vodka | 187.5 potatoes | 46.88 glass, 1.219 building materials |
-| Big sake brewery | 37.5 sake | 75 rice | 0.4125 building materials |
-| Mega sake brewery | 93.75 sake | 187.5 rice | 1.031 building materials |
-| Big soy sauce brewery | 63.75 soy sauce | 19.12 soybeans, 19.12 wheat, 7.65 salt | 0.6063 building materials |
-| Mega soy sauce brewery | 159.4 soy sauce | 47.81 soybeans, 47.81 wheat, 19.12 salt | 1.516 building materials |
-| Big tannery | 140.6 leather | 46.88 cattle, 70.31 sheep | 23.44 limestone, 2.344 building materials |
-| Mega tannery | 351.6 leather | 117.2 cattle, 175.8 sheep | 58.59 limestone, 5.859 building materials |
-| Big butcher (1600) | 1,125 meat | 93.75 cattle, 150 pigs, 250 sheep, 535.7 chickens | 37.5 chemicals (from era 3), 7.5 building materials |
-| Mega butcher (1600) | 2,812 meat | 234.4 cattle, 375 pigs, 625 sheep, 1,339 chickens | 93.75 chemicals (from era 3), 18.75 building materials |
-| Big shoe factory (1850) | 45 shoes | 54 leather | 22.5 wax, 1.215 building materials |
-| Mega shoe factory (1850) | 112.5 shoes | 135 leather | 56.25 wax, 3.038 building materials |
-| Big plastics works (era 6) | 225 plastics | 78.75 oil (from era 2), 78.75 chemicals (from era 3) | 5.344 building materials |
-| Mega plastics works (era 6) | 562.5 plastics | 196.9 oil (from era 2), 196.9 chemicals (from era 3) | 13.36 building materials |
-| Big appliance factory (era 6) | 75 appliances | 24 steel (from era 2), 12 copper (from era 4), 12 plastics (from era 6), 6 electronics (from era 6) | 9.24 building materials |
-| Mega appliance factory (era 6) | 187.5 appliances | 60 steel (from era 2), 30 copper (from era 4), 30 plastics (from era 6), 15 electronics (from era 6) | 23.1 building materials |
-| Big paper mill (1150) | 225 paper | 42.75 wood chips | 56.25 chemicals (from era 3), 3.197 building materials |
-| Mega paper mill (1150) | 562.5 paper | 106.9 wood chips | 140.6 chemicals (from era 3), 7.993 building materials |
-| Big printing works (1600) | 1,125 newspapers | 225 paper (from 1150) | 9 building materials |
-| Mega printing works (1600) | 2,812 newspapers | 562.5 paper (from 1150) | 22.5 building materials |
-| Big sugar refinery (1800) | 37.5 refined sugar | 33.75 sugar | 25 heating, 3.75 paper (from 1150), 3.75 limestone, 0.3563 building materials |
-| Mega sugar refinery (1800) | 93.75 refined sugar | 84.38 sugar | 62.5 heating, 9.375 paper (from 1150), 9.375 limestone, 0.8906 building materials |
-| Big gasworks (era 2) | 225 gas | 75 coal (from 1700) | 1.163 building materials |
-| Mega gasworks (era 2) | 562.5 gas | 187.5 coal (from 1700) | 2.906 building materials |
-| Big porcelain works (1710) | 75 porcelain | 157.5 clay | 18.75 heating, 1.371 building materials |
-| Mega porcelain works (1710) | 187.5 porcelain | 393.8 clay | 46.88 heating, 3.427 building materials |
+| Juice works (1870) | 200 juice | 100 fruit, 30 glass, 30 plastics (from era 6) | 20 refined sugar (from 1800), 20 chemicals (from era 3), 2.717 building materials |
+| Big juice works (1870) | 700 juice | 350 fruit, 105 glass, 105 plastics (from era 6) | 70 refined sugar (from 1800), 70 chemicals (from era 3), 9.51 building materials |
+| Mega juice works (1870) | 1,750 juice | 875 fruit, 262.5 glass, 262.5 plastics (from era 6) | 175 refined sugar (from 1800), 175 chemicals (from era 3), 23.77 building materials |
+| Cola bottling plant | 150 cola | 30 refined sugar (from 1800), 30 chemicals (from era 3), 10 coffee (from 1700), 50 glass, 50 plastics (from era 6), 10 steel (from era 2) | 3.286 building materials |
+| Big steel mill (era 2) | 105 steel | 131.2 iron ore (from era 2), 262.5 coal (from 1700), 262.5 gas (from oil and fuel demand 13) | 7.231 building materials |
+| Mega steel mill (era 2) | 262.5 steel | 328.1 iron ore (from era 2), 656.2 coal (from 1700), 656.2 gas (from oil and fuel demand 13) | 18.08 building materials |
+| Big potter | 87.5 pots | 43.75 clay | 1.33 building materials |
+| Mega potter | 218.8 pots | 109.4 clay | 3.324 building materials |
+| Big tile works | 70 stove tiles | 35 clay, 17.5 sand, 35 heating | 1.648 building materials |
+| Mega tile works | 175 stove tiles | 87.5 clay, 43.75 sand, 87.5 heating | 4.12 building materials |
+| Big foundry (1800) | 17.5 castings | 6.65 iron ore (from era 2), 3.325 sand | 0.9191 building materials |
+| Mega foundry (1800) | 43.75 castings | 16.62 iron ore (from era 2), 8.312 sand | 2.298 building materials |
+| Big dairy | 245 dairy products | 161.7 milk | 35 chemicals (from era 3), 3.011 building materials |
+| Mega dairy | 612.5 dairy products | 404.2 milk | 87.5 chemicals (from era 3), 7.528 building materials |
+| Big gun factory (era 2) | 210 guns | 113.4 steel (from era 2), 56.7 planks | 9.932 building materials |
+| Mega gun factory (era 2) | 525 guns | 283.5 steel (from era 2), 141.8 planks | 24.83 building materials |
+| Big tank factory (era 5) | 42 tanks | 252 steel (from era 2), 350 fuel (from era 2) | 1,067 building materials |
+| Mega tank factory (era 5) | 105 tanks | 630 steel (from era 2), 875 fuel (from era 2) | 2,668 building materials |
+| Big aircraft factory (era 7) | 3.5 planes | 7,000 steel (from era 2), 525 copper (from era 4), 350 fuel (from era 2), 525 chemicals (from era 3), 700 plastics (from era 6), 3,500 castings (from 1800), 875 machinery (from era 3), 175 appliances (from era 6), 700 electronics (from era 6) | 2,382 building materials |
+| Mega aircraft factory (era 7) | 8.75 planes | 1.75e+04 steel (from era 2), 1,312 copper (from era 4), 875 fuel (from era 2), 1,312 chemicals (from era 3), 1,750 plastics (from era 6), 8,750 castings (from 1800), 2,188 machinery (from era 3), 437.5 appliances (from era 6), 1,750 electronics (from era 6) | 5,955 building materials |
+| Big cannery (1810) | 700 cans | 210 fruit, 70 steel (from era 2) | 8.96 building materials |
+| Mega cannery (1810) | 1,750 cans | 525 fruit, 175 steel (from era 2) | 22.4 building materials |
+| Big textile mill (1780) | 131.2 clothes, 21 luxury goods | 328.1 fibre, 31.5 silk | 3.959 building materials |
+| Mega textile mill (1780) | 328.1 clothes, 52.5 luxury goods | 820.3 fibre, 78.75 silk | 9.898 building materials |
+| Big furniture maker | 42 furniture | 46.2 planks | 21 wax, 21 leather (from basic goods demand 9), 35 chemicals (from era 3), 2.541 building materials |
+| Mega furniture maker | 105 furniture | 115.5 planks | 52.5 wax, 52.5 leather (from basic goods demand 9), 87.5 chemicals (from era 3), 6.353 building materials |
+| Big tool works (era 3) | 175 tools | 175 steel (from era 2) | 14.09 building materials |
+| Mega tool works (era 3) | 437.5 tools | 437.5 steel (from era 2) | 35.24 building materials |
+| Big barrel maker | 87.5 barrels | 42.88 planks | 0.914 building materials |
+| Mega barrel maker | 218.8 barrels | 107.2 planks | 2.285 building materials |
+| Big winery | 6.3 wine | 50.4 grapes | 12.6 barrels, 0.5668 building materials |
+| Mega winery | 15.75 wine | 126 grapes | 31.5 barrels, 1.417 building materials |
+| Big refinery (era 2) | 2,100 fuel | 2,100 oil (from era 2) | 24.21 building materials |
+| Mega refinery (era 2) | 5,250 fuel | 5,250 oil (from era 2) | 60.52 building materials |
+| Big chemical works (era 3) | 210 chemicals, 105 fertiliser | 92.4 salt, 92.4 boiler fuel | 52.5 limestone, 3.439 building materials |
+| Mega chemical works (era 3) | 525 chemicals, 262.5 fertiliser | 231 salt, 231 boiler fuel | 131.2 limestone, 8.598 building materials |
+| Big electronics plant (era 6) | 105 electronics | 50.4 copper (from era 4), 50.4 chemicals (from era 3) | 5.25 silver, 6.121 building materials |
+| Mega electronics plant (era 6) | 262.5 electronics | 126 copper (from era 4), 126 chemicals (from era 3) | 13.12 silver, 15.3 building materials |
+| Big car factory (era 4) | 35 cars | 175 steel (from era 2), 350 fuel (from era 2) | 52.5 leather (from vehicles demand 12), 52.5 castings (from 1800), 21 tools (from era 3), 105 chemicals (from era 3), 55.59 building materials |
+| Mega car factory (era 4) | 87.5 cars | 437.5 steel (from era 2), 875 fuel (from era 2) | 131.2 leather (from vehicles demand 12), 131.2 castings (from 1800), 52.5 tools (from era 3), 262.5 chemicals (from era 3), 139 building materials |
+| Big machine works (era 3) | 87.5 machinery | 65.62 steel (from era 2), 32.81 copper (from era 4) | 4.375 castings (from 1800), 16.9 building materials |
+| Mega machine works (era 3) | 218.8 machinery | 164.1 steel (from era 2), 82.03 copper (from era 4) | 10.94 castings (from 1800), 42.25 building materials |
+| Big brickworks | 210 bricks | 630 clay | 105 heating |
+| Mega brickworks | 525 bricks | 1,575 clay | 262.5 heating |
+| Big cement works (era 3) | 70 cement | 350 limestone, 105 heating |  |
+| Mega cement works (era 3) | 175 cement | 875 limestone, 262.5 heating |  |
+| Big glassworks | 70 glass | 105 sand, 70 heating | 35 limestone |
+| Mega glassworks | 175 glass | 262.5 sand, 175 heating | 87.5 limestone |
+| Big brewery | 70 beer | 35 hops | 35 barrels (from wood demand 4), 35 heating, 1.016 building materials |
+| Mega brewery | 175 beer | 87.5 hops | 87.5 barrels (from wood demand 4), 87.5 heating, 2.541 building materials |
+| Big distillery (1600) | 17.5 vodka | 70 potatoes | 17.5 glass, 0.3851 building materials |
+| Mega distillery (1600) | 43.75 vodka | 175 potatoes | 43.75 glass, 0.9628 building materials |
+| Big sake brewery | 35 sake | 70 rice | 0.4139 building materials |
+| Mega sake brewery | 87.5 sake | 175 rice | 1.035 building materials |
+| Big soy sauce brewery | 59.5 soy sauce | 17.85 soybeans, 17.85 wheat, 7.14 salt | 0.6265 building materials |
+| Mega soy sauce brewery | 148.8 soy sauce | 44.62 soybeans, 44.62 wheat, 17.85 salt | 1.566 building materials |
+| Big tannery | 131.2 leather | 43.75 cattle, 65.62 sheep | 21.88 limestone, 3.34 building materials |
+| Mega tannery | 328.1 leather | 109.4 cattle, 164.1 sheep | 54.69 limestone, 8.35 building materials |
+| Big butcher (1600) | 1,050 meat | 68.54 cattle, 173.2 pigs, 278.8 sheep, 747.7 chickens | 35 chemicals (from era 3), 9.85 building materials |
+| Mega butcher (1600) | 2,625 meat | 171.4 cattle, 432.9 pigs, 697 sheep, 1,869 chickens | 87.5 chemicals (from era 3), 24.63 building materials |
+| Big shoe factory (1850) | 42 shoes | 50.4 leather | 21 wax, 1.245 building materials |
+| Mega shoe factory (1850) | 105 shoes | 126 leather | 52.5 wax, 3.112 building materials |
+| Big plastics works (era 6) | 210 plastics | 73.5 oil (from era 2), 73.5 chemicals (from era 3) | 3.222 building materials |
+| Mega plastics works (era 6) | 525 plastics | 183.8 oil (from era 2), 183.8 chemicals (from era 3) | 8.056 building materials |
+| Big appliance factory (era 6) | 70 appliances | 22.4 steel (from era 2), 11.2 copper (from era 4), 11.2 plastics (from era 6), 5.6 electronics (from era 6) | 6.507 building materials |
+| Mega appliance factory (era 6) | 175 appliances | 56 steel (from era 2), 28 copper (from era 4), 28 plastics (from era 6), 14 electronics (from era 6) | 16.27 building materials |
+| Big paper mill (1150) | 210 paper | 39.9 wood chips | 52.5 chemicals (from era 3), 3.997 building materials |
+| Mega paper mill (1150) | 525 paper | 99.75 wood chips | 131.2 chemicals (from era 3), 9.992 building materials |
+| Big printing works (1600) | 1,050 newspapers | 210 paper (from 1150) | 13.11 building materials |
+| Mega printing works (1600) | 2,625 newspapers | 525 paper (from 1150) | 32.77 building materials |
+| Big sugar refinery (1800) | 35 refined sugar | 31.5 sugar | 23.33 heating, 3.5 paper (from 1150), 3.5 limestone, 0.285 building materials |
+| Mega sugar refinery (1800) | 87.5 refined sugar | 78.75 sugar | 58.33 heating, 8.75 paper (from 1150), 8.75 limestone, 0.7126 building materials |
+| Big gasworks (era 2) | 210 gas | 70 coal (from 1700) | 0.8593 building materials |
+| Mega gasworks (era 2) | 525 gas | 175 coal (from 1700) | 2.148 building materials |
+| Big porcelain works (1710) | 70 porcelain | 147 clay | 17.5 heating, 1.816 building materials |
+| Mega porcelain works (1710) | 175 porcelain | 367.5 clay | 43.75 heating, 4.54 building materials |
 | Skyscraper |  | 337.5 food, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 180 fuel (from vehicles demand 1), 9 appliances (from era 6) | 337.5 food, 300 heating, 300 building materials, 150 common goods, 90 luxury goods (from 1700), 180 fuel (from vehicles demand 1), 9 appliances (from era 6), 108 work, 6 cars (from era 4), 60 newspapers (from 1600), 20 electronics (from era 6), 12 paper (from 1150), 24 faith, 144 entertainment |
 | Car dealer | 50 entertainment | 10 cars (from era 4) | 10 rubber (from era 4) |
-| Jeweller | 10 luxury goods | 10 precious metals | 1.575 building materials |
+| Jeweller | 10 luxury goods | 10 precious metals | 2.305 building materials |
 | Mint |  | 100 bullion | 150 copper (from era 4), 1,000 paper (from 1150) |
-| Sculptor | 1 luxury goods | 15 limestone | 0.1663 building materials |
-| Fashion house (1858) | 4 luxury goods | 0.6 clothes (from 1780), 0.3 shoes (from 1850) | 2 furs, 0.5135 building materials |
-| Perfumery (1700) | 4 luxury goods | 30 fruit, 30 chemicals (from era 3), 30 glass | 1.52 building materials |
-| Carpet weaver (1700) | 3 luxury goods | 12 fibre | 0.465 building materials |
-| Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass | 0.15 precious metals, 0.522 building materials |
-| Mirror maker (1700) | 3 luxury goods | 7.2 glass | 0.15 precious metals, 0.4398 building materials |
-| Saddler | 3 luxury goods | 50 leather | 0.875 building materials |
+| Sculptor | 1 luxury goods | 15 limestone | 0.2088 building materials |
+| Fashion house (1858) | 4 luxury goods | 0.6 clothes (from 1780), 0.3 shoes (from 1850) | 2 furs, 0.7279 building materials |
+| Perfumery (1700) | 4 luxury goods | 30 fruit, 30 chemicals (from era 3), 30 glass | 1.725 building materials |
+| Carpet weaver (1700) | 3 luxury goods | 12 fibre | 0.6413 building materials |
+| Clock maker (1880) | 3 luxury goods | 6 copper (from era 4), 3 glass | 0.15 precious metals, 0.7019 building materials |
+| Mirror maker (1700) | 3 luxury goods | 7.2 glass | 0.15 precious metals, 0.6413 building materials |
+| Saddler | 3 luxury goods | 50 leather | 1.213 building materials |
 | Manor |  | 60 food, 3 luxury goods (from 1700), 8 alcohol, 6 heating | 2 furniture, 0.5 furs, 3 cola (from food and drink demand 13) |
 | Hospital (1850) |  | 185 food, 37 chemicals (from era 3), 40 common goods, 18 heating, 18 glass | 37 wax |
-| Space center |  | 200 electronics (from era 6), 50 fuel (from era 2), 200 food | 1 planes (from era 5) |
+| Space center |  | 200 electronics (from era 6), 50 fuel (from era 2), 200 food | 1 planes (from era 7) |
 | Pear Company headquarters |  | 300 electronics (from era 6), 600 food |  |
 | Royal palace |  | 120 food, 60 wine, 20 porcelain | 12 furniture, 12 wax |
-| World's Fair hall |  | 120 goods, 40 electronics (from era 6), 2 cars (from era 4), 10 luxury goods (from 1700), 1 planes (from era 5), 60 common goods |  |
-| Big carpet weaver (1700) | 11.25 luxury goods | 45 fibre | 1.744 building materials |
-| Mega carpet weaver (1700) | 28.12 luxury goods | 112.5 fibre | 4.359 building materials |
-| Big clock maker (1880) | 11.25 luxury goods | 22.5 copper (from era 4), 11.25 glass | 0.5625 precious metals, 1.958 building materials |
-| Mega clock maker (1880) | 28.12 luxury goods | 56.25 copper (from era 4), 28.12 glass | 1.406 precious metals, 4.894 building materials |
-| Big mirror maker (1700) | 11.25 luxury goods | 27 glass | 0.5625 precious metals, 1.649 building materials |
-| Mega mirror maker (1700) | 28.12 luxury goods | 67.5 glass | 1.406 precious metals, 4.123 building materials |
-| Big saddler | 11.25 luxury goods | 187.5 leather | 3.281 building materials |
-| Mega saddler | 28.12 luxury goods | 468.8 leather | 8.203 building materials |
+| World's Fair hall |  | 120 goods, 40 electronics (from era 6), 2 cars (from era 4), 10 luxury goods (from 1700), 1 planes (from era 7), 60 common goods |  |
+| Big carpet weaver (1700) | 10.5 luxury goods | 42 fibre | 2.245 building materials |
+| Mega carpet weaver (1700) | 26.25 luxury goods | 105 fibre | 5.612 building materials |
+| Big clock maker (1880) | 10.5 luxury goods | 21 copper (from era 4), 10.5 glass | 0.525 precious metals, 2.457 building materials |
+| Mega clock maker (1880) | 26.25 luxury goods | 52.5 copper (from era 4), 26.25 glass | 1.312 precious metals, 6.142 building materials |
+| Big mirror maker (1700) | 10.5 luxury goods | 25.2 glass | 0.525 precious metals, 2.245 building materials |
+| Mega mirror maker (1700) | 26.25 luxury goods | 63 glass | 1.312 precious metals, 5.612 building materials |
+| Big saddler | 10.5 luxury goods | 175 leather | 4.244 building materials |
+| Mega saddler | 26.25 luxury goods | 437.5 leather | 10.61 building materials |
 | Military outpost (1800) |  | 20 guns (from era 2), 30 food, 2 cars (from era 4), 10 heating, 30 common goods |  |
 | Military base (1800) |  | 60 guns (from era 2), 1 tanks (from era 5), 100 food, 6 cars (from era 4), 30 heating, 90 common goods |  |
-| Headquarters (1800) |  | 180 guns (from era 2), 5 tanks (from era 5), 1 planes (from era 5), 300 food, 18 cars (from era 4), 90 heating, 180 common goods |  |
-| Airport (1920) |  | 200 fuel (from era 2) | 1 planes (from era 5) |
-| Church | 99 faith | 1.2 wax | 1.2 incense, 10 bread, 1 wine, 0.117 building materials |
-| Basilica | 1,230 faith | 20 wax | 12 incense, 30 bread, 3 wine, 1.53 building materials |
-| Cathedral | 2,512 faith | 40 wax | 25 incense, 100 bread, 10 wine, 3.112 building materials |
+| Headquarters (1800) |  | 180 guns (from era 2), 5 tanks (from era 5), 1 planes (from era 7), 300 food, 18 cars (from era 4), 90 heating, 180 common goods |  |
+| Airport (1920) |  | 200 fuel (from era 2) | 1 planes (from era 7) |
+| Church | 99 faith | 1.2 wax | 1.2 incense, 10 bread, 1 wine, 0.04105 building materials |
+| Basilica | 1,230 faith | 20 wax | 12 incense, 30 bread, 3 wine, 0.6213 building materials |
+| Cathedral | 2,512 faith | 40 wax | 25 incense, 100 bread, 10 wine, 1.25 building materials |
 | St. Peter's Basilica | 2.138e+05 faith, 100 wine, 3,000 bread, 2,000 fish | 120 wax, 70 incense, 5 bread, 2 fish |  |
 | Salt mine cathedral | 100 faith, 150 salt |  |  |
-| Theatre | 561 entertainment | 6 clothes (from 1780), 3 glass, 3 paper (from 1150) | 3 wax, 1 luxury goods (from 1700), 2.959 building materials |
+| Theatre | 561 entertainment | 6 clothes (from 1780), 3 glass, 3 paper (from 1150) | 3 wax, 1 luxury goods (from 1700), 2.166 building materials |
 | Spa resort |  | 60 food, 12 alcohol, 20 luxury goods (from 1700) | 12 beer, 12 newspapers (from 1600) |
 | Film studio |  | 30 clothes (from 1780), 20 electronics (from era 6), 30 chemicals (from era 3) |  |
-| Amusement park | 1,000 entertainment | 120 food, 60 beer | 5.45 building materials |
-| Olympic stadium | 1,000 entertainment | 300 food, 120 beer | 5.99 building materials |
-| Tavern | 100 entertainment | 50 alcohol | 50 food, 0.725 building materials |
+| Amusement park | 1,000 entertainment | 120 food, 60 beer | 4.249 building materials |
+| Olympic stadium | 1,000 entertainment | 300 food, 120 beer | 4.967 building materials |
+| Tavern | 100 entertainment | 50 alcohol | 50 food, 0.8009 building materials |
 | Hotel (1900) |  | 200 food, 40 alcohol | 40 furniture, 5 newspapers (from 1600), 3 luxury goods (from 1700) |
-| Club (1900) | 250 entertainment | 50 alcohol | 8 chemicals (from era 3), 1.475 building materials |
-| Sushi hut | 250 entertainment | 50 fish, 50 rice | 10 soy sauce, 1.6 building materials |
+| Club (1900) | 250 entertainment | 50 alcohol | 8 chemicals (from era 3), 1.34 building materials |
+| Sushi hut | 250 entertainment | 50 fish, 50 rice | 10 soy sauce, 1.325 building materials |
 <!-- end table -->
 
 #### Ports
@@ -1055,18 +1060,18 @@ newspapers are never drawn.
 <!-- table: ports -->
 | Tier | Worth a month | Goods, units a month |
 |---|---|---|
-| Common | $600 | wheat 100, logs 30, potatoes 37.5, rice 100, chickens 42.86, milk 33.33, apples 30, bananas 30, dates 25, oranges 28.57, sugar 30, fish 27.27, sand 54.55, soybeans 37.5, maize 100, tofu 37.5, bricks 10, meat 30, dairy products 25, planks 25, wood chips 16.67, coal 42.86, gas 37.5, clay 54.55, limestone 54.55, miso 24, cement 5, steel 3.75 |
-| Rare | $2,400 | refined sugar 120, sausages 80, fertiliser 120, barrels 80, salt 200, iron ore 120, cans 48, wool 80, grapes 88.89, fuel 100, soy sauce 80, hops 80, glass 66.67, paper 48, juice 48, oil 120, cotton 58.54, flax 80, chemicals 30, leather 60, stove tiles 48, copper 30, wax 40, castings 17.14, incense 48, steel 15 |
-| Epic | $4,800 | rubber 240, tea 80, plastics 80, coffee 400, furniture 18.46, beer 266.7, porcelain 96, clothes 80, sake 150, shoes 80, electronics 20, goods 96, vodka 120, tools 80, wine 53.33, guns 96, machinery 9.6, appliances 12, luxury goods 9.6, steel 30 |
-| Legendary | $10,000 | gold 25, diamonds 10, cars 1.667, tanks 0.1, planes 0.005487 |
+| Common | $5,010 | wheat 143.1, logs 52.74, potatoes 45.55, rice 100.2, chickens 45.55, milk 28.63, apples 28.63, bananas 28.63, dates 16.98, oranges 28.63, sugar 27.83, fish 21.32, sand 77.08, soybeans 45.55, maize 100.2, tofu 28.63, bricks 6.549, meat 21.32, dairy products 16.98, planks 45.55, wood chips 37.11, coal 77.08, gas 43.57, clay 77.08, limestone 77.08, miso 28.63, cement 6.423, steel 2.505 |
+| Rare | $20,040 | refined sugar 182.2, sausages 44.53, fertiliser 174.3, barrels 67.93, salt 182.2, iron ore 182.2, cans 114.5, wool 67.93, grapes 67.93, fuel 97.76, soy sauce 67.93, hops 52.74, glass 42.19, paper 32.85, juice 67.93, oil 111.3, cotton 70.32, flax 52.74, chemicals 42.64, leather 44.53, stove tiles 27.45, copper 29.91, wax 27.45, castings 11.79, incense 44.53, steel 10.02 |
+| Epic | $40,080 | rubber 160.3, tea 222.7, plastics 140.6, coffee 364.4, furniture 21.09, beer 135.9, porcelain 54.9, clothes 135.9, sake 135.9, shoes 89.07, electronics 28.63, goods 72.87, vodka 135.9, tools 58.09, wine 62.14, guns 85.28, machinery 8.528, appliances 18.22, luxury goods 6.68, steel 20.04 |
+| Legendary | $83,500 | gold 13.92, diamonds 6.68, cars 2.037, tanks 0.1, planes 0.005487 |
 <!-- end table -->
 
 A port the player controls can ship goods to another port they control: an ordinary port one
 good, a big port two, a mega port four, of any tier. The sending port buys each from trains into
 its store, and every month a ship carries two wagons of the era's worth of it, free, to the other
 port, which gives it to trains. Ports that merge keep what they shipped and held, ships bound for
-them sail to the merged port, and the player keeps their biggest stake in any of them. A port sends 11 passengers a month, about as many as a block of flats, a big
-port 22 and a mega port 44; from 1910 ports burn diesel in their boats like fisheries.
+them sail to the merged port, and the player keeps their biggest stake in any of them. A port sends 5 passengers a month, about half as many as a block of flats, a big
+port 10 and a mega port 20; from 1910 ports burn diesel in their boats like fisheries.
 
 Steel mills, canneries, factories, shipyards and every works are processors: each keeps a stockpile of three
 months of every input it uses at most for every building, takes in what reaches it even while it
@@ -1093,9 +1098,10 @@ only by wire (`WIRED`): a power plant hands it out as heating to the buildings a
 good, the nearest first and further (`WIRED_SHARES`), but no station gathers or stores it, so no train carries it; bringing a
 power plant its fuel warms the town around it. Faith and entertainment go the same way, from the
 churches and venues that make them to the homes around, and so does work, which every building but
-homes and churches makes by how satisfied it is, all of it at 100% (`WORK_MADE`). Faith and
-entertainment belong to no supply or demand tile, so
-what they are worth and how much of them is made and wanted never change (`UNTILED`). A station hands out the dearest heating first, as it
+homes and churches makes by how satisfied it is, all of it at 100% (`WORK_MADE`). Faith,
+entertainment and planes belong to no supply or demand tile, so
+what they are worth and how much of them is made and wanted never change (`UNTILED`): an aircraft
+factory always builds one plane a month. A station hands out the dearest heating first, as it
 does for every need. Cattle ranches and sheep farms eat a lot of wheat, alongside the bakeries and
 breweries, and their cattle and sheep go to tanneries and butchers. A butcher cuts from every
 animal its worth in meat, three times over (`MEAT_WORTH`): twelve units from a head of cattle, seven
@@ -1152,7 +1158,7 @@ what they actually make, not on what they could.
 Processors have boosts that raise what they make, and bonus goods only for what they build
 with: a steel mill needs its iron ore to make steel, and every works but those that make building
 materials (brickworks, cement works and glassworks) takes a unit of them a month for
-each $20,000 of its trade (`TRADE_A_MATERIAL`) as a bonus good that raises its satisfaction but
+each $33,400 of its trade (`TRADE_A_MATERIAL`) as a bonus good that raises its satisfaction but
 not what it makes. A building whose every need is a bonus good keeps them as demands, since
 they are all it is for: a jeweller demands its gold and diamonds. The hex details show what each
 building got of what it must have and of its bonus goods apart, with its satisfaction as a
@@ -1168,8 +1174,7 @@ green from 100%, yellow from 50%, orange below that and red at 0%. A cell in whi
 gets nothing at all is edged in dark red. Buildings that neither need nor make anything get no
 tint.
 
-Factories gather into districts: industry nearby draws more of them only once at least 5
-industry points stand there, more than one steel mill, and then strongly, so three meet and merge
+Factories gather into districts: industry nearby draws more of them, so three meet and merge
 into a big factory and two of those into a mega factory. On Poland with the stand-in player
 that gives about 100 factories and 20 big factories in 1850, and some 280 factories, 40 big and 5
 mega factories by 2050.
@@ -1177,9 +1182,8 @@ mega factories by 2050.
 Farms and every other grower of food (fields, orchards, groves, plantations, vineyards, beekeepers
 and animal farms, but not the works that make food from what they grow, nor fisheries) with 7 or
 more population points in their neighbourhood are pulled down, and none grow
-there, so they ring towns rather than standing in them. On flat grassland farms, orchards, date palms, bananas,
-orange farms and sugar fields are ten times as likely, but where anything stands already only
-one turn in ten goes ahead, so they favour empty plains. Bakeries open in towns, one to a
+there, so they ring towns rather than standing in them. On grassland farms, orchards, date palms, bananas,
+orange farms and sugar fields are ten times as likely. Bakeries open in towns, one to a
 neighbourhood, a little likelier the more people live around.
 
 ### Rare resources and eras
@@ -1239,14 +1243,14 @@ game that begins after 1800 starts with one base and two outposts on each patch 
 (`muster_garrisons` in `src/railroads/mapgen/seeding.py`). Three outposts in
 a neighbourhood become a base and two bases a headquarters. They are
 judged on what they get like any other building, so a garrison that is kept supplied grows far
-faster than one left alone, though one left without supplies never dies out. Each military point sends and wants 12 passengers and 6 pieces of mail
-(outpost 3, base 9, headquarters 18), as much as a small town. Soldiers want guns, food, heating and common
+faster than one left alone, though one left without supplies never dies out. Each military point sends and wants 2 passengers and a piece of mail
+(outpost 3, base 9, headquarters 18). Soldiers want guns, food, heating and common
 goods (outposts 35, 36, 6 and 24 a month, bases 110, 108, 18 and 72, headquarters 300, 324, 54
-and 200), cars from the fourth era, and tanks and planes from the fifth (outposts 3 tanks and no
-planes).
+and 200), cars from the fourth era, tanks from the fifth and planes from the seventh (outposts 3
+tanks and no planes).
 
-Gun factories open from 1800 where there is industry, one per 26,000 land cells. Aircraft and tank factories open with the fifth era (about 1933),
-one per 40,000 land cells each. Airports open from 1920 in big cities,
+Gun factories open from 1800 where there is industry, one per 26,000 land cells. Tank factories open with the fifth era (about 1933) and aircraft factories with the seventh
+(about 1974), one per 40,000 land cells each. Airports open from 1920 in big cities,
 one per 20,000 land cells; each sends and wants 120 passengers and 60 pieces of mail.
 
 ### Novelties
@@ -1262,21 +1266,21 @@ picks under its buildings, each with its chance and, where none can come up now,
 
 | Novelty | From | Where | Wants each month | Sends |
 |---|---|---|---|---|
-| Royal palace | 1850 | by the biggest town, best on a hill or a river | 200 food, 50 wine, 20 porcelain, 20 furniture, 20 wax | 300 passengers |
-| Salt mine cathedral | 1850 | in hills or mountains | | 200 salt, 200 passengers |
-| Spa resort | 1850 | hills beside a river or lake | 100 food, 20 wine, 20 beer, 20 newspapers | 300 passengers |
-| World's Fair hall | 1880 to 1940 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 goods, 100 glass, 100 steel | 1,000 passengers |
-| Film studio | 1920 | by the biggest town, once it is a metropolis (100 population points nearby) | 50 chemicals, 50 clothes, 30 electronics (from 1960) | 200 passengers |
-| Amusement park | 1950 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 food, 100 beer, 50 fuel | 800 passengers |
-| Space center | 1960 | anywhere on flat land, 20 times likelier within 10 hexes of military ground | 300 electronics, 1,000 fuel, 300 food | 500 passengers |
-| Pear Company headquarters | 1980 | once a skyscraper stands, as near as it can to the one with most people around | 500 electronics, 1,000 food | 1,000 passengers |
-| Battery gigafactory | 2030 | by the biggest town, once it is a metropolis (100 population points nearby) | 300 copper, 300 chemicals, 200 electronics, 200 steel | 400 passengers |
+| Royal palace | 1850 | by the biggest town, best on a hill or a river | 200 food, 50 wine, 20 porcelain, 20 furniture, 20 wax | 45 passengers |
+| Salt mine cathedral | 1850 | in hills or mountains | | 200 salt, 120 passengers |
+| Spa resort | 1850 | hills beside a river or lake | 100 food, 20 wine, 20 beer, 20 newspapers | 60 passengers |
+| World's Fair hall | 1880 to 1940 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 goods, 100 glass, 100 steel | 150 passengers |
+| Film studio | 1920 | by the biggest town, once it is a metropolis (100 population points nearby) | 50 chemicals, 50 clothes, 30 electronics (from 1960) | 40 passengers |
+| Amusement park | 1950 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 food, 100 beer, 50 fuel | 160 passengers |
+| Space center | 1960 | anywhere on flat land, 20 times likelier within 10 hexes of military ground | 300 electronics, 1,000 fuel, 300 food | 75 passengers |
+| Pear Company headquarters | 1980 | once a skyscraper stands, as near as it can to the one with most people around | 500 electronics, 1,000 food | 150 passengers |
+| Battery gigafactory | 2030 | by the biggest town, once it is a metropolis (100 population points nearby) | 300 copper, 300 chemicals, 200 electronics, 200 steel | 40 passengers |
 
 Olympic stadiums are apart from the pick. In every real Summer Games year (1896 to 1912, 1920 to
 1936, 1948 to 2016, 2021, then every four years) a map hosts one with a 5% chance on Poland's land,
 scaled by the place's whole land up to 50%. The stadium goes up on the free hex nearest the biggest town
 that has not hosted yet, at least 10 hexes from every earlier host, and wants 300 food and 120 beer
-and sends 1,200 passengers.
+and sends 400 passengers.
 
 Railway works are apart from the pick too: from 1855 a map gets two or three, scaled by its land,
 one a year at most with a 15% chance, each by the biggest town no other stands near, a town within
@@ -1301,11 +1305,11 @@ and they pick one there and confirm. The same two boards can be looked at any ti
 The game is balanced for 1850 (`BENCHMARK_YEAR`): every tile makes, is wanted and earns its base
 at the levels it has then when the lowest always go up (`BASE_LEVELS`), and a tile that comes
 later at the levels it comes at. Each level above adds a flat share of that base, not compounded:
-on supply its period's share, growing from about 9% a level after 1850 to about 50% after 2000
-(more for tiles that come later, up to 96% for modern goods), so that every tile's buildings make
-about eight times their base by 2050; on demand the same share every level, 31% for most tiles up
+on supply its period's share, growing from about 5% a level after 1850 to about 29% after 2000
+(more for tiles that come later, up to 55% for modern goods), so that every tile's buildings make
+about five times their base by 2050; on demand the same share every level, 31% for most tiles up
 to 67% for modern goods, about five times its base by 2050. Every price then falls from its base in
-1850 to about seven tenths of it in 2050. Each level below the base takes away a small share
+1850 to about a fifth of it in 2050. Each level below the base takes away a small share
 (4% on supply, 7–9% on demand), so before 1850 tiles make and are wanted about two thirds of it
 at about the base price. Supply raises only what buildings make and demand only what they take: a
 works that takes 100 and makes 50 takes 100 and makes 75 at +50% supply of what it makes, and
@@ -1327,8 +1331,8 @@ up or closes, and the (?) on it the odds of every building on this map.
 Once every supply tile reaches an era's level, the era comes with its generation of wagons and new
 tiles, on both boards at the lowest level there: oil and fuel and steel and metals at level 9
 (1843 when the lowest always go up), machines and tools and chemicals and building at 14 (1873),
-copper and rubber and vehicles at 18 (1901), tanks and planes, goods of the vehicles tile, at 22 (1933), modern goods at 25
-(1957), and the last wagons at 27 (1974). A good, the buildings that make it and those there only
+copper and rubber and vehicles at 18 (1901), tanks, goods of the vehicles tile, at 22 (1933), modern goods at 25
+(1957), and planes with the last wagons at 27 (1974). A good, the buildings that make it and those there only
 to buy it, such as car dealers, come into the game with its era, not in a year of their own, and
 the news of an era names them. A game that begins later starts on the boards the world
 grew to by then, every year the lowest tiles.
@@ -1413,7 +1417,7 @@ hundreds under $10,000; the maglev, priced apart, costs $2,500,000. Power is 2,1
 times the mean of three figures, each taken against the Planet's:
 
 - economy: its pull in tonnes times one plus 0.3 of the natural log of one plus its cars, over what
-  a cell costs it to run, for an electric with $17.86 more for its share of the wires' upkeep;
+  a cell costs it to run, for an electric with $35.71 more for its share of the wires' upkeep;
 - work: its pull times the mean of its top speed and its speed pulling all it can;
 - quickness: that mean speed, times one plus 0.22 of the natural log of one plus a fifth of its range
   past 13 cells (200 cells for an electric), times one plus a tenth of the natural log of 12 over
@@ -1421,10 +1425,16 @@ times the mean of three figures, each taken against the Planet's:
 
 Every engine costs a set amount to run a cell, the same loaded or empty and in every year, paid for
 the way to its next stop as the train sets off. From the fifth era on it follows the real engine's
-power over its speed, from $10 for the AEC railcar to $120 for Union Pacific's gas turbine. An
-electric costs what a diesel of its day pulling as much would, less $17.86, its share of the
-$25 a month each cell of wires costs with five trains on a line of 100 cells, but at least $5: so
-a train under wires is cheap to run, while the wires cost the same however many trains use them. Steam
+power over its speed, from $20 for the AEC railcar to $240 for Union Pacific's gas turbine. An
+electric costs what a diesel of its day pulling as much would, less $35.71, its share of the
+$50 a month each cell of wires costs with five trains on a line of 100 cells, each running 28 cells
+a month, but at least $10: so
+a train under wires is cheap to run, while the wires cost the same however many trains use them. Every engine
+also has a crew, paid every month whether it runs or stands (`CREW`, `CREW_WAGES`): 2 people on a
+light engine or a regional unit, 3 on a general one, 5 on a heavy freight engine and 6 on an express
+or the maglev, each paid $40 a month in the first era, $50 in the second, then $75, $100, $150,
+$200 and $300 in the seventh, so a train standing in a queue or waiting for a load costs too, and a
+big crew pays only where the goods come fast enough to fill its train. Steam
 engines run on coal, except the General and the Empire, which run on wood as the real ones did, diesels on diesel
 fuel, Union Pacific's gas turbine on heavy oil, electrics and the maglev on electricity; what an
 engine runs on decides how far it goes and how long it stands for fuel. Engines that burn fuel carry only so much, so a train
@@ -1468,80 +1478,80 @@ are our own.
 <!-- table: engines -->
 | Engine | Class | First built | For sale from | Power | Speed | To full speed | Cars | Price | Costs a cell | Range | Drawn after |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Penydarren steam wagon | pioneer | 1804 | coal supply level 1 | steam | 15 km/h | 45 s | 1 | $460 | $2.60 | 4 cells | [Penydarren locomotive, 1804](https://en.wikipedia.org/wiki/Penydarren_(locomotive)) |
-| Catch Me Who Can | pioneer | 1808 | passengers supply level 3 | steam | 12 km/h | 43 s | 1 | $690 | $2.60 | 5 cells | [Catch Me Who Can, 1808](https://en.wikipedia.org/wiki/Catch_Me_Who_Can) |
-| Salamanca | pioneer | 1812 | coal supply level 4 | steam | 12 km/h | 42 s | 1 | $920 | $2.60 | 6 cells | [Salamanca, 1812](https://en.wikipedia.org/wiki/Salamanca_(locomotive)) |
-| Puffing Billy | pioneer | 1813 | passengers supply level 5 | steam | 15 km/h | 40 s | 1 | $1,150 | $2.60 | 7 cells | [Puffing Billy, 1813](https://en.wikipedia.org/wiki/Puffing_Billy_(locomotive)) |
-| Locomotion | pioneer | 1825 | coal supply level 6 | steam | 18 km/h | 38 s | 2 | $1,840 | $5.30 | 8 cells | [Locomotion No. 1, 1825](https://en.wikipedia.org/wiki/Locomotion_No._1) |
-| Rocket | pioneer | 1829 | passengers supply level 7 | steam | 24 km/h | 36 s | 2 | $2,760 | $5.30 | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
-| Lion | pioneer | 1838 | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $3,680 | $5.30 | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
-| Novelty | light | 1829 | farming supply level 8 | steam | 45 km/h | 3 s | 1 | $4,000 | $4.00 | 13 cells | [Novelty, 1829](https://en.wikipedia.org/wiki/Novelty_(locomotive)) |
-| Adler | light | 1835 | farming supply level 9 | steam | 50 km/h | 3 s | 1 | $5,500 | $5.00 | 14 cells | [Adler, 1835](https://en.wikipedia.org/wiki/Adler_(locomotive)) |
-| Furness Coppernob | light | 1846 | farming supply level 10 | steam | 50 km/h | 3 s | 2 | $6,500 | $6.40 | 15 cells | [Furness Railway No. 3 Coppernob, 1846](https://en.wikipedia.org/wiki/Furness_Railway_No._3) |
-| Stephenson Planet | general | 1830 | coal supply level 10 | steam | 55 km/h | 12 s | 3 | $11,000 | $6.70 | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
-| Metropolitan A Class | light | 1864 | farming supply level 12 | steam | 60 km/h | 3 s | 2 | $9,000 | $7.70 | 16 cells | [Metropolitan Railway A Class, 1864](https://en.wikipedia.org/wiki/Metropolitan_Railway_A_Class) |
-| The General | general | 1855 | wood supply level 12 | steam | 90 km/h | 11 s | 4 | $16,000 | $10.20 | 25 cells | [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
-| LNWR DX Goods | heavy freight | 1858 | coal supply level 12 | steam | 45 km/h | 50 s | 4 | $13,000 | $12.20 | 20 cells | [LNWR DX Goods, 1858](https://en.wikipedia.org/wiki/LNWR_DX_Goods_class) |
-| GNR Stirling Single | express | 1870 | passengers supply level 13 | steam | 135 km/h | 12 s | 4 + dining car | $42,000 | $11.30 | 30 cells | [GNR Stirling 4-2-2, 1870](https://en.wikipedia.org/wiki/GNR_Stirling_4-2-2) |
-| Midland Railway 158A | general | 1866 | coal supply level 14 | steam | 85 km/h | 10.5 s | 4 | $18,000 | $12.00 | 28 cells | [Midland Railway 158A, 1866](https://en.wikipedia.org/wiki/Midland_Railway_156_Class) |
-| V&T No. 13 Empire | heavy freight | 1873 | coal supply level 14 | steam | 60 km/h | 45 s | 5 | $19,000 | $12.60 | 30 cells | [2-6-0 Mogul (V&T No. 13 Empire, 1873)](https://en.wikipedia.org/wiki/2-6-0) |
-| Lehigh Valley Consolidation | heavy freight | 1866 | coal supply level 15 | steam | 65 km/h | 42 s | 6 | $31,000 | $21.80 | 40 cells | [2-8-0 Consolidation, 1866](https://en.wikipedia.org/wiki/2-8-0) |
-| Prussian T 3 | light | 1882 | farming supply level 16 | steam | 40 km/h | 3 s | 3 | $10,000 | $13.70 | 18 cells | [Prussian T 3, 1882](https://en.wikipedia.org/wiki/Prussian_T_3) |
-| LB&SCR Gladstone | general | 1882 | coal supply level 16 | steam | 90 km/h | 10 s | 5 | $19,000 | $15.00 | 32 cells | [LB&SCR B1 class No. 214 Gladstone, 1882](https://en.wikipedia.org/wiki/LB%26SCR_B1_class) |
-| Sierra Railway No. 3 | general | 1891 | coal supply level 17 | steam | 80 km/h | 10 s | 5 | $21,000 | $18.40 | 35 cells | [Sierra No. 3, 1891](https://en.wikipedia.org/wiki/Sierra_No._3) |
-| GWR steam railmotor | regional | 1903 | farming supply level 18 | steam | 55 km/h | 2.5 s | 1 | $8,000 | $13.70 | 25 cells | [GWR steam rail motors, 1903](https://en.wikipedia.org/wiki/GWR_steam_rail_motors) |
-| Pacific Electric Red Car | regional | 1902 | basic goods supply level 19 | electric | 65 km/h | 1.5 s | 1 | $13,000 | $5.00 | - | [Pacific Electric Red Car, 1902](https://en.wikipedia.org/wiki/Pacific_Electric) |
-| GCR Class 8B | express | 1903 | passengers supply level 19 | steam | 140 km/h | 10 s | 5 + dining car | $66,000 | $20.10 | 50 cells | [GCR Class 8B, 1903](https://en.wikipedia.org/wiki/GCR_Class_8B) |
-| LB&SCR E2 | light | 1913 | farming supply level 20 | steam | 55 km/h | 3 s | 3 | $13,000 | $22.00 | 25 cells | [LB&SCR E2 class, 1913](https://en.wikipedia.org/wiki/LB%26SCR_E2_class) |
-| GWR 4300 | general | 1911 | coal supply level 20 | steam | 100 km/h | 9.5 s | 5 | $30,000 | $24.00 | 42 cells | [GWR 4300 Class, 1911](https://en.wikipedia.org/wiki/GWR_4300_Class) |
-| B&O Old Maud | heavy freight | 1904 | coal supply level 20 | steam | 50 km/h | 40 s | 6 | $39,000 | $55.00 | 50 cells | [Mallet locomotive (B&O No. 2400, 1904)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
-| LNER Flying Scotsman | general | 1923 | coal supply level 21 | steam | 130 km/h | 9 s | 5 | $42,000 | $32.00 | 50 cells | [LNER Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman) |
-| SBB Ae 3/6 II | general | 1921 | copper and rubber supply level 21 | electric | 100 km/h | 6 s | 5 | $50,000 | $5.00 | - | [SBB Ae 3/6 II, 1921](https://en.wikipedia.org/wiki/SBB_Ae_3/6_series) |
-| GWR 5700 Pannier | light | 1929 | farming supply level 22 | steam | 65 km/h | 3 s | 3 | $17,000 | $23.00 | 30 cells | [GWR 5700 Class, 1929](https://en.wikipedia.org/wiki/GWR_5700_Class) |
-| GWR AEC railcar | regional | 1940 | farming supply level 23 | diesel | 120 km/h | 2 s | 1 | $27,000 | $10.00 | 60 cells | [GWR railcar No. 22, 1940](https://en.wikipedia.org/wiki/GWR_railcars) |
-| Berlin S-Bahn ET 167 | regional | 1938 | basic goods supply level 23 | electric | 80 km/h | 1.5 s | 2 | $29,000 | $5.00 | - | [DRG Class ET 167, 1938](https://en.wikipedia.org/wiki/DRG_Class_ET_167) |
-| PRR P5a Modified | general | 1935 | copper and rubber supply level 23 | electric | 145 km/h | 5 s | 5 | $69,000 | $5.00 | - | [Pennsylvania Railroad class P5, 1935](https://en.wikipedia.org/wiki/Pennsylvania_Railroad_class_P5) |
-| PKP Ty2 | heavy freight | 1942 | coal supply level 23 | steam | 80 km/h | 38 s | 6 | $77,000 | $38.00 | 55 cells | [PKP class Ty2 (DRB Class 52), 1942](https://en.wikipedia.org/wiki/DRB_Class_52) |
-| LNER A4 | express | 1935 | passengers supply level 23 | steam | 160 km/h | 8 s | 6 + dining car | $160,000 | $31.00 | 60 cells | [LNER Class A4, 1935](https://en.wikipedia.org/wiki/LNER_Class_A4) |
-| GE 44-tonner | light | 1940 | farming supply level 24 | diesel | 56 km/h | 2 s | 2 | $18,000 | $15.00 | 60 cells | [GE 44-ton switcher, 1940](https://en.wikipedia.org/wiki/GE_44-ton_switcher) |
-| SNCF 141 R | general | 1945 | coal supply level 24 | steam | 100 km/h | 8 s | 6 | $60,000 | $50.00 | 60 cells | [SNCF Class 141R, 1945](https://en.wikipedia.org/wiki/SNCF_Class_141R) |
-| Union Pacific Big Boy | heavy freight | 1941 | coal supply level 24 | steam | 110 km/h | 35 s | 7 | $114,000 | $90.00 | 60 cells | [Union Pacific Big Boy, 1941](https://en.wikipedia.org/wiki/Union_Pacific_Big_Boy) |
-| PRR GG1 | express | 1935 | passengers supply level 24 | electric | 160 km/h | 5 s | 6 + dining car | $167,000 | $6.10 | - | [Pennsylvania Railroad class GG1, 1935](https://en.wikipedia.org/wiki/Pennsylvania_Railroad_class_GG1) |
-| BR Class 08 | light | 1952 | farming supply level 25 | diesel | 32 km/h | 2 s | 3 | $19,000 | $20.00 | 90 cells | [British Rail Class 08, 1952](https://en.wikipedia.org/wiki/British_Rail_Class_08) |
-| Uerdingen Railbus VT 98 | regional | 1955 | farming supply level 25 | diesel | 90 km/h | 2 s | 2 | $34,000 | $12.00 | 70 cells | [Uerdingen railbus, 1955](https://en.wikipedia.org/wiki/Uerdingen_railbus) |
-| EMD F7 | general | 1949 | oil and fuel supply level 25 | diesel | 120 km/h | 7 s | 6 | $79,000 | $22.00 | 100 cells | [EMD F7, 1949](https://en.wikipedia.org/wiki/EMD_F7) |
-| EMD SD24 | heavy freight | 1958 | oil and fuel supply level 25 | diesel | 105 km/h | 30 s | 5 | $195,000 | $33.00 | 100 cells | [EMD SD24, 1958](https://en.wikipedia.org/wiki/EMD_SD24) |
-| EMD E8 | express | 1949 | passengers supply level 25 | diesel | 150 km/h | 7 s | 6 + dining car | $155,000 | $24.00 | 100 cells | [EMD E8, 1949](https://en.wikipedia.org/wiki/EMD_E8) |
-| PKP SM42 | light | 1963 | farming supply level 26 | diesel | 90 km/h | 2 s | 3 | $51,000 | $18.00 | 90 cells | [PKP class SM42 (Fablok 6D), 1963](https://en.wikipedia.org/wiki/PKP_class_SM42) |
-| Budd RDC | regional | 1949 | farming supply level 26 | diesel | 137 km/h | 2 s | 2 | $48,000 | $12.00 | 80 cells | [Budd Rail Diesel Car, 1949](https://en.wikipedia.org/wiki/Budd_Rail_Diesel_Car) |
-| PKP EN57 | regional | 1961 | basic goods supply level 26 | electric | 110 km/h | 1.2 s | 3 | $69,000 | $5.00 | - | [PKP class EN57, 1961](https://en.wikipedia.org/wiki/PKP_class_EN57) |
-| PKP EU07 | general | 1965 | copper and rubber supply level 26 | electric | 125 km/h | 5 s | 7 | $119,000 | $5.60 | - | [PKP class EU07, 1965](https://en.wikipedia.org/wiki/PKP_class_EU07) |
-| Union Pacific GTEL | heavy freight | 1958 | oil and fuel supply level 26 | gas turbine | 105 km/h | 30 s | 12 | $282,000 | $120.00 | 120 cells | [Union Pacific GTELs, 1958](https://en.wikipedia.org/wiki/Union_Pacific_GTELs) |
-| JNR DE10 | light | 1966 | farming supply level 27 | diesel | 85 km/h | 2 s | 3 | $54,000 | $24.00 | 100 cells | [JNR Class DE10, 1966](https://en.wikipedia.org/wiki/JNR_Class_DE10) |
-| PKP SU46 | general | 1974 | oil and fuel supply level 27 | diesel | 120 km/h | 6 s | 7 | $131,000 | $28.00 | 120 cells | [PKP class SU46, 1974](https://en.wikipedia.org/wiki/PKP_class_SU46) |
-| GE E60 | general | 1972 | copper and rubber supply level 27 | electric | 145 km/h | 5 s | 7 | $167,000 | $12.20 | - | [GE E60, 1972](https://en.wikipedia.org/wiki/GE_E60) |
-| PKP ET22 | heavy freight | 1969 | copper and rubber supply level 27 | electric | 125 km/h | 8 s | 5 | $215,000 | $12.30 | - | [PKP class ET22, 1969](https://en.wikipedia.org/wiki/PKP_class_ET22) |
-| Union Pacific Centennial | heavy freight | 1969 | oil and fuel supply level 27 | diesel | 145 km/h | 28 s | 7 | $318,000 | $58.00 | 150 cells | [EMD DDA40X Centennial, 1969](https://en.wikipedia.org/wiki/EMD_DDA40X) |
-| Shinkansen 0 Series | express | 1964 | passengers supply level 27 | electric | 210 km/h | 7 s | 7 + dining car | $330,000 | $15.10 | - | [0 Series Shinkansen, 1964](https://en.wikipedia.org/wiki/0_Series_Shinkansen) |
-| EMD MP15 | light | 1974 | farming supply level 28 | diesel | 105 km/h | 2 s | 4 | $72,000 | $24.00 | 120 cells | [EMD MP15DC, 1974](https://en.wikipedia.org/wiki/EMD_MP15DC) |
-| JNR KiHa 40 | regional | 1977 | farming supply level 28 | diesel | 95 km/h | 2 s | 3 | $63,000 | $16.00 | 100 cells | [JNR KiHa 40, 1977](https://en.wikipedia.org/wiki/KiHa_40) |
-| DB Class 103 | general | 1970 | copper and rubber supply level 28 | electric | 200 km/h | 4.5 s | 7 | $212,000 | $10.10 | - | [DB Class 103, 1970](https://en.wikipedia.org/wiki/DB_Class_103) |
-| BR InterCity 125 | express | 1976 | passengers supply level 28 | diesel | 200 km/h | 5 s | 7 + dining car | $314,000 | $33.00 | 140 cells | [InterCity 125, 1976](https://en.wikipedia.org/wiki/InterCity_125) |
-| Dongfeng DF7 | light | 1982 | farming supply level 29 | diesel | 100 km/h | 2 s | 4 | $70,000 | $35.00 | 120 cells | [China Railways DF7, 1982](https://en.wikipedia.org/wiki/List_of_locomotives_in_China) |
-| DB Class 101 | general | 1996 | copper and rubber supply level 29 | electric | 220 km/h | 4 s | 8 | $275,000 | $8.90 | - | [DB Class 101, 1996](https://en.wikipedia.org/wiki/DB_Class_101) |
-| SNCF TGV Sud-Est | express | 1981 | passengers supply level 29 | electric | 270 km/h | 6 s | 8 + dining car | $468,000 | $19.30 | - | [SNCF TGV Sud-Est, 1981](https://en.wikipedia.org/wiki/SNCF_TGV_Sud-Est) |
-| GE AC6000CW | heavy freight | 1995 | oil and fuel supply level 30 | diesel | 120 km/h | 25 s | 9 | $375,000 | $65.00 | 160 cells | [GE AC6000CW, 1995](https://en.wikipedia.org/wiki/GE_AC6000CW) |
-| Alstom Coradia LINT | regional | 1999 | farming supply level 31 | diesel | 120 km/h | 1.5 s | 3 | $77,000 | $16.00 | 120 cells | [Alstom Coradia LINT, 1999](https://en.wikipedia.org/wiki/Alstom_Coradia_LINT) |
-| Stadler FLIRT | regional | 2004 | basic goods supply level 31 | electric | 160 km/h | 1 s | 3 | $98,000 | $5.00 | - | [Stadler FLIRT, 2004](https://en.wikipedia.org/wiki/Stadler_FLIRT) |
-| Siemens Eurorunner | general | 2002 | oil and fuel supply level 31 | diesel | 140 km/h | 5 s | 8 | $254,000 | $29.00 | 160 cells | [Siemens Eurorunner, 2002](https://en.wikipedia.org/wiki/Eurorunner) |
-| LKAB IORE | heavy freight | 2000 | copper and rubber supply level 31 | electric | 80 km/h | 15 s | 15 | $406,000 | $71.70 | - | [LKAB IORE, 2000](https://en.wikipedia.org/wiki/Iore) |
-| Transrapid Shanghai | express | 2004 | passengers supply level 31 | maglev | 431 km/h | 5 s | 10 + dining car | $2,500,000 | $12.00 | - | [Transrapid, 2004](https://en.wikipedia.org/wiki/Transrapid) |
-| Newag 6Dg | light | 2010 | farming supply level 32 | diesel | 90 km/h | 1.5 s | 4 | $76,000 | $20.00 | 150 cells | [Newag 6Dg, 2010](https://en.wikipedia.org/wiki/Newag_6Dg) |
-| Newag Impuls | regional | 2012 | basic goods supply level 32 | electric | 160 km/h | 1.2 s | 3 | $100,000 | $5.00 | - | [Newag Impuls, 2012](https://en.wikipedia.org/wiki/Newag_Impuls) |
-| PKP EU44 Husarz | general | 2008 | copper and rubber supply level 32 | electric | 230 km/h | 3 s | 8 | $354,000 | $7.00 | - | [Siemens EuroSprinter (PKP EU44), 2008](https://en.wikipedia.org/wiki/EuroSprinter) |
-| Shinkansen N700 | express | 2007 | passengers supply level 32 | electric | 300 km/h | 4 s | 9 + dining car | $574,000 | $23.70 | - | [N700 Series Shinkansen, 2007](https://en.wikipedia.org/wiki/N700_Series_Shinkansen) |
-| EMD SD70ACe-T4 | heavy freight | 2016 | oil and fuel supply level 33 | diesel | 113 km/h | 22 s | 10 | $412,000 | $52.00 | 200 cells | [EMD SD70ACe-T4, 2016](https://en.wikipedia.org/wiki/EMD_SD70_series) |
-| Shenhua 24 | heavy freight | 2020 | copper and rubber supply level 33 | electric | 120 km/h | 12 s | 14 | $575,000 | $52.00 | - | [Shen 24, 2020](https://en.wikipedia.org/wiki/List_of_most_powerful_locomotives) |
+| Penydarren steam wagon | pioneer | 1804 | coal supply level 1 | steam | 15 km/h | 45 s | 1 | $460 | $5.20 a cell, crew of 3 | 4 cells | [Penydarren locomotive, 1804](https://en.wikipedia.org/wiki/Penydarren_(locomotive)) |
+| Catch Me Who Can | pioneer | 1808 | passengers supply level 3 | steam | 12 km/h | 43 s | 1 | $690 | $5.20 a cell, crew of 3 | 5 cells | [Catch Me Who Can, 1808](https://en.wikipedia.org/wiki/Catch_Me_Who_Can) |
+| Salamanca | pioneer | 1812 | coal supply level 4 | steam | 12 km/h | 42 s | 1 | $920 | $5.20 a cell, crew of 3 | 6 cells | [Salamanca, 1812](https://en.wikipedia.org/wiki/Salamanca_(locomotive)) |
+| Puffing Billy | pioneer | 1813 | passengers supply level 5 | steam | 15 km/h | 40 s | 1 | $1,150 | $5.20 a cell, crew of 3 | 7 cells | [Puffing Billy, 1813](https://en.wikipedia.org/wiki/Puffing_Billy_(locomotive)) |
+| Locomotion | pioneer | 1825 | coal supply level 6 | steam | 18 km/h | 38 s | 2 | $1,840 | $10.60 a cell, crew of 3 | 8 cells | [Locomotion No. 1, 1825](https://en.wikipedia.org/wiki/Locomotion_No._1) |
+| Rocket | pioneer | 1829 | passengers supply level 7 | steam | 24 km/h | 36 s | 2 | $2,760 | $10.60 a cell, crew of 3 | 10 cells | [Stephenson's Rocket, 1829](https://en.wikipedia.org/wiki/Stephenson%27s_Rocket) |
+| Lion | pioneer | 1838 | coal supply level 8 | steam | 27 km/h | 35 s | 2 | $3,680 | $10.60 a cell, crew of 3 | 12 cells | [LMR 57 Lion, 1838](https://en.wikipedia.org/wiki/LMR_57_Lion) |
+| Novelty | light | 1829 | farming supply level 8 | steam | 45 km/h | 3 s | 1 | $4,500 | $6.00 a cell, crew of 2 | 13 cells | [Novelty, 1829](https://en.wikipedia.org/wiki/Novelty_(locomotive)) |
+| Adler | light | 1835 | farming supply level 9 | steam | 50 km/h | 3 s | 1 | $6,000 | $7.50 a cell, crew of 2 | 14 cells | [Adler, 1835](https://en.wikipedia.org/wiki/Adler_(locomotive)) |
+| Furness Coppernob | light | 1846 | farming supply level 10 | steam | 50 km/h | 3 s | 2 | $7,500 | $9.60 a cell, crew of 2 | 15 cells | [Furness Railway No. 3 Coppernob, 1846](https://en.wikipedia.org/wiki/Furness_Railway_No._3) |
+| Stephenson Planet | general | 1830 | coal supply level 10 | steam | 55 km/h | 12 s | 3 | $11,000 | $13.40 a cell, crew of 3 | 21 cells | [Planet, 1830](https://en.wikipedia.org/wiki/Planet_(locomotive)) |
+| Metropolitan A Class | light | 1864 | farming supply level 12 | steam | 60 km/h | 3 s | 2 | $9,500 | $11.60 a cell, crew of 2 | 16 cells | [Metropolitan Railway A Class, 1864](https://en.wikipedia.org/wiki/Metropolitan_Railway_A_Class) |
+| The General | general | 1855 | wood supply level 12 | steam | 90 km/h | 11 s | 4 | $16,000 | $20.40 a cell, crew of 3 | 25 cells | [The General, 1855](https://en.wikipedia.org/wiki/The_General_(locomotive)) |
+| LNWR DX Goods | heavy freight | 1858 | coal supply level 12 | steam | 45 km/h | 50 s | 4 | $13,000 | $24.40 a cell, crew of 5 | 20 cells | [LNWR DX Goods, 1858](https://en.wikipedia.org/wiki/LNWR_DX_Goods_class) |
+| GNR Stirling Single | express | 1870 | passengers supply level 13 | steam | 135 km/h | 12 s | 4 + dining car | $42,000 | $22.60 a cell, crew of 6 | 30 cells | [GNR Stirling 4-2-2, 1870](https://en.wikipedia.org/wiki/GNR_Stirling_4-2-2) |
+| Midland Railway 158A | general | 1866 | coal supply level 14 | steam | 85 km/h | 10.5 s | 4 | $18,000 | $24.00 a cell, crew of 3 | 28 cells | [Midland Railway 158A, 1866](https://en.wikipedia.org/wiki/Midland_Railway_156_Class) |
+| V&T No. 13 Empire | heavy freight | 1873 | coal supply level 14 | steam | 60 km/h | 45 s | 5 | $19,000 | $25.20 a cell, crew of 5 | 30 cells | [2-6-0 Mogul (V&T No. 13 Empire, 1873)](https://en.wikipedia.org/wiki/2-6-0) |
+| Lehigh Valley Consolidation | heavy freight | 1866 | coal supply level 15 | steam | 65 km/h | 42 s | 6 | $31,000 | $43.60 a cell, crew of 5 | 40 cells | [2-8-0 Consolidation, 1866](https://en.wikipedia.org/wiki/2-8-0) |
+| Prussian T 3 | light | 1882 | farming supply level 16 | steam | 40 km/h | 3 s | 3 | $11,000 | $20.60 a cell, crew of 2 | 18 cells | [Prussian T 3, 1882](https://en.wikipedia.org/wiki/Prussian_T_3) |
+| LB&SCR Gladstone | general | 1882 | coal supply level 16 | steam | 90 km/h | 10 s | 5 | $19,000 | $30.00 a cell, crew of 3 | 32 cells | [LB&SCR B1 class No. 214 Gladstone, 1882](https://en.wikipedia.org/wiki/LB%26SCR_B1_class) |
+| Sierra Railway No. 3 | general | 1891 | coal supply level 17 | steam | 80 km/h | 10 s | 5 | $21,000 | $36.80 a cell, crew of 3 | 35 cells | [Sierra No. 3, 1891](https://en.wikipedia.org/wiki/Sierra_No._3) |
+| GWR steam railmotor | regional | 1903 | farming supply level 18 | steam | 55 km/h | 2.5 s | 1 | $8,000 | $27.40 a cell, crew of 2 | 25 cells | [GWR steam rail motors, 1903](https://en.wikipedia.org/wiki/GWR_steam_rail_motors) |
+| Pacific Electric Red Car | regional | 1902 | basic goods supply level 19 | electric | 65 km/h | 1.5 s | 1 | $13,000 | $10.00 a cell, crew of 2 | - | [Pacific Electric Red Car, 1902](https://en.wikipedia.org/wiki/Pacific_Electric) |
+| GCR Class 8B | express | 1903 | passengers supply level 19 | steam | 140 km/h | 10 s | 5 + dining car | $66,000 | $40.20 a cell, crew of 6 | 50 cells | [GCR Class 8B, 1903](https://en.wikipedia.org/wiki/GCR_Class_8B) |
+| LB&SCR E2 | light | 1913 | farming supply level 20 | steam | 55 km/h | 3 s | 3 | $14,000 | $33.00 a cell, crew of 2 | 25 cells | [LB&SCR E2 class, 1913](https://en.wikipedia.org/wiki/LB%26SCR_E2_class) |
+| GWR 4300 | general | 1911 | coal supply level 20 | steam | 100 km/h | 9.5 s | 5 | $30,000 | $48.00 a cell, crew of 3 | 42 cells | [GWR 4300 Class, 1911](https://en.wikipedia.org/wiki/GWR_4300_Class) |
+| B&O Old Maud | heavy freight | 1904 | coal supply level 20 | steam | 50 km/h | 40 s | 6 | $39,000 | $110.00 a cell, crew of 5 | 50 cells | [Mallet locomotive (B&O No. 2400, 1904)](https://en.wikipedia.org/wiki/Mallet_locomotive) |
+| LNER Flying Scotsman | general | 1923 | coal supply level 21 | steam | 130 km/h | 9 s | 5 | $42,000 | $64.00 a cell, crew of 3 | 50 cells | [LNER Flying Scotsman, 1923](https://en.wikipedia.org/wiki/LNER_Class_A3_4472_Flying_Scotsman) |
+| SBB Ae 3/6 II | general | 1921 | copper and rubber supply level 21 | electric | 100 km/h | 6 s | 5 | $50,000 | $10.00 a cell, crew of 3 | - | [SBB Ae 3/6 II, 1921](https://en.wikipedia.org/wiki/SBB_Ae_3/6_series) |
+| GWR 5700 Pannier | light | 1929 | farming supply level 22 | steam | 65 km/h | 3 s | 3 | $18,000 | $34.50 a cell, crew of 2 | 30 cells | [GWR 5700 Class, 1929](https://en.wikipedia.org/wiki/GWR_5700_Class) |
+| GWR AEC railcar | regional | 1940 | farming supply level 23 | diesel | 120 km/h | 2 s | 1 | $27,000 | $20.00 a cell, crew of 2 | 60 cells | [GWR railcar No. 22, 1940](https://en.wikipedia.org/wiki/GWR_railcars) |
+| Berlin S-Bahn ET 167 | regional | 1938 | basic goods supply level 23 | electric | 80 km/h | 1.5 s | 2 | $29,000 | $10.00 a cell, crew of 2 | - | [DRG Class ET 167, 1938](https://en.wikipedia.org/wiki/DRG_Class_ET_167) |
+| PRR P5a Modified | general | 1935 | copper and rubber supply level 23 | electric | 145 km/h | 5 s | 5 | $69,000 | $10.00 a cell, crew of 3 | - | [Pennsylvania Railroad class P5, 1935](https://en.wikipedia.org/wiki/Pennsylvania_Railroad_class_P5) |
+| PKP Ty2 | heavy freight | 1942 | coal supply level 23 | steam | 80 km/h | 38 s | 6 | $77,000 | $76.00 a cell, crew of 5 | 55 cells | [PKP class Ty2 (DRB Class 52), 1942](https://en.wikipedia.org/wiki/DRB_Class_52) |
+| LNER A4 | express | 1935 | passengers supply level 23 | steam | 160 km/h | 8 s | 6 + dining car | $160,000 | $62.00 a cell, crew of 6 | 60 cells | [LNER Class A4, 1935](https://en.wikipedia.org/wiki/LNER_Class_A4) |
+| GE 44-tonner | light | 1940 | farming supply level 24 | diesel | 56 km/h | 2 s | 2 | $20,000 | $22.50 a cell, crew of 2 | 60 cells | [GE 44-ton switcher, 1940](https://en.wikipedia.org/wiki/GE_44-ton_switcher) |
+| SNCF 141 R | general | 1945 | coal supply level 24 | steam | 100 km/h | 8 s | 6 | $60,000 | $100.00 a cell, crew of 3 | 60 cells | [SNCF Class 141R, 1945](https://en.wikipedia.org/wiki/SNCF_Class_141R) |
+| Union Pacific Big Boy | heavy freight | 1941 | coal supply level 24 | steam | 110 km/h | 35 s | 7 | $114,000 | $180.00 a cell, crew of 5 | 60 cells | [Union Pacific Big Boy, 1941](https://en.wikipedia.org/wiki/Union_Pacific_Big_Boy) |
+| PRR GG1 | express | 1935 | passengers supply level 24 | electric | 160 km/h | 5 s | 6 + dining car | $167,000 | $12.30 a cell, crew of 6 | - | [Pennsylvania Railroad class GG1, 1935](https://en.wikipedia.org/wiki/Pennsylvania_Railroad_class_GG1) |
+| BR Class 08 | light | 1952 | farming supply level 25 | diesel | 32 km/h | 2 s | 3 | $21,000 | $30.00 a cell, crew of 2 | 90 cells | [British Rail Class 08, 1952](https://en.wikipedia.org/wiki/British_Rail_Class_08) |
+| Uerdingen Railbus VT 98 | regional | 1955 | farming supply level 25 | diesel | 90 km/h | 2 s | 2 | $34,000 | $24.00 a cell, crew of 2 | 70 cells | [Uerdingen railbus, 1955](https://en.wikipedia.org/wiki/Uerdingen_railbus) |
+| EMD F7 | general | 1949 | oil and fuel supply level 25 | diesel | 120 km/h | 7 s | 6 | $79,000 | $44.00 a cell, crew of 3 | 100 cells | [EMD F7, 1949](https://en.wikipedia.org/wiki/EMD_F7) |
+| EMD SD24 | heavy freight | 1958 | oil and fuel supply level 25 | diesel | 105 km/h | 30 s | 5 | $195,000 | $66.00 a cell, crew of 5 | 100 cells | [EMD SD24, 1958](https://en.wikipedia.org/wiki/EMD_SD24) |
+| EMD E8 | express | 1949 | passengers supply level 25 | diesel | 150 km/h | 7 s | 6 + dining car | $155,000 | $48.00 a cell, crew of 6 | 100 cells | [EMD E8, 1949](https://en.wikipedia.org/wiki/EMD_E8) |
+| PKP SM42 | light | 1963 | farming supply level 26 | diesel | 90 km/h | 2 s | 3 | $54,000 | $27.00 a cell, crew of 2 | 90 cells | [PKP class SM42 (Fablok 6D), 1963](https://en.wikipedia.org/wiki/PKP_class_SM42) |
+| Budd RDC | regional | 1949 | farming supply level 26 | diesel | 137 km/h | 2 s | 2 | $48,000 | $24.00 a cell, crew of 2 | 80 cells | [Budd Rail Diesel Car, 1949](https://en.wikipedia.org/wiki/Budd_Rail_Diesel_Car) |
+| PKP EN57 | regional | 1961 | basic goods supply level 26 | electric | 110 km/h | 1.2 s | 3 | $69,000 | $10.00 a cell, crew of 2 | - | [PKP class EN57, 1961](https://en.wikipedia.org/wiki/PKP_class_EN57) |
+| PKP EU07 | general | 1965 | copper and rubber supply level 26 | electric | 125 km/h | 5 s | 7 | $119,000 | $11.20 a cell, crew of 3 | - | [PKP class EU07, 1965](https://en.wikipedia.org/wiki/PKP_class_EU07) |
+| Union Pacific GTEL | heavy freight | 1958 | oil and fuel supply level 26 | gas turbine | 105 km/h | 30 s | 12 | $282,000 | $240.00 a cell, crew of 5 | 120 cells | [Union Pacific GTELs, 1958](https://en.wikipedia.org/wiki/Union_Pacific_GTELs) |
+| JNR DE10 | light | 1966 | farming supply level 27 | diesel | 85 km/h | 2 s | 3 | $57,000 | $36.00 a cell, crew of 2 | 100 cells | [JNR Class DE10, 1966](https://en.wikipedia.org/wiki/JNR_Class_DE10) |
+| PKP SU46 | general | 1974 | oil and fuel supply level 27 | diesel | 120 km/h | 6 s | 7 | $131,000 | $56.00 a cell, crew of 3 | 120 cells | [PKP class SU46, 1974](https://en.wikipedia.org/wiki/PKP_class_SU46) |
+| GE E60 | general | 1972 | copper and rubber supply level 27 | electric | 145 km/h | 5 s | 7 | $167,000 | $24.50 a cell, crew of 3 | - | [GE E60, 1972](https://en.wikipedia.org/wiki/GE_E60) |
+| PKP ET22 | heavy freight | 1969 | copper and rubber supply level 27 | electric | 125 km/h | 8 s | 5 | $215,000 | $24.60 a cell, crew of 5 | - | [PKP class ET22, 1969](https://en.wikipedia.org/wiki/PKP_class_ET22) |
+| Union Pacific Centennial | heavy freight | 1969 | oil and fuel supply level 27 | diesel | 145 km/h | 28 s | 7 | $318,000 | $116.00 a cell, crew of 5 | 150 cells | [EMD DDA40X Centennial, 1969](https://en.wikipedia.org/wiki/EMD_DDA40X) |
+| Shinkansen 0 Series | express | 1964 | passengers supply level 27 | electric | 210 km/h | 7 s | 7 + dining car | $330,000 | $30.30 a cell, crew of 6 | - | [0 Series Shinkansen, 1964](https://en.wikipedia.org/wiki/0_Series_Shinkansen) |
+| EMD MP15 | light | 1974 | farming supply level 28 | diesel | 105 km/h | 2 s | 4 | $75,000 | $36.00 a cell, crew of 2 | 120 cells | [EMD MP15DC, 1974](https://en.wikipedia.org/wiki/EMD_MP15DC) |
+| JNR KiHa 40 | regional | 1977 | farming supply level 28 | diesel | 95 km/h | 2 s | 3 | $63,000 | $32.00 a cell, crew of 2 | 100 cells | [JNR KiHa 40, 1977](https://en.wikipedia.org/wiki/KiHa_40) |
+| DB Class 103 | general | 1970 | copper and rubber supply level 28 | electric | 200 km/h | 4.5 s | 7 | $212,000 | $20.30 a cell, crew of 3 | - | [DB Class 103, 1970](https://en.wikipedia.org/wiki/DB_Class_103) |
+| BR InterCity 125 | express | 1976 | passengers supply level 28 | diesel | 200 km/h | 5 s | 7 + dining car | $314,000 | $66.00 a cell, crew of 6 | 140 cells | [InterCity 125, 1976](https://en.wikipedia.org/wiki/InterCity_125) |
+| Dongfeng DF7 | light | 1982 | farming supply level 29 | diesel | 100 km/h | 2 s | 4 | $72,000 | $52.50 a cell, crew of 2 | 120 cells | [China Railways DF7, 1982](https://en.wikipedia.org/wiki/List_of_locomotives_in_China) |
+| DB Class 101 | general | 1996 | copper and rubber supply level 29 | electric | 220 km/h | 4 s | 8 | $275,000 | $17.80 a cell, crew of 3 | - | [DB Class 101, 1996](https://en.wikipedia.org/wiki/DB_Class_101) |
+| SNCF TGV Sud-Est | express | 1981 | passengers supply level 29 | electric | 270 km/h | 6 s | 8 + dining car | $468,000 | $38.70 a cell, crew of 6 | - | [SNCF TGV Sud-Est, 1981](https://en.wikipedia.org/wiki/SNCF_TGV_Sud-Est) |
+| GE AC6000CW | heavy freight | 1995 | oil and fuel supply level 30 | diesel | 120 km/h | 25 s | 9 | $375,000 | $130.00 a cell, crew of 5 | 160 cells | [GE AC6000CW, 1995](https://en.wikipedia.org/wiki/GE_AC6000CW) |
+| Alstom Coradia LINT | regional | 1999 | farming supply level 31 | diesel | 120 km/h | 1.5 s | 3 | $77,000 | $32.00 a cell, crew of 2 | 120 cells | [Alstom Coradia LINT, 1999](https://en.wikipedia.org/wiki/Alstom_Coradia_LINT) |
+| Stadler FLIRT | regional | 2004 | basic goods supply level 31 | electric | 160 km/h | 1 s | 3 | $98,000 | $10.00 a cell, crew of 2 | - | [Stadler FLIRT, 2004](https://en.wikipedia.org/wiki/Stadler_FLIRT) |
+| Siemens Eurorunner | general | 2002 | oil and fuel supply level 31 | diesel | 140 km/h | 5 s | 8 | $254,000 | $58.00 a cell, crew of 3 | 160 cells | [Siemens Eurorunner, 2002](https://en.wikipedia.org/wiki/Eurorunner) |
+| LKAB IORE | heavy freight | 2000 | copper and rubber supply level 31 | electric | 80 km/h | 15 s | 15 | $406,000 | $143.40 a cell, crew of 5 | - | [LKAB IORE, 2000](https://en.wikipedia.org/wiki/Iore) |
+| Transrapid Shanghai | express | 2004 | passengers supply level 31 | maglev | 431 km/h | 5 s | 10 + dining car | $2,500,000 | $24.00 a cell, crew of 6 | - | [Transrapid, 2004](https://en.wikipedia.org/wiki/Transrapid) |
+| Newag 6Dg | light | 2010 | farming supply level 32 | diesel | 90 km/h | 1.5 s | 4 | $80,000 | $30.00 a cell, crew of 2 | 150 cells | [Newag 6Dg, 2010](https://en.wikipedia.org/wiki/Newag_6Dg) |
+| Newag Impuls | regional | 2012 | basic goods supply level 32 | electric | 160 km/h | 1.2 s | 3 | $100,000 | $10.00 a cell, crew of 2 | - | [Newag Impuls, 2012](https://en.wikipedia.org/wiki/Newag_Impuls) |
+| PKP EU44 Husarz | general | 2008 | copper and rubber supply level 32 | electric | 230 km/h | 3 s | 8 | $354,000 | $14.00 a cell, crew of 3 | - | [Siemens EuroSprinter (PKP EU44), 2008](https://en.wikipedia.org/wiki/EuroSprinter) |
+| Shinkansen N700 | express | 2007 | passengers supply level 32 | electric | 300 km/h | 4 s | 9 + dining car | $574,000 | $47.30 a cell, crew of 6 | - | [N700 Series Shinkansen, 2007](https://en.wikipedia.org/wiki/N700_Series_Shinkansen) |
+| EMD SD70ACe-T4 | heavy freight | 2016 | oil and fuel supply level 33 | diesel | 113 km/h | 22 s | 10 | $412,000 | $104.00 a cell, crew of 5 | 200 cells | [EMD SD70ACe-T4, 2016](https://en.wikipedia.org/wiki/EMD_SD70_series) |
+| Shenhua 24 | heavy freight | 2020 | copper and rubber supply level 33 | electric | 120 km/h | 12 s | 14 | $575,000 | $104.00 a cell, crew of 5 | - | [Shen 24, 2020](https://en.wikipedia.org/wiki/List_of_most_powerful_locomotives) |
 <!-- end table -->
 
 What each engine was and what it was known for, as the Buy screen tells it under its figures and the
@@ -1737,10 +1747,12 @@ it again, never through it. Platforms go with
 their station when it is bulldozed or moved. A station hands goods out and gathers them around
 every platform as well as its own cell. Level 4 is drawn as a junction station between two clock
 towers under a long glass shed, level 5 as a central station with a tall clock tower and three
-sheds, and an added platform as a stone island under a long canopy. Every month each station costs
-$150 in upkeep at the first level, $400, $1,200, $3,500 and $9,000 at the next, rising 2% a
-year, compounded, from the year play began, and each cell of track $2,
-twice as much where it is double and 4 times where it is quadruple, $40 more for each track where
+sheds, and an added platform as a stone island under a long canopy. A station costs $15,000 to build and
+$50,000, $250,000, $1,500,000 and $10,000,000 to raise to levels 2 to 5, with its storage upgrades
+at the prices of 1850, a fifth more with every era after (`era_price`). Every year it costs 2% of
+what its level costs this era to keep: building it at level 1, the last raise above that, so $300
+a year at level 1 and $5,000 at level 3 in 1850. Every month each cell of track costs $2,
+twice as much where it is double and 4 times where it is quadruple, $50 more for each track where
 it is electric and $600 more for each beam of a maglev guideway, charged once a cell for
 the dearest track in it (`track_upkeep`). Building needs the cash for it, but upkeep is charged
 anyway and can run into debt, which bankrupts the company after six months (see The goal). The top bar shows the cash, with this month's and last month's books on hover, the Reports window the last and this month's, quarter's or year's books by what the money went on, and the
@@ -1765,13 +1777,13 @@ Advanced tab draws each good's way through the station from these, from the buil
 to those that take it, with last month's amounts over the arrows and the average under them.
 
 The figures in the table are a good's base; what a unit earns follows a price list
-(`railroads.sim.tiles`): 1.67 times its tile's demand over its supply, to the power of 0.8, both
-as many times their base as the levels give, and that over the supply to the power of 0.31, a
-fifth less for every doubling of what the tile makes. Prices change only when a tile goes up, on
+(`railroads.sim.tiles`): its tile's demand over its supply, to the power of 0.8, both as many
+times their base as the levels give, and that over the supply, half as much for every doubling
+of what the tile makes. Prices change only when a tile goes up, on
 1 January, and the supply and demand screen shows what each pick would do to them before it is
-made. So prices start high, about 1.75 times their base in 1830 when little is made, and since
-supply grows faster than demand they fall by more than half over the game: in 2050 every tile
-but coal earns about 0.6 of its base, and coal, winding down, about 1.5. The player's own
+made. So prices start high, about 1.6 times their base in 1804 when little is made, and they fall
+to about a fifth over the game: in 2050 every tile but coal earns about 0.2 of its base, and
+coal, winding down, about 0.75. The player's own
 buildings sell to their stations at that price too. The Reports window's Prices tab charts every
 tile's price over the years and lists the boards now. All of that is on Normal: Easy marks every
 price up 1.25 times and Hard down to 0.75 for the whole game (`Tiles.markup`), and the supply and
@@ -1780,11 +1792,11 @@ demand screen, the Reports window and what buildings' shares cost show the marke
 <!-- table: freight -->
 | Freight a unit | Goods |
 |---|---|
-| $10 or less | maize 6, rice 6, wheat 6, bread 8, eggs 10 |
-| $11-20 | clay 11, limestone 11, sand 11, coffee 12, salt 12, chickens 14, coal 14, gas 16, potatoes 16, soybeans 16, tofu 16, beer 18, milk 18, apples 20, bananas 20, fertiliser 20, iron ore 20, logs 20, meat 20, oil 20, refined sugar 20, rubber 20, sugar 20 |
-| $21-40 | cocoa 21, oranges 21, fish 22, newspapers 22, dairy products 24, dates 24, fuel 24, planks 24, miso 25, grapes 27, barrels 30, dried fish 30, flax 30, hops 30, sausages 30, sheep 30, soy sauce 30, wool 30, sake 32, glass 36, wood chips 36, leather 40, pots 40, vodka 40 |
-| $41-200 | cotton 41, cans 50, furs 50, goods 50, guns 50, honey 50, incense 50, juice 50, paper 50, pigs 50, porcelain 50, silk 50, stove tiles 50, bricks 60, clothes 60, cola 60, plastics 60, shoes 60, tea 60, tools 60, wax 60, cattle 80, chemicals 80, copper 80, wine 90, cement 120, silver 130, castings 140, steel 160 |
-| over $200 | electronics 240, furniture 260, appliances 400, gold 400, luxury goods 500, machinery 500, diamonds 1,000, cars 6,000, tanks 1e+05, planes 1.822e+06 |
+| $10 or less | wheat 7, bread 10, maize 10, rice 10 |
+| $11-20 | clay 13, coal 13, limestone 13, sand 13, logs 19 |
+| $21-40 | chickens 22, coffee 22, iron ore 22, planks 22, potatoes 22, refined sugar 22, salt 22, soybeans 22, fertiliser 23, gas 23, wood chips 27, apples 35, bananas 35, cans 35, cocoa 35, eggs 35, milk 35, miso 35, oranges 35, tofu 35, oil 36, sugar 36, tea 36 |
+| $41-200 | fuel 41, fish 47, meat 47, rubber 50, cotton 57, plastics 57, barrels 59, beer 59, clothes 59, dairy products 59, dates 59, grapes 59, juice 59, newspapers 59, sake 59, sheep 59, soy sauce 59, vodka 59, wool 59, flax 76, hops 76, cola 90, dried fish 90, incense 90, leather 90, sausages 90, shoes 90, chemicals 94, guns 94, glass 95, honey 95, pigs 95, pots 95, goods 110, paper 122, wine 129, copper 134, tools 138, furs 146, porcelain 146, silk 146, stove tiles 146, wax 146, bricks 153, cement 156 |
+| over $200 | cattle 240, electronics 280, castings 340, silver 340, furniture 380, steel 400, appliances 440, machinery 940, gold 1,200, luxury goods 1,200, diamonds 2,500, cars 8,200, tanks 1.67e+05, planes 3.043e+06 |
 <!-- end table -->
 
 Passengers pay $20 and mail $53, as they get off the train. A good is worth nothing where no
@@ -1792,8 +1804,9 @@ building wants it.
 
 Stations also send and want passengers and mail. Every month each building in a station's inner
 ring sends passengers by its points, the same number it wants to receive: 0.6 per population or worship point,
-3 per food or timber point, 6 per ore, oil or industry point, 11 per trade point, 12 per corporate,
-entertainment or military point and 120 per air point. Half as many pieces of mail go with them, rounded down for the station as a whole. As many
+0.3 per food or timber point, 1 per ore, oil or industry point, 2 per military point, 3 per corporate
+point, 4 per entertainment point, 5 per trade point and 120 per air point, so that most of a town's
+passengers come from its homes, shops and venues rather than from the fields round it. Half as many pieces of mail go with them, rounded down for the station as a whole. As many
 coaches of passengers and vans of mail as it holds cars of each good wait at a station, and only
 for a month: those no train took are gone when the next month's come. They ride
 in passenger coaches of 34 and mail vans of 21 and earn money where they get off just like cargo,
@@ -1896,7 +1909,8 @@ delivered), 34 passengers, 21 of mail, 55 of semi-bulk goods (potatoes, sugar, p
 chickens and others) or 89 of bulk goods (grain, rice, maize, soybeans, bread, coffee, refined
 sugar, coal, iron ore, sand, clay, limestone, salt and fertiliser). Every car costs $8 times the
 Fibonacci number of its generation (1, 2, 3, 5, 8, 13 and 21 for generations 1 to 7), and $1 more
-for every 10 it holds, each time the train leaves a stop with it, loaded or not: a bulk car of
+for every 10 it holds, each time the train leaves a stop with it, loaded or not, but not a stop where it only takes on
+fuel: a bulk car of
 generation 1 (55) costs $13 a trip, of generation 2 (89) $24, of generation 7 (987) $266, and a
 dining car its generation's price alone. A new train
 starts at its first stop. The window shows what the train pulls

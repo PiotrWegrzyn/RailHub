@@ -16,7 +16,7 @@ from railroads.sim.clock import MONTHS_PER_YEAR
 from railroads.sim.company import BANKRUPT_MONTHS
 from railroads.sim.demand import TRAVELLER_MONTHS
 from railroads.sim.dying import HOMES_DIE_AFTER_MONTHS
-from railroads.sim.finance import STATION_UPKEEP_RISE
+from railroads.sim.finance import ERA_PRICE_RISE, STATION_UPKEEP_SHARE
 from railroads.sim.goods import FITS, FREIGHT_SHARE, Need, merging
 from railroads.sim.ownership import (
     CONTROL,
@@ -119,7 +119,10 @@ TIPS = (
         f"Begin {BANKRUPT_MONTHS} months in a row with your cash below zero"
         " and the company goes bankrupt."
     ),
-    f"Station upkeep rises {STATION_UPKEEP_RISE:.0%} a year, and far more with each level.",
+    (
+        f"A station costs {STATION_UPKEEP_SHARE:.0%} of its level's price a year to keep, and"
+        f" prices rise {ERA_PRICE_RISE:.0%} with every era."
+    ),
     "Moving buildings out of the way of track costs more the angrier people are with you.",
     "Land past the map's edge shows before you buy it.",
     (

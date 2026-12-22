@@ -64,10 +64,7 @@ class MapTools:
             case Tool.NONE if not view.opens(cell):
                 build.say(LOCKED_CELL)
             case Tool.NONE:
-                station = view.constructions.main_station(cell)
-                annex = view.constructions.annex_at(cell)
-                if station is None and annex is not None:
-                    station = annex.station
+                station = view.station_of(cell)
                 if station is not None:
                     view.glance_at(station)
                 else:

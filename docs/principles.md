@@ -98,14 +98,13 @@ The ideas every change to the game should follow.
   out of it. Only homes breed the more the more of what draws them stands around, so that they
   gather into towns. What keeps a building away cuts both, counted in doublings like what draws
   it: one person beside a steel mill halves its chance, three cut it to a third.
-- Works that merge breed alike, whatever they make: each satisfied works of a kind, a big one
-  counting as the works it merged from, adds the same chance of another, so that a single works
-  kept 80% satisfied from 1850 grows into a mega one by about 2040. Heavy industry, kept away by
-  the people beside it, breeds as much more strongly, so it grows as fast at the edge of a town.
-  Sawmills don't merge, but breed as those works do and twice as fast, as planks go into so much.
-- Clay and sand pits breed three times as fast as works, one whose clay or sand all goes bringing
-  another by the water near it about every 20 years, so that the works wanting it can be fed where
-  it is fetched, and into the cells beside their own.
+- Every kind of building has its own breeding number, written at it: the chance each satisfied
+  building of it, a big one counting as the works it merged from, adds of another of its kind.
+  Most works are set so that a single one kept 80% satisfied from 1850 grows into a mega one by
+  about 2040, heavy industry, kept away by the people beside it, so that it grows as fast at the
+  edge of a town, sawmills twice as fast, and clay and sand pits so that one whose clay or sand all
+  goes brings another about every 20 years. Clay and sand pits breed into the cells beside their
+  own too, so that the works wanting them can be fed where they are fetched.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
   them. Churches stand too, whatever they go without. Homes starving for ten years die out,
   everything else after thirty.
@@ -119,7 +118,7 @@ The ideas every change to the game should follow.
   and less, and to stay profitable the player has to carry more for less, investing well enough to
   keep buying the newest trains.
 - Supply and demand grow by tiles: every good belongs to a tile on two boards, supply and demand,
-  but faith and entertainment, which belong to none: what they are worth and how much of them is
+  but faith, entertainment and planes, which belong to none: what they are worth and how much of them is
   made and wanted never change.
   Every year two supply tiles and one demand tile go up a level, the ones the player picks, the
   lowest for picks not made, and no tile gets more than two levels above the lowest on its board.
@@ -147,9 +146,10 @@ The ideas every change to the game should follow.
 - Prices follow a price list, not a market: a tile's demand over its supply decides what a unit of
   its goods earns, it changes only when a tile goes up, and the player sees what a pick does to it
   before making it.
-- Prices start high and fall by more than half over the game: at the start little is made and
+- Prices start high and fall to about a fifth over the game: at the start little is made and
   little happens, so what there is pays well, and the more the world makes of a tile's goods the
-  less each unit earns, a fifth less for every doubling, besides its demand over its supply.
+  less each unit earns, half as much for every doubling, besides its demand over its supply.
+  Buildings make about five times as much by 2050 as in 1850.
 - At the start everything pays and everything is short, food most of all; growing towns make
   demand, and someone to sell large amounts to.
 - Most money comes from the needs of grown homes, not from food or passengers.
@@ -185,8 +185,9 @@ The ideas every change to the game should follow.
   further stage of a chain pays more. What a building earns a month at full output matters more
   than the price of a unit.
 - Every car costs something each time it leaves a stop, loaded or not, more the bigger it is, so
-  short, well-managed trains pay. A newer generation of car costs more by the Fibonacci numbers,
-  1, 2, 3, 5, 8, 13 and 21 times the first's: cheap at the start, dear at the end.
+  short, well-managed trains pay; a stop where it only takes on fuel costs nothing. A newer
+  generation of car costs more by the Fibonacci numbers, 1, 2, 3, 5, 8, 13 and 21 times the
+  first's: cheap at the start, dear at the end.
 - A home that grows wants more of everything: its reward for growing is that it uses more.
 - Blocks of flats are the reward: they take a lot of the late goods, such as cars and appliances;
   tenements take the same things, but less for each person living there.
@@ -217,20 +218,20 @@ The ideas every change to the game should follow.
   each unit made does too (food, drink, heating, common goods, faith, entertainment), plus those in
   how much more they are worth, plus half of those in how many fewer cars they fill (what goes by
   wire fills none), plus a quarter of those in how far its trade (below) is above
-  $1,330 a month, or minus where it is below. A common work gets about one doubling, a rare one
+  $2,220 a month, or minus where it is below. A common work gets about one doubling, a rare one
   two, an epic one three and a legendary one four: a multiplier earns a little more than it takes,
   a concentrator about three times as much.
 - What the railway earns on is a building's trade: the worth of all it takes and all it gives in a
   month at full output, at 1850 prices, the same measure for a farm that only gives, a works that
   takes and gives and a power plant that only takes. Its rarity sets how big it may be: up to about
-  $3,300 for a common building, $10,000 for a rare one, $26,700 for an epic one and more for a
+  $5,500 for a common building, $16,700 for a rare one, $44,600 for an epic one and more for a
   legendary one. Trade is an advantage like any other: a building with few others, like digging a
   hole and filling it again, makes up for them with a big trade, and a bakery's small trade is made
   up for by the food it multiplies.
 - A building with only one side, a raw producer that only gives or a buyer that only takes, is
   weighed by that side: one doubling for needing nothing brought or giving nothing back, plus half
-  of those in how far its trade is above $530 a month, plus half of those in how far a full car of
-  its goods is worth more than $4,000. The bonus goods it takes count in its trade. So a power
+  of those in how far its trade is above $885 a month, plus half of those in how far a full car of
+  its goods is worth more than $6,680. The bonus goods it takes count in its trade. So a power
   plant swallowing one dear good by the trainload is a great buyer and a house wanting a little of
   everything a poor one.
 - Every building loses half a doubling for every doubling of the kinds of goods it must be
@@ -245,8 +246,8 @@ The ideas every change to the game should follow.
   or fed to animals. Potatoes, fruit and grapes earn more a month and feed less.
 - Works grow by merging: three works of a kind become a big one and two big ones a mega one. A big
   works takes at least half its hex and a mega one the whole hex. A big works gives three times
-  the points and output of a small one and a mega one six times, each size a quarter more on top,
-  and a rarity rarer: a big works one and a mega one two, at most legendary.
+  the points of a small one and three and a half times its output, a mega one six times the points
+  and two and a half times a big one's output, and a rarity rarer: a big works one and a mega one two, at most legendary.
 - Whatever way a building comes up, once it stands it looks at what stands within two hexes:
   where enough of its kind stand with it, they make the next size up, as many taken in as the
   merge says, and the new one looks again, up the whole chain, homes, works and fisheries
@@ -289,9 +290,9 @@ The ideas every change to the game should follow.
   full the one that pays most. Cars weigh what they really load: from the front, each takes only
   what its engine can still pull it full of, and one with nothing light enough stays behind.
 - Physical limits shape the network: a train's fuel range makes the player build refuelling stops.
-- Running an engine costs the same every year; only station upkeep rises, by a fixed 2% a year.
-- Bigger things cost disproportionately more to keep: a station's upkeep doubles with each level
-  and rises every year.
+- Running an engine costs the same every year. A station, its levels and its storage cost a fifth
+  more with every era, and a station costs 2% of its level's price a year to keep: what building it
+  costs at level 1, what the last raise costs above that, at this era's prices.
 - The player can see why numbers changed: charts and breakdowns of prices and spending.
 - Track is a network, not links from A to B. A train always takes the shortest way through it and
   may turn round at a station.
@@ -332,13 +333,17 @@ The ideas every change to the game should follow.
   fuel market and no fuel bought at stations. What it runs on, coal, wood, diesel fuel, heavy oil or
   electricity, decides how far it goes and how long it stands for fuel. From the fifth era on it follows the real
   engine's power over its speed.
+- Every engine has a crew, paid every month whether it runs or stands: 2 people on a light engine
+  or a regional unit, 3 on a general one, 5 on a heavy freight engine and 6 on an express or the
+  maglev, each paid the era's wage, $50 when play begins and $300 in the seventh era. A long train
+  waiting for a load costs its big crew, so a small station is served best by a light engine.
 - An electric costs what a diesel of its day pulling as much would, less its share of the wires'
-  upkeep with five trains on a line of 100 cells, at least $5: wires pay from about the sixth train.
+  upkeep with five trains on a line of 100 cells, at least $10: wires pay from about the sixth train.
   Its price counts that share too.
 - An engine that burns fuel stands at every station while it takes it on: a steam engine 5 seconds and
   1 more for each car, a diesel 2 and half a second more. Loading goes on meanwhile. Electrics never
   stand for fuel.
-- Wires cost $500 a cell over single track and $25 a month to keep, and as many times more over double
+- Wires cost $500 a cell over single track and $50 a month to keep, and as many times more over double
   and quadruple track as the track itself.
 - An engine's pull is a fixed number of tonnes of its own and never grows with the cars: a
   freight engine pulls just a full train of coal in the cars of the era it comes in, so with the
@@ -387,9 +392,11 @@ The ideas every change to the game should follow.
   other very strongly, and railway works go up by the towns the player's stations serve.
 - One set of rules for the whole history: the years before play starts run on the same rules as
   play, with no special factors for them.
-- A game starts on a honeycomb of seven hexagonal lots in the middle of its place, a quarter of its
-  land. Every hex grows every month, so the time to set up a game and to run a month grows with
-  the map; a quarter of the land starts and plays about three times as fast as the whole.
+- A game starts on a honeycomb of seven hexagonal lots, as many hexes on every map, about 200 km
+  across, where its place is most worth playing: on Poland round Kraków, so that it reaches the
+  mountains. A random place starts on a quarter of its land, in its middle. Every hex grows every
+  month, so the time to set up a game and to run a month grows with the land it starts on.
+- The maps are sorted by how hard they are to build on, Balanced, Hard and Extreme, set by hand.
 - More land is bought a lot at a time, each a seventh of the starting land, at Fibonacci prices
   that keep a big map hard to get. What lies past the map's edge shows before it is bought, so
   nothing in it is a surprise.
@@ -507,9 +514,14 @@ The ideas every change to the game should follow.
   beds of vegetables, fruit trees, wells, beehives, washing and a pond inside a fence of their
   own, in parks walks, old trees and a bandstand, on squares cafes, kiosks and limes, and on
   markets stalls, each a model after a real one, with people of the age at work and at rest among
-  them. No cell has the same corner twice, cells beside each other differ, and a cell has one
-  grand thing at most, such as a fountain, a market hall or a bandstand. Nothing there hides a
-  building of its cell or turns its back to the viewer.
+  them. Most of it is plain, so that what is striking stays rare: long grass under two trees, one
+  crop from end to end, a cow at grass, a hedge and a bench, and on squares lawns, strips of grass
+  and rows of trees rather than bare paving. In some cells a fence parts one garden from the next.
+  It goes with the age as the roads do: hay carts and pigsties give way to garages, greenhouses,
+  lawns with a paddling pool, playgrounds, car parks and bus stops. No cell has the same corner
+  twice, cells beside each other differ, and a cell has one grand thing at most, such as a
+  fountain, a market hall or a bandstand. Nothing there hides a building of its cell or turns its
+  back to the viewer.
 - The roads of a town are laid stone by stone, as sharp as its buildings: setts in courses across
   them between kerbs. Where a minor river runs under one, it crosses on a low stone bridge.
 - Villages and towns are alive, and their roads tell where and when one is: who walks them, what

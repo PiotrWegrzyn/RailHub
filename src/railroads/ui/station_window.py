@@ -31,7 +31,6 @@ from railroads.sim.facilities import (
 from railroads.sim.facilities import LEVEL as FACILITY_LEVEL
 from railroads.sim.facilities import REACH as FACILITY_REACH
 from railroads.sim.facilities import USES as FACILITY_USES
-from railroads.sim.finance import STATION_PRICE
 from railroads.sim.goods import Good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import MAX_LEVEL, PLATFORM_REACH, REACH_LEVEL, Railway
@@ -430,9 +429,10 @@ def _draw_footer(
         railway.add_storage(station)
     kit.wagon_after(before, storage)
     imgui.same_line()
-    label = f"{fa.ICON_FA_ARROWS_ALT}  Move  {dollars(STATION_PRICE)}+"
+    price = railway.station_price()
+    label = f"{fa.ICON_FA_ARROWS_ALT}  Move  {dollars(price)}+"
     if _priced_button(
-        label, railway.finances.can_afford(STATION_PRICE), "Move it, keeping its trains", half
+        label, railway.finances.can_afford(price), "Move it, keeping its trains", half
     ):
         move(station)
     left = railway.platforms_left(station)

@@ -1,6 +1,7 @@
 """The menu the game opens on: start a new game with its settings chosen first, play a chapter of
 the tutorial, load a saved one, or quit."""
 
+import math
 import secrets
 from dataclasses import dataclass, field, replace
 from typing import Literal
@@ -8,6 +9,7 @@ from typing import Literal
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
+from railroads.maps import Level
 from railroads.newgame import EARLIEST_START_YEAR, allowed_start_year, world_maps_available
 from railroads.saves import SaveInfo, Saves
 from railroads.settings import MapChoice, Settings
@@ -19,8 +21,7 @@ from railroads.sim.company import (
     TARGETS,
     Difficulty,
 )
-from railroads.sim.lots import START_LOTS
-from railroads.sim.tilemap import START_SHARE
+from railroads.sim.lots import START_CELLS, START_LOTS
 from railroads.tutorial.steps import CHAPTERS
 from railroads.ui import kit
 from railroads.ui.menu_scene import MenuScene
@@ -102,15 +103,34 @@ def random_seed() -> int:
     return secrets.randbelow(SEEDS)
 
 
+# The area of a hex of a start map, 2 km across, in square kilometres.
+CELL_KM2 = 2.0**2 * math.sqrt(3) / 2
+
+
+def maps_by_level() -> list[tuple[str, list[MapChoice]]]:
+    """The maps the new game page offers, under how hard they are, the easiest first, and the
+    test maps last."""
+    groups: list[tuple[str, list[MapChoice]]] = []
+    for level in (*Level, None):
+        choices = [
+            choice
+            for choice in MapChoice
+            if choice.offered and choice.start_map and choice.start_map.level == level
+        ]
+        if choices:
+            groups.append((level or "Test", choices))
+    return groups
+
+
 def map_note(choice: MapChoice) -> str:
     """What the menu says under the chosen map: how much of it a game starts on, the seven lots
     in its middle (railroads.sim.lots), and what is on it."""
     baked = choice.start_map
     if baked is None:
         return "A mostly-land spot anywhere in the world, picked by the seed."
-    bounds = baked.bounds
-    area = round(bounds.width_km * bounds.height_km * START_SHARE, -3)
-    return f"About {area:,.0f} km² to start, in {counted(len(START_LOTS))} hexagonal lots. {baked.about}"
+    area = round(START_CELLS * CELL_KM2, -3)
+    level = "A test map" if baked.level is None else f"{baked.level}"
+    return f"{level}. About {area:,.0f} km² to start, in {counted(len(START_LOTS))} hexagonal lots. {baked.about}"
 
 
 def pay_label(difficulty: Difficulty) -> str:
@@ -313,9 +333,11 @@ class MainMenu:
     def _draw_new(self) -> MenuChoice | None:
         imgui.text("Map")
         if imgui.begin_combo("##map", self.map.value, imgui.ComboFlags_.height_large.value):
-            for choice in MapChoice:
-                if choice.offered and imgui.selectable(choice.value, self.map == choice)[0]:
-                    self.map = choice
+            for level, choices in maps_by_level():
+                imgui.separator_text(level)
+                for choice in choices:
+                    if imgui.selectable(choice.value, self.map == choice)[0]:
+                        self.map = choice
             imgui.end_combo()
         imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + MENU_WIDTH)
         imgui.text_disabled(map_note(self.map))

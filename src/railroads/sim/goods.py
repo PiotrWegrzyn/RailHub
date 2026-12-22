@@ -472,119 +472,118 @@ def need_exists(need: Need, year: int) -> bool:
     return NEED_YEARS.get(need, 0) <= year and era_come(need_era(need), year)
 
 
-# What carrying a unit of each good to a building that takes it earns (freight_of); goods left
-# out earn CARGO_PRICE. Their market price is MARKET_TIMES as much, and freight FREIGHT_SHARE of
-# that.
-CARGO_PRICE = 40.0
-MARKET_TIMES = 5.0
+# The market price of a unit of each good where its tile makes and is wanted its base, as in
+# BENCHMARK_YEAR (railroads.sim.tiles), or as it comes into the game; goods left out fetch
+# CARGO_PRICE. Carrying a unit to a building that takes it earns FREIGHT_SHARE of that.
+CARGO_PRICE = 334.0
 FREIGHT_SHARE = 0.2
 
 PRICES: Mapping[Good, float] = MappingProxyType(
     {
-        Good.WHEAT: 6,
-        Good.APPLES: 20,
-        Good.BANANAS: 20,
-        Good.DATES: 24,
-        Good.ORANGES: 21,
-        Good.SUGAR: 20,
-        Good.FISH: 22,
-        Good.CANS: 50,
-        Good.BREAD: 8,
-        Good.CLAY: 11,
-        Good.LIMESTONE: 11,
-        Good.SAND: 11,
-        Good.POTATOES: 16,
-        Good.RICE: 6,
-        Good.SOYBEANS: 16,
-        Good.MAIZE: 6,
-        Good.SOY_SAUCE: 30,
-        Good.TOFU: 16,
-        Good.MISO: 25,
-        Good.TEA: 60,
-        Good.DRIED_FISH: 30,
-        Good.CATTLE: 80,
-        Good.PIGS: 50,
-        Good.CHICKENS: 14,
-        Good.EGGS: 10,
-        Good.MILK: 18,
-        Good.DAIRY: 24,
-        Good.POTS: 40,
-        Good.STOVE_TILES: 50,
-        Good.CASTINGS: 140,
-        Good.SAUSAGES: 30,
-        Good.JUICE: 50,
-        Good.COLA: 60,
-        Good.LUXURIES: 500,
-        Good.SHEEP: 30,
-        Good.MEAT: 20,
-        Good.FLAX: 30,
-        Good.HOPS: 30,
-        Good.MACHINERY: 500,
-        Good.BRICKS: 60,
-        Good.CEMENT: 120,
-        Good.GLASS: 36,
-        Good.BEER: 18,
-        Good.VODKA: 40,
-        Good.SAKE: 32,
-        Good.LEATHER: 40,
-        Good.SHOES: 60,
-        Good.PLASTICS: 60,
-        Good.APPLIANCES: 400,
-        Good.PAPER: 50,
-        Good.NEWSPAPERS: 22,
-        Good.REFINED_SUGAR: 20,
-        Good.PORCELAIN: 50,
-        Good.COAL: 14,
-        Good.LOGS: 20,
-        Good.PLANKS: 24,
-        Good.WOOD_CHIPS: 36,
-        Good.IRON: 20,
-        Good.SALT: 12,
-        Good.WOOL: 30,
-        Good.GRAPES: 27,
-        Good.OIL: 20,
-        Good.COTTON: 41,
-        Good.COPPER: 80,
-        Good.RUBBER: 20,
-        Good.COFFEE: 12,
-        Good.STEEL: 160,
-        Good.FUEL: 24,
-        Good.GAS: 16,
-        Good.CHEMICALS: 80,
-        Good.FERTILISER: 20,
-        Good.FURNITURE: 260,
-        Good.CLOTHES: 60,
-        Good.TOOLS: 60,
-        Good.GOODS: 50,
-        Good.WINE: 90,
-        Good.HONEY: 50,
-        Good.BARRELS: 30,
-        Good.WAX: 60,
-        Good.INCENSE: 50,
-        Good.ELECTRONICS: 240,
-        Good.ELECTRICITY: 4,
-        Good.FAITH: 4,
-        Good.ENTERTAINMENT: 20,
-        Good.PASSENGERS: 25,
-        Good.MAIL: 50,
-        Good.GOLD: 400,
-        Good.DIAMONDS: 1000,
-        Good.SILVER: 130,
-        Good.FURS: 50,
-        Good.SILK: 50,
-        Good.COCOA: 21,
-        Good.CARS: 6_000,
-        Good.GUNS: 50,
-        Good.TANKS: 100_000,
-        Good.PLANES: 1_822_400,
+        Good.WHEAT: 35,
+        Good.APPLES: 175,
+        Good.BANANAS: 175,
+        Good.DATES: 295,
+        Good.ORANGES: 175,
+        Good.SUGAR: 180,
+        Good.FISH: 235,
+        Good.CANS: 175,
+        Good.BREAD: 50,
+        Good.CLAY: 65,
+        Good.LIMESTONE: 65,
+        Good.SAND: 65,
+        Good.POTATOES: 110,
+        Good.RICE: 50,
+        Good.SOYBEANS: 110,
+        Good.MAIZE: 50,
+        Good.SOY_SAUCE: 295,
+        Good.TOFU: 175,
+        Good.MISO: 175,
+        Good.TEA: 180,
+        Good.DRIED_FISH: 450,
+        Good.CATTLE: 1_200,
+        Good.PIGS: 475,
+        Good.CHICKENS: 110,
+        Good.EGGS: 175,
+        Good.MILK: 175,
+        Good.DAIRY: 295,
+        Good.POTS: 475,
+        Good.STOVE_TILES: 730,
+        Good.CASTINGS: 1_700,
+        Good.SAUSAGES: 450,
+        Good.JUICE: 295,
+        Good.COLA: 450,
+        Good.LUXURIES: 6_000,
+        Good.SHEEP: 295,
+        Good.MEAT: 235,
+        Good.FLAX: 380,
+        Good.HOPS: 380,
+        Good.MACHINERY: 4_700,
+        Good.BRICKS: 765,
+        Good.CEMENT: 780,
+        Good.GLASS: 475,
+        Good.BEER: 295,
+        Good.VODKA: 295,
+        Good.SAKE: 295,
+        Good.LEATHER: 450,
+        Good.SHOES: 450,
+        Good.PLASTICS: 285,
+        Good.APPLIANCES: 2_200,
+        Good.PAPER: 610,
+        Good.NEWSPAPERS: 295,
+        Good.REFINED_SUGAR: 110,
+        Good.PORCELAIN: 730,
+        Good.COAL: 65,
+        Good.LOGS: 95,
+        Good.PLANKS: 110,
+        Good.WOOD_CHIPS: 135,
+        Good.IRON: 110,
+        Good.SALT: 110,
+        Good.WOOL: 295,
+        Good.GRAPES: 295,
+        Good.OIL: 180,
+        Good.COTTON: 285,
+        Good.COPPER: 670,
+        Good.RUBBER: 250,
+        Good.COFFEE: 110,
+        Good.STEEL: 2_000,
+        Good.FUEL: 205,
+        Good.GAS: 115,
+        Good.CHEMICALS: 470,
+        Good.FERTILISER: 115,
+        Good.FURNITURE: 1_900,
+        Good.CLOTHES: 295,
+        Good.TOOLS: 690,
+        Good.GOODS: 550,
+        Good.WINE: 645,
+        Good.HONEY: 475,
+        Good.BARRELS: 295,
+        Good.WAX: 730,
+        Good.INCENSE: 450,
+        Good.ELECTRONICS: 1_400,
+        Good.ELECTRICITY: 15,
+        Good.FAITH: 5,
+        Good.ENTERTAINMENT: 120,
+        Good.PASSENGERS: 175,
+        Good.MAIL: 285,
+        Good.GOLD: 6_000,
+        Good.DIAMONDS: 12_500,
+        Good.SILVER: 1_700,
+        Good.FURS: 730,
+        Good.SILK: 730,
+        Good.COCOA: 175,
+        Good.CARS: 41_000,
+        Good.GUNS: 470,
+        Good.TANKS: 835_000,
+        Good.PLANES: 15_217_040,
     }
 )
 
 
 def price_of(good: Good) -> float:
     """A unit of a good's market price: what the player's own buildings sell it to their stations
-    for, MARKET_TIMES its PRICES."""
-    return MARKET_TIMES * PRICES.get(good, CARGO_PRICE)
+    for, at its PRICES."""
+    return PRICES.get(good, CARGO_PRICE)
 
 
 def freight_of(good: Good) -> float:
@@ -607,8 +606,8 @@ TRAVELLERS = (Good.PASSENGERS, Good.MAIL)
 # churches and venues that make them to the homes around.
 WIRED = frozenset({Good.ELECTRICITY, Good.FAITH, Good.ENTERTAINMENT})
 # Goods that belong to no supply or demand tile: what they are worth and how much of them is made
-# and wanted never change.
-UNTILED = frozenset({Good.FAITH, Good.ENTERTAINMENT})
+# and wanted never change, so an aircraft factory always builds one plane a month.
+UNTILED = frozenset({Good.FAITH, Good.ENTERTAINMENT, Good.PLANES})
 
 
 # How much more a building makes with all of what boosts it (boosts_of): its share of its boosts
@@ -712,10 +711,11 @@ def _inputs(recipe: Recipe, year: int) -> Mapping[Need, float]:
 
 
 # How many works of a kind merge into each next size up (railroads.sim.constructions.MERGED):
-# three into a big one and two big ones into a mega one; and how much more than they made apart
-# the merged one makes, with each size.
+# three into a big one and two big ones into a mega one; and how many times what one works makes
+# a big one and a mega one make: a big one three and a half times, a mega one two and a half times
+# what a big one does.
 MERGING = (3, 2)
-MERGE_BONUS = 1.25
+MERGED_MAKES = (3.5, 8.75)
 
 
 def merging(size: int) -> int:
@@ -759,12 +759,12 @@ MIRACLES = frozenset({BuildingKind.ST_PETERS})
 
 def _with_merged(recipes: dict[BuildingKind, Recipe]) -> dict[BuildingKind, Recipe]:
     """The recipes with those of every big and mega works: the same inputs a unit, making as
-    much as the works merged into it, and MERGE_BONUS more with each size."""
+    many times as much as one works as its size makes (MERGED_MAKES)."""
     merged = dict(recipes)
     for kind, sizes in MERGED.items():
         recipe = recipes[kind]
         for step, grown in enumerate(sizes, start=1):
-            times = merged_works(step) * MERGE_BONUS**step
+            times = MERGED_MAKES[step - 1]
             other = recipe.other and replace(recipe.other, most=recipe.other.most * times)
             merged[grown] = replace(recipe, most=recipe.most * times, other=other)
     return merged
@@ -1163,7 +1163,7 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
 # that make building materials themselves (makes_materials) builds with a unit of them for each
 # TRADE_A_MATERIAL dollars of its trade, the worth of all it takes and makes at full output. They
 # make no more for it: only what they make and sell, and these, satisfy them.
-TRADE_A_MATERIAL = 20_000.0
+TRADE_A_MATERIAL = 33_400.0
 
 
 def trade_of(recipe: Recipe) -> float:
@@ -1278,7 +1278,7 @@ _WORK_MADE: Mapping[BuildingKind, float] = {
     BuildingKind.FISH_DRYER: 5,
     BuildingKind.CATTLE_RANCH: 3,
     BuildingKind.PIG_FARM: 3,
-    BuildingKind.CHICKEN_FARM: 33,
+    BuildingKind.CHICKEN_FARM: 3,
     BuildingKind.GASWORKS: 15,
     BuildingKind.POTTER: 2,
     BuildingKind.TILE_WORKS: 15,
@@ -1336,7 +1336,7 @@ WORK_MADE: Mapping[BuildingKind, float] = MappingProxyType(
     {
         **_WORK_MADE,
         **{
-            grown: _WORK_MADE[kind] * merged_works(step) * MERGE_BONUS**step
+            grown: _WORK_MADE[kind] * MERGED_MAKES[step - 1]
             for kind, sizes in MERGED.items()
             for step, grown in enumerate(sizes, start=1)
         },

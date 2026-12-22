@@ -2,7 +2,7 @@
 every good with what it earns, who makes and wants it and what a car of it holds and is worth,
 every engine with what it can do, when and with which supply level it is sold, the real engine it is
 drawn after and its story, what each kind of engine and each fuel is for, how towns work, the target
-set for the company and going bankrupt, and why a game starts on a quarter of its place."""
+set for the company and going bankrupt, and why a game starts on a small part of its place."""
 
 from dataclasses import dataclass
 
@@ -31,7 +31,7 @@ from railroads.sim.constructions import PORT_KINDS, BuildingKind
 from railroads.sim.finance import CAR_GENERATION_STEPS, CAR_PLACE_PRICE, CAR_PLACES, CAR_TRIP_PRICE
 from railroads.sim.goods import (
     FREIGHT_SHARE,
-    MERGE_BONUS,
+    MERGED_MAKES,
     MIX_MOST,
     RANK_WEIGHT_REST,
     RANK_WEIGHTS,
@@ -39,7 +39,7 @@ from railroads.sim.goods import (
     Need,
     merged_works,
 )
-from railroads.sim.lots import AROUND, FIRST_FOR_SALE, START_LOTS, land_price
+from railroads.sim.lots import AROUND, FIRST_FOR_SALE, START_CELLS, START_LOTS, land_price
 from railroads.sim.ports import (
     DRAW_RADIUS,
     SHIP_WAGONS,
@@ -121,18 +121,23 @@ GOAL_HELP = (
 )
 MAP_HELP = (
     (
-        f"A game starts on a honeycomb of {counted(len(START_LOTS))} big hexagons, or lots, in the"
-        f" middle of its place, holding {share_of(START_SHARE)} of it: one lot in the middle and"
-        f" {counted(len(AROUND))} around it, each about 140 km"
-        " across on Poland."
+        f"A game starts on a honeycomb of {counted(len(START_LOTS))} big hexagons, or lots,"
+        f" {START_CELLS:,} hexes about 200 km across on every map: one lot in the middle and"
+        f" {counted(len(AROUND))} around it, each about 80 km across. Each map starts where its"
+        " place is most worth playing, such as round Kraków on Poland, from the uplands to the"
+        " Tatras. A random place in the world starts on"
+        f" {share_of(START_SHARE)} of its land, in its middle."
+    ),
+    (
+        "The new game page sorts the maps by how hard they are to build on, Balanced, Hard and"
+        " Extreme."
     ),
     (
         f"Every hex of the map grows every month, from the year {HISTORY_START} before play and"
         " all through it, so the time to set up a new game and to run each month grows with the"
-        " map: twice the land takes about twice as long. A quarter of the land sets up and runs about three"
-        " times as fast as the whole place: Poland's towns grow to 1850 in about 3 seconds"
-        " instead of 10 on a fast computer, and a month takes about 25 ms instead of 70. In the"
-        " browser both take about twice as long."
+        " map: twice the land takes about twice as long. That is why a game starts on a small"
+        " part of its place: Poland's towns grow to 1850 in about 3.5 seconds on a fast computer,"
+        " and a month takes about 27 ms. In the browser both take about twice as long."
     ),
     (
         "The land around it can be bought a lot at a time, each"
@@ -183,7 +188,7 @@ CARS_NOTE = (
     " next generation, and an engine pulls cars up to the generation its row on the Engines tab"
     " gives. Compare goods by what a car of them is worth, not only by the price of a unit."
     f" Every car costs {dollars(CAR_TRIP_PRICE)} each time its train leaves a stop, loaded or"
-    f" not, times {', '.join(f'{step:g}' for step in CAR_GENERATION_STEPS)} for generations 1"
+    f" not, but not a stop only for fuel, times {', '.join(f'{step:g}' for step in CAR_GENERATION_STEPS)} for generations 1"
     f" to {len(CAR_GENERATION_STEPS)}, and {dollars(CAR_PLACE_PRICE)} more for every"
     f" {CAR_PLACES} units it holds. From era {MIXED_CARS_ERA} a car can take whichever of up to"
     f" {MIX_MOST} goods of any kinds pays best."
@@ -217,9 +222,9 @@ BUILDINGS_NOTE = (
     + f" and each one after them {RANK_WEIGHT_REST:g}; bonus goods can lift it above 100%."
     " Homes want twice what they must have, the second half a bonus. Works merge as they"
     f" gather: {merged_works(1)} works of a kind become a big one, making"
-    f" {merged_works(1) * MERGE_BONUS:g} times as much as one, and"
+    f" {MERGED_MAKES[0]:g} times as much as one, and"
     f" {merged_works(2) // merged_works(1)} big ones a mega one, making"
-    f" {merged_works(2) * MERGE_BONUS**2:.3g} times as much."
+    f" {MERGED_MAKES[1]:g} times as much."
     " Right click a building on the map to see what it traded last month: red lines come from"
     " every place that brought it something, or whose goods a works still had in stock, green ones"
     " go to every place that took what it made."

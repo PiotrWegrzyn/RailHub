@@ -43,14 +43,11 @@ class Land:
     most_latitude: float | None = None
     # Only inside this box of longitude and latitude: west, east, south, north.
     region: tuple[float, float, float, float] | None = None
-    # Flat grassland weighs this much more, but where anything stands already only one turn in
-    # this many goes ahead.
-    open_field: float = 1.0
 
     @property
     def on_vegetation(self) -> bool:
         """Whether its weights change as forests come and go."""
-        return bool(self.vegetation) or self.open_field != 1.0 or self.on_forest_nearby
+        return bool(self.vegetation) or self.on_forest_nearby
 
     @property
     def on_forest_nearby(self) -> bool:
@@ -121,7 +118,6 @@ class Land:
             west, east, south, north = self.region
             lon, lat = around.longitude, around.latitude
             weight = weight * ((lon >= west) & (lon <= east) & (lat >= south) & (lat <= north))
-        weight = weight * np.where(around.open_flat_grass, self.open_field, 1.0)
         return np.where(around.land, weight, 0.0)
 
 
@@ -202,10 +198,6 @@ class Surroundings:
         around = self.terrain_around
         open_water = self.real & ((around == Terrain.SEA) | (around == Terrain.LAKE))
         return (self.relief == Relief.FLAT) & ~open_water.any(axis=0)
-
-    @cached_property
-    def open_flat_grass(self) -> npt.NDArray[np.bool_]:
-        return (self.relief == Relief.FLAT) & (self.vegetation == Vegetation.GRASS)
 
     @cached_property
     def _lonlat(self) -> tuple[FloatArray, FloatArray]:

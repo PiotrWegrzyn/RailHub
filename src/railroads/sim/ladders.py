@@ -37,15 +37,7 @@ from railroads.sim.tilemap import Relief, Temperature, Terrain, Vegetation
 # population points around them or more are pulled down, and none grow there.
 FARMS_CROWDED_OUT = 7
 
-# How much likelier farms, orchards and other fields are on open flat grassland with nothing
-# built on it.
-OPEN_FIELD = 10.0
-
 TRADE_EVERY_MONTHS = 1
-
-# Factories gather into districts: industry nearby draws more of them only from this many points,
-# more than a lone steel mill, and then strongly, so that they meet and merge.
-FACTORIES_DRAW_FROM = 5
 
 # Growth chances are written in these, so that they read without a row of zeros.
 CHANCE_UNIT = 7.5e-8
@@ -61,15 +53,15 @@ JEWELLERS_APART = 10
 PASSENGERS_PER_POINT: Mapping[Points, float] = MappingProxyType(
     {
         Points.POPULATION: 0.6,
-        Points.FOOD: 3.0,
-        Points.TIMBER: 3.0,
-        Points.ORE: 6.0,
-        Points.OIL: 6.0,
-        Points.INDUSTRY: 6.0,
-        Points.TRADE: 11.0,
-        Points.CORPORATE: 12.0,
-        Points.ENTERTAINMENT: 12.0,
-        Points.MILITARY: 12.0,
+        Points.FOOD: 0.3,
+        Points.TIMBER: 0.3,
+        Points.ORE: 1.0,
+        Points.OIL: 1.0,
+        Points.INDUSTRY: 1.0,
+        Points.TRADE: 5.0,
+        Points.CORPORATE: 3.0,
+        Points.ENTERTAINMENT: 4.0,
+        Points.MILITARY: 2.0,
         Points.AIR: 120.0,
         Points.WORSHIP: 0.6,
     }
@@ -289,8 +281,8 @@ def _merges(ladder: Ladder) -> Ladder:
 
 
 # Built land: towns and the factories that follow them.
-# People settle by water, and few clear a forest to live in it. A house on its own draws no
-# more; two or more nearby start a town.
+# People settle by water, and few clear a forest to live in it. Every
+# house draws more, so that they gather into towns.
 TOWN_LAND = Land(
     vegetation={Vegetation.BARREN: 0.5, Vegetation.FOREST: 0.3},
     relief={Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.2},
@@ -309,13 +301,12 @@ TOWNS = Ladder(
     kinds=(BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS),
     land=TOWN_LAND,
     base=20,
-    own_pull=4000,
+    own_pull=4_000,
     merges={
         BuildingKind.HOUSE: Merge(needed=9, pulled_down=6),
         BuildingKind.TENEMENT: Merge(needed=6, pulled_down=3),
     },
     skyscrapers=True,
-    draws_from=2,
 )
 
 # Farms want open, empty, flat, mild grassland by water, on the edge of towns to feed and among
@@ -324,14 +315,14 @@ TOWNS = Ladder(
 FARMS = Ladder(
     kinds=(BuildingKind.FARM,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.02},
-        relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
+        vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.2, Temperature.HOT: 0.6},
         water={Terrain.RIVER: 4.0, Terrain.LAKE: 4.0},
-        open_field=OPEN_FIELD,
     ),
     base=3.15,
     crowded_at=FARMS_CROWDED_OUT,
+    own_pull=12.6,
 )
 
 # Apple orchards grow on flat land, better on hills, by water, never in mountains; hardly any in
@@ -340,13 +331,13 @@ ORCHARDS = Ladder(
     kinds=(BuildingKind.ORCHARD,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
-        vegetation={Vegetation.BARREN: 0.2, Vegetation.FOREST: 0.1},
-        relief={Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        vegetation={Vegetation.BARREN: 0.2, Vegetation.FOREST: 0.1, Vegetation.GRASS: 10.0},
+        relief={Relief.HILLS: 0.3, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.05, Temperature.HOT: 0.01},
         water={Terrain.RIVER: 3.0, Terrain.LAKE: 3.0},
-        open_field=OPEN_FIELD,
     ),
     base=1.51,
+    own_pull=6.04,
 )
 
 # Date palms grow in hot desert, few away from water and many at an oasis by a river or a lake.
@@ -360,6 +351,7 @@ DATE_PALMS = Ladder(
         water={Terrain.RIVER: 20.0, Terrain.LAKE: 20.0},
     ),
     base=2.27,
+    own_pull=9.08,
 )
 
 # Bananas grow in the jungle, as much on the flat as on hills.
@@ -371,13 +363,15 @@ BANANA_PLANTATIONS = Ladder(
         relief={Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
     ),
     base=11.34,
+    own_pull=45.36,
 )
 
 # Cocoa grows in the jungle's shade, as bananas do, a little rarer.
-COCOA_PLANTATIONS = replace(BANANA_PLANTATIONS, kinds=(BuildingKind.COCOA_PLANTATION,), base=6)
+COCOA_PLANTATIONS = replace(
+    BANANA_PLANTATIONS, kinds=(BuildingKind.COCOA_PLANTATION,), base=6, own_pull=24
+)
 
 # Trappers hunt furs in cold forests far from towns; mink farms, from 1900, breed them on cold
 # and mild grassland.
@@ -391,18 +385,19 @@ TRAPPERS = Ladder(
     base=2,
     most_per_cell=1,
     most_nearby=2,
+    own_pull=8,
 )
 MINK_FARMS = Ladder(
     kinds=(BuildingKind.MINK_FARM,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.2},
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.2, Vegetation.GRASS: 10.0},
         relief={Relief.MOUNTAINS: 0.0},
         temperature={Temperature.HOT: 0.0},
-        open_field=OPEN_FIELD,
     ),
     base=1,
     from_year=1900,
     crowded_at=FARMS_CROWDED_OUT,
+    own_pull=4,
 )
 
 # Mulberries for the silkworms grow only where it is warm, never in the cold, the forest or
@@ -411,12 +406,12 @@ SILK_FARMS = Ladder(
     kinds=(BuildingKind.SILK_FARM,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
-        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0},
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0, Vegetation.GRASS: 10.0},
         relief={Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.6, Temperature.HOT: 1.0},
-        open_field=OPEN_FIELD,
     ),
     base=0.03,
+    own_pull=0.12,
 )
 
 # Oranges want hot, green land: not the desert, not the jungle, as much on the flat as on hills.
@@ -426,28 +421,28 @@ ORANGE_FARMS = Ladder(
     kinds=(BuildingKind.ORANGE_FARM,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
-        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0},
-        relief={Relief.MOUNTAINS: 0.0},
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0, Vegetation.GRASS: 10.0},
+        relief={Relief.HILLS: 0.3, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
     ),
     base=1.51,
+    own_pull=6.04,
 )
 
-# Vines grow on warm, sunny hillsides, less on the flat, never in the cold, the forest or the
+# Vines grow in the warm, as often on hillsides as on the flat, never in the cold, the forest or the
 # desert: rare, a handful to a map.
 VINEYARDS = Ladder(
     kinds=(BuildingKind.VINEYARD,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
-        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0},
-        relief={Relief.FLAT: 0.5, Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.0, Vegetation.GRASS: 10.0},
+        relief={Relief.FLAT: 0.5, Relief.HILLS: 0.5, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.8, Temperature.HOT: 1.0},
         water={Terrain.RIVER: 1.5, Terrain.LAKE: 1.5},
-        open_field=OPEN_FIELD,
     ),
     base=0.1,
+    own_pull=0.4,
 )
 
 # Sugar grows on open, flat land wherever it is not cold: beet in mild lands, cane in hot ones.
@@ -455,13 +450,13 @@ SUGAR_FIELDS = Ladder(
     kinds=(BuildingKind.SUGAR,),
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
-        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02},
-        relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
+        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.6, Temperature.HOT: 1.0},
         water={Terrain.RIVER: 3.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
     ),
     base=0.8775,
+    own_pull=3.51,
 )
 
 # Mines are dug in and beside mountains and in hills, where finding ore draws more digging nearby,
@@ -479,6 +474,7 @@ MINES = Ladder(
     most_per_cell=2,
     most_nearby=8,
     from_year=1700,
+    own_pull=80.64,
 )
 # Copper is dug on the same land as coal, about an eighth as readily.
 COPPER_MINES = Ladder(
@@ -487,6 +483,7 @@ COPPER_MINES = Ladder(
     base=2.52,
     most_per_cell=1,
     most_nearby=2,
+    own_pull=10.08,
 )
 # Silver is dug on mining land as gold is, far less often than iron.
 SILVER_MINES = Ladder(
@@ -495,6 +492,7 @@ SILVER_MINES = Ladder(
     base=0.2,
     most_per_cell=1,
     most_nearby=1,
+    own_pull=0.8,
 )
 IRON_MINES = Ladder(
     kinds=(BuildingKind.IRON_MINE,),
@@ -502,6 +500,7 @@ IRON_MINES = Ladder(
     base=0.432,
     most_per_cell=1,
     most_nearby=2,
+    own_pull=1.728,
 )
 
 # Logging camps stand in forests with at least four forest cells around them and flat open land
@@ -522,7 +521,7 @@ LOGGING_CAMPS = Ladder(
         forest_share=True,
     ),
     base=38.9,
-    own_pull=2020,
+    own_pull=2_020,
     most_per_cell=1,
     most_nearby=3,
 )
@@ -542,6 +541,7 @@ PORTS = Ladder(
     },
     most_per_cell=1,
     one_per_cell=True,
+    own_pull=12,
 )
 
 # FISHERIES_PER_PORT fisheries within two hexes merge into a port, however few live there, in a
@@ -559,7 +559,7 @@ FISHERIES = Ladder(
         minor_rivers=False,
     ),
     base=90,
-    own_pull=1100,
+    own_pull=1_100,
     merges={
         BuildingKind.FISHERY: Merge(FISHERIES_PER_PORT, FISHERIES_PER_PORT, into=BuildingKind.PORT)
     },
@@ -575,8 +575,8 @@ FACTORIES = Ladder(
         BuildingKind.FACTORY: Merge(needed=merging(1), pulled_down=merging(1)),
         BuildingKind.BIG_FACTORY: Merge(needed=merging(2), pulled_down=merging(2)),
     },
-    draws_from=FACTORIES_DRAW_FROM,
     from_year=1780,
+    own_pull=161.6,
 )
 
 # Canneries can the fruit of nearby orchards, palms, plantations and sugar fields with steel, and
@@ -588,6 +588,7 @@ FOOD_PLANTS = _merges(
         base=1.44,
         needs={Points.FOOD: 1},
         from_year=1810,
+        own_pull=20_800,
     )
 )
 
@@ -603,6 +604,7 @@ STEEL_MILLS = _merges(
             water={Terrain.RIVER: 1.5, Terrain.LAKE: 1.2, Terrain.SEA: 1.2},
         ),
         base=5.6,
+        own_pull=53_767.22,
     )
 )
 
@@ -615,6 +617,7 @@ SHIPYARDS = Ladder(
     ),
     base=40,
     needs={Points.TRADE: 1},
+    own_pull=4_848,
 )
 
 
@@ -625,6 +628,7 @@ def _works(
     land_cells_each: int | None = None,
     base: float = 0.0,
     starving_years: int | None = None,
+    own_pull: float = 0.0,
 ) -> Ladder:
     """A works that opens anywhere by chance, a little likelier where people and industry are,
     whether or not its inputs are near."""
@@ -637,6 +641,7 @@ def _works(
             from_year=from_year,
             land_cells_each=land_cells_each,
             starving_years=starving_years,
+            own_pull=own_pull,
         )
     )
 
@@ -652,6 +657,7 @@ OIL_WELLS = Ladder(
     base=0.2,
     most_per_cell=1,
     most_nearby=2,
+    own_pull=0.8,
 )
 # Salt is panned from the sea and salt lakes and mined in hills and mountains.
 SALT_WORKS = Ladder(
@@ -664,6 +670,7 @@ SALT_WORKS = Ladder(
     base=0.2,
     most_per_cell=1,
     most_nearby=1,
+    own_pull=0.8,
 )
 # Gold and diamonds are dug on mining land as silver is, far less often.
 GOLD_MINES = Ladder(
@@ -672,6 +679,7 @@ GOLD_MINES = Ladder(
     base=0.08,
     most_per_cell=1,
     most_nearby=1,
+    own_pull=0.32,
 )
 DIAMOND_MINES = Ladder(
     kinds=(BuildingKind.DIAMOND_MINE,),
@@ -679,6 +687,7 @@ DIAMOND_MINES = Ladder(
     base=0.024,
     most_per_cell=1,
     most_nearby=1,
+    own_pull=0.096,
 )
 # Cotton grows on hot open plains, best watered by a river.
 COTTON_FIELDS = Ladder(
@@ -686,11 +695,12 @@ COTTON_FIELDS = Ladder(
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.0},
-        relief={Relief.HILLS: 0.0, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.NORMAL: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 1.5},
     ),
     base=2,
+    own_pull=8,
 )
 # Coffee grows on hot hills, in the shade of the forest as well as in the open.
 COFFEE_PLANTATIONS = Ladder(
@@ -703,6 +713,7 @@ COFFEE_PLANTATIONS = Ladder(
     ),
     base=1.0,
     from_year=1700,
+    own_pull=4,
 )
 # Rubber trees are tapped in the jungle, off the mountains.
 RUBBER_PLANTATIONS = Ladder(
@@ -715,6 +726,7 @@ RUBBER_PLANTATIONS = Ladder(
     base=0.5,
     most_per_cell=1,
     most_nearby=2,
+    own_pull=2,
 )
 # Incense trees stand in hot deserts, best on their hills.
 INCENSE_GROVES = Ladder(
@@ -727,6 +739,7 @@ INCENSE_GROVES = Ladder(
     base=0.2,
     most_per_cell=1,
     most_nearby=1,
+    own_pull=0.8,
 )
 # Rare resources, each where the land suits it.
 RESOURCES = (
@@ -754,6 +767,7 @@ MILITARY = Ladder(
         BuildingKind.BASE: Merge(needed=merging(2), pulled_down=merging(2)),
     },
     from_year=1800,
+    own_pull=24,
 )
 
 # Parish churches go up in every town (TownLevel), spaced out, and rise with it: a basilica in a
@@ -777,6 +791,7 @@ CHURCHES = Ladder(
         BuildingKind.BASILICA: Rise(TownLevel.BIG_CITY),
         BuildingKind.CATHEDRAL: Rise(TownLevel.METROPOLIS, only_one=True),
     },
+    own_pull=1_000,
 )
 
 # A few hives out on green land among the farms.
@@ -791,6 +806,7 @@ BEEKEEPERS = Ladder(
     base=0.351,
     most_per_cell=1,
     most_nearby=1,
+    own_pull=1.404,
 )
 
 # Gasworks make town gas out of coal from 1820, the likelier the more industry is
@@ -802,6 +818,7 @@ GASWORKS = _merges(
         base=1.08,
         from_year=1820,
         starving_years=250,
+        own_pull=53_767.22,
     )
 )
 
@@ -812,13 +829,16 @@ _BAKERY = Ladder(
     land=TOWN_LAND,
     base=12.8,
     needs={Points.POPULATION: TownLevel.VILLAGE},
+    own_pull=20_800,
 )
 
 BAKERIES = _merges(_BAKERY)
 
 # Butchers open in villages from 1600, the likelier the more people live around, like bakeries but
 # less often, about one to five bakeries.
-BUTCHERS = _merges(replace(_BAKERY, kinds=(BuildingKind.MEAT_FACTORY,), base=8, from_year=1600))
+BUTCHERS = _merges(
+    replace(_BAKERY, kinds=(BuildingKind.MEAT_FACTORY,), base=8, from_year=1600, own_pull=20_800)
+)
 
 # Town crafts that come up, like bakeries, the likelier the more people live around: potters and
 # dairies as often as other crafts; tile works, foundries and sausage makers, which need two
@@ -833,6 +853,7 @@ def _town_craft(
     from_year: int = 0,
     least_people: int = 0,
     starving_years: int | None = None,
+    own_pull: float = 0.0,
 ) -> Ladder:
     return _merges(
         Ladder(
@@ -842,29 +863,36 @@ def _town_craft(
             needs={Points.POPULATION: least_people} if least_people else {},
             from_year=from_year,
             starving_years=starving_years,
+            own_pull=own_pull,
         )
     )
 
 
 TOWN_CRAFTS = (
-    _town_craft(BuildingKind.POTTER, 6.408, least_people=TownLevel.VILLAGE, starving_years=250),
-    _town_craft(BuildingKind.DAIRY, 1.2, least_people=TownLevel.VILLAGE),
-    _town_craft(BuildingKind.TILE_WORKS, 0.2592, 0, TownLevel.TOWN, 250),
-    _town_craft(BuildingKind.FOUNDRY, 1.44, 1800, starving_years=50),
-    _town_craft(BuildingKind.SAUSAGE_MAKER, 4.8, 1850, TownLevel.TOWN, 50),
-    _town_craft(BuildingKind.TOFU_MAKER, 3.6, least_people=TownLevel.VILLAGE),
-    _town_craft(BuildingKind.MISO_MAKER, 3.6, least_people=TownLevel.VILLAGE),
-    _town_craft(BuildingKind.FISH_DRYER, 7.2, least_people=TownLevel.VILLAGE),
-    _town_craft(BuildingKind.JUICE_WORKS, 2.4, 1870, starving_years=50),
-    _town_craft(BuildingKind.COLA_BOTTLER, 0.72, starving_years=50),
-    _town_craft(BuildingKind.CARPET_WEAVER, 1.44, 1700, TownLevel.TOWN, 250),
-    _town_craft(BuildingKind.SCULPTOR, 4.8, 0, TownLevel.TOWN, 250),
-    _town_craft(BuildingKind.PERFUMERY, 1.44, 1700, TownLevel.CITY, 250),
-    _town_craft(BuildingKind.CHOCOLATE_FACTORY, 3.2, 1830, TownLevel.TOWN, 250),
-    _town_craft(BuildingKind.CRYSTAL_GLASSWORKS, 1.44, 1700, TownLevel.CITY, 250),
-    _town_craft(BuildingKind.CLOCK_MAKER, 7.2, 1880, TownLevel.CITY, 50),
-    _town_craft(BuildingKind.MIRROR_MAKER, 7.2, 1700, TownLevel.CITY, 50),
-    _town_craft(BuildingKind.SADDLER, 1.44, 0, TownLevel.TOWN, 250),
+    _town_craft(
+        BuildingKind.POTTER,
+        6.408,
+        least_people=TownLevel.VILLAGE,
+        starving_years=250,
+        own_pull=20_800,
+    ),
+    _town_craft(BuildingKind.DAIRY, 1.2, least_people=TownLevel.VILLAGE, own_pull=20_800),
+    _town_craft(BuildingKind.TILE_WORKS, 0.2592, 0, TownLevel.TOWN, 250, own_pull=20_800),
+    _town_craft(BuildingKind.FOUNDRY, 1.44, 1800, starving_years=50, own_pull=53_767.22),
+    _town_craft(BuildingKind.SAUSAGE_MAKER, 4.8, 1850, TownLevel.TOWN, 50, own_pull=20_800),
+    _town_craft(BuildingKind.TOFU_MAKER, 3.6, least_people=TownLevel.VILLAGE, own_pull=20_800),
+    _town_craft(BuildingKind.MISO_MAKER, 3.6, least_people=TownLevel.VILLAGE, own_pull=20_800),
+    _town_craft(BuildingKind.FISH_DRYER, 7.2, least_people=TownLevel.VILLAGE, own_pull=20_800),
+    _town_craft(BuildingKind.JUICE_WORKS, 2.4, 1870, starving_years=50, own_pull=20_800),
+    _town_craft(BuildingKind.COLA_BOTTLER, 0.72, starving_years=50, own_pull=58.176),
+    _town_craft(BuildingKind.CARPET_WEAVER, 1.44, 1700, TownLevel.TOWN, 250, own_pull=20_800),
+    _town_craft(BuildingKind.SCULPTOR, 4.8, 0, TownLevel.TOWN, 250, own_pull=19.2),
+    _town_craft(BuildingKind.PERFUMERY, 1.44, 1700, TownLevel.CITY, 250, own_pull=5.76),
+    _town_craft(BuildingKind.CHOCOLATE_FACTORY, 3.2, 1830, TownLevel.TOWN, 250, own_pull=129.28),
+    _town_craft(BuildingKind.CRYSTAL_GLASSWORKS, 1.44, 1700, TownLevel.CITY, 250, own_pull=58.176),
+    _town_craft(BuildingKind.CLOCK_MAKER, 7.2, 1880, TownLevel.CITY, 50, own_pull=20_800),
+    _town_craft(BuildingKind.MIRROR_MAKER, 7.2, 1700, TownLevel.CITY, 50, own_pull=20_800),
+    _town_craft(BuildingKind.SADDLER, 1.44, 0, TownLevel.TOWN, 250, own_pull=20_800),
 )
 
 # Buildings that only buy: manors in cities, theatres and hospitals, from 1850, in big cities
@@ -872,7 +900,9 @@ TOWN_CRAFTS = (
 # each one to a neighbourhood and the likelier the more people live around.
 
 
-def _town_sight(kind: BuildingKind, base: float, least_people: int, from_year: int = 0) -> Ladder:
+def _town_sight(
+    kind: BuildingKind, base: float, least_people: int, from_year: int = 0, own_pull: float = 0.0
+) -> Ladder:
     return Ladder(
         kinds=(kind,),
         land=TOWN_LAND,
@@ -881,28 +911,29 @@ def _town_sight(kind: BuildingKind, base: float, least_people: int, from_year: i
         most_per_cell=1,
         most_nearby=1,
         from_year=from_year,
+        own_pull=own_pull,
     )
 
 
 TOWN_SIGHTS = (
-    _town_sight(BuildingKind.MANOR, 4, TownLevel.CITY),
-    _town_sight(BuildingKind.THEATRE, 4, TownLevel.BIG_CITY),
-    _town_sight(BuildingKind.HOSPITAL, 4, TownLevel.BIG_CITY, 1850),
+    _town_sight(BuildingKind.MANOR, 4, TownLevel.CITY, own_pull=128),
+    _town_sight(BuildingKind.THEATRE, 4, TownLevel.BIG_CITY, own_pull=80),
+    _town_sight(BuildingKind.HOSPITAL, 4, TownLevel.BIG_CITY, 1850, own_pull=80),
 )
 
 # Potatoes like cool, open plains; they feed houses and the distilleries.
 POTATO_FARMS = Ladder(
     kinds=(BuildingKind.POTATO_FARM,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02},
-        relief={Relief.HILLS: 0.8, Relief.MOUNTAINS: 0.0},
+        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
+        relief={Relief.HILLS: 0.2, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.NORMAL: 0.8, Temperature.HOT: 0.05},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
     ),
     base=6.05,
     crowded_at=FARMS_CROWDED_OUT,
     from_year=POTATO_YEAR,
+    own_pull=24.2,
 )
 
 # Rice grows only in warm lands, within RICE_LATITUDE degrees of the equator, on flat land and in
@@ -913,15 +944,15 @@ RICE_LATITUDE = 41.0
 RICE_PADDIES = Ladder(
     kinds=(BuildingKind.RICE_PADDY,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.0},
-        relief={Relief.HILLS: 0.8, Relief.MOUNTAINS: 0.0},
+        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.0, Vegetation.GRASS: 10.0},
+        relief={Relief.HILLS: 0.3, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.HOT: 1.2},
         water={Terrain.LAND: 1.0, Terrain.SEA: 1.0, Terrain.RIVER: 4.0, Terrain.LAKE: 4.0},
-        open_field=OPEN_FIELD,
         most_latitude=RICE_LATITUDE,
     ),
     base=3.15,
     crowded_at=FARMS_CROWDED_OUT,
+    own_pull=12.6,
 )
 
 # Soy is grown only in East Asia (SOY_REGION: China, Korea, Japan, Manchuria and the north of
@@ -931,15 +962,15 @@ SOY_REGION = (95.0, 150.0, 18.0, 50.0)
 SOY_FIELDS = Ladder(
     kinds=(BuildingKind.SOY_FIELD,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02},
-        relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
+        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
         region=SOY_REGION,
     ),
     base=1.053,
     crowded_at=FARMS_CROWDED_OUT,
+    own_pull=4.212,
 )
 
 # Maize wants a warm, frost-free summer on open grassland: the mild plains of the Ukraine, France,
@@ -951,18 +982,18 @@ SOY_FIELDS = Ladder(
 MAIZE_FIELDS = Ladder(
     kinds=(BuildingKind.MAIZE_FIELD,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.05},
-        relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
+        vegetation={Vegetation.BARREN: 0.05, Vegetation.FOREST: 0.05, Vegetation.GRASS: 10.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0, Temperature.HOT: 1.2},
         water={Terrain.RIVER: 2.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
     ),
     base=1.4,
     crowded_at=FARMS_CROWDED_OUT,
+    own_pull=5.6,
 )
 
 # Tea grows in the warm, wet south and east of Asia (TEA_REGION: India, Ceylon, southern China,
-# Japan, Java), best on hillsides, never in desert, the cold or mountains.
+# Japan, Java), seldom on hillsides, never in desert, the cold or mountains.
 TEA_REGION = (65.0, 150.0, -10.0, 36.0)
 
 TEA_PLANTATIONS = Ladder(
@@ -970,24 +1001,25 @@ TEA_PLANTATIONS = Ladder(
     crowded_at=FARMS_CROWDED_OUT,
     land=Land(
         vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.2},
-        relief={Relief.FLAT: 0.3, Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        relief={Relief.FLAT: 0.3, Relief.HILLS: 0.3, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.0},
         water={Terrain.RIVER: 1.5, Terrain.LAKE: 1.5},
         region=TEA_REGION,
     ),
     base=0.6311,
+    own_pull=2.5244,
 )
 
-# Cattle graze open grassland and hills, the hot savanna as well as the mild plains.
+# Cattle graze open grassland, seldom hills, the hot savanna as well as the mild plains.
 CATTLE_RANCHES = Ladder(
     kinds=(BuildingKind.CATTLE_RANCH,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.05},
-        relief={Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.0},
-        open_field=OPEN_FIELD,
+        vegetation={Vegetation.BARREN: 0.1, Vegetation.FOREST: 0.05, Vegetation.GRASS: 10.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
     ),
     base=0.261,
     crowded_at=FARMS_CROWDED_OUT,
+    own_pull=1.044,
 )
 
 # Pig farms and chicken farms keep to the same land as cattle, but away from the heat; pigs are a
@@ -997,52 +1029,57 @@ PIG_FARMS = replace(
     kinds=(BuildingKind.PIG_FARM,),
     land=replace(CATTLE_RANCHES.land, temperature={Temperature.HOT: 0.3}),
     base=0.135,
+    own_pull=0.54,
 )
-CHICKEN_FARMS = replace(PIG_FARMS, kinds=(BuildingKind.CHICKEN_FARM,), base=0.2565)
+CHICKEN_FARMS = replace(
+    PIG_FARMS,
+    kinds=(BuildingKind.CHICKEN_FARM,),
+    land=replace(PIG_FARMS.land, relief={Relief.HILLS: 0.2, Relief.MOUNTAINS: 0.0}),
+    base=0.2565,
+    own_pull=1.026,
+)
 
 # Sheep graze dry steppe and hills, scattered like any farm, rarely in the heat or the cold.
 SHEEP_FARMS = Ladder(
     kinds=(BuildingKind.SHEEP_FARM,),
     land=Land(
         vegetation={Vegetation.BARREN: 1.5, Vegetation.FOREST: 0.05},
-        relief={Relief.HILLS: 1.5, Relief.MOUNTAINS: 0.0},
+        relief={Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.1, Temperature.HOT: 0.1},
     ),
     base=1.0,
     crowded_at=FARMS_CROWDED_OUT,
+    own_pull=4,
 )
 
 # Flax wants cool, wet land by rivers and lakes.
 FLAX_FIELDS = Ladder(
     kinds=(BuildingKind.FLAX_FIELD,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.02},
-        relief={Relief.HILLS: 0.6, Relief.MOUNTAINS: 0.0},
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.02, Vegetation.GRASS: 10.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.NORMAL: 0.6, Temperature.HOT: 0.0},
         water={Terrain.LAND: 0.3, Terrain.RIVER: 3.0, Terrain.LAKE: 2.0},
-        open_field=OPEN_FIELD,
     ),
     base=0.1013,
     crowded_at=FARMS_CROWDED_OUT,
+    own_pull=0.4052,
 )
 
 # Hop gardens stand near towns, whose brewers buy them.
 HOP_GARDENS = Ladder(
     kinds=(BuildingKind.HOP_GARDEN,),
     land=Land(
-        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.05},
-        relief={Relief.HILLS: 0.9, Relief.MOUNTAINS: 0.0},
+        vegetation={Vegetation.BARREN: 0.0, Vegetation.FOREST: 0.05, Vegetation.GRASS: 10.0},
+        relief={Relief.HILLS: 0.1, Relief.MOUNTAINS: 0.0},
         temperature={Temperature.COLD: 0.3, Temperature.HOT: 0.2},
-        open_field=OPEN_FIELD,
     ),
     base=0.19,
     crowded_at=FARMS_CROWDED_OUT,
+    own_pull=0.76,
 )
 
-# Clay is dug in river lowlands, limestone cut from hills, sand dug by the sea and rivers. Clay and
-# sand pits breed by railroads.sim.breeding.PITS_PULL, a served limestone quarry a little faster
-# than a farm.
-QUARRIES_PULL = 15.0
+# Clay is dug in river lowlands, limestone cut from hills, sand dug by the sea and rivers.
 
 CLAY_PITS = Ladder(
     kinds=(BuildingKind.CLAY_PIT,),
@@ -1053,6 +1090,7 @@ CLAY_PITS = Ladder(
     ),
     base=0.54,
     most_per_cell=1,
+    own_pull=50_000,
 )
 
 LIMESTONE_QUARRIES = Ladder(
@@ -1062,7 +1100,7 @@ LIMESTONE_QUARRIES = Ladder(
         relief={Relief.FLAT: 0.02, Relief.HILLS: 1.0, Relief.MOUNTAINS: 0.4},
     ),
     base=0.4,
-    own_pull=QUARRIES_PULL,
+    own_pull=15,
     most_per_cell=1,
 )
 
@@ -1075,6 +1113,7 @@ SAND_PITS = Ladder(
     ),
     base=0.675,
     most_per_cell=1,
+    own_pull=50_000,
 )
 
 # Taverns pour a lot of beer and vodka, one to a neighbourhood, in villages (TownLevel), and come up
@@ -1088,6 +1127,7 @@ TAVERNS = Ladder(
     needs={Points.POPULATION: TownLevel.VILLAGE},
     most_per_cell=1,
     most_nearby=1,
+    own_pull=240,
 )
 
 CLUBS = replace(
@@ -1096,6 +1136,7 @@ CLUBS = replace(
     base=150,
     needs={Points.POPULATION: TownLevel.CITY},
     from_year=1900,
+    own_pull=1_800,
 )
 
 # Sushi huts are a rare treat of grown towns: they serve a lot of fish and rice, only in towns
@@ -1112,6 +1153,7 @@ SUSHI_HUTS = replace(
     needs={Points.POPULATION: TownLevel.TOWN},
     apart=SUSHI_APART,
     land_cells_each=SUSHI_LAND_CELLS,
+    own_pull=24,
 )
 
 # Hotels open in big cities (TownLevel), spaced out, a few to a map.
@@ -1123,6 +1165,7 @@ HOTELS = Ladder(
     most_per_cell=1,
     apart=5,
     from_year=1900,
+    own_pull=10_000,
 )
 
 # Sake breweries open in towns as distilleries do, once rice grows on the map.
@@ -1130,6 +1173,7 @@ SAKE_BREWERIES = _works(
     BuildingKind.SAKE_BREWERY,
     {POP: TownLevel.VILLAGE},
     base=21.6,
+    own_pull=20_800,
 )
 
 # Soy sauce breweries open in towns as distilleries do, once soy grows on the map.
@@ -1137,61 +1181,91 @@ SOY_SAUCE_BREWERIES = _works(
     BuildingKind.SOY_SAUCE_BREWERY,
     {POP: TownLevel.VILLAGE},
     base=21.6,
+    own_pull=20_800,
 )
 
 # Works that open by people and industry alone: their inputs must be brought to them.
 # Works whose inputs seldom come together before the railway last starving_years long enough
 # that the land holds about as many in 1850 as it gains by 2040 when well served.
 WORKS = (
-    _works(BuildingKind.SAWMILL, {}, base=2.4),
+    _works(BuildingKind.SAWMILL, {}, base=2.4, own_pull=41_600),
     # Textile mills open three times as often as they once did.
-    _works(BuildingKind.TEXTILE_MILL, {}, 1780, base=1.296, starving_years=250),
-    _works(BuildingKind.FURNITURE_MAKER, {}, base=0.792),
-    _works(BuildingKind.WINERY, {}, base=0.32),
-    _works(BuildingKind.BARREL_MAKER, {}, base=0.2, starving_years=250),
-    _works(BuildingKind.TOOL_WORKS, {IND: 3}, 0, base=1.296),
-    _works(BuildingKind.CHEMICAL_WORKS, {IND: 4}, 0, 20_000, base=2.88),
+    _works(BuildingKind.TEXTILE_MILL, {}, 1780, base=1.296, starving_years=250, own_pull=20_800),
+    _works(BuildingKind.FURNITURE_MAKER, {}, base=0.792, own_pull=20_800),
+    _works(BuildingKind.WINERY, {}, base=0.32, own_pull=20_800),
+    _works(BuildingKind.BARREL_MAKER, {}, base=0.2, starving_years=250, own_pull=20_800),
+    _works(BuildingKind.TOOL_WORKS, {IND: 3}, 0, base=1.296, own_pull=20_800),
+    _works(BuildingKind.CHEMICAL_WORKS, {IND: 4}, 0, 20_000, base=2.88, own_pull=53_767.22),
     # Nitrogen works fix the air's nitrogen with gas into fertiliser, once farms want it
     # (railroads.sim.tiles.KIND_OPENED_BY).
-    _works(BuildingKind.NITROGEN_WORKS, {IND: 4}, 0, 8_000, base=9.6),
-    _works(BuildingKind.REFINERY, {}, 0, 10_000, base=2.52),
-    _works(BuildingKind.CAR_FACTORY, {IND: 9}, 0, 40_000, base=28.8),
-    _works(BuildingKind.ELECTRONICS_PLANT, {IND: 4}, 0, 30_000, base=2.88),
-    _works(BuildingKind.PLANE_FACTORY, {IND: 9}, 0, 40_000, base=72),
-    _works(BuildingKind.TANK_FACTORY, {IND: 9}, 0, 40_000, base=32),
-    _works(BuildingKind.BRICKWORKS, {}, base=0.576, starving_years=250),
-    _works(BuildingKind.GLASSWORKS, {}, base=0.2592, starving_years=250),
-    _works(BuildingKind.BREWERY, {POP: TownLevel.VILLAGE}, base=3.68, starving_years=250),
-    _works(BuildingKind.DISTILLERY, {POP: TownLevel.VILLAGE}, 1600, base=4.572, starving_years=250),
+    _works(BuildingKind.NITROGEN_WORKS, {IND: 4}, 0, 8_000, base=9.6, own_pull=1_163.52),
+    _works(BuildingKind.REFINERY, {}, 0, 10_000, base=2.52, own_pull=53_767.22),
+    _works(BuildingKind.CAR_FACTORY, {IND: 9}, 0, 40_000, base=28.8, own_pull=20_800),
+    _works(BuildingKind.ELECTRONICS_PLANT, {IND: 4}, 0, 30_000, base=2.88, own_pull=20_800),
+    _works(BuildingKind.PLANE_FACTORY, {IND: 9}, 0, 40_000, base=72, own_pull=53_767.22),
+    _works(BuildingKind.TANK_FACTORY, {IND: 9}, 0, 40_000, base=32, own_pull=20_800),
+    _works(BuildingKind.BRICKWORKS, {}, base=0.576, starving_years=250, own_pull=53_767.22),
+    _works(BuildingKind.GLASSWORKS, {}, base=0.2592, starving_years=250, own_pull=53_767.22),
+    _works(
+        BuildingKind.BREWERY,
+        {POP: TownLevel.VILLAGE},
+        base=3.68,
+        starving_years=250,
+        own_pull=20_800,
+    ),
+    _works(
+        BuildingKind.DISTILLERY,
+        {POP: TownLevel.VILLAGE},
+        1600,
+        base=4.572,
+        starving_years=250,
+        own_pull=20_800,
+    ),
     SAKE_BREWERIES,
     SOY_SAUCE_BREWERIES,
-    _works(BuildingKind.TANNERY, {}, base=0.36),
-    _works(BuildingKind.SHOE_FACTORY, {POP: TownLevel.VILLAGE}, 1850, base=0.64),
-    _works(BuildingKind.PAPER_MILL, {}, 1150, base=1.08),
-    _works(BuildingKind.PRINTING_WORKS, {}, 1600, PRINTING_CELLS, base=2.88),
-    _works(BuildingKind.SUGAR_REFINERY, {}, 1800, base=0.648),
-    _works(BuildingKind.PORCELAIN_WORKS, {}, 1710, base=0.8),
-    _works(BuildingKind.MACHINE_WORKS, {IND: 3}, 0, base=14.4),
-    _works(BuildingKind.CEMENT_WORKS, {}, 1840, base=1.44),
-    _works(BuildingKind.PLASTICS_WORKS, {IND: 4}, 0, 30_000, base=2.88),
-    _works(BuildingKind.APPLIANCE_FACTORY, {IND: 4}, 0, 30_000, base=2.88),
+    _works(BuildingKind.TANNERY, {}, base=0.36, own_pull=20_800),
+    _works(BuildingKind.SHOE_FACTORY, {POP: TownLevel.VILLAGE}, 1850, base=0.64, own_pull=20_800),
+    _works(BuildingKind.PAPER_MILL, {}, 1150, base=1.08, own_pull=20_800),
+    _works(BuildingKind.PRINTING_WORKS, {}, 1600, PRINTING_CELLS, base=2.88, own_pull=20_800),
+    _works(BuildingKind.SUGAR_REFINERY, {}, 1800, base=0.648, own_pull=20_800),
+    _works(BuildingKind.PORCELAIN_WORKS, {}, 1710, base=0.8, own_pull=20_800),
+    _works(BuildingKind.MACHINE_WORKS, {IND: 3}, 0, base=14.4, own_pull=20_800),
+    _works(BuildingKind.CEMENT_WORKS, {}, 1840, base=1.44, own_pull=53_767.22),
+    _works(BuildingKind.PLASTICS_WORKS, {IND: 4}, 0, 30_000, base=2.88, own_pull=20_800),
+    _works(BuildingKind.APPLIANCE_FACTORY, {IND: 4}, 0, 30_000, base=2.88, own_pull=20_800),
 )
 
 # The only source of guns when play begins.
-GUN_FACTORIES = _works(BuildingKind.GUN_FACTORY, {}, 1800, 26_000, base=2.16, starving_years=250)
+GUN_FACTORIES = _works(
+    BuildingKind.GUN_FACTORY, {}, 1800, 26_000, base=2.16, starving_years=250, own_pull=20_800
+)
 
-AIRPORTS = _works(BuildingKind.AIRPORT, {POP: TownLevel.BIG_CITY}, 1920, 20_000, base=10)
+AIRPORTS = _works(
+    BuildingKind.AIRPORT, {POP: TownLevel.BIG_CITY}, 1920, 20_000, base=10, own_pull=40
+)
 
 # Buyers found only in big cities, a handful to a map, each far from the others.
 JEWELLERS = replace(
-    _works(BuildingKind.JEWELLER, {POP: TownLevel.BIG_CITY}, land_cells_each=26_000, base=400),
+    _works(
+        BuildingKind.JEWELLER,
+        {POP: TownLevel.BIG_CITY},
+        land_cells_each=26_000,
+        base=400,
+        own_pull=1_600,
+    ),
     apart=JEWELLERS_APART,
 )
 
 # Mints strike coin of silver or gold, with copper for small change and paper for banknotes, in
 # big cities, about one to a map.
 MINTS = replace(
-    _works(BuildingKind.MINT, {POP: TownLevel.BIG_CITY}, land_cells_each=40_000, base=500),
+    _works(
+        BuildingKind.MINT,
+        {POP: TownLevel.BIG_CITY},
+        land_cells_each=40_000,
+        base=500,
+        own_pull=2_000,
+    ),
     apart=JEWELLERS_APART,
 )
 
@@ -1199,18 +1273,30 @@ MINTS = replace(
 # each, in big cities, the dearest luxuries a town can buy.
 PIANO_FACTORIES = replace(
     _works(
-        BuildingKind.PIANO_FACTORY, {POP: TownLevel.BIG_CITY}, 1820, land_cells_each=40_000, base=32
+        BuildingKind.PIANO_FACTORY,
+        {POP: TownLevel.BIG_CITY},
+        1820,
+        land_cells_each=40_000,
+        base=32,
+        own_pull=2_585.6,
     ),
     apart=JEWELLERS_APART,
 )
 FASHION_HOUSES = replace(
     _works(
-        BuildingKind.FASHION_HOUSE, {POP: TownLevel.BIG_CITY}, 1858, land_cells_each=40_000, base=32
+        BuildingKind.FASHION_HOUSE,
+        {POP: TownLevel.BIG_CITY},
+        1858,
+        land_cells_each=40_000,
+        base=32,
+        own_pull=256,
     ),
     apart=JEWELLERS_APART,
 )
 
-CAR_DEALERS = _works(BuildingKind.CAR_DEALER, {POP: TownLevel.BIG_CITY}, 0, 16_000, base=10)
+CAR_DEALERS = _works(
+    BuildingKind.CAR_DEALER, {POP: TownLevel.BIG_CITY}, 0, 16_000, base=10, own_pull=40
+)
 
 LADDERS = (
     TOWNS,

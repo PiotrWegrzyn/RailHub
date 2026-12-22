@@ -34,8 +34,9 @@ from railroads.words import dollars, plural, tonnes_text
 
 
 def running_cost(engine: Engine) -> str:
-    """What an engine costs to run a cell, whatever it pulls (Engine.cell_cost)."""
-    return f"{dollars(engine.cell_cost, cents=True)} a cell"
+    """What an engine costs to run a cell, whatever it pulls, and how many people work it, each
+    paid the era's wage a month (Engine.cell_cost, Engine.crew)."""
+    return f"{dollars(engine.cell_cost, cents=True)} a cell, crew of {engine.crew}"
 
 
 def engine_range(engine: Engine) -> str:
@@ -87,7 +88,10 @@ def track_needed(engine: Engine) -> list[str]:
 FIGURE_TIPS = {
     "Pulls at most": "The heaviest train it pulls, and how much slower it runs pulling that",
     "Up to speed in": "How long it takes to reach its top speed, whatever it pulls",
-    "Costs to run": "What it costs for every cell it runs, loaded or empty",
+    "Costs to run": (
+        "What it costs for every cell it runs, loaded or empty, and how many people work it, each"
+        " paid the era's wage every month, running or standing"
+    ),
     "Takes on fuel in": "How long it stands at every station taking on fuel, while it loads",
     "Fares": "How many times the usual fare its passengers pay; it carries only them and mail",
     "Range": "How far it runs between refuelling stops",

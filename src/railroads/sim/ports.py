@@ -55,7 +55,7 @@ class Tier(Keyed):
 
 # What a month of a good of each tier is worth to a port, in dollars at base prices.
 TIER_VALUES: Mapping[Tier, float] = MappingProxyType(
-    {Tier.COMMON: 600.0, Tier.RARE: 2400.0, Tier.EPIC: 4800.0, Tier.LEGENDARY: 10_000.0}
+    {Tier.COMMON: 5010.0, Tier.RARE: 20_040.0, Tier.EPIC: 40_080.0, Tier.LEGENDARY: 83_500.0}
 )
 
 # The colour of each tier's dot, as RGB.
