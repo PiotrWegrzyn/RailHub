@@ -18,6 +18,8 @@ from building_kit import (
     BRASS,
     FOLIAGE,
     IRON,
+    RED_BRICK,
+    STONE,
     WHITE,
     Building,
     Hole,
@@ -451,6 +453,28 @@ class Station(Building):
 
     # Under and over the eaves
 
+    def chimney(
+        self,
+        x: tuple[float, float],
+        y: tuple[float, float],
+        z: tuple[float, float],
+        paint: Paint = RED_BRICK,
+        cap: Paint = STONE,
+        head: float = 0.42,
+    ) -> None:
+        """A stack of brick from z to z, corbelled out under a slab of stone."""
+        neck = z[1] - head
+        rings = (
+            (z[0], neck, 0.0),
+            (neck, neck + 0.09, 0.04),
+            (neck + 0.09, z[1] - 0.1, 0.08),
+            (z[1] - 0.1, z[1], 0.04),
+        )
+        for low, high, out in rings:
+            self.box((x[0] - out, x[1] + out), (y[0] - out, y[1] + out), (low, high), paint)
+        slab = ((x[0] - 0.16, x[1] + 0.16), (y[0] - 0.16, y[1] + 0.16), (z[1], z[1] + 0.13))
+        self.box(*slab, cap, 0.02, cap.shaded(1.15))
+
     @small
     def stick_bracket(self, out: float, drop: float, paint: Paint, thick: float = 0.12) -> None:
         """A straight wooden bracket on a wall at the origin, holding up what stands `out` from it: a post on the wall, an arm
@@ -485,7 +509,7 @@ class Station(Building):
         seed: int,
         course: float = 0.22,
         lift: float = 0.026,
-        spread: float = 0.12,
+        spread: float = 0.17,
         wide: tuple[float, float] = (0.11, 0.26),
         notch: tuple[float, float, int] | None = None,
     ) -> None:
@@ -561,17 +585,20 @@ class Station(Building):
                 self._course(
                     clipped(one, outline), b0, course, lift, paint, lambda u, v, t=own: t, 0.0012
                 )
-                gap = rng.uniform(0.006, 0.014)
-                line = clipped(
-                    [
-                        (a, b0 - slip),
-                        (a + gap, b0 - slip),
-                        (a + gap, b0 + course),
-                        (a, b0 + course),
-                    ],
-                    outline,
-                )
-                self._course(line, b0, course, lift, paint, lambda u, v: 0.42, 0.0024)
+                soft = min(0.036, 0.3 * (b - a))
+                gap = [
+                    (a, b0 - slip),
+                    (a + soft, b0 - slip),
+                    (a + soft, b0 + course),
+                    (a, b0 + course),
+                ]
+
+                def deepen(
+                    u: float, v: float, a: float = a, soft: float = soft, t: float = own
+                ) -> float:
+                    return t * (0.42 + 0.58 * min(1.0, (u - a) / soft))
+
+                self._course(clipped(gap, outline), b0, course, lift, paint, deepen, 0.0024)
 
     @small
     def saddle(
@@ -793,8 +820,13 @@ class Station(Building):
                 for j in range(ny):
                     a, b, c, d = spots[i, j], spots[i + 1, j], spots[i + 1, j + 1], spots[i, j + 1]
                     for three in ((a, b, c), (a, c, d)) if (i + j) % 2 else ((a, b, d), (b, c, d)):
-                        if any(bare(*p) > 0.08 for p in three):
-                            self.face([(*p, z) for p in three], paint, (0, 0, 1))
+                        shares = [bare(*p) for p in three]
+                        rim = max(shares) - min(shares) > 0.12
+                        for one in quartered(three) if rim else (three,):
+                            if max(shares) > 0.08 and (
+                                not rim or any(bare(*p) > 0.04 for p in one)
+                            ):
+                                self.face([(*p, z) for p in one], paint, (0, 0, 1))
         area = (x[1] - x[0]) * (y[1] - y[0])
         with self.slight():
             for k in range(round(area * 7.0)):
@@ -980,7 +1012,7 @@ class Station(Building):
         for at, r in clumps:
             tone = 0.86 + 0.22 * max(-1.0, min(1.0, (at.z - crown.z) / tall))
             self.foliage(
-                at, r, leaves.shaded(tone * rng.uniform(0.93, 1.07)), rng, 0.27, 0.86, loose=60
+                at, r, leaves.shaded(tone * rng.uniform(0.93, 1.07)), rng, 0.235, 0.86, loose=60
             )
 
     def pickets(
@@ -1637,8 +1669,13 @@ class Station(Building):
     @contextmanager
     def about(self, x: float, y: float, z: float, turn: float = 0.0) -> Iterator[None]:
         """Somebody drawn in here stands or sits at a spot looking `turn` degrees round from along x, and shows from afar."""
+        start = len(self.faces)
         with self.moved(x, y, z, turn), self.slight(), self.seen(0.012):
             yield
+        self.faces[start:] = [
+            (points, paint._replace(finish="matte") if paint.finish == "gloss" else paint, fine)
+            for points, paint, fine in self.faces[start:]
+        ]
 
     def lady_with_parasol(self, look: Look, cloth: Paint, stripe: Paint) -> None:
         """A lady on her feet under an open parasol of eight gores."""
@@ -2070,7 +2107,14 @@ class Station(Building):
                     (3.3, side * 0.17, 1.82),
                     (3.87, side * 0.078, 1.64),
                 ]
-                self.pipe(rein, 0.008, HARNESS, 5, 0)
+                self.pipe(rein, 0.014, HARNESS, 5, 0)
+
+
+def quartered(three: Sequence[tuple[float, float]]) -> list[tuple[tuple[float, float], ...]]:
+    """A flat triangle cut into four by the middles of its sides."""
+    a, b, c = three
+    ab, bc, ca = (((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in ((a, b), (b, c), (c, a)))
+    return [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
 
 
 def off_line(p: Vector, a: Vector, b: Vector) -> float:
