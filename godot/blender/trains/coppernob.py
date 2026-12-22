@@ -237,16 +237,18 @@ def boiler(t: Train) -> None:
         (1.753, r + 0.023),
     ]
     ring += [(1.757, r + 0.034), (1.779, r + 0.034), (1.783, r + 0.044), (1.803, r + 0.045)]
-    t.turned((0, 0, middle), ahead, ring, RED, 60, caps=False)
-    t.bands(BANDS, (middle, r + 0.002), BLACK, 0.034)
+    # From afar its steps would break into dots, so a plain cone lies under them.
+    t.turned((0, 0, middle), ahead, [(1.7, r - 0.002), (1.803, r + 0.041)], RED, 60, caps=False)
     with t.fine():
+        t.turned((0, 0, middle), ahead, ring, RED, 60, caps=False)
+        t.bands(BANDS, (middle, r + 0.002), BLACK, 0.034)
         for x in BANDS[1:-1]:
             for side in (-1, 1):
                 line = [
-                    (0.0, r + 0.0045),
+                    (0.0, r + 0.001),
                     (0.001, r + 0.006),
                     (0.006, r + 0.006),
-                    (0.007, r + 0.0045),
+                    (0.007, r + 0.001),
                 ]
                 at = (x + side * 0.0245 - 0.0035, 0, middle)
                 t.turned(at, ahead, line, VERMILION, 60, caps=False)
@@ -776,8 +778,8 @@ def frames(t: Train) -> None:
                 for a in (-0.12, 0.12):
                     t.tube((x + a, 0.55, 0.44), (x + a, 0.55, 0.5), 0.012, IRON, 8)
                     t.bolts([(x + a, 0.55, 0.47)], (0, 0, -1), IRON, 0.022)
-        t.tube((-1.05, 0.57, 0.445), (1.02, 0.57, 0.445), 0.015, PLATE, 10)
         with t.fine():
+            t.tube((-1.05, 0.57, 0.445), (1.02, 0.57, 0.445), 0.015, PLATE, 10)
             for x in (-0.72, -0.58, 0.53, 0.67):
                 t.turned(
                     (x - 0.02, 0.57, 0.445), (9, 0.57, 0.445), [(0, 0.036), (0.04, 0.036)], IRON, 6
@@ -833,7 +835,10 @@ def motion(t: Train) -> None:
         at = Vector((axle + 0.055 * math.cos(a), y, WHEEL + 0.055 * math.sin(a)))
         disc = [(0, 0.125), (0.044, 0.125)]
         t.turned(at - Vector((0, 0.022, 0)), at + Vector((0, 1, 0)), disc, IRON, 16)
-        t.tube(at + Vector((0.1, 0, 0.02)), (-0.12, y, 0.86 + 0.05 * (-1) ** k), 0.014, STEEL, 8)
+        with t.fine():
+            t.tube(
+                at + Vector((0.1, 0, 0.02)), (-0.12, y, 0.86 + 0.05 * (-1) ** k), 0.014, STEEL, 8
+            )
     t.tube((-0.1, -0.5, 1.0), (-0.1, 0.5, 1.0), 0.03, IRON, 10)
 
 
@@ -1071,11 +1076,14 @@ def footplate(t: Train) -> None:
         for (a, b), hole in (((back + 0.012, seam), True), ((seam, fore), False)):
             rim = rect(a, b, FLOOR - 0.012, top)
             field = rect(a + (0.1 if hole else 0.045), b - 0.04, FLOOR + 0.045, top - 0.06)
-            t.sheet("side", rim, (half, half + 0.002), BLACK, [field, gap] if hole else [field])
+            with t.fine():
+                t.sheet("side", rim, (half, half + 0.002), BLACK, [field, gap] if hole else [field])
             left, right = field[0][0] + 0.055, field[1][0] - 0.055
             line = rect(left, right, FLOOR + 0.115, top - 0.13, 0.06)
-            t.lining("left", half, line, 0.034, BLACK)
-        t.tube((back + 0.01, half, top), (fore, half, top), 0.0135, BLACK, 10)
+            with t.fine():
+                t.lining("left", half, line, 0.034, BLACK)
+        with t.fine():
+            t.tube((back + 0.01, half, top), (fore, half, top), 0.0135, BLACK, 10)
         t.box(
             (back, fore + 0.02),
             (half - 0.02, half + 0.036),
@@ -1083,25 +1091,29 @@ def footplate(t: Train) -> None:
             WORN.shaded(0.75),
             0.003,
         )
-        for x in (back + 0.012, seam, fore - 0.006):
-            t.tube(
-                (x, half + 0.003, FLOOR - 0.03), (x, half + 0.003, top + 0.012), 0.0165, BLACK, 12
-            )
-        for x in (back + 0.012, fore - 0.006):
-            knob = [
-                (0.0, 0.021),
-                (0.008, 0.02),
-                (0.012, 0.012),
-                (0.034, 0.011),
-                (0.04, 0.032),
-                (0.046, 0.036),
-                (0.056, 0.031),
-                (0.064, 0.0),
-            ]
-            t.turned(
-                (x, half + 0.003, top + 0.01), (x, half + 0.003, 9), knob, BRASS, 14, caps=False
-            )
         with t.fine():
+            for x in (back + 0.012, seam, fore - 0.006):
+                t.tube(
+                    (x, half + 0.003, FLOOR - 0.03),
+                    (x, half + 0.003, top + 0.012),
+                    0.0165,
+                    BLACK,
+                    12,
+                )
+            for x in (back + 0.012, fore - 0.006):
+                knob = [
+                    (0.0, 0.021),
+                    (0.008, 0.02),
+                    (0.012, 0.012),
+                    (0.034, 0.011),
+                    (0.04, 0.032),
+                    (0.046, 0.036),
+                    (0.056, 0.031),
+                    (0.064, 0.0),
+                ]
+                t.turned(
+                    (x, half + 0.003, top + 0.01), (x, half + 0.003, 9), knob, BRASS, 14, caps=False
+                )
             t.bolts(
                 spaced(
                     (back + 0.09, half + 0.02, FLOOR - 0.012),
@@ -1144,7 +1156,8 @@ def sandbox(t: Train, back: float) -> None:
         (fore - 0.018, high - 0.022),
     ]
     small += [(u - 0.016, v + 0.008) for u, v in bow]
-    t.sheet("side", shape, (face, face + 0.002), BLACK, [small])
+    with t.fine():
+        t.sheet("side", shape, (face, face + 0.002), BLACK, [small])
     t.box((back, fore + 0.012), (inside - 0.01, face + 0.012), (high, high + 0.014), BLACK, 0.004)
     lid = [
         (0.0, 0.082),
@@ -1211,9 +1224,9 @@ def front(t: Train) -> None:
     t.box((2.934, face), (-1.09, 1.09), (low, high), BLACK, 0.01)
     plank, deep = 0.733, (0.78, 1.17)
     t.box((face, fore), (-plank, plank), deep, BEAM_RED, 0.004)
-    inner = rect(-plank + 0.006, plank - 0.006, deep[0] + 0.006, deep[1] - 0.006)
-    t.lining("front", fore, inner, 0.011, Paint((222, 190, 128)))
+    inner = rect(-plank + 0.012, plank - 0.012, deep[0] + 0.012, deep[1] - 0.012)
     with t.fine():
+        t.lining("front", fore, inner, 0.011, Paint((222, 190, 128)))
         t.lining(
             "front",
             fore,
@@ -1231,16 +1244,16 @@ def front(t: Train) -> None:
             closed=False,
         )
     gold, dark = Paint((226, 190, 104), "metal"), BEAM_RED.shaded(0.45)
-    t.lettering("N", "front", fore, (-0.44, 0.976), 0.187, gold, "block", 0.165, dark, 0.008)
-    t.lettering("3", "front", fore, (0.345, 0.976), 0.182, gold, "block", 0.13, dark, 0.008)
-    t.sheet(
-        "front",
-        circle(-0.278, 1.026, 0.046, 28),
-        (fore, fore + 0.008),
-        gold,
-        [circle(-0.278, 1.026, 0.023, 28)],
-    )
     with t.fine():
+        t.lettering("N", "front", fore, (-0.44, 0.976), 0.187, gold, "block", 0.165, dark, 0.008)
+        t.lettering("3", "front", fore, (0.345, 0.976), 0.182, gold, "block", 0.13, dark, 0.008)
+        t.sheet(
+            "front",
+            circle(-0.278, 1.026, 0.046, 28),
+            (fore, fore + 0.008),
+            gold,
+            [circle(-0.278, 1.026, 0.023, 28)],
+        )
         spots = [
             (-0.505, 0.91),
             (-0.505, 1.045),
@@ -1481,8 +1494,8 @@ def safety_valves(t: Train) -> None:
         (rear + 0.07, 3.38),
         (rear - 0.026, 3.383),
     ]
-    t.sheet("side", lever, (-0.0095, 0.0095), Paint((58, 58, 64), "iron"), bevel=0.003)
     with t.fine():
+        t.sheet("side", lever, (-0.0095, 0.0095), Paint((58, 58, 64), "iron"), bevel=0.003)
         for k in range(10):
             a = math.radians(36 * k + 18)
             u, y = x + 0.216 * math.cos(a), 0.216 * math.sin(a)
@@ -1495,8 +1508,8 @@ def safety_valves(t: Train) -> None:
             t.tube((u, 0, 3.25), (u, 0, 3.345), r, IRON, 10)
             t.box((u - wide, u + wide), (-half, half), (3.334, top), IRON, 0.003)
             nut(t, (u, -half - 0.011, 3.374), (u, half + 0.011, 3.374), pin)
-    balance(t, front, 1)
-    balance(t, rear, -1)
+        balance(t, front, 1)
+        balance(t, rear, -1)
 
 
 def balance(t: Train, x: float, way: int) -> None:
@@ -1636,8 +1649,8 @@ def backhead(t: Train) -> None:
     """What the driver works on the dome: the pressure gauge, the reversing lever and, up close, the valves, the cocks
     and the regulator."""
     gauge(t)
-    reverser(t)
     with t.fine():
+        reverser(t)
         cocks(t)
         regulator(t)
 
@@ -1646,7 +1659,8 @@ def gauge(t: Train) -> None:
     """The pressure gauge on its post out of a hole in the copper, facing back to the driver."""
     face = Vector((-0.985, 0.17, 0.0))
     post = [(-2.452, -0.532, 2.62), (-2.462, -0.53, 2.7), (-2.462, -0.525, 2.93)]
-    t.bar(post, 0.036, 0.014, IRON, up=face)
+    with t.fine():
+        t.bar(post, 0.036, 0.014, IRON, up=face)
     back = Vector((-2.5, -0.517, 2.926)) - face * 0.03
     plate = [(0.0, 0.118), (0.004, 0.128), (0.014, 0.13), (0.022, 0.126), (0.026, 0.116)]
     t.turned(back, back + face, plate, IRON, 24)
@@ -1949,8 +1963,10 @@ def clacks(t: Train) -> None:
         flange = [(0.0, 0.078), (0.052, 0.076), (0.058, 0.045), (0.1, 0.04)]
         t.turned((u, 0.6, z), (u, 9, z), flange, BLACK, 18)
         pipe = [(x - 0.003, y + 0.004, 1.67), (x - 0.005, y + 0.006, 1.53), (x - 0.014, 0.69, 1.36)]
-        t.pipe([*pipe, (x - 0.016, 0.655, 1.16), (x - 0.016, 0.655, 0.62)], 0.0215, BLACK, 8, 0.12)
         with t.fine():
+            t.pipe(
+                [*pipe, (x - 0.016, 0.655, 1.16), (x - 0.016, 0.655, 0.62)], 0.0215, BLACK, 8, 0.12
+            )
             for dx, dy in ((a, b) for a in (-0.048, 0.048) for b in (-0.04, 0.04)):
                 for low, high in ((1.706, 1.721), (1.649, 1.664)):
                     nut(t, (x + dx, y + dy, low), (x + dx, y + dy, high), 0.0125)
@@ -1971,13 +1987,14 @@ def number_plates(t: Train) -> None:
 
     with t.both_sides():
         t.sheet("side", oval(0.0), (0.6, face), BLACK)
-        t.sheet("side", oval(0.0), (face, face + 0.0045), BRIGHT_BRASS, [oval(-0.0135)])
         with t.fine():
+            t.sheet("side", oval(0.0), (face, face + 0.0045), BRIGHT_BRASS, [oval(-0.0135)])
             t.sheet("side", oval(-0.021), (face, face + 0.0015), OLD_BRASS, [oval(-0.0228)])
             t.rivets([(x + dx, face, z) for dx in (-0.205, 0.205)], (0, 1, 0), BRIGHT_BRASS, 0.006)
     brass = Paint((240, 208, 130), "iron")
     for side, way, out in (("left", -1, face), ("right", 1, -face)):
-        t.lettering("3", side, out, (x, z - 0.001), 0.098, brass, "clarendon", depth=0.004)
+        with t.fine():
+            t.lettering("3", side, out, (x, z - 0.001), 0.098, brass, "clarendon", depth=0.004)
         for word, up in (("FURNESS", 1), ("RAILWAY", -1)):
             for k, letter in enumerate(word):
                 # The words run round inside the rim, and each letter leans as the oval does there.
@@ -2025,7 +2042,8 @@ def engine() -> None:
     safety_valves(t)
     whistle(t)
     backhead(t)
-    rails(t)
+    with t.fine():
+        rails(t)
     clacks(t)
     number_plates(t)
     t.grime(0.25, 1.0, 0.25, 2.2)
@@ -2147,23 +2165,29 @@ def tank(t: Train, line: Round) -> None:
     and the cast shoes under its corners."""
     whole = line.marks[-1]
     fronts = [line.fore(side, 0.335) for side in (1, -1)]
-    band(t, line, [(fronts[0], fronts[1])], [(0.0, FOOT), (0.0, RIM - 0.02)], RED, caps=False)
+    band(t, line, [(fronts[0], fronts[1])], [(0.0, FOOT), (0.0, RIM + 0.012)], RED, caps=False)
     bay = [(0.0, fronts[0]), (fronts[1], whole)]
     band(t, line, bay, [(0.0035, FOOT), (0.0035, RIM - 0.02)], Paint((42, 38, 37), "matte"))
 
     shoes = [line.on(1, -1.385), line.on(-1, -1.385)]
     toes = [(line.on(side, 1.975), line.on(side, ARMS) - side * 0.114) for side in (1, -1)]
     tips = [(toe[1], line.fore(side, 0.36)) for side, toe in zip((1, -1), toes, strict=True)]
-    paint = [(0.0012, FOOT + 0.05), (0.0012, 1.246)]
+    paint = [(0.0012, FOOT - 0.005), (0.0012, 1.246)]
     irons = [(toes[0][0], shoes[0]), (shoes[1], toes[1][0])]
     band(t, line, irons, paint, BLACK, caps=False)
-    band(
-        t,
-        line,
-        irons,
-        [(0.0, FOOT - 0.005), (0.024, FOOT - 0.005), (0.024, FOOT + 0.044), (0.0, FOOT + 0.054)],
-        BLACK,
-    )
+    with t.fine():
+        band(
+            t,
+            line,
+            irons,
+            [
+                (0.0, FOOT - 0.005),
+                (0.024, FOOT - 0.005),
+                (0.024, FOOT + 0.044),
+                (0.0, FOOT + 0.054),
+            ],
+            BLACK,
+        )
     cast = [(0.0, 1.118), (0.05, 1.118), (0.054, 1.19), (0.046, 1.222), (0.014, 1.25), (0.0, 1.252)]
     band(t, line, [(shoes[0], shoes[1]), *toes], cast, PLATE)
     band(t, line, tips, [(0.0, 1.078), (0.05, 1.078), *cast[2:]], PLATE)
@@ -2176,16 +2200,18 @@ def tank(t: Train, line: Round) -> None:
         (0.0, 2.137),
     ]
     top += [(-0.007, 2.136), (-0.007, 2.08)]
-    band(t, line, [(0.0, whole)], top, BLACK)
+    with t.fine():
+        band(t, line, [(0.0, whole)], top, BLACK)
     for a, b in irons:
         rope(t, line, (a, b), FOOT + 0.02, 0.024, BLACK.shaded(1.9))
     rope(t, line, (0.6, whole - 0.6), 2.115, 0.0155, BLACK.shaded(1.9))
 
     low, high = 1.318, 2.0
     for side in (1, -1):
-        panel(t, line, (line.on(side, 1.653), line.on(side, 0.282)), (low, high))
-        panel(t, line, (line.on(side, 0.146), line.on(side, -1.25)), (low, high))
-        panel(t, line, (line.on(side, 2.075), line.fore(side, 0.45)), (low, high))
+        with t.fine():
+            panel(t, line, (line.on(side, 1.653), line.on(side, 0.282)), (low, high))
+            panel(t, line, (line.on(side, 0.146), line.on(side, -1.25)), (low, high))
+            panel(t, line, (line.on(side, 2.075), line.fore(side, 0.45)), (low, high))
         # The black angle iron where the arm begins, and the lap of two plates at the back.
         x = 1.802
         for ends, section, colour in (
@@ -2200,7 +2226,8 @@ def tank(t: Train, line: Round) -> None:
                 BLACK,
             ),
         ):
-            band(t, line, [(line.on(side, ends[0]), line.on(side, ends[1]))], section, colour)
+            with t.fine():
+                band(t, line, [(line.on(side, ends[0]), line.on(side, ends[1]))], section, colour)
         way = (0, side, 0)
         studs(
             t,
@@ -2227,7 +2254,8 @@ def tank(t: Train, line: Round) -> None:
             16,
         )
     brass = Paint((240, 208, 130), "iron")
-    t.lettering("3", "back", TANK[0], (0.0, 1.74), 0.2, brass, "clarendon", depth=0.012)
+    with t.fine():
+        t.lettering("3", "back", TANK[0], (0.0, 1.74), 0.2, brass, "clarendon", depth=0.012)
 
 
 def deck(t: Train) -> None:
@@ -2309,7 +2337,8 @@ def flare(t: Train, line: Round) -> None:
             v + m * 0.002,
             q + n * 0.002,
         ]
-        t.face(strip, BLACK, out)
+        with t.fine():
+            t.face(strip, BLACK, out)
 
     def skin(x: float, y: float, share: float) -> Vector:
         """The outside of the sheet so far up, at x on a side or, with y given, across the back."""
@@ -2323,7 +2352,8 @@ def flare(t: Train, line: Round) -> None:
     for y in (1, -1):
         down = [Vector((1.923, y * 1.012, z)) for z in (1.955, 2.05)]
         bead = down + bead if y > 0 else bead + down[::-1]
-    t.pipe(bead, 0.0205, PLATE, 8, 0)
+    with t.fine():
+        t.pipe(bead, 0.0205, PLATE, 8, 0)
     bright, (up, out) = RED.shaded(1.18), Vector((edge(0.0) - foot, 0.08)).normalized()
     with t.both_sides():
         for x in (-1.0, 0.24, 1.35):
@@ -2336,7 +2366,8 @@ def flare(t: Train, line: Round) -> None:
         for y in (0.3, 0.62):
             studs(t, [skin(0, y, k) for k in (0.18, 0.44, 0.7)], (-0.83, 0, -0.55), bright, 0.01)
     for s in (1, -1):
-        irons(t, s)
+        with t.fine():
+            irons(t, s)
 
 
 def irons(t: Train, s: int) -> None:
@@ -2374,8 +2405,8 @@ def chassis(t: Train) -> None:
     with t.both_sides():
         t.sheet("side", outline, (0.895, 0.997), RED, edge=RED.shaded(0.8), bevel=0.004)
         edge = [(-1.53, 0.812), (1.795, 0.812), (1.88, 0.712), (2.39, 0.712)]
-        t.lining("left", 0.997, edge, 0.024, BLACK, closed=False)
         with t.fine():
+            t.lining("left", 0.997, edge, 0.024, BLACK, closed=False)
             for _ in range(9):
                 # Checks along the grain of the old timber.
                 x, z = grain.uniform(-1.45, 1.9), grain.uniform(0.87, 1.09)
@@ -2393,11 +2424,13 @@ def chassis(t: Train) -> None:
             )
         for x in AXLES:
             guard(t, x)
-        number_ring(t)
+        with t.fine():
+            number_ring(t)
         steps(t)
     for side in ("left", "right"):
         at = 1.0045 if side == "left" else -1.0045
-        t.lettering("3", side, at, (0.267, 0.985), 0.082, PLATE, "clarendon", depth=0.007)
+        with t.fine():
+            t.lettering("3", side, at, (0.267, 0.985), 0.082, PLATE, "clarendon", depth=0.007)
 
 
 def grown(outline: Line, by: float) -> Line:
@@ -2449,10 +2482,12 @@ def guard(t: Train, x: float) -> None:
     plate = [(x + u, v) for u, v in rounded(half, soft, 3)] + [(x + u, v) for u, v in hole]
     plate += [(2 * x - u, v) for u, v in plate[::-1]][1:]
     t.sheet("side", plate, (0.997, 1.02), RED.shaded(1.04), edge=BLACK, bevel=0.004)
-    t.sheet("side", grown(plate, 0.011), (0.99, 1.0025), BLACK)
+    with t.fine():
+        t.sheet("side", grown(plate, 0.011), (0.99, 1.0025), BLACK)
     round_head = [(0.0, 0.0195), (0.004, 0.0195), (0.013, 0.015), (0.017, 0.0)]
-    for u, v in ((0.0, 1.105), (0.0, 0.93), (0.283, 0.89), (-0.283, 0.89)):
-        t.turned((x + u, 1.02, v), (x + u, 9, v), round_head, RED.shaded(1.15), 12, caps=False)
+    with t.fine():
+        for u, v in ((0.0, 1.105), (0.0, 0.93), (0.283, 0.89), (-0.283, 0.89)):
+            t.turned((x + u, 1.02, v), (x + u, 9, v), round_head, RED.shaded(1.15), 12, caps=False)
     for s in (-1, 1):
         a, b = sorted((x + s * 0.064, x + s * 0.137))
         t.box((a, b), (0.94, 1.034), (0.285, 0.632), PLATE, 0.005)
@@ -2483,8 +2518,8 @@ def steps(t: Train) -> None:
     t.box((2.03, 2.31), (0.88, 1.12), (0.305, 0.317), WORN, 0.003)
     t.box((2.1, 2.27), (0.93, 1.0), (0.685, 0.703), PLATE, 0.004)
     t.box((2.1, 2.28), (0.995, 1.011), (0.7, 0.785), RED.shaded(1.05), 0.004)
-    t.tube((2.19, 0.965, 0.29), (2.19, 0.965, 0.7), 0.0125, PLATE, 8)
     with t.fine():
+        t.tube((2.19, 0.965, 0.29), (2.19, 0.965, 0.7), 0.0125, PLATE, 8)
         t.bolts([(x, 1.011, 0.742) for x in (2.135, 2.245)], (0, 1, 0), RED.shaded(1.15), 0.013)
         t.tube((1.96, 0.965, 0.72), (2.18, 0.965, 0.33), 0.0095, PLATE, 8)
         nut(t, (2.19, 0.965, 0.282), (2.19, 0.965, 0.305), 0.024)
@@ -2541,8 +2576,8 @@ def brakes(t: Train) -> None:
             ((front - reach, drop), (back - reach, drop), 0.945),
             ((front + reach, drop), (back - 0.43, drop + 0.075), 0.922),
         ):
-            t.tube((a, y, za), (b, y, zb), 0.0125, PLATE, 8)
             with t.fine():
+                t.tube((a, y, za), (b, y, zb), 0.0125, PLATE, 8)
                 for x, z, way in ((a, za, -1), (b, zb, 1)):
                     t.box(
                         (min(x, x + way * 0.09), max(x, x + way * 0.09)),
@@ -2601,9 +2636,9 @@ def tail(t: Train) -> None:
     t.box((face, -1.523), (-1.09, 1.09), (low, high), BLACK, 0.01)
     plank = 0.722
     t.box((face - 0.024, face), (-plank, plank), (low + 0.035, high - 0.03), BEAM_RED, 0.004)
-    inner = rect(-plank + 0.006, plank - 0.006, low + 0.041, high - 0.036)
-    t.lining("back", face - 0.024, inner, 0.011, Paint((222, 190, 128)))
+    inner = rect(-plank + 0.012, plank - 0.012, low + 0.047, high - 0.042)
     with t.fine():
+        t.lining("back", face - 0.024, inner, 0.011, Paint((222, 190, 128)))
         t.box((face - 0.004, -1.53), (-1.092, 1.092), (high, high + 0.008), PLATE, 0.002)
         for y in (-0.6, 0.6):
             for z in (0.86, 1.03):
@@ -2650,8 +2685,8 @@ def tail(t: Train) -> None:
             t.bolts([(-1.63, 1.099, z) for z in (0.83, 0.95, 1.07)], (0, 1, 0), IRON, 0.014)
     back = TANK[0]
     for y in (0.48, -0.4):
-        t.box((back - 0.03, back - 0.004), (y - 0.025, y + 0.025), (1.485, 1.66), PLATE, 0.004)
         with t.fine():
+            t.box((back - 0.03, back - 0.004), (y - 0.025, y + 0.025), (1.485, 1.66), PLATE, 0.004)
             t.bolts([(back - 0.03, y, z) for z in (1.51, 1.55)], (-1, 0, 0), IRON, 0.01)
     t.lamp(back - 0.095, 0.48, 1.585, -1, PLATE, Paint((214, 40, 34)))
     for z in (1.56, 1.9):
@@ -2661,8 +2696,8 @@ def tail(t: Train) -> None:
             (back - 0.08, -0.53, z),
             (back, -0.53, z),
         ]
-        t.pipe(rung, 0.0125, PLATE, 8, 0.03)
         with t.fine():
+            t.pipe(rung, 0.0125, PLATE, 8, 0.03)
             for y in (-0.79, -0.53):
                 t.turned(
                     (back, y, z),
@@ -2723,8 +2758,8 @@ def load(t: Train) -> None:
         )
     tool_box(t)
     brake_wheel(t)
-    shovel(t)
     with t.fine():
+        shovel(t)
         # The levers of the valves that let the water into the hoses.
         for x, y in ((1.8, -0.8), (2.0, 0.8)):
             t.turned(
