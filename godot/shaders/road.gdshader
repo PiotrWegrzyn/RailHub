@@ -23,9 +23,9 @@ vec3 setts(vec2 q, float many) {
 }
 
 void fragment() {
-	// From afar two, four or eight setts are drawn as one, for less than two pixels each would weave into stripes.
+	// From afar two, four or eight setts are drawn as one, for courses less than two pixels wide weave into stripes.
 	vec2 pixel = fwidth(UV) / SETT;
-	float octave = max(0.0, log2(max(pixel.x, pixel.y) / 0.6));
+	float octave = max(0.0, log2(max(pixel.x, pixel.y) / 0.35));
 	float many = exp2(floor(octave));
 	vec3 c = mix(setts(UV, many), setts(UV, many * 2.0), smoothstep(0.0, 1.0, fract(octave)));
 	ALBEDO = c * c * 1.15;
