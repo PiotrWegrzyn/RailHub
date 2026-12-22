@@ -83,9 +83,11 @@ var train_names := PackedStringArray()
 var train_flipped := false
 var train_size := 16.0
 var train_at := Vector3.ZERO
-## A train model's second mesh, `fine`, its rivets, bolts, gauges and thin pipes, shows only while the
-## picture is no taller than this many metres.
-const FINE_SIZE := 70.0
+## A train model's second mesh, `fine`, its bands, rivets, gauges and thin pipes, shows only while a metre is
+## at least this many pixels, up to 45 metres on a picture 1080 pixels tall: 5 cm are then a pixel, and what is
+## thinner than one breaks into dots.
+const FINE_SIZE := 24.0
+var fine_shown := true
 ## Where on the main line, in cells, one train stands alone to be looked at: open meadow on both sides.
 const TRAIN_VIEW := 10.35
 var meshes := {}
@@ -1146,7 +1148,7 @@ func _camera() -> void:
 	persp_ground = target
 	want_size = cam.size
 	want_position = persp_ground if persp_fov > 0.0 else cam.position
-	get_tree().set_group("fine", "visible", cam.size <= FINE_SIZE)
+	_show_fine()
 	var layer := CanvasLayer.new()
 	layer.layer = 1
 	var rect := ColorRect.new()
@@ -1344,15 +1346,20 @@ func _process(delta: float) -> void:
 	if move != Vector2.ZERO:
 		_pan(move * 600.0 * delta)
 	var k := 1.0 - exp(-delta * 14.0)
-	var was := cam.size
 	cam.size = lerpf(cam.size, want_size, k)
-	if (was <= FINE_SIZE) != (cam.size <= FINE_SIZE):
-		get_tree().set_group("fine", "visible", cam.size <= FINE_SIZE)
+	_show_fine()
 	if persp_fov > 0.0:
 		persp_ground = persp_ground.lerp(want_position, k)
 		cam.position = persp_ground + view_back() * _persp_distance(cam.size)
 	else:
 		cam.position = cam.position.lerp(want_position, k)
+
+
+func _show_fine() -> void:
+	var shows := get_viewport().get_visible_rect().size.y >= cam.size * FINE_SIZE
+	if shows != fine_shown:
+		fine_shown = shows
+		get_tree().set_group("fine", "visible", shows)
 
 
 func _persp_distance(view_size: float) -> float:
