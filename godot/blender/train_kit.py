@@ -102,6 +102,8 @@ GLASS = Paint((28, 38, 44), "glass")
 WHITE = Paint((226, 220, 206))
 COAL = Paint((34, 34, 37), "matte")
 OAK = Paint((132, 98, 66), "matte")
+BILLET = Paint((202, 150, 98), "matte")
+BARK = Paint((134, 90, 66), "matte")
 LEATHER = Paint((156, 84, 54))
 DUST = (104, 92, 76)
 SOOT = (30, 29, 30)
@@ -1827,13 +1829,22 @@ class Train:
         seed: int = 1,
         spread: float = 0.08,
         groove: float = 0.006,
+        plain: bool = False,
     ) -> None:
         """A floor, a wagon's side or a cab's wall of n boards, each a little off its neighbours' colour.
 
-        They run along u and lie one above another in v, or the other way round when upright.
+        They run along u and lie one above another in v, or the other way round when upright. If `plain`, they are one
+        board from afar, where the gaps between them would break into dots.
         """
         rng = random.Random(seed)
         place = PLANES[plane]
+        if plain:
+            sunk = groove + 0.0005
+            ends = zip(*(place(u[i], v[i], across[i]) for i in (0, 1)), strict=True)
+            self.box(*((min(e) + sunk, max(e) - sunk) for e in ends), paint)
+            with self.fine():
+                self.boards(plane, u, v, across, n, paint, upright, seed, spread, groove)
+            return
         low, high = u if upright else v
         for k in range(n):
             a, b = low + (high - low) * k / n, low + (high - low) * (k + 1) / n
@@ -1850,13 +1861,17 @@ class Train:
         seed: int = 1,
         lump: tuple[float, float] = (0.09, 0.2),
         paint: Paint = COAL,
+        spread: float = 0.8,
+        loose: float = 1.0,
     ) -> None:
         """A heap of lumps over a floor of the same black, `top` giving its height at (x, y).
 
-        The sides of a lump that lie wholly under the floor are left out.
+        Each lump lies anywhere in a cell of its own, `spread` of a middling lump across, and the nearer its middle the
+        smaller `loose`: closer and evener lumps bare less of the floor. The sides of a lump that lie wholly under the
+        floor are left out.
         """
         rng = random.Random(seed)
-        step = sum(lump) / 2 * 0.8
+        step = sum(lump) / 2 * spread
         nx, ny = max(2, round((x[1] - x[0]) / step)), max(2, round((y[1] - y[0]) / step))
 
         def spot(i: float, j: float) -> tuple[float, float]:
@@ -1873,7 +1888,7 @@ class Train:
                     paint.shaded(0.7),
                     (0, 0, 1),
                 )
-                cx, cy = spot(i + rng.random(), j + rng.random())
+                cx, cy = spot(*(n + 0.5 + loose * (rng.random() - 0.5) for n in (i, j)))
                 start = len(self.faces)
                 self.lump(
                     (cx, cy, top(cx, cy)), rng.uniform(*lump) / 2, paint.varied(rng, 0.3), rng
@@ -1897,6 +1912,70 @@ class Train:
         for i, j, k in TWENTY:
             corners = [points[i], points[j], points[k]]
             self.face(corners, paint, sum(corners, Vector()) / 3 - Vector(at))
+
+    def billet(
+        self,
+        a: Point,
+        b: Point,
+        r: float,
+        rng: random.Random,
+        wood: Paint = BILLET,
+        bark: Paint = BARK,
+    ) -> None:
+        """A length of split firewood from a to b, about r to each side: a wedge of a trunk with bark on its back, torn along
+        its grain where it was split and sawn at its ends, or now and then a slab from inside with no bark. No two alike."""
+        start, end = Vector(a), Vector(b)
+        way = (end - start).normalized()
+        first, second = _across(way)
+        roll = rng.uniform(0, math.tau)
+        if rng.random() < 0.3:
+            wide, high = rng.uniform(0.95, 1.15) * r, rng.uniform(0.6, 0.8) * r
+            corners = [(-wide, -high), (wide, -high), (wide, high), (-wide, high)]
+            corners = [(u * rng.uniform(0.85, 1.1), v * rng.uniform(0.85, 1.1)) for u, v in corners]
+            split = [True] * 4
+        else:
+            trunk, half = 1.45 * r, rng.uniform(0.7, 1.05)
+            turns = [half * (i / 1.5 - 1) for i in range(4)]
+            corners = [(trunk * (math.cos(c) - 0.6), trunk * math.sin(c)) for c in turns]
+            corners.append((rng.uniform(-0.75, -0.5) * trunk, rng.uniform(-0.15, 0.15) * trunk))
+            split = [False, False, False, True, True]
+        ring: list[tuple[Vector, Paint]] = []
+        for i, p in enumerate(corners):
+            here, there = Vector(p), Vector(corners[(i + 1) % len(corners)])
+            out = Vector(((there - here).y, -(there - here).x)).normalized()
+            for k in range(3 if split[i] else 1):
+                tear = out * rng.uniform(-0.13, 0.08) * r if k else Vector((0, 0))
+                tone = rng.uniform(0.8, 1.12) if split[i] else rng.uniform(0.85, 1.1)
+                paint = (wood if split[i] else bark).shaded(tone)
+                ring.append((here.lerp(there, k / 3) + tear, paint))
+        runs = [0.0, rng.uniform(0.25, 0.4), rng.uniform(0.6, 0.75), 1.0]
+        rows, bow = [], Vector((rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1))) * r
+        for run in runs:
+            swell, turn = rng.uniform(0.92, 1.06), roll + rng.uniform(-0.07, 0.07)
+            row = []
+            for p, _ in ring:
+                q = (
+                    p * swell
+                    + bow * math.sin(math.pi * run)
+                    + Vector((rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03))) * r
+                )
+                u, v = (
+                    q.x * math.cos(turn) - q.y * math.sin(turn),
+                    q.x * math.sin(turn) + q.y * math.cos(turn),
+                )
+                skew = way * rng.uniform(-0.05, 0.05) * r if run in (0.0, 1.0) else Vector()
+                row.append(start.lerp(end, run) + first * u + second * v + skew)
+            rows.append(row)
+        with self.tinted(grain(way, 0.3, rng.uniform(0, 50))):
+            for one, two in pairwise(rows):
+                middle = (sum(one, Vector()) + sum(two, Vector())) / (2 * len(ring))
+                for i, (_, paint) in enumerate(ring):
+                    j = (i + 1) % len(ring)
+                    skin = [one[i], one[j], two[j], two[i]]
+                    self.face(skin, paint, sum(skin, Vector()) / 4 - middle)
+        sawn = wood.towards(WHITE, 0.16).shaded(rng.uniform(0.9, 1.08))
+        self.face(rows[0], sawn, -way)
+        self.face(rows[-1], sawn, way)
 
     def grime(
         self, dust: float = 0.3, up_to: float = 1.1, soot: float = 0.0, chimney: float | None = None
