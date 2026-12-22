@@ -7,9 +7,6 @@ const R := CELL / sqrt(3.0)
 const ROW := 1.5 * R
 const COLS := 9
 const ROWS := 6
-const GAUGE := 1.435
-## From the middle of a track to the middle of a rail's head: the gauge is measured between the heads.
-const RAIL_OUT := GAUGE / 2.0 + 0.036
 const SUN := Vector3(-0.62, 0.80, 0.34)
 const TOWN := [
 	Vector2i(3, 1), Vector2i(4, 1), Vector2i(5, 1),
@@ -203,7 +200,7 @@ func _ready() -> void:
 	_mark_flat()
 	if not layout.is_empty():
 		_water()
-	_ground()
+	var ground := _ground()
 	if "roads" in off:
 		pass
 	elif squares and not layout.is_empty():
@@ -212,8 +209,9 @@ func _ready() -> void:
 		_fine_roads()
 	else:
 		_roads()
-	for path in lines:
-		_track(path)
+	var track := preload("res://track.gd").new()
+	add_child(track)
+	track.lay(lines, sun_way(), ground)
 	if squares and not layout.is_empty():
 		_layout_sq_town()
 		_layout_farms()
@@ -456,7 +454,7 @@ func _mark_flat() -> void:
 				flat_mask[key] = maxf(flat_mask.get(key, 0.0), f)
 
 
-func _ground() -> void:
+func _ground() -> ShaderMaterial:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var step := 2.5
@@ -493,6 +491,7 @@ func _ground() -> void:
 		mat.set_shader_parameter("big_size", cm)
 	mi.material_override = mat
 	add_child(mi)
+	return mat
 
 
 func _strip(st: SurfaceTool, a: Vector3, b: Vector3, width: float, lift: float, uv_scale := 1.0) -> void:
@@ -546,117 +545,6 @@ func _roads() -> void:
 	kmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	kerb.material_override = kmat
 	add_child(kerb)
-
-
-func _track(path: Curve3D) -> void:
-	var pts := path.get_baked_points()
-	var bank := SurfaceTool.new()
-	bank.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rails := SurfaceTool.new()
-	rails.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var heads := SurfaceTool.new()
-	heads.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var profile := [Vector2(-2.9, -0.02), Vector2(-2.3, 0.16), Vector2(-1.75, 0.33), Vector2(1.75, 0.33), Vector2(2.3, 0.16), Vector2(2.9, -0.02)]
-	var rail_profile := [Vector2(-0.065, 0.405), Vector2(-0.065, 0.42), Vector2(-0.012, 0.432), Vector2(-0.012, 0.452), Vector2(-0.036, 0.458), Vector2(-0.036, 0.482)]
-	var sleepers: Array[Transform3D] = []
-	var sleeper_cols: Array[Color] = []
-	var plates: Array[Transform3D] = []
-	var walked := 0.0
-	var next_sleeper := 0.0
-	for i in pts.size() - 1:
-		var a := pts[i]
-		var b := pts[i + 1]
-		var along := (b - a).normalized()
-		var side := along.cross(Vector3.UP).normalized()
-		var a_prev := pts[maxi(i - 1, 0)]
-		var side_a := (b - a_prev).normalized().cross(Vector3.UP).normalized()
-		var b_next := pts[mini(i + 2, pts.size() - 1)]
-		var side_b := (b_next - a).normalized().cross(Vector3.UP).normalized()
-		for k in profile.size() - 1:
-			var p0: Vector2 = profile[k]
-			var p1: Vector2 = profile[k + 1]
-			var q := [
-				a + side_a * p0.x + Vector3.UP * p0.y, a + side_a * p1.x + Vector3.UP * p1.y,
-				b + side_b * p1.x + Vector3.UP * p1.y, b + side_b * p0.x + Vector3.UP * p0.y,
-			]
-			var uvy := [p0.x / 2.9, p1.x / 2.9, p1.x / 2.9, p0.x / 2.9]
-			for idx in [0, 2, 1, 0, 3, 2]:
-				bank.set_uv(Vector2(walked, uvy[idx]))
-				bank.add_vertex(q[idx])
-		for rail_side: float in [-RAIL_OUT, RAIL_OUT]:
-			for mirror: float in [-1.0, 1.0]:
-				for k in rail_profile.size() - 1:
-					var p0: Vector2 = rail_profile[k]
-					var p1: Vector2 = rail_profile[k + 1]
-					var x0 := rail_side + p0.x * mirror
-					var x1 := rail_side + p1.x * mirror
-					var q := [
-						a + side_a * x0 + Vector3.UP * p0.y, a + side_a * x1 + Vector3.UP * p1.y,
-						b + side_b * x1 + Vector3.UP * p1.y, b + side_b * x0 + Vector3.UP * p0.y,
-					]
-					var order := [0, 2, 1, 0, 3, 2] if mirror > 0.0 else [0, 1, 2, 0, 2, 3]
-					for idx in order:
-						rails.add_vertex(q[idx])
-			var h := [
-				a + side_a * (rail_side - 0.036) + Vector3.UP * 0.482, a + side_a * (rail_side + 0.036) + Vector3.UP * 0.482,
-				b + side_b * (rail_side + 0.036) + Vector3.UP * 0.482, b + side_b * (rail_side - 0.036) + Vector3.UP * 0.482,
-			]
-			for idx in [0, 2, 1, 0, 3, 2]:
-				heads.set_normal(Vector3.UP)
-				heads.add_vertex(h[idx])
-		var seg := a.distance_to(b)
-		while next_sleeper < walked + seg:
-			var t := (next_sleeper - walked) / seg
-			var jitter := rng.randf_range(-0.03, 0.03)
-			var at := a.lerp(b, t) + Vector3.UP * 0.33 + side * jitter * 2.0
-			var skew := Basis(Vector3.UP, rng.randf_range(-0.025, 0.025))
-			var basis := skew * Basis(side, Vector3.UP, -along).orthonormalized() * Basis.from_scale(Vector3(2.6, 0.15, rng.randf_range(0.23, 0.27)))
-			sleepers.append(Transform3D(basis, at))
-			var tone := rng.randf_range(0.8, 1.15)
-			var grey := rng.randf() < 0.18
-			sleeper_cols.append(Color(0.31, 0.26, 0.22) * tone if grey else Color(0.25, 0.19, 0.14) * tone)
-			for rail_side: float in [-RAIL_OUT, RAIL_OUT]:
-				plates.append(Transform3D(Basis(side, Vector3.UP, -along).orthonormalized() * Basis.from_scale(Vector3(0.36, 0.04, 0.2)), at + side * rail_side + Vector3.UP * 0.085))
-			next_sleeper += 0.68
-		walked += seg
-	bank.generate_normals()
-	var bank_mi := MeshInstance3D.new()
-	bank_mi.mesh = bank.commit()
-	var bmat := ShaderMaterial.new()
-	bmat.shader = load("res://shaders/ballast.gdshader")
-	bank_mi.material_override = bmat
-	add_child(bank_mi)
-	rails.generate_normals()
-	var rails_mi := MeshInstance3D.new()
-	rails_mi.mesh = rails.commit()
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(0.33, 0.24, 0.18)
-	rmat.metallic = 0.3
-	rmat.roughness = 0.7
-	rails_mi.material_override = rmat
-	add_child(rails_mi)
-	var heads_mi := MeshInstance3D.new()
-	heads_mi.mesh = heads.commit()
-	var hmat := StandardMaterial3D.new()
-	hmat.albedo_color = Color(0.78, 0.78, 0.76)
-	hmat.metallic = 0.85
-	hmat.roughness = 0.28
-	heads_mi.material_override = hmat
-	heads_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(heads_mi)
-	var box := BoxMesh.new()
-	var smat := StandardMaterial3D.new()
-	smat.vertex_color_use_as_albedo = true
-	smat.vertex_color_is_srgb = true
-	smat.roughness = 1.0
-	box.material = smat
-	_multimesh(box, sleepers, sleeper_cols)
-	var plate := BoxMesh.new()
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.2, 0.17, 0.15)
-	pmat.roughness = 0.8
-	plate.material = pmat
-	_multimesh(plate, plates)
 
 
 func _multimesh(mesh: Mesh, transforms: Array, colours: Array = []) -> void:
