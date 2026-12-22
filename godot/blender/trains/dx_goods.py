@@ -1237,7 +1237,7 @@ def backhead(t: Train) -> None:
         for k, colour in enumerate(blaze):
             size = 1.0 - 0.19 * k
             ring = [(size * y, 1.54 - 0.012 * k + size * (z - 1.54)) for y, z in hole]
-            t.sheet("front", ring, (x - 0.0143 - 0.0008 * k, x - 0.0135), Paint(colour))
+            t.face([(x - 0.0145 - 0.0012 * k, *p) for p in ring], Paint(colour), away)
         lip = [(1.12 * y, 1.54 + 1.14 * (z - 1.54)) for y, z in hole]
         t.pipe([(x - 0.014, *p) for p in lip], 0.017, WORN, 8, 0, closed=True)
         rim = [p for p in arc(0.0, middle, r - 0.035, -4.0, 184.0, 40)]
