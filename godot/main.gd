@@ -2250,17 +2250,23 @@ func _layout_sq_town() -> void:
 				inward = Vector2(-1, 0)
 			var what := str(b[0]) if _model_mesh(str(b[0])) != null else "bakery"
 			if kinds.has(b[0]):
-				var along := plot.x + plot.y if pair.x < 0 else mini(plot.x + plot.y, pair.x + pair.y) / 2
-				what = kinds[b[0]][(along + c.x + c.y) % kinds[b[0]].size()]
+				var along := plot.x + plot.y + c.x + c.y
+				if pair.x >= 0:
+					along = (mini(plot.x + plot.y, pair.x + pair.y) + 1) / 2
+				what = kinds[b[0]][along % kinds[b[0]].size()]
 			var stands := spot
 			if what.begins_with("home_house"):
 				yaw += rng.randf_range(-0.01, 0.01)
 				stands += inward * 0.4 / unit
+			elif what.begins_with("home_tenement"):
+				stands += inward * 0.45 / unit
 			_place(what, _at(origin + stands * unit), yaw)
 			var back := Vector2i(spot + inward - Vector2(0.5, 0.5))
 			if not taken.has(back) and back.x > 0 and back.x < 6 and back.y > 0 and back.y < 6:
 				taken[back] = true
 				var jitter := Vector2(rng.randf_range(-0.2, 0.2), rng.randf_range(-0.2, 0.2)) * unit
+				if what.begins_with("home_tenement"):
+					jitter += inward * 1.5
 				fruit.append(Transform3D(ybasis(rng.randf() * TAU, Vector3.ONE * rng.randf_range(0.42, 0.55)), _at(origin + (Vector2(back) + Vector2(0.5, 0.5)) * unit + jitter)))
 		if middle_taken:
 			continue
