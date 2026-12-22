@@ -531,6 +531,7 @@ FREIGHT_BOARDS = Paint((244, 218, 150), "matte")
 FOOT = Paint((168, 154, 124), "matte")
 BOARD = Paint((255, 248, 226), "matte")
 INK = Paint((30, 28, 30), "matte")
+OLD_BRICK = Paint((150, 66, 42), "brick")
 FLASHING = Paint((74, 64, 58), "matte")
 LEAVES = Paint((74, 122, 34), "matte")
 BARK = Paint((112, 82, 56), "matte")
@@ -604,12 +605,21 @@ def depot_house(b, rng):
         ):
             with b.on_wall(turn, half, y, z):
                 b.stick_bracket(0.88, drop, GREEN)
-        with b.on_wall(turn, half):
-            b.framed_words("PODGORZE", 3.05, 0.6, eaves - 0.62, BOARD, INK, GREEN, y=-0.08)
+    with b.on_wall(270, half + 0.93):
+        gable_name(b, "PODGORZE", eaves + 0.1, top - 0.14, 2.68)
     stack = top + 1.6
-    b.brick_stack((-3.25, -2.35), (-0.45, 0.45), (top - 0.7, stack), 71, 0)
-    b.box((-3.42, -2.18), (-0.62, 0.62), (stack, stack + 0.13), FOOT, 0.02, FOOT.shaded(1.15))
+    b.chimney((-3.25, -2.35), (-0.45, 0.45), (top - 0.7, stack), OLD_BRICK, FOOT)
     b.pot((-2.8, 0.0), stack + 0.12, 0.14, 0.5)
+
+
+def gable_name(b, words, z, ridge, tie):
+    """The station's name out in the light, on a tie between the two boards of a gable's verge that reaches `tie` to each side,
+    a post over it up to the `ridge`."""
+    half, deep = 1.6, 0.6
+    b.box((-tie, tie), (0.0, 0.11), (z - 0.13, z), GREEN, 0.012, GREEN.shaded(1.25))
+    b.box((-0.06, 0.06), (0.0, 0.11), (z + deep, ridge), GREEN, 0.012, GREEN.shaded(1.25))
+    b.box((-half, half), (-0.029, 0.03), (z, z + deep), GREEN.shaded(0.9))
+    b.framed_words(words, 2 * half, deep, z, BOARD, INK, GREEN)
 
 
 def bay(b, rng, at, half, wall, floor, belt, sash, tall):
@@ -626,7 +636,6 @@ def bay(b, rng, at, half, wall, floor, belt, sash, tall):
         bay_wall(b, [(-half, belt), (half, belt), *peak], floor, holes, 81)
         for u0, u1 in ((-half - 0.03, 0.18 - half), (half - 0.18, half + 0.03)):
             b.trim((u0, u1), (floor, under), WHITE, 0.03)
-        b.framed_words("PODGORZE", 3.24, 0.58, floor + 3.36, BOARD, INK, GREEN, y=-0.07)
     for turn, off, x0 in ((90, side, -front), (270, half - at, wall)):
         with b.on_wall(turn, off):
             middle = x0 + out / 2
@@ -682,6 +691,11 @@ def bay_gable(b, at, half, front, eaves, roof, slope):
             b.board(verge, 0.13, GREEN, (way, 0, 0), 0.035)
         rake = [(at - reach, y0, low - 0.01), (at, y0, top - 0.01), (at + reach, y0, low - 0.01)]
         b.board(rake, 0.2, GREEN, (0, -1, 0), 0.045)
+    with b.on_wall(0, front + out + 0.08, at):
+        b.box((-1.66, 1.66), (-0.029, 0.03), (eaves - 0.46, eaves + 0.1), GREEN.shaded(0.9))
+        b.framed_words("PODGORZE", 3.32, 0.56, eaves - 0.46, BOARD, INK, GREEN)
+        for x in (-1.3, 1.3):
+            b.box((x - 0.05, x + 0.05), (0.03, out + 0.08), (eaves - 0.34, eaves - 0.24), GREEN)
 
 
 def bay_wall(b, boards, floor, holes, seed):
@@ -783,7 +797,7 @@ def depot_platform_life(b, rng):
     z = PLATFORM_H
     with b.moved(-7.0, -2.0, z):
         b.seat(2.2, Paint((74, 112, 70), "matte"), rng)
-    with b.moved(-13.4, -2.8, z, -28):
+    with b.moved(-13.4, -2.9, z, -45):
         b.name_board("PODGORZE", 3.4, BOARD, INK, GREEN)
     for x in (-17.3, 14.9):
         with b.moved(x, -5.3, z):
@@ -830,9 +844,10 @@ def depot_yard(b, rng):
     def inside(x, y):
         spot = Vector((x, y))
         along = min(off_line(spot, Vector(p), Vector(q)) for p, q in pairwise(road))
-        by_road = 2.1 - along - 0.35 * max(0.0, abs(x) - 11.0)
+        by_road = 2.1 - along - 0.5 * max(0.0, abs(x) - 10.0)
+        by_ruts = 0.62 - abs(along - 0.85) - 0.16 * max(0.0, abs(x) - 13.5)
         by_house = (1.0 - math.hypot((x + 1.0) / 13.6, (y - 4.6) / 7.6)) * 7.6
-        return min(max(by_road, by_house), y + 1.9)
+        return min(max(by_road, by_ruts, by_house), y + 1.9)
 
     ruts = [([(x, y + off) for x, y in road], 0.32) for off in (-0.85, 0.85)]
     b.yard(inside, (-20.0, 17.5), (-1.7, 15.2), 7, worn=ruts)
