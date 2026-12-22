@@ -2145,15 +2145,15 @@ func _lamps(at: Array[Transform3D]) -> void:
 ## works stand on the plots along the streets, nearest the town's middle first, so they close up
 ## into street fronts: a sixth of a home on the map is about seven plots here, so it is three houses
 ## or two tenements of two plots each. Houses stand gable to the street, as in the villages round
-## Kraków, so a row of them does not close up into one long roof; a works of two sixths takes 2 x 2 plots inside and one
-## of half the cell or more the middle. A fruit tree stands behind every home and the plots left are
-## gardens. The cell with most homes has one skyscraper over them, to show it beside the rest.
+## Kraków, so a row of them does not close up into one long roof, and homes side by side or across a
+## street from each other are of different kinds; a works of two sixths takes 2 x 2 plots inside and
+## one of half the cell or more the middle. A fruit tree stands behind every home and the plots left
+## are gardens. The cell with most homes has one skyscraper over them, to show it beside the rest.
 func _layout_sq_town() -> void:
 	var base: float = _yaw_of(_at(Vector2(1, 0)) - _at(Vector2.ZERO))
 	var unit := slot * (1 if slot > 6.0 else 2)
 	var fruit: Array[Transform3D] = []
 	var kinds := {"house": _kinds("home_house", "cottage"), "tenement": _kinds("home_tenement", "townhouse")}
-	var built := {"house": 0, "tenement": 0}
 	var busiest := Vector2i(-1, -1)
 	var most := 0
 	for c: Vector2i in town_cells:
@@ -2246,11 +2246,13 @@ func _layout_sq_town() -> void:
 				inward = Vector2(-1, 0)
 			var what := str(b[0]) if _model_mesh(str(b[0])) != null else "bakery"
 			if kinds.has(b[0]):
-				what = kinds[b[0]][built[b[0]] % kinds[b[0]].size()]
-				built[b[0]] += 1
+				var along := plot.x + plot.y if pair.x < 0 else mini(plot.x + plot.y, pair.x + pair.y) / 2
+				what = kinds[b[0]][(along + c.x + c.y) % kinds[b[0]].size()]
+			var stands := spot
 			if what.begins_with("home_house"):
-				yaw += PI / 2.0 + rng.randf_range(-0.04, 0.04)
-			_place(what, _at(origin + spot * unit), yaw)
+				yaw += rng.randf_range(-0.01, 0.01)
+				stands += inward * 0.4 / unit
+			_place(what, _at(origin + stands * unit), yaw)
 			var back := Vector2i(spot + inward - Vector2(0.5, 0.5))
 			if not taken.has(back) and back.x > 0 and back.x < 6 and back.y > 0 and back.y < 6:
 				taken[back] = true
