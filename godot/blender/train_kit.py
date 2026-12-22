@@ -45,9 +45,13 @@ FINISHES = {
     "iron": (0.5, 0.5),
     "polish": (0.26, 0.95),
     "glass": (0.08, 0.0),
+    "window": (0.06, 0.0),
 }
 """Roughness and metalness of each finish. A model draws once for every finish it uses, so there are only these.
-Polish is for big bright copper, brass and steel, such as a dome, which mirror the sky and the ground."""
+Polish is for big bright copper, brass and steel, such as a dome, which mirror the sky and the ground. Glass can't be seen
+through, for small panes such as a lamp's; a window can, so what is behind it has to be there."""
+SEE_THROUGH = {"window": 0.36}
+"""How much of what lies behind them the finishes that let light through cover."""
 
 FONTS = {
     "block": "Arial Bold.ttf",
@@ -221,6 +225,12 @@ def ribbon(line: Sequence[tuple[float, float]], widths: Sequence[float]) -> Outl
     return one + other[::-1]
 
 
+def half_round(width: float, proud: float, n: int = 4) -> Outline:
+    """The section of a plain bead for `Train.moulding`."""
+    turns = [math.pi * i / n for i in range(n + 1)]
+    return [(-width / 2 * math.cos(a), proud * math.sin(a)) for a in turns]
+
+
 def grain(along: Point = (1, 0, 0), strength: float = 0.2, seed: float = 0.0) -> Tint:
     """The lighter and darker streaks of wood that runs along a way, for `Train.tinted`."""
     way = Vector(along).normalized()
@@ -357,6 +367,16 @@ class Train:
         place = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(turn), 4, axis)
         self.faces[start:] = [
             ([place @ p for p in points], *rest) for points, *rest in self.faces[start:]
+        ]
+
+    @contextmanager
+    def bent(self, by: Callable[[Vector], Point]) -> Iterator[None]:
+        """What is drawn in here has every corner put where `by` says: a side that turns under at its foot, a canvas that
+        sags. What is to bend within one face needs cutting first."""
+        start = len(self.faces)
+        yield
+        self.faces[start:] = [
+            ([Vector(by(p)) for p in points], *rest) for points, *rest in self.faces[start:]
         ]
 
     # Plain shapes
@@ -837,6 +857,75 @@ class Train:
             self.face(
                 [place(q.x, q.y, w) for q in (inner[i], inner[j], outer[j], outer[i])], paint, out
             )
+
+    def moulding(
+        self,
+        side: str,
+        at: float,
+        line: Sequence[tuple[float, float]],
+        section: Sequence[tuple[float, float]],
+        paint: Paint | Sequence[Paint],
+        closed: bool = True,
+    ) -> None:
+        """A moulding along a line on a face that stands at `at`: the beads, coves and window frames of coachwork.
+
+        The section is (metres to the line's left, metres out of the face) from one edge to the other, in one paint or in
+        one for each of its faces. `half_round` makes a plain bead's.
+        """
+        plane, way = FACES[side]
+        place = PLANES[plane]
+        origin = place(0, 0, 0)
+        out = place(0, 0, way) - origin
+        points, n = [Vector(p) for p in line], len(line)
+        rows, aside = [], []
+        for i, p in enumerate(points):
+            before = (p - points[i - 1] if closed or i else points[1] - p).normalized()
+            after = (points[(i + 1) % n] - p).normalized() if closed or i < n - 1 else before
+            across = Vector((-(before + after).y, (before + after).x)).normalized()
+            reach = across / max(0.35, across.dot(Vector((-before.y, before.x))))
+            rows.append([place(*(p + reach * a), at + way * o) for a, o in section])
+            aside.append(place(-after.y, after.x, 0) - origin)
+        paints = [paint] * (len(section) - 1) if isinstance(paint, Paint) else paint
+        turn = 1 if section[-1][0] >= section[0][0] else -1
+        for i in range(n if closed else n - 1):
+            here, there = rows[i], rows[(i + 1) % n]
+            for k, colour in enumerate(paints):
+                (a0, o0), (a1, o1) = section[k], section[k + 1]
+                facing = (out * (a1 - a0) - aside[i] * (o1 - o0)) * turn
+                self.face([here[k], there[k], there[k + 1], here[k + 1]], colour, facing)
+
+    def wall(
+        self,
+        side: str,
+        at: float,
+        u: tuple[float, float],
+        v: tuple[float, float],
+        paint: Paint,
+        holes: Sequence[tuple[float, float, float, float]] = (),
+        step: tuple[float, float] = (0.15, 0.15),
+    ) -> None:
+        """A flat face cut into pieces of at most a step, for `tinted` and `bent` to show on, with oblong holes in it, each
+        (u0, u1, v0, v1)."""
+        plane, way = FACES[side]
+        place = PLANES[plane]
+        out = place(0, 0, way) - place(0, 0, 0)
+
+        def cuts(ends: tuple[float, float], more: list[float], longest: float) -> list[float]:
+            marks = sorted({*ends, *(m for m in more if ends[0] < m < ends[1])})
+            found = [marks[0]]
+            for a, b in pairwise(marks):
+                n = max(1, math.ceil((b - a) / longest - 0.01))
+                found += [a + (b - a) * i / n for i in range(1, n + 1)]
+            return found
+
+        us = cuts(u, [m for hole in holes for m in hole[:2]], step[0])
+        vs = cuts(v, [m for hole in holes for m in hole[2:]], step[1])
+        for a, b in pairwise(us):
+            for c, d in pairwise(vs):
+                mu, mv = (a + b) / 2, (c + d) / 2
+                if not any(h[0] < mu < h[1] and h[2] < mv < h[3] for h in holes):
+                    corners = [place(*p, at) for p in ((a, c), (b, c), (b, d), (a, d))]
+                    self.face(corners, paint, out)
 
     def lettering(
         self,
@@ -1616,6 +1705,48 @@ class Train:
 
     # Wood, coal and loads
 
+    def timber(
+        self,
+        x: tuple[float, float],
+        y: tuple[float, float],
+        z: tuple[float, float],
+        paint: Paint = OAK,
+        chamfer: float = 0.006,
+        strength: float = 0.25,
+        seed: float = 0.0,
+        step: float = 0.16,
+    ) -> None:
+        """A beam of sawn wood, its grain along the longest of its ways: solebars, headstocks, footboards, posts."""
+        ends = [tuple(sorted(e)) for e in (x, y, z)]
+        along = max(range(3), key=lambda i: ends[i][1] - ends[i][0])
+        a, b = (along + 1) % 3, (along + 2) % 3
+        start, end = ends[along]
+        n = max(1, round((end - start) / step))
+        c = chamfer
+        (a0, a1), (b0, b1) = ends[a], ends[b]
+        ring = [(a0 + c, b0), (a1 - c, b0), (a1, b0 + c), (a1, b1 - c)]
+        ring += [(a1 - c, b1), (a0 + c, b1), (a0, b1 - c), (a0, b0 + c)]
+        middle = Vector(((a0 + a1) / 2, (b0 + b1) / 2))
+
+        def at(run: float, p: tuple[float, float], by: float = 0.0) -> Vector:
+            out = Vector((0, 0, 0))
+            drawn = Vector(p) + (middle - Vector(p)).normalized() * by
+            out[along], out[a], out[b] = run, drawn.x, drawn.y
+            return out
+
+        way = Vector((0, 0, 0))
+        way[along] = 1.0
+        runs = [(start, 1.4 * c), (start + c, 0.0)]
+        runs += [(start + (end - start) * i / n, 0.0) for i in range(1, n)]
+        runs += [(end - c, 0.0), (end, 1.4 * c)]
+        with self.tinted(grain(way, strength, seed)):
+            for (u, by), (v, on) in pairwise(runs):
+                for p, q in zip(ring, ring[1:] + ring[:1], strict=True):
+                    corners = [at(u, p, by), at(v, p, on), at(v, q, on), at(u, q, by)]
+                    self.face(corners, paint, sum(corners, Vector()) / 4 - at((u + v) / 2, middle))
+            for run, facing in ((start, -way), (end, way)):
+                self.face([at(run, p, 1.4 * c) for p in ring], paint.shaded(0.8), facing)
+
     def boards(
         self,
         plane: str,
@@ -1790,6 +1921,7 @@ def _material(finish: str) -> bpy.types.Material:
     surface.inputs["Roughness"].default_value, surface.inputs["Metallic"].default_value = FINISHES[
         finish
     ]
+    surface.inputs["Alpha"].default_value = SEE_THROUGH.get(finish, 1.0)
     return material
 
 
