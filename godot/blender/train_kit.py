@@ -42,9 +42,11 @@ FINISHES = {
     "matte": (0.95, 0.0),
     "metal": (0.3, 0.8),
     "iron": (0.5, 0.5),
+    "polish": (0.26, 0.95),
     "glass": (0.08, 0.0),
 }
-"""Roughness and metalness of each finish. A model draws once for every finish it uses, so there are only these."""
+"""Roughness and metalness of each finish. A model draws once for every finish it uses, so there are only these.
+Polish is for big bright copper, brass and steel, such as a dome, which mirror the sky and the ground."""
 
 FONTS = {
     "block": "Arial Bold.ttf",
@@ -81,6 +83,7 @@ BLACK = Paint((30, 30, 32))
 SMOKEBOX = Paint((38, 38, 40), "matte")
 BRASS = Paint((196, 156, 74), "metal")
 COPPER = Paint((190, 106, 64), "metal")
+POLISHED_COPPER = Paint((218, 134, 98), "polish")
 GLASS = Paint((28, 38, 44), "glass")
 WHITE = Paint((226, 220, 206))
 COAL = Paint((34, 34, 37), "matte")
@@ -165,6 +168,22 @@ def spaced(a: Point, b: Point, step: float, ends: bool = True) -> list[Vector]:
     return [start.lerp(end, i / n) for i in range(0 if ends else 1, n + 1 if ends else n)]
 
 
+def strung(line: Sequence[Point], step: float, closed: bool = False) -> list[Vector]:
+    """Points evenly along a bent line about a step apart, both its ends among them, for the rivets round an edge."""
+    spots = [Vector(p) for p in line]
+    runs = list(pairwise([*spots, spots[0]] if closed else spots))
+    whole = sum((b - a).length for a, b in runs)
+    n = max(1, round(whole / step))
+    out, passed, k = [], 0.0, 0
+    for a, b in runs:
+        run = (b - a).length
+        while k <= n - closed and whole * k / n <= passed + run + 1e-9:
+            out.append(a.lerp(b, (whole * k / n - passed) / run if run else 0.0))
+            k += 1
+        passed += run
+    return out
+
+
 def around(centre: Point, axis: Point, r: float, n: int, start: float = 0.0) -> list[Vector]:
     """Points evenly round a circle about an axis, the first at the top."""
     first, second = _across(Vector(axis).normalized())
@@ -177,6 +196,18 @@ def _across(axis: Vector) -> tuple[Vector, Vector]:
     up = Vector((1, 0, 0)) if abs(axis.z) > 0.99 else Vector((0, 0, 1))
     first = (up - axis * up.dot(axis)).normalized()
     return first, axis.cross(first)
+
+
+def _inset(loop: Outline, by: float) -> Outline:
+    """A loop with its material on its left, drawn in from its edge."""
+    out: Outline = []
+    for i, p in enumerate(loop):
+        at = Vector(p)
+        before = (at - Vector(loop[i - 1])).normalized()
+        after = (Vector(loop[(i + 1) % len(loop)]) - at).normalized()
+        a, b = Vector((-before.y, before.x)), Vector((-after.y, after.x))
+        out.append(tuple(at + (a + b) * by / max(0.3, 1.0 + a.dot(b))))
+    return out
 
 
 def _anticlockwise(outline: Sequence[tuple[float, float]]) -> Outline:
@@ -495,25 +526,42 @@ class Train:
         paint: Paint,
         holes: Sequence[Sequence[tuple[float, float]]] = (),
         edge: Paint | None = None,
+        bevel: float = 0.0,
     ) -> None:
         """A plate cut to an outline, with holes right through it: frames, splashers, cab sides, rods.
 
         It lies on the "side" (x, z), across the "front" (y, z) or on "top" (x, y), from one end to the other across.
+        A bevel of a few millimetres round both its faces catches the light, as on a forging.
         """
         place = PLANES[plane]
         low, high = sorted(across)
         origin = place(0, 0, 0)
         axis = place(0, 0, 1) - origin
         loops = [_anticlockwise(outline)] + [_anticlockwise(hole)[::-1] for hole in holes]
+        faces = [_inset(loop, bevel) for loop in loops] if bevel else loops
         for w, way in ((low, -axis), (high, axis)):
             if holes:
-                flat = [p for loop in loops for p in loop]
+                flat = [p for loop in faces for p in loop]
                 for tri in tessellate_polygon(
-                    [[Vector((u, v, 0.0)) for u, v in loop] for loop in loops]
+                    [[Vector((u, v, 0.0)) for u, v in loop] for loop in faces]
                 ):
                     self.face([place(*flat[i], w) for i in tri], paint, way)
             else:
-                self.face([place(u, v, w) for u, v in loops[0]], paint, way)
+                self.face([place(u, v, w) for u, v in faces[0]], paint, way)
+        if bevel:
+            for loop, small in zip(loops, faces, strict=True):
+                for i in range(len(loop)):
+                    j = (i + 1) % len(loop)
+                    out = place(loop[j][1] - loop[i][1], loop[i][0] - loop[j][0], 0) - origin
+                    for face, side in ((low, 1), (high, -1)):
+                        corners = [
+                            place(*small[i], face),
+                            place(*small[j], face),
+                            place(*loop[j], face + side * bevel),
+                            place(*loop[i], face + side * bevel),
+                        ]
+                        self.face(corners, edge or paint, out.normalized() - axis * side)
+            low, high = low + bevel, high - bevel
         for loop in loops:
             for (u0, v0), (u1, v1) in zip(loop, loop[1:] + loop[:1], strict=True):
                 corners = [
@@ -540,11 +588,20 @@ class Train:
 
     # What holds it together
 
-    def rivets(self, points: Iterable[Point], way: Point, paint: Paint, r: float = 0.014) -> None:
-        """Round heads standing out of a plate, always fine. `spaced` and `around` lay their rows."""
-        out = Vector(way).normalized()
+    def rivets(
+        self,
+        points: Iterable[Point],
+        way: Point | Callable[[Vector], Point],
+        paint: Paint,
+        r: float = 0.014,
+    ) -> None:
+        """Round heads standing out of a plate, always fine. `spaced`, `strung` and `around` lay their rows.
+
+        On a round plate `way` is a function giving which way each one points.
+        """
         with self.fine():
             for p in points:
+                out = Vector(way(Vector(p)) if callable(way) else way).normalized()
                 self.turned(
                     p,
                     Vector(p) + out,
@@ -555,12 +612,16 @@ class Train:
                 )
 
     def bolts(
-        self, points: Iterable[Point], way: Point, paint: Paint = IRON, r: float = 0.018
+        self,
+        points: Iterable[Point],
+        way: Point | Callable[[Vector], Point],
+        paint: Paint = IRON,
+        r: float = 0.018,
     ) -> None:
         """Hexagon heads, always fine."""
-        out = Vector(way).normalized()
         with self.fine():
             for p in points:
+                out = Vector(way(Vector(p)) if callable(way) else way).normalized()
                 self.turned(p, Vector(p) + out, [(0.0, r), (1.1 * r, r)], paint, 6)
 
     def bands(
@@ -669,13 +730,21 @@ class Train:
         pin: float = 0.12,
         sides: int = 56,
         y: float = WHEEL_BACK,
+        left: float = 90.0,
+        skew: float = 0.0,
+        web: bool = True,
+        dress: Callable[[], None] | None = None,
     ) -> dict[int, tuple[float, float]]:
         """A pair of wheels on their axle, standing on the rails at x.
 
         `rim` paints the tyre's outer face, `spoke` is how wide each is at the boss and at the rim, and none make a
         plain disc. `crank` is the throw of the pins and `angle` where the right side's stands from straight ahead,
-        the left side's a quarter of a turn on; `weight` is how many degrees a balance weight takes across from it and
-        how deep. Gives back where the pins are, {-1: (x, z) on the right, 1: on the left}, for `rod`.
+        up over the wheel; the left side's stands `left` degrees on, 90 where the right crank leads and -90 where the
+        left one does, and the first spoke `skew` on from the crank; `weight` is how many degrees a balance weight
+        takes across from it and how deep. No `web` leaves the crank's arm out. `dress` draws what else a wheel has,
+        such as rings on its hub, once for both: x from the axle towards the pin, y out from the wheel's back and z a
+        quarter turn on. Gives back where the pins are, {-1: (x, z) on the right, 1: on the left}, for `rod` and
+        `strap_rod`.
         """
         pins = {}
         for s in (-1, 1):
@@ -712,10 +781,18 @@ class Train:
                 back, out, [(-0.02, hub * 0.9), (0.14, hub), (0.155, hub * 0.85)], paint, 24
             )
             self.turned(back, out, [(0.155, 0.055), (0.165, 0.05)], STEEL, 16)
-            turn = angle + (0.0 if s < 0 else 90.0)
+            turn = angle + (0.0 if s < 0 else left)
             if spokes:
                 self._spokes(
-                    x, s * (y + TYRE / 2), r, hub * 0.9, inner - 0.045, spokes, spoke, turn, paint
+                    x,
+                    s * (y + TYRE / 2),
+                    r,
+                    hub * 0.9,
+                    inner - 0.045,
+                    spokes,
+                    spoke,
+                    turn + skew,
+                    paint,
                 )
             else:
                 self.turned(
@@ -740,8 +817,9 @@ class Train:
             if crank:
                 away = math.radians(turn)
                 at = (x + crank * math.cos(away), r + crank * math.sin(away))
-                web = _hull((x, r), hub * 0.95, at, 0.095)
-                self.sheet("side", web, (s * (y + 0.06), s * (y + 0.15)), paint)
+                if web:
+                    arm = _hull((x, r), hub * 0.95, at, 0.095)
+                    self.sheet("side", arm, (s * (y + 0.06), s * (y + 0.15)), paint)
                 self.tube(
                     (at[0], s * (y + 0.14), at[1]),
                     (at[0], s * (y + 0.15 + pin), at[1]),
@@ -749,6 +827,20 @@ class Train:
                     STEEL,
                 )
                 pins[s] = at
+            if dress:
+                start = len(self.faces)
+                dress()
+                c, d = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+                self.faces[start:] = [
+                    (
+                        [
+                            Vector((x + p.x * c - p.z * d, s * (y + p.y), r + p.x * d + p.z * c))
+                            for p in points[::s]
+                        ],
+                        *rest,
+                    )
+                    for points, *rest in self.faces[start:]
+                ]
         self.tube((x, -y, r), (x, y, r), 0.08, IRON)
         return pins
 
@@ -849,6 +941,84 @@ class Train:
                 20,
             )
             self.bolts([(at.x, y + s * (thick + 0.018), at.y)], (0, s, 0), paint, 0.024)
+
+    def strap_rod(
+        self,
+        a: tuple[float, float],
+        b: tuple[float, float],
+        y: float,
+        paint: Paint = STEEL,
+        belly: float = 0.036,
+        end: tuple[float, float, float] = (0.17, 0.112, 0.07),
+        nut: Paint = IRON,
+        cap: Paint = BRASS,
+    ) -> None:
+        """A coupling rod of the first years between two pins (x, z), its inner face y metres out to the side y points.
+
+        It is round and fullest in its middle, with a square strap at each end, `end` its length, height and thickness,
+        tightened by a cotter, and an oil cup standing on it.
+        """
+        s = 1 if y > 0 else -1
+        a, b = sorted((a, b))
+        start = Vector((a[0], 0.0, a[1]))
+        way = Vector((b[0] - a[0], 0.0, b[1] - a[1]))
+        reach = way.length
+        long, high, thick = end
+        lean = math.degrees(math.atan2(-way.z, way.x))
+        with self.moved(start.x, 0.0, start.z, lean, "Y"):
+            middle = y + s * thick / 2
+            for at, out in ((0.0, -1), (reach, 1)):
+                u0, u1 = at + out * 0.42 * long, at - out * 0.28 * long
+                neck = at - out * 0.62 * long
+                strap = [
+                    (u0, 0.36 * high),
+                    (u0 - out * 0.12 * high, 0.5 * high),
+                    (u1, 0.5 * high),
+                    (neck, 0.3 * high),
+                    (neck, -0.3 * high),
+                    (u1, -0.5 * high),
+                    (u0 - out * 0.12 * high, -0.5 * high),
+                    (u0, -0.36 * high),
+                ]
+                self.sheet("side", strap, (y, y + s * thick), paint, bevel=0.008)
+                face = y + s * thick
+                self.box(
+                    (at - 0.036, at + 0.036), (face, face + s * 0.026), (-0.036, 0.036), nut, 0.006
+                )
+                self.turned(
+                    (at, face + s * 0.024, 0), (at, s * 9, 0), [(0.0, 0.026), (0.014, 0.024)], nut
+                )
+                with self.fine():
+                    key = at - out * 0.2 * long
+                    self.box(
+                        (key - 0.008, key + 0.008),
+                        (middle - 0.018, middle + 0.018),
+                        (-0.5 * high - 0.05, 0.5 * high + 0.045),
+                        nut,
+                        0.003,
+                    )
+                    self.ball((at - out * 0.3 * long, face, 0.0), 0.011, nut, 8)
+                    self.turned(
+                        (at, middle, 0.48 * high),
+                        (at, middle, 9),
+                        [(0.0, 0.026), (0.062, 0.024), (0.064, 0.021)],
+                        paint,
+                        14,
+                    )
+                    self.turned(
+                        (at, middle, 0.48 * high + 0.064),
+                        (at, middle, 9),
+                        [(0.0, 0.025), (0.014, 0.025), (0.018, 0.018), (0.026, 0.012), (0.028, 0)],
+                        cap,
+                        14,
+                    )
+            run = [i / 12 for i in range(13)]
+            shank = reach - 1.2 * long
+            profile = [
+                (0.6 * long + shank * t, 0.68 * belly + 0.32 * belly * math.sin(math.pi * t))
+                for t in run
+            ]
+            self.turned((0, middle, 0), (1, middle, 0), profile, paint, 16)
 
     def cylinder(
         self,
@@ -975,9 +1145,13 @@ class Train:
         ]
         self.turned(foot, ahead, plate, steel, 32)
 
-    def hook(self, x: float, z: float, way: int, paint: Paint = IRON) -> None:
-        """A drawhook out of a beam's plate at x."""
-        self.box((x, x + way * 0.02), (-0.11, 0.11), (z - 0.11, z + 0.11), paint, 0.005)
+    def hook(self, x: float, z: float, way: int, paint: Paint = IRON, square: bool = True) -> None:
+        """A drawhook out of a beam's plate at x, square or, as on the first engines, round."""
+        if square:
+            self.box((x, x + way * 0.02), (-0.11, 0.11), (z - 0.11, z + 0.11), paint, 0.005)
+        else:
+            plate = [(0.0, 0.11), (0.014, 0.11), (0.02, 0.102)]
+            self.turned((x, 0, z), (x + way * 9, 0, z), plate, paint, 28)
         self.bolts(
             [(x + way * 0.02, a, z + b) for a in (-0.08, 0.08) for b in (-0.08, 0.08)],
             (way, 0, 0),
