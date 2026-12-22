@@ -1,11 +1,12 @@
 """Builds a train and shoots it in the trial's scene beside the old game's drawing of it, from every side.
 
-Run from the repository's root: uv run python godot/look.py coppernob [--behind car_coal_2,car_coal_2]
-    [--size 12,60] [--turns 15,105,195,285] [--new] [--out DIR]
+Run from the repository's root: uv run python godot/look.py coppernob
+    [--show eng_coppernob,tnd_coppernob,car_coal_2] [--size 12,60] [--turns 15,105,195,285] [--new] [--out DIR]
 
-`coppernob` is a script in `godot/blender/trains/`, which saves `eng_coppernob` and what runs behind it. The new
-model stands on the left of the sheet and the old one, `game_eng_coppernob`, on the right, from the same camera,
-the picture `--size` metres tall. Every shot is saved by itself too. `--new` leaves the old one out.
+`coppernob` is a script in `godot/blender/trains/`, which saves its models. `--show` says which to stand on the
+line, front first: the engine and its tender if left out. The new ones stand on the left of the sheet and the old
+game's, `game_eng_coppernob` and so on, on the right, from the same camera, the picture `--size` metres tall. Every
+shot is saved by itself too. `--new` leaves the old ones out.
 """
 
 import argparse
@@ -82,7 +83,7 @@ def shoot(names: list[str], size: str, turn: str, out: Path) -> Path:
 def main() -> None:
     asked = argparse.ArgumentParser(description=__doc__)
     asked.add_argument("train")
-    asked.add_argument("--behind", default="")
+    asked.add_argument("--show", default="")
     asked.add_argument("--size", default="12")
     asked.add_argument("--turns", default="15,105,195,285")
     asked.add_argument("--new", action="store_true")
@@ -92,12 +93,11 @@ def main() -> None:
     script = HERE / "blender" / "trains" / f"{said.train}.py"
     if script.exists():
         blender(script, MODELS)
-    own = [f"{kind}_{said.train}" for kind in ("eng", "tnd")]
-    behind = [name for name in said.behind.split(",") if name]
+    names = said.show.split(",") if said.show else [f"eng_{said.train}", f"tnd_{said.train}"]
     if not said.new:
-        old_models([name for name in own[:1] + behind])
-    new = [name for name in own if (MODELS / f"{name}.glb").exists()] + behind
-    old = [f"game_{name}" for name in own + behind if (MODELS / f"game_{name}.glb").exists()]
+        old_models(names)
+    new = [name for name in names if (MODELS / f"{name}.glb").exists()]
+    old = [f"game_{name}" for name in names if (MODELS / f"game_{name}.glb").exists()]
     godot("--headless", "--import")
 
     out = Path(said.out).resolve()
