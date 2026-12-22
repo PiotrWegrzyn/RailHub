@@ -126,7 +126,7 @@ def frames(t: Train) -> None:
 
     with t.both_sides():
         inner, outer = FRAME
-        with t.tinted(grain(strength=0.45)):
+        with t.tinted(grain(strength=0.45)), t.faint(BLACKED):
             t.sheet("side", side(0.005), (inner + 0.014, outer - 0.014), TIMBER)
         t.sheet("side", side(0.0), (outer - 0.014, outer), BLACKED, bevel=0.002)
         t.sheet("side", side(0.0), (inner, inner + 0.014), BLACKED)
@@ -282,7 +282,8 @@ def beam(t: Train) -> None:
         ("o", -0.27, 1.1, 0.102),
         ("9", 0.34, 1.055, 0.2),
     ):
-        t.lettering(words, "front", face, (y, z), tall, CHALK, "clarendon")
+        with t.fine():
+            t.lettering(words, "front", face, (y, z), tall, CHALK, "clarendon")
 
     t.box((face, face + 0.02), (-0.1, 0.1), (0.965, 1.185), FORGED, 0.004)
     corners = [(face + 0.02, y, z) for y in (-0.075, 0.075) for z in (0.99, 1.16)]
@@ -298,7 +299,8 @@ def beam(t: Train) -> None:
     t.sheet(
         "side", ribbon([(p.x, p.y) for p in line], widths), (-0.027, 0.027), FORGED, bevel=0.011
     )
-    t.links([(2.43, 0, 1.02), (2.43, 0, 0.36)], FORGED, 0.27, 0.0145)
+    with t.fine():
+        t.links([(2.43, 0, 1.02), (2.43, 0, 0.36)], FORGED, 0.27, 0.0145)
 
     with t.fine():
         t.coil((1.74, 0, 1.075), (back - 0.008, 0, 1.075), 0.103, 8, 0.0125, BLACKED)
@@ -392,7 +394,8 @@ def boiler(t: Train) -> None:
     z, r = BARREL
     t.lagging((JOINT - 0.01, SMOKEBOX[0] + 0.01), BARREL, 40, STAVES, seed=5)
     hoops = (-0.925, -0.57, -0.281, 0.192, 0.395, 0.925)
-    t.bands(hoops, (z, r), HOOP, 0.062)
+    with t.faint(STAVES, 0.4):
+        t.bands(hoops, (z, r), HOOP, 0.062)
     for x in hoops:
         with t.fine():
             t.box(
@@ -681,7 +684,8 @@ def mountings(t: Train) -> None:
     corners = [(x + a, b, crest + 0.016) for a in (-0.066, 0.066) for b in (-0.03, 0.03)]
     t.bolts(corners, (0, 0, 1), FORGED, 0.013)
     pivot, end = (x + 0.1, 0.055, crest + 0.215), (-1.44, -0.505, crest + 0.215)
-    t.bar([pivot, end], 0.013, 0.036, FORGED)
+    with t.fine():
+        t.bar([pivot, end], 0.013, 0.036, FORGED)
     with t.fine():
         for s in (-1, 1):
             t.box(
@@ -790,16 +794,17 @@ def names(t: Train) -> None:
                 IVORY,
                 closed=False,
             )
-            t.lining(
-                side,
-                face,
-                rect(-half + 0.026, half - 0.026, -tall + 0.026, tall - 0.026, -0.024, 4),
-                0.006,
-                INK,
-            )
-            t.lettering(
-                "PLANET", side, face, (0, 0), 0.112, INK, "flared", 0.6, depth=0.003, bold=0.016
-            )
+            with t.fine():
+                t.lining(
+                    side,
+                    face,
+                    rect(-half + 0.026, half - 0.026, -tall + 0.026, tall - 0.026, -0.024, 4),
+                    0.006,
+                    INK,
+                )
+                t.lettering(
+                    "PLANET", side, face, (0, 0), 0.112, INK, "flared", 0.6, depth=0.003, bold=0.016
+                )
             corners = [
                 (a * (half - 0.018), face, b * (tall - 0.018)) for a in (-1, 1) for b in (-1, 1)
             ]
@@ -834,11 +839,12 @@ def names(t: Train) -> None:
             t.sheet(
                 "side", [(x + a, 1.0 + b) for a, b in shape], (s * outer, at), BRASS, bevel=0.002
             )
-            for a in (-0.34 * long, 0.34 * long):
-                for b in (-1, 1):
-                    ear = circle(x + a, 1.0 + b * (high + 0.004), 0.018, 12)
-                    t.sheet("side", ear, (s * outer, at - s * 0.001), BRASS)
-                    _studs(t, [(x + a, at, 1.0 + b * (high + 0.006))], (0, s, 0), BRASS, 0.011)
+            with t.fine():
+                for a in (-0.34 * long, 0.34 * long):
+                    for b in (-1, 1):
+                        ear = circle(x + a, 1.0 + b * (high + 0.004), 0.018, 12)
+                        t.sheet("side", ear, (s * outer, at - s * 0.001), BRASS)
+                        _studs(t, [(x + a, at, 1.0 + b * (high + 0.006))], (0, s, 0), BRASS, 0.011)
             with t.fine():
                 for words, z, size, wide in lines:
                     t.lettering(
@@ -870,9 +876,13 @@ def footplate(t: Train) -> None:
             upright=True,
             seed=4,
             spread=0.12,
+            groove=0.0,
         )
     t.box((REAR - 0.012, REAR), (-half, half), (1.05, top + 0.004), BLACKED, 0.002)
     with t.fine():
+        for x in _steps(REAR, BACK, 7)[1:-1]:
+            joint = [(x + a, b, top + 0.0009) for a, b in rect(-0.006, 0.006, -half, half)]
+            t.face(joint, DECK.shaded(0.4), (0, 0, 1))
         nails = [(x, y, top) for x in _steps(-2.58, -1.84, 6) for y in (-0.93, -0.35, 0.35, 0.93)]
         t.rivets(nails, (0, 0, 1), FORGED, 0.007)
     with t.both_sides():
@@ -880,8 +890,8 @@ def footplate(t: Train) -> None:
         first, last, high, y = -2.442, -1.715, 2.0, 0.9
         for k, x in enumerate(_steps(first, last, 7)):
             post = 0.017 if k in (0, 6) else 0.0135
-            t.tube((x, y, top), (x, y, high), post, BLACKED, 10)
             with t.fine():
+                t.tube((x, y, top), (x, y, high), post, BLACKED, 10)
                 shoe = [(0.0, 0.03), (0.01, 0.03), (0.014, 0.021), (0.03, 0.021)]
                 t.turned((x, y, top), (x, y, 9), shoe, BLACKED, 10)
                 t.turned(
@@ -891,24 +901,24 @@ def footplate(t: Train) -> None:
                     BLACKED,
                     10,
                 )
-        t.box(
-            (first - 0.03, last + 0.03),
-            (y - 0.023, y + 0.023),
-            (high, high + 0.013),
-            BLACKED,
-            0.003,
-        )
-        for x, paint in ((first, STEEL), (last, BLACKED)):
-            t.turned(
-                (x, y, high + 0.01),
-                (x, y, 9),
-                [(0, 0.026), (0.012, 0.024), (0.016, 0.015), (0.03, 0.015)],
-                paint,
-                14,
-            )
-            t.ball((x, y, high + 0.066), 0.042, paint, 18)
-
         with t.fine():
+            t.box(
+                (first - 0.03, last + 0.03),
+                (y - 0.023, y + 0.023),
+                (high, high + 0.013),
+                BLACKED,
+                0.003,
+            )
+            for x, paint in ((first, STEEL), (last, BLACKED)):
+                t.turned(
+                    (x, y, high + 0.01),
+                    (x, y, 9),
+                    [(0, 0.026), (0.012, 0.024), (0.016, 0.015), (0.03, 0.015)],
+                    paint,
+                    14,
+                )
+                t.ball((x, y, high + 0.066), 0.042, paint, 18)
+
             hinge = (-1.66, 0.83, 2.075)
             t.box((-1.72, -1.6), (0.8, 0.9), (high + 0.012, high + 0.022), BLACKED, 0.002)
             t.turned(
@@ -1243,30 +1253,44 @@ def tender_frame(t: Train) -> None:
     rib, field = GREEN.shaded(1.28), GREEN.shaded(0.8)
     with t.both_sides():
         face = half - 0.012
-        t.box((END, FRONT), (half - 0.05, face), (low, high), field)
-        for z0, z1 in (
-            (low, low + 0.017),
-            (low + 0.076, low + 0.094),
-            (high - 0.094, high - 0.076),
-            (high - 0.017, high),
-        ):
-            t.box((END, FRONT), (face - 0.004, half + 0.002), (z0, z1), rib, 0.003)
-        for x0, x1 in (
-            (END, END + 0.014),
-            (END + 0.07, END + 0.084),
-            (FRONT - 0.084, FRONT - 0.07),
-            (FRONT - 0.014, FRONT),
-        ):
-            t.box((x0, x1), (face - 0.004, half + 0.001), (low, high), rib, 0.003)
+        inner = half - 0.05
+        with t.fine():
+            t.box((END, FRONT), (inner, face), (low, high), field)
+        t.box(
+            (END + 0.002, FRONT - 0.002),
+            (inner, face - 0.002),
+            (low + 0.002, high - 0.002),
+            GREEN.shaded(0.92),
+        )
+        with t.fine():
+            for z0, z1 in (
+                (low, low + 0.017),
+                (low + 0.076, low + 0.094),
+                (high - 0.094, high - 0.076),
+                (high - 0.017, high),
+            ):
+                t.box((END, FRONT), (face - 0.004, half + 0.002), (z0, z1), rib, 0.003)
+            for x0, x1 in (
+                (END, END + 0.014),
+                (END + 0.07, END + 0.084),
+                (FRONT - 0.084, FRONT - 0.07),
+                (FRONT - 0.014, FRONT),
+            ):
+                t.box((x0, x1), (face - 0.004, half + 0.001), (low, high), rib, 0.003)
 
         foot, top = low + 0.094, high - 0.094
         tall, columns = top - foot, (END + 0.08, -0.41, 0.3, 1.01, FRONT - 0.08)
         level = [foot + tall * i / 6 for i in range(7)]
-        for odd, even in ((6, 4), (3, 4), (3, 2), (0, 2)):
-            path = [(x, level[even if k % 2 else odd]) for k, x in enumerate(columns)]
-            t.sheet(
-                "side", ribbon(path, [0.03] * 5), (face - 0.004, half - 0.0015), rib, bevel=0.003
-            )
+        with t.fine():
+            for odd, even in ((6, 4), (3, 4), (3, 2), (0, 2)):
+                path = [(x, level[even if k % 2 else odd]) for k, x in enumerate(columns)]
+                t.sheet(
+                    "side",
+                    ribbon(path, [0.03] * 5),
+                    (face - 0.004, half - 0.0015),
+                    rib,
+                    bevel=0.003,
+                )
         with t.fine():
             for k, x in enumerate(columns):
                 for z in (level[3],) if k % 2 else (foot + tall / 4, foot + 3 * tall / 4):
@@ -1287,7 +1311,7 @@ def tender_frame(t: Train) -> None:
         ]
         _studs(t, heads, out, BLACKED, 0.0135)
     t.box((END, FRONT - 0.002), (-half + 0.05, half - 0.05), (0.8, high - 0.002), GEAR)
-    with t.tinted(patches(0.3, 0.2, 1.0)):
+    with t.tinted(patches(0.3, 0.2, 1.0)), t.faint(BLACKED, 0.4, 0.001):
         for x0, x1 in pairwise(_steps(END, FRONT, 9)):
             t.box(
                 (x0, x1), (-half + 0.002, half - 0.002), (high - 0.012, DECK_TOP), GREEN.shaded(0.8)
@@ -1391,14 +1415,15 @@ def tender_wheels(t: Train) -> None:
             (1.68, 0.45),
             (1.655, 0.6),
         ]
-        t.bar(
-            [(p.x, 0.935, p.y) for p in curved([(*p, 0) for p in sides], 4)],
-            0.045,
-            0.01,
-            BLACKED,
-            (0, 1, 0),
-        )
-        t.box((1.498, 1.678), (0.9, 1.0), (0.322, 0.334), Paint((128, 126, 124), "iron"), 0.004)
+        with t.fine():
+            t.bar(
+                [(p.x, 0.935, p.y) for p in curved([(*p, 0) for p in sides], 4)],
+                0.045,
+                0.01,
+                BLACKED,
+                (0, 1, 0),
+            )
+            t.box((1.498, 1.678), (0.9, 1.0), (0.322, 0.334), Paint((128, 126, 124), "iron"), 0.004)
     t.tube((0.265, -0.78, 0.6), (0.265, 0.78, 0.6), 0.024, FORGED, 12)
     t.box((0.24, 0.29), (-0.03, 0.03), (0.42, 0.62), FORGED, 0.006)
 
@@ -1462,23 +1487,26 @@ def tank(t: Train) -> None:
         (whole - along(SEAMS[1]) + wide, whole - along(SEAMS[0]) - wide, (True, True)),
         (whole - along(SEAMS[0]) + wide, whole, (True, False)),
     ]
-    for a, b, (first, last) in panels:
-        run = _cut(outside, a + notch * first, b - notch * last)
-        for z in (foot, head_line):
-            _strip(t, run, z - line / 2, z + line / 2, dark, 0.0018)
-        for at, way, there in ((a, 1, first), (b, -1, last)):
-            if not there:
-                continue
-            (x, y) = _cut(outside, at, at + 1e-4)[0]
-            s, ahead = (1, -way) if y > 0 else (-1, way)
-            for z, up in ((foot, 1), (head_line, -1)):
-                turn = [
-                    (x + ahead * notch * math.cos(q), z + up * notch * math.sin(q))
-                    for q in _steps(0.0, math.pi / 2, 7)
-                ]
-                t.lining("left" if s > 0 else "right", s * SIDE, turn, line, dark, False, 0.0018)
-            post = [(x, foot + notch), (x, head_line - notch)]
-            t.lining("left" if s > 0 else "right", s * SIDE, post, line, dark, False, 0.0018)
+    with t.fine():
+        for a, b, (first, last) in panels:
+            run = _cut(outside, a + notch * first, b - notch * last)
+            for z in (foot, head_line):
+                _strip(t, run, z - line / 2, z + line / 2, dark, 0.0018)
+            for at, way, there in ((a, 1, first), (b, -1, last)):
+                if not there:
+                    continue
+                (x, y) = _cut(outside, at, at + 1e-4)[0]
+                s, ahead = (1, -way) if y > 0 else (-1, way)
+                for z, up in ((foot, 1), (head_line, -1)):
+                    turn = [
+                        (x + ahead * notch * math.cos(q), z + up * notch * math.sin(q))
+                        for q in _steps(0.0, math.pi / 2, 7)
+                    ]
+                    t.lining(
+                        "left" if s > 0 else "right", s * SIDE, turn, line, dark, False, 0.0018
+                    )
+                post = [(x, foot + notch), (x, head_line - notch)]
+                t.lining("left" if s > 0 else "right", s * SIDE, post, line, dark, False, 0.0018)
 
     black = INNER.shaded(1.35)
     arm = [
@@ -1518,7 +1546,8 @@ def tank(t: Train) -> None:
     plan = [*lead, *run, *line_out[:middle], *across, *line_out[middle:]]
     plan += [(x, -y) for x, y in reversed([*lead, *run])]
     rim = t.coping(plan, shape, GREEN, GREEN.shaded(0.9))
-    t.pipe([row[-1] for row in rim], 0.0095, GREEN.shaded(1.12), 8, 0.0)
+    with t.fine():
+        t.pipe([row[-1] for row in rim], 0.0095, GREEN.shaded(1.12), 8, 0.0)
     with t.fine():
         t.pipe([row[1] + Vector((0, 0, 0.0)) for row in rim], 0.005, GREEN.shaded(1.12), 6, 0.0)
     for row, size in ((0, 0.0085), (-2, 0.0075)):
@@ -1787,20 +1816,27 @@ def tender_ends(t: Train) -> None:
     tender to the engine: the bar, the plate to step on and the hoses for water."""
     with t.both_sides():
         x, y = 1.44, 0.958
-        with t.tinted(patches(0.1, 0.3, 1.0)):
-            for z0, z1 in pairwise(_steps(1.2, 1.86, 7)):
-                t.tube((x, y, z0), (x, y, z1), 0.0125, Paint((126, 112, 98), "iron"), 10)
-        t.ball((x, y, 1.893), 0.034, STEEL, 18)
-        t.turned(
-            (x, y, 1.85),
-            (x, y, 9),
-            [(0, 0.0125), (0.004, 0.02), (0.012, 0.02), (0.02, 0.014)],
-            STEEL,
-            12,
-        )
-        for z in (1.21, 1.838):
-            t.box((x - 0.045, x + 0.06), (SIDE, SIDE + 0.008), (z - 0.018, z + 0.018), GREEN, 0.002)
-            t.box((x - 0.016, x + 0.016), (SIDE, y), (z - 0.012, z + 0.012), GREEN, 0.003)
+        with t.fine():
+            with t.tinted(patches(0.1, 0.3, 1.0)):
+                for z0, z1 in pairwise(_steps(1.2, 1.86, 7)):
+                    t.tube((x, y, z0), (x, y, z1), 0.0125, Paint((126, 112, 98), "iron"), 10)
+            t.ball((x, y, 1.893), 0.034, STEEL, 18)
+            t.turned(
+                (x, y, 1.85),
+                (x, y, 9),
+                [(0, 0.0125), (0.004, 0.02), (0.012, 0.02), (0.02, 0.014)],
+                STEEL,
+                12,
+            )
+            for z in (1.21, 1.838):
+                t.box(
+                    (x - 0.045, x + 0.06),
+                    (SIDE, SIDE + 0.008),
+                    (z - 0.018, z + 0.018),
+                    GREEN,
+                    0.002,
+                )
+                t.box((x - 0.016, x + 0.016), (SIDE, y), (z - 0.012, z + 0.012), GREEN, 0.003)
             t.bolts(
                 [(x + a, SIDE + 0.008, z) for a in (-0.03, 0.042)],
                 (0, 1, 0),
@@ -1926,6 +1962,7 @@ def engine() -> None:
     for part in parts:
         part(t)
     t.grime(0.3, 1.1, soot=0.2, chimney=1.295)
+    t.drop_hidden(20.0)
     t.save("eng_planet")
 
 
@@ -1934,6 +1971,7 @@ def tender() -> None:
     for part in (tender_frame, tender_wheels, tank, tender_top, tender_ends):
         part(t)
     t.grime(0.3, 1.1)
+    t.drop_hidden(20.0)
     t.save("tnd_planet")
 
 
