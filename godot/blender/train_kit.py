@@ -396,6 +396,16 @@ class Train:
         ]
 
     @contextmanager
+    def leaning(self, at: Point, way: Point) -> Iterator[None]:
+        """What is drawn in here about the origin, up along z, stands at a spot along a way: a wheel turned by hand, a cock."""
+        start, foot = len(self.faces), Vector(at)
+        yield
+        turn = Vector((0, 0, 1)).rotation_difference(Vector(way).normalized()).to_matrix()
+        self.faces[start:] = [
+            ([turn @ p + foot for p in points], *rest) for points, *rest in self.faces[start:]
+        ]
+
+    @contextmanager
     def bent(self, by: Callable[[Vector], Point]) -> Iterator[None]:
         """What is drawn in here has every corner put where `by` says: a side that turns under at its foot, a canvas that
         sags. What is to bend within one face needs cutting first."""
@@ -755,6 +765,28 @@ class Train:
             for p in points:
                 out = Vector(way(Vector(p)) if callable(way) else way).normalized()
                 self.turned(p, Vector(p) + out, [(0.0, r), (1.1 * r, r)], paint, 6)
+
+    def nut(self, a: Point, b: Point, r: float, paint: Paint = IRON) -> None:
+        """A hexagon nut on a pipe or a spindle, from one spot to another."""
+        self.turned(a, b, [(0.0, r), ((Vector(b) - Vector(a)).length, r)], paint, 6)
+
+    def handwheel(self, at: Point, way: Point, r: float, paint: Paint, spokes: int = 4) -> None:
+        """A small wheel turned by hand, its face towards a way."""
+        with self.leaning(at, way):
+            rim = circle(0.0, r, 0.13 * r, 6)
+            self.turned((0, 0, 0), (0, 0, 1), rim, paint, 20 if r < 0.12 else 30, closed=True)
+            for k in range(spokes):
+                a = math.tau * (k + 0.4) / spokes
+                self.tube(
+                    (0, 0, -0.1 * r), (r * math.cos(a), r * math.sin(a), 0), 0.085 * r, paint, 6
+                )
+            boss = [
+                (-0.3 * r, 0.24 * r),
+                (0.12 * r, 0.24 * r),
+                (0.2 * r, 0.12 * r),
+                (0.36 * r, 0.1 * r),
+            ]
+            self.turned((0, 0, 0), (0, 0, 1), boss, paint, 10)
 
     def bands(
         self, xs: Iterable[float], boiler: tuple[float, float], paint: Paint, width: float = 0.05
