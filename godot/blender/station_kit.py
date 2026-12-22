@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 import random
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from itertools import pairwise
 
 import bmesh
@@ -90,6 +90,10 @@ def between(
 class Station(Building):
     """A station: its house, its platform and its yard."""
 
+    def __init__(self) -> None:
+        super().__init__()
+        self._sheets: list[Paint] = []
+
     @contextmanager
     def seen(self, least: float = 0.02) -> Iterator[None]:
         """What is drawn in here, though made for up close, shows from afar too, all but its smallest faces."""
@@ -98,6 +102,14 @@ class Station(Building):
         self.faces[start:] = [
             (points, paint, across(points) < least) for points, paint, _ in self.faces[start:]
         ]
+
+    def drop_hidden(self, low: float = 5.0) -> None:
+        """As the kit's own, but keeps the sheets under the roofs, which show only through a crack between two patches."""
+        paints = {id(paint) for paint in self._sheets}
+        sheets = [face for face in self.faces if id(face[1]) in paints]
+        super().drop_hidden(low)
+        kept = {id(face) for face in self.faces}
+        self.faces += [face for face in sheets if id(face) not in kept]
 
     # Walls of boards
 
@@ -530,7 +542,18 @@ class Station(Building):
                 by += rng.choice((-1.6, 1.3)) * spread
             return 1.0 + max(-2.4 * spread, min(2.2 * spread, by))
 
-        for row in range(math.ceil(high / course - 1e-6)):
+        rows = math.ceil(high / course - 1e-6)
+        under = paint.shaded(0.8)
+        self._sheets.append(under)
+        marks = {rows, notch[2] if notch else rows, *range(0, rows, 6)}
+        for r0, r1 in pairwise(sorted(marks)):
+            for lo, hi in between(left, right, [notch[:2]] if notch and r0 < notch[2] else []):
+                for c, d in pairwise(cuts(lo, hi, 1.6)):
+                    b0, b1 = r0 * course, r1 * course
+                    sheet = clipped([(c, b0), (d, b0), (d, b1), (c, b1)], outline)
+                    if sheet:
+                        self.face([(a, b, -0.02) for a, b in sheet], under, (0, 0, 1))
+        for row in range(rows):
             b0, b1 = row * course, (row + 1) * course
             gaps = [notch[:2]] if notch and row < notch[2] else []
             for lo, hi in between(left, right, gaps):
@@ -625,8 +648,9 @@ class Station(Building):
                         u, v = top[0].lerp(top[1], c), top[0].lerp(top[1], d)
                         self.face([u, v, v + down * wide, u + down * wide], board, out)
                 rim = [top[0] + down * wide, top[1] + down * wide]
-                self.face([*rim, rim[1] - out * 0.04, rim[0] - out * 0.04], board.shaded(0.7), down)
                 with self.fine():
+                    butt = [*rim, rim[1] - out * 0.04, rim[0] - out * 0.04]
+                    self.face(butt, board.shaded(0.7), down)
                     joint = [q + out * 0.031 - along * 0.005, q + out * 0.031 + along * 0.005]
                     if q != spots[-1]:
                         self.face(
@@ -1156,7 +1180,8 @@ class Station(Building):
         y: float = -0.03,
         share: float = 0.88,
     ) -> None:
-        """A name on one face of a board from z up, a moulding round it."""
+        """A name on one face of a board from z up, a moulding round it. From afar its letters are paler, so that strokes thinner
+        than a pixel melt into the board instead of breaking into black dots."""
         half = long / 2
         self.face(
             [(-half, y, z), (half, y, z), (half, y, z + deep), (-half, y, z + deep)],
@@ -1176,18 +1201,24 @@ class Station(Building):
                     0.008,
                     frame.shaded(1.25),
                 )
-            self.lettering(
-                words,
-                "right",
-                y,
-                (0.0, z + deep / 2),
-                0.62 * deep,
-                letters,
-                font,
-                share * long,
-                depth=0.024,
-                bold=0.012,
+            soft = Paint(
+                tuple(c + 0.32 * (d - c) for c, d in zip(letters.rgb, board.rgb, strict=True)),
+                "matte",
             )
+            for paint, proud in ((soft, 0.024), (letters, 0.034)):
+                with self.fine() if paint is letters else nullcontext():
+                    self.lettering(
+                        words,
+                        "right",
+                        y,
+                        (0.0, z + deep / 2),
+                        0.62 * deep,
+                        paint,
+                        font,
+                        share * long,
+                        depth=proud,
+                        bold=0.012,
+                    )
 
     @small
     def lantern(self, high: float, post: Paint, glass: Paint = LAMPGLASS) -> None:
