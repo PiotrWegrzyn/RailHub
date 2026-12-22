@@ -367,8 +367,9 @@ func _environment() -> void:
 	sun.light_energy = 1.6
 	sun.light_color = Color(1.0, 0.96, 0.9)
 	sun.shadow_enabled = true
-	sun.light_angular_distance = 1.2
-	sun.shadow_blur = 1.2
+	sun.shadow_blur = 0.8
+	sun.shadow_bias = 0.05
+	sun.shadow_normal_bias = 1.0
 	if persp_fov > 0.0:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_max_distance = 1700.0 if shot == "far" else 520.0
