@@ -17,8 +17,9 @@ not pixel art. Every change follows the guiding principles below; read them befo
   (`/Users/peter/PycharmProjects/Railroads`), not to GitHub: commit on your worktree branch, bring
   it up to date with local `staging` (`git merge staging` in the worktree), bump the patch version
   in `pyproject.toml` (then `uv lock`) and commit it as "Version X.Y.Z.", then merge it there
-  (`git -C /Users/peter/PycharmProjects/Railroads merge <your branch>`). Don't push and don't wait
-  for CI after each change: staging goes to GitHub only when the user asks for a push.
+  (`git -C /Users/peter/PycharmProjects/Railroads merge <your branch>`). The `staging` skill does
+  these steps. Don't push and don't wait for CI after each change: staging goes to GitHub only when
+  the user asks for a push.
 - While working, run only the tests your change touches, plus ruff:
   `uv run pytest --testmon` (add `-n auto` when it picks many) and
   `uv run ruff check && uv run ruff format --check`. The first `--testmon` run in a checkout runs
@@ -39,7 +40,10 @@ not pixel art. Every change follows the guiding principles below; read them befo
 
 ## Drawing
 
-What got the user's yes at the first showing. Notes and tools are in the shared notes folder
+Before drawing, load the skill: `draw-building` for buildings, track, ground and props, `draw-train`
+for engines, tenders, cars, units and railcars, in the game or in the Godot trial. They hold the
+user's own words, the steps, the tools and the checks. In short, what got the user's yes at the
+first showing follows. Notes and tools are in the shared notes folder
 `~/Library/Application Support/Claude/side-session-notes/local_e49ea589-68b1-491a-bd9d-0b79fac488fe/`.
 Every engine drawn so far is in `engines-round-2.md` there, and the track in `tory-6/README.md`.
 
@@ -69,20 +73,16 @@ Anything: buildings, track, ground, props.
 - Other sessions often touch the same files: tell them what you change, keep their hooks, merge
   staging often, and leave notes and tools in the shared folder.
 
-Trains: engines, tenders, cars, units, railcars.
+Trains: engines, tenders, cars, units, railcars (the details are in `draw-train`).
 - A real machine in its real era, after several photos, the user's own first. One or two engines a
   round, each a class built of its own parts. None may look like another engine of the roster.
-- Shape and length first, then livery and lettering, then details. A model cell is 14.4 metres
-  (`train_scale.MODEL_METRES`) for every engine alike: a metre is 0.0694 of it up and across, and at
-  least 0.058 over the buffers. Wheels and gear are never wider than the body. Solve the photo's
-  camera from parts of known size (`ahead-engines/tools/like_photo.py`) and show the model beside
-  it.
-- A look is drawn once at 36 times and shrunk, so draw details at their true width. Faces are
-  painted in the order of their middles: cut long faces into lengths (`_split`, `_along_boiler`).
-  What is drawn after `if not keeping_fine()` goes inside `m.fine()`.
-- Before showing, run these from `ahead-engines/tools/` (README there): `painter_check.py` over all
-  72 headings (wrong pixels down to tens), `pannier-session/far_same.py`, `defined_twice.py` after
-  every merge, and `ingame.py` at 12 and 24 times.
-- `ENGINE_LENGTHS` in `sim/trains.py` = (2 x half + 0.04 + 2 x tender half) x `train_scale.SCALE`.
-  A new engine goes into `ENGINES` and `sim/trains.py` in one change. Write it into
+- Shape and length first, then livery and lettering, then details. One scale, the houses' metre:
+  a model cell is 14.4 metres (`train_scale.MODEL_METRES`), so a metre is 0.0694 of it up, across
+  and along. Engines, units and railcars are at their true length; only coaches, and the longest
+  engines a little, are shortened along. Wheels and gear are never wider than the body. Solve the
+  photo's camera from parts of known size (`ahead-engines/tools/like_photo.py`) and show the model
+  beside it.
+- Before showing, run `painter_check.py`, `far_same.py`, `defined_twice.py` and `ingame.py` from
+  `ahead-engines/tools/`. `ENGINE_LENGTHS` in `sim/trains.py` = (2 x half + 0.04 + 2 x tender half)
+  x `train_scale.SCALE`; a new engine goes into `ENGINES` and `sim/trains.py` in one change and into
   `engines-round-2.md`.
