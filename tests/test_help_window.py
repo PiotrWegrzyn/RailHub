@@ -5,6 +5,7 @@ from railroads.sim.clock import HISTORY_START
 from railroads.sim.company import BOOK_SHARE
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import FREIGHT_SHARE, WORKS_BONUSES, Good, Need, price_of
+from railroads.sim.ladders import PASSENGERS_PER_POINT, POINTS
 from railroads.sim.lots import Lots
 from railroads.sim.ports import Tier
 from railroads.sim.trains import ENGINES, Kind, car_size
@@ -42,21 +43,24 @@ def test_the_help_says_when_a_need_begins() -> None:
 
 
 @pytest.mark.parametrize(
-    ("kind", "travellers", "space", "since"),
+    ("kind", "space", "since"),
     [
-        (BuildingKind.HOUSE, 0.6, 1, ""),
-        (BuildingKind.ST_PETERS, 1282.2, 2, ""),
-        (BuildingKind.FACTORY, 6, 3, "1780"),
-        (BuildingKind.AIRPORT, 120, 6, "1920"),
-        (BuildingKind.STEEL_MILL, 18, 6, "era 2"),
+        (BuildingKind.HOUSE, 1, ""),
+        (BuildingKind.ST_PETERS, 2, ""),
+        (BuildingKind.FACTORY, 3, "1780"),
+        (BuildingKind.AIRPORT, 6, "1920"),
+        (BuildingKind.STEEL_MILL, 6, "era 2"),
     ],
 )
 def test_the_help_gives_travellers_space_and_when_it_opens(
-    kind: BuildingKind, travellers: float, space: int, since: str
+    kind: BuildingKind, space: int, since: str
 ) -> None:
+    points, value = POINTS[kind]
+
     row = row_of(kind)
 
-    assert (row.travellers, row.space, row.since) == (pytest.approx(travellers), space, since)
+    assert row.travellers == pytest.approx(PASSENGERS_PER_POINT[points] * value)
+    assert (row.space, row.since) == (space, since)
 
 
 def test_the_help_gives_the_market_price_and_freight_of_every_good() -> None:
