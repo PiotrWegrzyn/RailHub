@@ -102,6 +102,8 @@ GLASS = Paint((28, 38, 44), "glass")
 WHITE = Paint((226, 220, 206))
 COAL = Paint((34, 34, 37), "matte")
 OAK = Paint((132, 98, 66), "matte")
+BILLET = Paint((202, 150, 98), "matte")
+BARK = Paint((134, 90, 66), "matte")
 LEATHER = Paint((156, 84, 54))
 DUST = (104, 92, 76)
 SOOT = (30, 29, 30)
@@ -1865,6 +1867,70 @@ class Train:
         for i, j, k in TWENTY:
             corners = [points[i], points[j], points[k]]
             self.face(corners, paint, sum(corners, Vector()) / 3 - Vector(at))
+
+    def billet(
+        self,
+        a: Point,
+        b: Point,
+        r: float,
+        rng: random.Random,
+        wood: Paint = BILLET,
+        bark: Paint = BARK,
+    ) -> None:
+        """A length of split firewood from a to b, about r to each side: a wedge of a trunk with bark on its back, torn along
+        its grain where it was split and sawn at its ends, or now and then a slab from inside with no bark. No two alike."""
+        start, end = Vector(a), Vector(b)
+        way = (end - start).normalized()
+        first, second = _across(way)
+        roll = rng.uniform(0, math.tau)
+        if rng.random() < 0.3:
+            wide, high = rng.uniform(0.95, 1.15) * r, rng.uniform(0.6, 0.8) * r
+            corners = [(-wide, -high), (wide, -high), (wide, high), (-wide, high)]
+            corners = [(u * rng.uniform(0.85, 1.1), v * rng.uniform(0.85, 1.1)) for u, v in corners]
+            split = [True] * 4
+        else:
+            trunk, half = 1.45 * r, rng.uniform(0.7, 1.05)
+            turns = [half * (i / 1.5 - 1) for i in range(4)]
+            corners = [(trunk * (math.cos(c) - 0.6), trunk * math.sin(c)) for c in turns]
+            corners.append((rng.uniform(-0.75, -0.5) * trunk, rng.uniform(-0.15, 0.15) * trunk))
+            split = [False, False, False, True, True]
+        ring: list[tuple[Vector, Paint]] = []
+        for i, p in enumerate(corners):
+            here, there = Vector(p), Vector(corners[(i + 1) % len(corners)])
+            out = Vector(((there - here).y, -(there - here).x)).normalized()
+            for k in range(3 if split[i] else 1):
+                tear = out * rng.uniform(-0.13, 0.08) * r if k else Vector((0, 0))
+                tone = rng.uniform(0.8, 1.12) if split[i] else rng.uniform(0.85, 1.1)
+                paint = (wood if split[i] else bark).shaded(tone)
+                ring.append((here.lerp(there, k / 3) + tear, paint))
+        runs = [0.0, rng.uniform(0.25, 0.4), rng.uniform(0.6, 0.75), 1.0]
+        rows, bow = [], Vector((rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1))) * r
+        for run in runs:
+            swell, turn = rng.uniform(0.92, 1.06), roll + rng.uniform(-0.07, 0.07)
+            row = []
+            for p, _ in ring:
+                q = (
+                    p * swell
+                    + bow * math.sin(math.pi * run)
+                    + Vector((rng.uniform(-0.03, 0.03), rng.uniform(-0.03, 0.03))) * r
+                )
+                u, v = (
+                    q.x * math.cos(turn) - q.y * math.sin(turn),
+                    q.x * math.sin(turn) + q.y * math.cos(turn),
+                )
+                skew = way * rng.uniform(-0.05, 0.05) * r if run in (0.0, 1.0) else Vector()
+                row.append(start.lerp(end, run) + first * u + second * v + skew)
+            rows.append(row)
+        with self.tinted(grain(way, 0.3, rng.uniform(0, 50))):
+            for one, two in pairwise(rows):
+                middle = (sum(one, Vector()) + sum(two, Vector())) / (2 * len(ring))
+                for i, (_, paint) in enumerate(ring):
+                    j = (i + 1) % len(ring)
+                    skin = [one[i], one[j], two[j], two[i]]
+                    self.face(skin, paint, sum(skin, Vector()) / 4 - middle)
+        sawn = wood.towards(WHITE, 0.16).shaded(rng.uniform(0.9, 1.08))
+        self.face(rows[0], sawn, -way)
+        self.face(rows[-1], sawn, way)
 
     def grime(
         self, dust: float = 0.3, up_to: float = 1.1, soot: float = 0.0, chimney: float | None = None
