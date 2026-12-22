@@ -1011,7 +1011,8 @@ def stack(t: Train) -> None:
         t.face(base, black, out)
         t.face(back, black.shaded(0.8), tuple(-v for v in out))
         for i, j in ((1, 2), (2, 3), (3, 0)):
-            t.face([base[i], base[j], back[j], back[i]], black)
+            edge = (Vector(base[i]) + Vector(base[j]) - Vector(base[0]) - Vector(base[2])) / 2
+            t.face([base[i], base[j], back[j], back[i]], black, edge)
 
     with t.both_sides():
         a = math.radians(48.0)
@@ -1967,6 +1968,8 @@ def front_end(t: Train, look: Livery) -> None:
                 dark,
                 (-1, 0, -1),
             )
+        rim = [top(s * wide), foot(s * wide), foot(s * wide) + inner, top(s * wide) + inner]
+        t.face(rim, RED.shaded(0.6), (0, s, 0))
         n = 9
         with t.fine():
             for k in range(n):
@@ -2827,7 +2830,8 @@ def _round(
     proud: float | None = None,
     below: float = 9.0,
 ) -> None:
-    """A strip round the tank from a height up, `out` in front of it, or a bead if it stands `proud`."""
+    """A strip round the tank from a height up, `out` in front of it, or a bead if it stands `proud`, folded over the collar's
+    edge if it reaches past that."""
     plan = [Vector(p) for p in _plan()]
     n = len(plan)
     rows = []
@@ -2844,13 +2848,16 @@ def _round(
                 (z + tall * 0.8, out + proud),
                 (z + tall, out),
             ]
+            if z + tall > LIP:
+                heights += [(z + tall, out - 0.01), (z, out - 0.013)]
         rows.append([Vector((*(p + way * (_flare(h) * _ahead(p.x) + o)), h)) for h, o in heights])
     for i in range(n - 1):
         if min(plan[i].x, plan[i + 1].x) < below:
             away = Vector((*(plan[i + 1] - plan[i]), 0)).cross(Vector((0, 0, 1)))
             for k in range(len(rows[i]) - 1):
+                facing = away if k < 3 else -away if k > 3 else (0, 0, 1)
                 t.face(
-                    [rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]], paint, away
+                    [rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]], paint, facing
                 )
 
 
