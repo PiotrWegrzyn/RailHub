@@ -450,12 +450,15 @@ class Train:
         bend: float | None = None,
         closed: bool = False,
     ) -> None:
-        """A round pipe, rail or wire through some points, bent at each on a radius (three times its own if not said)."""
+        """A round pipe, rail or wire through some points, bent at each on a radius (three times its own if not said).
+
+        A line that is a curve already, such as a rail round a smokebox, takes a bend of 0 and keeps its points.
+        """
         spots = [Vector(p) for p in points]
         radius = 3 * r if bend is None else bend
         line: list[Vector] = []
         for i, p in enumerate(spots):
-            if not closed and i in (0, len(spots) - 1):
+            if not radius or (not closed and i in (0, len(spots) - 1)):
                 line.append(p)
             else:
                 line += _bend(spots[i - 1], p, spots[(i + 1) % len(spots)], radius, 4)
