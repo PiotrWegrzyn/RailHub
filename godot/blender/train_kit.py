@@ -21,6 +21,7 @@ from typing import NamedTuple
 import bmesh
 import bpy
 from mathutils import Matrix, Vector, noise
+from mathutils.bvhtree import BVHTree
 from mathutils.geometry import normal, tessellate_polygon
 
 type Point = Sequence[float]
@@ -1595,9 +1596,15 @@ class Train:
         )
 
     def links(
-        self, points: Sequence[Point], paint: Paint = IRON, length: float = 0.13, r: float = 0.011
+        self,
+        points: Sequence[Point],
+        paint: Paint = IRON,
+        length: float = 0.13,
+        r: float = 0.011,
+        plain: bool | None = None,
     ) -> None:
-        """A chain hanging through some points, link by link, each a quarter of a turn from the last."""
+        """A chain hanging through some points, link by link, each a quarter of a turn from the last. `plain` links are square
+        bars with fewer bends, as thin ones are anyway."""
         spots = [Vector(p) for p in points]
         runs = [(a, b, (b - a).length) for a, b in pairwise(spots)]
         whole = sum(run for *_, run in runs)
@@ -1618,7 +1625,7 @@ class Train:
                 side = first if k % 2 else second
                 middle, half, wide = (a + b) / 2, length / 2 - r, 2.2 * r
                 oval = [(-half, -wide), (half, -wide), (half, wide), (-half, wide)]
-                thin = r < 0.006
+                thin = r < 0.006 if plain is None else plain
                 line = rounded(oval, wide, 1 if thin else 3)
                 self.pipe(
                     [middle + way * u + side * v for u, v in line],
@@ -1854,6 +1861,25 @@ class Train:
 
         self._grime = dirty
 
+    def drop_hidden(self, low: float = 5.0) -> None:
+        """Leaves out every face nobody can see who looks from at least `low` degrees above the ground: the feet of bolts,
+        the backs of plates, what a trunk stands on. That is a fifth of a model or more, and it looks the same without it.
+        Call it last before `save`.
+
+        What is behind a window is seen through it, and what is in `body` has to be hidden by `body` alone, as `fine` goes
+        away from afar.
+        """
+        lookouts = _lookouts(low)
+        trees = {}
+        for fine in (False, True):
+            points, polys = [], []
+            for corners, paint, is_fine in self.faces:
+                if paint.finish not in SEE_THROUGH and (fine or not is_fine):
+                    polys.append(range(len(points), len(points) + len(corners)))
+                    points += corners
+            trees[fine] = BVHTree.FromPolygons(points, polys)
+        self.faces = [f for f in self.faces if _in_sight(f[0], trees[f[2]], lookouts)]
+
     def save(self, name: str) -> None:
         """Writes the model as `NAME.glb` and says how big it came out."""
         for obj in list(bpy.data.objects):
@@ -1907,6 +1933,39 @@ class Train:
         mesh.shade_smooth()
         mesh.set_sharp_from_angle(angle=math.radians(35))
         bpy.context.collection.objects.link(bpy.data.objects.new(name, mesh))
+
+
+def _lookouts(low: float) -> list[Vector]:
+    """The ways a model is looked at from: all round it, from `low` degrees above the ground to straight above."""
+    out = []
+    for share, n in ((0, 20), (0.18, 20), (0.36, 20), (0.56, 14), (0.78, 8), (1, 1)):
+        rise = math.radians(low + (90.0 - low) * share)
+        for i in range(n):
+            turn = math.tau * (i + 0.31) / n
+            flat = Vector((math.cos(turn), math.sin(turn), 0)) * math.cos(rise)
+            out.append(flat + Vector((0, 0, math.sin(rise))))
+    return out
+
+
+def _in_sight(corners: list[Vector], tree: BVHTree, lookouts: list[Vector]) -> bool:
+    """Whether something of a face, from either side, is open to any lookout. It is tried along its edges and between them
+    and its middle, at most 5 cm apart."""
+    way = normal(corners)
+    middle = sum(corners, Vector()) / len(corners)
+    inside = [p + (middle - p) * min(0.3, 0.002 / max(1e-6, (middle - p).length)) for p in corners]
+    spots = [middle]
+    for p, q in zip(inside, inside[1:] + inside[:1], strict=True):
+        n = min(12, max(1, math.ceil((q - p).length / 0.05)))
+        for at in (p + (q - p) * i / n for i in range(n)):
+            spots += [at, (at + middle) / 2] if (at - middle).length > 0.06 else [at]
+    front = sorted((w for w in lookouts if w.dot(way) > 0.02), key=lambda w: -w.dot(way))
+    back = [w for w in lookouts[::3] if w.dot(way) < -0.02]
+    return any(
+        tree.ray_cast(spot + way * lift, w)[0] is None
+        for spot in spots
+        for ways, lift in ((front, 0.0003), (back, -0.0003))
+        for w in ways
+    )
 
 
 def _hull(a: tuple[float, float], ra: float, b: tuple[float, float], rb: float) -> Outline:
