@@ -31,18 +31,16 @@ HEAD: Rows = (
     (0.0, 0.042, 0.03, 0.034),
     (0.022, 0.029, 0.06, 0.05),
     (0.065, 0.014, 0.083, 0.064),
-    (0.115, 0.002, 0.096, 0.072),
-    (0.16, -0.004, 0.097, 0.075),
-    (0.205, -0.01, 0.078, 0.062),
-    (0.232, -0.012, 0.04, 0.034),
+    (0.12, 0.002, 0.097, 0.074),
+    (0.185, -0.008, 0.09, 0.07),
+    (0.232, -0.012, 0.042, 0.036),
 )
 """From the chin up."""
 HAIR: Rows = (
     (0.07, -0.022, 0.08, 0.069),
-    (0.13, -0.023, 0.098, 0.0785),
-    (0.18, -0.023, 0.097, 0.079),
-    (0.222, -0.022, 0.077, 0.065),
-    (0.247, -0.02, 0.036, 0.032),
+    (0.14, -0.023, 0.099, 0.0795),
+    (0.205, -0.022, 0.09, 0.074),
+    (0.247, -0.02, 0.04, 0.036),
 )
 BEARD: Rows = (
     (-0.03, 0.045, 0.026, 0.03),
@@ -135,22 +133,20 @@ def _arm(t: Train, side: int, hand: Point | None, look: Look) -> None:
 def _hat(t: Train, look: Look) -> None:
     if look.hat == "top":
         crown = [(0.0, 0.146), (0.01, 0.144), (0.013, 0.093), (0.07, 0.088), (0.134, 0.096)]
-        t.turned(
-            (-0.012, 0, 0.172), (-0.04, 0, 1.0), [*crown, (0.138, 0.0)], look.hat_paint, 12
-        )
+        t.turned((-0.012, 0, 0.172), (-0.04, 0, 1.0), [*crown, (0.138, 0.0)], look.hat_paint, 11)
         band = GOLD_LACE if look.laced else look.hat_paint.shaded(0.45)
         t.turned(
-            (-0.0125, 0, 0.185), (-0.04, 0, 1.0), [(0.0, 0.096), (0.024, 0.0935)], band, 12,
+            (-0.0125, 0, 0.185), (-0.04, 0, 1.0), [(0.0, 0.096), (0.024, 0.0935)], band, 11,
             caps=False,
         )  # fmt: skip
     elif look.hat == "bonnet":
-        brim = [(0.0, 0.128), (0.03, 0.118), (0.1, 0.109), (0.16, 0.093), (0.2, 0.06), (0.212, 0)]
-        face, back = (0.1, 0, 0.118), (-1.0, 0, 0.3)
-        t.turned(face, back, brim, look.hat_paint, 11, caps=False, start=-142, sweep=284)
+        brim = [(0.0, 0.13), (0.035, 0.113), (0.05, 0.106), (0.1, 0.1), (0.13, 0.082), (0.15, 0.04)]
+        face, back = (0.052, 0, 0.128), (-1.0, 0, 0.36)
         t.turned(
-            face, back, [(-0.003, 0.13), (0.006, 0.1)], look.trim, 11, caps=False, start=-142,
-            sweep=284,
-        )  # fmt: skip
+            face, back, [*brim, (0.153, 0)], look.hat_paint, 10, caps=False, start=-140, sweep=280
+        )
+        frill = [(0.016, 0.125), (-0.005, 0.136), (0.004, 0.104)]
+        t.turned(face, back, frill, look.trim, 10, caps=False, start=-140, sweep=280)
         for side in (-1, 1):
             t.bar(
                 [(0.045, side * 0.08, 0.04), (0.062, side * 0.03, -0.018)], 0.022, 0.004, look.trim
@@ -160,15 +156,13 @@ def _hat(t: Train, look: Look) -> None:
         t.turned(
             (-0.012, 0, 0.168), (0.02, 0, 1.0),
             [(0.0, 0.1), (0.028, 0.099), (0.05, 0.116), (0.066, 0.108), (0.076, 0.0)],
-            look.hat_paint, 12,
+            look.hat_paint, 10,
         )  # fmt: skip
         peak = [(0.07, 0.07, 0.17), (0.07, -0.07, 0.17), (0.132, -0.04, 0.154)]
         t.face([*peak, (0.132, 0.04, 0.154)], look.hat_paint.shaded(0.6), (0, 0, 1))
         if look.laced:
             band = [(0.0, 0.1025), (0.018, 0.1015)]
-            t.turned(
-                (-0.012, 0, 0.17), (0.02, 0, 1.0), band, GOLD_LACE, 12, caps=False
-            )
+            t.turned((-0.012, 0, 0.17), (0.02, 0, 1.0), band, GOLD_LACE, 10, caps=False)
     elif look.hat == "straw":
         crown = [(0.0, 0.158), (0.008, 0.156), (0.011, 0.092), (0.06, 0.086), (0.068, 0.0)]
         t.turned((-0.015, 0, 0.17), (-0.12, 0, 1.0), crown, look.hat_paint, 12)
@@ -184,17 +178,16 @@ def _head(t: Train, look: Look) -> None:
     for side in (-1, 1):
         eye = [(side * 0.03 + a, 0.122 + b) for a, b in ((-0.01, 0), (0, -0.005), (0.01, 0))]
         _patch(t, HEAD, [*eye, (side * 0.03, 0.128)], Paint((40, 34, 32), "matte"))
-        _patch(
-            t, HEAD, [(side * 0.016, 0.14), (side * 0.044, 0.138), (side * 0.03, 0.147)], dark
-        )
+        _patch(t, HEAD, [(side * 0.016, 0.14), (side * 0.044, 0.138), (side * 0.03, 0.147)], dark)
         t.face(
-            [(0.093, 0, 0.13), (0.088, side * 0.015, 0.082), (0.121, 0, 0.088)],
-            look.skin.shaded(1.03),
+            [(0.094, 0, 0.132), (0.088, side * 0.013, 0.084), (0.113, 0, 0.091)],
+            look.skin,
             (1, side, 0.4),
         )
         ear = [(-0.012, 0.112), (0.012, 0.128), (0.012, 0.098), (0.0, 0.088)]
         t.face([(x, side * 0.0775, z) for x, z in ear], look.skin.shaded(0.94), (0, side, 0))
-    t.face([(0.088, 0.015, 0.082), (0.088, -0.015, 0.082), (0.121, 0, 0.088)], look.skin.shaded(0.8))
+    nostrils = [(0.088, 0.013, 0.084), (0.088, -0.013, 0.084), (0.113, 0, 0.091)]
+    t.face(nostrils, look.skin.shaded(0.8))
     if look.beard:
         _ovals(t, BEARD, look.hair)
     else:
@@ -215,7 +208,7 @@ def _upper(
 ) -> None:
     """All from the hips up, or from the waist where the hands are out of sight."""
     _ovals(t, BODY if hands else BODY[2:], look.coat)
-    t.tube((-0.015, 0, 0.57), (-0.005, 0, NECK + 0.03), 0.046, look.skin, 7)
+    t.tube((-0.015, 0, 0.57), (-0.005, 0, NECK + 0.03), 0.046, look.skin, 6)
     if look.lady:
         t.turned((-0.014, 0, 0.583), (-0.012, 0, 1), [(0.0, 0.066), (0.02, 0.058)], look.trim, 8)
         if look.shawl:
@@ -264,7 +257,9 @@ def person(
         if standing and not look.lady:
             for side in (-1, 1):
                 y = side * 0.085
-                t.pipe([(0.0, y, LEG + 0.05), (0.02, y, 0.46), (-0.01, y, 0.06)], 0.07, look.legs, 8)
+                t.pipe(
+                    [(0.0, y, LEG + 0.05), (0.02, y, 0.46), (-0.01, y, 0.06)], 0.07, look.legs, 8
+                )
                 t.box((-0.09, 0.17), (y - 0.045, y + 0.045), (0.0, 0.08), SILK_HAT, 0.02)
 
 
