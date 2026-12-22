@@ -1,7 +1,7 @@
 """Builds a train and shoots it in the trial's scene beside the old game's drawing of it, from every side.
 
 Run from the repository's root: uv run python godot/look.py coppernob
-    [--show eng_coppernob,tnd_coppernob,car_coal_2] [--size 12,60] [--turns 15,105,195,285] [--new] [--out DIR]
+    [--show eng_coppernob,tnd_coppernob,car_coal_2] [--size 12,60] [--turns 0,90,180,270] [--new] [--out DIR]
 
 `coppernob` is a script in `godot/blender/trains/`, which saves its models. `--show` says which to stand on the
 line, front first: the engine and its tender if left out. The new ones stand on the left of the sheet and the old
@@ -85,7 +85,7 @@ def main() -> None:
     asked.add_argument("train")
     asked.add_argument("--show", default="")
     asked.add_argument("--size", default="12")
-    asked.add_argument("--turns", default="15,105,195,285")
+    asked.add_argument("--turns", default="0,90,180,270")
     asked.add_argument("--new", action="store_true")
     asked.add_argument("--out", default=str(HERE / "shots"))
     said = asked.parse_args()
