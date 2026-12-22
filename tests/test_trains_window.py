@@ -311,7 +311,7 @@ def test_an_engines_figures_show_what_it_costs_to_run_and_how_far_it_runs_betwee
 
     figures = dict(engine_figures(engine))
 
-    assert figures["Costs to run"] == "$6.70 a cell"
+    assert figures["Costs to run"] == "$13.40 a cell, crew of 3"
     assert figures["Range"] == "21 cells"
 
 

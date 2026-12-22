@@ -8,6 +8,7 @@ import itertools
 import math
 import random
 from dataclasses import replace
+from functools import partial
 
 from railroads.ui.pixel.art.figures import (
     CLASPED,
@@ -24,7 +25,7 @@ from railroads.ui.pixel.art.harbour import ball
 from railroads.ui.pixel.art.lit_scene import GLYPHS, Paint, Scene, Stuff, Vec
 from railroads.ui.pixel.art.market_things import BLOOMS, SELLERS
 from railroads.ui.pixel.art.painter import RGB
-from railroads.ui.pixel.art.plot_benches import GENTLEMAN, LADY, ON_LAP
+from railroads.ui.pixel.art.plot_benches import GENTLEMAN, LADY, ON_LAP, SITTERS
 from railroads.ui.pixel.art.street_parts import (
     barrel,
     egg,
@@ -349,6 +350,26 @@ def empty_table(s: Scene, look: int = 0) -> None:
     for side, turn in ((-1, 90), (1, -90)):
         with s.placed(0.0, side * 0.78, 0, turn):
             _chair(s)
+
+
+def _of(years: str, s: Scene, look: int = 0) -> None:
+    """A cafe table of later years, a man and a woman at it or two women."""
+    his, hers, reader, other = SITTERS[years]
+    _table(s, PARASOLS[look % len(PARASOLS)])
+    pairs: tuple[tuple[Man | Woman, Woman], ...] = ((his, hers), (reader, other), (other, hers))
+    for side, turn, who in zip((-1, 1), (90, -90), pairs[look % len(pairs)], strict=True):
+        with s.placed(0.0, side * 0.78, 0, turn):
+            _chair(s)
+            with s.placed(0.02, 0, 0.46):
+                if isinstance(who, Man):
+                    man(s, replace(who, right=(0.34, 0.0, -0.2), left=ON_LAP))
+                else:
+                    woman(s, replace(who, right=(0.32, -0.02, -0.18), left=ON_LAP))
+
+
+table_of_1930 = partial(_of, "1930")
+table_of_1970 = partial(_of, "1970")
+table_of_today = partial(_of, "today")
 
 
 def _table(s: Scene, cloth: tuple[RGB, RGB]) -> None:

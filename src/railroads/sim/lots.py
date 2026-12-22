@@ -37,6 +37,9 @@ class Windowed(Protocol):
 # The six lots around a lot, by axial steps.
 AROUND = ((1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1))
 START_LOTS = frozenset({(0, 0), *AROUND})
+# How many cells a game on a start map starts on, its seven lots together, wherever it is: about
+# 200 km across.
+START_CELLS = 8_200
 # How many lots are for sale when a game starts: those sharing a side with the start lots.
 FIRST_FOR_SALE = len({(q + dq, r + dr) for q, r in START_LOTS for dq, dr in AROUND} - START_LOTS)
 # The first lot costs the FIRST_FIBONACCI-th Fibonacci number of PRICE_UNIT dollars, $377,000, and
@@ -85,6 +88,17 @@ class Lots:
         """The lots of a game starting on the middle of a place's map, the seven it starts on
         holding `share` of its cells."""
         return cls.in_middle_of(place.grid, share)
+
+    @classmethod
+    def around(cls, place: TileMap, start: tuple[float, float] | None) -> Self:
+        """The lots of a game starting on a start map (railroads.maps.StartMap), the seven it
+        starts on holding START_CELLS around the longitude and latitude `start`, or around the
+        middle of the map for None."""
+        rows, cols = place.grid.shape
+        cell = (rows // 2, cols // 2) if start is None else place.cell_at_lonlat(*start)
+        if cell is None:
+            raise ValueError(f"{start} lies off the map")
+        return cls(radius=cls.radius_for(START_CELLS, 1.0), middle=(cell[0] // 2 * 2, cell[1]))
 
     @classmethod
     def in_middle_of(cls, grid: Grid, share: float = START_SHARE) -> Self:

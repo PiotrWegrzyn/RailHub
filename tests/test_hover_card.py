@@ -130,3 +130,14 @@ def test_ticking_reserved_goods_in_the_shares_drawer_reserves_a_controlled_farms
     view._draw_shares(describe(game.growth, (5, 5)), (imgui.ImVec2(0, 0), imgui.ImVec2(400, 400)))
 
     assert game.growth.owners.reserves((5, 5), BuildingKind.FARM)
+
+
+def test_a_click_on_a_platform_added_to_a_station_means_the_station() -> None:
+    constructions = Constructions(make_map())
+    constructions.build(Station((5, 5)))
+    constructions.build(Station((5, 7), main=(5, 5)))
+    view = MapView(Game(constructions))
+
+    meant = [view.station_of(cell) for cell in ((5, 5), (5, 7), (8, 8))]
+
+    assert meant == [(5, 5), (5, 5), None]

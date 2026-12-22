@@ -2483,9 +2483,10 @@ class TrackArt:
 
     def _rise_line(self, laid: _Laid) -> list[float] | None:
         """How many art pixels over the ground each point of a piece's centre line runs
-        (`rise_at`); None for a piece on the ground all along."""
+        (`rise_at`); None for a piece on the ground all along, which no bridge is, even one lying
+        level between the stations at both its ends."""
         rise = self.rise_ends(laid.piece)
-        if not rise.first and not rise.second:
+        if not rise.first and not rise.second and laid.piece.bed != TrackBed.BRIDGE:
             return None
         lengths = _plan_lengths(laid)
         return [rise.at(along / (lengths[-1] or 1.0)) for along in lengths]

@@ -26,6 +26,8 @@ MAGLEV_TRACK_PRICE = 100_000.0
 TRACK_WIDTH_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(
     {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 3.0, TrackWidth.QUADRUPLE: 5.0}
 )
+# What a station costs to build in the second era, when play begins; it, raising it a level and
+# its storage upgrades cost ERA_PRICE_RISE more with every era after (era_price).
 STATION_PRICE = 15_000.0
 TRAIN_PRICE = 11_000.0
 # What selling a train gives back, as a share of its price.
@@ -42,10 +44,15 @@ CAR_PLACES = 10
 LEVEL_PRICES = (50_000.0, 250_000.0, 1_500_000.0, 10_000_000.0)
 STORAGE_PRICE = 10_000.0
 STORAGE_GROWTH = 2.0
-# What a station of each level costs to keep a month, every station alike, rising by
-# STATION_UPKEEP_RISE a year, compounded, from the year play began.
-STATION_UPKEEP = (150.0, 400.0, 1_200.0, 3_500.0, 9_000.0)
-STATION_UPKEEP_RISE = 0.02
+# Station prices are set for PRICES_ERA and rise ERA_PRICE_RISE with every era after it.
+PRICES_ERA = 2
+ERA_PRICE_RISE = 0.2
+# What a station costs to keep a year: STATION_UPKEEP_SHARE of what its level costs today, building
+# it at the first level and raising it to its level above that.
+STATION_UPKEEP_SHARE = 0.02
+# What each of a train's crew is paid a month in eras 1 to 7, whether the train runs or stands,
+# the second shift included (railroads.sim.trains.CREW).
+CREW_WAGES = (40.0, 50.0, 75.0, 100.0, 150.0, 200.0, 300.0)
 # Every cell of track costs TRACK_UPKEEP a month times TRACK_WIDTH_UPKEEP_FACTORS for as many
 # tracks as it has, ELECTRIC_TRACK_UPKEEP more for each of its tracks where it is electric, and
 # MAGLEV_TRACK_UPKEEP more for each beam of its guideway.
@@ -53,7 +60,7 @@ TRACK_UPKEEP = 2.0
 TRACK_WIDTH_UPKEEP_FACTORS: Mapping[TrackWidth, float] = MappingProxyType(
     {TrackWidth.SINGLE: 1.0, TrackWidth.DOUBLE: 2.0, TrackWidth.QUADRUPLE: 4.0}
 )
-ELECTRIC_TRACK_UPKEEP = 25.0
+ELECTRIC_TRACK_UPKEEP = 50.0
 MAGLEV_TRACK_UPKEEP = 600.0
 
 
@@ -64,9 +71,36 @@ def car_trip_price(places: float, generation: int) -> float:
     return CAR_TRIP_PRICE * step + CAR_PLACE_PRICE * (int(places) // CAR_PLACES)
 
 
-def storage_price(upgrades: int) -> float:
-    """What the next storage upgrade costs a station that has had this many."""
-    return STORAGE_PRICE * STORAGE_GROWTH**upgrades
+def era_price(price: float, era: int) -> float:
+    """What something priced for PRICES_ERA costs in an era: ERA_PRICE_RISE more for every era
+    after it, as much less for every era before."""
+    return price * (1.0 + ERA_PRICE_RISE) ** (era - PRICES_ERA)
+
+
+def station_price(era: int) -> float:
+    """What building a station costs in an era."""
+    return era_price(STATION_PRICE, era)
+
+
+def level_price(level: int, era: int) -> float:
+    """What a station's level costs in an era: building it for the first, raising it to the
+    level from the one below for the others."""
+    return era_price(STATION_PRICE if level <= 1 else LEVEL_PRICES[level - 2], era)
+
+
+def station_upkeep(level: int, era: int) -> float:
+    """What a station of a level costs to keep a month in an era."""
+    return STATION_UPKEEP_SHARE * level_price(level, era) / 12
+
+
+def crew_wage(era: int) -> float:
+    """What each of a train's crew is paid a month in an era (CREW_WAGES)."""
+    return CREW_WAGES[min(max(era, 1), len(CREW_WAGES)) - 1]
+
+
+def storage_price(upgrades: int, era: int = PRICES_ERA) -> float:
+    """What the next storage upgrade costs a station that has had this many, in an era."""
+    return era_price(STORAGE_PRICE * STORAGE_GROWTH**upgrades, era)
 
 
 def guideway_beams(piece: Track) -> int:

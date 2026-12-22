@@ -8,16 +8,20 @@ from railroads.sim.economy import Economy
 from railroads.sim.finance import (
     CAR_GENERATION_STEPS,
     CAR_TRIP_PRICE,
-    STATION_UPKEEP,
+    STATION_UPKEEP_SHARE,
     STORAGE_GROWTH,
     STORAGE_PRICE,
     TRACK_UPKEEP,
     TRAIN_PRICE,
     car_trip_price,
+    crew_wage,
+    level_price,
+    station_upkeep,
 )
 from railroads.sim.goods import MAKES, Good, Need, freight_of
 from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth
+from railroads.sim.ladders import PASSENGERS_PER_POINT, POINTS
 from railroads.sim.railway import CELLS_PER_MONTH, NO_TRACK_ON, Railway, trip_price
 from railroads.sim.routes import build_station, lay_route, plan_route
 from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, StationGoods
@@ -445,7 +449,10 @@ def test_each_month_stations_and_track_cost_their_upkeep() -> None:
 
     railway.turn_month({})
 
-    assert railway.finances.cash == cash - 2 * STATION_UPKEEP[0] - len(track) * TRACK_UPKEEP
+    assert (
+        railway.finances.cash
+        == cash - 2 * station_upkeep(1, railway.era()) - len(track) * TRACK_UPKEEP
+    )
 
 
 def test_station_demand_is_twice_the_needs_of_buildings_in_its_inner_ring_but_none_by_wire() -> (
@@ -470,21 +477,24 @@ def test_station_demand_is_twice_the_needs_of_buildings_in_its_inner_ring_but_no
 
 def test_stations_send_passengers_by_the_points_around_them_and_half_as_much_mail() -> None:
     growth, railway = joined_stations()
-    for cell, kind in [
+    built = [
         ((6, 21), BuildingKind.HOUSE),
         ((6, 21), BuildingKind.HOUSE),
         ((5, 20), BuildingKind.FACTORY),
         ((7, 19), BuildingKind.FARM),
-    ]:
+    ]
+    for cell, kind in built:
         growth.build(Building(cell, kind))
+    given = [POINTS[kind] for _, kind in built]
+    sent = sum(PASSENGERS_PER_POINT[points] * value for points, value in given)
 
     growth.trade_goods()
 
     goods = railway.station_goods((6, 20))
     demand = railway.station_demand((6, 20))
-    assert goods.stockpile[Good.PASSENGERS] == pytest.approx(2 * 0.6 + 6 + 3)
-    assert goods.stockpile[Good.MAIL] == 5
-    assert demand.capacity[Need.PASSENGERS] == pytest.approx(10.2)
+    assert goods.stockpile[Good.PASSENGERS] == pytest.approx(sent)
+    assert goods.stockpile[Good.MAIL] == sent // 2
+    assert demand.capacity[Need.PASSENGERS] == pytest.approx(sent)
 
 
 def test_waiting_passengers_have_their_own_room_and_leave_freight_its_stockpile() -> None:
@@ -551,15 +561,17 @@ def test_each_level_adds_five_cars_of_each_good_without_making_storage_dearer() 
     assert railway.storage_price((6, 20)) == price
 
 
-def test_station_upkeep_grows_with_each_level_and_rises_two_percent_a_year() -> None:
+def test_station_upkeep_is_a_share_of_what_its_level_costs_this_era() -> None:
     _, railway = joined_stations()
-    railway.first_year = 1850
-    railway.year = 1852
     railway.levels[(6, 20)] = 3
 
     upkeep = railway.station_upkeep((6, 3)), railway.station_upkeep((6, 20))
 
-    assert upkeep == (pytest.approx(150 * 1.02**2), pytest.approx(1200 * 1.02**2))
+    era = railway.era()
+    assert upkeep == (
+        pytest.approx(STATION_UPKEEP_SHARE * level_price(1, era) / 12),
+        pytest.approx(STATION_UPKEEP_SHARE * level_price(3, era) / 12),
+    )
 
 
 def test_without_the_cash_a_station_stays_as_it_is() -> None:
@@ -627,6 +639,28 @@ def test_every_car_costs_its_generations_price_and_a_dollar_for_every_ten_it_hol
         for car in train.cars
     ]
     assert railway.finances.month["car trips"] == pytest.approx(-sum(each))
+
+
+def test_each_month_every_trains_crew_is_paid_the_eras_wage_whether_it_runs_or_not() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+
+    railway.turn_month({})
+
+    crew = ENGINES[train.engine].crew
+    assert railway.finances.month["crew wages"] == -crew * crew_wage(railway.era())
+
+
+def test_cars_cost_nothing_leaving_a_stop_only_for_fuel() -> None:
+    _, railway = joined_stations()
+    train = railway.buy()
+    assert train is not None
+    train.stops = [Stop((6, 3), [Good.COAL], refuel_only=True), Stop((6, 20))]
+
+    railway.run(0.01)
+
+    assert railway.finances.month.get("car trips", 0.0) == 0.0
 
 
 def test_a_cars_trip_price_rises_by_the_fibonacci_numbers_with_its_generation() -> None:

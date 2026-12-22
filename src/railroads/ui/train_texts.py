@@ -6,7 +6,6 @@ from railroads.catalogue import (
     fares_note,
     most_pulled,
     refuelling,
-    running_cost,
     track_needed,
 )
 from railroads.sim.goods import Good, Mix
@@ -110,7 +109,10 @@ def engine_summary(engine: Engine) -> str:
         ),
         f"Pulls at most {most_pulled(engine)}",
         f"Up to speed in {engine.pickup:g} s",
-        f"Costs {running_cost(engine)} to run, on {engine.fuel.value}",
+        (
+            f"Costs {dollars(engine.cell_cost, cents=True)} a cell to run, on "
+            f"{engine.fuel.value}, with a crew of {engine.crew}"
+        ),
         f"Range: {engine_range(engine)} between stops",
     ]
     refuels = refuelling(engine)
@@ -179,7 +181,7 @@ def ride_rows(ride: Ride) -> list[tuple[str, float, str]]:
         (
             f"{ride.loaded} loaded cars",
             -ride.loaded_cars,
-            "Every car costs its trip each time the train leaves a stop with it",
+            "Every car costs its trip each time the train leaves a stop with it, but not one only for fuel",
         ),
         (
             f"{ride.empty} empty cars",

@@ -1,52 +1,26 @@
-"""How likely each ladder's buildings are to breed: BREEDING_TIMES its base pull, and what draws
-them and keeps them away near and a little further (DRAWN_BY, FAR, ALSO_DRAWN_BY)."""
+"""How likely each ladder's buildings are to breed: what each of its satisfied buildings adds in a
+cell, its own pull (railroads.sim.ladder_types.Ladder.own_pull), and what draws them and keeps
+them away near and a little further (DRAWN_BY, FAR, ALSO_DRAWN_BY)."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from math import log2
 from types import MappingProxyType
 
 from railroads.sim.constructions import (
-    MERGED,
     BuildingKind,
 )
 from railroads.sim.ladder_types import Ladder
 from railroads.sim.ladders import (
     CHANCE_UNIT,
     HEAVY_INDUSTRY,
+    LADDERS,
     GrowthRule,
 )
 from railroads.sim.points import Points
 
-# How many times its base chance each served point of a ladder's own kind in a cell adds there,
-# unless the ladder gives its own (railroads.sim.ladder_types.Ladder).
-BREEDING_TIMES = 4.0
-
-
-# In a cell, each served point of a works' own kind counts SERVED_OWN_TIMES towards its breeding and
-# each of the rest of industry SERVED_CATEGORY_SHARE, so a served sawmill breeds sawmills, not
-# brickworks.
-SERVED_OWN_TIMES = 10.0
-SERVED_CATEGORY_SHARE = 0.1
-
-# Works that merge into big and mega ones breed alike, whatever points they give: each satisfied
-# one of their kind in a cell, a big one counting as the works it merged from, adds WORKS_PULL
-# (in CHANCE_UNITs) times the square of its satisfaction, so that a single works kept 80%
-# satisfied from 1850 grows into a mega one by about 2040 where nothing keeps it away.
-WORKS_PULL = 20_800.0
-# Sawmills don't merge, but breed as those works do and twice as fast, a satisfied one bringing
-# another about every 25 years, as planks go into so much.
-SAWMILLS_PULL = 2 * WORKS_PULL
-# Clay and sand pits: one all of whose clay or sand goes brings another by the water near it about
-# every 20 years, three times as often as a bakery, so that they come up where their stone is
-# fetched and the works wanting it can be fed. Only their own kind satisfied breeds them, no other
-# mine.
+# Clay and sand pits breed into the cells beside their own (railroads.sim.growth), so that they
+# come up where their stone is fetched and the works wanting it can be fed.
 PITS = frozenset({BuildingKind.CLAY_PIT, BuildingKind.SAND_PIT})
-PITS_PULL = 50_000.0
-# Heavy industry is kept away by the people beside it (DRAWN_BY), so it breeds as much more
-# strongly as EDGE_OF_TOWN people beside it take off, and grows as fast at the edge of a town.
-EDGE_OF_TOWN = 2
-HEAVY_PULL = WORKS_PULL * (1 + log2(1 + EDGE_OF_TOWN))
 
 
 # What a ladder's chances can follow: points of a kind, or the points the buildings of one
@@ -194,28 +168,22 @@ def breeding_of(ladder: Ladder, points: Mapping[BuildingKind, tuple[Points, int]
     }
     far = {channel: FAR_SHARE * weight for channel, weight in near.items()}
     far.update(FAR.get(category, {}))
-    served_by: dict[Channel, float] = {own: 1.0}
-    pull = BREEDING_TIMES * spawn
-    if kind in MERGED:
-        served_by = {kind: 1 / points[kind][1]}
-        pull = CHANCE_UNIT * (HEAVY_PULL if kind in HEAVY_INDUSTRY else WORKS_PULL)
-    elif own == Points.INDUSTRY:
-        served_by = {kind: SERVED_OWN_TIMES, own: SERVED_CATEGORY_SHARE}
-    if kind in PITS or kind == BuildingKind.SAWMILL:
-        served_by = {kind: 1 / points[kind][1]}
-        pull = CHANCE_UNIT * (PITS_PULL if kind in PITS else SAWMILLS_PULL)
-    elif ladder.own_pull is not None:
-        pull = CHANCE_UNIT * ladder.own_pull
+    pull, served_by = ladder.own_pull, {kind: 1 / points[kind][1]}
+    if pull is None:
+        pull = next((each.own_pull for each in LADDERS if each.kinds[0] == kind), None) or 0.0
+    pull_drawn = own == Points.POPULATION
+    if pull_drawn:
+        served_by = {own: 1.0}
     breeding = Breeding(
         spawn,
         own,
         {channel: weight for channel, weight in near.items() if weight > 0},
-        pull,
+        CHANCE_UNIT * pull,
         {channel: -weight for channel, weight in near.items() if weight < 0},
         served_by,
         {channel: weight for channel, weight in far.items() if weight > 0},
         {channel: -weight for channel, weight in far.items() if weight < 0},
-        own == Points.POPULATION,
+        pull_drawn,
     )
     _BREEDINGS[(id(ladder), id(points))] = (ladder, points, breeding)
     return breeding
