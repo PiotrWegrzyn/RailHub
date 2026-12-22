@@ -2183,13 +2183,37 @@ func _layout_stops(lines: Array[Curve3D]) -> Array:
 		out.append(["station_l1", p, _yaw_of(q - p)])
 	if out.is_empty():
 		out.append(["station_1850", _sq_world(Vector2(7.6 * cm, y)), east])
+	for stop: Array in out:
+		_level_stop(stop)
 	return out
+
+
+## The room a station's model takes about its own origin.
+func _stop_box(stop: Array) -> AABB:
+	var mesh := _model_mesh(stop[0])
+	return mesh.get_aabb() if mesh != null else AABB(Vector3(-11, 0, -4), Vector3(22, 5, 12))
+
+
+## Lays the ground a station stands on, its yard too, as level as its track, running out into the land round it.
+func _level_stop(stop: Array) -> void:
+	var box := _stop_box(stop)
+	var basis := Basis(Vector3.UP, stop[2])
+	var place := Transform3D(basis, stop[1] + basis * Vector3(0, 0, -7.6))
+	var lo := Vector2(box.position.x, box.position.z)
+	var hi := Vector2(box.end.x, box.end.z)
+	var around: AABB = place * box.grow(18.0)
+	for i in range(int(around.position.x / 4.0), int(around.end.x / 4.0) + 1):
+		for j in range(int(around.position.z / 4.0), int(around.end.z / 4.0) + 1):
+			var p := place.affine_inverse() * Vector3(i * 4.0 + 2.0, 0, j * 4.0 + 2.0)
+			var q := Vector2(p.x, p.z)
+			var f := clampf(1.0 - (q.distance_to(q.clamp(lo, hi)) - 6.0) / 12.0, 0.0, 1.0)
+			if f > 0.0:
+				flat_mask[Vector2i(i, j)] = maxf(flat_mask.get(Vector2i(i, j), 0.0), f)
 
 
 ## The cells a station's model stands on: its length along the track and its depth behind it.
 func _stop_cells(stop: Array) -> Array:
-	var mesh := _model_mesh(stop[0])
-	var box := mesh.get_aabb() if mesh != null else AABB(Vector3(-11, 0, -4), Vector3(22, 5, 12))
+	var box := _stop_box(stop)
 	var basis := Basis(Vector3.UP, stop[2])
 	var origin: Vector3 = stop[1] + basis * Vector3(0, 0, -7.6)
 	var cells := []
