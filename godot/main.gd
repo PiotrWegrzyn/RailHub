@@ -51,8 +51,8 @@ var bench := false
 var squares := false
 ## Where the camera looks from: turned `view_yaw` about the vertical and `view_pitch` down. The game's
 ## view is 30 degrees down looking north; `--iso` turns it 45 degrees and tilts it to the true
-## isometric angle, atan(1 / sqrt(2)), about 35.3 degrees, so the sun turns with it. Squares turn
-## only 15 degrees, so their streets run 30 degrees off the screen's sides.
+## isometric angle, atan(1 / sqrt(2)), about 35.3 degrees, so the sun turns with it. Squares are laid
+## out turned 45 degrees already, so for them it only tilts.
 var view_yaw := 0.0
 var iso := false
 var yaw_given := false
@@ -152,8 +152,8 @@ func _ready() -> void:
 			bench = true
 		elif arg.begins_with("--off="):
 			off = arg.substr(6).split(",")
-	if iso and not yaw_given:
-		view_yaw = deg_to_rad(15.0 if squares else 45.0)
+	if iso and not squares and not yaw_given:
+		view_yaw = deg_to_rad(45.0)
 	if layout_path != "":
 		_load_layout(layout_path)
 	ground_hi = Vector2(CELL * map_cols + 320.0, ROW * map_rows + 420.0)
