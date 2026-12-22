@@ -85,6 +85,11 @@ class Paint(NamedTuple):
     def as_(self, finish: str) -> Paint:
         return Paint(self.rgb, finish)
 
+    def towards(self, other: Paint, share: float) -> Paint:
+        """The same finish with its colour some of the way to another's."""
+        mixed = tuple(a + (b - a) * share for a, b in zip(self.rgb, other.rgb, strict=True))
+        return self._replace(rgb=mixed)
+
 
 STEEL = Paint((168, 170, 174), "metal")
 IRON = Paint((62, 63, 66), "iron")
@@ -335,6 +340,19 @@ class Train:
         before, self._fine = self._fine, True
         yield
         self._fine = before
+
+    @contextmanager
+    def faint(self, ground: Paint, share: float = 0.5, sink: float = 0.0015) -> Iterator[None]:
+        """What is drawn in here looks as it is up close, and from afar its colour is some of the way to the `ground` it lies
+        on, as a line narrower than a pixel looks. It suits lines the model would miss: hoops, beads, a gilt waist. The
+        fainter copy lies `sink` deep under the true one, so that has to stand further out than that."""
+        start = len(self.faces)
+        yield
+        near = self.faces[start:]
+        self.faces[start:] = [(points, paint, True) for points, paint, _ in near]
+        for points, paint, _ in near:
+            down = normal(points) * sink
+            self.faces.append(([p - down for p in points], paint.towards(ground, share), False))
 
     @contextmanager
     def both_sides(self) -> Iterator[None]:
@@ -761,8 +779,8 @@ class Train:
         gap: float = 0.004,
         step: float = 0.14,
     ) -> None:
-        """The n wooden boards round a boiler of a middle height and radius, each with a colour and a grain of its own and
-        a dark joint to the next. `bands` hold them."""
+        """The n wooden boards round a boiler of a middle height and radius, each with a colour and a grain of its own and,
+        up close, a dark joint to the next. `bands` hold them."""
         middle, r = boiler
         rng = random.Random(seed)
         start, end = sorted(x)
@@ -777,16 +795,19 @@ class Train:
             a, b = math.tau * k / n, math.tau * (k + 1) / n
             board = paint.varied(rng, spread)
             dark = board.shaded(0.3)
-            rows = [(a, r - 0.007, dark), (a + joint, r, board), ((a + b) / 2, r + 0.0008, board)]
-            rows += [(b - joint, r, dark), (b, r - 0.007, dark)]
+            rows = [(a, r), ((a + b) / 2, r + 0.0008), (b, r)]
+            turn = (a + b) / 2
+            outward = (0, math.sin(turn), math.cos(turn))
             with self.tinted(grain((1, 0, 0), 0.22, rng.uniform(0, 90))):
                 for u, v in pairwise(xs):
-                    for (t0, r0, here), (t1, r1, _) in pairwise(rows):
+                    for (t0, r0), (t1, r1) in pairwise(rows):
                         corners = [at(u, t0, r0), at(v, t0, r0), at(v, t1, r1), at(u, t1, r1)]
-                        turn = (a + b) / 2
-                        self.face(corners, here, (0, math.sin(turn), math.cos(turn)))
+                        self.face(corners, board, outward)
+                    with self.fine():
+                        lines = [(u, a - joint), (v, a - joint), (v, a + joint), (u, a + joint)]
+                        self.face([at(x, t, r + 0.0009) for x, t in lines], dark, outward)
             for end_x, way in ((start, -1), (end, 1)):
-                corners = [at(end_x, t, out) for t, out, _ in rows]
+                corners = [at(end_x, t, out) for t, out in rows]
                 corners += [at(end_x, b, r - 0.03), at(end_x, a, r - 0.03)]
                 self.face(corners, board.shaded(0.7), (way, 0, 0))
 
