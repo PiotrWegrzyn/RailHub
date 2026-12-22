@@ -110,6 +110,8 @@ func _ready() -> void:
 		elif arg.begins_with("--scale3d="):
 			get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 			get_viewport().scaling_3d_scale = float(arg.substr(10))
+		elif arg.begins_with("--msaa="):
+			get_viewport().msaa_3d = int(arg.substr(7)) as Viewport.MSAA
 		elif arg == "--squares":
 			squares = true
 		elif arg == "--iso":
@@ -1162,6 +1164,8 @@ func _camera() -> void:
 	if "msaa" in off:
 		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA
+	if "smaa" in off:
+		get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	if "glow" in off:
 		for n in get_children():
 			if n is WorldEnvironment:
