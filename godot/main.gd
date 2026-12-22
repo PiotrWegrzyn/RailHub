@@ -96,6 +96,10 @@ const WHOLE := 100.0
 const CAM_BACK := 1400.0
 const USUAL_HEIGHT := 30.0
 var towers: Array[AABB] = []
+## Vehicles stand buffer to buffer, so how long one is counts only below this height, in metres: higher up a cab's
+## roof may hang over the tender.
+const BUFFERS := 1.3
+var ends := {}
 ## Where on the main line, in cells, one train stands alone to be looked at: open meadow on both sides.
 const TRAIN_VIEW := 10.35
 var meshes := {}
@@ -2145,15 +2149,15 @@ func _lamps(at: Array[Transform3D]) -> void:
 ## works stand on the plots along the streets, nearest the town's middle first, so they close up
 ## into street fronts: a sixth of a home on the map is about seven plots here, so it is three houses
 ## or two tenements of two plots each. Houses stand gable to the street, as in the villages round
-## Kraków, so a row of them does not close up into one long roof; a works of two sixths takes 2 x 2 plots inside and one
-## of half the cell or more the middle. A fruit tree stands behind every home and the plots left are
-## gardens. The cell with most homes has one skyscraper over them, to show it beside the rest.
+## Kraków, so a row of them does not close up into one long roof, and homes side by side or across a
+## street from each other are of different kinds; a works of two sixths takes 2 x 2 plots inside and
+## one of half the cell or more the middle. A fruit tree stands behind every home and the plots left
+## are gardens. The cell with most homes has one skyscraper over them, to show it beside the rest.
 func _layout_sq_town() -> void:
 	var base: float = _yaw_of(_at(Vector2(1, 0)) - _at(Vector2.ZERO))
 	var unit := slot * (1 if slot > 6.0 else 2)
 	var fruit: Array[Transform3D] = []
 	var kinds := {"house": _kinds("home_house", "cottage"), "tenement": _kinds("home_tenement", "townhouse")}
-	var built := {"house": 0, "tenement": 0}
 	var busiest := Vector2i(-1, -1)
 	var most := 0
 	for c: Vector2i in town_cells:
@@ -2246,11 +2250,13 @@ func _layout_sq_town() -> void:
 				inward = Vector2(-1, 0)
 			var what := str(b[0]) if _model_mesh(str(b[0])) != null else "bakery"
 			if kinds.has(b[0]):
-				what = kinds[b[0]][built[b[0]] % kinds[b[0]].size()]
-				built[b[0]] += 1
+				var along := plot.x + plot.y if pair.x < 0 else mini(plot.x + plot.y, pair.x + pair.y) / 2
+				what = kinds[b[0]][(along + c.x + c.y) % kinds[b[0]].size()]
+			var stands := spot
 			if what.begins_with("home_house"):
-				yaw += PI / 2.0 + rng.randf_range(-0.04, 0.04)
-			_place(what, _at(origin + spot * unit), yaw)
+				yaw += rng.randf_range(-0.01, 0.01)
+				stands += inward * 0.4 / unit
+			_place(what, _at(origin + stands * unit), yaw)
 			var back := Vector2i(spot + inward - Vector2(0.5, 0.5))
 			if not taken.has(back) and back.x > 0 and back.x < 6 and back.y > 0 and back.y < 6:
 				taken[back] = true
@@ -2323,7 +2329,7 @@ func _layout_trains(lines: Array[Curve3D]) -> void:
 		var long := 0.0
 		for name: String in train_names:
 			if _model_mesh(name) != null:
-				long += _model_mesh(name).get_aabb().size.x + 0.1
+				long += _ends(name).x - _ends(name).y + 0.1
 		var middle: float = at.call(TRAIN_VIEW)
 		_consist(near, middle + (-0.5 if train_flipped else 0.5) * long, train_names, not train_flipped)
 		train_at = near.sample_baked(middle) + Vector3.UP * 1.8
@@ -2339,25 +2345,40 @@ func _layout_trains(lines: Array[Curve3D]) -> void:
 	_consist(far, at.call(17.0), ["eng_consolidation", "tnd_consolidation", "car_logs_2", "car_logs_2", "car_planks_2", "car_planks_2", "car_wheat_2", "car_wheat_2", "car_cattle_2", "car_cattle_2"], false)
 	if lines.size() > 2:
 		var branch := lines[2]
-		_consist(branch, branch.get_baked_length() * 0.72 + 14.0, ["eng_general", "tnd_general", riders, riders])
+		var stop := branch.get_baked_length() * 0.72
+		_consist(branch, stop + 14.0, ["eng_general", "tnd_general", riders, riders])
+		if _model_mesh("eng_general_jupiter") != null:
+			_consist(branch, stop - 34.0, ["eng_general_jupiter", "tnd_general_jupiter", riders, riders])
 
 
-## A train standing on a track, its head `head` metres along the line, each vehicle set back by how far
-## its model reaches ahead of its own origin and behind. Running forwards it faces the way the line runs.
+## How far a vehicle's buffers or couplings reach ahead of its origin, and behind it.
+func _ends(name: String) -> Vector2:
+	if not ends.has(name):
+		var end := Vector2(-INF, INF)
+		var mesh := _model_mesh(name)
+		for s in mesh.get_surface_count():
+			for v: Vector3 in mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+				if v.y < BUFFERS:
+					end = Vector2(maxf(end.x, v.x), minf(end.y, v.x))
+		ends[name] = end
+	return ends[name]
+
+
+## A train standing on a track, its head `head` metres along the line, each vehicle set back by its own ends.
+## Running forwards it faces the way the line runs.
 func _consist(path: Curve3D, head: float, names: Array, forward := true) -> void:
 	var total := path.get_baked_length()
 	var d := head
 	for name: String in names:
-		var mesh := _model_mesh(name)
-		if mesh == null:
+		if _model_mesh(name) == null:
 			continue
-		var box := mesh.get_aabb()
-		var mid := d - box.end.x if forward else d + box.end.x
+		var end := _ends(name)
+		var mid := d - end.x if forward else d + end.x
 		var p := path.sample_baked(clampf(mid, 0.0, total))
 		var q := path.sample_baked(clampf(mid + 1.0, 0.0, total))
 		var dir := (q - p).normalized() * (1.0 if forward else -1.0)
 		_stand(name, Transform3D(ybasis(_yaw_of(dir), Vector3.ONE), p + Vector3.UP * 0.482))
-		d += (-1.0 if forward else 1.0) * (box.size.x + 0.1)
+		d += (-1.0 if forward else 1.0) * (end.x - end.y + 0.1)
 
 
 ## The farms on squares: a farmstead after its crop along the top of the cell, below a street if the
