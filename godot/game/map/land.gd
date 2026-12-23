@@ -10,6 +10,8 @@ const GROUND: Shader = preload("res://game/map/ground.gdshader")
 const STREAM: Shader = preload("res://game/map/stream.gdshader")
 ## How finely the ground of a hill and of a mountain is cut, from the middle of a cell to its edge.
 const HILL_CUTS := 5
+## As high as any mountain stands, in metres.
+const HIGHEST := 86.0
 const ROCK_CUTS := 7
 const STREAM_WIDE := 4.0
 const STREAM_BANK := 7.5
@@ -36,11 +38,20 @@ var wooded := PackedByteArray()
 var lands := PackedColorArray()
 var streams := PackedInt32Array()
 var warmth := PackedFloat32Array()
+## Where the minor river of each cell bends, from its middle.
+var bends := PackedVector2Array()
+## How far its corners lie from the middle of a cell.
+var reach := 0.0
 var locked := PackedByteArray()
 var level := PackedByteArray()
 var town := PackedByteArray()
 var peaks := PackedFloat32Array()
 var ground := ShaderMaterial.new()
+## How high the ground of each cell stands at its corners and its middle, side by side in its row, for what is
+## laid over the picture to lie on it.
+var ups: ImageTexture
+var _ups: Image
+var _ups_stale := false
 var _ways := PackedVector2Array()
 var _brook := ShaderMaterial.new()
 var _rough := FastNoiseLite.new()
@@ -67,6 +78,7 @@ func _init() -> void:
 		one.set_shader_parameter("meadow_nap", nap)
 		one.set_shader_parameter("rough", rough)
 		one.set_shader_parameter("meadow_turn", -GameView.YAW)
+	ground.set_shader_parameter("sun", MapLook.sun_way())
 	_brook.render_priority = -4
 
 
@@ -84,6 +96,9 @@ func read() -> void:
 	for k in corners.size():
 		corners[k] *= Core.METRES
 	sides = corners.size()
+	reach = 0.0
+	for corner in corners:
+		reach = maxf(reach, corner.length())
 	_ways = Core.points("edge_normals")
 	for k in _ways.size():
 		_ways[k] *= Core.METRES / 2.0
@@ -115,7 +130,12 @@ func read() -> void:
 		lands[i] = Color(float(wood), float(not wet and plants[i] == DRY_LAND), float(rock), float(wet))
 		warmth[i] = [-1.0, 0.0, 1.0][heat[i]]
 		var chance := Vector2(centres[i].x * 0.731, centres[i].y * 0.917)
-		peaks[i] = 34.0 + 34.0 * _chance(chance) if rock else 7.5 + 6.5 * _chance(chance)
+		peaks[i] = 34.0 + 34.0 * _chance(chance) if rock else 5.0 + 8.5 * _chance(chance)
+	bends.resize(many)
+	for i in many:
+		bends[i] = _bend(i, 0)
+	_ups = Image.create_empty(cols * (sides + 1), rows, false, Image.FORMAT_RF)
+	ups = ImageTexture.create_from_image(_ups)
 	for x in range(0, cols, CHUNK):
 		for y in range(0, rows, CHUNK):
 			_dirty[Vector2i(x, y) / CHUNK] = true
@@ -177,11 +197,18 @@ func height(i: int, p: Vector2) -> float:
 	return 0.0
 
 
+## How high the ground stands at a corner of a cell, or in its middle past the last.
+func up_at(i: int, corner: int) -> float:
+	return height(i, centres[i] + (corners[corner] * 0.999 if corner < sides else Vector2.ZERO))
+
+
 func _hill(i: int, off: Vector2) -> float:
-	var top := peaks[i]
-	var aside := Vector2(_chance(centres[i]) - 0.5, _chance(centres[i].orthogonal()) - 0.5) * 9.0
-	var far := (off - aside).length() / 31.0
-	return 0.0 if far >= 1.0 else top * (1.0 - far * far * (3.0 - 2.0 * far))
+	var one := _chance(centres[i])
+	var other := _chance(centres[i].orthogonal())
+	# some long and some round, none reaching past its cell
+	var along := (off - Vector2(one - 0.5, other - 0.5) * 8.0).rotated(TAU * one)
+	var far := Vector2(along.x / 33.0, along.y / lerpf(20.0, 33.0, other)).length()
+	return 0.0 if far >= 1.0 else peaks[i] * (1.0 - far * far) * (1.0 - far * far)
 
 
 func _craggy(p: Vector2, up: float) -> float:
@@ -238,6 +265,20 @@ func _process(_delta: float) -> void:
 	for one: Array in _jobs.taken():
 		_laying.erase(one[0])
 		_show(one[0], one[1], one[2])
+		_ups.blit_rect(one[3], Rect2i(Vector2i.ZERO, one[3].get_size()), Vector2i(one[0].x * (sides + 1), one[0].y) * CHUNK)
+		_ups_stale = true
+	if _ups_stale:
+		_ups_stale = false
+		ups.update(_ups)
+
+
+## Whether the ground of a part of the map, in metres, lies there as it is now.
+func done(part: Rect2) -> bool:
+	var size := centres[many - 1] / Vector2(cols, rows) * CHUNK
+	for key: Vector2i in _dirty.keys() + _laying.keys():
+		if part.intersects(Rect2(Vector2(key) * size, size)):
+			return false
+	return true
 
 
 func _exit_tree() -> void:
@@ -265,10 +306,13 @@ func _lay(key: Vector2i) -> Array:
 	var uvs := PackedVector2Array()
 	var heats := PackedVector2Array()
 	var index := PackedInt32Array()
-	var brook := [PackedVector3Array(), PackedVector2Array(), PackedInt32Array()]
+	var brook := [PackedVector3Array(), PackedVector2Array(), PackedInt32Array(), PackedColorArray()]
+	var measured := PackedFloat32Array()
 	for y in range(key.y * CHUNK, mini((key.y + 1) * CHUNK, rows)):
 		for x in range(key.x * CHUNK, mini((key.x + 1) * CHUNK, cols)):
 			var i := y * cols + x
+			for k in sides + 1:
+				measured.append(up_at(i, k))
 			var own := lands[i]
 			var here := centres[i]
 			var shade := float(locked[i])
@@ -349,37 +393,130 @@ func _lay(key: Vector2i) -> Array:
 		var up := PackedVector3Array()
 		up.resize(brook[0].size())
 		up.fill(Vector3.UP)
-		brooks = _mesh(brook[0], up, brook[1], brook[2])
-	return [key, land, brooks]
+		brooks = _mesh(brook[0], up, brook[1], brook[2], brook[3])
+	@warning_ignore("integer_division")
+	var tall := measured.size() / (sides + 1) / mini(CHUNK, cols - key.x * CHUNK)
+	return [key, land, brooks, Image.create_from_data(measured.size() / tall, tall, false, Image.FORMAT_RF, measured.to_byte_array())]
 
 
-## A minor river through a cell: from one edge it crosses to the next in one bend, or up to its spring.
 func _run_brook(i: int, brook: Array) -> void:
+	var tone := Color(0.42, 0.42, 0.42) if locked[i] else Color.WHITE
+	for pair: Array in brooks_of(i):
+		for n in pair[0].size():
+			tone.a = pair[2][n]
+			var first: int = brook[0].size()
+			for bank in 2:
+				var p: Vector2 = centres[i] + pair[bank][n]
+				brook[0].append(Vector3(p.x, 0.05, p.y))
+				brook[1].append(Vector2(2.0 * bank - 1.0, 1.0) * Vector2(STREAM_BANK, STREAM_WIDE))
+				brook[3].append(tone)
+			if n > 0:
+				brook[2].append_array([first - 2, first - 1, first, first - 1, first + 1, first])
+
+
+## The minor rivers of a cell from its middle, both banks of each and how clearly it shows there: from one edge one
+## crosses to another in one bend, or up to its spring, straight over every edge so that it meets the next cell's.
+func brooks_of(i: int) -> Array[Array]:
+	return _brooks(i, bends[i])
+
+
+func _brooks(i: int, bend: Vector2) -> Array[Array]:
+	const OUT := 9.0
 	var outs: Array[Vector2] = []
+	var into_water: Array[bool] = []
 	for k in _ways.size():
 		if streams[i] >> k & 1:
 			outs.append(_ways[k])
-	var bend := Vector2(_chance(centres[i]) - 0.5, _chance(centres[i] + Vector2(3, 5)) - 0.5) * 16.0
+			var next := beside[i * sides + _edge_towards(_ways[k])]
+			into_water.append(next >= 0 and terrain[next] != 0)
+	var found: Array[Array] = []
 	if outs.size() == 2:
-		_band(i, outs[0], outs[0] * 0.45 + bend, outs[1] * 0.45 + bend, outs[1], brook)
+		var along := (outs[1] - outs[0]).normalized() * 11.0
+		var line := _curve(outs[0], outs[0] * 0.55, bend - along, bend)
+		line.append_array(_curve(bend, bend + along, outs[1] * 0.55, outs[1]).slice(1))
+		found.append(_banks(line, OUT if into_water[0] else 0.0, OUT if into_water[1] else 0.0, false))
+	else:
+		# several meet in the middle, one alone rises there
+		for k in outs.size():
+			var line := _curve(outs[k], outs[k] * 0.55, bend * 1.2, bend * 0.5)
+			found.append(_banks(line, OUT if into_water[k] else 0.0, 0.0, outs.size() == 1))
+	return found
+
+
+## One of the ways a minor river may bend through a cell.
+func _bend(i: int, choice: int) -> Vector2:
+	var at := centres[i] + Vector2(3.1, 5.7) * choice
+	return Vector2(_chance(at) - 0.5, _chance(at + Vector2(3, 5)) - 0.5) * (16.0 if choice == 0 else 34.0)
+
+
+## Has the minor river of a cell bend clear of what stands there, circles of [middle, how far] in metres.
+func bend_round(i: int, circles: Array) -> void:
+	if streams[i] == 0:
 		return
-	for out in outs:
-		_band(i, out, out * 0.5 + bend, bend * 0.5, Vector2.ZERO, brook)
+	var best := _bend(i, 0)
+	var most := -INF
+	for choice in 14 if not circles.is_empty() else 0:
+		var bend := _bend(i, choice)
+		var room := INF
+		for pair: Array in _brooks(i, bend):
+			for n in pair[0].size():
+				for circle: Array in circles:
+					room = minf(room, ((pair[0][n] + pair[1][n]) / 2.0 + centres[i]).distance_to(circle[0]) - circle[1])
+		if room > most + 0.5:
+			most = room
+			best = bend
+		if room > STREAM_BANK:
+			break
+	if best != bends[i]:
+		bends[i] = best
+		@warning_ignore("integer_division")
+		_dirty[Vector2i(i % cols, i / cols) / CHUNK] = true
 
 
-func _band(i: int, a: Vector2, b: Vector2, c: Vector2, d: Vector2, brook: Array) -> void:
-	const STEPS := 12
+func _edge_towards(way: Vector2) -> int:
+	var found := 0
+	var most := -INF
+	for k in sides:
+		var reach_ := (corners[k] + corners[(k + 1) % sides]).normalized().dot(way.normalized())
+		if reach_ > most:
+			most = reach_
+			found = k
+	return found
+
+
+static func _curve(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> PackedVector2Array:
+	const STEPS := 9
+	var found := PackedVector2Array()
 	for n in STEPS + 1:
-		var t := float(n) / STEPS
-		var at := centres[i] + a.bezier_interpolate(b, c, d, t)
-		var way := a.bezier_derivative(b, c, d, clampf(t, 0.02, 0.98)).normalized().orthogonal()
-		var first: int = brook[0].size()
-		for side: float in [-1.0, 1.0]:
-			var p := at + way * side * STREAM_BANK
-			brook[0].append(Vector3(p.x, 0.05, p.y))
-			brook[1].append(Vector2(side * STREAM_BANK, STREAM_WIDE))
-		if n < STEPS:
-			brook[2].append_array([first, first + 1, first + 2, first + 1, first + 3, first + 2])
+		found.append(a.bezier_interpolate(b, c, d, float(n) / STEPS))
+	return found
+
+
+## Both banks along a line, running on past its ends so far, fading out there, and narrowing to a spring at the last.
+static func _banks(line: PackedVector2Array, past_first: float, past_last: float, spring: bool) -> Array:
+	var clear := PackedFloat32Array()
+	clear.resize(line.size())
+	clear.fill(1.0)
+	if past_first > 0.0:
+		line.insert(0, line[0] + (line[0] - line[1]).normalized() * past_first)
+		clear.insert(0, 0.0)
+	if past_last > 0.0:
+		line.append(line[-1] + (line[-1] - line[-2]).normalized() * past_last)
+		clear.append(0.0)
+	var banks := [PackedVector2Array(), PackedVector2Array(), clear]
+	for n in line.size():
+		# square to the edge right at it, where the next cell's goes on
+		var way := line[mini(n + 1, line.size() - 1)] - line[maxi(n - 1, 0)]
+		if n == 0:
+			way = -line[0]
+		elif n == line.size() - 1 and line[-1].length() > 20.0:
+			way = line[-1]
+		var aside := way.normalized().orthogonal() * STREAM_BANK
+		if spring:
+			aside *= clampf((line.size() - 1 - n) / 4.0, 0.12, 1.0)
+		banks[0].append(line[n] - aside)
+		banks[1].append(line[n] + aside)
+	return banks
 
 
 static func _mesh(verts: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array, index: PackedInt32Array, colours := PackedColorArray(), more := PackedVector2Array()) -> ArrayMesh:

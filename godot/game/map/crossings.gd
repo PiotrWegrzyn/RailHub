@@ -5,6 +5,7 @@ extends MapThings
 ## for four tracks.
 
 const TrackModel := preload("res://game/map/track_model.gd")
+const BRIDGE: Shader = preload("res://game/map/bridge.gdshader")
 ## The model: half its level part, one slope, how high its deck lies and how far to each side it carries track.
 const HALF := 19.8
 const SLOPE := 72.0
@@ -13,17 +14,28 @@ const DECK := 0.17
 const APART := 10.0
 ## How near to the middle of a track leaving a slope no parapet stands, how far from it the walls carrying that
 ## track down stand, and what they are painted.
-const PARAPET := 2.3
+const PARAPET := 3.1
+## How far past the foot of a slope track crossing there is looked for.
+const FEET := 16.0
 const WALL := 2.4
 const WALLS := {"stone": Color(0.62, 0.56, 0.46), "concrete": Color(0.66, 0.65, 0.61), "steel": Color(0.5, 0.46, 0.41), "wood": Color(0.33, 0.25, 0.18)}
 ## From how far off its middle ballast lies on its deck, by what it is made of.
 const FILL := {"stone": 0.0, "concrete": 0.0, "steel": 72.0, "wood": 76.0}
 
-## The cells each bridge standing now takes.
+## The cells each bridge standing now, or yet to be built, takes.
 var spans := {}
 var _wanted := {}
 var _asked := {}
+## Bridges gone that stand on until those taking their place are built.
+var _until := {}
+## The parts of each bridge built lately and where they stand; what is planned and what stands share them.
+var _built := {}
+const KEPT := 200
 var _jobs := MapJobs.new(2)
+
+
+func share(other: MapCrossings) -> void:
+	_built = other._built
 
 
 ## Puts up every bridge the core's "bridges" lists and takes away those gone.
@@ -34,20 +46,46 @@ func stand(all: Array, lines: Dictionary) -> void:
 		span.leaving = _leaving(span, lines)
 		_wanted[_key(span)] = span
 	for key: int in spans.keys():
-		if not _wanted.has(key):
+		if _wanted.has(key):
+			continue
+		for next: int in _wanted:
+			if not spans.has(next) and _wanted[next].cells.any(func(cell: Vector2i) -> bool: return cell in spans[key]):
+				_until.get_or_add(next, []).append(key)
+				break
+		if not _until.values().any(func(gone: Array) -> bool: return key in gone):
 			clear(key)
-			spans.erase(key)
+		spans.erase(key)
 	for key: int in _wanted:
 		if not spans.has(key):
 			spans[key] = _wanted[key].cells
 			_asked.erase(key)
+	for next: int in _until.keys():
+		if not _wanted.has(next):
+			_let_go(next)
+	_stand_built()
+
+
+func _let_go(next: int) -> void:
+	for gone: int in _until.get(next, []):
+		if not spans.has(gone):
+			clear(gone)
+	_until.erase(next)
+
+
+func done(part: Rect2) -> bool:
+	for key: int in _wanted:
+		if _by_cell.has(key):
+			continue
+		if part.has_point(Vector2(_wanted[key].line[0], _wanted[key].line[1])):
+			return false
+	return true
 
 
 ## Builds what is not built yet of the bridges in a part of the map, in metres.
 func look_at_part(part: Rect2) -> void:
 	for key: int in _wanted:
 		var span: Dictionary = _wanted[key]
-		if _asked.has(key) or not part.grow(200.0).has_point(Vector2(span.line[0], span.line[1])):
+		if _asked.has(key) or _by_cell.has(key) or not part.grow(200.0).has_point(Vector2(span.line[0], span.line[1])):
 			continue
 		_asked[key] = true
 		Models.mesh("bridge_%s" % span.bridge)
@@ -62,6 +100,10 @@ static func _leaving(span: Dictionary, lines: Dictionary) -> Array:
 	var cells := {}
 	for spot in own:
 		cells[Core.cell_under(Vector3(spot.x, 0, spot.y))] = true
+	for foot: Array in [[own[0], own[1]], [own[-1], own[-2]]]:
+		for on: float in [2.0, FEET / 2.0]:
+			var beyond: Vector2 = foot[0] + (foot[0] - foot[1]).normalized() * on
+			cells[Core.cell_under(Vector3(beyond.x, 0, beyond.y))] = true
 	cells.erase(null)
 	var found := []
 	for cell: Vector2i in cells:
@@ -70,12 +112,20 @@ static func _leaving(span: Dictionary, lines: Dictionary) -> Array:
 			for path: Array in piece.paths:
 				var way := PackedVector3Array()
 				var strays := false
+				var room := 2.5 * int(span.width) + 1.0
 				for i in range(0, path.size(), 3):
 					var at := middle + Vector2(path[i], path[i + 1])
 					way.append(Vector3(at.x, path[i + 2], at.y))
 					var off := _beside(own, at)
-					# past the foot of a slope its own track runs on
-					strays = strays or (off > 2.5 * span.width + 1.0 and off < at.distance_to(own[0]) - 0.01 and off < at.distance_to(own[-1]) - 0.01)
+					if off <= room:
+						continue
+					# past the foot of a slope its own track runs on, and another may cross there
+					var past := true
+					for foot: Array in [[own[0], own[1]], [own[-1], own[-2]]]:
+						if off > at.distance_to(foot[0]) - 0.01:
+							var on: Vector2 = (foot[0] - foot[1]).normalized()
+							past = off < FEET and absf((at - foot[0]).cross(on)) > room
+					strays = strays or past
 				if strays:
 					found.append(way)
 	return found
@@ -96,10 +146,21 @@ func _process(_delta: float) -> void:
 	if not _jobs.busy():
 		return
 	for one: Array in _jobs.taken():
-		if not _wanted.has(one[0]):
+		if _built.size() > KEPT:
+			_built.clear()
+		_built[one[0]] = [one[1], one[2]]
+	_stand_built()
+
+
+func _stand_built() -> void:
+	for key: int in _wanted:
+		if not _built.has(key) or _by_cell.has(key):
 			continue
-		for part: Array in one[2]:
-			put(one[0], part[0], Transform3D(Basis.IDENTITY, one[1]), part[1], part[2], part[3])
+		_let_go(key)
+		for part: Array in _built[key][1]:
+			var shown := put(key, part[0], Transform3D(Basis.IDENTITY, _built[key][0]), part[1], part[2], part[3])
+			if part.size() > 4:
+				RenderingServer.instance_set_custom_aabb(shown, part[4])
 
 
 func _exit_tree() -> void:
@@ -110,12 +171,12 @@ func _exit_tree() -> void:
 func _build(key: int, span: Dictionary) -> Array:
 	var way := Way.new(span)
 	var name := "bridge_%s" % span.bridge
+	var paint := _paint(way, span.leaving, 2.5 * int(span.width) + 5.0)
 	var parts := []
-	for off: float in ([-APART / 2.0, APART / 2.0] if span.width == 4 else [0.0]):
-		for part: Array in [["", MapLayers.BODIES, true], ["fine", MapLayers.FINE, false]]:
-			var mesh := Models.mesh(name, part[0])
-			if mesh != null:
-				parts.append([_bent(mesh, way, off, span.leaving), part[1], part[2], null])
+	for part: Array in [["", MapLayers.BODIES, true], ["fine", MapLayers.FINE, false]]:
+		var mesh := Models.mesh(name, part[0])
+		if mesh != null:
+			parts.append([_repeated(mesh, way, int(span.width)), part[1], part[2], paint, way.box(int(span.width))])
 	parts.append([_ballast(way, FILL.get(span.bridge, 0.0), int(span.width)), MapLayers.TRACK_BED, false, TrackModel.shared.get("ballast")])
 	for leaving: PackedVector3Array in span.leaving:
 		parts.append_array(_carried(leaving, way, span))
@@ -213,6 +274,13 @@ class Way:
 			return level_to + (foot_to - level_to) * (x - HALF) / SLOPE
 		return level + (level_to - level) * (turn + (x + HALF) / (2.0 * HALF)) / times
 
+	## All it takes up, from its start.
+	func box(width: int) -> AABB:
+		var found := AABB(Vector3(spots[0].x, 0.0, spots[0].y), Vector3.ZERO)
+		for spot in spots:
+			found = found.expand(Vector3(spot.x, 0.0, spot.y))
+		return found.grow(5.0 * width + 6.0).expand(Vector3(spots[0].x, high + 16.0, spots[0].y))
+
 	## Which part of the model lies so far along the way.
 	func model_x(s: float) -> float:
 		if s < level:
@@ -243,66 +311,67 @@ static func rise(x: float) -> float:
 	return HIGH * STEEP * (u - BENT / 2.0)
 
 
-func _bent(mesh: Mesh, way: Way, off: float, leaving: Array) -> ArrayMesh:
-	var made := ArrayMesh.new()
-	for n in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(n)
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		var many := verts.size()
-		var all := []
-		all.resize(Mesh.ARRAY_MAX)
-		var new_verts := PackedVector3Array()
-		var new_normals := PackedVector3Array()
-		var new_index := PackedInt32Array()
-		for turn in way.times:
-			for i in many:
-				var v := verts[i]
-				var spot: Array = way.at(way.along(v.x, turn))
-				var ahead: Vector2 = spot[1]
-				var side := Vector2(-ahead.y, ahead.x)
-				var at: Vector2 = spot[0] + side * (v.z * way.narrow + off)
-				var deck := rise(v.x)
-				var up := v.y + deck * (way.high / HIGH - 1.0) if v.y > deck else v.y * way.high / HIGH
-				new_verts.append(Vector3(at.x, up, at.y))
-				var m := normals[i]
-				var flat := ahead * m.x + side * m.z
-				new_normals.append(Vector3(flat.x, m.y, flat.y))
-			for i in range(0, index.size(), 3):
-				var x := (verts[index[i]].x + verts[index[i + 1]].x + verts[index[i + 2]].x) / 3.0
-				if absf(x) > HALF and (way.high == 0.0 or (turn > 0 and x < 0.0) or (turn < way.times - 1 and x > 0.0)):
-					continue
-				if not leaving.is_empty() and _in_the_way(leaving, way, new_verts, [index[i] + turn * many, index[i + 1] + turn * many, index[i + 2] + turn * many], rise(x) * way.high / HIGH):
-					continue
-				new_index.append_array([index[i] + turn * many, index[i + 1] + turn * many, index[i + 2] + turn * many])
-		all[Mesh.ARRAY_VERTEX] = new_verts
-		all[Mesh.ARRAY_NORMAL] = new_normals
-		all[Mesh.ARRAY_INDEX] = new_index
-		for kind: int in [Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
-			if arrays[kind] != null:
-				var more: Variant = arrays[kind].duplicate()
-				for turn in way.times - 1:
-					more.append_array(arrays[kind])
-				all[kind] = more
-		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all)
-		made.surface_set_material(made.get_surface_count() - 1, mesh.surface_get_material(n))
-	return made
+## The model as often as its level part has to be repeated, and twice beside each other for four tracks.
+static func _repeated(mesh: Mesh, way: Way, width: int) -> MultiMesh:
+	var offs := PackedFloat32Array([-APART / 2.0, APART / 2.0] if width == 4 else [0.0])
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = mesh
+	many.instance_count = offs.size() * way.times
+	for n in many.instance_count:
+		@warning_ignore("integer_division")
+		many.set_instance_custom_data(n, Color(n % way.times, offs[n / way.times], 0.0, 0.0))
+		many.set_instance_transform(n, Transform3D.IDENTITY)
+	return many
 
 
-## Whether a part of a bridge standing over its deck stands where a track leaves it.
-static func _in_the_way(leaving: Array, way: Way, verts: PackedVector3Array, three: Array, deck: float) -> bool:
-	var middle: Vector3 = (verts[three[0]] + verts[three[1]] + verts[three[2]]) / 3.0
-	for line: PackedVector3Array in leaving:
-		for i in line.size() - 1:
-			var a := line[i] - way.start
-			if absf(a.y - deck) > 1.0 or middle.y < a.y - 0.1 or absf(a.x - middle.x) > 12.0 or absf(a.z - middle.z) > 12.0:
+## How far on from a point a track runs as good as straight.
+static func _straight_to(track: PackedVector3Array, from: int) -> int:
+	var to := from + 1
+	while to + 1 < track.size():
+		for i in range(from + 1, to + 1):
+			if track[i].distance_to(Geometry3D.get_closest_point_to_segment(track[i], track[from], track[to + 1])) > 0.2:
+				return to
+		to += 1
+	return to
+
+
+## What bends the model along its way, cut clear of the tracks that leave it to its side.
+static func _paint(way: Way, leaving: Array, near: float) -> ShaderMaterial:
+	const STEPS := 128
+	const MOST := 96
+	var line := PackedFloat32Array()
+	for n in STEPS:
+		var spot := way.at(way.gone[-1] * n / (STEPS - 1.0))
+		line.append_array([spot[0].x, spot[0].y, spot[1].x, spot[1].y])
+	var paint := ShaderMaterial.new()
+	paint.shader = BRIDGE
+	paint.set_shader_parameter("way", ImageTexture.create_from_image(Image.create_from_data(STEPS, 1, false, Image.FORMAT_RGBAF, line.to_byte_array())))
+	paint.set_shader_parameter("way_long", way.gone[-1])
+	for one: String in ["level", "level_to", "foot_to", "high", "narrow"]:
+		paint.set_shader_parameter(one, way.get(one))
+	paint.set_shader_parameter("turns", float(way.times))
+	paint.set_shader_parameter("parapet", PARAPET)
+	var stretches := PackedVector4Array()
+	var ups := PackedVector2Array()
+	for track: PackedVector3Array in leaving:
+		var from := 0
+		while from < track.size() - 1 and stretches.size() < MOST:
+			var to := _straight_to(track, from)
+			var a := track[from] - way.start
+			var b := track[to] - way.start
+			from = to
+			if _beside(way.spots, Vector2(a.x + b.x, a.z + b.z) / 2.0) > near + a.distance_to(b) / 2.0:
 				continue
-			var b := line[i + 1] - way.start
-			var at := Vector2(middle.x, middle.z)
-			if at.distance_to(Geometry2D.get_closest_point_to_segment(at, Vector2(a.x, a.z), Vector2(b.x, b.z))) < PARAPET:
-				return true
-	return false
+			stretches.append(Vector4(a.x, a.z, b.x, b.z))
+			ups.append(Vector2(a.y, b.y))
+	paint.set_shader_parameter("leaving_many", stretches.size())
+	stretches.resize(MOST)
+	ups.resize(MOST)
+	paint.set_shader_parameter("leaving", stretches)
+	paint.set_shader_parameter("leaving_up", ups)
+	return paint
 
 
 ## The stones its tracks lie in, on the slopes and, where its deck is closed, over all of it.

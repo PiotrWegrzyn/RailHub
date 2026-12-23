@@ -1,5 +1,5 @@
 shader_type canvas_item;
-render_mode unshaded;
+render_mode unshaded, skip_vertex_transform;
 
 /// A wash over the cells of the map, one instance to a cell in their order. It is thin, so that what
 /// stands there shows, and only towards a cell of another colour does it grow stronger, into a line along
@@ -9,6 +9,10 @@ render_mode unshaded;
 uniform sampler2D tints : filter_nearest;
 /// The cell across each edge of every cell, the edges of a row of cells one under the other; -1 for none.
 uniform sampler2D beside : filter_nearest;
+/// How high the ground stands at each corner of every cell and in its middle, one beside the other, and how many
+/// points of the window up a metre of it shows.
+uniform sampler2D ups : filter_nearest;
+uniform float rise;
 uniform int cols;
 uniform int rows;
 uniform int sides;
@@ -49,9 +53,8 @@ void vertex() {
 		vec4 its = colour_of(other, 0);
 		apart[k] = edge != colour_of(other, rows) ? 1.0 : clamp(distance(tint.rgb * sign(tint.a), its.rgb * sign(its.a)) * 4.0, 0.0, 1.0);
 	}
-	if (tint.a == 0.0) {
-		VERTEX = vec2(0.0);
-	}
+	float up = texelFetch(ups, ivec2((INSTANCE_ID % cols) * (sides + 1) + VERTEX_ID, INSTANCE_ID / cols), 0).r;
+	VERTEX = tint.a == 0.0 ? vec2(0.0) : (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy - vec2(0.0, up * rise);
 }
 
 void fragment() {

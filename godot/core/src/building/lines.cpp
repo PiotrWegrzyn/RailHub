@@ -32,6 +32,7 @@ constexpr double OPEN_SHORT = 9.0;
 // inside its cell a bridge's ramp begins to fall and how far it runs out into the next one.
 constexpr double BRIDGE_HIGH = 10.0;
 constexpr double FLYOVER_HIGH = 15.0;
+constexpr double GUIDEWAY_HIGH = 13.4;  // over the ground, or the bridge it goes along
 constexpr double RAMP_IN = 16.7;
 constexpr double RAMP_OUT = 55.3;
 
@@ -235,6 +236,14 @@ Lines::Meets Lines::meets(const Track& piece, int point) const {
 
 bool Lines::is_open(const Track& piece, int point) const {
     return piece.bed != TrackBed::TUNNEL && meets(piece, point) == Meets::NOTHING;
+}
+
+bool Lines::wired_on(const Track& piece, int point) const {
+    for (const Track& other : tracks_at(piece.cell))
+        if (other.electric && !(other == piece) && other.ends_at(point)) return true;
+    const Exit beyond = grid_.track_exit(piece.cell, point);
+    if (grid_.contains(beyond.cell) && built_.is_stop(beyond.cell)) return meets(piece, point) == Meets::STOP && through(beyond.cell).electric;
+    return std::ranges::any_of(joined(piece.cell, point), &Track::electric);
 }
 
 int Lines::width_beyond(const Track& piece, int point) const {
@@ -453,7 +462,7 @@ std::vector<Lanes> Lines::at(Cell cell) {
             for (std::size_t i = 0; i < path.size(); ++i) {
                 const double up = rise(piece, lengths[i] * CELL_METRES, whole);
                 lanes.lifted = lanes.lifted || up > 0;
-                spots.push_back({path[i].x * CELL_METRES, path[i].y * CELL_METRES, up});
+                spots.push_back({path[i].x * CELL_METRES, path[i].y * CELL_METRES, up + (guideways_ ? GUIDEWAY_HIGH : 0.0)});
             }
             if (lanes.open[0] || lanes.open[1])
                 spots = cut(spots, lanes.open[0] ? OPEN_SHORT : 0.0, whole - (lanes.open[1] ? OPEN_SHORT : 0.0), between,
