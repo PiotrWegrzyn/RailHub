@@ -75,6 +75,7 @@ func _process(_delta: float) -> void:
 		return
 	if drawn.known > _looks.size():
 		_make_looks()
+	TrainLook.edge(dots)
 	var now := {}
 	for i in drawn.looks.size():
 		var look := _looks[drawn.looks[i]]
