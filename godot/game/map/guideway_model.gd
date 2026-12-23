@@ -71,6 +71,7 @@ static func _beam(st: SurfaceTool, path: Array) -> void:
 
 static func _piers(st: SurfaceTool, path: Array, over: int) -> void:
 	var line := Curve3D.new()
+	line.up_vector_enabled = false
 	for spot in _spots(path):
 		line.add_point(spot)
 	var long := line.get_baked_length()
