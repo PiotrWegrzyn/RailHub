@@ -40,6 +40,7 @@ int Shares::lose(Cell cell, BuildingKind kind, int gone) {
     const int left = in_one() * std::max(0, count(cell, kind) - gone);
     const int lost = std::max(0, found->second - left);
     found->second -= lost;
+    if (when_lost) when_lost(cell, kind, found->second);
     if (found->second == 0) held_.erase(found);
     return lost;
 }

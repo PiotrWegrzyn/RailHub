@@ -8,6 +8,8 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <span>
+#include <utility>
 #include <vector>
 
 #include "../building/stations.hpp"
@@ -71,7 +73,7 @@ struct Group {
     BuildingKind kind{};
     Cell cell;
     int spot = 0;
-    double count = 0.0;
+    double count = 0.0;  // none where all are gone since the last month's trade: what they had stays till the next
     const KindYear* rules = nullptr;
     Slice wants, makes;
     double owned = 0.0;     // the player's share of them,
@@ -112,12 +114,15 @@ public:
         By<Good, std::vector<Reached>> far;    // the sellers of each good it gathers from
     };
 
-    // What buildings gone from a cell since the last month's trade got there of each need from those around.
-    std::map<Cell, By<Need, double>> left_behind;
-
     // Lays everything out anew where anything changed, and says whether it did; a new month asks for it
-    // where there are ports, as they give and take something else every month.
+    // where there are ports, as they give and take something else every month, and where buildings are gone.
     bool lay_out(const Constructions& built, const Kinds& kinds, const Ports& ports, int year, bool new_month);
+    // The same from a save, with a group of none for each of these, by cell: what is gone since the last month.
+    using Gone = std::vector<std::pair<Cell, BuildingKind>>;
+    void lay_out_again(const Constructions& built, const Kinds& kinds, const Ports& ports, int year, const Gone& gone);
+    // Holds what is new in a cell where others traded last month back from what trains bring until the month
+    // turns, as nothing was wanted for it there; where nobody traded it takes all it has room for.
+    void hold_back_new();
     const Post& post(Cell station, Reach reach, const Constructions& built);
     // The buildings of some cells, given in order, apart from all others with what they hold and had: to try
     // a month's trade on.
@@ -166,7 +171,14 @@ private:
         std::vector<Make> makes;
     };
     const Pattern& pattern(BuildingKind kind, const Kinds& kinds);
-    void add_all(Cell cell, const Constructions& built, const Kinds& kinds, const Ports& ports);
+    struct Rows {
+        std::vector<Group> groups;
+        std::vector<Want> wants;
+        std::vector<Make> makes;
+    };
+    void clear();
+    // Puts in the buildings of a cell, and of each kind that was there before and is gone a group of none.
+    void add_all(Cell cell, const Constructions& built, const Kinds& kinds, const Ports& ports, std::span<const Group> were = {});
     void add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports);
     // Puts in all a group takes and makes, a port as its ships come and go too.
     void fill(Group& group, const Kinds& kinds, const Ports& ports, std::vector<Want>& taken, std::vector<Make>& made);
@@ -174,11 +186,7 @@ private:
     // Counts what the ports give and take this month where they stand; whether that did, as it does
     // unless one gives or takes another good than before.
     bool turn_ports(const Kinds& kinds, const Ports& ports);
-    struct Before {
-        std::vector<Group> groups;
-        std::vector<Want> wants;
-        std::vector<Make> makes;
-    };
+    void lay_out_after(const Rows& before, const Constructions& built, const Kinds& kinds, const Ports& ports, bool keep_gone);
     void keep_from(const auto& before);  // what groups standing still held and had there
 
     const Land& land_;
@@ -189,6 +197,7 @@ private:
     Stock got_;  // by the group being weighed
     std::vector<int> first_on_;  // the first group on each spot, or -1
     std::map<Cell, Post> posts_;
+    bool any_gone_ = false;
     int year_ = 0;
     int version_ = -1;
 };
