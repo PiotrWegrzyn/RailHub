@@ -144,6 +144,8 @@ func _mark_shown() -> void:
 	if station != _tools.opened:
 		_tools.opened = station
 	_map.select(cell)
+	# The boards and the search step through what they show with the arrow keys.
+	_map.view.arrows_held = is_open("boards") or is_open("search") and not outlined_now.is_empty()
 	if "quiet" in _tools:
 		_tools.quiet = any_stands([KitWindow.Stands.WHOLE])
 		_tools.side_taken = any_stands([KitWindow.Stands.SIDE, KitWindow.Stands.MIDDLE])
