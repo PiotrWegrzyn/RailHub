@@ -17,6 +17,8 @@ const POINTED_UP := 2.0
 const SLACK := 4.0
 
 var signals := SignalsOnMap.new()
+## The train the camera stays with, for looking at one off screen: --follow=ID.
+var followed := ""
 var _looks: Array[TrainLook] = []
 var _middles := PackedFloat32Array()
 var _shown := []
@@ -26,6 +28,9 @@ var _puffs := MultiMeshInstance3D.new()
 
 func _ready() -> void:
 	add_child(signals)
+	var flags: Variant = get_parent().get("flags")
+	if flags != null:
+		followed = flags.get("follow", "")
 	_smoke.transform_format = MultiMesh.TRANSFORM_3D
 	_smoke.use_colors = true
 	var quad := QuadMesh.new()
@@ -51,6 +56,10 @@ func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	if not followed.is_empty() and camera is GameView:
+		var place: Variant = Core.ask("train_place", {"train": followed})
+		if place != null:
+			camera.jump(Vector3(place[0], 0.0, place[1]), camera.span)
 	var dots := _dots(camera)
 	var seen := _seen(camera)
 	var drawn: Variant = Core.ask("trains_drawn", {
