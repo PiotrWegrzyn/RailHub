@@ -36,7 +36,8 @@ var _put_away_times := 0
 
 
 func _ready() -> void:
-	get_window().content_scale_factor = DisplayServer.screen_get_scale(get_window().current_screen)
+	Stage.fit(get_window())
+	get_window().dpi_changed.connect(func() -> void: Stage.fit(get_window()))
 	get_window().title = "RailHub"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--game="):
@@ -79,6 +80,7 @@ func _run_layout() -> void:
 		return
 	_layout = Layout.new()
 	add_child(_layout)
+	_held.quality = _layout.quality
 	await _drawn(_layout)
 	if times == _put_away_times:
 		create_tween().tween_property(_picture, "modulate:a", 0.0, FADES)
