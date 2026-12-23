@@ -1,5 +1,4 @@
-"""The trains with everything they keep from moment to moment, the schedules they run, and what each
-year delivered."""
+"""The trains with everything they keep from moment to moment, and the schedules they run."""
 
 from railroads.saves import SavedGame
 from railroads.sim.goods import Mix
@@ -17,8 +16,6 @@ def part(saved: SavedGame) -> dict[str, object]:
         "bought": railway._bought,
         "schedules_made": schedules._made,
         "held": schedules.held,
-        "delivered": railway.history.delivered,
-        "towns": [[cell, railway.town_of(cell)] for cell in railway.stations()],
         "schedules": [
             schedule_of(one) | {"planned": one.planned_for == schedules._planned_key(one)}
             for one in schedules.all

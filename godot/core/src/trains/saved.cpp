@@ -148,9 +148,6 @@ void Trains::load(const Dict& start) {
     queue_ = whole_of(read["queue"]);
     bought_ = whole_of(read["bought"]);
     schedules_.set_made(whole_of(read["schedules_made"]));
-    for (const auto& [year, goods] : read["delivered"].dict())
-        for (const auto& [good, cars] : goods.dict()) delivered_[std::stoi(year)][rail::named<Good>(good)] = whole_of(cars);
-    for (const Value& one : read["towns"].list()) towns_[one[0].cell()] = whole_of(one[1]);
     for (const Value& one : read["schedules"].list()) {
         auto schedule = std::make_unique<Schedule>();
         schedule->name = one["name"].text();
@@ -230,21 +227,12 @@ void Trains::load(const Dict& start) {
 }
 
 void Trains::save(Dict& start) const {
-    Dict delivered;
-    for (const auto& [year, goods] : delivered_) {
-        Dict cars;
-        for (const Good good : all_of<Good>())
-            if (goods[good] != 0) cars.set(name_of(good), goods[good]);
-        delivered.set(std::to_string(year), std::move(cars));
-    }
     start.set("trains",
               Dict{{"asks", asks_},
                    {"queue", queue_},
                    {"bought", bought_},
                    {"schedules_made", schedules_.made()},
                    {"held", schedules_.held != nullptr ? schedules_.held->name : ""},
-                   {"delivered", std::move(delivered)},
-                   {"towns", listed(towns_, [](const auto& one) { return List{one.first, one.second}; })},
                    {"schedules", listed(schedules_.all(), [&](const auto& one) { return as_value(*one, schedules_); })},
                    {"trains", listed(trains_, [&](const auto& one) {
                         return as_value(*one, network_.grid(), built().railway_version());
