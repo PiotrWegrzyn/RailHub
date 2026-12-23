@@ -78,8 +78,10 @@ std::string share_of(double share) {
         if (denominator == 2) return name;
         return part == 1 ? "a " + name : counted(static_cast<int>(part)) + " " + name + "s";
     }
-    return printed("%.0f", share * 100.0) + "%";
+    return percent(share);
 }
+
+std::string percent(double share, int decimals) { return printed("%.*f", decimals, share * 100.0) + "%"; }
 
 std::string times(double factor) {
     if (factor == 2.0) return "twice";
