@@ -147,7 +147,7 @@ func _fill_station(ui: Rows, station: Vector2i) -> bool:
 	var waiting: Array = told.supply.filter(func(flow: Dictionary) -> bool: return flow.good in RIDERS)
 	_amounts(ui, "Its stockpile: up to %d cars of each good" % told.cars, held, "empty")
 	_amounts(ui, "Waiting: up to %d coaches of passengers and as many vans of mail" % told.cars, waiting, "nobody")
-	_amounts(ui, "What the buildings around are still short of", told.demand, "nothing")
+	_amounts(ui, "What the buildings around are still short of", told.demand, "none")
 	return true
 
 
