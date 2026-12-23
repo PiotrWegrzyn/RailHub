@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "../constructions.hpp"
+#include "../steps.hpp"
 #include "clearing.hpp"
 #include "room.hpp"
 
@@ -54,7 +55,8 @@ class Planner {
 public:
     Planner(const Land& land, const Constructions& built);
 
-    std::optional<Route> plan(Cell start, Cell end, const TrackWish& wish);
+    // One way at a time: beginning another leaves the one before it unfinished for good.
+    Steps<std::optional<Route>> plan(Cell start, Cell end, TrackWish wish);
 
 private:
     // Cells are numbered row by row with a border round the map, so that a step from any cell on it
@@ -82,8 +84,8 @@ private:
         bool only_along;  // from there it can only run along track already laid
     };
 
-    std::optional<Route> plan_one(Cell start, Cell end);
-    std::optional<Route> search(const std::vector<Seed>& seeds, const std::vector<int>& joins);
+    Steps<std::optional<Route>> plan_one(Cell start, Cell end);
+    Steps<std::optional<Route>> search(std::vector<Seed> seeds, std::vector<int> joins);
     Route route(std::uint32_t key, std::optional<int> join) const;
     Track over_track(const Track& piece) const;
     Ends loose_end(Cell cell, int joined, TrackBed bed) const;

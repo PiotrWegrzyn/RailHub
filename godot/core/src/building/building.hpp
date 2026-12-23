@@ -69,6 +69,8 @@ public:
     std::optional<Planned> planned(const Args& args);
     // With every kind of bridge open now.
     std::optional<Route> plan(Cell start, Cell end, TrackWish wish);
+    // Goes on looking for it for so many milliseconds; whether that is over.
+    bool plan_on(Cell start, Cell end, TrackWish wish, double ms);
 
     // Each says how it went, as an action does.
     Dict build_station(Cell cell, std::optional<Ends> ends);
@@ -103,14 +105,17 @@ private:
     Room room_;
     std::unique_ptr<Planner> planner_;
     const Grid* planner_grid_ = nullptr;  // the grid it was made for
-    // The way found last, as what it costs, how it would look and laying it are asked for one after another.
+    // The way looked for or found last, as what it costs, how it would look and laying it are asked for one
+    // after another.
     struct Found {
         Cell start, end;
         TrackWish wish;
         int built = 0, land = 0;
-        std::optional<Route> route;
+        bool operator==(const Found&) const = default;
     };
-    std::optional<Found> found_;
+    std::optional<Found> looked_for_;
+    std::optional<Steps<std::optional<Route>>> looking_;
+    std::optional<Route> found_;
     int anger_ = 0;
     std::vector<std::pair<std::string, std::string>> news_;
 };

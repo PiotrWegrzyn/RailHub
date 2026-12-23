@@ -18,6 +18,8 @@ static var shared := {}
 
 ## For each run with wires over it, past which of its ends they go on.
 var _wired := {}
+## Whether tracks part or cross here.
+var _meeting := false
 var _stops := []
 
 
@@ -62,6 +64,7 @@ func lay_cell(pieces_there: Array) -> void:
 		for i in range(0, runs[r].at.size(), 8):
 			grid.get_or_add(Vector2i((runs[r].at[i] / 6.0).floor()), []).append(Vector2i(r, i))
 	_materials(Vector3.UP)
+	_meeting = pieces_there.size() > 1 or not turnouts.is_empty()
 	for run in runs:
 		_bank(run)
 	for t in turnouts:
@@ -83,6 +86,46 @@ func _find_turnouts() -> void:
 		if t.shared == 0.0:
 			t.shared = minf(t.branch.length() - 1.0, 30.0)
 	turnouts = turnouts.filter(func(t: Turnout) -> bool: return t.frog > 0.0 and t.frog_on < t.branch.length() - 1.5)
+
+
+## Where tracks part or cross each has all of its ballast under the strips that end halfway to the next.
+func _bank(run: Run) -> void:
+	super(run)
+	if not _meeting:
+		return
+	const LOWER := 0.03
+	const FINELY := 1.5
+	const ACROSS := [-2.95, -2.5, -2.22, -1.8, -1.25, 0.0, 1.25, 1.8, 2.22, 2.5, 2.95]
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var index := PackedInt32Array()
+	var steps := ceili(run.length() / FINELY)
+	var across := ACROSS.size()
+	for i in steps + 1:
+		var s := run.length() * i / steps
+		var mid := run.point(s)
+		var side := right(run.heading(s))
+		var others := _around(run, mid)
+		for k in across:
+			var x: float = ACROSS[k]
+			var p := mid + side * x
+			var spots := [[absf(x), -side * x]]
+			for other: Array in others:
+				spots.append([_off(other[0], other[1], p), other[0].point(_settle(other[0], other[1], p)) - p])
+			var bank := _bank_at(spots)
+			verts.append(Vector3(mid.x + side.x * x, maxf(bank.x - LOWER, 0.008) + run.height(s), mid.y + side.y * x))
+			normals.append(Vector3.UP)
+			uvs.append(Vector2(bank.y, bank.z))
+		if i == 0 or run.height(s) > LIFTED:
+			continue
+		for k in across - 1:
+			var a := (i - 1) * across + k
+			index.append_array([a, a + across, a + across + 1, a, a + across + 1, a + 1])
+	if index.is_empty():
+		return
+	var laid := _add(_mesh(verts, normals, uvs, PackedVector2Array(), index), "ballast")
+	laid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## The look trial's turnouts lie on the plain; here their blades and frog rise with the track they are in.

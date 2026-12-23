@@ -91,6 +91,7 @@ reach, platforms left, facilities, shed. `Works::about(station)` is the part of 
 | act `put_up_facility`, `close_facility` | `station`, `facility` | one standing in the station itself or by its shed |
 | `building_choices` | | what the build menu needs: `station` (its price), `facilities` {those standing on the map: price}, `electric`, `maglev`, `quadruple` (open now), `quadruple_era`, `bridges` [{`bridge`, `name`, `open`, `from` (what opens it), `tracks`, `electric`, `maglev`, `over_track`}], `anger`, `anger_each` (what a building moved adds), `dearer` (how many times its price moving a building costs) |
 | `track_quote` | `from`, `to`, `width` ("single" unless given), `electric`, `maglev`, `bridge` (or none for the cheapest) | a quote, with `cells` (how many track is laid in), `way` (every cell), `pieces` (as `built` gives track, with `laid`: it lies there already), `turns` [{`cell`, `ends`}: stations it turns] |
+| `way_found` | as `track_quote`, `ms` | looks for the way of that track for so many milliseconds and says whether that is over: until it is, ask again each frame, and then `track_quote`, `planned` and `lay_track` answer at once |
 | `station_quote` | `cell` | a quote for a station built there or moved there, with the `ends` it would have unless turned |
 | `platform_quote` | `cell` | the same for a platform |
 | `facility_quote` | `station`, `facility`, `cell` | the same; `facility_price` comes on top of `price` |

@@ -34,6 +34,8 @@ var wheel_held := false
 var arrows_held := false
 ## The part of the plain the middle of the picture keeps within.
 var bounds := Rect2()
+## Where the pointer is in the window, or INF while it is elsewhere.
+var pointer := Vector2.INF
 var _wheel := 0.0
 var _span_now := span
 var _target_now := target
@@ -131,8 +133,15 @@ func _process(delta: float) -> void:
 	_stand()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT:
+		pointer = Vector2.INF
+
+
 ## A drag goes on wherever the pointer goes until the button is let go, over the windows too.
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		pointer = event.position
 	if not _dragging:
 		return
 	if event is InputEventMouseMotion and _down.distance_to(event.position) > SLOP:

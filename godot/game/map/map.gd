@@ -51,8 +51,6 @@ var _months_seen := -1
 var _land_seen := -1
 var _built_seen := -1
 var _ready_now := false
-## Where the pointer is in the window, or INF while it is elsewhere.
-var _mouse := Vector2.INF
 
 
 func _ready() -> void:
@@ -207,25 +205,15 @@ func _process(_delta: float) -> void:
 	_point()
 
 
-func _input(event: InputEvent) -> void:
-	if event is InputEventMouse:
-		_mouse = event.position
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_MOUSE_EXIT:
-		_mouse = Vector2.INF
-
-
 ## Where the pointer is over the map in the window, or INF.
 func pointer() -> Vector2:
-	return _mouse if hovered != null else Vector2.INF
+	return view.pointer if hovered != null else Vector2.INF
 
 
 func _point() -> void:
 	var over: Variant = null
-	if get_viewport().get_visible_rect().has_point(_mouse) and get_viewport().gui_get_hovered_control() == null:
-		over = cell_at(_mouse)
+	if get_viewport().get_visible_rect().has_point(view.pointer) and get_viewport().gui_get_hovered_control() == null:
+		over = cell_at(view.pointer)
 	if over != null and land.locked[land.index_of(over)]:
 		over = null
 	if over == hovered:
@@ -254,17 +242,18 @@ func _draw_built(cells: Variant) -> void:
 		lines.forget(cell)
 		guideways.forget(cell)
 		stations.forget(cell)
-	for one: Dictionary in Core.ask("track_lines", asked.merged({"guideways": true})):
-		guideways.lay(one)
 	var here := {}
+	var beams: Array = Core.ask("track_lines", asked.merged({"guideways": true}))
 	var track: Array = Core.ask("track_lines", asked)
-	for one: Dictionary in track:
+	for one: Dictionary in track + beams:
 		changed[one.cell] = true
-		here[one.cell] = _along(one)
+		here.get_or_add(one.cell, []).append_array(_along(one))
 	var standing: Array = Core.ask("standing", asked)
 	_clear_ground(changed, here, standing)
 	for one: Dictionary in track:
 		lines.lay(one)
+	for one: Dictionary in beams:
+		guideways.lay(one)
 	for one: Dictionary in standing:
 		if one.what == "building":
 			buildings.stand(one)
@@ -293,8 +282,7 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array) -> vo
 			elif MapKinds.FIELDS.has(one.kind):
 				fields[one.cell] = true
 			here[one.cell].append([middle, MapKinds.KEEPS_OFF[int(one.space)]])
-			var dry := middle + (Vector2(MapBuildings.STEAD_AT.x, MapBuildings.STEAD_AT.z) if MapKinds.FIELDS.has(one.kind) else Vector2.ZERO)
-			beside_water.get_or_add(one.cell, []).append([dry, MapKinds.DRY[int(one.space)]])
+			beside_water.get_or_add(one.cell, []).append_array(buildings.feet(one.kind, middle, int(one.space)))
 		else:
 			here[one.cell].append([middle, 30.0])
 	var stale := {}

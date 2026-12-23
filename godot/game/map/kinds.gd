@@ -51,7 +51,7 @@ const OUTDOORS: Array[String] = [
 ## How big a plain box is by how many sixths of a cell a building takes: across, up and deep.
 const BOXES := {1: Vector3(11, 8, 9), 2: Vector3(20, 9, 13), 3: Vector3(42, 11, 17), 6: Vector3(50, 13, 34)}
 ## How far from its middle a minor river keeps off, by how many sixths it takes, and how far trees do.
-const DRY := {1: 8.0, 2: 11.0, 3: 15.0, 6: 14.0}
+const DRY := {1: 8.0, 2: 11.0, 3: 15.0, 6: 10.0}
 const KEEPS_OFF := {1: 11.0, 2: 15.0, 3: 23.0, 6: 46.0}
 
 static var _looks := {}

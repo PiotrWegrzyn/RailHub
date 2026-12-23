@@ -26,6 +26,8 @@ signal land_picked(cell: Vector2i)
 
 ## How long the pointer rests on a cell before the way to it is planned, in seconds.
 const REST := 0.12
+## For how many milliseconds of each frame its way is then looked for.
+const LOOKED_FOR := 5.0
 const TRACKS_ONLY := "Tracks only"
 const SHED := "engine shed"
 const PLACING := ["station", "move_station", "platform"]
@@ -136,7 +138,7 @@ func _process(delta: float) -> void:
 		_built = built
 		_reach_of = null
 		_stale = true
-	if _stale and (tool != "track" or from == null or over == null or _rested >= REST):
+	if _stale and (tool != "track" or from == null or over in [null, from] or (_rested >= REST and _way_found())):
 		_stale = false
 		_preview()
 	_note.stand(_map.pointer() if _over != null else Vector2.INF)
@@ -144,6 +146,11 @@ func _process(delta: float) -> void:
 	_pointed.cell = _map.hovered
 	_pointed.placing = tool in ["station", "move_station"]
 	_pointed.covered = opened != null or _map.selected != null
+
+
+## Goes on looking for the way of the track to the cell under the pointer; whether that is over.
+func _way_found() -> bool:
+	return Core.ask("way_found", _asked().merged({"ms": LOOKED_FOR}))
 
 
 func _is_locked(cell: Vector2i) -> bool:
@@ -250,16 +257,16 @@ func _ends(cell: Vector2i) -> Array:
 	return Core.ask("platform_quote", {"cell": cell}).ends
 
 
-## The middle of every track the plan lays, in metres.
+## The middle of every track the plan lays.
 static func _middles(lines: Array) -> Array:
 	var found := []
 	for one: Dictionary in lines:
-		var middle := Core.centre(one.cell) * Core.METRES
+		var middle := Core.place(one.cell)
 		for piece: Dictionary in one.pieces:
 			for k in int(piece.width):
-				var way := PackedVector2Array()
+				var way := PackedVector3Array()
 				for i in range(0, piece.paths[k].size(), 3):
-					way.append(middle + Vector2(piece.paths[k][i], piece.paths[k][i + 1]))
+					way.append(middle + Vector3(piece.paths[k][i], piece.paths[k][i + 2], piece.paths[k][i + 1]))
 				found.append(way)
 	return found
 
