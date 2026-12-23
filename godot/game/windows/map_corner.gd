@@ -129,7 +129,7 @@ func refresh() -> void:
 	_keys.get_child(0).columns = 5
 	for each in working:
 		ui.button("%s  %s" % [each[0], each[1]] if named else each[0], each[3], {"look": "Wood", "tip": each[2], "on": each[4], "name": each[5], "lock": each[5] != "", "width": floorf(across), "height": 30.0,
-			"off": each[5] == "lens:growth"})
+			"off": each[5] == "lens:growth" and not Answers.knows("growth")})
 	ui.done()
 	_explain(lenses)
 	_lay(bar)

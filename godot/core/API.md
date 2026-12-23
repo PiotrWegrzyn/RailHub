@@ -27,7 +27,7 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 | `bridges` | | every bridge from the foot of one slope to the other: [{`cells`, `bridge`, `width`, `flyover`, `high` (metres), `line` (x, y, … in metres on the map), `level`, `level_to` (how far along it lies level), `foot_to`}] |
 | `why_not` | `things`, written as `built` gives them | for each, why it can't be built, or null |
 | act `pause` | `paused`, or nothing to switch | |
-| act `speed` | `speed` | also starts the clock |
+| act `speed` | `speed` | leaves the pause as it is ⏳ (starts the clock as yet; `-` and `=` change the speed of a game standing still) |
 
 ## Money, companies and shares
 
@@ -96,6 +96,7 @@ reach, platforms left, facilities, shed. `Works::about(station)` is the part of 
 | `platform_quote` | `cell` | the same for a platform |
 | `facility_quote` | `station`, `facility`, `cell` | the same; `facility_price` comes on top of `price` |
 | `bulldoze_quote` | `cell`, `only_track` | a quote |
+| `station_preview` ⏳ | `cell` | what a station built there would have in its first month, joined to another (`station_trade.preview`): `gathers` and `short` [{`good`, `amount`}] (`good` a need for what is short), `reached` [{`kind`, `count`, `points` (their name), `each`}], and `counted`, false while the amounts are still last month's left over |
 | `planned` | `what` ("track", "station", "platform" or "facility") and what its quote takes, `ends` (or none) | how it would stand: `lines` as `track_lines`, `standing` as `standing` and `bridges` as `bridges`, of what would change alone; null where it can't go |
 | `reach` | `cell`, `all` | how far the station there reaches, or one built there would, with `all` among all the others: cells it alone `hands_out` to, `shared` by several, of `others`, those it only `gathers` from, the whole `ring` it gathers in, and the `stations`' own |
 | `wires` | | where wires hang: `lines` a piece of track each, `cell`, `ends`, `electric`, `stops` (whether no track like it goes on from either end) and its `line` (x, y, up … in metres on the map), stations' and engine sheds' own track among them; `gaps` where wires end while plain track goes on: `cell`, `ends`, the `share` of the piece's length and `at` (x, y, up) |
@@ -164,7 +165,7 @@ Windows for these are made and stay shut, or show samples in pictures, until the
 | Name | Takes | Gives |
 |---|---|---|
 | `month_changes` ⏳ | | what the last month built and took down near the stations: `date`, `stations` [{`station` (its cell), `name`, `changes` {kind: how many more, below 0 fewer}, `cells`}], or null for nothing |
-| `land_offers` ⏳ | | the lots for sale: [{`lot`, `cells`, `middle_cell`, `price`}] |
+| `land_offers` ⏳ | | the land for sale: `bought` (how many lots so far), `price` (of the next one, whichever it is) and `lots` [{`lot`, `cells`, `middle_cell`}] |
 | act `buy_land` ⏳ | `lot` | |
 | `growth` ⏳ | `kind` | for the growth window and lens: the chance of each cell and why (`growth_window.py`) |
 

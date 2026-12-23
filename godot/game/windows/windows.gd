@@ -12,7 +12,6 @@ const SELECTED := Color(1.0, 0.85, 0.2)
 
 var _months := -1
 var _since := 0.0
-var _save_due := false
 var _map: Node
 var _tools: Node
 ## What was clicked on the map last, and by which button.
@@ -57,6 +56,7 @@ func _join(tools: Node) -> void:
 	tools.station_glanced.connect(_pick_station.bind("glance"), CONNECT_DEFERRED)
 	tools.station_picked.connect(_pick_station.bind("station"), CONNECT_DEFERRED)
 	tools.cell_picked.connect(_pick, CONNECT_DEFERRED)
+	tools.land_picked.connect(_pick_land, CONNECT_DEFERRED)
 	if "refuses" in tools:
 		tools.refuses = func(tool: String, cell: Vector2i, button: MouseButton) -> String: return "" if guide == null else guide.refuses(tool, cell, button)
 
@@ -113,6 +113,16 @@ func _pick(cell: Vector2i) -> void:
 		open(name_, {"cell": cell})
 
 
+## Asks whether to buy the land clicked past the map's edge, once some is for sale.
+func _pick_land(cell: Vector2i) -> void:
+	if not Answers.knows("land_offers"):
+		return
+	var offers: Dictionary = Answers.ask("land_offers")
+	for each in offers.lots:
+		if cell in each.cells:
+			open("land", {"lot": each.lot, "price": offers.price})
+
+
 ## Shows on the map which place the windows tell of: a station's reach and the line round a cell.
 func _mark_shown() -> void:
 	if _tools == null:
@@ -167,8 +177,8 @@ func _process(delta: float) -> void:
 		_watch()
 
 
-## Opens what the game waits for the player to see, puts up cards of what the month brought and keeps the
-## game as each year begins, once its cards are picked.
+## Opens what the game waits for the player to see, keeps the game as each year begins, before its cards are
+## picked, and puts up cards of what the month brought.
 func _watch() -> void:
 	var now: Dictionary = Answers.ask("game")
 	var news: Array = Answers.ask("bar").goal.news
@@ -179,17 +189,15 @@ func _watch() -> void:
 			guide.turn_the_year()
 		elif not is_open("boards") and not is_open("leave"):
 			open("boards")
-	if _save_due and not now.waiting:
-		_save_due = false
-		var done := Saves.autosave()
-		tell(done.message, not done.ok)
 	if now.months == _months:
 		return
 	var first := _months < 0
 	_months = now.months
 	if first:
 		return
-	_save_due = _save_due or int(now.month) == 0
+	if int(now.month) == 0:
+		var done := Saves.autosave()
+		tell(done.message, not done.ok)
 	for each in Answers.ask("headlines"):
 		if not each.big:
 			notes.add("news", each)
