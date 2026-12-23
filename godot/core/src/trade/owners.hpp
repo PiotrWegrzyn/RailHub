@@ -56,14 +56,15 @@ private:
         int until;  // the month it can be sold from
         int shares;
     };
-    // Those not sellable yet, no more than the player still owns, the newest let go first.
-    std::vector<Lot> held_back(Place place) const;
+    std::vector<Lot> held_back(Place place) const;  // those not sellable yet
+    // Lets the lots bought be no more than the player still owns there, the newest let go first.
+    void hold_at_most(Place place, int shares);
 
     Game& game_;
     const Kinds& kinds_;
     const Ports& ports_;
     const Ledger& ledger_;
-    std::map<Place, std::vector<Lot>> lots_;
+    std::map<Place, std::vector<Lot>> lots_;  // bought one after another
     std::set<Place> reserved_;
     std::string company_;
     int version_ = 0;

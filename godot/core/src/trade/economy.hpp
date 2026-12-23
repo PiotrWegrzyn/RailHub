@@ -29,8 +29,8 @@ public:
     void forget() { market_.forget(); }  // the rules of the year, as the boards turn
 
     // Everything on the map that trades, as it stands now, and what a station reaches of it.
-    const Market& market();
-    const Market::Post& post(Cell station);
+    const Market& market() const;
+    const Market::Post& post(Cell station) const;
 
     // Lets the buildings and these stations trade for a month.
     void trade(std::vector<StationMonth>& stations);
@@ -45,12 +45,12 @@ public:
 
     // The buildings of some cells, given in order, apart from all others, with ports as they would trade: to
     // try a month's trade on.
-    Market apart(const std::vector<Cell>& cells, const Ports& ports);
+    Market apart(const std::vector<Cell>& cells, const Ports& ports) const;
 
     // What the buildings a station hands goods out to need in a month, only the homes or all of them,
     // and what of it those around them handed out last month.
     Needs needed(const Market::Post& post, bool homes) const;
-    Needs from_around(Cell station);
+    Needs from_around(const Market::Post& post) const;
     // The passengers and mail they send, and want, in a month.
     std::array<Load, 2> travellers(const Market::Post& post, bool homes) const;
     // The most of each good the buildings it gathers from could make last month.
@@ -72,7 +72,7 @@ private:
         double got = 0.0;
     };
 
-    void refresh(bool new_month);
+    void refresh(bool new_month) const;
     // Finds what the cells near a station want of a need, less what each `had` of it already.
     void look_round(const Market::Post& post, Need need, const std::vector<double>* had);
     // Shares so much out among them; how much of it went.
@@ -82,8 +82,8 @@ private:
     const Kinds& kinds_;
     const Ports& ports_;
     const Owners& owners_;
-    Market market_;
-    int shares_ = -1;  // the version of the player's shares the groups have
+    mutable Market market_;
+    mutable int shares_ = -1;  // the version of the player's shares the groups have
     std::vector<Handed> handed_;
     StockSources sources_;
     HandOuts went_;

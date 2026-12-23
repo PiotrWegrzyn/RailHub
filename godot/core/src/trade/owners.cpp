@@ -51,6 +51,7 @@ double satisfaction_price(double satisfaction) {
 }  // namespace
 
 void Owners::load(const Value& read) {
+    game_.module<Works>().shares().when_lost = [this](Cell cell, BuildingKind kind, int left) { hold_at_most({kind, cell}, left); };
     for (const Value& one : read["lots"].list()) {
         std::vector<Lot>& lots = lots_[{named<BuildingKind>(one[0].text()), one[1].cell()}];
         for (const Value& lot : one[2].list())
@@ -141,9 +142,7 @@ Problem Owners::buy(Place place, int shares) {
     if (owned(place) + shares > total(place))
         return "There are not " + std::to_string(shares) + " shares of the " + kind + "s here left to buy";
     if (!game_.module<Money>().pay(*price * shares / lot(), "shares bought")) return "Not enough cash";
-    std::vector<Lot> lots = held_back(place);
-    lots.push_back({game_.months() + HELD, shares});
-    lots_[place] = std::move(lots);
+    lots_[place].push_back({game_.months() + HELD, shares});
     game_.module<Works>().shares().own(place.second, place.first, shares);
     ++version_;
     return std::nullopt;
@@ -163,21 +162,25 @@ Problem Owners::sell(Place place, int shares) {
 
 std::vector<Owners::Lot> Owners::held_back(Place place) const {
     std::vector<Lot> found;
-    const auto lots = lots_.find(place);
-    if (lots == lots_.end()) return found;
-    int left = owned(place);
-    for (const Lot& lot : lots->second) {  // bought one after another, so the oldest first
-        if (lot.until <= game_.months() || left == 0) continue;
-        found.push_back({lot.until, std::min(lot.shares, left)});
-        left -= found.back().shares;
-    }
+    if (const auto lots = lots_.find(place); lots != lots_.end())
+        std::ranges::copy_if(lots->second, std::back_inserter(found), [&](const Lot& lot) { return lot.until > game_.months(); });
     return found;
+}
+
+void Owners::hold_at_most(Place place, int shares) {
+    const auto lots = lots_.find(place);
+    if (lots == lots_.end()) return;
+    for (Lot& lot : lots->second) {
+        lot.shares = std::min(lot.shares, shares);
+        shares -= lot.shares;
+    }
+    std::erase_if(lots->second, [](const Lot& lot) { return lot.shares == 0; });
 }
 
 int Owners::sellable(Place place) const {
     int free = owned(place);
     for (const Lot& lot : held_back(place)) free -= lot.shares;
-    return free;
+    return std::max(free, 0);
 }
 
 std::optional<int> Owners::sellable_from(Place place) const {

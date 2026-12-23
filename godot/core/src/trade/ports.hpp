@@ -42,8 +42,8 @@ class Ports {
 public:
     using Controls = std::function<bool(Cell, BuildingKind)>;  // whether the player does
 
-    Ports(const Constructions& built, const Grid& grid, const Boards& boards, Controls controls)
-        : built_(built), grid_(grid), boards_(boards), controls_(std::move(controls)) {}
+    Ports(const Constructions& built, const Boards& boards, Controls controls)
+        : built_(built), boards_(boards), controls_(std::move(controls)) {}
     void load(const Value& read);
     Value value() const;
 
@@ -88,7 +88,6 @@ private:
     void sail();
 
     const Constructions& built_;
-    const Grid& grid_;
     const Boards& boards_;
     Controls controls_;
     mutable std::vector<std::pair<Cell, Port>> at_;  // in the order their ships sail
