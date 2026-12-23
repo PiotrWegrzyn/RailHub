@@ -100,7 +100,7 @@ const Shown::Body& Shown::body(const Train& train) {
         back += length + coupling();
     };
     const int worn = look_of(engine, train.name);
-    const std::string name = worn == 0 ? engine.name : looks_of(engine)[static_cast<std::size_t>(worn - 1)];
+    const std::string name = engine.name + (worn == 0 ? "" : "_" + looks_of(engine)[static_cast<std::size_t>(worn - 1)]);
     const Value& made = table("windows", "TRAIN_PARTS").dict().at(engine.name);
     const Value& chimney = made.dict().at("chimney");
     const auto part = [&](const Value& one, int index) {
@@ -167,7 +167,7 @@ Value Shown::drawn(const Args& args) {
         for (std::size_t k = 0; k < stands.size(); ++k) {
             const Riding::Place &a = stands[k].ahead, &b = stands[k].behind;
             const double x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, up = (a.up + b.up) / 2, half = made.parts[k].half;
-            if (!stands[k].out || (a.under && b.under)) continue;
+            if (!stands[k].out || stands[k].under) continue;
             if (!shows(x, y, half)) continue;
             if (train->shed != Shed::NONE &&
                 built.shed_at(trains_.network().grid().cell_at(x / CELL_METRES, y / CELL_METRES)) != nullptr)

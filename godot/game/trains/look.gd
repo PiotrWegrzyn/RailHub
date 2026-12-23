@@ -18,6 +18,8 @@ static var EDGE := _dark()
 static var BOX_EDGE := _dark()
 const RIDERS := {"passengers": Color(0.42, 0.21, 0.11), "mail": Color(0.40, 0.12, 0.10), "dining": Color(0.36, 0.15, 0.16)}
 const LETTERS := Color(0.93, 0.88, 0.76)
+## Goods whose models go by another name.
+const CALLED := {"iron ore": "iron", "dairy products": "dairy", "luxury goods": "luxuries"}
 ## From how many pixels a metre small parts, of semaphores too, and the names on boxes show, and trains
 ## throw a shade. Seen from further off than the first, which is the look trial's, small parts break into dots.
 const FINE_FROM := 24.0
@@ -107,7 +109,7 @@ static func _model(about: Dictionary) -> String:
 		"tender":
 			name = "tnd_" + about.look
 		"car":
-			name = "car_%s_%d" % [about.good, about.generation]
+			name = "car_%s_%d" % [CALLED.get(about.good, about.good.replace(" ", "_")), about.generation]
 			if not about.full and TrainModels.has(name + "_empty"):
 				name += "_empty"
 	return name if TrainModels.has(name) else ""
