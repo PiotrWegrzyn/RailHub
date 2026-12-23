@@ -82,6 +82,7 @@ func _ready() -> void:
 	lenses.lots = lots
 	land.lots = lots
 	streets.buildings = buildings
+	buildings.tracks = [lines, guideways]
 	lenses.tints = tints
 	add_child(land)
 	add_child(woods)
@@ -123,7 +124,8 @@ func _open() -> void:
 		var both: PackedStringArray = flags.at.split(",")
 		at = Vector2i(int(both[0]), int(both[1]))
 	view.jump(Core.place(at), float(flags.get("metres", "900")))
-	lines.dress(land)
+	for one: MapLines in [lines, guideways]:
+		one.dress(land)
 	land.looked_at = Vector2(view.target.x, view.target.z)
 	_read_land()
 	streets.prepare(land, woods, cards)
