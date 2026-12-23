@@ -4,6 +4,7 @@
 #include <tuple>
 
 #include "../building/building.hpp"
+#include "../money/prices.hpp"
 #include "../sums.hpp"
 #include "../tables.hpp"
 #include "points.hpp"
@@ -196,6 +197,7 @@ Dict Trade::about(Cell station) {
         facilities.set(name_of(one), std::move(told));
     }
     found.set("facilities", std::move(facilities));
+    found.set("move_price", station_price(game_.module<Boards>().wagons()));
     found.set("town", town);
     found.set("town_shared_with", std::move(shared));
     found.set("cars", held.cars);
@@ -212,7 +214,9 @@ void Trade::enter_stations(Api& api) {
     api.question("stations", [this](const Args&) -> Value {
         Stations& stations = game_.module<Works>().stations();
         return listed(game_.built.stations(), [&](Cell cell) {
+            const Point middle = game_.land.grid().centre(cell);
             return Dict{{"cell", cell},
+                        {"at", List{middle.x, middle.y}},
                         {"name", stations.name(cell)},
                         {"level", stations.level(cell)},
                         {"cars", store(cell).cars},
