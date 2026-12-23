@@ -37,6 +37,8 @@ public:
     virtual void roll(double /*months*/) {}
     // Whether a month has to wait before it begins, as a year does until the player picks its cards.
     virtual bool waits(const Turn&) const { return false; }
+    // Whether time stands still until the player has read or done something.
+    virtual bool holds() const { return false; }
     // A month begins; every part does its own in the order of modules.cpp.
     virtual void month(const Turn&) {}
 
@@ -63,6 +65,8 @@ public:
     void play_months(int months, int frames = 1);
     // Whether time stands still until the player does something a new month waits for.
     bool waiting() const { return !due_.empty(); }
+    // How many months have begun since play did.
+    int months() const { return clock.months - static_cast<int>(due_.size()); }
 
     template <class M>
     M& module() const {
