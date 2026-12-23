@@ -1112,11 +1112,15 @@ def bale(
             out.append(Vector((at, across, up)) if along == "x" else Vector((across, at, up)))
         return out if along == "x" else out[::-1]
 
+    def cloth(k: int, i: int) -> Paint:
+        """What covers a bale's ends comes round their edges."""
+        return ends if ends and (k < 2 or k > len(cuts) - 4) else paint
+
     with t.tinted(patches(0.12, 0.13, rng.uniform(0, 50))):
         skin(
             t,
             [ring(at, full) for at, full in cuts],
-            paint,
+            cloth,
             ends or paint.shaded(0.94),
             ends or paint.shaded(0.94),
         )
