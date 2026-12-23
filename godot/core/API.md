@@ -79,12 +79,14 @@ reach, platforms left, facilities, shed. `Works::about(station)` is the part of 
 | `station_places` | `station` | one: also `most_level`, `storage`, `storage_price`, `upgrade_price`, `platforms_left`, `upkeep`, `facilities` {each: `built`, `price`}, `shed` {`cell`, `level`, `price`} or null |
 | act `upgrade_station`, `add_storage`, `upgrade_shed` | `station` | |
 | act `put_up_facility`, `close_facility` | `station`, `facility` | one standing in the station itself or by its shed |
-| `building_choices` | | what the build menu needs: `station` (its price), `facilities` {those standing on the map: price}, `electric`, `maglev`, `quadruple` (open now), `quadruple_era`, `bridges` [{`bridge`, `name`, `open`, `from` (what opens it), `tracks`, `electric`, `maglev`, `over_track`}], `anger`, `dearer` (how many times its price moving a building costs) |
+| `building_choices` | | what the build menu needs: `station` (its price), `facilities` {those standing on the map: price}, `electric`, `maglev`, `quadruple` (open now), `quadruple_era`, `bridges` [{`bridge`, `name`, `open`, `from` (what opens it), `tracks`, `electric`, `maglev`, `over_track`}], `anger`, `anger_each` (what a building moved adds), `dearer` (how many times its price moving a building costs) |
 | `track_quote` | `from`, `to`, `width` ("single" unless given), `electric`, `maglev`, `bridge` (or none for the cheapest) | a quote, with `cells` (how many track is laid in), `way` (every cell), `pieces` (as `built` gives track, with `laid`: it lies there already), `turns` [{`cell`, `ends`}: stations it turns] |
 | `station_quote` | `cell` | a quote for a station built there or moved there, with the `ends` it would have unless turned |
 | `platform_quote` | `cell` | the same for a platform |
 | `facility_quote` | `station`, `facility`, `cell` | the same; `facility_price` comes on top of `price` |
 | `bulldoze_quote` | `cell`, `only_track` | a quote |
+| `planned` | `what` ("track", "station", "platform" or "facility") and what its quote takes, `ends` (or none) | how it would stand: `lines` as `track_lines`, `standing` as `standing` and `bridges` as `bridges`, of what would change alone; null where it can't go |
+| `reach` | `cell`, `all` | how far the station there reaches, or one built there would, with `all` among all the others: cells it alone `hands_out` to, `shared` by several, of `others`, those it only `gathers` from, the whole `ring` it gathers in, and the `stations`' own |
 | act `lay_track` | as `track_quote` | |
 | act `build_station` | `cell`, `ends` (or none) | |
 | act `move_station`, `add_platform` | `station`, `cell`, `ends` (or none) | |
@@ -92,7 +94,7 @@ reach, platforms left, facilities, shed. `Works::about(station)` is the part of 
 | act `bulldoze` | `cell`, `only_track` | |
 
 A quote is {`price` or null, `site`: how much of it clears the cell, `problem`: why not, in the middle of a sentence for a
-station or a facility, `moved`: buildings moved aside or taken down, `angering`: how many of them anger people, `affordable`}.
+station or a facility, `moved`: buildings moved aside or taken down, `leaving`: which [{`cell`, `kind`}], `angering`: how many of them anger people, `affordable`}.
 
 ## Trains and schedules
 
