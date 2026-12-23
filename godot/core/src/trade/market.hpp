@@ -178,8 +178,8 @@ private:
     };
     void clear();
     // Puts in the buildings of a cell, and of each kind that was there before and is gone a group of none.
-    void add_all(Cell cell, const Constructions& built, const Kinds& kinds, const Ports& ports, std::span<const Group> were = {});
-    void add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports);
+    void add_all(Cell cell, const Constructions& built, const Kinds& kinds, const Ports& ports, const Rows& before = {}, Slice were = {});
+    void add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports, const Rows& before, const Group* gone);
     // Puts in all a group takes and makes, a port as its ships come and go too.
     void fill(Group& group, const Kinds& kinds, const Ports& ports, std::vector<Want>& taken, std::vector<Make>& made);
     void list(Group& group);
