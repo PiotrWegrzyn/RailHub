@@ -49,6 +49,7 @@ func _fit() -> void:
 
 
 func _exit_tree() -> void:
+	super()
 	Saves.finish()
 
 
@@ -63,7 +64,7 @@ func _join(tools: Node) -> void:
 	visited.connect(_map.visit)
 	tool_taken.connect(tools.take)
 	tools.tool_put_down.connect(put_down)
-	tools.told.connect(func(message: String, ok: bool) -> void: tell(message, not ok))
+	tools.told.connect(func(message: String, ok: bool) -> void: tell(message, not ok, message in Guide.REFUSALS))
 	_map.clicked.connect(func(cell: Variant, button: MouseButton) -> void:
 		_clicked = cell
 		_button = button)

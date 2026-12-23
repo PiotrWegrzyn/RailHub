@@ -23,6 +23,8 @@ const FILLED_EVERY := 0.15
 const TIME := 0.14
 ## What of where the player moved a window and how big they made it lasts to its next opening.
 const PLACED: Array[String] = ["_moved", "_was_moved", "_grown"]
+## What else of a window outlives the game it was open in: the tab it is on and the recipes written out.
+const OUTLIVES: Array[String] = ["tab", "chapter", "books"]
 ## The least a window can be made.
 const LEAST := Vector2(340, 240)
 ## The room left inside what scrolls for the shadows of its buttons, which it would cut off.

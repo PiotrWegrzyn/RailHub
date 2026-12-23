@@ -10,11 +10,13 @@ const Pointers := preload("pointers.gd")
 const Frames := preload("frames.gd")
 const Spotlight := preload("../kit/spotlight.gd")
 const Answers := preload("../answers.gd")
+const WaitingScreen := preload("../waiting_screen.gd")
 
 const COLUMN := TutorialWindow.WIDE + 2.0 * TutorialWindow.MARGIN
 const LOCKED_CELL := "Locked: this step of the tutorial opens only what it marks."
 const MARKED_ONLY := "Not here: this step wants the track between the marked cells."
 const ONLY_THERE := "Not here: this step wants the station in the marked cell."
+const REFUSALS: Array[String] = [LOCKED_CELL, MARKED_ONLY, ONLY_THERE]
 ## How often it looks at the game, in seconds.
 const EVERY := 0.1
 ## How much of the picture, and of the width of what stays free of it, the cells of a step may take, how many
@@ -64,6 +66,8 @@ func on() -> bool:
 
 
 func _process(delta: float) -> void:
+	if get_tree().has_group(WaitingScreen.HIDES):
+		return
 	_fly(delta)
 	_since += delta
 	if progress.counting() and not _held_up():
