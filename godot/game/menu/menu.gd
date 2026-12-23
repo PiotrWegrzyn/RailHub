@@ -128,6 +128,9 @@ func _begin(doing: String, path: String, more: Dictionary, random_place := false
 	if wrong != "":
 		_give_up(wrong)
 		return
+	# No time passes behind the screen.
+	var stood: bool = Core.ask("game").paused
+	Core.act("pause", {"paused": true})
 	if more.has("save"):
 		Saves.game = Saves.about(more.save).game
 		more.kept = Saves.about(more.save).kept
@@ -148,8 +151,7 @@ func _begin(doing: String, path: String, more: Dictionary, random_place := false
 	await _frames(2)
 	_waiting.finish()
 	_waiting = null
-	if not more.get("kept", {}).get("paused", true):
-		Core.act("pause", {"paused": false})
+	Core.act("pause", {"paused": stood})
 
 
 ## The cell with the most people within two cells of it, and of those the one with the most on it.
