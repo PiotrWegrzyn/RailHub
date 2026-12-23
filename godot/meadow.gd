@@ -532,14 +532,15 @@ func _process(_delta: float) -> void:
 	var foot := cam.global_position - back * (cam.global_position.y / back.y)
 	if cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
 		tall = 2.0 * cam.global_position.distance_to(foot) * tan(deg_to_rad(cam.fov) / 2.0)
-	var near := clampf(inverse_lerp(NEAR.x, NEAR.y, screen.y / tall), 0.0, 1.0) if cards_on else 0.0
+	var density := screen.y * get_viewport().scaling_3d_scale / tall
+	var near := clampf(inverse_lerp(NEAR.x, NEAR.y, density), 0.0, 1.0) if cards_on else 0.0
 	if near != cards:
 		cards = near
 		_wear("meadow_far", 1.0 - smoothstep(0.25, 1.0, near))
 		tuft.set_shader_parameter("shown", smoothstep(0.0, 0.75, near))
 		for one in edges:
 			one.visible = near > 0.0
-	var by := clampf(inverse_lerp(LONE.x, LONE.y, screen.y / tall), 0.0, 1.0)
+	var by := clampf(inverse_lerp(LONE.x, LONE.y, density), 0.0, 1.0)
 	if by != alone and lone_tuft != null:
 		alone = by
 		_wear("painted", 1.0 - smoothstep(0.25, 1.0, by))
