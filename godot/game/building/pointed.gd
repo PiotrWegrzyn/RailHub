@@ -106,8 +106,8 @@ func _say(words: String) -> void:
 		_strip.position.y = UNDER_BOARD
 		to = INF
 	var room := minf(get_viewport().get_visible_rect().size.x - COMPASS, to) - CORNER.x - 2.0 * PADDING
-	var wide := _line.get_theme_font("font").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, _line.get_theme_font_size("font_size")).x
-	_line.custom_minimum_size.x = ceilf(minf(wide, room)) + 1.0
+	var taken := _line.get_theme_font("font").get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, room, _line.get_theme_font_size("font_size"))
+	_line.custom_minimum_size.x = ceilf(taken.x) + 1.0
 	_line.text = words
 	_strip.show()
 	_strip.reset_size()
