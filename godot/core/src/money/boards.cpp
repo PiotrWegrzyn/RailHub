@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "../constructions.hpp"
+#include "../sums.hpp"
 #include "../tables.hpp"
 #include "../words.hpp"
 #include "goods.hpp"
@@ -190,8 +190,8 @@ double level_factor(Board board, GoodsTile tile, int entry, int level) {
     const int own = growth_of(tile).base[static_cast<std::size_t>(board)];
     const int base = own != 0 ? own : entry;
     Sum added, taken;
-    for (int each = base; each < level; ++each) added.add(level_step(board, tile, each));
-    for (int each = level; each < base; ++each) taken.add(level_step(board, tile, each));
+    for (int each = base; each < level; ++each) added += level_step(board, tile, each);
+    for (int each = level; each < base; ++each) taken += level_step(board, tile, each);
     return 1.0 + added - taken;
 }
 
@@ -208,7 +208,7 @@ double YearBoards::want_factor(Need need) const {
     }
     if (tiles.empty()) return 1.0;
     Sum all;
-    for (const GoodsTile tile : tiles) all.add(wanted[tile]);
+    for (const GoodsTile tile : tiles) all += wanted[tile];
     return all / static_cast<double>(tiles.size());
 }
 
@@ -361,7 +361,7 @@ bool Boards::kind_opened(BuildingKind kind, int year) const {
     return of_year(year).demand[opened.tile] >= opened.level;
 }
 
-std::vector<Good> Boards::handed_out(Need need, int year) const {
+bool Boards::dropped(Need need, Good good, int year) const {
     static const auto DROPS = [] {
         std::vector<std::pair<std::pair<Need, Good>, Opening>> found;
         for (const auto& [key, opened] : rule("DROPS").dict()) {
@@ -370,9 +370,14 @@ std::vector<Good> Boards::handed_out(Need need, int year) const {
         }
         return found;
     }();
-    std::vector<Good> found = rail::handed_out(need);
     for (const auto& [what, opened] : DROPS)
-        if (what.first == need && of_year(year).demand[opened.tile] >= opened.level) std::erase(found, what.second);
+        if (what.first == need && what.second == good) return of_year(year).demand[opened.tile] >= opened.level;
+    return false;
+}
+
+std::vector<Good> Boards::handed_out(Need need, int year) const {
+    std::vector<Good> found = rail::handed_out(need);
+    std::erase_if(found, [&](Good good) { return dropped(need, good, year); });
     return found;
 }
 

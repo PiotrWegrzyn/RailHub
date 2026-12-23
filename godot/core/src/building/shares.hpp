@@ -21,6 +21,8 @@ public:
     // Called before they do.
     int lose(Cell cell, BuildingKind kind, int gone);
     void own(Cell cell, BuildingKind kind, int shares);
+    void sell(Cell cell, BuildingKind kind, int shares);
+    std::vector<std::pair<BuildingKind, Cell>> places() const;  // where the player owns any
 
 private:
     const Constructions& built_;

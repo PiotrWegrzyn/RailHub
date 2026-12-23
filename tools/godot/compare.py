@@ -1,6 +1,6 @@
 """Plays the same months from the same save in the Python game and in the core and says where they part.
 
-    uv run python tools/godot/compare.py SAVE.save MONTHS [--only tiles money] [--no-trains]
+    uv run python tools/godot/compare.py SAVE.save MONTHS [--only tiles money] [--no-trains] [--no-trade]
 
 Every file in tools/godot/notes/ notes what the Python game has after each month, and the core
 answers the question `note_` and its name with the same. Numbers are the same when they are to one
@@ -41,7 +41,9 @@ def parted(ours: Any, theirs: Any, at: str = "") -> Iterator[tuple[str, Any, Any
 
 
 def run(*command: str | Path) -> str:
-    return subprocess.run([str(one) for one in command], check=True, stdout=subprocess.PIPE, text=True).stdout
+    return subprocess.run(
+        [str(one) for one in command], check=True, stdout=subprocess.PIPE, text=True
+    ).stdout
 
 
 def main() -> None:
@@ -50,6 +52,7 @@ def main() -> None:
     args.add_argument("months", type=int)
     args.add_argument("--only", nargs="*", default=[])
     args.add_argument("--no-trains", action="store_true")
+    args.add_argument("--no-trade", action="store_true")
     asked = args.parse_args()
     names = asked.only or sorted(path.stem for path in (HERE / "notes").glob("*.py"))
     with tempfile.TemporaryDirectory() as folder:
@@ -58,10 +61,13 @@ def main() -> None:
         run(
             *(sys.executable, HERE / "play.py", asked.save, str(asked.months), played),
             *(["--no-trains"] if asked.no_trains else []),
+            *(["--no-trade"] if asked.no_trade else []),
         )
         ours = [json.loads(line) for line in played.read_text().splitlines()]
         month = ["--months", "1", *(part for name in names for part in ("--ask", f"note_{name}"))]
-        told = [json.loads(line) for line in run(RAILCORE, start, *month * asked.months).splitlines()]
+        told = [
+            json.loads(line) for line in run(RAILCORE, start, *month * asked.months).splitlines()
+        ]
     wrong = 0
     for number, line in enumerate(ours):
         for place, name in enumerate(names):
