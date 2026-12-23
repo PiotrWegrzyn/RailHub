@@ -405,8 +405,31 @@ class Masonry(Station):
                     rim = [(a, y - out, b), (c, y - out, d), (c, y, d), (a, y, b)]
                     self.face(rim, tone.shaded(1.08 if way.z > 0 else 0.72), way)
                 with self.fine():
-                    if not big:
+                    if big:
+                        continue
+                    if stone < 0.25:
                         self._strip(block[0], block[3], 0.012, tone.shaded(0.5), y - out - 0.0012)
+                    else:
+                        self._joint(block[0], block[3], tone, y - out - 0.0012)
+
+    def _joint(
+        self,
+        a: tuple[float, float],
+        b: tuple[float, float],
+        paint: Paint,
+        y: float,
+        wide: float = 0.044,
+        dark: float = 0.62,
+    ) -> None:
+        """The joint between two stones of a wall from a to b, each (x, z): a V of shade, as a line too thin for the screen
+        breaks into dots."""
+        start, end = Vector(a), Vector(b)
+        way = (end - start).normalized()
+        left = Vector((-way.y, way.x)) * wide / 2
+        shade = paint._replace(tints=(dark, dark, 1.0, 1.0))
+        for p, q, out in ((start, end, left), (end, start, -left)):
+            corners = [p, q, q + out, p + out]
+            self.face([(c.x, y, c.y) for c in corners], shade, AHEAD)
 
     def _reveal(self, at: Opening, deep: float, paint: Paint, proud: float, n: int) -> None:
         """The sides and the underside of the hole an opening leaves in its wall."""
