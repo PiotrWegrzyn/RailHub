@@ -28,6 +28,8 @@ const int TRACK = 1;
 const int SETTS = 2;
 const int STREET = 3;
 const int ASPHALT = 4;
+/// Added to these where a minor river runs under the road, or over a track.
+const int OVER_WATER = 8;
 const int MOWN_GROUND = 1;
 const int PAVED_GROUND = 2;
 
@@ -45,6 +47,9 @@ const float RAGGED[8] = float[](0.5, 0.5, 0.35, 0.1, 0.12, 0.35, 0.0, 0.0);
 /// carriageways go, and how wide a pavement is and its kerb.
 const float LANE_HALF = 1.95;
 const float RUT = 0.78;
+/// How far from the middle of a minor river a lane fords comes down to the water, and how far from there it is wet.
+const float FORD = 4.8;
+const float WET = 2.4;
 const float CARRIAGE = 4.38;
 const float WALK = 1.75;
 const float STONE = 0.32;
@@ -122,10 +127,11 @@ void pave_across(inout vec4 all, float deep, float pixel, vec3 tint) {
 	lay(all, seen.rgb * light * (0.9 + 0.2 * bumps(spot * 0.16)) * tint, cover);
 }
 
-/// A lane of trodden earth, two ruts in it and grass between them.
-void tread(inout vec4 all, float from_middle, float pixel) {
+/// A lane of trodden earth, two ruts in it and grass between them, down to the water it fords. `dry`: how far from the
+/// middle of that a spot lies.
+void tread(inout vec4 all, float from_middle, float dry, float pixel) {
 	float wandering = from_middle + (bumps(spot * 0.13 + 41.0) - 0.5) * 0.5;
-	float deep = 1.0 - abs(wandering - 0.95);
+	float deep = min(1.0 - abs(wandering - 0.95), dry - FORD);
 	float bare = deep + (bumps(spot * 0.45) - 0.5) * 0.7 + (bumps(spot * 1.7 + 5.0) - 0.5) * 0.45;
 	if (bare < -0.7) {
 		return;
@@ -136,6 +142,7 @@ void tread(inout vec4 all, float from_middle, float pixel) {
 	float cover = smoothstep(-0.10 - pixel, 0.10 + pixel, bare + blade);
 	ground *= 0.84 + 0.32 * bumps(spot * 0.3 + 11.0);
 	ground *= mix(0.86, 1.0, smoothstep(0.0, 0.5, bare));
+	ground *= mix(0.62, 1.0, smoothstep(FORD, FORD + WET, dry));
 	float in_rut = 0.24 - abs(wandering - RUT);
 	ground *= 1.0 - 0.36 * smoothstep(-0.14, 0.16, in_rut + (bumps(spot * 0.8 + 3.0) - 0.5) * 0.24);
 	float wet = 0.55 * in_rut + 1.5 * (bumps(spot * 0.31 + 31.0) - 0.885);
@@ -183,7 +190,7 @@ void fragment() {
 		pave(all, FLAGS, min(inside, 0.7 - inside), pixel, vec3(1.0));
 	}
 	if (from_track < 4.0) {
-		tread(all, from_track, pixel);
+		tread(all, from_track, (runs.x & OVER_WATER) != 0 ? abs(p.x) : 100.0, pixel);
 	}
 	if (from_setts < CARRIAGE + 0.8) {
 		pave_across(all, CARRIAGE - from_setts, pixel, vec3(1.0));
