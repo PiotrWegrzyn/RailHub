@@ -45,6 +45,22 @@ struct Opening {
 
 Opening opening(const Value& read) { return {named<GoodsTile>(read[0].text()), whole(read[1])}; }
 
+// What opens a need to a kind of building, or nullptr where it is open as long as there is any.
+const Opening* unlock_of(BuildingKind kind, Need need) {
+    static const std::unordered_map<int, Opening> UNLOCKS = [] {
+        std::unordered_map<int, Opening> found;
+        for (const auto& [key, opened] : rule("UNLOCKS").dict()) {
+            const auto bar = key.find('|');
+            found.emplace(static_cast<int>(named<BuildingKind>(key.substr(0, bar))) * count_of<Need> +
+                              static_cast<int>(named<Need>(key.substr(bar + 1))),
+                          opening(opened));
+        }
+        return found;
+    }();
+    const auto found = UNLOCKS.find(static_cast<int>(kind) * count_of<Need> + static_cast<int>(need));
+    return found == UNLOCKS.end() ? nullptr : &found->second;
+}
+
 struct Growth {
     int base[2] = {0, 0};  // the level of either board it makes and is wanted its base at, 0 for its first
     double before[2] = {0, 0};
@@ -342,19 +358,15 @@ std::vector<std::string> Boards::engines() const {
 bool Boards::need_exists(Need need, int year) const { return need_year(need) <= year && era_come(need_era(need), year); }
 
 bool Boards::takes(BuildingKind kind, Need need, int year) const {
-    static const std::unordered_map<int, Opening> UNLOCKS = [] {
-        std::unordered_map<int, Opening> found;
-        for (const auto& [key, opened] : rule("UNLOCKS").dict()) {
-            const auto bar = key.find('|');
-            found.emplace(static_cast<int>(named<BuildingKind>(key.substr(0, bar))) * count_of<Need> +
-                              static_cast<int>(named<Need>(key.substr(bar + 1))),
-                          opening(opened));
-        }
-        return found;
-    }();
-    const auto found = UNLOCKS.find(static_cast<int>(kind) * count_of<Need> + static_cast<int>(need));
-    if (found == UNLOCKS.end() || all_open_) return true;
-    return of_year(year).demand[found->second.tile] >= found->second.level;
+    const Opening* unlock = unlock_of(kind, need);
+    return unlock == nullptr || all_open_ || of_year(year).demand[unlock->tile] >= unlock->level;
+}
+
+std::string opened_from(BuildingKind kind, Need need) {
+    if (const Opening* unlock = unlock_of(kind, need)) return name_of(unlock->tile) + " demand " + std::to_string(unlock->level);
+    if (const int era = need_era(need); era > 1) return "era " + std::to_string(era);
+    const int year = need_year(kind, need);
+    return year == 0 ? "" : std::to_string(year);
 }
 
 bool Boards::kind_opened(BuildingKind kind, int year) const {

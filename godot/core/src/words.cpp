@@ -1,6 +1,7 @@
 #include "words.hpp"
 
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 
@@ -59,6 +60,22 @@ std::string tonnes_text(double tonnes) {
 }
 
 std::string plural(std::string_view word, int n) { return std::string(word) + (n == 1 ? "" : "s"); }
+
+std::string several(std::string_view name) {
+    if (const std::size_t of = name.find(" of "); of != std::string_view::npos)
+        return several(name.substr(0, of)) + std::string(name.substr(of));
+    const auto ends = [&](std::string_view end) { return name.ends_with(end); };
+    if (ends("s")) return std::string(name);
+    if (ends("ch") || ends("sh") || ends("x")) return std::string(name) + "es";
+    if (ends("y") && name.size() > 1 && std::string_view("aeou").find(name[name.size() - 2]) == std::string_view::npos)
+        return std::string(name.substr(0, name.size() - 1)) + "ies";
+    return std::string(name) + "s";
+}
+
+std::string capital(std::string text) {
+    if (!text.empty()) text[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[0])));
+    return text;
+}
 
 std::string times_over(std::string_view name, int n) {
     return std::string(name) + (n == 1 ? "" : " x" + std::to_string(n));
