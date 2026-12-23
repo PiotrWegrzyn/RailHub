@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "../sums.hpp"
+#include "../tables.hpp"
 #include "signals.hpp"
 
 namespace rail {
@@ -87,6 +88,20 @@ std::vector<std::vector<Asked>> Schedule::loading_of(const std::vector<Stop>& st
     return found;
 }
 
+bool in_its_look(const Engine& engine, const Car& car) {
+    if (!car.dining && car.good != Good::PASSENGERS && car.good != Good::MAIL) return false;
+    if (engine.maglev()) return true;
+    const List& pulling = table("windows", "COACHES").list();
+    return car.built_as(engine) >= table("windows", "COACHES_FROM").integer() &&
+           std::any_of(pulling.begin(), pulling.end(), [&](const Value& one) { return one.text() == engine.name; });
+}
+
+double length_behind(const Engine& engine, const Car& car, bool first, bool last) {
+    if (in_its_look(engine, car))
+        if (const Value* found = table("trains", "OWN_COACH_LENGTHS").find(engine.name)) return (*found)[first ? 0 : last ? 2 : 1].real();
+    return car_length(car.good, car.built_as(engine), engine.maglev());
+}
+
 Train::Train() = default;
 Train::~Train() = default;
 
@@ -110,8 +125,9 @@ double Train::length() const { return engine->length + cars_length(); }
 double Train::cars_length() const {
     if (length_for_ == engine) return behind_;
     Sum behind;
-    for (std::size_t i = static_cast<std::size_t>(engine->own_cars); i < cars_.size(); ++i)
-        behind += car_length(cars_[i].good, cars_[i].built_as(*engine), engine->maglev());
+    const std::size_t first = static_cast<std::size_t>(engine->own_cars);
+    for (std::size_t i = first; i < cars_.size(); ++i)
+        behind += length_behind(*engine, cars_[i], i == first, i + 1 == cars_.size());
     behind_ = behind;
     length_for_ = engine;
     return behind_;
