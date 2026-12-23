@@ -203,7 +203,7 @@ func _show() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	var high := get_viewport().get_visible_rect().size.y
+	var high := get_viewport().get_visible_rect().size.y * get_viewport().scaling_3d_scale
 	var density := high / cam.size
 	if cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
 		var off := cam.global_position.y / maxf(cam.global_basis.z.y, 0.1)
