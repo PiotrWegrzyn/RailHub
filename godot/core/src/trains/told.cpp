@@ -88,7 +88,9 @@ void Trains::enter_actions(Api& api) {
     api.action("move_stop", [=, this](const Args& args) -> Value {
         Schedule& schedule = schedule_in(args);
         const std::size_t from = place_in(args, "from", schedule.stops.size()), to = place_in(args, "to", schedule.stops.size());
-        by_hand(schedule, std::ranges::any_of(schedule.stops, [](const Stop& one) { return one.automatic; }));
+        bool automatic = false;
+        for (std::size_t k = std::min(from, to); k <= std::max(from, to); ++k) automatic |= schedule.stops[k].automatic;
+        by_hand(schedule, automatic);
         carry(schedule.stops, from, to);
         return settled(schedule);
     });

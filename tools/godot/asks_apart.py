@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).parent
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE)]
 
 from asked import QUESTIONS, Asked  # noqa: E402
 from compare import RAILCORE, parted, run  # noqa: E402
