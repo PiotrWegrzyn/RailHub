@@ -65,6 +65,10 @@ class Orders:
                 "station": rng.choice(served), "cell": near(rng.choice(served), 4), "ends": None,
             },
             "build_station": lambda: {"cell": near(rng.choice(served), 4), "ends": None},
+            "upgrade_station": lambda: {"station": rng.choice(served)},
+            "add_facility": lambda: {
+                "station": (by := rng.choice(served)), "cell": near(by, 2), "facility": "engine shed", "ends": None,
+            },
             "lay_track": lambda: {
                 "from": (end := rng.choice(served)), "to": near(end, 7), "electric": rng.random() < 0.2,
                 "width": rng.choice(["single", "double", "quadruple"]), "maglev": False, "bridge": None,
@@ -79,7 +83,7 @@ class Orders:
             "wait_for_all": lambda: {"schedule": schedule(), "stop": rng.randint(0, 1), "on": rng.random() < 0.5},
             "go_first": lambda: {"train": rng.choice(trains)["id"]},
         }
-        name = rng.choices(list(orders), [4, 4, 1, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1])[0]
+        name = rng.choices(list(orders), [4, 4, 1, 1, 6, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1])[0]
         return ["act", name, orders[name]()]
 
 
@@ -97,6 +101,9 @@ def main() -> None:
         begun = json.loads(asked.start.read_text())
         begun["money"]["cash"] = 1e9
         begun["waiting"] = []
+        # High enough for engine sheds.
+        for one in begun["building"]["stations"]:
+            one["level"] = max(one["level"], 3)
         first.write_text(json.dumps(begun))
         now.write_text(first.read_text())
         orders, whole, notes, done = Orders(asked.seed), [], [], []
