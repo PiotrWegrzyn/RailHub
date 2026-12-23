@@ -15,6 +15,7 @@ from train_kit import (
     BRASS,
     COPPER,
     IRON,
+    PLANES,
     POLISHED_COPPER,
     STEEL,
     Outline,
@@ -497,17 +498,33 @@ def lined(
 ) -> None:
     """Closed lines painted on a face ("left", "right", "front" or "back") that stands at `at`, all of one shape: `ring`
     gives it so far in from the outermost, and `lines` how far in each begins and ends and its paint. From afar they run
-    together into one band a little like the `ground`."""
+    together into one band a little like the `ground`. A last line in the ground's own paint, there to cover that band up
+    close, slopes down to the ground so that its edge doesn't catch the light."""
     way = 1 if name in ("left", "front") else -1
     plane = "side" if name in ("left", "right") else "front"
     start, end = lines[0][0], lines[-1][1]
     wide = sum(b - a for a, b, _ in lines)
     mean = [sum(p.rgb[k] * (b - a) for a, b, p in lines) / wide for k in range(3)]
     far = ground.towards(Paint(tuple(mean), ground.finish), share if share is not None else 0.6)
-    t.sheet(plane, ring(start), tuple(sorted((at, at + way * lift * 0.5))), far, [ring(end)])
+    hair = 0.0006
+    t.sheet(
+        plane,
+        ring(start + hair),
+        tuple(sorted((at, at + way * lift * 0.5))),
+        far,
+        [ring(end - hair)],
+    )
     with t.fine():
         for a, b, paint in lines:
             t.sheet(plane, ring(a), tuple(sorted((at, at + way * lift))), paint, [ring(b)])
+        rim, foot = ring(end), ring(end + 0.012)
+        if lines[-1][2].rgb == ground.rgb and len(rim) == len(foot):
+            place = PLANES[plane]
+            for i in range(len(rim)):
+                j = (i + 1) % len(rim)
+                high = [place(*p, at + way * lift) for p in (rim[i], rim[j])]
+                low = [place(*p, at) for p in (foot[j], foot[i])]
+                t.face([*high, *low], lines[-1][2], place(0, 0, way) - place(0, 0, 0))
 
 
 def standpipe(
