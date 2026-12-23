@@ -654,6 +654,10 @@ The ideas every change to the game should follow.
 - Choosing a cargo shows only what the station has, without scrolling, and what the next stop
   needs.
 - A window shows no numbers that tell the player nothing at that moment.
+- The bar along the top holds what is looked at all the time: the date and the speeds at its left,
+  the company's money, larger than anything else, on a board in its middle, and at its right the
+  buttons opening windows, with their names where there is room. What works the map stands at the
+  minimap, and what is wanted only now and then in one menu in the corner.
 - A pause always shows, readably, at the top in the middle of the screen.
 - The game says why something stands still: a train waiting for a way says so.
 - Windows are furniture of the layout's control room, in one palette: fluted walnut (#4E3324)

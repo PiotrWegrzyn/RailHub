@@ -9,7 +9,6 @@ from typing import Any
 import numpy as np
 import pytest
 from imgui_bundle import hello_imgui, imgui
-from imgui_bundle import icons_fontawesome_4 as fa
 from screens import FakeTexture, gui_context
 
 from builders import SETTINGS, FakePage, flat_map, grows_as, played_game
@@ -31,7 +30,7 @@ from railroads.sim.summaries import MonthSummary, NewBuildings, StationSummary
 from railroads.sim.tilemap import Terrain, TileMap
 from railroads.sim.trains import Mix, Stop
 from railroads.ui import app as app_module
-from railroads.ui import map_view, top_bar, trains_window, web_setup
+from railroads.ui import kit, map_view, trains_window, web_setup
 from railroads.ui.app import OPENING_ZOOM, App, Shell
 from railroads.ui.build_menu import Tool
 from railroads.ui.ground_picture import GroundPictures
@@ -41,7 +40,7 @@ from railroads.ui.main_menu import MENU_WIDTH, PANEL_PAD, MainMenu, Page
 from railroads.ui.map_view import STATION_CARD_DELAY, VISIT_ZOOM, Lens, MapView
 from railroads.ui.station_window import draw_station_card
 from railroads.ui.supply_lines import SupplyLine
-from railroads.ui.top_bar import pause_plate
+from railroads.ui.top_bar import Hung, pause_plate
 from railroads.ui.waiting_screen import WORK
 from railroads.ui.web_setup import PageSetup
 from railroads.ui.workers import FrameWorker
@@ -1341,22 +1340,21 @@ def test_the_pause_button_stays_put_whatever_the_month_and_the_cash(
 ) -> None:
     app = made_app()
     places: list[float] = []
-    button = top_bar.toggle_button
+    keys = kit.joined_keys
 
-    def watched(label: str, *args: object) -> bool:
-        if label == fa.ICON_FA_PAUSE:
-            places.append(imgui.get_cursor_screen_pos().x)
-        return button(label, *args)
+    def watched(*args: Any) -> int | None:
+        places.append(imgui.get_cursor_screen_pos().x)
+        return keys(*args)
 
-    monkeypatch.setattr(top_bar, "toggle_button", watched)
+    monkeypatch.setattr(kit, "joined_keys", watched)
 
-    for months, cash in ((4, 5.0), (4, 5.0), (8, 123_456_789.0)):
+    for months, cash in ((4, 5.0), (8, 123_456_789.0), (9, -5.0)):
         app.clock.months = months
         app.game.finances.cash = cash
         frame(app)
 
     assert len(places) == 3
-    assert places[1] == places[2]
+    assert len(set(places)) == 1
 
 
 def test_a_save_that_failed_to_load_is_no_longer_reported_on_another_page(
@@ -1378,8 +1376,8 @@ def test_a_banner_over_the_map_says_so_while_time_stands_still(
     app = made_app()
     app.view.build.trains.open = False
     app.clock.paused = paused
-    drawn: list[object] = []
-    monkeypatch.setattr(app_module, "draw_pause_banner", lambda *corners: drawn.append(corners))
+    drawn: list[Hung] = []
+    monkeypatch.setattr(app_module, "draw_pause_banner", drawn.append)
 
     frame(app)
 
@@ -1392,15 +1390,15 @@ def test_the_pause_plate_shows_over_the_trains_window_hanging_above_where_it_ope
     app = made_app()
     app.clock.paused = True
     app.view.build.trains.open = True
-    drawn: list[tuple[tuple[float, float], tuple[float, float]]] = []
-    monkeypatch.setattr(app_module, "draw_pause_banner", lambda *corners: drawn.append(corners))
+    drawn: list[Hung] = []
+    monkeypatch.setattr(app_module, "draw_pause_banner", drawn.append)
 
     frame(app)
 
     trains = imgui.internal.find_window_by_name("Trains###trains")
     assert len(drawn) == 1
     assert trains is not None
-    assert trains.pos.y >= pause_plate(*drawn[0])[1][1]
+    assert trains.pos.y >= pause_plate(drawn[0])[1][1]
 
 
 def test_a_new_game_begins_on_30_january_with_time_standing_still() -> None:

@@ -61,7 +61,8 @@ def titled_windows() -> list[str]:
             ):
                 continue
             name = call.args[0]
-            hidden = isinstance(name, ast.Constant) and str(name.value).startswith("##")
+            start = name.values[0] if isinstance(name, ast.JoinedStr) else name
+            hidden = isinstance(start, ast.Constant) and str(start.value).startswith("##")
             if not hidden and path.name not in ("ornate.py", "kit.py"):
                 titled.append(f"{path.name}:{call.lineno}")
     return titled

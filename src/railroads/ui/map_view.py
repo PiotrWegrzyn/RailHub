@@ -7,6 +7,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from enum import Enum
+from functools import partial
 
 import numpy as np
 import numpy.typing as npt
@@ -51,6 +52,7 @@ from railroads.ui.hex_details import draw_hex_details, draw_shares
 from railroads.ui.hex_rows import HexDetails, details_title, recently_described
 from railroads.ui.iso_camera import LOOKS, PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, IsoCamera, Vec2
 from railroads.ui.land_offers import Board, Box, LandOffers, PlacePicture
+from railroads.ui.map_corner import CornerButton, draw_corner
 from railroads.ui.map_input import MapInput
 from railroads.ui.map_overlays import (
     CONSUMER_WASH,
@@ -85,7 +87,14 @@ from railroads.ui.map_overlays import (
     visible_area,
 )
 from railroads.ui.map_tools import MapTools
-from railroads.ui.minimap import FRAME_PAD, Minimap, MinimapLayout, Network, view_corners
+from railroads.ui.minimap import (
+    FRAME_PAD,
+    Minimap,
+    MinimapLayout,
+    Network,
+    Panel,
+    view_corners,
+)
 from railroads.ui.ornate import keep_in_front
 from railroads.ui.palette import WALNUT
 from railroads.ui.paper_land import PaperLand, track_pieces
@@ -111,7 +120,7 @@ from railroads.ui.pixel.world import PixelWorld
 from railroads.ui.port_window import PortWindow
 from railroads.ui.search import BuildingSearch
 from railroads.ui.sound import SOUND, heard_on_screen, play
-from railroads.ui.spotlight import pulsing_brass, spot, unlocked
+from railroads.ui.spotlight import pulsing_brass
 from railroads.ui.station_preview import draw_station_preview
 from railroads.ui.station_window import (
     CARD_WIDTH,
@@ -129,7 +138,7 @@ from railroads.ui.theme import (
     legend,
     rgba_u32,
     tip,
-    toggle_button,
+    window_top,
 )
 from railroads.ui.wires_lens import WIRES_HELP, WIRES_LEGEND, WIRES_TITLE, draw_wires, wires_of
 
@@ -153,8 +162,13 @@ FLIGHT_A_CELL = 0.06
 FLIGHT_MOST = 1.8
 # Slopes are lit from the top-left of the screen.
 LIGHT_ON_SCREEN = (-1.0, -1.0)
-# How far above the minimap, or the map's corner without one, the lens buttons sit.
-LENS_GAP = 8.0
+# How far above the minimap, or from the map's corner without one, the buttons over it sit, and how
+# far above them what a lens's colours mean.
+CORNER_GAP = 8.0
+# How far from the board with the company's money the strip telling what is under the mouse ends,
+# and how little room beside the board sends it down under it.
+STRIP_GAP = 8.0
+LEAST_STRIP = 200.0
 # How thick the outline is round a cell the tutorial wants clicked.
 SPOT_WIDTH = 4.0
 # How much of what lies under them the lines to the places a building trades with hide, and how high
@@ -188,6 +202,41 @@ class Lens(Enum):
     GROWTH = "growth"
     GOODS = "goods"
     WIRES = "wires"
+
+
+# The lenses' buttons: their icons and names, and what they do.
+LENSES = (
+    (
+        Lens.SATISFACTION,
+        fa.ICON_FA_SMILE,
+        "Satisfaction",
+        "tint the land by how satisfied its buildings are (or hold Shift)",
+    ),
+    (
+        Lens.TOWNS,
+        fa.ICON_FA_USERS,
+        "Towns",
+        "tint the land by town; passengers and mail only travel between towns",
+    ),
+    (
+        Lens.GOODS,
+        fa.ICON_FA_CUBES,
+        "Goods",
+        "tint the land by where a good is made and wanted; pick it in the search window",
+    ),
+    (
+        Lens.GROWTH,
+        fa.ICON_FA_LEAF,
+        "Growth",
+        "what may come up; pick a kind of building to tint the land by its chance in a year",
+    ),
+    (
+        Lens.WIRES,
+        fa.ICON_FA_BOLT,
+        "Wires",
+        "show track with overhead wires in yellow and, in red, where the wires stop",
+    ),
+)
 
 
 def _whole_pixels(top_left: Vec2, bottom_right: Vec2) -> Box:
@@ -360,13 +409,12 @@ class MapView:
         # The cells Shift tints by how satisfied their buildings are, their packed colours, and
         # those where a kind of building gets nothing.
         self._moods: Kept[tuple[npt.NDArray[np.intp], list[int], npt.NDArray[np.intp]]] = Kept()
-        # The lens turned on above the minimap, if any, and the town tints.
+        # The lens turned on over the map's corner, if any, and the town tints.
         self.lens: Lens | None = None
         self._towns: Kept[tuple[npt.NDArray[np.intp], list[int]]] = Kept()
-        # The top of the minimap on screen, which the lens buttons sit above.
-        self._minimap_top: float | None = None
-        # The left and right of the map the lens buttons sit over, if one is shown.
-        self._minimap_span: tuple[float, float] | None = None
+        # The small map in the corner on screen, which the buttons over the corner sit above, if
+        # one is shown.
+        self._corner_map: Panel | None = None
         self.build = BuildMenu()
         # What came of the last Buy or Sell pressed in the shares window, and the kind of building
         # in the selected cell whose shares it shows, if open.
@@ -395,8 +443,12 @@ class MapView:
         self.search = BuildingSearch()
         # The growth window and the kind the growth lens shows (railroads.ui.growth_window).
         self.growth_window = GrowthWindow()
-        # The top of the lens buttons on screen, which the growth lens's legend sits above.
-        self._lenses_top: float | None = None
+        # The top left corner on screen of the buttons over the map's corner, which the lenses'
+        # legends sit above.
+        self.corner: Vec2 = (0.0, 0.0)
+        # Where on the screen the monthly summaries' cards end: over those buttons, or over a
+        # lens's legend where one was last drawn.
+        self._cards_foot = math.inf
         # The land around the map the player can buy (railroads.ui.land_offers).
         self.land = LandOffers()
         # The cells the tutorial wants clicked, marked on the map (railroads.ui.spotlight), each
@@ -411,6 +463,9 @@ class MapView:
         # Whether a window as big as the screen, such as the supply and demand boards, covers
         # the map, which then shows no status strip in the gap above it.
         self.covered = False
+        # Where on the screen the board with the company's money, hanging over the map from the
+        # top bar, begins; the status strip ends before it.
+        self.board_left = math.inf
         # What each train was doing when the map last listened to it (_hear_trains).
         self._heard_trains: dict[str, TrainHeard] = {}
 
@@ -450,7 +505,7 @@ class MapView:
         self.build.quadruple_open = self.railway.quadruple_open
         self.build.bridges_open = self.railway.bridges_open
         self.build.draw(*self._map_rect)
-        self._draw_lenses()
+        self._draw_corner()
         self.build.trains.draw(
             self.railway,
             self.growth.station_trade.supplies,
@@ -471,7 +526,8 @@ class MapView:
                 self.show_trains_at,
             )
         self.port_window.draw(self.growth, self.visit, self.open_shares)
-        self.summaries.draw(*self._map_rect, self.look_at, self.railway.name_of)
+        foot, self._cards_foot = self._cards_foot, self.corner[1]
+        self.summaries.draw(*self._map_rect, self.look_at, self.railway.name_of, foot)
         self.search.draw(self.growth, self.visit, self._view_center, self._good_picked)
         self.growth_window.draw(self.growth, self.visit, self._growth_picked)
         self._draw_growth_legend()
@@ -578,8 +634,11 @@ class MapView:
             self.search.open = True
             self.search.refresh(self.growth)
 
-    def toggle_growth(self) -> None:
-        self.growth_window.open = not self.growth_window.open
+    def toggle_minimap(self) -> None:
+        self.minimap.shown = not self.minimap.shown
+
+    def toggle_world(self) -> None:
+        self.minimap.world_shown = not self.minimap.world_shown
 
     def _growth_picked(self) -> None:
         """Turns the growth lens on for the kind just picked in the growth window."""
@@ -598,20 +657,20 @@ class MapView:
         return self.search.goods.good if self.lens == Lens.GOODS else None
 
     def _draw_goods_legend(self) -> None:
-        """The goods lens's scales over the map, above the lens buttons."""
+        """The goods lens's scales over the map, above the corner's buttons."""
         good = self._goods_lens()
         tints = self.search.goods.tints(self.growth)
-        if good is None or tints is None or self._lenses_top is None:
+        if good is None or tints is None:
             return
         self._begin_legend()
         draw_goods_legend(good, tints, self.search.goods.gaps)
         imgui.end()
 
     def _begin_legend(self) -> None:
-        """Begins a lens's legend window over the map, above the lens buttons."""
+        """Begins a lens's legend window over the map, above the corner's buttons."""
         _, (right, _) = self._map_rect
         imgui.set_next_window_pos(
-            (right - LENS_GAP, (self._lenses_top or 0.0) - LENS_GAP),
+            (right - CORNER_GAP, self.corner[1] - CORNER_GAP),
             imgui.Cond_.always.value,
             (1.0, 1.0),
         )
@@ -619,10 +678,11 @@ class MapView:
         imgui.begin("##lenslegend", flags=OVERLAY_FLAGS | imgui.WindowFlags_.no_move.value)
         imgui.pop_style_color()
         kit.draw_wood()
+        self._cards_foot = imgui.get_window_pos().y
 
     def _draw_moods_legend(self) -> None:
-        """What the satisfaction lens's colours mean, over the map above the lens buttons."""
-        if not self._showing_moods() or self.covered or self._lenses_top is None:
+        """What the satisfaction lens's colours mean, over the map above the corner's buttons."""
+        if not self._showing_moods() or self.covered:
             return
         self._begin_legend()
         imgui.text(MOODS_TITLE)
@@ -631,8 +691,8 @@ class MapView:
         imgui.end()
 
     def _draw_towns_legend(self) -> None:
-        """What the towns lens's colours mean, over the map above the lens buttons."""
-        if self.lens != Lens.TOWNS or self.covered or self._lenses_top is None:
+        """What the towns lens's colours mean, over the map above the corner's buttons."""
+        if self.lens != Lens.TOWNS or self.covered:
             return
         self._begin_legend()
         imgui.text(TOWNS_TITLE)
@@ -640,8 +700,8 @@ class MapView:
         imgui.end()
 
     def _draw_wires_legend(self) -> None:
-        """What the wires lens's colours mean, over the map above the lens buttons."""
-        if self.lens != Lens.WIRES or self.covered or self._lenses_top is None:
+        """What the wires lens's colours mean, over the map above the corner's buttons."""
+        if self.lens != Lens.WIRES or self.covered:
             return
         self._begin_legend()
         imgui.text(WIRES_TITLE)
@@ -657,9 +717,9 @@ class MapView:
         return self.growth_window.ladder if self.lens == Lens.GROWTH else None
 
     def _draw_growth_legend(self) -> None:
-        """The growth lens's scale over the map, above the lens buttons."""
+        """The growth lens's scale over the map, above the corner's buttons."""
         ladder = self._growth_lens()
-        if ladder is None or self._lenses_top is None:
+        if ladder is None:
             return
         self._begin_legend()
         draw_legend(ladder, self.growth_window.odds.tints(self.growth, ladder))
@@ -999,9 +1059,7 @@ class MapView:
             if shown or world_shown
             else None
         )
-        under = None if minimap is None else minimap.overview or minimap.world
-        self._minimap_top = None if under is None else under.top
-        self._minimap_span = None if under is None else (under.left, under.right)
+        self._corner_map = None if minimap is None else minimap.overview or minimap.world
         self.input.handle_mouse(center, minimap)
         self._listen(center, top_left, bottom_right)
 
@@ -1368,98 +1426,62 @@ class MapView:
             for kind, bx, by, picture in buildings_drawn(self.constructions, cell, sheet)
         ] or [(None, (x, y, ground / pixels))]
 
-    def _draw_lenses(self) -> None:
-        """Buttons over the bottom-right corner of the map, above the minimap, that turn a lens
-        on or off: one at a time."""
+    def _draw_corner(self) -> None:
+        """The buttons over the bottom right corner of the map, above the small map there: over
+        those of the lenses, one of which at most is on, those working the map itself."""
+        minimap = self.minimap
+        working = (
+            CornerButton(
+                fa.ICON_FA_SEARCH,
+                "Find",
+                "Find buildings (F)",
+                self.toggle_search,
+                self.search.open,
+                "search",
+            ),
+            CornerButton(
+                fa.ICON_FA_MINUS,
+                "Zoom out",
+                "Zoom out, or turn the wheel over the map",
+                partial(self.camera.zoom, -1, (0.0, 0.0), (0.0, 0.0)),
+            ),
+            CornerButton(
+                fa.ICON_FA_PLUS,
+                "Zoom in",
+                "Zoom in, or turn the wheel over the map",
+                partial(self.camera.zoom, 1, (0.0, 0.0), (0.0, 0.0)),
+            ),
+            CornerButton(
+                fa.ICON_FA_MAP, "Map", "Map overview (M)", self.toggle_minimap, minimap.shown
+            ),
+            CornerButton(
+                fa.ICON_FA_GLOBE, "World", "World map (W)", self.toggle_world, minimap.world_shown
+            ),
+        )
+        lenses = tuple(
+            CornerButton(
+                icon,
+                name,
+                f"{name}: {what}",
+                partial(self._pick_lens, lens),
+                self.lens == lens,
+                f"lens:{lens.value}",
+            )
+            for lens, icon, name, what in LENSES
+        )
         _, (right, bottom) = self._map_rect
-        top = self._minimap_top if self._minimap_top is not None else bottom
-        flags = OVERLAY_FLAGS | imgui.WindowFlags_.no_move.value
-        if self._minimap_span is None:
-            imgui.set_next_window_pos(
-                (right - LENS_GAP, top - LENS_GAP), imgui.Cond_.always.value, (1.0, 1.0)
-            )
-        else:
-            left, edge = self._minimap_span
-            imgui.set_next_window_pos(
-                (edge + FRAME_PAD, top - FRAME_PAD - LENS_GAP),
-                imgui.Cond_.always.value,
-                (1.0, 1.0),
-            )
-            height = imgui.get_frame_height() + 2 * imgui.get_style().window_padding.y
-            imgui.set_next_window_size((edge - left + 2 * FRAME_PAD, height))
-            flags &= ~imgui.WindowFlags_.always_auto_resize.value
-        imgui.push_style_color(imgui.Col_.window_bg, imgui.ImVec4(*WALNUT))
-        imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
-        imgui.begin("##lenses", flags=flags)
-        imgui.pop_style_color(2)
-        self._lenses_top = imgui.get_window_pos().y
-        kit.draw_wood()
-        with kit.wood_buttons():
-            self._draw_lens_buttons(self._minimap_span is not None)
-        imgui.end()
-
-    def _draw_lens_buttons(self, fill: bool) -> None:
-        """The lens buttons side by side, sharing the window's width between them if `fill`, and
-        showing only their icons where their names would not fit."""
-        spacing = imgui.get_style().item_spacing.x
-        count = len(Lens)
-        width = (
-            (imgui.get_content_region_avail().x - spacing * (count - 1)) / count if fill else 0.0
-        )
-        buttons = (
-            (
-                Lens.SATISFACTION,
-                fa.ICON_FA_SMILE,
-                "Satisfaction",
-                "Tint the land by how satisfied its buildings are (or hold Shift)",
-            ),
-            (
-                Lens.TOWNS,
-                fa.ICON_FA_USERS,
-                "Towns",
-                "Tint the land by town; passengers and mail only travel between towns",
-            ),
-            (
-                Lens.GOODS,
-                fa.ICON_FA_CUBES,
-                "Goods",
-                "Tint the land by where a good is made and wanted; pick it in the search window",
-            ),
-            (
-                Lens.GROWTH,
-                fa.ICON_FA_LEAF,
-                "Growth",
-                "Tint the land by the chance of a kind of building coming up in a year",
-            ),
-            (
-                Lens.WIRES,
-                fa.ICON_FA_BOLT,
-                "Wires",
-                "Show track with overhead wires in yellow and, in red, where the wires stop",
-            ),
-        )
-        padding = 2 * imgui.get_style().frame_padding.x
-        named = all(
-            imgui.calc_text_size(f"{icon}  {name}").x + padding <= width or not fill
-            for _, icon, name, _ in buttons
-        )
-        for lens, icon, name, tooltip in buttons:
-            label = f"{icon}  {name}" if named else icon
-            if not named:
-                tooltip = f"{name}: {tooltip}"
-            if lens != Lens.SATISFACTION:
-                imgui.same_line()
-            with unlocked(f"lens:{lens.value}", self.lens == lens):
-                picked = toggle_button(label, self.lens == lens, tooltip, (width, 0))
-            spot(f"lens:{lens.value}")
-            if picked:
-                self._pick_lens(lens)
+        foot, width = (right - CORNER_GAP, bottom - CORNER_GAP), None
+        if (under := self._corner_map) is not None:
+            foot = (under.right + FRAME_PAD, under.top - FRAME_PAD - CORNER_GAP)
+            width = under.width + 2 * FRAME_PAD
+        self.corner = draw_corner((working, lenses), foot, width, self.build.bar)
 
     def _pick_lens(self, lens: Lens) -> None:
-        """Turns a lens on, or off if it is on, with the window it takes its choice from."""
+        """Turns a lens on, or off if it is on, with the window it takes its choice from: the
+        growth lens's opens and closes with it."""
         self.lens = None if self.lens == lens else lens
-        if self.lens == Lens.GROWTH and self.growth_window.ladder is None:
-            self.growth_window.open = True
+        if lens == Lens.GROWTH:
+            self.growth_window.open = self.lens == Lens.GROWTH
         if self.lens == Lens.GOODS and self.search.goods.good is None:
             if not self.search.open:
                 self.toggle_search()
@@ -1525,8 +1547,9 @@ class MapView:
         return self._under[1]
 
     def _draw_status(self, draw_list: imgui.ImDrawList, top_left: Vec2, bottom_right: Vec2) -> None:
-        """What is under the mouse, in a strip along the top of the map, and the card of the
-        hovered cell's buildings below it; nothing while a window covers the map."""
+        """What is under the mouse, in a strip along the top of the map as far as the board
+        hanging over it, or under the board where there is too little room beside it, and the
+        card of the hovered cell's buildings below it; nothing while a window covers the map."""
         if self.covered or self.build.trains.open:
             return
         over_minimap = self.input.over_minimap
@@ -1538,7 +1561,10 @@ class MapView:
             self.hovered,
             over_minimap,
         )
-        below = draw_status(draw_list, top_left, bottom_right, text)
+        end = self.board_left - STRIP_GAP
+        if end - top_left[0] < LEAST_STRIP:
+            top_left, end = (top_left[0], window_top()), math.inf
+        below = draw_status(draw_list, top_left, bottom_right, text, end)
         if self.hovered is None or over_minimap or self._side_window_open():
             return
         if self.build.tool in (Tool.STATION, Tool.MOVE_STATION):
