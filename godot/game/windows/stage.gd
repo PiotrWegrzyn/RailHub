@@ -141,6 +141,9 @@ func furnish() -> void:
 	notes = load("res://game/windows/notes.gd").new()
 	notes.stage = self
 	_under.add_child(notes)
+	# Read in meanwhile, so that no window keeps the player waiting when it is first opened.
+	for script: String in WINDOWS.values():
+		ResourceLoader.load_threaded_request("res://game/windows/" + script)
 
 
 ## The camera over the map, or null where no map is shown.
