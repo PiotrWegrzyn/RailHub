@@ -15,12 +15,12 @@ const Rolling::Brought& Rolling::brought() const {
 
 int Rolling::wagon_era() const { return brought().wagons; }
 
+bool Rolling::can_mix(const Engine& engine, Good good) const {
+    return brought().mixed && !is_traveller(good) && can_carry(engine, good);
+}
+
 bool Rolling::can_carry(const Engine& engine, const Cargo& cargo) const {
-    if (cargo.mixed()) {
-        if (!brought().mixed) return false;
-        return std::none_of(cargo.goods.begin(), cargo.goods.end(), is_traveller) &&
-               std::all_of(cargo.goods.begin(), cargo.goods.end(), [&](Good good) { return can_carry(engine, good); });
-    }
+    if (cargo.mixed()) return std::ranges::all_of(cargo.goods, [&](Good good) { return can_mix(engine, good); });
     if (capacity(cargo.good(), engine) == 0.0) return false;
     return !engine.travellers_only() || is_traveller(cargo.good());
 }

@@ -1,5 +1,36 @@
 {
 "SHOWN_AMOUNT": 0.5,
 "LEAST_MADE": 30.0,
-"LEAST_WANTED": 0.5
+"LEAST_WANTED": 0.5,
+"WANTED_LEFT": 0.5,
+"LIVERIES": {
+"sm42": [
+[
+"yellow",
+0.25
+]
+],
+"kiha40": [
+[
+"ribbons",
+0.3333333333333333
+],
+[
+"cream",
+0.3333333333333333
+]
+],
+"general": [
+[
+"jupiter",
+0.5
+]
+],
+"n700": [
+[
+"pink",
+0.25
+]
+]
+}
 }

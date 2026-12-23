@@ -23,6 +23,7 @@ from plain import NotPlain, plain  # noqa: E402
 import railroads.places  # noqa: E402
 import railroads.sim  # noqa: E402
 from railroads.sim.track_rules import BRIDGES  # noqa: E402
+from railroads.sim.trains import ENGINES  # noqa: E402
 
 OUT = ROOT / "godot" / "data" / "tables"
 NAMES = ROOT / "godot" / "core" / "src" / "names.gen.hpp"
@@ -47,6 +48,7 @@ WORKED_OUT = {
 SHOWN = {
     "station_stock": ("SHOWN_AMOUNT",),
     "route_map": ("LEAST_MADE", "LEAST_WANTED"),
+    "trains_window": ("WANTED_LEFT",),
 }
 
 
@@ -55,7 +57,14 @@ def shown() -> dict[str, object]:
         name: plain(getattr(importlib.import_module(f"railroads.ui.{module}"), name))
         for module, names in SHOWN.items()
         for name in names
-    }
+    } | {"LIVERIES": liveries()}
+
+
+def liveries() -> dict[str, list[tuple[str, float]]]:
+    """The looks but its own an engine comes in, each with the chance a train wears it."""
+    drawn = importlib.import_module("railroads.ui.pixel.trains")
+    looks = {name: drawn.liveries_of(name)[1:] for name in ENGINES}
+    return {name: others for name, others in looks.items() if others}
 
 
 def table(module: object, name: str) -> dict[str, object]:

@@ -65,6 +65,10 @@ public:
     void supply_facilities();
     double facility_cost(Cell station, Facility facility);
 
+    // What a station has and gets of each good, and what is wanted of it, as the windows' cards show it.
+    List supply(Cell station);
+    List wanted(Cell station);
+
 private:
     // Pilgrims crowd the town of St Peter's for so many months more, and pay more to get there.
     struct Pilgrims {
@@ -78,8 +82,6 @@ private:
     void enter_stations(Api& api);
     // A station at a glance, as its window and the list of stations show it.
     Goods most_made(Cell station) const;  // around it in a month
-    List supply(Cell station);
-    List wanted(Cell station);
     List traffic(Cell station);
     Dict about(Cell station);
 

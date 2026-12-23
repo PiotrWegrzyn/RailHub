@@ -17,6 +17,7 @@ public:
     // Whether an engine takes cars of a good: expresses and regional units only passengers and mail,
     // cars of several goods once they have come, and nothing before its first wagons.
     bool can_carry(const Engine& engine, const Cargo& cargo) const;
+    bool can_mix(const Engine& engine, Good good) const;  // in a car of several
 
     int newest_generation(const Engine& engine) const;
     // The one asked for if older, else the newest; 0 asks for that.
