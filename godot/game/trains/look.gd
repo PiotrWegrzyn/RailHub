@@ -14,6 +14,8 @@ const COLOURS := {
 	"engine": Color(0.13, 0.22, 0.17), "tender": Color(0.13, 0.22, 0.17), "unit": Color(0.42, 0.16, 0.12),
 	"tail": Color(0.42, 0.16, 0.12), "car": Color(0.33, 0.24, 0.17),
 }
+static var EDGE := _dark()
+static var BOX_EDGE := _dark()
 const RIDERS := {"passengers": Color(0.42, 0.21, 0.11), "mail": Color(0.40, 0.12, 0.10), "dining": Color(0.36, 0.15, 0.16)}
 const LETTERS := Color(0.93, 0.88, 0.76)
 ## From how many pixels a metre small parts, of semaphores too, and the names on boxes show, and trains
@@ -21,14 +23,17 @@ const LETTERS := Color(0.93, 0.88, 0.76)
 const FINE_FROM := 24.0
 const LETTERS_FROM := 5.0
 const SHADE_FROM := 1.1
+## Up to how many pixels a metre a dark line, a pixel wide, parts trains from the track they would be lost on.
+const EDGED_TO := 2.6
 
 ## How far ahead of its origin the model has its middle, and where its chimney's mouth is from there:
 ## along and up from the rails, or null.
 var middle := 0.0
 var chimney: Variant = null
-var _bodies: Array[MultiMesh] = []
+var _parts: Array[MultiMeshInstance3D] = []
 var _body := MultiMeshInstance3D.new()
 var _fine: MultiMeshInstance3D
+var _edge := MultiMeshInstance3D.new()
 var _fine_from := FINE_FROM
 
 
@@ -36,16 +41,20 @@ func _init(about: Dictionary) -> void:
 	if about.get("chimney") != null:
 		chimney = Vector2(about.chimney[0], about.chimney[1])
 	var model := _model(about)
+	var body: Mesh
 	var fine: Mesh
 	if model.is_empty():
-		_many(_body, _box(about))
+		body = _box(about)
 		fine = _name(about)
 		_fine_from = LETTERS_FROM
 	else:
-		var body := TrainModels.mesh(model)
+		body = TrainModels.mesh(model)
 		middle = body.get_aabb().get_center().x
-		_many(_body, body)
 		fine = TrainModels.mesh(model, "fine")
+	_many(_body, body)
+	_many(_edge, _hull(body.get_aabb()) if model.is_empty() else body)
+	_edge.material_override = BOX_EDGE if model.is_empty() else EDGE
+	_edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if fine != null:
 		_fine = MultiMeshInstance3D.new()
 		_many(_fine, fine)
@@ -60,14 +69,22 @@ func stand(places: PackedFloat32Array, dots: float) -> void:
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	if _fine != null:
 		_fine.visible = dots >= _fine_from
+	_edge.visible = dots < EDGED_TO
 	var count := places.size() / 12
-	for one in _bodies:
-		if one.instance_count < count:
-			one.instance_count = count + 8
-	places.resize(_bodies[0].instance_count * 12)
-	for one in _bodies:
-		one.visible_instance_count = count
-		one.buffer = places
+	if _body.multimesh.instance_count < count:
+		for part in _parts:
+			part.multimesh.instance_count = count + 8
+	places.resize(_body.multimesh.instance_count * 12)
+	for part in _parts:
+		if part.visible:
+			part.multimesh.visible_instance_count = count
+			part.multimesh.buffer = places
+
+
+## Makes the line round trains a pixel wide where a metre is so many.
+static func edge(dots: float) -> void:
+	EDGE.set_shader_parameter("wide", 1.0 / dots)
+	BOX_EDGE.set_shader_parameter("wide", sqrt(3.0) / dots)
 
 
 func _many(node: MultiMeshInstance3D, mesh: Mesh) -> void:
@@ -77,7 +94,7 @@ func _many(node: MultiMeshInstance3D, mesh: Mesh) -> void:
 	node.multimesh = many
 	node.custom_aabb = EVERYWHERE
 	node.position.y = TrainsOnMap.TOP
-	_bodies.append(many)
+	_parts.append(node)
 	add_child(node)
 
 
@@ -107,6 +124,12 @@ static func _box(about: Dictionary) -> Mesh:
 	return made
 
 
+static func _dark() -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://game/trains/edge.gdshader")
+	return paint
+
+
 ## What a box stands for, written on both its sides.
 static func _name(about: Dictionary) -> Mesh:
 	var text: String = about.good if about.part == "car" else about.title
@@ -125,6 +148,24 @@ static func _name(about: Dictionary) -> Mesh:
 		var turned := Basis(Vector3.UP, side)
 		_add(made, letters, Transform3D(turned * Basis.from_scale(Vector3(fits, fits, 1.0)),
 				Vector3(0.0, _half_up(about), 0.0) + turned * Vector3(0.0, 0.0, WIDE / 2.0 + PROUD)), ink)
+	return made
+
+
+## A box as big as another, its normals out of its corners, so that the line round it has no gaps.
+static func _hull(box: AABB) -> Mesh:
+	var plain := BoxMesh.new()
+	plain.size = box.size
+	var arrays := plain.get_mesh_arrays()
+	var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var out := PackedVector3Array()
+	for k in corners.size():
+		out.append(corners[k].sign().normalized())
+		corners[k] += box.get_center()
+	arrays[Mesh.ARRAY_VERTEX] = corners
+	arrays[Mesh.ARRAY_NORMAL] = out
+	arrays[Mesh.ARRAY_TANGENT] = null
+	var made := ArrayMesh.new()
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return made
 
 
