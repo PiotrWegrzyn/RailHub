@@ -34,9 +34,9 @@ def _name(t: Train) -> None:
     for name, way in (("right", 1), ("left", -1)):
         y = -way * (1.405 * WIDE + 0.002)
         for letter, x in zip("PENNSYLVANIA", SPREAD, strict=True):
-            t.lettering(letter, name, y, (way * x * LONG, 1.459), 0.24, GOLD, "slab")
+            t.lettering(letter, name, y, (way * x * LONG, 1.459), 0.29, GOLD, "slab", bold=0.015)
         for x in (-5.278, 5.134):
-            t.lettering("4744", name, y, (way * x * LONG, 1.459), 0.22, GOLD, "slab")
+            t.lettering("4744", name, y, (way * x * LONG, 1.459), 0.27, GOLD, "slab", bold=0.01)
 
 
 def _wheels(t: Train) -> None:
