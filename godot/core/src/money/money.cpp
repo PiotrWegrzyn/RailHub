@@ -72,6 +72,7 @@ void Money::enter(Api& api) {
     api.question("money", [this](const Args&) -> Value {
         return Dict{{"cash", cash}, {"month", month_.dict()}, {"last_month", last_month_.dict()}};
     });
+    api.question("note_money", [this](const Args&) { return cash; });
     api.question("books", [this](const Args& args) -> Value {
         List found;
         for (const Period& one : periods(args.integer("months", 12)))

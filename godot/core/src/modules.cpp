@@ -1,6 +1,7 @@
 // The parts of the rules, in the order their months are played. Each folder makes its own.
 #include "building/building.hpp"
 #include "game.hpp"
+#include "money/boards.hpp"
 #include "money/money.hpp"
 #include "trade/trade.hpp"
 #include "trains/trains.hpp"
@@ -8,6 +9,7 @@
 namespace rail {
 
 void add_modules(Game& game) {
+    game.add(std::make_unique<Boards>(game));
     game.add(std::make_unique<Money>(game));
     game.add(std::make_unique<Trade>(game));
     game.add(std::make_unique<Works>(game));
