@@ -1458,21 +1458,36 @@ def link(t: Train, a: Vector, b: Vector, r: float, paint: Paint) -> None:
 
 
 def refined_sugar(t: Train, bed: Bed, rng: random.Random) -> None:
-    """Sugar loaves: white cones standing in their blue paper."""
+    """Sugar loaves: white cones standing in their blue paper. From afar both are nearer the colour of the whole load, as the
+    rows of white tips dance otherwise."""
     white, blue = Paint((248, 247, 244), "paint"), matte(92, 122, 188)
+    amid = matte(132, 154, 198)
     under(t, bed, matte(60, 72, 104), 0.24)
+    span = bed.x - bed.half + 0.02, bed.x + bed.half - 0.02
+    across = -bed.wide + 0.02, bed.wide - 0.02
+    between(t, span, across, bed.z - 0.12, matte(44, 54, 82), amid.shaded(0.85))
     for _, _, x, y in bed.spots(0.43, 0.405, 5):
         at = (x + rng.uniform(-0.012, 0.012), y + rng.uniform(-0.01, 0.01), bed.z - 0.2)
         r, high = 0.192 * rng.uniform(0.95, 1.0), rng.uniform(0.6, 0.72)
         turn = rng.uniform(0, 6)
         wide = lambda h, r=r, high=high: r * (1 - (h / high) ** 1.25 * 0.86)
-        lathe(t, at, [(0.3 * high, wide(0.3 * high) - 0.008), (0.55 * high, wide(0.55 * high)), (0.78 * high, wide(0.78 * high)), (0.93 * high, wide(0.93 * high)), (0.99 * high, 0.3 * wide(0.99 * high))],
-              white, 12, white, turn)  # fmt: skip
-        pleat = lambda a, h, turn=turn: 1 + 0.022 * math.sin(12 * a + turn)
         paper = blue.varied(rng, 0.1)
-        lathe(t, at, [(0, 0.98 * r), (0.2 * high, wide(0.2 * high) + 0.01), (0.42 * high, wide(0.42 * high) + 0.012), (0.44 * high, wide(0.44 * high) + 0.002)],
-              lambda k, i, paper=paper: (paper if k < 2 else paper.shaded(1.3)).shaded(1.08 if i % 2 else 0.92), 12, turn=turn, shape=pleat)  # fmt: skip
+        far = [(h * high, 0.9 * wide(h * high)) for h in (0.1, 0.43, 0.92)]
+        lathe(
+            t,
+            at,
+            far,
+            [amid.towards(paper, 0.4), amid.towards(white, 0.95)],
+            6,
+            turn=turn,
+            top=amid.towards(white, 0.95),
+        )
+        pleat = lambda a, h, turn=turn: 1 + 0.022 * math.sin(12 * a + turn)
         with t.fine():
+            lathe(t, at, [(0.3 * high, wide(0.3 * high) - 0.008), (0.55 * high, wide(0.55 * high)), (0.78 * high, wide(0.78 * high)), (0.93 * high, wide(0.93 * high)), (0.99 * high, 0.3 * wide(0.99 * high))],
+                  white, 12, white, turn)  # fmt: skip
+            lathe(t, at, [(0.08 * high, wide(0.08 * high) + 0.006), (0.42 * high, wide(0.42 * high) + 0.012), (0.44 * high, wide(0.44 * high) + 0.002)],
+                  lambda k, i, paper=paper: (paper if k < 1 else paper.shaded(1.3)).shaded(1.08 if i % 2 else 0.92), 12, turn=turn, shape=pleat)  # fmt: skip
             h = 0.31 * high
             cord(
                 t,
