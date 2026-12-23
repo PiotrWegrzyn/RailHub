@@ -17,7 +17,8 @@ struct Rules {
     std::array<TrackRules, 3> on_relief;
     TrackRules none, tunnel, ramp;
     std::array<BridgeKind, 4> bridges;
-    double stream = 1.0, ramp_price = 0.0, bridge_cost = 5.0;
+    std::array<TrackRules, 4> on_bridge;
+    double stream = 1.0, ramp_price = 0.0;
 
     Rules() {
         const char* const from = "track_rules";
@@ -34,6 +35,7 @@ struct Rules {
                 found["name"].text(),       static_cast<int>(found["tracks"].integer()), found["price_factor"].real(),
                 found["speed_factor"].real(), found["over_track"].truth(),                found["electric"].truth(),
                 found["maglev"].truth()};
+            on_bridge[static_cast<std::size_t>(bridge)] = read_rules(table(from, "BRIDGE_RULES")[name_of(bridge)]);
         }
     }
 };
@@ -58,7 +60,7 @@ TrackRules track_rules_for(const Ground& ground, TrackBed bed, Bridge bridge) {
     const Rules& all = rules();
     if (bed == TrackBed::BRIDGE) {
         const BridgeKind& kind = bridge_kind(bridge);
-        TrackRules found = {true, all.bridge_cost, kind.speed_factor, kind.price_factor, 1.0};
+        TrackRules found = all.on_bridge[static_cast<std::size_t>(bridge)];
         if (ground.terrain == Terrain::RIVER || ground.terrain == Terrain::LAKE) return found;
         if (kind.over_track && ground.terrain == Terrain::LAND && ground.relief != Relief::MOUNTAINS) {
             found.price_factor += all.ramp_price;
