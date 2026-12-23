@@ -20,7 +20,8 @@ const FAR_PX := Vector2i(2048, 1280)
 const MAP_PX := 2048
 const STEP := 2.5
 const CHUNK := 40
-## Between how many pixels a metre the cards take over from the ground's own picture.
+## Between how many pixels a metre the cards take over from the ground's own picture. They come up before it goes, so the meadow
+## does not pale in between.
 const NEAR := Vector2(24.0, 29.0)
 ## How far from the middle of a line, or past the edge of a box, the grass keeps off, and how far that is told.
 const REACH := 6.0
@@ -470,21 +471,23 @@ func _planted(what: Array, room: AABB) -> MultiMesh:
 func _grow() -> void:
 	var sown := _sown()
 	patch = _planted(sown, AABB(Vector3(-1.0, -1.5, -1.0), Vector3(PATCH + 2.0, 4.0, PATCH + 2.0)))
-	var views: Array[SubViewport] = []
-	for flowers: bool in [false, true]:
+	var all := TUFTS.x * TUFTS.y
+	var kinds := {"meadow_tufts": Vector2i(0, SHORT), "meadow_stalks": Vector2i(SHORT, all), "meadow_blooms": Vector2i(all, all + FLOWERS.x)}
+	var views := {}
+	for name: String in kinds:
 		var view := _once(FAR_PX, true)
 		var bed := Node2D.new()
 		bed.set_script(preload("res://meadow_far.gd"))
-		bed.lay(sown, flowers, pitch)
+		bed.lay(sown, kinds[name], pitch)
 		view.add_child(bed)
-		views.append(view)
+		views[name] = view
 	for i in 4:
 		await RenderingServer.frame_post_draw
-	for k in 2:
-		var picture := views[k].get_texture().get_image()
+	for name: String in views:
+		var picture: Image = views[name].get_texture().get_image()
 		picture.generate_mipmaps()
-		_wear(["meadow_tufts", "meadow_blooms"][k], ImageTexture.create_from_image(picture))
-		views[k].queue_free()
+		_wear(name, ImageTexture.create_from_image(picture))
+		views[name].queue_free()
 
 
 func _process(_delta: float) -> void:
@@ -497,11 +500,11 @@ func _process(_delta: float) -> void:
 	var foot := cam.global_position - back * (cam.global_position.y / back.y)
 	if cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
 		tall = 2.0 * cam.global_position.distance_to(foot) * tan(deg_to_rad(cam.fov) / 2.0)
-	var near := smoothstep(NEAR.x, NEAR.y, screen.y / tall) if cards_on else 0.0
+	var near := clampf(inverse_lerp(NEAR.x, NEAR.y, screen.y / tall), 0.0, 1.0) if cards_on else 0.0
 	if near != cards:
 		cards = near
-		_wear("meadow_far", 1.0 - near)
-		tuft.set_shader_parameter("shown", near)
+		_wear("meadow_far", 1.0 - smoothstep(0.25, 1.0, near))
+		tuft.set_shader_parameter("shown", smoothstep(0.0, 0.75, near))
 		for one in edges:
 			one.visible = near > 0.0
 	var seen := Rect2i()
