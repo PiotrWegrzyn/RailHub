@@ -228,6 +228,27 @@ def top_of(
     return top
 
 
+def ridge(
+    bed: Bed, rise: float, edge: float = 0.0, seed: float = 0.0, rough: float = 0.05
+) -> Callable[[float, float], float]:
+    """How high a heap of something loose stands at (x, y): it slopes up from all its edges to a crest along the wagon."""
+
+    def top(x: float, y: float) -> float:
+        side = max(0.001, bed.wide - math.sqrt(y * y + 0.025))
+        end = max(0.001, bed.half - abs(x - bed.x))
+        far = (side**-4 + end**-4) ** -0.25
+        crest = noise.noise(Vector((x * 1.1 + seed, y * 0.8, seed)))
+        lumps = noise.noise(Vector((x * 2.6, y * 2.6 + seed, seed)))
+        return (
+            bed.z
+            + edge
+            + rise * far / bed.wide * (1 + 0.4 * crest)
+            + rough * lumps * min(1.0, 4 * far)
+        )
+
+    return top
+
+
 def mound(
     t: Train,
     bed: Bed,
@@ -1153,15 +1174,20 @@ def bottle(
     neck: float = 0.36,
     shoulder: float = 0.6,
 ) -> None:
-    """What shows of a bottle over the others in its crate. From afar its cap is as pale as `far`: hundreds of bright ones in
-    rows dance as the picture moves."""
+    """What shows of a bottle over the others in its crate. From afar a duller and thinner one, all of the colour `far`, stands
+    in for it: hundreds of bright ones in rows dance as the picture moves."""
     s, h = shoulder, high
-    lip = [(0.92 * h, neck * r), (h, (neck + 0.1) * r)]
-    profile = [(0.4 * h, r), (s * h, r), ((s + 0.18) * h, neck * r), *lip]
-    lathe(t, at, profile, [label or glass, glass, glass, far], sides, top=far.shaded(1.06))
+    profile = [
+        (0.4 * h, r),
+        (s * h, r),
+        ((s + 0.18) * h, neck * r),
+        (0.92 * h, neck * r),
+        (h, (neck + 0.1) * r),
+    ]
     with t.fine():
-        rim = [(up + 0.001, wide + 0.001) for up, wide in lip]
-        lathe(t, at, rim, cap, sides, top=cap.shaded(1.06))
+        lathe(t, at, profile, [label or glass, glass, glass, cap], sides, top=cap.shaded(1.06))
+    thin = 0.75 * neck * r
+    lathe(t, at, [(0.5 * h, 0.78 * r), ((s + 0.17) * h, thin), (0.985 * h, thin)], far, 4)
 
 
 def sheet_over(
