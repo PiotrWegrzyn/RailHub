@@ -15,9 +15,10 @@ namespace rail {
 namespace {
 
 // How far a signal stands to the right of the outermost track, before the edge its block begins at, and
-// both on a bridge, from the track's middle, and past the mouth of a tunnel, in metres.
+// both on the bracket it stands on off the side of a bridge or a guideway, from the track's middle, and
+// past the mouth of a tunnel, in metres.
 constexpr double ASIDE = 3.9, BEFORE = 9.5;
-constexpr double BRIDGE_ASIDE = 3.7, BRIDGE_BEFORE = 2.7;
+constexpr double BRIDGE_ASIDE = 3.7, GUIDEWAY_ASIDE = 2.46, BRIDGE_BEFORE = 2.7;
 constexpr double PAST_PORTAL = 2.1;
 // Signals nearer each other than this, for trains going the same way, are one.
 constexpr double SHARED = 3.0;
@@ -278,7 +279,7 @@ const std::vector<Shown::Mast>& Shown::masts() {
             if (here && next && here->under && next->under) continue;
             const double right = next ? next->right : here ? here->right : 0.0;
             const double up = std::max(here ? here->up : 0.0, next ? next->up : 0.0);
-            const double aside = up > 0 ? right + BRIDGE_ASIDE : right + ASIDE;
+            const double aside = right + (guided ? GUIDEWAY_ASIDE : up > 0 ? BRIDGE_ASIDE : ASIDE);
             const double back = here && here->under ? -PAST_PORTAL : up > 0 ? BRIDGE_BEFORE : BEFORE;
             const double x = at.x * CELL_METRES - way.x * back - way.y * aside;
             const double y = at.y * CELL_METRES - way.y * back + way.x * aside;
