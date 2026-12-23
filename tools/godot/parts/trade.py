@@ -1,6 +1,8 @@
 """What each station holds, what went through it and what the buildings around want of it; the goods
 of ports, the books of buildings and what the player may do with their shares of them."""
 
+import numpy as np
+
 from railroads.saves import SavedGame
 from railroads.sim.demand import StationDemand
 from railroads.sim.growth import Growth
@@ -29,7 +31,27 @@ def part(saved: SavedGame) -> object:
             "reserved": list(growth.owners._reserved),
             "company": growth.owners.company,
         },
+        "towns": {
+            "next": growth.towns._next,
+            "cells": [
+                [cell, int(growth.towns.town[tuple(cell)])]
+                for cell in np.argwhere(growth.towns.town > 0).tolist()
+            ],
+        },
+        "towns_of": [
+            [station, town, year]
+            for station, (town, year) in railway._towns.items()
+            if station in railway.stations()
+        ],
+        "pilgrims": pilgrims(growth),
     }
+
+
+def pilgrims(growth: Growth) -> dict[str, object]:
+    told = growth.happenings
+    if told is None:
+        return {"town": 0, "months": 0, "pay": 1.0}
+    return {"town": told.pilgrim_town, "months": told.pilgrim_months, "pay": told.pilgrim_pay}
 
 
 def ports(growth: Growth) -> list[dict[str, object]]:
