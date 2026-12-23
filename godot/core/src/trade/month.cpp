@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <variant>
 
 #include "../money/goods.hpp"
 #include "../tables.hpp"
@@ -13,22 +12,6 @@ namespace rail {
 namespace {
 
 constexpr double INFINITE = std::numeric_limits<double>::infinity();
-
-using Step = std::variant<Need, BuildingKind>;
-
-// The month's trade a step at a time: a need is served, or a kind of works makes what it can.
-const std::vector<Step>& pipeline() {
-    static const std::vector<Step> STEPS = [] {
-        std::vector<Step> found;
-        const Value& needs = table("goods", "FITS");
-        for (const Value& one : table("goods", "PIPELINE").list()) {
-            if (needs.find(one.text()) != nullptr) found.emplace_back(named<Need>(one.text()));
-            else found.emplace_back(named<BuildingKind>(one.text()));
-        }
-        return found;
-    }();
-    return STEPS;
-}
 
 // The most of a seller's month a buyer can take, by how many cells away it is.
 const std::vector<double>& shares_of(bool wired) {
@@ -41,11 +24,6 @@ const std::vector<double>& shares_of(bool wired) {
     return wired ? WIRED_SHARES : SHARES;
 }
 
-double work_made(BuildingKind kind) {
-    static const By<BuildingKind, double> WORK_MADE(table("goods", "WORK_MADE"), 0.0, [](const Value& v) { return v.real(); });
-    return WORK_MADE[kind];
-}
-
 double ratio(double part, double whole) { return whole > 0 ? part / whole : 0.0; }
 
 // The part of what reached a cell that went to the player's own buildings there, by how short everyone
@@ -55,6 +33,19 @@ double shared(double given, double mine, double shorts) { return given * ratio(s
 int size_of(const auto& list) { return static_cast<int>(list.size()); }
 
 }  // namespace
+
+const std::vector<Step>& pipeline() {
+    static const std::vector<Step> STEPS = [] {
+        std::vector<Step> found;
+        const Value& needs = table("goods", "FITS");
+        for (const Value& one : table("goods", "PIPELINE").list()) {
+            if (needs.find(one.text()) != nullptr) found.emplace_back(named<Need>(one.text()));
+            else found.emplace_back(named<BuildingKind>(one.text()));
+        }
+        return found;
+    }();
+    return STEPS;
+}
 
 int Sharing::share(std::vector<Pair>& pairs, std::vector<double>& left, std::vector<double>& wants) {
     if (asked_.size() < left.size()) {
@@ -479,6 +470,7 @@ void MonthOfTrade::settle() {
         for (int i = group.makes.first; i < group.makes.last; ++i) {
             Make& make = market_.makes[i];
             const Market::Seller& seller = market_.sellers[make.good][make.seller];
+            make.could = make.most;
             make.given = make.offered * std::min(ratio(seller.sold, seller.offered), 1.0);
         }
         use_up(group, uses_[at]);

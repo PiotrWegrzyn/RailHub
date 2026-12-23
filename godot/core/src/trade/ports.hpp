@@ -28,8 +28,6 @@ struct Port {
     std::vector<std::pair<Good, Cell>> ships;  // what it ships, and to where
     Amounts<Good> store;                       // it holds to ship
     Amounts<Good> landed;                      // from ships, to give out
-
-    bool has(Good good) const;
 };
 
 Need need_of(Good good);  // the need a port takes a good by
@@ -61,7 +59,8 @@ public:
     std::vector<Tiered> pick_choices() const;  // every good in the game now
     std::vector<Good> ship_choices() const;
     bool can_pick(Cell cell) const;
-    void pick(Cell cell, std::optional<Tiered> good);
+    // Picks what a mega port of the player's gives besides, or nothing; why not, if it can't.
+    Problem pick(Cell cell, std::optional<Tiered> good);
     std::vector<Cell> controlled() const;
     // Ships a good to another of the player's ports, or no longer; why not, if it can't.
     Problem ship(Cell cell, Good good, std::optional<Cell> to);

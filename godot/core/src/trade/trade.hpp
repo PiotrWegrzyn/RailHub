@@ -92,6 +92,9 @@ private:
     void enter_shares(Api& api);
     void enter_stations(Api& api);
     void enter_works(Api& api);
+    void enter_goods(Api& api);
+    void enter_ports(Api& api);
+    void enter_lenses(Api& api);
     // A station at a glance, as its window and the list of stations show it.
     List traffic(Cell station);
     Dict about(Cell station);

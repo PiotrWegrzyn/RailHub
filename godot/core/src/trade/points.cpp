@@ -7,16 +7,6 @@ namespace rail {
 
 namespace {
 
-// Calls told(points, how many) for each kind of points a building gives, its own first.
-template <class Told>
-void each_given(BuildingKind kind, Told told) {
-    const std::string name = name_of(kind);
-    if (const Value* own = table("ladders", "POINTS").find(name))
-        told(named<Points>((*own)[0].text()), static_cast<int>((*own)[1].integer()));
-    if (const Value* also = table("ladders", "ALSO_GIVES").find(name))
-        for (const auto& [points, value] : also->dict()) told(named<Points>(points), static_cast<int>(value.integer()));
-}
-
 template <class T, class Work>
 By<BuildingKind, T> for_each_kind(Work work) {
     By<BuildingKind, T> found;
@@ -31,6 +21,18 @@ double a_point_sends(Points points) {
 }
 
 }  // namespace
+
+const std::vector<std::pair<Points, int>>& given_by(BuildingKind kind) {
+    static const auto GIVEN = for_each_kind<std::vector<std::pair<Points, int>>>([](BuildingKind one) {
+        std::vector<std::pair<Points, int>> found;
+        if (const Value* own = table("ladders", "POINTS").find(name_of(one)))
+            found.emplace_back(named<Points>((*own)[0].text()), static_cast<int>((*own)[1].integer()));
+        if (const Value* also = table("ladders", "ALSO_GIVES").find(name_of(one)))
+            for (const auto& [points, value] : also->dict()) found.emplace_back(named<Points>(points), static_cast<int>(value.integer()));
+        return found;
+    });
+    return GIVEN[kind];
+}
 
 std::pair<Points, int> points_of(BuildingKind kind) {
     static const auto OWN = for_each_kind<std::pair<Points, int>>([](BuildingKind one) {
@@ -54,7 +56,7 @@ int place_of(BuildingKind kind) {
 int people_in(BuildingKind kind) {
     static const auto PEOPLE = for_each_kind<int>([](BuildingKind one) {
         int people = 0;
-        each_given(one, [&](Points points, int value) { people += points == Points::POPULATION ? value : 0; });
+        for (const auto& [points, value] : given_by(one)) people += points == Points::POPULATION ? value : 0;
         return people;
     });
     return PEOPLE[kind];
@@ -63,7 +65,7 @@ int people_in(BuildingKind kind) {
 double passengers_of(BuildingKind kind) {
     static const auto SENT = for_each_kind<double>([](BuildingKind one) {
         double sent = 0.0;
-        each_given(one, [&](Points points, int value) { sent += a_point_sends(points) * value; });
+        for (const auto& [points, value] : given_by(one)) sent += a_point_sends(points) * value;
         return sent;
     });
     return SENT[kind];
