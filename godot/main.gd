@@ -100,6 +100,8 @@ var ends := {}
 ## Where on the main line, in cells, one train stands alone to be looked at: open meadow on both sides.
 const TRAIN_VIEW := 10.35
 var meshes := {}
+var meadow := preload("res://meadow.gd").new()
+var river: PackedVector3Array = []
 var sq_cells := MAP_CELLS
 var sq_centre := MAP_CENTRE
 var ground_lo := Vector2(-320.0, -420.0)
@@ -200,7 +202,7 @@ func _ready() -> void:
 	_mark_flat()
 	if not layout.is_empty():
 		_water()
-	var ground := _ground()
+	_ground(lines)
 	if "roads" in off:
 		pass
 	elif squares and not layout.is_empty():
@@ -211,7 +213,8 @@ func _ready() -> void:
 		_roads()
 	var track := preload("res://track.gd").new()
 	add_child(track)
-	track.lay(lines, sun_way(), ground)
+	track.lay(lines, sun_way())
+	meadow.clothe(track.stuff.ballast)
 	if squares and not layout.is_empty():
 		_layout_sq_town()
 		_layout_farms()
@@ -236,8 +239,8 @@ func _ready() -> void:
 	if not "trees" in off:
 		await _wood()
 		_bushes()
-	if not "tufts" in off:
-		_tufts()
+	if "tufts" in off:
+		meadow.cards_on = false
 	if "treeshadow" in off:
 		for n in get_children():
 			if n is MultiMeshInstance3D:
@@ -454,44 +457,60 @@ func _mark_flat() -> void:
 				flat_mask[key] = maxf(flat_mask.get(key, 0.0), f)
 
 
-func _ground() -> ShaderMaterial:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var step := 2.5
-	var x0 := ground_lo.x
-	var z0 := ground_lo.y
-	var nx := int((ground_hi.x - ground_lo.x) / step)
-	var nz := int((ground_hi.y - ground_lo.y) / step)
-	for j in nz + 1:
-		for i in nx + 1:
-			var x := x0 + i * step
-			var z := z0 + j * step
-			st.set_uv(Vector2(x, z))
-			st.add_vertex(Vector3(x, ground_height(x, z), z))
-	for j in nz:
-		for i in nx:
-			var a := j * (nx + 1) + i
-			st.add_index(a)
-			st.add_index(a + 1)
-			st.add_index(a + nx + 1)
-			st.add_index(a + 1)
-			st.add_index(a + nx + 2)
-			st.add_index(a + nx + 1)
-	st.generate_normals()
-	var mesh := st.commit()
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/ground.gdshader")
-	if squares and not "grid" in off:
-		mat.set_shader_parameter("grid_on", true)
-		mat.set_shader_parameter("grid_centre", Vector2(sq_centre.x, sq_centre.z))
-		mat.set_shader_parameter("half_extent", sq_cells * cm / 2.0)
-		mat.set_shader_parameter("small_size", slot)
-		mat.set_shader_parameter("big_size", cm)
-	mi.material_override = mat
-	add_child(mi)
-	return mat
+func _ground(lines: Array[Curve3D]) -> ShaderMaterial:
+	var grid := {}
+	if squares:
+		grid = {"grid_on": not "grid" in off, "grid_centre": Vector2(sq_centre.x, sq_centre.z), "half_extent": sq_cells * cm / 2.0, "small_size": slot, "big_size": cm}
+	var short: Array = town_cells.duplicate() if squares and not layout.is_empty() else []
+	for c: Vector2i in layout:
+		if squares and not layout[c].b.is_empty() and layout[c].b[0][0] == "orchard":
+			short.append(c)
+	add_child(meadow)
+	meadow.sun = sun_way()
+	return meadow.lay(ground_lo, ground_hi, ground_height, view_yaw, view_pitch, _no_grass(lines), grid, short)
+
+
+## What no grass grows on, for the meadow: the track, the river, and on squares the streets, the stations, the farmyards
+## and the fields.
+func _no_grass(lines: Array[Curve3D]) -> Array:
+	var keep := []
+	for line in lines:
+		keep.append([_flat(line.get_baked_points()), 2.3])
+	if not river.is_empty():
+		keep.append([_flat(river), 13.2])
+	if not squares or layout.is_empty():
+		return keep
+	var box := func(from: Vector2, to: Vector2) -> Array:
+		var middle := _sq_world((from + to) / 2.0)
+		return [Vector2(middle.x, middle.z), (to - from) / 2.0, -PI / 4.0]
+	var h := slot / 2.0
+	var done := {}
+	for c: Vector2i in town_cells:
+		for e: Array in [[c, Vector2i(1, 0)], [c + Vector2i(0, 1), Vector2i(1, 0)], [c, Vector2i(0, 1)], [c + Vector2i(1, 0), Vector2i(0, 1)]]:
+			if done.has(e):
+				continue
+			done[e] = true
+			var from := Vector2(e[0]) * cm + Vector2(h, h)
+			keep.append(box.call(from - Vector2(h, h), from + Vector2(e[1]) * cm + Vector2(h, h)))
+	for c: Vector2i in layout:
+		if town_cells.has(c) or layout[c].b.is_empty():
+			continue
+		var yard := Vector2(c) * cm + Vector2(0.0, slot)
+		keep.append(box.call(yard + Vector2(3.0, 1.0), yard + Vector2(cm - 3.0, 17.0)))
+		if layout[c].b[0][0] not in ["orchard", "chicken_farm"]:
+			keep.append(box.call(yard + Vector2(2.0, 18.5), Vector2(c) * cm + Vector2(cm - 2.0, cm - 2.0)))
+	for stop: Array in stops:
+		var room := _stop_box(stop)
+		var middle: Vector3 = stop[1] + Basis(Vector3.UP, stop[2]) * (room.get_center() + Vector3(0, 0, -7.6))
+		keep.append([Vector2(middle.x, middle.z), Vector2(room.size.x, room.size.z) / 2.0, -stop[2]])
+	return keep
+
+
+func _flat(points: PackedVector3Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in points:
+		out.append(Vector2(p.x, p.z))
+	return out
 
 
 func _strip(st: SurfaceTool, a: Vector3, b: Vector3, width: float, lift: float, uv_scale := 1.0) -> void:
@@ -968,51 +987,15 @@ func _impostor(mesh: Mesh) -> Dictionary:
 
 
 func _bushes() -> void:
-	var mesh := _model_mesh("broadleaf_2")
-	var ts: Array[Transform3D] = []
-	for cluster in 70:
-		var c := Vector3(rng.randf_range(ground_lo.x + 120, ground_hi.x - 120), 0, rng.randf_range(ground_lo.y + 270, ground_hi.y - 170))
-		for i in rng.randi_range(2, 6):
-			var p := c + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-5, 5))
-			if _near_track(p, 6.0) or _in_town(p, 3.0):
-				continue
-			p.y = ground_height(p.x, p.z) - 0.1
-			var s := rng.randf_range(0.22, 0.34)
-			ts.append(Transform3D(ybasis(rng.randf() * TAU, Vector3(s * 1.3, s, s * 1.3)), p))
-	_multimesh(mesh, ts)
-
-
-func _tufts() -> void:
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 0.09
-	cone.height = 0.2
-	cone.radial_segments = 5
-	cone.rings = 1
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 1.0
-	cone.material = mat
-	var ts: Array[Transform3D] = []
-	var cs: Array[Color] = []
-	var grass := [Color(0.27, 0.36, 0.13), Color(0.33, 0.42, 0.16), Color(0.40, 0.44, 0.20), Color(0.24, 0.31, 0.12)]
-	var bloom := [Color(0.95, 0.94, 0.88), Color(0.95, 0.82, 0.25), Color(0.66, 0.48, 0.80), Color(0.85, 0.25, 0.2)]
-	for i in 90000:
-		var p := Vector3(rng.randf_range(120, 520), 0, rng.randf_range(120, 330))
-		if not layout.is_empty():
-			p = town_centre + Vector3(rng.randf_range(-220, 220), 0, rng.randf_range(-130, 130))
-		if _in_town(p, -6.0):
-			continue
-		if track_cells.has(Vector2i(int(floor(p.x / 2.0)), int(floor(p.z / 2.0)))):
-			continue
-		p.y = ground_height(p.x, p.z) + 0.08
-		var flower := rng.randf() < 0.012
-		var s := rng.randf_range(0.7, 1.6)
-		ts.append(Transform3D(ybasis(rng.randf() * TAU, Vector3(s, s * rng.randf_range(0.8, 1.8), s)), p))
-		cs.append(bloom[rng.randi() % 4] if flower else grass[rng.randi() % 4])
-	_multimesh(cone, ts, cs)
-	var tufts: MultiMeshInstance3D = get_child(get_child_count() - 1)
-	tufts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	meadow.plant(func(p: Vector2) -> bool:
+		if _in_town(Vector3(p.x, 0, p.y), 3.0):
+			return true
+		for off_by: Vector2 in [Vector2.ZERO, Vector2(5, 0), Vector2(-5, 0), Vector2(0, 6), Vector2(0, -4)]:
+			var q := p + off_by
+			var edge := wood_noise.get_noise_2d(q.x, q.y) * 70.0
+			if forest.has(cell_at(Vector3(q.x + edge * 0.5, 0, q.y + edge * 0.35))):
+				return true
+		return false)
 
 
 func _train() -> void:
@@ -1107,11 +1090,9 @@ func _camera() -> void:
 				n.environment.glow_enabled = false
 				n.environment.adjustment_enabled = false
 	if "ground" in off:
-		for n in get_children():
-			if n is MeshInstance3D and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).shader.resource_path.ends_with("ground.gdshader"):
-				var plain := StandardMaterial3D.new()
-				plain.albedo_color = Color(0.35, 0.45, 0.2)
-				n.material_override = plain
+		var plain := Shader.new()
+		plain.code = "shader_type spatial; void fragment() { ALBEDO = vec3(0.1, 0.17, 0.03); }"
+		meadow.ground.shader = plain
 
 
 func _window() -> void:
@@ -1849,6 +1830,7 @@ func _water() -> void:
 		pts.append(y + (y - z).normalized() * 300.0)
 	var curve := _round_line(pts, 0.0, squares)
 	var baked := curve.get_baked_points()
+	river = baked
 	for p in baked:
 		var ci := int(floor(p.x / 4.0))
 		var cj := int(floor(p.z / 4.0))
