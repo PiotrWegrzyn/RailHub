@@ -62,4 +62,6 @@ static func town(number: int) -> Color:
 
 
 static func money(amount: float) -> Color:
+	if absf(amount) < 0.5:
+		return INK
 	return OLIVE if amount >= 0.0 else CHERRY

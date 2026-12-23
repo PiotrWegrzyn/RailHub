@@ -12,34 +12,23 @@ static var samples_only := false
 ## The questions last answered by a sample, for finding what the core still lacks.
 static var from_samples: Dictionary = {}
 static var _read: Dictionary = {}
-static var _core: Object
-static var _looked := false
 
 
-static func core() -> Object:
-	if not _looked:
-		_looked = true
-		var tree := Engine.get_main_loop() as SceneTree
-		_core = tree.root.get_node_or_null("Core")
-	return null if samples_only else _core
+## Whether the core answers this question or does this.
+static func knows(name: String) -> bool:
+	return not samples_only and ClassDB.class_exists("RailCore") and Core.has(name)
 
 
 static func ask(question: String, args := {}) -> Variant:
-	var asked := core()
-	if asked != null:
-		var answer: Variant = asked.ask(question, args)
-		if answer != null:
-			return answer
+	if knows(question):
+		return Core.ask(question, args)
 	from_samples[question] = true
 	return sample(question, args)
 
 
 static func act(what: String, args := {}) -> Dictionary:
-	var asked := core()
-	if asked != null:
-		var done: Variant = asked.act(what, args)
-		if done is Dictionary:
-			return done
+	if knows(what):
+		return Core.act(what, args)
 	return {"ok": false, "message": "Not made yet: %s" % what}
 
 
@@ -51,7 +40,10 @@ static func sample(question: String, args := {}) -> Variant:
 	var key := _key(args)
 	if answers.has(key):
 		return answers[key]
-	return answers.get("", null)
+	if args.size() == 1 and answers.has("%s %s" % [args.keys()[0], key]):
+		return answers["%s %s" % [args.keys()[0], key]]
+	# A sample knows the answer to a question asked a little differently only by its first words.
+	return answers.get(key.left(maxi(key.rfind(" "), 0)), answers.get("", null))
 
 
 static func _key(args: Dictionary) -> String:

@@ -9,6 +9,7 @@ const Tips := preload("kit/tips.gd")
 const Sound := preload("kit/sound.gd")
 const KitWindow := preload("kit/window.gd")
 const ListMenu := preload("kit/list_menu.gd")
+const Popup_ := preload("kit/popup.gd")
 const Answers := preload("answers.gd")
 
 ## The player wants to see a cell of the map.
@@ -145,7 +146,7 @@ func any_open() -> bool:
 func escape() -> void:
 	for number in range(_over.get_child_count() - 1, -1, -1):
 		var top := _over.get_child(number)
-		if top is ListMenu:
+		if top is ListMenu or top is Popup_:
 			top.queue_free()
 			return
 		if top is KitWindow and top.is_processing() and top.closes:
@@ -169,6 +170,16 @@ func open_list(field: Control, list: Array, now: Variant, picked: Callable) -> v
 	made.now = now
 	made.picked = picked
 	_over.add_child(made)
+
+
+## Opens a small card under a button (kit/popup.gd).
+func open_popup(field: Control, fill: Callable, typing := false) -> void:
+	var made := Popup_.new()
+	made.under = field.get_global_rect()
+	made.fill = fill
+	_over.add_child(made)
+	if typing:
+		made.start_typing()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

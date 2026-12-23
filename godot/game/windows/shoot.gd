@@ -41,9 +41,16 @@ func _ready() -> void:
 	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(back)
+	_play(Answers.game)
 	for shot in shots:
 		await _shoot(shot)
 	get_tree().quit()
+
+
+## Answers with the samples of a game, on the land it was played on.
+func _play(game: String) -> void:
+	Answers.game = game
+	Core.open("res://data/starts/%s.json" % {"early": "poland-1868", "late": "poland-1968"}[game])
 
 
 func _shoot(shot: String) -> void:
@@ -61,7 +68,7 @@ func _shoot(shot: String) -> void:
 	var shown: Control = null
 	for each in told:
 		match each[0]:
-			"game": Answers.game = each[1]
+			"game": _play(each[1])
 			"bar": stage.furnish()
 			"window":
 				var args := {}
@@ -70,14 +77,14 @@ func _shoot(shot: String) -> void:
 						var c: PackedStringArray = more[1].split(":")
 						args[more[0]] = Vector2i(int(c[0]), int(c[1]))
 					elif more[0].begins_with("set."):
-						args[more[0].substr(4)] = str_to_var(more[1])
+						args[more[0].substr(4)] = str_to_var(more[1].replace("_", " "))
 				shown = stage.open(each[1], args)
 			"scene":
 				shown = load("res://game/" + each[1]).new()
 				shown.set("stage", stage)
 				for more in told:
 					if more[0].begins_with("set."):
-						shown.set(more[0].substr(4), str_to_var(more[1]))
+						shown.set(more[0].substr(4), str_to_var(more[1].replace("_", " ")))
 				stage.root.add_child(shown)
 				stage.root.move_child(shown, 2)
 			"press":
@@ -90,9 +97,16 @@ func _shoot(shot: String) -> void:
 			"point":
 				var p: PackedStringArray = each[1].split(":")
 				stage.point(Vector2(float(p[0]), float(p[1])))
+			"tree":
+				await _frames(20)
+				_tell(stage.root, each[1].replace("_", " "), 0)
 			"wait":
 				await _frames(int(each[1]))
-	await _frames(5)
+	for pass_ in 3:
+		await _frames(3)
+		if shown != null and is_instance_valid(shown) and shown.has_method("refresh"):
+			shown.refresh()
+	await _frames(24)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, parts[0]])
 	print("SHOT ", parts[0])
@@ -111,3 +125,20 @@ func _button(from: Node, words: String) -> Button:
 		if found != null:
 			return found
 	return null
+
+
+## Prints the pieces under the first one of this kind, each with where it stands and how much room it wants.
+func _tell(from: Node, kind: String, depth: int) -> void:
+	if depth == 0 and not (from.get_class().contains(kind) or str(from.get("text")).begins_with(kind)):
+		for child in from.get_children():
+			_tell(child, kind, 0)
+		return
+	if from is Control and from.is_visible_in_tree():
+		if depth == 0:
+			var over := from
+			for up in 5:
+				over = over.get_parent()
+				print("in ", over.get_class(), " ", over.size.round(), " wants ", over.get_combined_minimum_size().round())
+		print("  ".repeat(depth), from.get_class(), " ", from.position.round(), " ", from.size.round(), " wants ", from.get_combined_minimum_size().round(), " ", from.get("text") if from.get("text") != null else "")
+		for child in from.get_children():
+			_tell(child, kind, depth + 1)
