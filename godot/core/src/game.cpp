@@ -55,7 +55,7 @@ Value Game::save() const {
 
 void Game::advance(double seconds) {
     begin_due();
-    if (waiting()) return;
+    if (waiting() || std::any_of(modules_.begin(), modules_.end(), [](const auto& one) { return one->holds(); })) return;
     const double months = clock.months_in(seconds);
     if (months <= 0) return;
     for (const auto& module : modules_) module->roll(months);
@@ -65,12 +65,15 @@ void Game::advance(double seconds) {
     begin_due();
 }
 
+void Game::roll(double months) {
+    for (const auto& module : modules_) module->roll(months);
+}
+
 void Game::play_months(int months, int frames) {
     clock.seconds = 0.0;
     begin_due(false);
     for (int i = 0; i < months; ++i) {
-        for (int frame = 0; frame < frames; ++frame)
-            for (const auto& module : modules_) module->roll(1.0 / frames);
+        for (int frame = 0; frame < frames; ++frame) roll(1.0 / frames);
         due_.push_back(++clock.months);
         begin_due(false);
     }

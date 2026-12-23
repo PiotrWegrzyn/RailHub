@@ -40,6 +40,8 @@ public:
 
     Stations& stations() { return stations_; }
     const Stations& stations() const { return stations_; }
+    Shares& shares() { return shares_; }
+    const Shares& shares() const { return shares_; }
     // How angry people are with the company for moving their buildings.
     int anger() const { return anger_; }
 
