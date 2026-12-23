@@ -4,6 +4,8 @@
 ##         [--size=1280x800] [--scale=2] [--game=early] SHOT ...
 ##
 ## A SHOT is a name, then what to show: name,window=station,cell=12:30,point=400:300,press=Text,game=late.
+## `live` asks the core instead of the samples, played on to a date with these words (live=1875)
+## or to where the year's cards are picked (live=picks).
 ## Each `press` clicks the button whose words hold that text; `set.NAME=VALUE` sets a variable of the window.
 extends Node
 
@@ -65,8 +67,9 @@ func _shoot(shot: String) -> void:
 	if stage != null:
 		stage.queue_free()
 		await get_tree().process_frame
-	if _playing != _first:
+	if _playing != _first or not Answers.samples_only:
 		_play(_first)
+	Answers.samples_only = true
 	stage = Stage.new()
 	stage.still = true
 	add_child(stage)
@@ -75,6 +78,16 @@ func _shoot(shot: String) -> void:
 		match each[0]:
 			"game": _play(each[1])
 			"bar": stage.furnish()
+			"live":
+				Answers.samples_only = false
+				Core.act("pause", {"paused": false})
+				for step in 1200:
+					if each[1] == "" or each[1] == "picks" and Core.ask("boards").choosing != null or Core.ask("bar").date.contains(each[1]):
+						break
+					if each[1] == "picks":
+						Core.advance(2.0)
+					else:
+						Core.play_months(1)
 			"window":
 				var args := {}
 				for more in told:
