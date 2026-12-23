@@ -47,6 +47,14 @@ from railroads.ui.main_menu import (
 )
 from railroads.ui.station_stock import CATEGORIES
 from railroads.ui.station_window import FACILITIES_HELP, FACILITY_EFFECTS
+from railroads.ui.waiting_screen import (
+    JOKE_SECONDS,
+    RANDOM_JOKES,
+    TIP_SECONDS,
+    TIPS,
+    WORK,
+    WORK_SECONDS,
+)
 
 OUT = ROOT / "godot" / "game" / "windows" / "data" / "words.json"
 
@@ -150,6 +158,14 @@ def main() -> None:
             "facility_reach": REACH,
             "shed_levels": SHED_LEVELS,
             "shed_stalls": SHED_STALLS,
+        },
+        "waiting": {
+            "jokes": RANDOM_JOKES,
+            "work": WORK,
+            "tips": TIPS,
+            "joke_seconds": JOKE_SECONDS,
+            "work_seconds": WORK_SECONDS,
+            "tip_seconds": TIP_SECONDS,
         },
         "eras": [
             {"level": era.level, "brings": era_brings(number)}
