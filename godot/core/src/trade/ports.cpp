@@ -69,7 +69,6 @@ Need need_of(Good good) { return named<Need>(name_of(good)); }
 
 void Ports::load(const Value& read) {
     version_ = built_.version();
-    std::vector<Cell> known;
     for (const Value& one : read.list()) {
         Port port;
         for (const Value& slot : one["slots"].list())
@@ -78,16 +77,11 @@ void Ports::load(const Value& read) {
         for (const auto& [good, to] : one["ships"].dict()) port.ships.emplace_back(named<Good>(good), to.cell());
         port.store = amounts_from<Good>(one["store"]);
         port.landed = amounts_from<Good>(one["landed"]);
-        if (const Value* month = one.find("month")) {
-            port.month = {amounts_from<Good>((*month)["gives"]), amounts_from<Need>((*month)["takes"]),
-                          amounts_from<Need>((*month)["stores"])};
-            known.push_back(one["cell"].cell());
-        }
+        const Value& month = one["month"];
+        port.month = {amounts_from<Good>(month["gives"]), amounts_from<Need>(month["takes"]), amounts_from<Need>(month["stores"])};
         at_.emplace_back(one["cell"].cell(), std::move(port));
     }
     draw_new();
-    for (auto& [cell, port] : at_)
-        if (std::ranges::find(known, cell) == known.end()) port.month = {gives_at(cell), takes_at(cell), stores_at(cell)};
 }
 
 Value Ports::value() const {

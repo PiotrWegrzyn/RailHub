@@ -93,12 +93,11 @@ void Trade::save(Dict& start) const {
                                                 {"pay", pilgrims_.pay}}}});
 }
 
-// The towns are counted anew, and the ports begin a month with what they give and want now.
+// The towns are counted anew.
 void Trade::moved(Dict& saved, const Move& move) const {
     Dict& trade = saved["trade"].dict();
     trade.set("towns", Value());
     trade.set("towns_of", List());
-    for (Value& port : trade["ports"].list()) port.dict().set("month", Value());
     Economy::move(trade["economy"].dict(), move);
 }
 
