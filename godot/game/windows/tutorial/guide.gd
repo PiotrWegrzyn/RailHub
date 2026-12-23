@@ -316,10 +316,14 @@ func _fly(delta: float) -> void:
 		_flight = {}
 
 
-## Takes the tutorial off the screen: the game goes on freely.
-func _end() -> void:
+## Nothing stays locked in the game after this one, wherever the tutorial was left.
+func _exit_tree() -> void:
 	Spotlight.wanted = []
 	Spotlight.working = null
+
+
+## Takes the tutorial off the screen: the game goes on freely.
+func _end() -> void:
 	stage.keep_clear(0.0, 0.0)
 	for piece: Node in [_window, _pointers, _frames]:
 		piece.queue_free()

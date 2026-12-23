@@ -35,7 +35,7 @@ func _ready() -> void:
 	if Saves.game == "":
 		Saves.begin_game()
 	_take_up(_flags().get("kept", {}))
-	if guide == null and _flags().has("tutorial"):
+	if not _flags().has("kept") and _flags().has("tutorial"):
 		_lead({"step": _flags().tutorial, "start": _flags().tutorial})
 	land_wanted.connect(_buy_land, CONNECT_DEFERRED)
 	var parts: Variant = get_parent().get("parts")
