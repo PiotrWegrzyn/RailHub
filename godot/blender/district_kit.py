@@ -72,6 +72,15 @@ def way(degrees: float) -> tuple[float, float]:
     return math.cos(a), math.sin(a)
 
 
+TOWERS = {
+    "radiator": (13.3, 11.8, 9.8),
+    "city_hall": (17.1, 16.0, 9.8),
+    "rose": (11.2, 9.0, 8.8),
+    "fifth": (10.7, 9.7, 9.5),
+    "park": (15.2, 8.4, 7.7),
+    "broad": (10.2, 9.4, 8.5),
+}
+"""The ground of the skyscrapers: from the middle of each to its sides, to its front and to its back, in metres."""
 ROOM = {
     "stall": (1.6, 2.9),
     "market_hall": (4.6, 6.6),
@@ -117,10 +126,7 @@ ROOM = {
     "woodpile": (1.2, 3.1),
     "hen_house": (2.3, 1.6),
     "picnic": (1.8, 1.9),
-    **{
-        f"tower_{kind}": (6.6, 5.8)
-        for kind in ("radiator", "city_hall", "rose", "fifth", "park", "broad")
-    },
+    **{f"tower_{kind}": (aside, max(reach)) for kind, (aside, *reach) in TOWERS.items()},
     "garden_seat": (3.7, 1.1),
     "motor_cab": (2.0, 1.0),
     "tourer": (2.0, 1.0),
@@ -330,9 +336,12 @@ class District:
                 self.ground.box("flags", (low, first - 0.4), (high, start + 0.4))
         return spots
 
-    def tower(self, kind: str, x: float, y: float) -> None:
-        """A skyscraper, its front to the lower left on a line and its side to the lower right."""
-        self.things.append((f"tower_{kind}_0", x, y, LOWER_RIGHT, 0.0, 1.0))
+    def tower(self, kind: str, x: float, y: float) -> tuple[Spot, Spot]:
+        """A skyscraper, its front to the lower left on one line and its side to the lower right on another. Gives back the ground it
+        takes."""
+        aside, before, behind = TOWERS[kind]
+        self.things.append((f"tower_{kind}_0", x + before, y - aside, LOWER_RIGHT, 0.0, 1.0))
+        return (x, y - 2 * aside), (x + before + behind, y)
 
     # Things -----------------------------------------------------------------------------------
 

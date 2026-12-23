@@ -17,6 +17,7 @@ in: empty that when the game's own models change.
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
 import json
 import math
@@ -34,7 +35,7 @@ import numpy as np
 from estate_things import ESTATE_THINGS
 from PIL import Image
 
-from railroads.ui.pixel.art import garden_fences, lit_scene, market_things
+from railroads.ui.pixel.art import deco_towers, garden_fences, lit_scene, market_things, tower_parts
 from railroads.ui.pixel.art.lit_scene import CLEAR, LYING, UNSEEN, Paint, Scene, Stuff
 from railroads.ui.pixel.art.plot_things import PLOT_THINGS
 from railroads.ui.pixel.art.street_life import LIGHTS, PASSERS, built
@@ -42,18 +43,20 @@ from railroads.ui.pixel.art.street_parts import facing
 
 PATCH_PX, SHEET = 44.0, 4096
 """Pixels a metre of a patch and the width of the picture they lie in."""
-TOWER_PX = 26.0
+TOWER_PX = 22.0
 """Pixels a metre of a skyscraper's patches, which nobody comes as near to."""
 TOWERS = {
-    "tower_radiator": "deco_towers.radiator_building",
-    "tower_city_hall": "deco_towers.city_hall",
-    "tower_rose": "slim_towers.rose_hill",
-    "tower_fifth": "slim_towers.fifth_avenue",
-    "tower_park": "slim_towers.park_avenue",
-    "tower_broad": "slim_towers.broad_street",
+    "tower_radiator": ("deco_towers.radiator_building", 103.0),
+    "tower_city_hall": ("deco_towers.city_hall", 121.0),
+    "tower_rose": ("slim_towers.rose_hill", 127.0),
+    "tower_fifth": ("slim_towers.fifth_avenue", 136.0),
+    "tower_park": ("slim_towers.park_avenue", 152.0),
+    "tower_broad": ("slim_towers.broad_street", 151.0),
 }
-"""The game's slender skyscrapers. They have a front, looking where a home's does, and a side on its right, and no others: the scene is
-only ever seen from there."""
+"""The game's slender skyscrapers and how many metres high each stands. The game has to fit them into half a hex, so its own have storeys
+of a metre and a half and end at some 60 metres, less than half as high as they are beside its houses. Here the first two stand as high as
+the real ones, whose floors they have, and the rest, which have fewer floors than theirs, as high as so many floors of 3.5 to 4 metres
+are. They have a front, looking where a home's does, and a side on its right, and no others: the scene is only ever seen from there."""
 CREASE = math.cos(math.radians(50))
 """Faces that meet at less than this are smoothed into one another."""
 PAVED = 0.05
@@ -242,7 +245,41 @@ def market_hall(s: Scene, look: int) -> None:
     s.face(floor, Paint((176, 166, 146), Stuff.ASHLAR), (0, 0, 1))
 
 
+def city_hall(s: Scene) -> None:
+    """The game's city hall, with steps up to its columns that a person can climb, and its panes before the walls they stand in: the game
+    paints them over those, in the same plane."""
+    size = s._frames[-1].m[2][2]
+
+    def portico(s: Scene, half: float, back: float, high: float) -> None:
+        out, u, step = back + 1.5, (-half - 0.15, half + 0.15), 0.16 / size
+        many = round(0.45 / step)
+        for k in range(many):
+            reach = (back, out + 0.12 + (many - k) * 0.32 / size)
+            s.box((-half - 0.3, half + 0.3), reach, (step * k, step * (k + 1)), deco_towers.STEPS)
+        lit = tower_parts.glow((232, 160, 84), 0.9)
+        s.box((-half, half), (back - 0.2, back + 0.1), (0.4, high), lit)
+        hall, bronze = tower_parts.Side(s, (-half, back + 0.1)), Paint((96, 72, 50))
+        head = 0.45 + 2.7 / size
+        hall.patch((0.0, 2 * half), (head, head + 0.3 / size), bronze, 0.03)
+        for at in tower_parts.marks(2 * half, 24):
+            hall.patch((at - 0.05 / size, at + 0.05 / size), (0.45, head), bronze, 0.02)
+        for at in tower_parts.marks(2 * half - 0.7, 7):
+            s.post(at - half + 0.35, out - 0.35, (0.45, high), 0.2, deco_towers.SANDSTONE_PIER)
+        s.box(
+            u, (back - 0.2, out), (high, high + 1.1), deco_towers.SANDSTONE, deco_towers.HALL_ROOF
+        )
+        front, long = tower_parts.Side(s, (u[0], out)), u[1] - u[0]
+        front.patch((0.0, long), (high + 0.25, high + 0.75), deco_towers.TILE_YELLOW, 0.03)
+        band = (high + 0.28, high + 0.72)
+        deco_towers._zigzag(front, long, band, 14, deco_towers.TILE_RED, 0.05)
+
+    grid = dataclasses.replace(deco_towers.HALL_GRID, deep=0.17)
+    with replaced.multiple(deco_towers, _portico=portico, HALL_GRID=grid):
+        deco_towers.city_hall(s)
+
+
 MENDED: dict[str, Callable[..., None]] = {
+    "deco_towers.city_hall": city_hall,
     "park_things.bandstand": bandstand,
     **{kind: brought_down(kind) for kind in ("market_things.stall", "square_things.flower_seller")},
     "market_things.market_hall": market_hall,
@@ -271,16 +308,48 @@ def patch(faces: lit_scene._Faces, face: int, points: Points, corners: slice, px
     return Patch(picture, corners, s / wide, 1 - t / high)
 
 
+def showing(faces: lit_scene._Faces, px: float = 6.0) -> set[int]:
+    """Which faces of a skyscraper show from where the scene looks at it, its front to the lower left and its side to the lower right.
+    The rest, at its back and within it behind its windows, only keep the sun out."""
+    across, up, back = np.array(((1, -1, 0), (-1, -1, 2), (1, 1, 1))) / np.sqrt(((2,), (6,), (3,)))
+    flat = np.stack([faces.points @ across, faces.points @ up], 1) * px
+    low = np.floor(flat.min(0))
+    wide, high = np.ceil(flat.max(0) - low).astype(int) + 1
+    flat, deep = flat - low, faces.points @ back
+    nearest, which = np.full((high, wide), -np.inf), np.full((high, wide), -1)
+    for k, (start, count) in enumerate(zip(faces.starts, faces.counts, strict=True)):
+        ring = slice(start, start + count)
+        if faces.flags[k] & UNSEEN or (faces.sided[k] and faces.normal[k] @ back < 0.01):
+            continue
+        for a, b, c in np.array(cut(faces.points[ring], faces.normal[k])).reshape(-1, 3) + start:
+            three = flat[[a, b, c]]
+            (x0, y0), (x1, y1) = three.min(0).astype(int), three.max(0).astype(int) + 1
+            box = slice(y0, y1), slice(x0, x1)
+            y, x = np.mgrid[box] + 0.5
+            (p, q), (r, s) = flat[b] - flat[a], flat[c] - flat[a]
+            if abs(area := p * s - q * r) < 1e-9:
+                continue
+            u = ((x - flat[a, 0]) * s - (y - flat[a, 1]) * r) / area
+            v = ((y - flat[a, 1]) * p - (x - flat[a, 0]) * q) / area
+            z = deep[a] + u * (deep[b] - deep[a]) + v * (deep[c] - deep[a])
+            new = (u >= 0) & (v >= 0) & (u + v <= 1) & (z > nearest[box])
+            nearest[box] = np.where(new, z, nearest[box])
+            which[box] = np.where(new, k, which[box])
+    return set(np.unique(which).tolist())
+
+
 def meshed(
-    build: Callable[[Scene], None], size: float = 1.0, px: float = PATCH_PX
+    build: Callable[[Scene], None], size: float = 1.0, px: float = PATCH_PX, whole: bool = True
 ) -> tuple[Mesh, list[Patch]]:
-    """One of the game's models as triangles, `size` times its size, and the patches its faces wear."""
+    """One of the game's models as triangles, `size` times its size, and the patches its faces wear, all of them or only those that show
+    where it stands."""
     s = Scene()
     facing(135.0)
     with s.placed(scale=size):
         build(s)
     ropes(s)
     faces = lit_scene._turned(s, 0.0, False)
+    dressed = set(range(len(faces.starts))) if whole else showing(faces)
     at, normal, colour, thing, patches = [], [], [], [], []
     many = 0
     for k, (start, count) in enumerate(zip(faces.starts, faces.counts, strict=True)):
@@ -300,7 +369,7 @@ def meshed(
         # The game's lofts turn a flat ring, such as a basin's rim, down as often as up.
         if not faces.sided[k] or way[2] < -0.9999:
             sides.append((ring[fan][::-1], -way))
-        plain = kind == Stuff.PLAIN or faces.flags[k] & CLEAR
+        plain = kind == Stuff.PLAIN or faces.flags[k] & CLEAR or k not in dressed
         for points, out in sides:
             corners = slice(many, many + len(points))
             tone = faces.colour[k] if plain else np.full(3, 255.0)
@@ -316,11 +385,11 @@ def meshed(
     where, way = np.concatenate(at), np.concatenate(normal)
     way = smoothed(where, way, np.concatenate(thing))
     turned = lambda p: p[:, [0, 2, 1]].astype(np.float32)
-    whole = shown(np.concatenate(colour))
+    tones = shown(np.concatenate(colour))
     # Mirroring y into z turns every triangle inside out, so each is read backwards.
     back = np.arange(many).reshape(-1, 3)[:, ::-1].ravel()
     return Mesh(
-        turned(where)[back], turned(way)[back], whole[back], np.zeros((many, 2), np.float32)
+        turned(where)[back], turned(way)[back], tones[back], np.zeros((many, 2), np.float32)
     ), patches
 
 
@@ -427,12 +496,14 @@ def write(path: Path, meshes: dict[str, Mesh]) -> None:
 
 
 class Thing(NamedTuple):
-    """What builds one of the game's models, in which of its looks, or in its only one, and how many times its true size."""
+    """What builds one of the game's models, in which of its looks, or in its only one, and how many times its true size, or how many
+    metres high where the game has it too low."""
 
     build: str
     look: int | None
     size: float = 1.0
     px: float = PATCH_PX
+    high: float = 0.0
 
 
 def things() -> dict[str, Thing]:
@@ -449,15 +520,30 @@ def things() -> dict[str, Thing]:
         found |= {f"{kind}_{look}": Thing(kind, look, size) for look in range(looks)}
     lamps = {"gas": "street_lamps.gas_lamp", **LIGHTS}
     found |= {f"lamp_{kind}_0": Thing(build, None) for kind, build in lamps.items()}
-    return found | {f"{kind}_0": Thing(build, None, px=TOWER_PX) for kind, build in TOWERS.items()}
+    towers = TOWERS.items()
+    return found | {
+        f"{kind}_0": Thing(build, None, 1.0, TOWER_PX, z) for kind, (build, z) in towers
+    }
+
+
+def height(build: Callable[[Scene], None]) -> float:
+    """How high the game has one of its models."""
+    s = Scene()
+    build(s)
+    ropes(s)
+    return max(z for _, _, z in s.corners)
 
 
 def model(thing: Thing, kept: Path | None = None) -> tuple[Mesh, list[Patch]]:
     if kept and kept.exists():
         return pickle.loads(kept.read_bytes())
     build = MENDED.get(thing.build) or built(thing.build)
+    size = thing.high / height(build) if thing.high else thing.size
     made = meshed(
-        build if thing.look is None else lambda s: build(s, thing.look), thing.size, thing.px
+        build if thing.look is None else lambda s: build(s, thing.look),
+        size,
+        thing.px,
+        not thing.high,
     )
     if kept:
         kept.write_bytes(pickle.dumps(made))
