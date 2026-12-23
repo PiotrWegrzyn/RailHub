@@ -13,7 +13,7 @@ def note(saved: SavedGame) -> object:
     found = {}
     for cell in railway.stations():
         goods = railway.station_goods(cell)
-        found[cell] = store(goods) | {
+        found[cell] = store(saved.game.growth, cell, goods) | {
             "room": {
                 good: goods.room(good) for good in goods.freight() if goods.held(good) > EPSILON
             },

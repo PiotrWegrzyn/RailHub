@@ -58,6 +58,8 @@ public:
     Goods brought, stockpile, reserved;
     By<Good, Parcels> origins;  // where what trains brought came from
 
+    bool traded = false;  // whether it took part in last month's trade where it stands
+
     // What its room is counted in: Trade::store sets both to what they are now.
     int cars = 0;
     int generation = 1;
@@ -83,7 +85,6 @@ public:
     const Moved& moved() const { return moving_; }
     const std::vector<Moved>& months_moved() const { return months_moved_; }  // before it, the latest last
     void count_month(Goods got);
-    bool counted() const { return !months_got_.empty(); }  // whether it has stood as a month turned
     // A month on average over the last so many it counted.
     Moved went(int months) const;
     Goods came(int months, int ago = 0) const;
