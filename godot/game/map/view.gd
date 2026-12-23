@@ -28,6 +28,8 @@ var span := 900.0
 var target := Vector3.ZERO
 ## Whether the wheel turns what the player holds rather than zooms.
 var wheel_held := false
+## Whether the arrow keys lead from one place found to the next rather than move the map.
+var arrows_held := false
 ## The part of the plain the middle of the picture keeps within.
 var bounds := Rect2()
 var _wheel := 0.0
@@ -105,7 +107,7 @@ func dots() -> float:
 
 
 func _process(delta: float) -> void:
-	if get_viewport().gui_get_focus_owner() == null and get_window().has_focus():
+	if not arrows_held and get_viewport().gui_get_focus_owner() == null and get_window().has_focus():
 		var pushed := Vector2.ZERO
 		for key: Key in ARROWS:
 			if Input.is_key_pressed(key):

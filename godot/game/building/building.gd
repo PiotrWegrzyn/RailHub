@@ -82,7 +82,6 @@ func take(wanted: String, with := {}) -> void:
 		_stop()
 	tool = wanted
 	args = with
-	_map.view.wheel_held = placing()
 	_stale = true
 
 
@@ -129,6 +128,7 @@ func _process(delta: float) -> void:
 		_stale = false
 		_preview()
 	_note.stand(_map.pointer() if _over != null else Vector2.INF)
+	_map.view.wheel_held = placing() and _over != null
 	_pointed.cell = _map.hovered
 	_pointed.placing = tool in ["station", "move_station"]
 	_pointed.covered = opened != null or _map.selected != null

@@ -125,6 +125,7 @@ func lens(wanted: String, good := "", gaps := true) -> void:
 ## Draws a line round each of these cells, until the next time; none takes them away.
 func outline(cells: Array, colour := FOUND) -> void:
 	marks.each("outlined", cells, colour)
+	view.arrows_held = colour == FOUND and not cells.is_empty()
 
 
 ## Points out one of the cells outlined, the one the player was taken to; none for null.
