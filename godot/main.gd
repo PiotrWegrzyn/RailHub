@@ -236,6 +236,7 @@ func _ready() -> void:
 				moving.start(self, track, stops, cm)
 				moving.run_for(maxf(train_time, 0.0))
 				moving.running = shot == "" or bench or OS.has_feature("movie")
+			_stand_signals(track, lines)
 	elif squares:
 		_fine_town()
 		_place("station_1850", station_at + Basis(Vector3.UP, station_yaw) * Vector3(0, 0, -7.6), station_yaw)
@@ -2308,6 +2309,26 @@ func _layout_trains(lines: Array[Curve3D]) -> void:
 		_consist(branch, stop + 14.0, ["eng_general", "tnd_general", riders, riders])
 		if _model_mesh("eng_general_jupiter") != null:
 			_consist(branch, stop - 34.0, ["eng_general_jupiter", "tnd_general_jupiter", riders, riders])
+
+
+## The semaphores of the line. In a picture without a time its trains stand where they were put, so a set of running ones
+## is made only to tell where they would wait.
+func _stand_signals(track: Node3D, lines: Array[Curve3D]) -> void:
+	if not train_names.is_empty() or _model_mesh("semaphore") == null or _model_mesh("semaphore_arm") == null:
+		return
+	var trains := moving
+	if trains == null:
+		moving = Trains.new()
+		add_child(moving)
+		_layout_trains(lines)
+		moving.start(self, track, stops, cm)
+		moving.running = false
+	var signals := preload("res://signals.gd").new()
+	add_child(signals)
+	signals.stand(self, moving, stops)
+	if trains == null:
+		moving.free()
+		moving = null
 
 
 ## How far a vehicle's buffers or couplings reach ahead of its origin, and behind it.
