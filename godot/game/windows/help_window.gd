@@ -49,14 +49,6 @@ func head() -> Dictionary:
 	return {"title": "Help", "icon": Icons.QUESTION_CIRCLE, "subtitle": "Buildings, goods and engines"}
 
 
-func step_back() -> bool:
-	if query == "":
-		return false
-	query = ""
-	refresh()
-	return true
-
-
 func build(ui: Rows) -> void:
 	_count()
 	var whole := ui.row({"gap": 14, "down": true})

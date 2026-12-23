@@ -23,6 +23,7 @@ var _choosing := false
 func _init() -> void:
 	stands = Stands.WHOLE
 	scrolls = false
+	keeps = ["board"]
 
 
 func head() -> Dictionary:
@@ -40,10 +41,6 @@ func refresh() -> void:
 		board = "supply"
 	closes = not choosing
 	super()
-
-
-func step_back() -> bool:
-	return _choosing
 
 
 func build(ui: Rows) -> void:
@@ -68,8 +65,7 @@ func foot(ui: Rows) -> void:
 	var line := ui.row({"gap": 10})
 	if board == "demand":
 		line.button("%s  Production" % Icons.ARROW_LEFT, func() -> void: board = "supply", {"tip": "Back to the supply cards, to pick others"})
-	line.text("The game waits until you pick%sno tile more than %d levels above the lowest on its board" % [Words.DOT, Told.words().most_apart], "muted small", {"stand": "middle"})
-	line.push()
+	line.text("The game waits until you pick%sno tile more than %d levels above the lowest on its board" % [Words.DOT, Told.words().most_apart], "muted small", {"stand": "middle", "wrap": true})
 	line.text("The picks go up on 1 January %d" % _told.choosing, "muted", {"stand": "middle"})
 	line.button("Confirm", _confirm, {"look": "Main", "off": not _told[board].can_confirm, "name": "confirm_cards", "width": 170,
 		"tip": "" if _told[board].can_confirm else "Pick your cards first"})

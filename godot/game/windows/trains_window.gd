@@ -70,13 +70,6 @@ func close() -> void:
 	super()
 
 
-func step_back() -> bool:
-	if maximized:
-		maximized = false
-		return true
-	return false
-
-
 ## Every station with what it has and wants, asked for only now and then, as there may be many.
 func stations() -> Array:
 	var now := Time.get_ticks_msec() / 1000.0

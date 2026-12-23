@@ -21,6 +21,10 @@ enum Stands { WHOLE, MIDDLE, SIDE, DIALOG, MENU, FREE }
 const TILE := 42.0
 const FILLED_EVERY := 0.15
 const TIME := 0.14
+## What of where the player moved a window and how big they made it lasts to its next opening.
+const PLACED: Array[String] = ["_moved", "_was_moved", "_grown"]
+## The least a window can be made.
+const LEAST := Vector2(340, 240)
 ## The room left inside what scrolls for the shadows of its buttons, which it would cut off.
 const SHADOW := 5.0
 
@@ -34,6 +38,8 @@ var most := 0.0
 ## Whether its page scrolls as one; if not, it lays its page out itself, down to the foot.
 var scrolls := true
 var closes := true
+## The names of what is chosen in it that lasts to its next opening in the same game.
+var keeps: Array[String] = []
 ## The upper right corner of a menu.
 var corner := Vector2.ZERO
 var stage: Node
@@ -50,6 +56,9 @@ var _since := 0.0
 var _dragged := false
 var _moved := Vector2.ZERO
 var _was_moved := false
+## How much bigger than it is by itself the player made it.
+var _grown := Vector2.ZERO
+var _grip: Control
 
 
 ## What stands on its wood: {title, icon, lamps: [lit, total], subtitle, count, buttons: [[icon, what it does, action], ...]}
@@ -63,11 +72,6 @@ func build(_ui: Rows) -> void:
 
 func foot(_ui: Rows) -> void:
 	pass
-
-
-## Called by Escape: closes what is open in it first and says so, else the window itself closes.
-func step_back() -> bool:
-	return false
 
 
 func _ready() -> void:
@@ -117,6 +121,10 @@ func _ready() -> void:
 	_foot = VBoxContainer.new()
 	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	held.add_child(_foot)
+	if stands in [Stands.MIDDLE, Stands.SIDE, Stands.FREE] and wanted.y > 0.0:
+		_grip = Grip.new()
+		_grip.dragged = _resize
+		add_child(_grip)
 	refresh()
 	_lay()
 	_come()
@@ -174,6 +182,42 @@ class Tile extends "bit.gd":
 		write_middle(size / 2.0, data, Palette.BONE, 18)
 
 
+## The corner it is made bigger and smaller by.
+class Grip extends "bit.gd":
+	var dragged: Callable
+	var _held := false
+
+	func _init() -> void:
+		mouse_default_cursor_shape = Control.CURSOR_FDIAGSIZE
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		size = Vector2(20, 20)
+		data = true
+
+	func _draw() -> void:
+		for k in 3:
+			var out := 5.0 + 4.0 * k
+			draw_line(Vector2(size.x - 4.0, size.y - out), Vector2(size.x - out, size.y - 4.0), Palette.BRONZE_LIGHT, 1.3, true)
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			_held = event.pressed
+			accept_event()
+		elif event is InputEventMouseMotion and _held:
+			dragged.call(event.relative)
+
+
+## Makes it so much bigger, its upper left corner staying where it is.
+func _resize(by: Vector2) -> void:
+	var least := _wood.get_combined_minimum_size().max(LEAST)
+	var now := _wood.size
+	by = (now + by).clamp(least, (size - _wood.position - Vector2(8, 8)).max(least)) - now
+	_grown = now + by - wanted
+	if stands == Stands.MIDDLE:
+		_moved.x += by.x / 2.0
+		_was_moved = true
+	_lay()
+
+
 ## Puts the window in its place, as tall as what it holds where it has no height of its own.
 func _lay() -> void:
 	var screen := size
@@ -192,7 +236,7 @@ func _lay() -> void:
 	if most > 0.0:
 		room = minf(room, most)
 	var across := right - left if stands in [Stands.MIDDLE, Stands.DIALOG] else screen.x
-	var box := Vector2(minf(wanted.x, across - 16.0), minf(wanted.y, room))
+	var box := (wanted + _grown).min(Vector2(across - 16.0, room))
 	if wanted.y <= 0.0:
 		_wood.size.x = box.x
 		var over := _wood.get_combined_minimum_size().y
@@ -212,6 +256,8 @@ func _lay() -> void:
 	if _was_moved:
 		_wood.position = (_wood.position + _moved).clamp(Vector2(40.0 - box.x, top - 20.0), screen - Vector2(40, 60))
 	_wood.position = _wood.position.round()
+	if _grip != null:
+		_grip.position = _wood.position + _wood.size - _grip.size
 
 
 ## Where the upper left corner of a window this big that `stands` FREE stands on the screen.

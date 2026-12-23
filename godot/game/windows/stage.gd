@@ -62,6 +62,9 @@ const LOCKED_WITH: Array[String] = ["boards", "reports", "trains", "stations", "
 const VISIT := 700.0
 const ZOOM_STEP := 1.5
 
+## The keys of the game's own Enter: a dialog's main button.
+const ENTER: Array[Key] = [KEY_ENTER, KEY_KP_ENTER]
+
 ## Whether windows come and go at once, as pictures of them want.
 var still := false
 var root: Control
@@ -79,6 +82,8 @@ var gaps_shown := true
 var guide: Node
 var kept_left := 0.0
 var kept_right := 0.0
+## Asks the building tools to give up what is begun, or the tool in hand; says whether there was anything.
+var give_up := Callable()
 var _under: Control
 var _windows: Control
 var _dialogs: Control
@@ -86,8 +91,12 @@ var _guided: Control
 var _over: Control
 var _tips: Control
 var _open: Dictionary = {}
+## What each window closed leaves to the next one opened by its name (its `keeps`, and where it stood).
+var _left: Dictionary = {}
 var _outlined: Array = []
 var _soon := false
+## The station whose window makes room while the player builds from it.
+var _back_to: Variant = null
 
 
 func _ready() -> void:
@@ -179,15 +188,26 @@ func zoom(by: int) -> void:
 		view.span = clampf(view.span * pow(ZOOM_STEP, -by), GameView.NEAREST, GameView.FURTHEST)
 
 
-## A tool to build with taken in hand from a window, which makes room for the map.
-func take(tool: String, args := {}) -> void:
+## A tool to build with taken in hand from a window, which makes room for the map and says what to click;
+## a station's window is back once the tool is put down.
+func take(tool: String, args: Dictionary, asks: String) -> void:
+	var there := window("station")
 	close_all()
 	build.take(tool, args)
+	_back_to = null if there == null else there.station
+	tell(asks)
 
 
 ## The building tools put down what was in hand.
 func put_down() -> void:
 	build.dropped()
+	_come_back.call_deferred()
+
+
+func _come_back() -> void:
+	if _back_to != null and not is_open("station"):
+		open("station", {"station": _back_to})
+	_back_to = null
 
 
 ## How far down the screen windows open: under the board with the money and what hangs from it.
@@ -207,9 +227,13 @@ func open(name_: String, args := {}) -> Control:
 		for other in PLACES:
 			if other != name_ and is_open(other):
 				window(other).close()
+	if name_ == "trains" and build != null and build.tool != "":
+		build.take("")
 	if made == null:
 		made = load("res://game/windows/" + WINDOWS[name_]).new()
 		made.stage = self
+		for each: String in _left.get(name_, {}):
+			made.set(each, _left[name_][each])
 		for each in args:
 			made.set(each, args[each])
 		_open[name_] = made
@@ -228,10 +252,10 @@ func open(name_: String, args := {}) -> Control:
 
 func toggle(name_: String, args := {}) -> void:
 	var there := window(name_)
-	if there != null:
-		there.close()
-	else:
+	if there == null:
 		open(name_, args)
+	elif there.closes:
+		there.close()
 	refresh_soon()
 
 
@@ -240,45 +264,62 @@ func is_open(name_: String) -> bool:
 
 
 func _closed(name_: String) -> void:
+	var there: Control = _open[name_]
+	var kept := {}
+	for each: String in there.keeps + KitWindow.PLACED:
+		kept[each] = there.get(each)
+	_left[name_] = kept
 	_open.erase(name_)
 	if guide != null:
 		guide.make_room()
 
 
-func close_all(but: Array = []) -> void:
+## Closes every window that can be closed; says whether there was any.
+func close_all(but: Array = []) -> bool:
+	var any := false
 	for name_ in _open.keys():
 		var there := window(name_)
-		if there != null and name_ not in but:
+		if there != null and there.closes and name_ not in but:
 			there.close()
+			any = true
+	return any
 
 
-func any_open() -> bool:
-	for name_ in _open:
-		if window(name_) != null:
+## The list, card or dialog on top of the windows, or null.
+func _topmost() -> Control:
+	for layer_: Control in [_over, _dialogs]:
+		for number in range(layer_.get_child_count() - 1, -1, -1):
+			var top: Control = layer_.get_child(number)
+			if not top.is_queued_for_deletion() and (top is not KitWindow or top.is_processing()):
+				return top
+	return null
+
+
+## Closes what lies on top, else gives up what is being built, else closes every window; with nothing to
+## close, opens the menu.
+func escape() -> void:
+	var top := _topmost()
+	if top is ListMenu or top is Popup_:
+		top.queue_free()
+	elif top != null:
+		if top.closes:
+			top.close()
+	elif give_up.is_valid() and give_up.call():
+		pass
+	elif not close_all():
+		open("menu")
+
+
+## Presses the main button of the dialog on top; says whether there was one.
+func _enter() -> bool:
+	var top := _topmost()
+	if top == null:
+		return false
+	for button: Button in top.find_children("*", "Button", true, false):
+		if button.theme_type_variation == "Main" and button.is_visible_in_tree() and not button.disabled:
+			button.pressed.emit()
 			return true
 	return false
-
-
-## Closes what lies on top; with nothing to close, opens the menu.
-func escape() -> void:
-	var dialogs := _dialogs.get_children() + _over.get_children()
-	for number in range(dialogs.size() - 1, -1, -1):
-		var top: Node = dialogs[number]
-		if top is ListMenu or top is Popup_:
-			top.queue_free()
-			return
-		if top is KitWindow and top.is_processing() and top.closes:
-			top.close()
-			return
-	if any_open():
-		for name_ in _open.keys():
-			var there := window(name_)
-			if there != null and there.step_back():
-				refresh_soon()
-				return
-		close_all()
-	else:
-		open("menu")
 
 
 func open_list(field: Control, list: Array, now: Variant, picked: Callable) -> void:
@@ -300,13 +341,35 @@ func open_popup(field: Control, fill: Callable, typing := false) -> void:
 		made.start_typing()
 
 
+## A press beside the field typed in ends the typing, as Escape does before all else it does; a press on a
+## window brings it before the others.
+func _input(event: InputEvent) -> void:
+	var field := get_viewport().gui_get_focus_owner() as LineEdit
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+		if field != null and not field.get_global_rect().has_point(event.position):
+			field.release_focus()
+		_bring_forward(event.position)
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and field != null:
+		field.release_focus()
+
+
+func _bring_forward(at: Vector2) -> void:
+	var pressed: Node = on_top(at)
+	while pressed != null and pressed.get_parent() != _windows:
+		pressed = pressed.get_parent()
+	if pressed != null and pressed.get_index() < _windows.get_child_count() - 1:
+		pressed.move_to_front()
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.pressed or bar == null:
 		return
 	if event.keycode == KEY_ESCAPE and not event.echo:
-		if build.tool != "" and not any_open():
+		if build.tool != "" and not give_up.is_valid() and _topmost() == null:
 			return
 		escape()
+	elif event.keycode in ENTER and not event.echo and _enter():
+		pass
 	elif not event.echo and not event.is_command_or_control_pressed() and (build.press(event.keycode) or corner.press(event.keycode)):
 		pass
 	elif event.keycode in KEYS and not event.echo and not event.is_command_or_control_pressed():

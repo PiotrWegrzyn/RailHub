@@ -40,6 +40,8 @@ func _join(tools: Node) -> void:
 	if tools == null or _map == null:
 		return
 	_tools = tools
+	if tools.has_method("give_up"):
+		give_up = tools.give_up
 	lens_picked.connect(func(wanted: String) -> void: _map.lens(wanted, good_shown, gaps_shown))
 	outlined.connect(func(cells: Array) -> void: _map.outline(cells))
 	tool_taken.connect(tools.take)
