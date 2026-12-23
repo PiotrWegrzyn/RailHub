@@ -49,7 +49,7 @@ public:
     Needs from_around(const Market::Post& post) const;
     // The passengers and mail they send, and want, in a month.
     std::array<Load, 2> travellers(const Market::Post& post, bool homes) const;
-    // The most of each good the buildings it gathers from can make in a month.
+    // The most of each good the buildings it gathers from could make last month.
     Goods most_made(const Market::Post& post) const;
 
 private:

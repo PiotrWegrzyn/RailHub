@@ -131,6 +131,7 @@ public:
     Group* find(BuildingKind kind, Cell cell);
     const Group* find(BuildingKind kind, Cell cell) const { return const_cast<Market*>(this)->find(kind, cell); }
     Slice groups_at(Cell cell) const { return groups_on(spot(cell)); }
+    Slice groups_on(int spot) const;
     Want* want_of(const Group& group, Need need);
     const Want* want_of(const Group& group, Need need) const { return const_cast<Market*>(this)->want_of(group, need); }
     Make* make_of(const Group& group, Good good);
@@ -172,7 +173,6 @@ private:
         std::vector<Make> makes;
     };
     void keep_from(const Before& before);
-    Slice groups_on(int spot) const;
 
     const Land& land_;
     int rim_, width_;
