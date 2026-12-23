@@ -123,25 +123,38 @@ bool Market::lay_out(const Constructions& built, const Kinds& kinds, const Ports
     wants.reserve(before.wants.size());
     makes.reserve(before.makes.size());
 
-    std::vector<std::pair<BuildingKind, int>> here;
     const Grid& grid = land_.grid();
-    for (int flat = 0; flat < grid.count(); ++flat) {
-        const Cell cell = grid.cell(flat);
-        const std::vector<Construction>& standing = built.at(cell);
-        if (standing.empty()) continue;
-        here.clear();
-        for (const Construction& one : standing) {
-            const auto* building = std::get_if<Building>(&one);
-            if (building == nullptr) continue;
-            const auto same = std::ranges::find(here, building->kind, &std::pair<BuildingKind, int>::first);
-            if (same != here.end()) ++same->second;
-            else here.emplace_back(building->kind, 1);
-        }
-        std::ranges::sort(here, {}, [](const auto& one) { return order_of(one.first); });
-        for (const auto& [kind, count] : here) add(kind, cell, count, kinds, ports);
-    }
+    for (int flat = 0; flat < grid.count(); ++flat) add_all(grid.cell(flat), built, kinds, ports);
     keep_from(before);
+    for (const Group& was : before.groups)
+        if (find(was.kind, was.cell) == nullptr)
+            for (int i = was.wants.first; i < was.wants.last; ++i)
+                if (const Want& want = before.wants[i]; want.local > 0) left_behind[was.cell][want.need] += want.local;
     return true;
+}
+
+Market Market::apart(const std::vector<Cell>& cells, const Constructions& built, const Kinds& kinds, const Ports& ports) const {
+    Market found(land_);
+    found.version_ = version_;
+    found.year_ = year_;
+    found.patterns_ = patterns_;
+    found.first_on_.assign(static_cast<std::size_t>(spots()), -1);
+    for (const Cell cell : cells) found.add_all(cell, built, kinds, ports);
+    found.keep_from(*this);
+    return found;
+}
+
+void Market::add_all(Cell cell, const Constructions& built, const Kinds& kinds, const Ports& ports) {
+    std::vector<std::pair<BuildingKind, int>> here;
+    for (const Construction& one : built.at(cell)) {
+        const auto* building = std::get_if<Building>(&one);
+        if (building == nullptr) continue;
+        const auto same = std::ranges::find(here, building->kind, &std::pair<BuildingKind, int>::first);
+        if (same != here.end()) ++same->second;
+        else here.emplace_back(building->kind, 1);
+    }
+    std::ranges::sort(here, {}, [](const auto& one) { return order_of(one.first); });
+    for (const auto& [kind, count] : here) add(kind, cell, count, kinds, ports);
 }
 
 void Market::add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports) {
@@ -242,7 +255,7 @@ void Market::list(Group& group) {
     }
 }
 
-void Market::keep_from(const Before& before) {
+void Market::keep_from(const auto& before) {
     std::size_t next = 0;
     for (Group& group : groups) {
         while (next < before.groups.size() && before.groups[next].cell < group.cell) ++next;
@@ -253,6 +266,9 @@ void Market::keep_from(const Before& before) {
         group.traded = was.traded;
         group.wanted = was.wanted;
         group.satisfaction = was.satisfaction;
+        group.owned = was.owned;
+        group.first = was.first;
+        group.reserved = was.reserved;
         for (int i = was.wants.first; i < was.wants.last; ++i)
             if (Want* want = want_of(group, before.wants[i].need)) {
                 const Want& had = before.wants[i];

@@ -52,6 +52,8 @@ public:
     // The middle of a piece, all its tracks together, in metres on the map.
     Path3 middle(const Track& piece);
     std::vector<Span> spans();
+    // Whether wires go on past an end of a piece that has them, in its own cell or the next.
+    bool wired_on(const Track& piece, int point) const;
 
 private:
     using Key = std::tuple<Cell, Ends, int>;

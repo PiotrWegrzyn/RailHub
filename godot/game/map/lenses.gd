@@ -7,9 +7,8 @@ const WIRE: Shader = preload("res://game/map/wire.gdshader")
 const DIM: Shader = preload("res://game/map/dim.gdshader")
 const SIGN: Shader = preload("res://game/map/sign.gdshader")
 const DIMMED := Color(0.05, 0.06, 0.1, 0.55)
-## Cells by how much of all they want their buildings get, from so much of it up; and the edge of those
-## where some of them get nothing.
-const MOODS := [[1.0, Color(0.2, 0.85, 0.25, 0.5)], [0.5, Color(0.95, 0.88, 0.15, 0.5)], [1e-9, Color(1.0, 0.5, 0.1, 0.5)], [0.0, Color(0.9, 0.12, 0.1, 0.5)]]
+## Cells by how satisfied their buildings are, and the edge of those where some of them get nothing.
+const MOODS := {"thriving": Color(0.2, 0.85, 0.25, 0.5), "content": Color(0.95, 0.88, 0.15, 0.5), "short": Color(1.0, 0.5, 0.1, 0.5), "unsatisfied": Color(0.9, 0.12, 0.1, 0.5)}
 const STARVING := Color(0.42, 0.02, 0.02, 0.1)
 ## Every town in a colour of its own, a golden angle from the one before.
 const GOLDEN := 0.381966
@@ -107,18 +106,10 @@ func show_moods(told: Array) -> void:
 	var colours := {}
 	var starving := []
 	for one: Dictionary in told:
-		colours.get_or_add(MOODS[mood(one.share)][1], []).append(one.cell)
+		colours.get_or_add(MOODS[one.mood], []).append(one.cell)
 		if one.starving:
 			starving.append(one.cell)
 	tints.wash("lens", colours, starving, STARVING)
-
-
-## Which of the moods buildings getting such a share of what they want are in.
-static func mood(share: float) -> int:
-	for number in MOODS.size():
-		if share >= MOODS[number][0] * (1.0 - 1e-6):
-			return number
-	return MOODS.size() - 1
 
 
 func show_towns(told: Array) -> void:

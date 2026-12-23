@@ -58,7 +58,11 @@ std::optional<Dict> Works::unpaid(std::optional<double> price, std::string_view 
 
 void Works::enter_stations(Api& api) {
     api.question("station_places", [this](const Args& args) -> Value {
-        if (args.has("station")) return about(args.cell("station"));
+        if (args.has("station")) {
+            const Cell station = args.cell("station");
+            const Station* found = game_.built.station_at(station);
+            return found == nullptr || found->main ? Value() : Value(about(station));
+        }
         return listed(game_.built.stations(), [this](Cell cell) {
             const Reach reach = stations_.reach(cell);
             return Dict{{"cell", cell},
@@ -80,6 +84,7 @@ void Works::enter_stations(Api& api) {
         return with_station(args, [this](Cell station) -> Value {
             if (const auto why = unpaid(stations_.raise_price(station, era()), "station upgrades")) return *why;
             stations_.raise(station);
+            for (const Cell cell : game_.built.station_cells(station)) game_.built.touch(cell);
             return done();
         });
     });

@@ -80,6 +80,7 @@ public:
 
     Moved& moved() { return moving_; }
     const Moved& moved() const { return moving_; }
+    const std::vector<Moved>& months_moved() const { return months_moved_; }  // before it, the latest last
     void count_month(Goods got);
     // A month on average over the last so many it counted.
     Moved went(int months) const;

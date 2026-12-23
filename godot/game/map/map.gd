@@ -14,6 +14,8 @@ const SHADE_FROM := 1.1
 const TREES_FROM := 0.22
 const FLAT_TO := 0.6
 const SHADOWS_FROM := 0.7
+## How far apart the heights are at which the slope of a mountain is looked for under the pointer, in metres.
+const LOOKED_EVERY := 3.0
 const HOVERED := Color(1.0, 1.0, 1.0, 0.9)
 const FOUND := Color(0.3, 0.95, 1.0, 1.0)
 const SELECTED := Color(1.0, 0.85, 0.2, 1.0)
@@ -27,6 +29,7 @@ var woods := MapWoods.new()
 var cards := Cards.new()
 var buildings := MapBuildings.new()
 var lines := MapLines.new()
+var guideways := MapLines.new(true)
 var crossings := MapCrossings.new()
 var stations := MapStations.new()
 var marks := MapMarks.new()
@@ -36,7 +39,7 @@ var lenses := MapLenses.new()
 var supply := MapSupply.new()
 var owned := MapOwned.new()
 var visited := MapVisited.new()
-## The cell under the pointer, or null.
+## The cell under the pointer, or null; none on land that is not the player's yet.
 var hovered: Variant = null
 ## The cell the player looks at, or null.
 var selected: Variant = null
@@ -44,11 +47,10 @@ var selected: Variant = null
 var _plain := Node2D.new()
 var _sun := MapLook.sunlight()
 var _air := MapLook.environment()
+var _months_seen := -1
 var _land_seen := -1
 var _built_seen := -1
 var _ready_now := false
-## Where the pointer is in the window, or INF while it is elsewhere.
-var _mouse := Vector2.INF
 
 
 func _ready() -> void:
@@ -59,7 +61,7 @@ func _ready() -> void:
 	view = GameView.new()
 	add_child(view)
 	buildings.cards = cards
-	for part: MapThings in [buildings, lines, crossings, stations]:
+	for part: MapThings in [buildings, lines, guideways, crossings, stations]:
 		add_child(part)
 	for part: MapThings in [buildings, stations]:
 		part.take_pictures()
@@ -98,10 +100,9 @@ func _ready() -> void:
 func _open() -> void:
 	var flags: Dictionary = get_parent().get("flags") if get_parent().get("flags") != null else {}
 	var at := Vector2i(50, 50)
-	for one: Dictionary in Core.ask("standing"):
-		if one.what == "station":
-			at = one.cell
-			break
+	var places: Array = Core.ask("station_places")
+	if not places.is_empty():
+		at = places[0].cell
 	if flags.has("at"):
 		var both: PackedStringArray = flags.at.split(",")
 		at = Vector2i(int(both[0]), int(both[1]))
@@ -141,10 +142,10 @@ func select(cell: Variant) -> void:
 		return
 	selected = cell
 	supply.cell = cell
-	_show_takers()
+	_mark_selected()
 
 
-func _show_takers() -> void:
+func _mark_selected() -> void:
 	marks.cells("selected", [] if selected == null else [selected], SELECTED, 0.0, 1.5)
 	var told := {"cells": [], "ring": []}
 	if selected != null:
@@ -156,9 +157,30 @@ func _show_takers() -> void:
 	marks.cells("ring_of_takers", told.ring, HAND_OUT, 0.0, 1.75)
 
 
-## The cell under a point of the window, or null off the map.
+## The cell whose ground shows at a point of the window, the slope of a mountain too; null off the map.
 func cell_at(pixel: Vector2) -> Variant:
-	return Core.cell_under(view.under(pixel))
+	var foot := view.under(pixel)
+	var way := view.project_ray_normal(pixel)
+	var toward := Vector3(way.x, 0.0, way.z) / way.y
+	var up := MapLand.HIGHEST
+	while up > 0.0:
+		var at := foot + toward * up
+		var cell: Variant = Core.cell_under(at)
+		if cell != null and land.height(land.index_of(cell), Vector2(at.x, at.z)) >= up:
+			return cell
+		up -= LOOKED_EVERY
+	return Core.cell_under(foot)
+
+
+## Whether all that is in the picture stands.
+func drawn() -> bool:
+	if not _ready_now or _built_seen < 0:
+		return false
+	var seen := view.seen()
+	for part: MapThings in [lines, guideways, crossings]:
+		if not part.done(seen):
+			return false
+	return land.done(seen) and woods.done() and buildings.pictures.done() and stations.pictures.done()
 
 
 func _process(_delta: float) -> void:
@@ -176,30 +198,24 @@ func _process(_delta: float) -> void:
 		_draw_built(null if _built_seen < 0 else Core.ask("built_since", {"version": _built_seen}))
 		_built_seen = now.built
 		_look()
-		if selected != null:
-			_show_takers()
+		_months_seen = -1
+	if now.months != _months_seen:
+		_months_seen = now.months
+		_mark_selected()
 	_point()
-
-
-func _input(event: InputEvent) -> void:
-	if event is InputEventMouse:
-		_mouse = event.position
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_MOUSE_EXIT:
-		_mouse = Vector2.INF
 
 
 ## Where the pointer is over the map in the window, or INF.
 func pointer() -> Vector2:
-	return _mouse if hovered != null else Vector2.INF
+	return view.pointer if hovered != null else Vector2.INF
 
 
 func _point() -> void:
 	var over: Variant = null
-	if get_viewport().get_visible_rect().has_point(_mouse) and get_viewport().gui_get_hovered_control() == null:
-		over = cell_at(_mouse)
+	if get_viewport().get_visible_rect().has_point(view.pointer) and get_viewport().gui_get_hovered_control() == null:
+		over = cell_at(view.pointer)
+	if over != null and land.locked[land.index_of(over)]:
+		over = null
 	if over == hovered:
 		return
 	hovered = over
@@ -218,28 +234,32 @@ func _draw_built(cells: Variant) -> void:
 				changed[near.cell] = true
 		asked = {"cells": changed.keys()}
 	else:
-		for part: MapThings in [buildings, lines, stations]:
+		for part: MapThings in [buildings, lines, guideways, stations]:
 			for cell: Vector2i in part.cells():
 				changed[cell] = true
 	for cell: Vector2i in changed:
 		buildings.forget(cell)
 		lines.forget(cell)
+		guideways.forget(cell)
 		stations.forget(cell)
 	var here := {}
-	for one: Dictionary in Core.ask("track_lines", asked):
-		lines.lay(one)
+	var beams: Array = Core.ask("track_lines", asked.merged({"guideways": true}))
+	var track: Array = Core.ask("track_lines", asked)
+	for one: Dictionary in track + beams:
 		changed[one.cell] = true
-		here[one.cell] = _along(one)
+		here.get_or_add(one.cell, []).append_array(_along(one))
 	var standing: Array = Core.ask("standing", asked)
+	_clear_ground(changed, here, standing)
+	for one: Dictionary in track:
+		lines.lay(one)
+	for one: Dictionary in beams:
+		guideways.lay(one)
 	for one: Dictionary in standing:
-		changed[one.cell] = true
-		here.get_or_add(one.cell, [])
 		if one.what == "building":
 			buildings.stand(one)
 		else:
 			stations.stand(one)
 	crossings.stand(Core.ask("bridges"), lines.lines)
-	_clear_ground(changed, here, standing)
 	names.queue_redraw()
 
 
@@ -247,7 +267,14 @@ func _draw_built(cells: Variant) -> void:
 func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array) -> void:
 	var towns := {}
 	var fields := {}
+	var only_under_rock := {}
+	var beside_water := {}
+	for cell: Vector2i in here:
+		only_under_rock[cell] = here[cell].is_empty()
 	for one: Dictionary in standing:
+		changed[one.cell] = true
+		here.get_or_add(one.cell, [])
+		only_under_rock.erase(one.cell)
 		var middle := Vector2(one.x, one.y) * Core.METRES
 		if one.what == "building":
 			if MapKinds.makes_town(one.kind):
@@ -255,11 +282,13 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array) -> vo
 			elif MapKinds.FIELDS.has(one.kind):
 				fields[one.cell] = true
 			here[one.cell].append([middle, MapKinds.KEEPS_OFF[int(one.space)]])
+			beside_water.get_or_add(one.cell, []).append_array(buildings.feet(one.kind, middle, int(one.space)))
 		else:
 			here[one.cell].append([middle, 30.0])
 	var stale := {}
 	for cell: Vector2i in changed:
-		var stands: bool = here.has(cell) and not (here[cell].is_empty() and lines.lines.has(cell))
+		land.bend_round(land.index_of(cell), beside_water.get(cell, []))
+		var stands: bool = here.has(cell) and not only_under_rock.get(cell, false)
 		if here.has(cell):
 			woods.kept_free[cell] = here[cell]
 		else:
@@ -293,6 +322,9 @@ func _look() -> void:
 	for part: Node in [marks, lenses]:
 		part.density = view.density()
 	_plain.transform = view.onto_window()
+	marks.rise = view.rise()
+	tints.rise = view.rise()
+	buildings.from_afar = dots < MapLayers.TO[MapLayers.DOTS]
 	supply.look()
 	owned.queue_redraw()
 	var seen := MapLayers.seen_at(dots)
@@ -318,3 +350,4 @@ func _look() -> void:
 		crossings.look_at_part(seen_part)
 	if dots > MapLayers.FROM[MapLayers.TRACK_BED]:
 		lines.look_at_part(seen_part)
+		guideways.look_at_part(seen_part)

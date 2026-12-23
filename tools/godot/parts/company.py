@@ -5,7 +5,6 @@ from railroads.saves import SavedGame
 
 def part(saved: SavedGame) -> object:
     goal, history = saved.game.goal, saved.game.growth.history
-    first = saved.clock.first_year
     return {
         "goal": {
             "difficulty": goal.difficulty,
@@ -20,7 +19,6 @@ def part(saved: SavedGame) -> object:
         "years": [
             [year, history.stations[year], history.population[year]]
             for year in sorted(history.stations)
-            if year >= first
         ],
         "delivered": [[year, dict(cars)] for year, cars in sorted(history.delivered.items())],
     }

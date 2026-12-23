@@ -26,6 +26,8 @@ signal land_picked(cell: Vector2i)
 
 ## How long the pointer rests on a cell before the way to it is planned, in seconds.
 const REST := 0.12
+## For how many milliseconds of each frame its way is then looked for.
+const LOOKED_FOR := 5.0
 const TRACKS_ONLY := "Tracks only"
 const SHED := "engine shed"
 const PLACING := ["station", "move_station", "platform"]
@@ -47,6 +49,8 @@ var from: Variant = null
 ## The way the player turned what is being placed, by its place among the ways; none while it takes the
 ## one it has there by itself.
 var turned: Variant = null
+## What keeps a click on a cell with a tool, or none for "", from doing anything, in words, or "": the tutorial's.
+var refuses := func(_tool: String, _cell: Vector2i, _button: MouseButton) -> String: return ""
 ## A station whose reach the map shows while its window is open.
 var opened: Variant = null:
 	set(to):
@@ -103,6 +107,18 @@ func _stop() -> void:
 	turned = null
 
 
+## Gives up what is half built, the track begun before the tool itself; whether there was anything to give up.
+func give_up() -> bool:
+	if tool == "":
+		return false
+	if from != null:
+		_stop()
+		_stale = true
+	else:
+		_put_down()
+	return true
+
+
 func _put_down() -> void:
 	take("")
 	tool_put_down.emit()
@@ -122,7 +138,7 @@ func _process(delta: float) -> void:
 		_built = built
 		_reach_of = null
 		_stale = true
-	if _stale and (tool != "track" or from == null or over == null or _rested >= REST):
+	if _stale and (tool != "track" or from == null or over in [null, from] or (_rested >= REST and _way_found())):
 		_stale = false
 		_preview()
 	_note.stand(_map.pointer() if _over != null else Vector2.INF)
@@ -130,6 +146,11 @@ func _process(delta: float) -> void:
 	_pointed.cell = _map.hovered
 	_pointed.placing = tool in ["station", "move_station"]
 	_pointed.covered = opened != null or _map.selected != null
+
+
+## Goes on looking for the way of the track to the cell under the pointer; whether that is over.
+func _way_found() -> bool:
+	return Core.ask("way_found", _asked().merged({"ms": LOOKED_FOR}))
 
 
 func _is_locked(cell: Vector2i) -> bool:
@@ -182,6 +203,10 @@ func _asked() -> Dictionary:
 
 
 func _noted(quote: Dictionary) -> String:
+	if tool == "station" and _over != null:
+		var refused: String = refuses.call(tool, _over, MOUSE_BUTTON_NONE)
+		if refused != "":
+			return refused
 	if quote.is_empty():
 		return ""
 	var price: Variant = quote.price
@@ -232,16 +257,16 @@ func _ends(cell: Vector2i) -> Array:
 	return Core.ask("platform_quote", {"cell": cell}).ends
 
 
-## The middle of every track the plan lays, in metres.
+## The middle of every track the plan lays.
 static func _middles(lines: Array) -> Array:
 	var found := []
 	for one: Dictionary in lines:
-		var middle := Core.centre(one.cell) * Core.METRES
+		var middle := Core.place(one.cell)
 		for piece: Dictionary in one.pieces:
 			for k in int(piece.width):
-				var way := PackedVector2Array()
+				var way := PackedVector3Array()
 				for i in range(0, piece.paths[k].size(), 3):
-					way.append(middle + Vector2(piece.paths[k][i], piece.paths[k][i + 1]))
+					way.append(middle + Vector3(piece.paths[k][i], piece.paths[k][i + 2], piece.paths[k][i + 1]))
 				found.append(way)
 	return found
 
@@ -256,7 +281,7 @@ func _show_reach() -> void:
 		if focus == null and placed:
 			focus = _over
 	if focus == null and not placed:
-		focus = opened
+		focus = args.station if tool in ["platform", "facility"] else opened
 	var wanted: Variant = null if focus == null else [focus, placed]
 	if wanted == _reach_of and wanted != null:
 		return
@@ -290,6 +315,10 @@ func _click(cell: Variant, button: MouseButton) -> void:
 	if _is_locked(cell):
 		if button == MOUSE_BUTTON_LEFT:
 			land_picked.emit(cell)
+		return
+	var refused: String = refuses.call(tool, cell, button)
+	if refused != "":
+		told.emit(refused, true)
 		return
 	_over = cell
 	_stale = true
@@ -352,8 +381,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_Q and placing():
 		turn(1)
-	elif event.keycode == KEY_ESCAPE:
-		_put_down()
-	else:
+	elif event.keycode != KEY_ESCAPE or not give_up():
 		return
 	get_viewport().set_input_as_handled()
