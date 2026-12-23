@@ -15,6 +15,8 @@ const ZOOMS := [1.0, 2.0, 4.0, 8.0]
 const REACH := [2.0, 2.4, 2.8, 3.2]
 const FINE := 0.7
 const FILLED_EVERY := 0.5
+## At most so many marks for what the search found, evenly picked among them all.
+const MOST_FOUND := 3000
 
 var stage: Node
 var closer := 0
@@ -25,6 +27,8 @@ var _over: Over
 var _frame: Frame
 var _since := INF
 var _stations: PackedVector2Array = []
+## How much of a step closer the fingers on a trackpad have made so far.
+var _pushed := 0.0
 
 
 func _init() -> void:
@@ -78,12 +82,22 @@ func _gui_input(event: InputEvent) -> void:
 			if _held:
 				_go(event.position)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			closer = mini(closer + 1, ZOOMS.size() - 1)
+			_come_closer(1.0)
 		elif event.pressed and event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			closer = maxi(closer - 1, 0)
+			_come_closer(-1.0)
+		accept_event()
+	elif event is InputEventPanGesture:
+		_come_closer(-event.delta.y)
 		accept_event()
 	elif event is InputEventMouseMotion and _held:
 		_go(event.position)
+
+
+func _come_closer(by: float) -> void:
+	_pushed += by
+	var whole := int(_pushed)
+	_pushed -= whole
+	closer = clampi(closer + whole, 0, ZOOMS.size() - 1)
 
 
 func _go(at: Vector2) -> void:
@@ -94,6 +108,7 @@ class Over extends "kit/bit.gd":
 	const MARK := Palette.WALNUT
 	const HALO := Color(0.99, 0.97, 0.93, 0.95)
 	const SHADE := Color(Palette.WALNUT, 0.09)
+	const FOUND := Color(0.0, 0.47, 0.6)
 
 	var map: Control
 
@@ -114,6 +129,10 @@ class Over extends "kit/bit.gd":
 			view.append(view[0])
 			draw_polyline(view, MARK, 3.4, true)
 			draw_polyline(view, HALO, 1.4, true)
+		if map.stage.is_open("search"):
+			var found: Array = map.stage.outlined_now
+			for number in range(0, found.size(), maxi(1, found.size() / MOST_FOUND)):
+				draw_rect(Rect2(frame.to_screen(Core.centre(found[number])) - Vector2(1.5, 1.5), Vector2(3, 3)), FOUND)
 		if map.closer > 0:
 			var label := "x%d" % int(map.ZOOMS[map.closer])
 			var at := Vector2(size.x - 7.0, 12.0)

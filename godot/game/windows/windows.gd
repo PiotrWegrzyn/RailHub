@@ -15,6 +15,8 @@ var _since := 0.0
 var _save_due := false
 var _map: Node
 var _tools: Node
+## What was clicked on the map last, and by which button.
+var _clicked: Variant = null
 var _button := MOUSE_BUTTON_LEFT
 var _selected: Variant = null
 
@@ -44,12 +46,16 @@ func _join(tools: Node) -> void:
 		give_up = tools.give_up
 	lens_picked.connect(func(wanted: String) -> void: _map.lens(wanted, good_shown, gaps_shown))
 	outlined.connect(func(cells: Array) -> void: _map.outline(cells))
+	if _map.has_method("visit"):
+		visited.connect(_map.visit)
 	tool_taken.connect(tools.take)
 	tools.tool_put_down.connect(put_down)
 	tools.told.connect(func(message: String, ok: bool) -> void: tell(message, not ok))
-	_map.clicked.connect(func(_cell: Variant, button: MouseButton) -> void: _button = button)
-	tools.station_glanced.connect(func(cell: Vector2i) -> void: _pick_station("glance", cell))
-	tools.station_picked.connect(func(cell: Vector2i) -> void: _pick_station("station", cell))
+	_map.clicked.connect(func(cell: Variant, button: MouseButton) -> void:
+		_clicked = cell
+		_button = button)
+	tools.station_glanced.connect(_pick_station.bind("glance"), CONNECT_DEFERRED)
+	tools.station_picked.connect(_pick_station.bind("station"), CONNECT_DEFERRED)
 	tools.cell_picked.connect(_pick, CONNECT_DEFERRED)
 	if "refuses" in tools:
 		tools.refuses = func(tool: String, cell: Vector2i, button: MouseButton) -> String: return "" if guide == null else guide.refuses(tool, cell, button)
@@ -71,9 +77,14 @@ func _refused(cell: Vector2i) -> bool:
 	return words != ""
 
 
-func _pick_station(name_: String, cell: Vector2i) -> void:
-	if not _refused(cell):
-		_toggle_place(name_, {"station": cell})
+## A right click with the goods lens on is after the good's part in the cell, whatever stands there.
+func _pick_station(station: Vector2i, name_: String) -> void:
+	if _refused(station):
+		return
+	if name_ == "station" and corner.lens == "goods" and _clicked != null:
+		_toggle_place("cell", {"cell": _clicked})
+	else:
+		_toggle_place(name_, {"station": station})
 
 
 ## Opens the window of a place on the map, or closes it where it shows that place already.
@@ -89,12 +100,13 @@ func _toggle_place(name_: String, args: Dictionary) -> void:
 	refresh_soon()
 
 
-## A port shows its own window, any other cell its details; a left click keeps open what is.
+## A port shows its own window unless the goods lens is on, any other cell its details; a left click keeps
+## open what is.
 func _pick(cell: Vector2i) -> void:
 	if _refused(cell):
 		return
 	var kinds: Array = Core.ask("built", {"cell": cell}).filter(func(one: Dictionary) -> bool: return one.what == "building")
-	var name_ := "port" if kinds.any(func(one: Dictionary) -> bool: return Buildings.kinds()[one.kind].port) else "cell"
+	var name_ := "port" if corner.lens != "goods" and kinds.any(func(one: Dictionary) -> bool: return Buildings.kinds()[one.kind].port) else "cell"
 	if _button == MOUSE_BUTTON_RIGHT:
 		_toggle_place(name_, {"cell": cell})
 	else:

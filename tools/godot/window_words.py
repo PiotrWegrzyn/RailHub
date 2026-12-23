@@ -30,7 +30,7 @@ from railroads.sim.facilities import (
 )
 from railroads.sim.ladders import POINTS, Points, gives
 from railroads.sim.level_perks import era_brings
-from railroads.sim.railway import PLATFORM_REACH, REACH_LEVEL
+from railroads.sim.railway import MAX_LEVEL, PLATFORM_REACH, REACH_LEVEL
 from railroads.sim.rarity import RARITY
 from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP
 from railroads.sim.tilemap import Relief, Temperature, Terrain, Tile, Vegetation
@@ -147,10 +147,13 @@ def main() -> None:
         "paper": paper(),
         "categories": CATEGORIES,
         "build": build(),
-        "rarity": {kind.value: rarity.value for kind, rarity in RARITY.items()},
+        "rarity": {
+            kind.value: RARITY[kind].value for kind in sorted(RARITY, key=lambda one: one.value)
+        },
         "most_apart": MOST_APART,
         "lenses": lenses(),
         "station": {
+            "most_level": MAX_LEVEL,
             "level_cars": LEVEL_CARS,
             "storage_cars": STORAGE_CARS,
             "storage_step": STORAGE_STEP,

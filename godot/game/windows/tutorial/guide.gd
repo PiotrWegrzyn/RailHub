@@ -152,7 +152,7 @@ func _show_step(step: Dictionary) -> void:
 	if not first:
 		if stage.build.tool != "" and (not progress.by_itself or "tool:" + stage.build.tool not in progress.steps.spots(step.title)):
 			stage.build.take("")
-		Answers.act("speed", {"speed": 1})
+		stage.bar.set_speed(1)
 		if step.in_windows:
 			for name_: String in ["station", "glance"]:
 				if stage.is_open(name_):

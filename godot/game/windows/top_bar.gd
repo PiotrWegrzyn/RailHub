@@ -178,8 +178,13 @@ func run_at(speed: float) -> void:
 ## Goes to the next or the last speed of the row.
 func faster(by: int) -> void:
 	var speeds: Array = told.speeds
-	var at := clampi(speeds.find(told.speed) + by, 0, speeds.size() - 1)
-	Answers.act("speed", {"speed": speeds[at]})
+	set_speed(speeds[clampi(speeds.find(told.speed) + by, 0, speeds.size() - 1)])
+
+
+## Changes how fast time runs, or will once it runs again.
+func set_speed(speed: float) -> void:
+	Answers.act("speed", {"speed": speed})
+	Answers.act("pause", {"paused": told.paused})
 	refresh()
 
 
@@ -280,6 +285,11 @@ static func _sum(books: Dictionary) -> float:
 	for what in books:
 		whole += books[what]
 	return whole
+
+
+## Where the board with the money begins, which what lies along the top of the map keeps clear of.
+func board_left() -> float:
+	return _money.position.x
 
 
 ## How far down the screen windows open: under the plate saying that time stands still.
