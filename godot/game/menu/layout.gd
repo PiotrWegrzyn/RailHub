@@ -1,4 +1,5 @@
-## What runs behind the main menu: the map of a ready game with its trains, as in play.
+## What runs behind the main menu: the map of a ready game with its trains, as in play but with nothing told
+## over it. layout.webp is a picture of it, shown until it is drawn.
 extends Node3D
 
 const START := Core.STARTS + "/poland-1968.json"
@@ -17,8 +18,8 @@ func _ready() -> void:
 		parts[part] = (load("res://game/%s/%s.tscn" % [part, part]) as PackedScene).instantiate()
 		add_child(parts[part])
 	add_child(quality)
-	for compass: Control in parts.map.find_children("*", "MapCompass", true, false):
-		compass.hide()
+	for told: CanvasItem in [parts.map.names, parts.map.lots] + parts.map.find_children("*", "MapCompass", true, false):
+		told.hide()
 
 
 func _process(delta: float) -> void:
