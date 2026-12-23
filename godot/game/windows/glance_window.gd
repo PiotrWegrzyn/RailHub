@@ -11,7 +11,7 @@ var told: Dictionary = {}
 
 func _init() -> void:
 	stands = Stands.SIDE
-	wanted = Vector2(380, 0)
+	wanted = Vector2(560, 0)
 
 
 func refresh() -> void:

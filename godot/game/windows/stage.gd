@@ -53,6 +53,8 @@ const WINDOWS := {
 	"land": "land_dialog.gd",
 }
 
+const PLACES_FILE := "user://windows.json"
+
 ## The windows telling of one place on the map, one of them open at a time.
 const PLACES: Array[String] = ["station", "glance", "port", "cell"]
 
@@ -108,17 +110,19 @@ var _over: Control
 var _tips: Control
 var _open: Dictionary = {}
 ## What each window closed leaves to the next one opened by its name: its `keeps` in this game, and in any where it
-## stood and what outlives a game.
+## stood and what outlives a game. Where windows stand lasts from one run of the program to the next.
 var _left: Dictionary = {}
-static var _stood: Dictionary = {}
+static var _stood: Dictionary = _placed_before()
 var _soon := false
 ## Whether the windows are filled anew because the player did something, after which all is asked for again.
 var fresh := false
 ## The station whose window makes room while the player builds from it.
 var _back_to: Variant = null
-## Whether anything of this lay under the mouse a frame ago, and where that was.
+## Whether anything of this lay under the mouse a frame ago, where that was, and in how many frames a window just
+## opened stands as it will.
 var _touched := false
 var _touched_at := Vector2.INF
+var _settles := 0
 
 
 func _ready() -> void:
@@ -284,6 +288,7 @@ func open(name_: String, args := {}) -> Control:
 		for each in args:
 			made.set(each, args[each])
 		_open[name_] = made
+		_settles = 3
 		made.closed.connect(_closed.bind(name_))
 		# The help opens over the screen trains are bought on; a question stays over what opens meanwhile.
 		var buying := window("buy")
@@ -332,6 +337,20 @@ func _exit_tree() -> void:
 	for name_: String in _open:
 		if is_open(name_):
 			_remember(name_)
+	var places := {}
+	for name_: String in _stood:
+		places[name_] = {}
+		for each in KitWindow.PLACED:
+			places[name_][each] = _stood[name_][each]
+	var file := FileAccess.open(PLACES_FILE, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(JSON.from_native(places)))
+
+
+static func _placed_before() -> Dictionary:
+	var told: Variant = JSON.parse_string(FileAccess.get_file_as_string(PLACES_FILE)) if FileAccess.file_exists(PLACES_FILE) else null
+	var places: Variant = null if told == null else JSON.to_native(told)
+	return places if places is Dictionary else {}
 
 
 ## Closes every window that can be closed; says whether there was any.
@@ -495,12 +514,14 @@ func _process(_delta: float) -> void:
 	fresh = false
 
 
-## Lets what lies under a resting mouse know of it once what lay there is gone, as a window closed or a button drawn
-## anew: Godot tells only of a mouse that moves, and until then the map would take it for its own.
+## Lets what lies under a resting mouse know of it once a window opened over it, or what lay there is gone, as a window
+## closed or a button drawn anew: Godot tells only of a mouse that moves, and until then the map would take it for its
+## own, or a tip would stay of what is covered now.
 func _touch() -> void:
 	if not is_inside_tree():
 		return
-	if _touched and _touched_at == mouse() and get_viewport().gui_get_hovered_control() == null:
+	_settles = maxi(_settles - 1, 0)
+	if _touched and _touched_at == mouse() and (_settles == 1 or get_viewport().gui_get_hovered_control() == null):
 		var still := InputEventMouseMotion.new()
 		still.position = _touched_at
 		get_viewport().push_input(still, true)
