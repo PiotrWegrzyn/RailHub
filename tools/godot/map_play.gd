@@ -6,7 +6,7 @@ extends SceneTree
 ##       "--steps=take track; point 60,58; click; point 66,55; shot plan; click; wait 0.5; shot laid"
 ##
 ## Steps: take TOOL [name=value …], point COL,ROW, click, right, wheel N, key NAME, view COL,ROW METRES,
-## lens [NAME [GOOD]], outline COL,ROW …, months N, wait SECONDS, ask NAME, shot NAME, time COL,ROW (how long
+## lens [NAME [GOOD]], outline COL,ROW …, select [COL,ROW], visit [COL,ROW], months N, wait SECONDS, ask NAME, shot NAME, time COL,ROW (how long
 ## showing what a click would do takes). --density=2 plays as on a screen with twice as many pixels.
 
 var _game: Node
@@ -59,6 +59,7 @@ func _do(words: PackedStringArray, tools: Node) -> void:
 			await create_timer(0.3).timeout
 		"lens": map.lens(words[1] if words.size() > 1 else "", words[2].replace("_", " ") if words.size() > 2 else "")
 		"outline": map.outline(Array(words.slice(1)).map(_cell))
+		"select", "visit": map.call(words[0], _cell(words[1]) if words.size() > 1 else null)
 		"months":
 			Core.play_months(int(words[1]))
 			await process_frame

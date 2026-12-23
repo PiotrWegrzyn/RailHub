@@ -69,9 +69,7 @@ func _ready() -> void:
 	_ghost.map = _map
 	add_child(_ghost)
 	add_child(_note)
-	var under := CanvasLayer.new()
-	under.add_child(_pointed)
-	add_child(under)
+	add_child(_pointed)
 	_map.clicked.connect(_click)
 	_map.view.wheeled.connect(turn)
 

@@ -1,4 +1,4 @@
-extends Control
+extends CanvasLayer
 ## What is under the pointer, in the map's top left: on a strip of wood what land it is and what stands there,
 ## and on a card below it how the buildings of the cell do, or what a station holds once the pointer has
 ## rested on it.
@@ -19,6 +19,7 @@ const PREVIEW_WIDE := 390.0
 const STATION_AFTER := 1.0
 const FILLED_EVERY := 0.5
 const RIDERS := ["passengers", "mail"]
+const MOODS := ["thriving", "content", "short", "unsatisfied"]
 ## As the map marks where a station gathers and where it hands out.
 const SUPPLY := Color(0.56, 0.74, 1.0, 0.95)
 const DEMAND := Color(0.98, 0.78, 0.36)
@@ -38,6 +39,8 @@ var placing := false:
 			_since = FILLED_EVERY
 ## A window telling of a place stands where the card would.
 var covered := false
+var _shares := {}
+var _shares_seen := {}
 var _strip: PanelContainer
 var _line := Label.new()
 var _card := PanelContainer.new()
@@ -47,9 +50,8 @@ var _since := FILLED_EVERY
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	theme = Look.theme()
+	# over the names on the map and under the windows
+	layer = 2
 	_strip = Board.wood(6.0, 0.0, 0.4)
 	_strip.margins(10, 6, 10, 6)
 	_line.add_theme_color_override("font_color", Palette.BONE)
@@ -57,6 +59,7 @@ func _ready() -> void:
 	_card.add_theme_stylebox_override("panel", Look.plate(Color("FDFAF5"), Color("F6F0E6"), Color("B98D5F"), Color("8F6A45"), 8.0, 1.4, 0.5, Vector2(12, 8)))
 	_card.add_child(_box)
 	for one: Control in [_strip, _card]:
+		one.theme = Look.theme()
 		one.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		one.position = CORNER
 		one.hide()
@@ -85,18 +88,29 @@ func _process(delta: float) -> void:
 
 func _said() -> Array:
 	var ground: Dictionary = Core.ask("ground", {"cell": cell})
-	var told: Variant = Core.ask("cell", {"cell": cell})
-	var land: String = told.title if told != null else Words.capital(ground.vegetation if ground.terrain == "land" else ground.terrain)
+	var land: String = Core.ask("cell", {"cell": cell}).title
 	land += " hills" if ground.relief == "hills" else ""
 	land += ", minor river" if ground.stream else ""
+	var said := [land]
 	var here: Dictionary = Core.ask("contents", {"cell": cell})
-	if here.built.is_empty():
-		return [land]
-	var said := [land, ", ".join(here.built), "room for %d" % here.room if here.room else "full"]
-	var moods: Array = [] if told == null else told.buildings.filter(func(row: Dictionary) -> bool: return row.percent != null)
-	if moods.size() == 1:
-		said.append(moods[0].mood)
+	if not here.built.is_empty():
+		said.append_array([", ".join(here.built), "room for %d" % here.room if here.room else "full"])
+	var share: Variant = _share()
+	if share != null:
+		said.append(MOODS[MapLenses.mood(share)])
 	return said
+
+
+## How much of all they want the buildings of the cell get, or null where none wants anything.
+func _share() -> Variant:
+	var now: Dictionary = Core.ask("versions")
+	var seen := {"built": now.built, "months": now.months}
+	if seen != _shares_seen:
+		_shares_seen = seen
+		_shares.clear()
+		for one: Dictionary in Core.ask("satisfaction"):
+			_shares[one.cell] = one.share
+	return _shares.get(cell)
 
 
 func _fill(ui: Rows) -> bool:
@@ -105,8 +119,7 @@ func _fill(ui: Rows) -> bool:
 	for one: Dictionary in Core.ask("built", {"cell": cell}):
 		if one.what == "station":
 			return _rested >= STATION_AFTER and _fill_station(ui, cell if one.main == null else one.main)
-	var told: Variant = Core.ask("cell", {"cell": cell})
-	return told != null and _fill_buildings(ui, told.buildings)
+	return _fill_buildings(ui, Core.ask("cell", {"cell": cell}).buildings)
 
 
 func _fill_buildings(ui: Rows, rows: Array) -> bool:
@@ -137,9 +150,7 @@ static func _goods(line: Rows, words: String, goods: Array) -> void:
 
 
 func _fill_station(ui: Rows, station: Vector2i) -> bool:
-	var told: Variant = Core.ask("station", {"station": station})
-	if told == null:
-		return false
+	var told: Dictionary = Core.ask("station", {"station": station})
 	ui.text(told.name, "bold")
 	ui.line()
 	var held: Array = told.supply.filter(func(flow: Dictionary) -> bool: return flow.good not in RIDERS)
@@ -151,9 +162,9 @@ func _fill_station(ui: Rows, station: Vector2i) -> bool:
 
 
 func _fill_preview(ui: Rows) -> bool:
-	var told: Variant = Core.ask("station_preview", {"cell": cell})
-	if told == null:
+	if not Core.has("station_preview"):
 		return false
+	var told: Dictionary = Core.ask("station_preview", {"cell": cell})
 	ui.text("Its first month, joined to another station", "muted", {"width": PREVIEW_WIDE})
 	_amounts(ui, "Supply", told.gathers, "nothing left over around", SUPPLY)
 	_amounts(ui, "Demand", told.short, "nothing wanted", DEMAND)

@@ -107,13 +107,18 @@ func show_moods(told: Array) -> void:
 	var colours := {}
 	var starving := []
 	for one: Dictionary in told:
-		for mood: Array in MOODS:
-			if one.share >= mood[0] - 1e-6 * mood[0]:
-				colours.get_or_add(mood[1], []).append(one.cell)
-				break
+		colours.get_or_add(MOODS[mood(one.share)][1], []).append(one.cell)
 		if one.starving:
 			starving.append(one.cell)
 	tints.wash("lens", colours, starving, STARVING)
+
+
+## Which of the moods buildings getting such a share of what they want are in.
+static func mood(share: float) -> int:
+	for number in MOODS.size():
+		if share >= MOODS[number][0] * (1.0 - 1e-6):
+			return number
+	return MOODS.size() - 1
 
 
 func show_towns(told: Array) -> void:
