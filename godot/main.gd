@@ -70,13 +70,20 @@ var flat_cells: Array = []
 var occupied := {}
 var forest := {}
 var water_mask := {}
+var river: Curve3D = null
 var town_cells: Array = TOWN
 var town_centre := Vector3.ZERO
 var layout_path := ""
 var stops: Array = []
+var layout_tracks: Array[Curve3D] = []
 ## `--train=eng_general,tnd_general,car_us_coach` stands one train of these models alone on the open line
 ## for `--shot=train`, `--size=METRES` tall in the picture; `--flip` turns it round to show its other side.
 var train_names := PackedStringArray()
+## The trains run in the open window (trains.gd). `--time=SECONDS` takes a picture so long after they set off, and with
+## `--bench` or `--write-movie` they run on from there; a picture without it has them standing at the stations.
+const Trains := preload("res://trains.gd")
+var train_time := -1.0
+var moving: Trains = null
 var train_flipped := false
 var train_size := 16.0
 var train_at := Vector3.ZERO
@@ -101,7 +108,8 @@ var ends := {}
 const TRAIN_VIEW := 10.35
 var meshes := {}
 var meadow := preload("res://meadow.gd").new()
-var river: PackedVector3Array = []
+## Where track is raised, but not so high that a bush could stand under it.
+var low_bridges: PackedVector2Array = []
 var sq_cells := MAP_CELLS
 var sq_centre := MAP_CENTRE
 var ground_lo := Vector2(-320.0, -420.0)
@@ -147,6 +155,8 @@ func _ready() -> void:
 			train_flipped = true
 		elif arg.begins_with("--size="):
 			train_size = float(arg.substr(7))
+		elif arg.begins_with("--time="):
+			train_time = float(arg.substr(7))
 		elif arg == "--bench":
 			bench = true
 		elif arg.begins_with("--off="):
@@ -176,6 +186,7 @@ func _ready() -> void:
 		var cut := _cut_cells(lines)
 		if squares:
 			stops = _layout_stops(lines)
+			lines.append_array(Trains.crossovers(lines, stops, _stop_box))
 			for stop: Array in stops:
 				for c: Vector2i in _stop_cells(stop):
 					cut[c] = true
@@ -221,7 +232,14 @@ func _ready() -> void:
 		for stop: Array in stops:
 			_place(stop[0], stop[1] + Basis(Vector3.UP, stop[2]) * Vector3(0, 0, -7.6), stop[2])
 		if not lines.is_empty():
+			if train_names.is_empty() and (shot == "" or train_time >= 0.0):
+				moving = Trains.new()
+				add_child(moving)
 			_layout_trains(lines)
+			if moving != null:
+				moving.start(self, track, stops, cm)
+				moving.run_for(maxf(train_time, 0.0))
+				moving.running = shot == "" or bench or OS.has_feature("movie")
 	elif squares:
 		_fine_town()
 		_place("station_1850", station_at + Basis(Vector3.UP, station_yaw) * Vector3(0, 0, -7.6), station_yaw)
@@ -262,7 +280,7 @@ func _ready() -> void:
 		_window()
 	if bench:
 		_bench()
-	elif shot != "":
+	elif shot != "" and not OS.has_feature("movie"):
 		_capture()
 	print("instances ", _count_instances(), " window ", get_viewport().get_visible_rect().size, " screen scale ", DisplayServer.screen_get_scale())
 
@@ -471,13 +489,27 @@ func _ground(lines: Array[Curve3D]) -> ShaderMaterial:
 
 
 ## What no grass grows on, for the meadow: the track, the river, and on squares the streets, the stations, the farmyards
-## and the fields.
+## and the fields. Under track raised higher than the tallest grass the meadow goes on.
 func _no_grass(lines: Array[Curve3D]) -> Array:
 	var keep := []
 	for line in lines:
-		keep.append([_flat(line.get_baked_points()), 2.3])
-	if not river.is_empty():
-		keep.append([_flat(river), 13.2])
+		var low := PackedVector2Array()
+		for p in line.get_baked_points():
+			if p.y < 1.8:
+				low.append(Vector2(p.x, p.z))
+				continue
+			if p.y < 6.0:
+				low_bridges.append(Vector2(p.x, p.z))
+			if low.size() > 1:
+				keep.append([low, 2.3])
+			low = PackedVector2Array()
+		if low.size() > 1:
+			keep.append([low, 2.3])
+	if river != null:
+		var middle := PackedVector2Array()
+		for p in river.get_baked_points():
+			middle.append(Vector2(p.x, p.z))
+		keep.append([middle, 13.2])
 	if not squares or layout.is_empty():
 		return keep
 	var box := func(from: Vector2, to: Vector2) -> Array:
@@ -490,8 +522,16 @@ func _no_grass(lines: Array[Curve3D]) -> Array:
 			if done.has(e):
 				continue
 			done[e] = true
-			var from := Vector2(e[0]) * cm + Vector2(h, h)
-			keep.append(box.call(from - Vector2(h, h), from + Vector2(e[1]) * cm + Vector2(h, h)))
+			var along := Vector2(e[1])
+			var side := Vector2(along.y, along.x) * h
+			var a := Vector2(e[0]) * cm + Vector2(h, h)
+			var b := a + along * cm
+			var wet_a := _to_shore(a, b)
+			var wet_b := _to_shore(b, a)
+			var from := a + along * (wet_a if wet_a > 0.0 else -h)
+			var to := b - along * (wet_b if wet_b > 0.0 else -h)
+			if along.dot(to - from) > 0.0:
+				keep.append(box.call(from - side, to + side))
 	for c: Vector2i in layout:
 		if town_cells.has(c) or layout[c].b.is_empty():
 			continue
@@ -504,13 +544,6 @@ func _no_grass(lines: Array[Curve3D]) -> Array:
 		var middle: Vector3 = stop[1] + Basis(Vector3.UP, stop[2]) * (room.get_center() + Vector3(0, 0, -7.6))
 		keep.append([Vector2(middle.x, middle.z), Vector2(room.size.x, room.size.z) / 2.0, -stop[2]])
 	return keep
-
-
-func _flat(points: PackedVector3Array) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for p in points:
-		out.append(Vector2(p.x, p.z))
-	return out
 
 
 func _strip(st: SurfaceTool, a: Vector3, b: Vector3, width: float, lift: float, uv_scale := 1.0) -> void:
@@ -990,6 +1023,9 @@ func _bushes() -> void:
 	meadow.plant(func(p: Vector2) -> bool:
 		if _in_town(Vector3(p.x, 0, p.y), 3.0):
 			return true
+		for k in range(0, low_bridges.size(), 8):
+			if low_bridges[k].distance_to(p) < 5.0:
+				return true
 		for off_by: Vector2 in [Vector2.ZERO, Vector2(5, 0), Vector2(-5, 0), Vector2(0, 6), Vector2(0, -4)]:
 			var q := p + off_by
 			var edge := wood_noise.get_noise_2d(q.x, q.y) * 70.0
@@ -1828,9 +1864,8 @@ func _water() -> void:
 		var y: Vector2 = pts[-1]
 		var z: Vector2 = pts[-2]
 		pts.append(y + (y - z).normalized() * 300.0)
-	var curve := _round_line(pts, 0.0, squares)
-	var baked := curve.get_baked_points()
-	river = baked
+	river = _round_line(pts, 0.0, squares)
+	var baked := river.get_baked_points()
 	for p in baked:
 		var ci := int(floor(p.x / 4.0))
 		var cj := int(floor(p.z / 4.0))
@@ -1904,7 +1939,8 @@ func _sq_farm(c: Vector2i, kind: String, crop: Array, rows: Array[Transform3D], 
 
 ## Streets along every edge of every town cell, a slot wide: a carriageway of setts 6 m wide between
 ## stone kerbs and pavements of flags, a square of setts where streets meet, and an oil lamp on a post
-## at each corner of a crossing.
+## at each corner of a crossing. A street that would run into the river stops at its bank, with a
+## pavement across its end.
 func _layout_sq_roads() -> void:
 	var road := SurfaceTool.new()
 	road.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1914,6 +1950,7 @@ func _layout_sq_roads() -> void:
 	kerbs.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var done := {}
 	var corners := {}
+	var shores := {}
 	var lamps: Array[Transform3D] = []
 	var h := slot / 2.0
 	var lane := 3.0
@@ -1932,17 +1969,31 @@ func _layout_sq_roads() -> void:
 			var b: Vector2 = e[1]
 			var along := (b - a).normalized()
 			var across := Vector2(-along.y, along.x)
-			var wa := _sq_world(a + along * lane)
-			var wb := _sq_world(b - along * lane)
-			_strip(road, wa, wb, 2.0 * lane, 0.06)
+			var wet_a := _to_shore(a, b)
+			var wet_b := _to_shore(b, a)
+			var from := a + along * maxf(wet_a, lane)
+			var to := b - along * maxf(wet_b, lane)
+			_strip(road, _sq_world(from), _sq_world(to), 2.0 * lane, 0.06)
 			for sgn: float in [-1.0, 1.0]:
-				var pa := _sq_world(a + along * lane + across * sgn * (lane + 0.75))
-				var pb := _sq_world(b - along * lane + across * sgn * (lane + 0.75))
-				_strip(walk, pa, pb, 1.5, 0.15)
-				var ka := _sq_world(a + along * lane + across * sgn * (lane + 0.1))
-				var kb := _sq_world(b - along * lane + across * sgn * (lane + 0.1))
-				_strip(kerbs, ka, kb, 0.24, 0.17)
+				var walk_off := across * sgn * (lane + 0.75)
+				_strip(walk, _sq_world(from + walk_off), _sq_world(to + walk_off), 1.5, 0.15)
+				var kerb_off := across * sgn * (lane + 0.1)
+				_strip(kerbs, _sq_world(from + kerb_off), _sq_world(to + kerb_off), 0.24, 0.17)
+			for end: Array in [[a, from, along, wet_a], [b, to, -along, wet_b]]:
+				if end[3] == 0.0:
+					continue
+				var mid: Vector2 = end[1] + end[2] * 0.75
+				var inner: Vector2 = end[1] + end[2] * 1.4
+				_strip(walk, _sq_world(mid - across * (lane + 1.5)), _sq_world(mid + across * (lane + 1.5)), 1.5, 0.151)
+				_strip(kerbs, _sq_world(inner - across * lane), _sq_world(inner + across * lane), 0.24, 0.17)
+				for sgn: float in [-1.0, 1.0]:
+					shores.get_or_add(end[0], []).append(mid + across * sgn * (lane + 0.45))
 	for p: Vector2 in corners:
+		if shores.has(p):
+			for q: Vector2 in shores[p]:
+				if rng.randf() < 0.5:
+					lamps.append(Transform3D(Basis.IDENTITY, _sq_world(q)))
+			continue
 		_strip(road, _sq_world(p - Vector2(lane, 0)), _sq_world(p + Vector2(lane, 0)), 2.0 * lane, 0.061)
 		for sx: float in [-1.0, 1.0]:
 			for sy: float in [-1.0, 1.0]:
@@ -1972,6 +2023,19 @@ func _layout_sq_roads() -> void:
 	kerb.material_override = kmat
 	add_child(kerb)
 	_lamps(lamps)
+
+
+## How far from `a` towards `b` the river and its bank reach, for a street and its pavements to stay
+## dry past them; none where `a` lies on dry land.
+func _to_shore(a: Vector2, b: Vector2) -> float:
+	var far := a.distance_to(b)
+	var s := 0.0
+	while river != null and s < far:
+		var p := _sq_world(a.move_toward(b, s))
+		if river.get_closest_point(p).distance_to(p) > 18.0:
+			break
+		s += 0.5
+	return s
 
 
 ## Oil lamps of the 1850s: a cast-iron post 3.2 m high, painted dark green, under a glazed lantern.
@@ -2214,6 +2278,7 @@ func _stop_cells(stop: Array) -> Array:
 ## The trains of the first years on the line: expresses and locals standing at the stations or running
 ## between them, goods trains out on the main line and the American train on the branch.
 func _layout_trains(lines: Array[Curve3D]) -> void:
+	layout_tracks = lines
 	var near := lines[0]
 	var far := lines[1]
 	var start := 6.15 * cm
@@ -2258,9 +2323,12 @@ func _ends(name: String) -> Vector2:
 	return ends[name]
 
 
-## A train standing on a track, its head `head` metres along the line, each vehicle set back by its own ends.
-## Running forwards it faces the way the line runs.
+## A train standing on a track, its head `head` metres along the line, each vehicle set back by its own ends
+## and tilted as the line climbs. Running forwards it faces the way the line runs.
 func _consist(path: Curve3D, head: float, names: Array, forward := true) -> void:
+	if moving != null:
+		moving.add(names, layout_tracks.find(path), head)
+		return
 	var total := path.get_baked_length()
 	var d := head
 	for name: String in names:
@@ -2271,7 +2339,7 @@ func _consist(path: Curve3D, head: float, names: Array, forward := true) -> void
 		var p := path.sample_baked(clampf(mid, 0.0, total))
 		var q := path.sample_baked(clampf(mid + 1.0, 0.0, total))
 		var dir := (q - p).normalized() * (1.0 if forward else -1.0)
-		_stand(name, Transform3D(ybasis(_yaw_of(dir), Vector3.ONE), p + Vector3.UP * 0.482))
+		_stand(name, Transform3D(ybasis(_yaw_of(dir), Vector3.ONE) * Basis(Vector3.BACK, asin(dir.y)), p + Vector3.UP * 0.482))
 		d += (-1.0 if forward else 1.0) * (end.x - end.y + 0.1)
 
 
