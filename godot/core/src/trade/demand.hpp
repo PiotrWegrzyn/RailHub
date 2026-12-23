@@ -2,6 +2,7 @@
 // (railroads.sim.demand). Demand is kept by need; that for passengers and mail lasts three months.
 #pragma once
 
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -39,6 +40,9 @@ public:
     double short_of(Need need, int months) const;
     std::pair<double, double> wanted_by(Good good) const;  // the homes, and all other buildings
     double homes_share(Need need) const { return homes_[need]; }
+    // What was left wanted as last month ended, if it was counted then.
+    std::optional<double> last_short(Need need) const;
+    double sent(Need need) const { return fresh_[need]; }  // of travellers, by the buildings around a month
 
     // Passengers or mail getting off: how many of them each need still wanted.
     std::vector<std::pair<Need, double>> take_in(Good good, double amount);

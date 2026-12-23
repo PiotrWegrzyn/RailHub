@@ -26,6 +26,25 @@ By<BuildingKind, T> for_each_kind(Work work) {
 
 }  // namespace
 
+std::pair<Points, int> points_of(BuildingKind kind) {
+    static const auto OWN = for_each_kind<std::pair<Points, int>>([](BuildingKind one) {
+        const Value* own = table("ladders", "POINTS").find(name_of(one));
+        return own == nullptr ? std::pair<Points, int>() : std::pair(named<Points>((*own)[0].text()), static_cast<int>((*own)[1].integer()));
+    });
+    return OWN[kind];
+}
+
+int place_of(BuildingKind kind) {
+    static const auto PLACES = [] {
+        const Dict& points = table("ladders", "POINTS").dict();
+        By<BuildingKind, int> found(static_cast<int>(points.size()));
+        int next = 0;
+        for (const auto& [name, own] : points) found[named<BuildingKind>(name)] = next++;
+        return found;
+    }();
+    return PLACES[kind];
+}
+
 int people_in(BuildingKind kind) {
     static const auto PEOPLE = for_each_kind<int>([](BuildingKind one) {
         int people = 0;
