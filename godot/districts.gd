@@ -6,6 +6,11 @@ extends Node3D
 const PARTED := 16.0
 ## How high a pavement lies above its street (district_kit.py).
 const STEP := 0.14
+## The things of a district stand in squares this wide, in metres, each a mesh of its own, so that up close most of them are not drawn.
+const SQUARE := 24.0
+const ALL := GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+const NO_SHADE := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+const ONLY_SHADE := GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 var main: Node3D
 var base := 0.0
 var things := {}
@@ -47,6 +52,7 @@ func stand(scene: Node3D, path: String) -> void:
 	water.next_pass = ShaderMaterial.new()
 	water.next_pass.shader = load("res://shaders/pond_mark.gdshader")
 	water.next_pass.render_priority = -2
+	var parts := []
 	for one: Dictionary in data.districts:
 		_ground(one, cover)
 		for ring: Array in one.ponds:
@@ -55,8 +61,11 @@ func stand(scene: Node3D, path: String) -> void:
 		_blocks(one, raised)
 		for home: Array in one.homes:
 			main._stand(home[0], Transform3D(Basis(Vector3.UP, base + PI / 2.0 - deg_to_rad(home[3])), _spot(home[1], home[2], home[4])))
-		_show(_things(one.things), wear, true)
+		var told := _told(one, path.get_file())
+		parts.append_array(_seen(one.things, told[0], told[1]))
 		_trees(one, leaves, shades)
+	for part: Array in _built(parts):
+		_show(part[0], wear, part[1])
 
 
 ## What the ground is laid with where two pictures say so.
@@ -93,10 +102,14 @@ func _orchards(cells: Array[Vector2i], leaves: Material, shades: Dictionary) -> 
 			var all: Array = one.things
 			var from := int(one.shared[0])
 			var to := int(one.shared[1])
-			stood[k] = [_things(all.slice(0, from) + all.slice(to)), _things(all.slice(from, to))]
-		for mesh: Mesh in stood[k].slice(0, 1 if cells.has(c + Vector2i.LEFT) else 2):
-			_show(mesh, wear, true)
-			(get_child(-1) as Node3D).position = _spot(by.x, by.y) - _spot(0, 0)
+			var told := _told(one, "orchards.json")
+			var own := func(list: Array) -> Array: return list.slice(0, from) + list.slice(to)
+			var shared := func(list: Array) -> Array: return list.slice(from, to)
+			stood[k] = [own, shared].map(func(some: Callable) -> Array: return _built(_seen(some.call(all), some.call(told[0]), some.call(told[1]))))
+		for some: Array in stood[k].slice(0, 1 if cells.has(c + Vector2i.LEFT) else 2):
+			for part: Array in some:
+				_show(part[0], wear, part[1])
+				(get_child(-1) as Node3D).position = _spot(by.x, by.y) - _spot(0, 0)
 		one.at = [by.x, by.y]
 		for tree: Array in one.trees:
 			tree[1] += by.x
@@ -120,12 +133,11 @@ func _parts(name: String) -> Dictionary:
 	return found
 
 
-func _show(mesh: Mesh, material: Material, shade := false) -> void:
+func _show(mesh: Mesh, material: Material, casting := NO_SHADE) -> void:
 	var shown := MeshInstance3D.new()
 	shown.mesh = mesh
 	shown.material_override = material
-	if not shade:
-		shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shown.cast_shadow = casting
 	add_child(shown)
 
 
@@ -198,9 +210,9 @@ func _mirror(one: Dictionary, ring: Array) -> void:
 		sheets.append([where.origin.z, over * where, seen.place, Color.WHITE])
 	if not sheets.is_empty():
 		_upright(sheets, _mirrored(load("res://textures/trees.webp"), true, 1.1, up))
-	var solid := _things(one.things.filter(near))
-	if solid.get_surface_count() > 0:
-		_show(solid, _mirrored(load("res://textures/things.webp"), false, 0.6, up))
+	var under := _mirrored(load("res://textures/things.webp"), false, 0.6, up)
+	for part: Array in _built(_seen(one.things.filter(near), [], [])):
+		_show(part[0], under, NO_SHADE)
 		(get_child(-1) as Node3D).transform = over
 
 
@@ -276,21 +288,66 @@ func _edge(at: Vector2, out: Vector2, place: Array) -> Vector3:
 	return _spot(at.x + out.x * place[0], at.y + out.y * place[0], place[1])
 
 
-## Everything the game's own models are, each in its place. A thing looks along x and has z to its right. The camera is told of the
-## skyscrapers among them, or it would cut off their tops.
-func _things(list: Array) -> Mesh:
-	var all := SurfaceTool.new()
-	for one: Array in list:
+## What of the things of a district the camera sees and what the sun does, thing by thing, or two empty lists if they must be drawn whole.
+func _told(one: Dictionary, file: String) -> Array:
+	var told: Array = main.seen.district(one, file, things, main._model_mesh)
+	return [told.slice(0, one.things.size()), told.slice(one.things.size())]
+
+
+## What some things are to be built of, square by square, each part with how it throws shade: what of them the camera sees and what the sun
+## does, or all of them at once. The camera is told of the skyscrapers among them, or it would cut off their tops.
+func _seen(list: Array, shown: Array, lit: Array) -> Array:
+	var squares := {}
+	for k in list.size():
+		var one: Array = list[k]
 		if not things.has(one[0]):
 			push_warning("no model of ", one[0])
 			continue
-		var turn := Basis(Vector3.UP, base - deg_to_rad(one[3])) * Basis.from_scale(Vector3(1, 1, one[5]))
-		var where := Transform3D(turn, _spot(one[1], one[2], one[4]))
-		all.append_from(things[one[0]], 0, where)
-		var box: AABB = where * (things[one[0]] as Mesh).get_aabb()
+		main.seen.hold(things[one[0]])
+		var box := _place(one) * (things[one[0]] as Mesh).get_aabb()
 		if box.end.y > main.USUAL_HEIGHT:
 			main.towers.append(box)
-	return all.commit()
+		squares.get_or_add(Vector2i((Vector2(one[1], one[2]) / SQUARE).floor()), []).append(k)
+	var parts := []
+	for square: Array in squares.values():
+		var of := func(all: Array) -> Array: return square.map(func(k: int) -> Variant: return all[k])
+		if shown.is_empty():
+			parts.append([_things.bind(of.call(list)), ALL])
+		else:
+			parts.append([_things.bind(of.call(list), of.call(shown)), NO_SHADE])
+			parts.append([_things.bind(of.call(list), of.call(lit), true), ONLY_SHADE])
+	return parts
+
+
+## The meshes of what `_seen` tells of.
+func _built(parts: Array) -> Array:
+	var arrays: Array = main.seen.on_threads(parts.size(), func(k: int) -> Array: return parts[k][0].call())
+	var made := []
+	for k in parts.size():
+		if not arrays[k].is_empty():
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays[k])
+			made.append([mesh, parts[k][1]])
+	return made
+
+
+## A thing looks along x and has z to its right.
+func _place(one: Array) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, base - deg_to_rad(one[3])) * Basis.from_scale(Vector3(1, 1, one[5])), _spot(one[1], one[2], one[4]))
+
+
+## Everything the game's own models are, each in its place, or as much of each as it is told of, or no more than the shape of that.
+func _things(list: Array, told := [], shape := false) -> Array:
+	var all := SurfaceTool.new()
+	var any := false
+	for k in list.size():
+		var part: RefCounted = main.seen.part(things[list[k][0]], -1 if told.is_empty() else int(told[k]), shape)
+		if not part.arrays[Mesh.ARRAY_INDEX].is_empty():
+			all.append_from(part, 0, _place(list[k]))
+			any = true
+	if any and not told.is_empty():
+		main.seen.tidy(all)
+	return all.commit_to_arrays() if any else []
 
 
 func _many(mesh: Mesh, places: Array, material: Material, casting := GeometryInstance3D.SHADOW_CASTING_SETTING_ON) -> MultiMeshInstance3D:
