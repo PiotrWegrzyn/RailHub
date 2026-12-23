@@ -152,8 +152,8 @@ static func right(way: Vector2) -> Vector2:
 	return Vector2(-way.y, way.x)
 
 
-## Lays every line. `sun` points at the sun, and `ground` is the material whose colour the stones run out into.
-func lay(lines: Array[Curve3D], sun: Vector3, ground: ShaderMaterial) -> void:
+## Lays every line. `sun` points at the sun. The stones run out into the grass, which whoever sows it tells `stuff.ballast`.
+func lay(lines: Array[Curve3D], sun: Vector3) -> void:
 	rng.seed = 1850
 	for line in lines:
 		runs.append(_run(line))
@@ -165,7 +165,7 @@ func lay(lines: Array[Curve3D], sun: Vector3, ground: ShaderMaterial) -> void:
 			if not grid.has(key):
 				grid[key] = []
 			grid[key].append(Vector2i(r, i))
-	_materials(sun, ground)
+	_materials(sun)
 	for run in runs:
 		_bank(run)
 	for t in turnouts:
@@ -803,7 +803,7 @@ func _many(mesh: Mesh, material: String, where: Array[Transform3D], own: Array[C
 	return mmi
 
 
-func _materials(sun: Vector3, ground: ShaderMaterial) -> void:
+func _materials(sun: Vector3) -> void:
 	var stones := load("res://textures/ballast.png")
 	var relief := load("res://textures/ballast_relief.png")
 	for name: String in ["ballast", "sleeper", "sleeper_line", "rail", "rail_line", "iron"]:
@@ -815,10 +815,6 @@ func _materials(sun: Vector3, ground: ShaderMaterial) -> void:
 	stuff.ballast.set_shader_parameter("stones", stones)
 	stuff.ballast.set_shader_parameter("relief", relief)
 	stuff.ballast.set_shader_parameter("relief_sharp", relief)
-	for name: String in ["grid_on", "grid_centre", "half_extent", "small_size", "big_size"]:
-		var value: Variant = ground.get_shader_parameter(name)
-		if value != null:
-			stuff.ballast.set_shader_parameter(name, value)
 	stuff.sleeper.set_shader_parameter("wood", load("res://textures/sleepers.png"))
 	stuff.sleeper.set_shader_parameter("wood_relief", load("res://textures/sleepers_relief.png"))
 	stuff.sleeper.set_shader_parameter("stones", stones)
