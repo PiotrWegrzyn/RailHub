@@ -366,7 +366,7 @@ def platform_life(b: Masonry, rng: random.Random) -> None:
         (22.8, -3.9, -80, Look(Paint((164, 36, 52), "matte"), "bonnet", black, lady=True), None),
         (25.0, -3.6, -120, Look(Paint((216, 190, 132), "matte"), "straw", straw, lady=True), None),
         (-27.4, -3.2, -40, Look(Paint((74, 60, 48), "matte"), "straw", straw), leather[1]),
-        (-9.0, -15.6, 70, Look(Paint((96, 74, 50), "matte"), "top"), leather[2]),
+        (-4.6, -15.6, 70, Look(Paint((96, 74, 50), "matte"), "top"), leather[2]),
         (17.4, -15.4, 110, Look(Paint((62, 84, 128), "matte"), "bonnet", straw, lady=True), None),
     )
     for x, y, turn, look, bag in people:

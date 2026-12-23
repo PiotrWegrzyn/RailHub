@@ -1,7 +1,7 @@
 extends Node3D
 ## The semaphores of the line: one wherever trains wait for their way, past the ends of platforms and before points. Its
-## arm rises and its lamp turns from red to green as the way past it is set for a train, and it falls again once the train's
-## front has gone by.
+## arm rises and its lamp turns from red to green when a train may run past it, and it falls again once the engine and its
+## tender have gone by.
 ##
 ## A mast stands on the right of its own track, so that a train waits beside its own light, or halfway to the next track
 ## where another runs on that side.
@@ -26,11 +26,13 @@ const LAMP := Vector3(-0.38, -0.973, 0.907)
 const GLASS := 0.33
 const GLOW := 1.5
 const ASKS := 0.1
+## How long before a train's stop is over the arm before it rises, in seconds.
+const READY := 2.0
 
 var moving: Node3D
 var track: Node3D
 var masts: Array[Transform3D] = []
-var places: Array = []
+var spots: Array = []
 var clear := PackedByteArray()
 var risen := PackedFloat32Array()
 var arms: Array[MultiMesh] = []
@@ -43,14 +45,15 @@ var asked := 0.0
 func stand(scene: Node3D, trains: Node3D, stops: Array) -> void:
 	moving = trains
 	track = trains.track
-	for spot: Array in _spots(scene, stops):
+	spots = _spots(scene, stops)
+	for spot: Array in spots:
 		_mast(spot)
 	for part: String in ["", "fine"]:
 		_many(scene._model_mesh("semaphore", part), part == "fine")
 		arms.append(_many(scene._model_mesh("semaphore_arm", part), part == "fine"))
 	_light()
 	for k in masts.size():
-		clear.append(int(moving.clear_past(places[k][0], places[k][1])))
+		clear.append(int(_is_up(k)))
 		risen.append(float(clear[k]))
 		_show(k)
 
@@ -62,11 +65,39 @@ func _process(delta: float) -> void:
 	if asked >= ASKS:
 		asked = 0.0
 		for k in masts.size():
-			clear[k] = int(moving.clear_past(places[k][0], places[k][1]))
+			clear[k] = int(_is_up(k))
 	for k in masts.size():
 		if risen[k] != clear[k]:
 			risen[k] = move_toward(risen[k], clear[k], delta / TAKES)
 			_show(k)
+
+
+## Whether a mast's arm is up: some train may run past it, or the engine it rose for is still going by.
+func _is_up(k: int) -> bool:
+	var spot: Array = spots[k]
+	for train: Object in moving.trains:
+		var d: float = train.way.along(spot[0], spot[1])
+		if d < 0.0 or train.head > d + train.cars_at:
+			continue
+		var p: Array = train.way.pieces[train.way.piece(d)]
+		if signf(p[2] - p[1]) == spot[2] and (train.head > d or _may_pass(train, d, d + absf(spot[3] - spot[1]))):
+			return true
+	return false
+
+
+## Whether nothing makes a train stand before a mast `d` along its way: the way is set for it up to `past`, it has no stop to
+## make on this side and no train ahead is too near.
+func _may_pass(train: Object, d: float, past: float) -> bool:
+	if past > train.cleared - 0.01 or train.wait > READY or train.next_call() < d:
+		return false
+	for block: Object in train.held:
+		var ahead: int = block.held.find(train) - 1
+		if block.open and ahead >= 0:
+			var other: Object = block.held[ahead]
+			var tail: float = other.head - other.length - other.held[block].from
+			if train.held[block].from + tail - moving.FOLLOW_GAP * moving.cell < d:
+				return false
+	return true
 
 
 ## Where trains wait: each a run of the track, how far along it the mast stands, which way the trains run that heed it and
@@ -134,8 +165,6 @@ func _mast(spot: Array) -> void:
 	var p: Vector2 = run.point(spot[1])
 	var way: Vector2 = run.heading(spot[1]) * spot[2]
 	var right := Vector2(-way.y, way.x)
-	var past: Vector2 = run.point(spot[3])
-	var on: Vector2 = run.heading(spot[3]) * spot[2]
 	var off := ASIDE
 	var high: float = run.height(spot[1])
 	for r in track.runs.size():
@@ -151,7 +180,6 @@ func _mast(spot: Array) -> void:
 			high += BETWEEN
 	var at := p + right * off
 	masts.append(Transform3D(Basis(Vector3(way.x, 0, way.y), Vector3.UP, Vector3(right.x, 0, right.y)), Vector3(at.x, high, at.y)))
-	places.append([Vector3(past.x, 0, past.y), Vector3(on.x, 0, on.y)])
 
 
 func _many(mesh: Mesh, fine: bool) -> MultiMesh:
