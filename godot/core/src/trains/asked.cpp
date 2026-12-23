@@ -561,6 +561,24 @@ void Trains::enter_questions(Api& api) {
         const Schedule& schedule = schedule_in(args);
         return told_route(schedule.stops, schedules_.biggest_engine(schedule), schedules_.trains(schedule));
     });
+    api.question("note_schedules", [this](const Args&) -> Value {
+        return listed(schedules_.all(), [](const auto& one) {
+            return Dict{{"name", one->name},
+                        {"label", one->label},
+                        {"by_hand", one->manual},
+                        {"version", one->version},
+                        {"problem", one->problem},
+                        {"tank", one->tank},
+                        {"stops", listed(one->stops, [](const Stop& stop) {
+                             return Dict{{"at", stop.cell},
+                                         {"refuel_only", stop.refuel_only},
+                                         {"auto", stop.automatic},
+                                         {"cars", listed(stop.cars, [](const Asked& car) {
+                                              return List{goods_of(car.cargo), car.generation, car.wait};
+                                          })}};
+                         })}};
+        });
+    });
     api.question("note_trains", [this](const Args&) -> Value {
         Dict found;
         for (const auto& train : trains_) {
