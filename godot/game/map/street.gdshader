@@ -9,6 +9,8 @@ render_mode blend_premul_alpha, depth_draw_never, specular_disabled, cull_disabl
 /// CUSTOM1: how far in from the side before it and how far along that from their corner, then from the one after.
 /// CUSTOM2: what leaves its first corner and its second, how long its side is by halves, and which way that runs.
 
+#include "res://game/map/lots.gdshaderinc"
+
 uniform sampler2DArray paving : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 /// The noise of the ground (look.gd), a bump to every unit in its second colour.
 uniform sampler2D rough : filter_linear_mipmap, repeat_enable;
@@ -211,7 +213,9 @@ void fragment() {
 		all.rgb *= 1.0 - 0.45 * line(from_street - CARRIAGE + 0.07, 0.09, pixel);
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	ALBEDO = all.rgb / max(all.a, 0.004);
+	int of = whose(spot, false);
+	all *= of == BEYOND ? 0.0 : 1.0;
+	ALBEDO = all.rgb / max(all.a, 0.004) * (of == OWNED ? 1.0 : 0.42);
 	ALPHA = all.a;
 	PREMUL_ALPHA_FACTOR = all.a;
 	ROUGHNESS = 1.0;

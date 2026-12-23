@@ -59,6 +59,7 @@ func prepare(over: MapLand, trees: MapWoods, pictures: Cards) -> void:
 	land = over
 	for paint: ShaderMaterial in [_paint, _bare]:
 		paint.set_shader_parameter("rough", land.ground.get_shader_parameter("rough"))
+	land.lots.tell(_paint)
 	woods = trees
 	cards = pictures
 	# which of the land's corners lies between the first side and the second

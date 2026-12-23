@@ -171,9 +171,7 @@ func read() -> void:
 			_dirty[Vector2i(x, y) / CHUNK] = true
 	lots.part(self)
 	for one: ShaderMaterial in [ground, _banks_of_brooks, _brook]:
-		one.set_shader_parameter("lots", Vector3(lots.from.x, lots.from.y, lots.reach))
-		one.set_shader_parameter("lots_whose", lots.told)
-		one.set_shader_parameter("lots_first", lots.first)
+		lots.tell(one)
 
 
 static func _chance(p: Vector2) -> float:

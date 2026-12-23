@@ -1,7 +1,7 @@
 #!/bin/bash
 # Writes the starts kept in git again, after a change to tables.py or to parts/: the new game of 1850,
 # those of June 1868 and May 1968 from the folder with early.save and late.save, and the tutorial's, each
-# with the land round it the player can buy, a minute or two a place.
+# with the land round it the player can buy, about two minutes a place.
 #   tools/godot/starts.sh FOLDER
 set -e
 cd "$(dirname "$0")/../.."

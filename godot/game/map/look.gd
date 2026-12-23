@@ -6,6 +6,8 @@ const SUN := Vector3(-0.62, 0.80, 0.34)
 ## What shows where there is no land.
 const NOTHING := Color(0.09, 0.12, 0.13)
 
+static var _noise: ImageTexture
+
 
 static func view_basis() -> Basis:
 	return Basis.from_euler(Vector3(-GameView.PITCH, GameView.YAW, 0.0))
@@ -61,6 +63,8 @@ static func sunlight() -> DirectionalLight3D:
 
 ## The noise of the ground (turf.gdshaderinc): clouds of several sizes, and bumps.
 static func noise() -> ImageTexture:
+	if _noise != null:
+		return _noise
 	const WIDE := 1024
 	var clouds := FastNoiseLite.new()
 	clouds.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -85,4 +89,5 @@ static func noise() -> ImageTexture:
 		both[2 * i + 1] = second[i]
 	var image := Image.create_from_data(WIDE, WIDE, false, Image.FORMAT_RG8, both)
 	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+	_noise = ImageTexture.create_from_image(image)
+	return _noise

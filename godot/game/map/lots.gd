@@ -39,9 +39,6 @@ var price := 0.0
 ## that is not sold.
 var from := Vector2.ZERO
 var reach := 0.0
-## Whose they are as a picture for shaders (lots.gdshaderinc), and which lot its first dot is.
-var told: ImageTexture
-var first := Vector2i.ZERO
 ## The lot under the pointer, or null.
 var hovered: Variant = null:
 	set(to):
@@ -51,6 +48,9 @@ var hovered: Variant = null:
 var _sides: Array[PackedVector2Array] = []
 var _by_number := {}
 var _whose := {}
+## The same as a picture for shaders, and which lot its first dot is.
+var _picture: ImageTexture
+var _first := Vector2i.ZERO
 var _afforded := true
 var _since := 0.0
 var _font: Font = load("res://fonts/Bitter-Bold.ttf")
@@ -118,7 +118,7 @@ func part(land: MapLand) -> void:
 	for corner: Vector2 in [over.position, Vector2(over.end.x, over.position.y), over.end, Vector2(over.position.x, over.end.y)]:
 		lo = lo.min(number_at(corner))
 		hi = hi.max(number_at(corner))
-	first = lo
+	_first = lo
 	var picture := Image.create_empty(hi.x - lo.x + 1, hi.y - lo.y + 1, false, Image.FORMAT_R8)
 	for q in range(lo.x, hi.x + 1):
 		for r in range(lo.y, hi.y + 1):
@@ -129,7 +129,14 @@ func part(land: MapLand) -> void:
 				one = Whose.NOBODY if land.gone[i] else Whose.SHOWN if land.locked[i] else Whose.PLAYER
 			_whose[Vector2i(q, r)] = one
 			picture.set_pixel(q - lo.x, r - lo.y, Color(one / 2.0, 0.0, 0.0))
-	told = ImageTexture.create_from_image(picture)
+	_picture = ImageTexture.create_from_image(picture)
+
+
+## Tells a shader (lots.gdshaderinc) whose the land is.
+func tell(paint: ShaderMaterial) -> void:
+	paint.set_shader_parameter("lots", Vector3(from.x, from.y, reach))
+	paint.set_shader_parameter("lots_whose", _picture)
+	paint.set_shader_parameter("lots_first", _first)
 
 
 ## The number of the lot a place on the plain lies in.
