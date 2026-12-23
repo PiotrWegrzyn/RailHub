@@ -20,7 +20,7 @@ Dict Works::about(Cell station) {
     for (const Facility one : all_of<Facility>())
         facilities.set(name_of(one),
                        Dict{{"built", built.contains(one)},
-                            {"price", facility_price(one, opened_.market_price(rules_of(one).good))}});
+                            {"price", facility_costs(one)}});
     return Dict{
         {"cell", station},
         {"name", stations_.name(station)},
@@ -116,7 +116,7 @@ void Works::enter_stations(Api& api) {
                 if (const auto cell = game_.built.shed_of(station)) shed = game_.built.shed_at(*cell);
                 if (shed == nullptr) return refused("It needs an engine shed at the station.");
             }
-            const double price = facility_price(facility, opened_.market_price(rules.good));
+            const double price = facility_costs(facility);
             if (const auto why = unpaid(price, "facilities")) return *why;
             if (shed != nullptr) {
                 Annex with = *shed;

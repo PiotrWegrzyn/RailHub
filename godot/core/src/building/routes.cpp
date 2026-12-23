@@ -33,12 +33,6 @@ void each_track(const Constructions& built, Cell cell, Each each) {
         if (const auto* track = std::get_if<Track>(&one)) each(*track);
 }
 
-bool stands(const Constructions& built, const Track& track) {
-    bool found = false;
-    each_track(built, track.cell, [&](const Track& one) { found |= one == track; });
-    return found;
-}
-
 template <class Each>
 void each_bit(std::uint32_t bits, Each each) {
     for (; bits != 0; bits &= bits - 1) each(std::countr_zero(bits));
@@ -66,6 +60,7 @@ std::optional<Track> dead_end(const Constructions& built, const Grid& grid, Cell
 // stand there, else of the kind the new piece would take where the old one can't carry it.
 Track merged(const Track& piece, const Track& old, std::optional<Bridge> picked) {
     Track found = old;
+    found.ends = piece.ends;
     found.maglev = piece.maglev || old.maglev;
     found.rails = piece.rails || old.rails;
     found.electric = (piece.electric || old.electric) && found.rails;
@@ -103,6 +98,12 @@ std::optional<Cell> side_station(const Constructions& built, const Grid& grid, c
 }
 
 }  // namespace
+
+bool stands(const Constructions& built, const Track& track) {
+    bool found = false;
+    each_track(built, track.cell, [&](const Track& one) { found |= one == track; });
+    return found;
+}
 
 std::optional<Bridge> TrackWish::over_water() const {
     const std::vector<Bridge> kinds = bridge ? std::vector<Bridge>{*bridge} : open;
@@ -456,8 +457,6 @@ Route Planner::route(std::uint32_t key, std::optional<int> join) const {
             old = dead_end(built_, grid, at, *joined, next.track.ends);
         if (old) {
             next.track = merged(next.track, *old, wish_.bridge);
-            // A dead end turns to where the way goes; track laid along keeps its ends.
-            next.track.ends = piece(at, ends, bed).ends;
             if (next.track != *old) next.old = old;
         } else {
             next.track = over_track(next.track);

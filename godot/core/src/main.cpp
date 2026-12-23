@@ -22,6 +22,7 @@ const char* const HELP = R"(railcore START.json [what to do, in this order]
   --ask NAME [ARGS]   prints the answer to a question; ARGS is JSON, a cell in it [row, col],
                       or @FILE holding it
   --act NAME [ARGS]   does something and prints how it went
+  --each FILE         asks and does what each line of it says, as ["ask" or "act", NAME, {ARGS}]
   --names             lists every question and action
   --save FILE         writes the game as a start
   --time              says how long each of the rest took
@@ -83,6 +84,18 @@ int main(int argc, char** argv) try {
             const rail::Value answer =
                 what == "--ask" ? game->api.ask(name, args, trouble) : game->api.act(name, args, trouble);
             std::cout << answer.json() << '\n';
+        } else if (what == "--each") {
+            std::istringstream lines(read_file(next()));
+            for (std::string line; std::getline(lines, line);) {
+                const rail::Value call = rail::read_json(line);
+                const std::string& name = call[1].text();
+                const rail::Dict& args = call[2].dict();
+                std::string wrong;
+                const rail::Value answer = call[0].text() == "ask" ? game->api.ask(name, args, wrong)
+                                                                   : game->api.act(name, args, wrong);
+                std::cout << answer.json() << '\n';
+                if (!wrong.empty()) trouble += name + ": " + wrong + "\n";
+            }
         } else if (what == "--names") {
             for (const rail::Value& one : game->api.names())
                 std::cout << one["kind"].text() << ' ' << one["name"].text() << '\n';
