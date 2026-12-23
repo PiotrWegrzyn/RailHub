@@ -166,11 +166,15 @@ void StationDemand::turn_month(const Needs& wanted, const Needs& homes) {
     }
     if (left.size() > MONTHS - 1) left.erase(left.begin(), left.end() - static_cast<std::ptrdiff_t>(MONTHS - 1));
     backlog_ = std::move(left);
-    capacity = wanted;
     homes_ = homes;
+    count_again(wanted);
+    used_ = Needs();
+}
+
+void StationDemand::count_again(const Needs& wanted) {
+    capacity = wanted;
     for (const Needs& month : backlog_)
         for (const Need need : all_needs()) capacity[need] += month[need];
-    used_ = Needs();
 }
 
 }  // namespace rail
