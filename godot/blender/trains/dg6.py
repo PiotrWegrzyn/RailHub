@@ -180,8 +180,12 @@ def cab(t: Train) -> None:
                     z = 1.72 + 0.03 * k
                     t.box((v0, v1), sorted((s * CAB, s * (CAB + 0.006))), (z, z + 0.012), BLUE.shaded(0.35))  # fmt: skip
         small_print(t, "Zakład w Nowym Sączu", face, s * (CAB + 0.005), (u - s * 0.62, 2.08), 0.04, BLACK, "gill", length=0.3, depth=0.002)  # fmt: skip
-        small_print(t, "92 51 3 620 111-5", face, s * HOOD, (0.6, 1.98), 0.13, WHITE, "narrow", length=1.1, depth=0.003)  # fmt: skip
-        small_print(t, "PL-PKPC", face, s * HOOD, (0.6, 1.78), 0.08, WHITE, "narrow", length=0.4, depth=0.003)  # fmt: skip
+        for words, z, high, wide in (
+            ("92 51 3", 2.06, 0.12, 0.4),
+            ("620 111-5", 1.89, 0.12, 0.52),
+            ("PL-PKPC", 1.74, 0.08, 0.38),
+        ):
+            small_print(t, words, face, s * HOOD, (0.82, z), high, WHITE, "narrow", length=wide, depth=0.003)  # fmt: skip
     with t.fine(), each_side(t):
         t.box((PANES[0][1] + 0.012, PANES[1][0] - 0.012), (1.3, 1.47), (2.9, 2.92), BLACK)
         t.pipe([(b, 1.24, 2.44), (b + 0.07, 1.24, 2.46), (b + 0.07, 1.24, 2.96), (b, 1.24, 2.98)], 0.014, STEEL, 8, 0.03)  # fmt: skip

@@ -236,7 +236,7 @@ def shell(t: Train, number: str) -> Hull:
         for x in (-3.76, 2.92, 4.94):
             h.letter("2", face, (x, 2.72), 0.22, INK, "narrow", 0.12)
         h.letter("PKP", face, (7.38, 2.78), 0.1, INK, "gill", 0.24)
-        h.letter("BAGAZ", face, (7.38, 2.64), 0.05, INK, "gill", 0.24)
+        h.letter("BAGAŻ", face, (7.38, 2.64), 0.05, INK, "gill", 0.24)
         h.letter(
             "EN57 - " + number + "   21,66 m",
             face,
