@@ -22,7 +22,7 @@ void fragment() {
 	float under = 1.0 - smoothstep(UV.y - edge, UV.y + edge, off);
 	float ripple = bumps(p / vec2(2.1, 1.4)) - 0.5;
 	ALBEDO = COLOR.rgb * mix(SHORE * (0.8 + 0.4 * bumps(p / 0.9)), WATER * (1.0 + 0.3 * ripple), under);
-	ALPHA = 1.0 - smoothstep(UV.y + 0.5, UV.y + 2.2, off);
+	ALPHA = COLOR.a * (1.0 - smoothstep(UV.y + 0.5, UV.y + 2.2, off));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

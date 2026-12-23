@@ -145,6 +145,10 @@ func _dress() -> void:
 	stuff.ballast.shader = stony
 	stuff.ballast.set_shader_parameter("meadow_nap", load("res://textures/meadow_nap.png"))
 	stuff.ballast.set_shader_parameter("meadow_turn", -GameView.YAW)
+	stuff.ballast_in_wood = stuff.ballast.duplicate()
+	stuff.ballast_in_wood.set_shader_parameter("beneath", Vector2(1.0, 0.0))
+	stuff.ballast_in_town = stuff.ballast.duplicate()
+	stuff.ballast_in_town.set_shader_parameter("beneath", Vector2(0.0, 1.0))
 	var iron := StandardMaterial3D.new()
 	iron.albedo_color = Color(0.16, 0.17, 0.17)
 	iron.roughness = 0.9

@@ -16,6 +16,7 @@ var _bands := {}
 ## The cells each shape still has to be stood in once it is laid.
 var _unstood := {}
 var _guided := false
+var _land: MapLand
 ## The shapes asked to be laid, and those next, the nearest last.
 var _asked := {}
 var _wanted := {}
@@ -56,9 +57,18 @@ func share(other: MapLines) -> void:
 	_parts = other._parts
 
 
-## Lets the banks of the track run out into the land's own grass.
+## Lets the banks of the track run out into the ground of its land.
 func dress(land: MapLand) -> void:
-	TrackModel.shared.ballast.set_shader_parameter("rough", land.ground.get_shader_parameter("rough"))
+	_land = land
+	for one: String in ["ballast", "ballast_in_wood", "ballast_in_town"]:
+		TrackModel.shared[one].set_shader_parameter("rough", land.ground.get_shader_parameter("rough"))
+
+
+func _paint_in(cell: Vector2i, paint: Material) -> Material:
+	if _land == null or paint != TrackModel.shared.ballast:
+		return paint
+	var i := _land.index_of(cell)
+	return TrackModel.shared.ballast_in_town if _land.town[i] else TrackModel.shared.ballast_in_wood if _land.lands[i].r > 0.5 else paint
 
 
 func forget(cell: Vector2i) -> void:
@@ -140,7 +150,7 @@ func _stand(cell: Vector2i, shape: String) -> void:
 		RenderingServer.instance_set_layer_mask(band, MapLayers.TRACK_BAND)
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
 	for part: Array in _parts[shape]:
-		put(cell, part[0], where, part[2], part[3], part[1])
+		put(cell, part[0], where, part[2], part[3], _paint_in(cell, part[1]))
 
 
 func _process(_delta: float) -> void:
