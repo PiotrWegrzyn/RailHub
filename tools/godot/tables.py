@@ -23,7 +23,9 @@ from plain import NotPlain, plain  # noqa: E402
 import railroads.places  # noqa: E402
 import railroads.sim  # noqa: E402
 from railroads.sim.track_rules import BRIDGES  # noqa: E402
-from railroads.sim.trains import ENGINES  # noqa: E402
+from railroads.sim.trains import ENGINES, Train  # noqa: E402
+from railroads.ui.pixel.art.lit_scene import CELL_METRES  # noqa: E402
+from railroads.ui.pixel.train_scale import COUPLING, MODEL_METRES  # noqa: E402
 
 OUT = ROOT / "godot" / "data" / "tables"
 NAMES = ROOT / "godot" / "core" / "src" / "names.gen.hpp"
@@ -57,7 +59,26 @@ def shown() -> dict[str, object]:
         name: plain(getattr(importlib.import_module(f"railroads.ui.{module}"), name))
         for module, names in SHOWN.items()
         for name in names
-    } | {"LIVERIES": liveries()}
+    } | {"LIVERIES": liveries(), "TRAIN_COUPLING": COUPLING * MODEL_METRES, "TRAIN_PARTS": train_parts()}
+
+
+def train_parts() -> dict[str, object]:
+    """What each engine is made of, front first, each part with its length in metres, and where its
+    chimney's mouth is: ahead of the middle of its front part and over the rails."""
+    drawn = importlib.import_module("railroads.ui.pixel.train_layer")
+    found = {}
+    for name in ENGINES:
+        parts = drawn.TrainLayer._parts(Train("", engine=name))
+        halves = drawn._halves([middle for _, middle in parts])
+        chimney = drawn.ENGINES[name].chimney
+        found[name] = {
+            "parts": [
+                [look[0].name.lower(), round(2 * half * CELL_METRES, 3)]
+                for (look, _), half in zip(parts, halves, strict=True)
+            ],
+            "chimney": chimney and [round(each * MODEL_METRES, 3) for each in chimney],
+        }
+    return found
 
 
 def liveries() -> dict[str, list[tuple[str, float]]]:

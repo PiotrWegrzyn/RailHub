@@ -24,6 +24,7 @@ namespace rail {
 class Boards;
 class Company;
 class Money;
+class Shown;
 class Stations;
 class Trade;
 
@@ -172,6 +173,7 @@ private:
     int asks_ = 0;    // how many times a train has had to queue for the way on
     int queue_ = 0;   // the last place given in the queues of trains waiting to load
     int bought_ = 0;
+    std::unique_ptr<Shown> shown_;
 };
 
 }  // namespace rail
