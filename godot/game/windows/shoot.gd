@@ -6,7 +6,8 @@
 ## A SHOT is a name, then what to show: name,window=station,cell=12:30,point=400:300,press=Text,game=late.
 ## `live` asks the core instead of the samples, played on to a date with these words (live=1875)
 ## or to where the year's cards are picked (live=picks).
-## Each `press` clicks the button whose words hold that text; `set.NAME=VALUE` sets a variable of the window.
+## Each `press` clicks the button whose words hold that text; `set.NAME=VALUE` sets a variable of the window
+## and `call.NAME=VALUE` calls a function of it.
 extends Node
 
 const Stage := preload("stage.gd")
@@ -118,8 +119,16 @@ func _shoot(shot: String) -> void:
 			"tree":
 				await _frames(20)
 				_tell(stage.root, each[1].replace("_", " "), 0)
+			"note":
+				stage.notes.add(each[1], Answers.sample("month_changes") if each[1] == "month" else Answers.sample("headlines")[0])
+			"note_open":
+				stage.notes._press(stage.notes.notes[int(each[1])])
 			"wait":
 				await _frames(int(each[1]))
+	for each in told:
+		if each[0].begins_with("call."):
+			await _frames(3)
+			shown.callv(each[0].substr(5), [] if each[1] == "" else [str_to_var(each[1].replace("_", " "))])
 	for pass_ in 3:
 		await _frames(3)
 		if shown != null and is_instance_valid(shown) and shown.has_method("refresh"):

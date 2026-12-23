@@ -29,6 +29,8 @@ const SHADOW := 5.0
 var stands := Stands.MIDDLE
 ## How big it is; no height makes it as tall as what it holds.
 var wanted := Vector2(560, 460)
+## The tallest a window as tall as what it holds may get, 0 for all the room there is.
+var most := 0.0
 ## Whether its page scrolls as one; if not, it lays its page out itself, down to the foot.
 var scrolls := true
 var closes := true
@@ -180,14 +182,13 @@ func _lay() -> void:
 		_wood.position = Vector2(0, top)
 		_wood.size = Vector2(screen.x, screen.y - top)
 		return
-	if stands == Stands.FREE:
-		var rect := place(screen)
-		_wood.position = rect.position
-		_wood.size = rect.size
-		return
 	var room := screen.y - top - 8.0
 	if stands == Stands.DIALOG:
 		room = screen.y - 40.0
+	elif stands in [Stands.SIDE, Stands.FREE]:
+		room = minf(room, screen.y - 86.0)
+	if most > 0.0:
+		room = minf(room, most)
 	var box := Vector2(minf(wanted.x, screen.x - 16.0), minf(wanted.y, room))
 	if wanted.y <= 0.0:
 		_wood.size.x = box.x
@@ -204,14 +205,21 @@ func _lay() -> void:
 		Stands.SIDE: _wood.position = Vector2(16, maxf(top, 78.0))
 		Stands.DIALOG: _wood.position = (screen - box) / 2.0
 		Stands.MENU: _wood.position = Vector2(clampf(corner.x - box.x, 8.0, screen.x - box.x - 8.0), corner.y)
+		Stands.FREE: _wood.position = place(screen, box)
 	if _was_moved:
 		_wood.position = (_wood.position + _moved).clamp(Vector2(40.0 - box.x, top - 20.0), screen - Vector2(40, 60))
 	_wood.position = _wood.position.round()
 
 
-## Where a window that `stands` FREE stands on a screen this big.
-func place(screen: Vector2) -> Rect2:
-	return Rect2(Vector2(16, 78), Vector2(minf(wanted.x, screen.x - 32.0), wanted.y))
+## Where the upper left corner of a window this big that `stands` FREE stands on the screen.
+func place(_screen: Vector2, _size: Vector2) -> Vector2:
+	return Vector2(16, 78)
+
+
+## Where a drawer this wide stands: out of the side of the window it belongs to, level with its top.
+func beside(owner_: Control, screen: Vector2, wide: float) -> Vector2:
+	var from: Rect2 = owner_.rect()
+	return Vector2(from.end.x + 4.0 if from.end.x + wide + 8.0 <= screen.x else from.position.x - wide - 4.0, from.position.y)
 
 
 func rect() -> Rect2:
@@ -219,7 +227,7 @@ func rect() -> Rect2:
 
 
 func _drag(event: InputEvent) -> void:
-	if stands not in [Stands.MIDDLE, Stands.SIDE]:
+	if stands not in [Stands.MIDDLE, Stands.SIDE, Stands.FREE]:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_dragged = event.pressed

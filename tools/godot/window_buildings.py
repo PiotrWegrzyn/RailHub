@@ -62,6 +62,7 @@ def main() -> None:
             "base": base.value,
             "size": (base, *MERGED.get(base, ())).index(kind),
             "goods": (makes or needs)[:3],
+            "makes": bool(makes),
             "trades": sorted(goods_of(kind)),
             "port": kind in PORT_KINDS,
         }

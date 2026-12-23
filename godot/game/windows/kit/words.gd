@@ -76,6 +76,15 @@ static func plural(word: String, n: float) -> String:
 	return word if n == 1 else word + "s"
 
 
+## The name of a kind for several of it: breweries, churches, gasworks.
+static func many(name: String) -> String:
+	if name.ends_with("works") or name.ends_with("shoes"):
+		return name
+	if name.ends_with("y") and not name.right(2).left(1) in "aeiou":
+		return name.left(-1) + "ies"
+	return name + ("es" if name.ends_with("s") or name.ends_with("ch") or name.ends_with("sh") else "s")
+
+
 ## So many of something: 1 month, 3 months.
 static func count(n: float, word: String) -> String:
 	return "%s %s" % [number(n), plural(word, n)]

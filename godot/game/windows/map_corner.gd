@@ -10,6 +10,8 @@ const Bit := preload("kit/bit.gd")
 const Legend := preload("kit/legend.gd")
 const Minimap := preload("minimap.gd")
 const Told := preload("data/told.gd")
+const Words := preload("kit/words.gd")
+const Answers := preload("answers.gd")
 
 const MARGIN := 10.0
 const GAP := 8.0
@@ -77,6 +79,13 @@ func _pick(wanted: String) -> void:
 		stage.open("search", {"tab": 1})
 
 
+## Turns the goods lens on for the good the search picked, or off.
+func show_goods(on: bool) -> void:
+	lens = "goods" if on else "" if lens == "goods" else lens
+	stage.lens_picked.emit(lens)
+	refresh()
+
+
 func refresh() -> void:
 	var lenses: Dictionary = Told.words().lenses
 	var working := [
@@ -106,6 +115,9 @@ func refresh() -> void:
 
 
 func _explain(lenses: Dictionary) -> void:
+	if lens == "goods" and stage.good_shown != "":
+		_explain_goods()
+		return
 	var told: Dictionary = lenses.get(lens, {}) if lens != "lenses" else {}
 	_legend.visible = not told.is_empty()
 	if told.is_empty():
@@ -120,6 +132,38 @@ func _explain(lenses: Dictionary) -> void:
 	if told.has("legend"):
 		ui.draw(Legend, {"entries": told.legend, "most": 270.0})
 	ui.done()
+
+
+func _explain_goods() -> void:
+	var shown: Variant = Answers.ask("good_map", {"good": stage.good_shown})
+	_legend.visible = shown != null
+	if shown == null:
+		return
+	var gaps: bool = stage.gaps_shown
+	var ui := Rows.of(_legend.get_child(0))
+	var top_ := ui.row({"gap": 7})
+	top_.good(stage.good_shown, 22.0)
+	top_.text("%s: %s a month" % [Words.capital(stage.good_shown), "gaps" if gaps else "made and wanted"], "bone", {"stand": "middle"})
+	for side in [[Palette.MAKERS, "left over" if gaps else "made", shown.tops.left if gaps else shown.tops.made],
+			[Palette.BUYERS, "short of" if gaps else "wanted", shown.tops.short if gaps else shown.tops.wanted]]:
+		ui.draw(Scale, side[0])
+		ui.text("%s: up to %s in a cell" % [side[1], Words.number(side[2], 0 if side[2] >= 100.0 else 1)], "dim small")
+	ui.text("Right-click a cell to see its part.", "dim small")
+	ui.done()
+
+
+## How strongly the lens tints the least and the most of an amount, from left to right.
+class Scale extends Bit:
+	const LEAST := 0.15
+	const MOST := 0.75
+
+	func room() -> Vector2:
+		return Vector2(220, 10)
+
+	func _draw() -> void:
+		box(Rect2(Vector2.ZERO, size), Color("7E9A62"), 3.0)
+		var points := PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), size, Vector2(0, size.y)])
+		draw_polygon(points, PackedColorArray([Color(data, LEAST), Color(data, MOST), Color(data, MOST), Color(data, LEAST)]))
 
 
 func _lay(bar: Rect2) -> void:
