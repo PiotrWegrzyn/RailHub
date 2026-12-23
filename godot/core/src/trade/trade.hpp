@@ -68,6 +68,10 @@ public:
     void supply_facilities();
     double facility_cost(Cell station, Facility facility);
 
+    // Whether a supply level could put up each kind of building on this map now: it has opened, history still
+    // orders it, something here makes each of its main inputs, and some of the land suits it.
+    By<BuildingKind, bool> orderable() const;
+
     // What a station has and gets of each good, and what is wanted of it, as the windows' cards show it.
     List supply(Cell station);
     List wanted(Cell station);
@@ -90,6 +94,8 @@ private:
     // What the buildings around a station want of it a month: what those around them don't hand them
     // themselves, and passengers and mail.
     Needs wanted_around(Cell station);
+
+    bool has_land_for(BuildingKind kind) const;
 
     int year() const;
     void enter_shares(Api& api);
@@ -116,6 +122,7 @@ private:
     Economy economy_;
     Towns towns_;
     Pilgrims pilgrims_;
+    mutable By<BuildingKind, std::optional<bool>> has_land_;  // once asked for
     std::map<Cell, std::pair<int, int>> towns_of_;  // of each station, and the year it was worked out in
     std::map<Cell, StationStore> stores_;
     std::map<Cell, StationDemand> demands_;
