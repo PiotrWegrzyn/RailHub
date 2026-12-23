@@ -32,7 +32,8 @@ public:
     virtual void save(Dict&) const {}
     virtual void enter(Api&) {}
 
-    // Time passing within a month, as trains roll.
+    // Time passing within a month, as trains roll; none of it while the clock stands, when what the player did
+    // is still taken up.
     virtual void roll(double /*months*/) {}
     // Whether a month has to wait before it begins, as a year does until the player picks its cards.
     virtual bool waits(const Turn&) const { return false; }

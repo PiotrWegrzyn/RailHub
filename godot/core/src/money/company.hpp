@@ -73,6 +73,7 @@ private:
     std::string reached_, bankrupt_;  // the dates, empty before
     std::optional<bool> met_;
     bool warned_ = false;
+    bool below_nothing_ = false;  // the cash, as the last frame ended
     std::vector<News> news_;
     std::vector<Headline> headlines_;  // of the month begun last
     std::map<int, By<Good, int>> delivered_;

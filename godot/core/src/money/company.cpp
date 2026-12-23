@@ -1,6 +1,7 @@
 #include "company.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "../building/building.hpp"
 #include "../sums.hpp"
@@ -207,8 +208,10 @@ CompanyValue Company::value() const {
 
 void Company::deliver(Good good, int cars) { delivered_[game_.module<Boards>().year()][good] += cars; }
 
+// A debt is told of in the frame after it was made, once the month that may have turned with it is counted.
 void Company::roll(double) {
-    if (game_.module<Money>().cash >= 0 || warned_ || !bankrupt_.empty()) return;
+    const double cash = game_.module<Money>().cash;
+    if (!std::exchange(below_nothing_, cash < 0) || cash >= 0 || warned_ || !bankrupt_.empty()) return;
     warned_ = true;
     news_.push_back({"Cash below nothing",
                      "If " + std::to_string(bankrupt_months() - months_in_red_) +
@@ -222,6 +225,7 @@ void Company::month(const Turn& turn) {
     begin(turn);
     happen(turn);
     for (const auto& [title, text] : game_.module<Works>().news()) news_.push_back({title, text});
+    below_nothing_ = game_.module<Money>().cash < 0;
     for (const Headline& one : headlines_) {
         if (!one.big) continue;
         std::string text = one.story + "\n";
