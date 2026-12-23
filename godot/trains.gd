@@ -269,6 +269,8 @@ class Train:
 	var pickup := 0.0
 	var braking := 0.0
 	var express := false
+	## Whether it ends in a car with a cab and red lamps of its own, so that either end of it can lead.
+	var alike := false
 	var fuel := STEAM
 	## Where its chimney's mouth is, or null.
 	var chimney: Variant = Vector2.ZERO
@@ -795,6 +797,7 @@ func _made(scene: Node3D, names: Array) -> Train:
 			tonnes += EMPTY_TONNES.get(good, EMPTY) if name.ends_with("_empty") else CAR_TONNES.get(good, EMPTY)
 		train.vehicles.append(v)
 	train.length = off - COUPLING
+	train.alike = names[-1].begins_with("tail_")
 	var key := train.name.trim_prefix("eng_")
 	while not ENGINES.has(key) and key.contains("_"):
 		key = key.rsplit("_", true, 1)[0]
@@ -984,14 +987,15 @@ func _stand_still(train: Train, dt: float) -> void:
 
 func _turn(train: Train) -> void:
 	var run: int = train.way.pieces[-1][0]
-	var cars := train.vehicles.slice(train.leading)
-	cars.reverse()
-	var off := train.cars_at
-	for v: Vehicle in cars:
-		v.forward = not v.forward
-		v.off = off
-		off += v.length() + COUPLING
-	train.vehicles = train.vehicles.slice(0, train.leading) + cars
+	if not train.alike:
+		var cars := train.vehicles.slice(train.leading)
+		cars.reverse()
+		var off := train.cars_at
+		for v: Vehicle in cars:
+			v.forward = not v.forward
+			v.off = off
+			off += v.length() + COUPLING
+		train.vehicles = train.vehicles.slice(0, train.leading) + cars
 	_take_way(train, not train.outward, run, train.length)
 	train.turned = true
 

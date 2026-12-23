@@ -1,5 +1,7 @@
-"""An end car of Stadler's FLIRT as Koleje Mazowieckie run it round Warsaw, their ER75 of 2008, 20.4 m long. After the old game's `Flirt`:
-white with a green band that comes down round the cab, yellow along its foot and on its doors, a white mask between long lamp clusters.
+"""Stadler's FLIRT as Koleje Mazowieckie run it round Warsaw, their ER75 of 2008: four cars on five bogies, 74.08 m. `eng_flirt` leads,
+`unit_flirt_0` is a middle car, twice in each train, and `tail_flirt` the last one. After photographs of ER75-001 and 009: white over
+yellow with a green band that comes down round the cab, a white mask that widens up to the sign, a grey slash and a rising sun by
+every joint.
 """
 
 import math
@@ -9,254 +11,274 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from diesel_parts import (
-    BELLOWS,
     CHROME,
     DARK,
     GEAR,
     IRON,
     LENS,
+    MEET,
     RUBBER,
     Hull,
     arm_pan,
     bogie,
     finish,
-    gangway,
-    louvre,
-    roof_box,
+    half_bogie,
+    insulators,
+    joint,
+    save_all,
     section,
     through,
+    trailing,
     truck_frame,
     wiper,
 )  # fmt: skip
 from train_kit import REST, WHITE, Paint, Train, circle, rect, rounded
 
 BODY = Paint((250, 250, 248), "gloss")
-GREEN = Paint((112, 206, 66), "gloss")
+GREEN = Paint((92, 186, 62), "gloss")
 YELLOW = Paint((255, 198, 44), "gloss")
-PALE = Paint((196, 200, 206), "gloss")
-ROOF = Paint((196, 200, 206))
+SILVER = Paint((190, 196, 202), "gloss")
+ROOF = Paint((190, 196, 202))
+PANEL = Paint((120, 126, 132))
 SLASH = Paint((142, 146, 152))
 RED = Paint((206, 40, 44))
-HALF, LOW, BACK = 1.44, 0.56, -9.9
-WINDOWS = (
-    (-9.44, -7.84),
-    (-7.54, -5.94),
-    (-5.64, -4.05),
-    (-2.25, -0.87),
-    (-0.57, 0.8),
-    (2.6, 3.81),
-    (4.11, 5.31),
-)
-DOORS = (-3.15, 1.7)
+AMBER = Paint((255, 176, 40))
+HALF, LOW = 1.44, 0.52
+END, MIDDLE = 10.52, 8.0
+"""From the middle of an end car to its buffers and to the joint behind it, and from the middle of a middle car to its joints."""
+BODY_GAP = 0.22
+SIGN = Paint((236, 240, 236))
 
 
-def shell(t: Train) -> None:
-    h = Hull(t)
-    half = section(HALF, LOW, 3.0, 3.76, 2.5, hip=1.36, low=1.0, lean=0.05, n=12)
-    x0 = 6.6
-    h.body([BACK + (x0 - BACK) * k / 10 for k in range(11)], half, BODY, ends=(True, False))
+def shape() -> list[tuple[float, float]]:
+    return section(HALF, LOW, 3.06, 3.98, 2.7, hip=1.38, low=0.95, lean=0.05, n=12)
+
+
+def doorway(h: Hull, middle: float) -> None:
+    h.mark("side", rect(middle - 0.75, middle + 0.75, LOW + 0.04, 3.16), YELLOW)
+    h.door((middle - 0.7, middle + 0.7), (LOW + 0.05, 3.12), leaves=2, handle=None, wide=0.022)
+    for a in (-0.5, 0.14):
+        h.window(rect(middle + a, middle + a + 0.36, 1.36, 2.8, 0.09, 4), wide=0.03)
+    for a in (-0.98, 0.84):
+        h.lay("side", rect(middle + a, middle + a + 0.14, 1.94, 2.62), SIGN)
+        h.lay("side", rect(middle + a + 0.02, middle + a + 0.12, 1.96, 2.26), GREEN)
+
+
+def by_the_joint(h: Hull, x: float, way: int) -> None:
+    """What stands beside a joint at x on both sides: the slash that ends the green, and the railway's sun between it and the joint."""
+
+    def lay(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+        return [(x + way * u, v) for u, v in points]
+
+    edge = [(0.52, 3.14), (0.72, 2.95), (0.98, 2.6), (1.5, 1.94), (2.3, 0.98)]
+    h.mark("side", lay([(0.0, 3.2), *[(u, v) for u, v in edge], (0.0, 0.98)]), BODY)
+    slash = [(u + 0.02, v) for u, v in edge] + [(u + 0.36, v) for u, v in edge[::-1]]
+    h.mark("side", lay(slash), SLASH)
+    u, v = x + way * 0.98, 1.1
+    for s in (-1, 1):
+        half = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(0, 181, 15)]
+        ring = [(u + 0.3 * c, v + 0.34 * d) for c, d in half] + [
+            (u + 0.17 * c, v + 0.2 * d) for c, d in half[::-1]
+        ]
+        h.lay("side", ring, YELLOW, s, 0.003)
+        for a in range(20, 161, 28):
+            c, d = math.cos(math.radians(a)), math.sin(math.radians(a))
+            ray = [
+                (u + 0.4 * c - 0.045 * d, v + 0.44 * d + 0.045 * c),
+                (u + 0.4 * c + 0.045 * d, v + 0.44 * d - 0.045 * c),
+                (u + 0.58 * c, v + 0.62 * d),
+            ]
+            h.lay("side", ray, YELLOW, s, 0.003)
+
+
+def sides(h: Hull, x: tuple[float, float], doors: tuple[float, ...]) -> None:
+    h.layer(3.16, 9.0, ROOF, x)
+    h.layer(LOW, 0.98, YELLOW, x)
+    h.layer(1.9, 3.12, GREEN, x)
+    for middle in doors:
+        doorway(h, middle)
+
+
+def panes(h: Hull, windows: list[tuple[float, float, float]]) -> None:
+    for a, b, low in windows:
+        h.window(rect(a, b, low, 2.76, 0.1, 4), wide=0.04)
+
+
+def covers(h: Hull, spans: list[tuple[float, float]]) -> None:
+    """The dark panels let into the shoulders of the roof."""
+    for a, b in spans:
+        for s in (-1, 1):
+            h.mark(
+                "top", [(a, s * 0.5), (b, s * 0.5), (b - 0.28, s * 1.2), (a - 0.28, s * 1.2)], PANEL
+            )
+    for a, b in spans:
+        h.mark("top", rect(a, b, -0.42, 0.42), PANEL.shaded(1.2))
+
+
+def cab(t: Train, h: Hull) -> None:
+    x0 = 6.9
     line = through(
         [
             (LOW, 9.5),
-            (0.9, 9.72),
-            (1.3, 9.82),
-            (1.8, 9.78),
-            (2.2, 9.62),
-            (2.9, 9.2),
-            (3.3, 8.82),
-            (3.55, 8.36),
-            (3.7, 7.7),
-            (3.76, x0),
+            (0.9, 9.7),
+            (1.3, 9.78),
+            (1.75, 9.72),
+            (2.05, 9.6),
+            (2.5, 9.34),
+            (3.0, 9.0),
+            (3.35, 8.7),
+            (3.6, 8.4),
+            (3.8, 8.0),
+            (3.92, 7.5),
+            (3.98, x0),
         ],
         4,
     )
-    h.nose(x0, half, line, BODY, 2.9, 32, 0.07)
-    h.layer(3.3, 9.0, ROOF, (-99, 7.9))
-    h.layer(LOW, 1.12, YELLOW)
-    h.layer(2.5, 3.24, GREEN, (-99, 7.0))
-    h.mark(
-        "side",
-        [
-            (6.9, 3.24),
-            (6.9, 2.5),
-            (7.05, 1.95),
-            (7.5, 1.5),
-            (8.6, 1.32),
-            (9.9, 1.3),
-            (9.9, 1.12),
-            (10.2, 1.12),
-            (10.2, 1.62),
-            (9.2, 1.9),
-            (8.75, 3.1),
-            (8.4, 3.24),
-        ],
-        GREEN,
+    h.nose(
+        x0, shape(), line, BODY, lambda z: 2.7 + 0.5 * max(0.0, min(1.0, (2.0 - z) / 1.0)), 34, 0.06
     )
-    h.mark("front", rect(-1.5, 1.5, 1.12, 1.4), GREEN, 1)
-    for s in (-1, 1):
-        h.mark(
-            "front",
-            [(s * 0.62, 1.4), (s * 1.3, 1.4), (s * 1.3, 1.9), (s * 1.12, 2.3), (s * 0.8, 2.0)],
-            PALE,
-            1,
-        )
+    h.layer(3.16, 9.0, SILVER, (6.3, 99))
+    h.layer(LOW, 0.8, YELLOW, (6.3, 99))
+    green = [
+        (6.38, 3.12), (7.3, 3.12), (7.9, 2.98), (8.45, 2.6), (8.95, 2.1), (9.35, 1.72), (10.0, 1.6), (10.0, 1.4), (8.0, 1.4), (7.4, 1.62), (6.95, 1.86), (6.38, 1.9),
+    ]  # fmt: skip
+    h.mark("side", rect(6.38, 9.9, 1.86, 3.16), SILVER)
+    h.mark("side", green, GREEN)
     h.mark(
-        "front",
-        rounded(
-            [(-1.12, 2.0), (1.12, 2.0), (1.06, 3.2), (0.88, 3.72), (-0.88, 3.72), (-1.06, 3.2)],
-            0.14,
-            4,
-        ),
-        PALE,
-        1,
+        "side", [(6.38, 1.9), (6.95, 1.86), (7.4, 1.62), (8.0, 1.4), (8.0, 0.8), (6.38, 0.8)], BODY
     )
+    h.mark("front", rect(-1.6, 1.6, 1.4, 1.62), GREEN, 1)
+    mask = [
+        (-0.64, 1.44),
+        (0.64, 1.44),
+        (0.8, 2.0),
+        (1.13, 3.3),
+        (1.0, 3.42),
+        (-1.0, 3.42),
+        (-1.13, 3.3),
+        (-0.8, 2.0),
+    ]
+    h.mark("front", [(u * 1.13, v) for u, v in mask], SILVER, 1)
+    h.mark("front", mask, BODY, 1)
     h.window(
-        rounded(
-            [(-0.98, 2.06), (0.98, 2.06), (0.98, 2.7), (0.86, 3.22), (-0.86, 3.22), (-0.98, 2.7)],
-            0.16,
-            4,
-        ),
+        rounded([(-0.7, 2.02), (0.7, 2.02), (1.02, 3.2), (-1.02, 3.2)], 0.06, 4),
         1,
         "front",
-        wide=0.05,
+        wide=0.045,
     )
     h.mark(
         "front",
-        rounded([(-0.72, 3.3), (0.72, 3.3), (0.66, 3.56), (-0.66, 3.56)], 0.06, 3),
+        rounded([(-0.72, 3.4), (0.72, 3.4), (0.62, 3.64), (-0.62, 3.64)], 0.04, 3),
         RUBBER,
         1,
         0.01,
     )
-    h.letter("WARSZAWA", "front", (0, 3.42), 0.15, Paint((255, 176, 40)), "narrow", 1.05, 0.016)
-    for s in (-1, 1):
-        lights = rounded(
-            [(s * 0.62, 1.5), (s * 1.3, 1.58), (s * 1.26, 1.8), (s * 0.7, 1.72)], 0.05, 3
-        )
-        h.mark("front", lights, RUBBER, 1, 0.01)
-        for u, lens in ((0.78, LENS), (0.98, LENS), (1.16, Paint((190, 26, 24), "glass"))):
-            h.mark("front", circle(s * u, 1.655, 0.065, 12), CHROME, 1)
-            h.mark("front", circle(s * u, 1.655, 0.05, 12), lens, 1)
-        wiper(t, (9.68, s * 0.3, 2.04), (9.38, s * 0.55, 2.5), (0.9, 0, 0.4))
-    h.letter("ER75-004", "front", (0, 1.7), 0.09, SLASH, "gill", 0.5)
-    for a, b in WINDOWS:
-        h.window(rect(a, b, 2.06, 2.98, 0.08, 4), wide=0.04)
-    h.window(rect(6.98, 7.42, 1.92, 2.94, 0.08, 3), wide=0.035)
-    h.window(rounded([(7.56, 1.98), (8.84, 1.98), (8.5, 2.88), (7.56, 2.9)], 0.08, 3), wide=0.04)
-    for middle in DOORS:
-        h.mark("side", rect(middle - 0.66, middle + 0.66, LOW + 0.06, 3.14, 0.05, 3), YELLOW)
-        h.door((middle - 0.66, middle + 0.66), (LOW + 0.06, 3.14), leaves=2, handle=None, wide=0.02)
-        for a in (-0.46, 0.14):
-            h.window(rect(middle + a, middle + a + 0.32, 1.44, 2.96, 0.07, 3), wide=0.03)
-    h.mark("side", [(-9.0, 1.12), (-8.4, 1.12), (-7.7, 2.02), (-8.3, 2.02)], SLASH, -1)
-    h.mark("side", [(-9.0, 1.12), (-8.4, 1.12), (-7.7, 2.02), (-8.3, 2.02)], SLASH, 1)
-    for face, s in (("left", 1), ("right", -1)):
-        u, v = -9.2, 1.42
-        h.lay(
-            "side",
-            [
-                (u + 0.3 * math.cos(math.radians(a)), v + 0.3 * math.sin(math.radians(a)))
-                for a in range(0, 181, 15)
-            ],
-            YELLOW,
-            s,
-            0.003,
-        )
-        for a in range(10, 171, 20):
-            c, d = math.cos(math.radians(a)), math.sin(math.radians(a))
-            h.lay(
-                "side",
-                [
-                    (u + 0.36 * c - 0.03 * d, v + 0.36 * d + 0.03 * c),
-                    (u + 0.36 * c + 0.03 * d, v + 0.36 * d - 0.03 * c),
-                    (u + 0.5 * c, v + 0.5 * d),
-                ],
-                YELLOW,
-                s,
-                0.003,
-            )
-        h.letter("KOLEJE MAZOWIECKIE", face, (0.1, 1.6), 0.16, Paint((60, 120, 60)), "gill", 1.7)
-        shield = [(6.12, 2.98), (6.5, 2.98), (6.5, 2.66), (6.31, 2.46), (6.12, 2.66)]
-        h.lay("side", shield, WHITE, s, 0.003)
-        h.lay(
-            "side",
-            [(6.31 + (a - 6.31) * 0.86, 2.74 + (b - 2.74) * 0.86) for a, b in shield],
-            RED,
-            s,
-            0.005,
-        )
-        h.lay(
-            "side",
-            [
-                (6.31, 2.9),
-                (6.4, 2.84),
-                (6.44, 2.72),
-                (6.34, 2.7),
-                (6.31, 2.6),
-                (6.28, 2.7),
-                (6.18, 2.72),
-                (6.22, 2.84),
-            ],
-            WHITE,
-            s,
-            0.007,
-        )
-    h.mark("side", rect(-9.75, -8.4, LOW - 0.1, 1.06), None)
-    h.mark("side", rect(5.1, 7.9, LOW - 0.1, 1.06), None)
+    h.letter("SIEDLCE", "front", (0, 3.51), 0.15, AMBER, "narrow", 0.92, 0.016)
     h.mark(
         "front",
-        rounded([(-0.55, 0.64), (0.55, 0.64), (0.55, 1.08), (-0.55, 1.08)], 0.06, 3),
+        rounded([(-0.36, 3.67), (0.36, 3.67), (0.26, 3.82), (-0.26, 3.82)], 0.03, 3),
+        RUBBER,
+        1,
+    )
+    h.mark("front", circle(0, 3.735, 0.055, 12), LENS, 1)
+    for s in (-1, 1):
+        leaf = rounded(
+            [(s * 0.6, 1.47), (s * 0.98, 1.5), (s * 1.34, 1.72), (s * 1.02, 1.8), (s * 0.68, 1.76)],
+            0.05,
+            3,
+        )
+        h.mark("front", leaf, RUBBER, 1, 0.01)
+        for u, r, lens in ((0.75, 0.07, LENS), (0.93, 0.085, Paint((190, 26, 24), "glass"))):
+            h.mark("front", circle(s * u, 1.63, r + 0.015, 14), CHROME, 1)
+            h.mark("front", circle(s * u, 1.63, r, 14), lens, 1)
+    wiper(t, (9.62, -0.1, 2.0), (9.3, -0.52, 2.62), (0.9, 0, 0.5))
+    h.letter("2 140 001-3", "front", (0, 1.84), 0.11, RUBBER, "gill", 0.62)
+    for face in ("left", "right"):
+        h.letter("ER75-001", face, (8.5, 1.12), 0.12, RUBBER, "gill", 0.62)
+    h.window(rect(6.72, 7.26, 1.72, 2.86, 0.09, 4), wide=0.035)
+    h.window(
+        rounded([(7.44, 1.78), (8.94, 1.86), (8.56, 2.34), (8.02, 2.74), (7.44, 2.84)], 0.07, 4),
+        wide=0.035,
+    )
+    h.seam("side", [(6.38, 0.8), (6.38, 3.8)], wide=0.016)
+    h.seam("side", [(6.38, 1.39), (9.2, 1.39)], wide=0.014)
+    h.seam("side", rect(4.35, 5.05, 1.12, 1.88, 0.12, 4), wide=0.012, closed=True)
+    h.mark(
+        "front",
+        rounded([(-0.56, LOW), (0.56, LOW), (0.5, 1.3), (-0.5, 1.3)], 0.06, 3),
         DARK,
         1,
-        0.16,
+        0.2,
     )
-    h.mark("front", rect(-0.7, 0.7, 0.66, 3.1), BELLOWS, -1, 0.1)
+    shield(h, 5.55)
+    with t.both_sides():
+        t.pipe(
+            [(8.0, 1.36, 2.72), (8.04, 1.62, 2.74), (8.0, 1.68, 2.62), (7.92, 1.66, 2.5)],
+            0.018,
+            IRON,
+            8,
+        )
+        t.turned(
+            (8.2, 1.56, 2.92),
+            (-9, 1.56, 2.96),
+            [(0, 0.0), (0.04, 0.06), (0.16, 0.1), (0.3, 0.085), (0.44, 0.0)],
+            GREEN,
+            12,
+        )
+        t.box((7.84, 7.98), (1.58, 1.76), (2.18, 2.56), RUBBER, 0.03)
+
+
+def shield(h: Hull, x: float) -> None:
+    """The white eagle of Mazovia on its red shield."""
+    outline = [
+        (-0.2, 0.32),
+        (0.2, 0.32),
+        (0.2, -0.1),
+        (0.14, -0.26),
+        (0.0, -0.36),
+        (-0.14, -0.26),
+        (-0.2, -0.1),
+    ]
+    eagle = [
+        (0.0, 0.25), (0.045, 0.2), (0.03, 0.14), (0.15, 0.22), (0.165, 0.02), (0.1, -0.1), (0.05, -0.08), (0.06, -0.2), (0.0, -0.27), (-0.06, -0.2), (-0.05, -0.08),
+        (-0.1, -0.1), (-0.165, 0.02), (-0.15, 0.22), (-0.03, 0.14), (-0.045, 0.2),
+    ]  # fmt: skip
+    h.lay("side", [(x + u * 1.1, 2.62 + v * 1.1) for u, v in outline], WHITE, 0, 0.003)
+    h.lay("side", [(x + u, 2.62 + v) for u, v in outline], RED, 0, 0.005)
+    h.lay("side", [(x + u, 2.62 + v) for u, v in eagle], WHITE, 0, 0.007)
+
+
+def end_car() -> Train:
+    t = Train()
+    h = Hull(t)
+    back = BODY_GAP - END
+    h.body([back + (6.9 - back) * k / 10 for k in range(11)], shape(), BODY, ends=(True, False))
+    sides(h, (-99, 6.38), (-5.77, -0.52))
+    cab(t, h)
+    by_the_joint(h, -END, 1)
+    panes(
+        h,
+        [
+            (-9.72, -8.4, 1.66),
+            (-8.1, -6.86, 1.4),
+            (-4.68, -3.24, 1.4),
+            (-3.02, -1.62, 1.4),
+            (0.58, 1.98, 1.4),
+            (2.24, 3.64, 1.4),
+        ],
+    )
+    covers(h, [(3.2, 5.6), (-1.2, 1.2), (-5.6, -3.2)])
+    for face in ("left", "right"):
+        h.letter("KOLEJE MAZOWIECKIE", face, (2.1, 1.16), 0.15, Paint((70, 130, 66)), "gill", 1.62)
+    h.mark("side", rect(3.86, 7.12, LOW - 0.1, 1.04), None)
+    h.mark("side", rect(back - 0.1, back + 1.6, LOW - 0.1, 1.04), None)
+    h.mark("front", rect(-2, 2, 0, 5), PANEL, -1)
     h.close()
-
-
-def roof(t: Train) -> None:
-    for a, b in ((1.5, 5.4), (-4.2, -1.3)):
-        rows = []
-        for x, k in ((a - 0.5, 0.0), (a, 1.0), (b, 1.0), (b + 0.6, 0.0)):
-            rows.append(
-                [
-                    (x, y, 3.6 + (z - 3.6) * k)
-                    for y, z in (
-                        (-1.02, 3.5),
-                        (-0.86, 4.0),
-                        (-0.72, 4.1),
-                        (0.72, 4.1),
-                        (0.86, 4.0),
-                        (1.02, 3.5),
-                    )
-                ]
-            )
-        t.loft(rows, ROOF)
-        n = 3 if b - a > 3 else 2
-        for k in range(n):
-            x = a + 0.3 + k * (b - a - 0.3) / n
-            for y in (-0.36, 0.36):
-                louvre(
-                    t,
-                    "top",
-                    4.102,
-                    (x, x + 0.9),
-                    (y - 0.3, y + 0.3),
-                    SLASH,
-                    7,
-                    upright=True,
-                    share=0.65,
-                    deep=0.02,
-                )
-    roof_box(t, (-9.2, -5.6), (-0.92, 0.92), (3.66, 3.9), SLASH, 0.12)
-    arm_pan(t, -7.9, 3.88, 1.6, 1, Paint((60, 60, 66), "iron"), 1.45, 0.88)
-
-
-def under(t: Train) -> None:
-    t.box((BACK + 0.05, 8.2), (-1.15, 1.15), (0.42, 1.08), DARK)
+    t.box((back + 0.05, 8.3), (-1.15, 1.15), (0.4, 1.08), DARK)
     side = truck_frame((-1.35, 1.35), 0.82, 0.5, 0.34, 0.36)
     bogie(
         t,
-        6.5,
+        5.48,
         (-1.35, 1.35),
         0.43,
         side,
@@ -266,32 +288,70 @@ def under(t: Train) -> None:
         box=0.14,
         coils=[(u, 0.4, 0.76, 0.13) for u in (-0.28, 0.28)],
     )
-    side = truck_frame((-1.0, 1.0), 0.8, 0.48, 0.32, 0.36)
-    bogie(
-        t,
-        -9.1,
-        (-1.0, 1.0),
-        0.38,
-        side,
-        GEAR.shaded(1.3),
-        y=1.0,
-        thick=0.11,
-        box=0.13,
-        coils=[(u, 0.4, 0.74, 0.12) for u in (-0.26, 0.26)],
-    )
-    t.box((9.3, 10.0), (-0.08, 0.08), (0.82, 0.98), IRON, 0.02)
-    t.box((9.95, 10.18), (-0.17, 0.17), (0.74, 1.06), GEAR.shaded(1.4), 0.04)
+    half_bogie(t, -END, 1, 1.35, 0.38, GEAR.shaded(1.3))
+    joint(t, back, -1, 1.24, (0.62, 3.62), BODY_GAP - MEET)
+    t.box((9.2, 9.96), (-0.1, 0.1), (0.8, 1.0), IRON, 0.02)
+    t.box((9.7, 10.3), (-0.24, 0.24), (0.74, 1.12), RED, 0.05)
+    t.box((10.26, 10.4), (-0.13, 0.13), (0.8, 1.04), GEAR.shaded(1.5), 0.02)
     for y in (-0.875, 0.875):
-        t.buffer(9.55, y, 1.0, 1, RUBBER, 0.62, 0.2)
-    gangway(t, BACK, -1, 1.22, (0.64, 3.5), BELLOWS, 0.42, 6)
+        t.turned(
+            (9.5, y, 1.04),
+            (99, y, 1.04),
+            [(0, 0.12), (0.5, 0.12), (0.52, 0.09), (0.94, 0.09)],
+            RUBBER,
+            18,
+        )
+        t.box((10.43, END), (y - 0.24, y + 0.24), (0.86, 1.22), RUBBER.shaded(1.4), 0.03)
+    plough = Hull(t)
+    plough.grid(
+        [
+            [(8.3, -1.2, z), (9.2 + r, -0.8, z), (9.5 + r, 0, z), (9.2 + r, 0.8, z), (8.3, 1.2, z)]
+            for z, r in ((0.16, 0.0), (LOW + 0.05, 0.1))
+        ],
+        DARK,
+        (8, 0, 0.4),
+    )
+    plough.close()
+    arm_pan(t, -9.0, 3.96, 1.45, 1, Paint((110, 52, 46), "iron"), 1.4, 0.88)
+    insulators(t, [(-6.9, -0.4), (-6.9, 0.4)], 3.96, 0.24, Paint((206, 208, 208)))
+    return t
 
 
-def engine() -> Train:
+def middle_car() -> Train:
     t = Train()
-    shell(t)
-    roof(t)
-    under(t)
-    return finish(t, "quick" in REST)
+    h = Hull(t)
+    end = MIDDLE - BODY_GAP
+    h.body([-end + 2 * end * k / 8 for k in range(9)], shape(), BODY, ends=(True, True))
+    sides(h, (-99, 99), (-3.25, 3.25))
+    for way in (-1, 1):
+        by_the_joint(h, -way * MIDDLE, way)
+        h.mark("front", rect(-2, 2, 0, 5), PANEL, way)
+        h.mark("side", rect(*sorted((way * (end - 1.6), way * (end + 0.1))), LOW - 0.1, 1.04), None)
+    panes(
+        h,
+        [
+            (-7.2, -5.88, 1.66),
+            (-5.58, -4.34, 1.4),
+            (-2.28, -0.84, 1.4),
+            (-0.66, 0.66, 1.4),
+            (0.84, 2.28, 1.4),
+            (4.34, 5.58, 1.4),
+            (5.88, 7.2, 1.66),
+        ],
+    )
+    covers(h, [(-5.4, -3.0), (-1.2, 1.2), (3.0, 5.4)])
+    h.close()
+    t.box((-end + 0.05, end - 0.05), (-1.15, 1.15), (0.4, 1.08), DARK)
+    for way in (-1, 1):
+        half_bogie(t, -way * MIDDLE, way, 1.35, 0.38, GEAR.shaded(1.3))
+        joint(t, way * end, way, 1.24, (0.62, 3.62), BODY_GAP - MEET)
+    return t
 
 
-engine().save("eng_flirt")
+save_all(
+    {
+        "eng_flirt": lambda: finish(end_car(), "quick" in REST),
+        "unit_flirt_0": lambda: finish(middle_car(), "quick" in REST),
+        "tail_flirt": lambda: finish(trailing(end_car()), "quick" in REST),
+    }
+)
