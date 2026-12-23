@@ -58,6 +58,8 @@ public:
     Goods brought, stockpile, reserved;
     By<Good, Parcels> origins;  // where what trains brought came from
 
+    bool traded = false;  // whether it took part in last month's trade where it stands
+
     // What its room is counted in: Trade::store sets both to what they are now.
     int cars = 0;
     int generation = 1;
@@ -65,6 +67,7 @@ public:
     double car(Good good) const { return car_size(good, generation); }
     double limit(Good good) const { return cars * car(good); }
     double held(Good good) const { return stockpile[good] + brought[good] + reserved[good]; }
+    double unreserved(Good good) const { return stockpile[good] + brought[good]; }
     double room(Good good) const;
     std::vector<Good> freight() const;  // of which it holds any
     std::vector<Good> waiting() const;  // passengers and mail, of which any wait

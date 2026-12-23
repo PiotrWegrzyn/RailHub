@@ -24,7 +24,7 @@ def part(saved: SavedGame) -> object:
     growth, railway = saved.game.growth, saved.game.railway
     return {
         "stores": [
-            [cell, store(railway.goods[cell])]
+            [cell, store(growth, cell, railway.goods[cell])]
             for cell in railway.stations()
             if cell in railway.goods
         ],
@@ -133,11 +133,12 @@ def buildings(
         more[need] = np.where(traded, last(wanted) - now(need), 0.0)
         more[need][np.isclose(last(wanted), now(need), rtol=1e-12, atol=0.0)] = 0.0
     makes = makes_of(kind, growth.year)
-    by_port = [growth.ports.gives_at(divmod(int(at), growth.grid.cols)) for at in cells]
+    month = growth.ports.current()
+    by_port = month.over(month.makes, cells) if kind in PORT_KINDS else {}
     could, offered, given = {}, {}, {}
     for (one, good), (gave, most) in ({} if trade is None else trade.goods_gave).items():
         if one == kind and traded.any():
-            each = np.array([port.get(good, 0.0) for port in by_port]) + makes.get(good, 0.0)
+            each = by_port.get(good, 0.0) + makes.get(good, 0.0)
             could[good] = np.where(traded, last(most) - count * each, 0.0).astype(np.float32)
             could[good][np.isclose(last(most), count * each, rtol=1e-12, atol=0.0)] = 0.0
             given[good] = last(gave).astype(np.float32)
@@ -242,8 +243,10 @@ def ledger(growth: Growth) -> dict[str, object]:
     }
 
 
-def store(goods: StationGoods) -> dict[str, object]:
-    return {
+def store(growth: Growth, cell: Cell, goods: StationGoods) -> dict[str, object]:
+    trade = growth.last_trade
+    traded = trade is not None and cell in trade.gathered and bool(goods.months_got)
+    return ({"traded": True} if traded else {}) | {
         "brought": some(goods.brought),
         "stockpile": some(goods.stockpile),
         "reserved": some(goods.reserved),

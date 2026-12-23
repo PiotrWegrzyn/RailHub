@@ -19,6 +19,17 @@
 "hot|grass": "savanna",
 "hot|forest": "jungle"
 },
+"COACHES": [
+"shinkansen",
+"tgv",
+"n700",
+"hst",
+"impuls",
+"budd_rdc",
+"lint",
+"flirt"
+],
+"COACHES_FROM": 5,
 "LIVERIES": {
 "sm42": [
 [
@@ -55,11 +66,11 @@
 "parts": [
 [
 "engine",
-4.62
+2.98
 ],
 [
 "tender",
-2.0
+1.474
 ]
 ],
 "chimney": [
@@ -71,7 +82,7 @@
 "parts": [
 [
 "engine",
-3.57
+3.012
 ]
 ],
 "chimney": [
@@ -83,7 +94,7 @@
 "parts": [
 [
 "engine",
-4.084
+3.902
 ]
 ],
 "chimney": [
@@ -95,11 +106,11 @@
 "parts": [
 [
 "engine",
-3.04
+3.159
 ],
 [
 "tender",
-3.16
+2.684
 ]
 ],
 "chimney": [
@@ -111,11 +122,11 @@
 "parts": [
 [
 "engine",
-3.654
+3.433
 ],
 [
 "tender",
-3.16
+2.684
 ]
 ],
 "chimney": [
@@ -127,11 +138,11 @@
 "parts": [
 [
 "engine",
-3.544
+3.494
 ],
 [
 "tender",
-2.62
+2.334
 ]
 ],
 "chimney": [
@@ -143,11 +154,11 @@
 "parts": [
 [
 "engine",
-6.144
+5.924
 ],
 [
 "tender",
-3.84
+3.554
 ]
 ],
 "chimney": [
@@ -159,7 +170,7 @@
 "parts": [
 [
 "engine",
-4.548
+4.012
 ]
 ],
 "chimney": [
@@ -171,11 +182,11 @@
 "parts": [
 [
 "engine",
-4.22
+3.741
 ],
 [
 "tender",
-3.16
+2.944
 ]
 ],
 "chimney": [
@@ -187,11 +198,11 @@
 "parts": [
 [
 "engine",
-6.912
+6.455
 ],
 [
 "tender",
-4.312
+4.27
 ]
 ],
 "chimney": [
@@ -203,7 +214,7 @@
 "parts": [
 [
 "engine",
-10.08
+9.912
 ]
 ],
 "chimney": [
@@ -215,7 +226,7 @@
 "parts": [
 [
 "engine",
-8.344
+7.844
 ]
 ],
 "chimney": [
@@ -227,7 +238,7 @@
 "parts": [
 [
 "engine",
-10.068
+9.582
 ]
 ],
 "chimney": [
@@ -239,7 +250,7 @@
 "parts": [
 [
 "engine",
-9.6
+9.556
 ]
 ],
 "chimney": [
@@ -251,7 +262,7 @@
 "parts": [
 [
 "engine",
-10.08
+10.016
 ]
 ],
 "chimney": null
@@ -260,7 +271,7 @@
 "parts": [
 [
 "engine",
-8.64
+8.444
 ]
 ],
 "chimney": null
@@ -269,7 +280,7 @@
 "parts": [
 [
 "engine",
-12.096
+13.764
 ]
 ],
 "chimney": null
@@ -278,7 +289,7 @@
 "parts": [
 [
 "engine",
-12.096
+13.696
 ]
 ],
 "chimney": null
@@ -287,7 +298,7 @@
 "parts": [
 [
 "engine",
-12.672
+14.496
 ]
 ],
 "chimney": null
@@ -296,7 +307,7 @@
 "parts": [
 [
 "engine",
-15.264
+18.376
 ]
 ],
 "chimney": null
@@ -305,7 +316,7 @@
 "parts": [
 [
 "engine",
-12.096
+13.764
 ]
 ],
 "chimney": null
@@ -314,7 +325,7 @@
 "parts": [
 [
 "engine",
-19.296
+18.82
 ]
 ],
 "chimney": [
@@ -326,7 +337,7 @@
 "parts": [
 [
 "engine",
-12.52
+12.044
 ]
 ],
 "chimney": null
@@ -335,7 +346,7 @@
 "parts": [
 [
 "engine",
-17.453
+19.504
 ]
 ],
 "chimney": null
@@ -344,11 +355,11 @@
 "parts": [
 [
 "engine",
-11.52
+17.204
 ],
 [
 "tail",
-11.52
+17.204
 ]
 ],
 "chimney": null
@@ -357,11 +368,11 @@
 "parts": [
 [
 "engine",
-12.096
+13.444
 ],
 [
 "tail",
-12.096
+13.444
 ]
 ],
 "chimney": null
@@ -370,7 +381,7 @@
 "parts": [
 [
 "engine",
-13.018
+21.456
 ]
 ],
 "chimney": null
@@ -379,15 +390,15 @@
 "parts": [
 [
 "engine",
-12.779
+21.654
 ],
 [
 "unit",
-13.133
+20.024
 ],
 [
 "tail",
-12.779
+21.654
 ]
 ],
 "chimney": null
@@ -396,7 +407,7 @@
 "parts": [
 [
 "engine",
-13.061
+21.016
 ],
 [
 "unit",
@@ -404,7 +415,7 @@
 ],
 [
 "tail",
-13.061
+21.016
 ]
 ],
 "chimney": null
@@ -413,11 +424,11 @@
 "parts": [
 [
 "engine",
-12.096
+20.378
 ],
 [
 "tail",
-12.096
+20.378
 ]
 ],
 "chimney": null
@@ -426,11 +437,11 @@
 "parts": [
 [
 "engine",
-12.672
+20.514
 ],
 [
 "tail",
-12.672
+20.514
 ]
 ],
 "chimney": null
@@ -439,11 +450,11 @@
 "parts": [
 [
 "engine",
-15.552
+21.054
 ],
 [
 "tail",
-15.552
+21.054
 ]
 ],
 "chimney": null
@@ -452,11 +463,11 @@
 "parts": [
 [
 "engine",
-5.33
+4.849
 ],
 [
 "tender",
-3.48
+3.004
 ]
 ],
 "chimney": [
@@ -468,11 +479,11 @@
 "parts": [
 [
 "engine",
-9.0
+9.084
 ],
 [
 "tender",
-5.74
+5.434
 ]
 ],
 "chimney": [
@@ -484,11 +495,11 @@
 "parts": [
 [
 "engine",
-7.717
+7.631
 ],
 [
 "tender",
-6.682
+6.792
 ]
 ],
 "chimney": [
@@ -500,11 +511,11 @@
 "parts": [
 [
 "engine",
-8.122
+7.833
 ],
 [
 "tender",
-7.102
+6.943
 ]
 ],
 "chimney": [
@@ -516,11 +527,11 @@
 "parts": [
 [
 "engine",
-9.66
+9.599
 ],
 [
 "tender",
-6.4
+6.39
 ]
 ],
 "chimney": [
@@ -532,11 +543,11 @@
 "parts": [
 [
 "engine",
-11.183
+10.784
 ],
 [
 "tender",
-6.798
+6.335
 ]
 ],
 "chimney": [
@@ -548,11 +559,11 @@
 "parts": [
 [
 "engine",
-14.191
+13.737
 ],
 [
 "tender",
-6.957
+6.767
 ]
 ],
 "chimney": [
@@ -564,7 +575,7 @@
 "parts": [
 [
 "engine",
-13.392
+13.608
 ]
 ],
 "chimney": null
@@ -573,7 +584,7 @@
 "parts": [
 [
 "engine",
-14.976
+18.666
 ]
 ],
 "chimney": null
@@ -582,11 +593,11 @@
 "parts": [
 [
 "engine",
-13.913
+13.319
 ],
 [
 "tender",
-8.904
+8.104
 ]
 ],
 "chimney": [
@@ -598,7 +609,7 @@
 "parts": [
 [
 "engine",
-12.96
+15.096
 ]
 ],
 "chimney": null
@@ -607,7 +618,7 @@
 "parts": [
 [
 "engine",
-15.915
+15.474
 ]
 ],
 "chimney": null
@@ -616,7 +627,7 @@
 "parts": [
 [
 "engine",
-18.991
+18.514
 ]
 ],
 "chimney": null
@@ -625,7 +636,7 @@
 "parts": [
 [
 "engine",
-18.432
+21.266
 ]
 ],
 "chimney": null
@@ -634,7 +645,7 @@
 "parts": [
 [
 "engine",
-16.877
+19.02
 ]
 ],
 "chimney": null
@@ -643,7 +654,7 @@
 "parts": [
 [
 "engine",
-15.984
+18.634
 ]
 ],
 "chimney": null
@@ -652,7 +663,7 @@
 "parts": [
 [
 "engine",
-16.128
+18.794
 ]
 ],
 "chimney": null
@@ -661,7 +672,7 @@
 "parts": [
 [
 "engine",
-16.358
+19.106
 ]
 ],
 "chimney": null
@@ -670,11 +681,11 @@
 "parts": [
 [
 "engine",
-7.648
+7.208
 ],
 [
 "tender",
-5.876
+5.874
 ]
 ],
 "chimney": [
@@ -686,11 +697,11 @@
 "parts": [
 [
 "engine",
-9.3
+8.974
 ],
 [
 "tender",
-5.474
+5.314
 ]
 ],
 "chimney": [
@@ -702,11 +713,11 @@
 "parts": [
 [
 "engine",
-9.907
+10.178
 ],
 [
 "tender",
-5.76
+5.589
 ]
 ],
 "chimney": [
@@ -718,11 +729,11 @@
 "parts": [
 [
 "engine",
-15.552
+15.233
 ],
 [
 "tender",
-8.064
+8.127
 ]
 ],
 "chimney": [
@@ -734,11 +745,11 @@
 "parts": [
 [
 "engine",
-13.774
+13.56
 ],
 [
 "tender",
-8.264
+8.104
 ]
 ],
 "chimney": [
@@ -750,11 +761,11 @@
 "parts": [
 [
 "engine",
-26.035
+25.655
 ],
 [
 "tender",
-13.329
+13.359
 ]
 ],
 "chimney": [
@@ -766,7 +777,7 @@
 "parts": [
 [
 "engine",
-17.28
+18.256
 ]
 ],
 "chimney": null
@@ -775,15 +786,15 @@
 "parts": [
 [
 "engine",
-19.008
+20.726
 ],
 [
 "unit",
-17.28
+20.696
 ],
 [
 "unit",
-11.808
+10.756
 ]
 ],
 "chimney": null
@@ -792,7 +803,7 @@
 "parts": [
 [
 "engine",
-19.238
+18.78
 ]
 ],
 "chimney": null
@@ -801,7 +812,7 @@
 "parts": [
 [
 "engine",
-29.998
+30.016
 ]
 ],
 "chimney": null
@@ -810,7 +821,7 @@
 "parts": [
 [
 "engine",
-20.16
+22.776
 ]
 ],
 "chimney": null
@@ -819,11 +830,11 @@
 "parts": [
 [
 "engine",
-18.432
+22.065
 ],
 [
 "unit",
-18.432
+22.065
 ]
 ],
 "chimney": null
@@ -832,7 +843,7 @@
 "parts": [
 [
 "engine",
-20.16
+22.976
 ]
 ],
 "chimney": null
@@ -841,27 +852,27 @@
 "parts": [
 [
 "engine",
-17.188
+17.277
 ],
 [
 "unit",
-17.188
+17.288
 ],
 [
 "unit",
-17.188
+17.288
 ],
 [
 "unit",
-17.188
+17.288
 ],
 [
 "unit",
-17.188
+17.288
 ],
 [
 "unit",
-17.188
+17.277
 ]
 ],
 "chimney": null
@@ -870,11 +881,11 @@
 "parts": [
 [
 "engine",
-8.785
+8.749
 ],
 [
 "tender",
-6.272
+6.192
 ]
 ],
 "chimney": [
@@ -886,11 +897,11 @@
 "parts": [
 [
 "engine",
-12.247
+11.719
 ],
 [
 "tender",
-6.434
+6.088
 ]
 ],
 "chimney": [
@@ -902,11 +913,11 @@
 "parts": [
 [
 "engine",
-14.748
+14.158
 ],
 [
 "tender",
-8.069
+7.879
 ]
 ],
 "chimney": [
@@ -918,7 +929,7 @@
 "parts": [
 [
 "engine",
-24.229
+24.266
 ]
 ],
 "chimney": null
@@ -927,7 +938,7 @@
 "parts": [
 [
 "engine",
-16.704
+21.546
 ]
 ],
 "chimney": null
@@ -936,11 +947,11 @@
 "parts": [
 [
 "engine",
-14.4
+24.427
 ],
 [
 "tail",
-14.4
+24.427
 ]
 ],
 "chimney": null
@@ -949,11 +960,11 @@
 "parts": [
 [
 "engine",
-13.248
+17.408
 ],
 [
 "tail",
-13.248
+17.408
 ]
 ],
 "chimney": null
@@ -962,11 +973,11 @@
 "parts": [
 [
 "engine",
-16.416
+21.859
 ],
 [
 "tail",
-16.416
+21.859
 ]
 ],
 "chimney": null
@@ -975,11 +986,11 @@
 "parts": [
 [
 "engine",
-15.552
+26.954
 ],
 [
 "tail",
-15.552
+26.954
 ]
 ],
 "chimney": null
@@ -988,11 +999,11 @@
 "parts": [
 [
 "engine",
-19.008
+26.123
 ],
 [
 "tail",
-19.008
+26.123
 ]
 ],
 "chimney": null

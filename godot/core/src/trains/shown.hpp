@@ -24,6 +24,7 @@ private:
     struct Part {
         int look;
         double middle, half;  // metres behind the train's front, and long
+        bool backwards;
     };
     struct Body {
         std::vector<long> made_of;
@@ -45,6 +46,8 @@ private:
         double x, y, up, way_x, way_y;
         bool guided;
         std::vector<std::pair<int, Mark>> guards;  // the blocks it stands before, by cell and where they begin
+        int since = 0;  // the state of the track it has stood so from
+        bool gone = false;
     };
 
     const Body& body(const Train& train);
@@ -55,6 +58,8 @@ private:
     Value ridden();
     Value sounds();
     const std::vector<Mast>& masts();
+    void put_up(std::vector<Mast> now);
+    Value told(int seen);
     Value clear();
 
     Trains& trains_;

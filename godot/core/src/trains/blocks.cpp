@@ -5,6 +5,7 @@
 #include <map>
 #include <set>
 
+#include "../distance.hpp"
 #include "../tables.hpp"
 
 namespace rail {
@@ -27,6 +28,9 @@ Point from(Mark a, Mark b) {
     const Point p = a.point(), q = b.point();
     return {q.x - p.x, q.y - p.y};
 }
+
+// Points of track nearer each other than this are one, in cells.
+constexpr double CLOSE = 1e-3;
 
 // How far to the left of a way a point lies.
 double left_of(Point way, Point to) { return way.x * to.y - way.y * to.x; }
@@ -385,7 +389,7 @@ bool Blocks::branches_apart(const Site& here, const Across& one, const Across& o
 std::vector<const SignalSpot*> Blocks::occupied(const std::vector<std::unique_ptr<Train>>& trains) const {
     struct Held {
         Block block;
-        Point way;
+        const Train* train;
     };
     std::vector<Held> held;
     for (const auto& train : trains) {
@@ -393,17 +397,26 @@ std::vector<const SignalSpot*> Blocks::occupied(const std::vector<std::unique_pt
         for (const Claim& claim : train->claims) {
             if (claim.soft) continue;
             const Block block = block_at(claim.pass.cell, across(claim.pass));
-            if (block.kind != Block::Kind::NONE) held.push_back({block, from(claim.pass.entry, claim.pass.exit)});
+            if (block.kind != Block::Kind::NONE && (held.empty() || held.back().train != train.get() || !(held.back().block == block)))
+                held.push_back({block, train.get()});
         }
     }
+    // Whether a train's way leads past a signal into its block, however the track bends beyond it.
+    const auto past = [&](const Train& train, const SignalSpot& spot) {
+        if (!train.path || !train.path->crossings) return false;
+        const Point at = spot.at.point();
+        const int cell = grid_.flat(spot.cell);
+        return std::any_of(train.path->crossings->begin(), train.path->crossings->end(), [&](const Pass& one) {
+            return one.cell == cell && !one.touch && distance(one.entry.point(), at) < CLOSE;
+        });
+    };
     std::vector<const SignalSpot*> found;
     for (const SignalSpot& spot : spots_) {
         const Site* here = site(grid_.flat(spot.cell));
         if (here == nullptr || here->block.kind == Block::Kind::NONE) continue;
         const bool one_way = stands_in(here->block.kind);
         if (std::any_of(held.begin(), held.end(), [&](const Held& one) {
-                return one.block == here->block &&
-                       (!one_way || one.way.x * spot.heading.x + one.way.y * spot.heading.y > 0);
+                return one.block == here->block && (!one_way || past(*one.train, spot));
             }))
             found.push_back(&spot);
     }

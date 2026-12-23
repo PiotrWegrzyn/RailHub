@@ -93,12 +93,11 @@ void Trade::save(Dict& start) const {
                                                 {"pay", pilgrims_.pay}}}});
 }
 
-// The towns are counted anew, and the ports begin a month with what they give and want now.
+// The towns are counted anew.
 void Trade::moved(Dict& saved, const Move& move) const {
     Dict& trade = saved["trade"].dict();
     trade.set("towns", Value());
     trade.set("towns_of", List());
-    for (Value& port : trade["ports"].list()) port.dict().set("month", Value());
     Economy::move(trade["economy"].dict(), move);
 }
 
@@ -238,7 +237,8 @@ void Trade::turn_demand(const std::vector<StationMonth>& stations) {
         StationStore& held = store(station);
         Goods got;
         const auto traded = std::ranges::find(stations, station, &StationMonth::station);
-        if (traded != stations.end())
+        held.traded = traded != stations.end();
+        if (held.traded)
             for (const Good good : all_of<Good>())
                 got[good] = traded->gathered[good] + (traded->owned_brought[good] + traded->owned_reserved[good]);
         Needs all = economy_.needed(around, false), homes = economy_.needed(around, true);
@@ -297,12 +297,13 @@ int Trade::town_of(Cell station) {
     return town;
 }
 
-void Trade::station_built(Cell station) { demand(station).capacity = wanted_around(station); }
+void Trade::station_built(Cell station) { demand(station).count_again(wanted_around(station)); }
 
 void Trade::station_moved(Cell from, Cell to) {
     towns_of_.erase(from);
     if (auto held = stores_.extract(from)) {
         held.key() = to;
+        held.mapped().traded = false;
         stores_.insert(std::move(held));
     }
     if (auto wanted = demands_.extract(from)) {
@@ -401,7 +402,7 @@ void Trade::sell_own(Good good, double amount) {
 
 double Trade::facility_cost(Cell station, Facility facility) {
     const FacilityRules& rules = rules_of(facility);
-    return month_cost(rules.amount, store(station).held(rules.good), game_.module<Boards>().market_price(rules.good));
+    return month_cost(rules.amount, store(station).unreserved(rules.good), game_.module<Boards>().market_price(rules.good));
 }
 
 void Trade::supply_facilities() {
@@ -411,7 +412,7 @@ void Trade::supply_facilities() {
             const auto& [good, amount, level, placed, by_shed] = rules_of(facility);
             StationStore& held = store(station);
             cost += facility_cost(station, facility);
-            const double taken = std::min(amount, held.held(good));
+            const double taken = std::min(amount, held.unreserved(good));
             const double stocked = std::min(taken, held.stockpile[good]);
             if (stocked > 0) held.stockpile[good] -= stocked;
             if (taken - stocked > 0) held.release(good, taken - stocked);
