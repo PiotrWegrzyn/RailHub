@@ -1,12 +1,13 @@
 ## What runs behind the main menu: the map of a ready game with its trains, as in play.
 extends Node3D
 
-const Sound := preload("../windows/kit/sound.gd")
 const START := Core.STARTS + "/poland-1968.json"
 
-## Where the map is looked at (map/map.gd reads them of its parent).
-var flags := {"at": "57,58", "metres": "520"}
+## Where the map is looked at, and that its trains are not heard (map/map.gd and trains/trains.gd read them of
+## their parent).
+var flags := {"at": "57,58", "metres": "520", "quiet": ""}
 var parts := {}
+var quality := Quality.new()
 
 
 func _ready() -> void:
@@ -15,13 +16,9 @@ func _ready() -> void:
 	for part in ["map", "trains"]:
 		parts[part] = (load("res://game/%s/%s.tscn" % [part, part]) as PackedScene).instantiate()
 		add_child(parts[part])
-	Sound.on_map = false
+	add_child(quality)
 	for compass: Control in parts.map.find_children("*", "MapCompass", true, false):
 		compass.hide()
-
-
-func _exit_tree() -> void:
-	Sound.on_map = true
 
 
 func _process(delta: float) -> void:
