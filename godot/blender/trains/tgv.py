@@ -1,5 +1,5 @@
 """The first TGV, SNCF's TGV Sud-Est of 1981, as set 16 in its first colours: a power car (`eng_tgv`), the end trailer with the luggage
-(`unit_tgv_0`, 21.85 m), middle ones that share a bogie between every two (`unit_tgv_1`, 18.7 m, six in each train), the other end
+(`unit_tgv_1`, 21.85 m), middle ones that share a bogie between every two (`unit_tgv_0`, 18.7 m, six in each train), the other end
 trailer (`unit_tgv_2`) and a power car again (`tail_tgv`). After the old game's `SudEst` and a photograph of the bogie of 1987:
 orange with a white band and a dark one over it, a grey roof with the resistors' louvres before the pantograph's well.
 """
@@ -433,8 +433,8 @@ def last_trailer() -> Train:
 save_all(
     {
         "eng_tgv": lambda: finish(power_car(), "quick" in REST),
-        "unit_tgv_0": lambda: finish(end_trailer(), "quick" in REST),
-        "unit_tgv_1": lambda: finish(middle_trailer(), "quick" in REST),
+        "unit_tgv_0": lambda: finish(middle_trailer(), "quick" in REST),
+        "unit_tgv_1": lambda: finish(end_trailer(), "quick" in REST),
         "unit_tgv_2": lambda: finish(last_trailer(), "quick" in REST),
         "tail_tgv": lambda: finish(trailing(power_car()), "quick" in REST),
     }
