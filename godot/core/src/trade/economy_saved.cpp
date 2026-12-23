@@ -1,0 +1,143 @@
+// The economy as a start and a save keep it: for each kind of building the cells it stands in, and in
+// the same order what its buildings there hold, got and made. What goes back into rules is kept to the
+// last digit, what is only shown as rounded numbers.
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <map>
+
+#include "../building/building.hpp"
+#include "economy.hpp"
+
+namespace rail {
+
+namespace {
+
+// A number for each of some groups, under the name of a need or a good; nothing where all are 0.
+template <class Numbers>
+void put(Dict& into, const std::string& name, Numbers numbers) {
+    const auto is_zero = [](const auto& one) {
+        if constexpr (std::is_same_v<Numbers, List>) return one.real() == 0.0;
+        else return one == 0.0f;
+    };
+    if (!std::ranges::all_of(numbers, is_zero)) into.set(name, std::move(numbers));
+}
+
+}  // namespace
+
+Value Economy::value() const {
+    std::map<BuildingKind, std::vector<int>> by_kind;
+    for (std::size_t g = 0; g < market_.groups.size(); ++g) by_kind[market_.groups[g].kind].push_back(static_cast<int>(g));
+    Dict kinds;
+    for (const auto& [kind, groups] : by_kind) {
+        std::vector<Need> needs;
+        std::vector<Good> goods;
+        Ints cells, fresh;
+        for (const int g : groups) {
+            const Group& group = market_.groups[g];
+            cells.push_back(game_.land.grid().flat(group.cell));
+            if (!group.traded) fresh.push_back(cells.back());
+            for (int i = group.wants.first; i < group.wants.last; ++i)
+                if (std::ranges::find(needs, market_.wants[i].need) == needs.end()) needs.push_back(market_.wants[i].need);
+            for (int i = group.makes.first; i < group.makes.last; ++i)
+                if (std::ranges::find(goods, market_.makes[i].good) == goods.end()) goods.push_back(market_.makes[i].good);
+        }
+        const auto of_needs = [&](const std::function<double(const Group&, const Want&)>& of, bool to_the_last_digit) {
+            Dict found;
+            for (const Need need : needs) {
+                List exact;
+                Floats rounded;
+                for (const int g : groups) {
+                    const Want* want = market_.want_of(market_.groups[g], need);
+                    const double amount = want == nullptr ? 0.0 : of(market_.groups[g], *want);
+                    if (to_the_last_digit) exact.push_back(amount);
+                    else rounded.push_back(static_cast<float>(amount));
+                }
+                if (to_the_last_digit) put(found, name_of(need), std::move(exact));
+                else put(found, name_of(need), std::move(rounded));
+            }
+            return found;
+        };
+        const auto of_goods = [&](const auto& of) {
+            Dict found;
+            for (const Good good : goods) {
+                Floats rounded;
+                for (const int g : groups) {
+                    const Make* make = market_.make_of(market_.groups[g], good);
+                    rounded.push_back(make == nullptr ? 0.0f : static_cast<float>(of(*make)));
+                }
+                put(found, name_of(good), std::move(rounded));
+            }
+            return found;
+        };
+        kinds.set(name_of(kind),
+                  Dict{{"cells", std::move(cells)},
+                       {"fresh", std::move(fresh)},
+                       {"stock", of_needs([](const Group&, const Want& want) { return want.stock; }, true)},
+                       {"taken", of_needs([](const Group&, const Want& want) { return want.taken; }, true)},
+                       {"local", of_needs([](const Group&, const Want& want) { return want.local; }, true)},
+                       // Told only where it is not what they want now.
+                       {"wanted_more", of_needs([](const Group& group, const Want& want) {
+                            return group.traded && want.asks ? want.wanted - (want.month + want.more) : 0.0;
+                        }, true)},
+                       {"got", of_needs([](const Group&, const Want& want) { return want.got; }, false)},
+                       {"offered", of_goods([](const Make& make) { return make.offered; })},
+                       {"given", of_goods([](const Make& make) { return make.given; })}});
+    }
+    return Dict{{"kinds", std::move(kinds)},
+                {"handed", listed(handed_, [](const Handed& one) {
+                     return List{name_of(one.need), name_of(one.good), one.from, one.to, one.amount};
+                 })},
+                {"sources", sources_.value()},
+                {"went", went_.value()}};
+}
+
+void Economy::load(const Value& read) {
+    market_.lay_out(game_.built, kinds_, ports_, game_.module<Boards>().year(), true);
+    const Grid& grid = game_.land.grid();
+    for (const auto& [name, kept] : read["kinds"].dict()) {
+        const auto kind = named<BuildingKind>(name);
+        const Ints cells = kept["cells"].ints(), fresh = kept["fresh"].ints();
+        std::vector<Group*> groups;
+        for (const int flat : cells) {
+            groups.push_back(market_.find(kind, grid.cell(flat)));
+            if (groups.back() == nullptr) throw Wrong("No " + name + " in cell " + std::to_string(flat));
+            groups.back()->traded = std::ranges::find(fresh, flat) == fresh.end();
+        }
+        for (const Group* group : groups)
+            for (int i = group->wants.first; group->traded && i < group->wants.last; ++i)
+                if (market_.wants[i].asks) market_.wants[i].wanted = market_.wants[i].month + market_.wants[i].more;
+        const auto each_want = [&](const char* what, const auto& set) {
+            for (const auto& [need, amounts] : kept[what].dict())
+                for (std::size_t at = 0; at < groups.size(); ++at)
+                    if (Want* want = market_.want_of(*groups[at], named<Need>(need))) set(*want, amounts[at].real());
+        };
+        each_want("stock", [](Want& want, double amount) { want.stock = amount; });
+        each_want("taken", [](Want& want, double amount) { want.taken = amount; });
+        each_want("local", [](Want& want, double amount) { want.local = amount; });
+        each_want("wanted_more", [](Want& want, double amount) { want.wanted += amount; });
+        for (const auto& [need, amounts] : kept["got"].dict()) {
+            const Floats got = amounts.floats();
+            for (std::size_t at = 0; at < groups.size(); ++at)
+                if (Want* want = market_.want_of(*groups[at], named<Need>(need))) want->got = got[at];
+        }
+        const auto each_make = [&](const char* what, double Make::*of) {
+            for (const auto& [good, amounts] : kept[what].dict()) {
+                const Floats held = amounts.floats();
+                for (std::size_t at = 0; at < groups.size(); ++at)
+                    if (Make* make = market_.make_of(*groups[at], named<Good>(good))) make->*of = held[at];
+            }
+        };
+        each_make("offered", &Make::offered);
+        each_make("given", &Make::given);
+        for (Group* group : groups)
+            if (group->traded) market_.weigh(*group);
+    }
+    for (const Value& one : read["handed"].list())
+        handed_.push_back({named<Need>(one[0].text()), named<Good>(one[1].text()), static_cast<int>(one[2].integer()),
+                           static_cast<int>(one[3].integer()), one[4].real()});
+    sources_.load(read["sources"]);
+    went_ = HandOuts::read(read["went"]);
+}
+
+}  // namespace rail

@@ -1,6 +1,5 @@
 """Does the same things at random to the trains and schedules of a save in the Python game and in the
-core, lets the trains run a while after each, and says where they first part: without months turning,
-and without the buildings around stations taking anything at once.
+core, lets the trains run a while after each, and says where they first part: without months turning.
 
     uv run python tools/godot/trains_told.py SAVE.save [--acts 200] [--seed 1] [--rolls 20] [--cash 5e6]"""
 
@@ -19,6 +18,7 @@ HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE)]
 
 from compare import RAILCORE, parted, run
+from mended import mend
 from notes import schedules as noted_schedules
 from notes import trains as noted_trains
 from plain import plain
@@ -265,10 +265,10 @@ def main() -> None:
     args.add_argument("--cash", type=float, default=5e6)
     asked = args.parse_args()
     saved = opened(asked.save)
+    mend()
     railway = saved.game.railway
     towns = {station: railway.town_of(station) for station in railway.stations()}
     railway.town_of = towns.__getitem__
-    railway.station_trade = None
     railway.finances.cash = asked.cash
 
     def noted() -> Any:

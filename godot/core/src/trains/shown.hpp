@@ -46,6 +46,7 @@ private:
     Value drawn(const Args& args);
     Value looks_from(int first) const;
     Value under(const Args& args) const;
+    Value ridden();
     const std::vector<Mast>& masts();
     Value clear();
 

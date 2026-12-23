@@ -104,14 +104,16 @@ Flow named_or(const std::vector<Flow>& flows, const std::string& name, const Flo
 
 }  // namespace
 
-List Trade::supply(Cell station) { return values(supply_flows(store(station), demand(station), most_made(station))); }
+List Trade::supply(Cell station) {
+    return values(supply_flows(store(station), demand(station), economy_.most_made(economy_.post(station))));
+}
 
 List Trade::wanted(Cell station) { return values(demand_flows(store(station), demand(station))); }
 
 List Trade::traffic(Cell station) {
     static const double SHOWN = least("SHOWN_AMOUNT");
     const StationStore& held = store(station);
-    const std::vector<Flow> supplied = supply_flows(held, demand(station), most_made(station));
+    const std::vector<Flow> supplied = supply_flows(held, demand(station), economy_.most_made(economy_.post(station)));
     const std::vector<Flow> wanting = demand_flows(held, demand(station));
     const Goods came_last = held.came(1), came_usual = held.came(quarter());
     const Moved last = held.went(1), usual = held.went(quarter());
@@ -163,9 +165,6 @@ List Trade::traffic(Cell station) {
     std::ranges::sort(found, {}, [](const Way& one) { return std::pair(-one.busy, one.name); });
     return listed(found, [](const Way& one) { return one.value; });
 }
-
-// Until the month's trade is in the core nothing tells what the buildings around could make.
-Goods Trade::most_made(Cell) const { return {}; }
 
 Dict Trade::about(Cell station) {
     Works& works = game_.module<Works>();
