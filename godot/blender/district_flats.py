@@ -551,7 +551,7 @@ def _pond_block(d: District, cars: Iterator[tuple[str, int]]) -> None:
 def _market_block(d: District) -> None:
     """A shorter block, and before it the estate's market: rows of stalls on flagstones, flowers in bowls, a fountain and the bus stop."""
     lay_block(d, NEAR)
-    _slab(d, LOWER_RIGHT, 95.2, 29.0, "flats_3", "flats_3")
+    _slab(d, LOWER_RIGHT, 95.2, 29.0, "flats_green", "flats_green")
     low, high = (9.0, 102.4), (72.0, 144.0)
     d.ground.box("arches", low, high, 1.2)
     d.ground.band("flags", low, high, 1.2, 0.6)
