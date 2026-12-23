@@ -53,7 +53,8 @@ public:
     // Lets seconds of play pass at the clock's speed: trains move and months that turn are played.
     void advance(double seconds);
     // Plays whole months at once, the trains moving in equal frames through each: for comparing with
-    // the Python game, which tools/godot/play.py plays the same way.
+    // the Python game, which tools/godot/play.py plays the same way. Nothing the player would be asked
+    // holds them up: a year begins with the lowest tiles for the cards not picked.
     void play_months(int months, int frames = 1);
     // Whether time stands still until the player does something a new month waits for.
     bool waiting() const { return !due_.empty(); }
@@ -79,7 +80,7 @@ public:
     Api api;
 
 private:
-    void begin_due();
+    void begin_due(bool asking = true);
     void enter();
 
     std::vector<std::unique_ptr<Module>> modules_;
