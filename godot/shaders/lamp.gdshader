@@ -9,10 +9,14 @@ uniform bool glow = false;
 uniform float least = 7.0;
 
 const vec3 RED = vec3(1.0, 0.0, 0.0);
-const vec3 GREEN = vec3(0.0, 0.78, 0.14);
+const vec3 GREEN = vec3(0.0, 0.68, 0.16);
 const vec3 WARM = vec3(1.0, 0.8, 0.6);
 /// How wide the dot is beside the whole glow at its least.
 const float DOT = 0.32;
+/// How far behind the lamp the glow lies up close, so that arm, glasses and mast stand clean before it, and in metres how far
+/// before everything it lies from further off and where the lamp shines away from the viewer.
+const float BEHIND = 2.4;
+const float BEFORE = 0.8;
 
 varying float far;
 varying float core;
@@ -28,7 +32,8 @@ void vertex() {
 		float drawn = max(wide, pixels / 0.9);
 		far = 1.0 - smoothstep(4.0, 11.0, wide / pixels);
 		core = clamp(pixels / drawn, DOT, 0.9);
-		at.xyz += vec3((UV.x - 0.5) * drawn, (0.5 - UV.y) * drawn, 0.8);
+		float facing = smoothstep(-0.1, 0.1, -(VIEW_MATRIX * MODEL_MATRIX[0]).z);
+		at.xyz += vec3((UV.x - 0.5) * drawn, (0.5 - UV.y) * drawn, mix(BEFORE, -BEHIND, facing * (1.0 - far)));
 		MODELVIEW_MATRIX = mat4(1.0);
 		VERTEX = at.xyz;
 	}
@@ -41,13 +46,13 @@ void fragment() {
 	if (glow) {
 		float halo = pow(max(0.0, 1.0 - r), 2.4) * 0.7;
 		float spot = far * (1.0 - smoothstep(core * 0.72, core, r));
-		ALBEDO = light * (1.0 + 0.4 * spot) + WARM * lit * spot * exp(-r * r * 9.0 / (core * core)) * 0.3;
+		ALBEDO = light + WARM * lit * spot * exp(-r * r * 9.0 / (core * core)) * 0.3;
 		ALPHA = lit * max(halo, spot);
 	} else {
 		if (r > 1.0) {
 			discard;
 		}
-		ALBEDO = light * 1.5 + WARM * lit * exp(-r * r * 8.0) * 1.2;
+		ALBEDO = light * 0.55 + WARM * lit * exp(-r * r * 16.0) * 0.9;
 		ALPHA = lit;
 	}
 }

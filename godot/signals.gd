@@ -21,9 +21,9 @@ const SERVES := 40.0
 const ARM_AT := 6.6
 const RISES := 45.0
 const TAKES := 0.5
-## The middle of the lit glass, from where the arm turns: along the track, up, and to its right.
-const LAMP := Vector3(-0.38, -0.973, 0.907)
-const GLASS := 0.33
+## The middle of the lit glass, just before the arm's own, from where the arm turns: along the track, up, and to its right.
+const LAMP := Vector3(-0.45, -0.973, 0.907)
+const GLASS := 0.35
 const GLOW := 1.5
 const ASKS := 0.1
 ## How long before a train's stop is over the arm before it rises, in seconds.
