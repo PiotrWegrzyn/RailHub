@@ -82,14 +82,17 @@ void vertex() {
 }
 
 void fragment() {
+	vec4 t = bloom > 0.5 ? texture(flowers, UV) : texture(tufts, UV);
+	// most of a card is the air between its blades, and lighting that costs as much as lighting them
+	if (t.a * seen < 0.004) {
+		discard;
+	}
 	if (bloom > 0.5) {
-		vec4 t = texture(flowers, UV);
 		ALBEDO = t.rgb * seen;
 		ALPHA = t.a * seen;
 		sunny = BLOOMING.x;
 		AO = BLOOMING.y;
 	} else {
-		vec4 t = texture(tufts, UV);
 		vec2 light = t.rg * MOST;
 		vec2 own = light / max(t.a, 0.05);
 		vec3 tint = DEEP * blade_tint(own);
