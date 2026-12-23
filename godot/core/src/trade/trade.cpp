@@ -50,7 +50,7 @@ std::vector<Facility> by_name(const std::set<Facility>& facilities) {
 Trade::Trade(Game& game)
     : game_(game),
       kinds_(game.module<Boards>(), in_eastern_bloc(game.land.bounds)),
-      ports_(game.built, game.module<Boards>(), [this](Cell cell, BuildingKind kind) { return owners_.controls({kind, cell}); }),
+      ports_(game.built, game.land.grid(), game.module<Boards>(), [this](Cell cell, BuildingKind kind) { return owners_.controls({kind, cell}); }),
       owners_(game, kinds_, ports_, ledger_),
       economy_(game, kinds_, ports_, owners_),
       towns_(game.land, game.built) {}
@@ -121,7 +121,6 @@ void Trade::month(const Turn& turn) {
         kinds_.forget();
         economy_.forget();
     }
-    ports_.sync();
     std::vector<StationMonth> stations = orders();
     economy_.trade(stations);
     settle_ports();

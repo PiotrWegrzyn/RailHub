@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "../distance.hpp"
 #include "../money/goods.hpp"
 #include "../tables.hpp"
 #include "../trains/stock.hpp"
@@ -66,6 +67,7 @@ Amounts<Good> amounts_from(const Value& read) {
 Need need_of(Good good) { return named<Need>(name_of(good)); }
 
 void Ports::load(const Value& read) {
+    version_ = built_.version();
     for (const Value& one : read.list()) {
         Port port;
         for (const Value& slot : one["slots"].list())
@@ -79,7 +81,7 @@ void Ports::load(const Value& read) {
 }
 
 Value Ports::value() const {
-    return listed(at_, [](const auto& one) -> Value {
+    return listed(all(), [](const auto& one) -> Value {
         const auto& [cell, port] = one;
         Dict ships;
         for (const auto& [good, to] : port.ships) ships.set(name_of(good), to);
@@ -104,15 +106,38 @@ std::optional<BuildingKind> Ports::kind_at(Cell cell) const {
     return std::nullopt;
 }
 
+const std::vector<std::pair<Cell, Port>>& Ports::all() const {
+    follow();
+    return at_;
+}
+
 const Port* Ports::at(Cell cell) const {
+    follow();
     const auto found = std::ranges::find(at_, cell, &std::pair<Cell, Port>::first);
     return found == at_.end() ? nullptr : &found->second;
 }
 
 Port* Ports::find(Cell cell) { return const_cast<Port*>(std::as_const(*this).at(cell)); }
 
-void Ports::sync() {
-    std::erase_if(at_, [&](const auto& one) { return !kind_at(one.first); });
+void Ports::follow() const {
+    if (version_ == built_.version()) return;
+    const auto changed = built_.changed_since(version_);
+    version_ = built_.version();
+    const auto stands = [&](Cell cell) { return kind_at(cell).has_value(); };
+    std::vector<Cell> strays;
+    for (const Cell cell : changed ? std::vector(changed->begin(), changed->end()) : built_.cells())
+        if (stands(cell) && std::ranges::find(at_, cell, &std::pair<Cell, Port>::first) == at_.end()) strays.push_back(cell);
+    for (auto& [cell, port] : at_) {
+        if (stands(cell) || strays.empty()) continue;
+        const auto nearest = std::ranges::min_element(
+            strays, {}, [&](Cell stray) { return distance(grid_.centre(cell), grid_.centre(stray)); });
+        for (auto& [other, sending] : at_)
+            for (auto& [good, to] : sending.ships)
+                if (to == cell) to = *nearest;
+        cell = *nearest;
+        strays.erase(nearest);
+    }
+    std::erase_if(at_, [&](const auto& one) { return !stands(one.first); });
 }
 
 double Ports::amount(const Slot& slot) const {
@@ -191,8 +216,8 @@ Problem Ports::pick(Cell cell, std::optional<Tiered> good) {
 
 std::vector<Cell> Ports::controlled() const {
     std::vector<Cell> found;
-    for (const auto& [cell, port] : at_)
-        if (const auto kind = kind_at(cell); kind && controls_(cell, *kind)) found.push_back(cell);
+    for (const auto& [cell, port] : all())
+        if (controls_(cell, *kind_at(cell))) found.push_back(cell);
     std::ranges::sort(found);
     return found;
 }
@@ -227,8 +252,8 @@ Problem Ports::ship(Cell cell, Good good, std::optional<Cell> to) {
 }
 
 void Ports::settle(const Went& went) {
+    follow();
     for (auto& [cell, port] : at_) {
-        if (!kind_at(cell)) continue;
         for (const auto& [good, to] : port.ships) {
             double took = 0.0;
             for (const Slot& slot : port.slots)
