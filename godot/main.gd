@@ -94,6 +94,12 @@ var train_at := Vector3.ZERO
 ## thinner than one breaks into dots.
 const FINE_SIZE := 24.0
 var fine_shown := true
+## No more lines than this are drawn, and the picture is enlarged to a taller window: a whole dense screen has more pixels than the graphics
+## card can fill smoothly, and on it this many look alike. `--scale3d=1`, and a picture taken with `--out`, are drawn in full.
+const LINES := 1200.0
+## How much softer the enlarged picture is than FSR makes it, or it would be harsher than one drawn in full.
+const SOFTER := 0.4
+var in_full := false
 ## At those zooms the picture is smoothed four times over as well, or thin rods and lines break into steps; further off
 ## there is far more on it and SMAA is enough. `--msaa` and `--off=msaa` set one smoothing for every zoom.
 var smooth_by_zoom := true
@@ -146,9 +152,11 @@ func _ready() -> void:
 			shot = arg.substr(7)
 		elif arg.begins_with("--out="):
 			out_path = arg.substr(6)
+			in_full = true
 		elif arg.begins_with("--scale3d="):
 			get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 			get_viewport().scaling_3d_scale = float(arg.substr(10))
+			in_full = true
 		elif arg.begins_with("--msaa="):
 			get_viewport().msaa_3d = int(arg.substr(7)) as Viewport.MSAA
 			smooth_by_zoom = false
@@ -1152,6 +1160,8 @@ func _camera() -> void:
 	want_size = cam.size
 	want_position = persp_ground if persp_fov > 0.0 else cam.position
 	_fit_depth()
+	_fit_lines()
+	get_viewport().size_changed.connect(_fit_lines)
 	_show_fine()
 	var layer := CanvasLayer.new()
 	layer.layer = 1
@@ -1374,8 +1384,17 @@ func _fit_depth() -> void:
 	cam.far = CAM_BACK + reach + 10.0
 
 
+func _fit_lines() -> void:
+	if in_full:
+		return
+	var part := minf(1.0, LINES / get_viewport().get_visible_rect().size.y)
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if part < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	get_viewport().scaling_3d_scale = part
+	get_viewport().fsr_sharpness = SOFTER
+
+
 func _show_fine() -> void:
-	var shows := get_viewport().get_visible_rect().size.y >= cam.size * FINE_SIZE
+	var shows := get_viewport().get_visible_rect().size.y * get_viewport().scaling_3d_scale >= cam.size * FINE_SIZE
 	if smooth_by_zoom:
 		get_viewport().msaa_3d = Viewport.MSAA_4X if shows else Viewport.MSAA_DISABLED
 	if shows != fine_shown:
