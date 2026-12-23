@@ -562,6 +562,28 @@ func _strip(st: SurfaceTool, a: Vector3, b: Vector3, width: float, lift: float, 
 		st.add_vertex(Vector3(v.x, lift, v.z))
 
 
+## A band along a line, whole on both sides of its bends: its edge at every point lies square to the way from the point
+## before to the one after. The points are 4 m apart: nearer ones would turn faster than the inner edge goes on.
+func _ribbon(line: Curve3D, width: float, lift: float) -> ArrayMesh:
+	var long := line.get_baked_length()
+	var steps := maxi(roundi(long / 4.0), 1)
+	var edges: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+	for k in steps + 1:
+		var s := long * k / steps
+		var along := line.sample_baked(minf(s + 4.0, long)) - line.sample_baked(maxf(s - 4.0, 0.0))
+		var side := along.cross(Vector3.UP).normalized() * width / 2.0
+		var p := line.sample_baked(s)
+		edges[0].append(Vector3(p.x - side.x, lift, p.z - side.z))
+		edges[1].append(Vector3(p.x + side.x, lift, p.z + side.z))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in steps:
+		for v: Vector3 in [edges[0][k], edges[1][k + 1], edges[1][k], edges[0][k], edges[0][k + 1], edges[1][k + 1]]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+	return st.commit()
+
+
 func _roads() -> void:
 	var edges := {}
 	var corners := {}
@@ -1376,7 +1398,8 @@ func _yaw_of(dir: Vector3) -> float:
 
 
 ## A polyline in metres, moved aside by `offset` and rounded at every bend, on the squares' turned
-## map or straight on the hex map's ground.
+## map or straight on the hex map's ground. Two bends too near each other for both to be as wide as
+## `CURVE` share the way between them.
 func _round_line(corners: Array, offset: float, on_squares: bool) -> Curve3D:
 	var pts: Array[Vector2] = []
 	pts.assign(corners)
@@ -1390,17 +1413,26 @@ func _round_line(corners: Array, offset: float, on_squares: bool) -> Curve3D:
 			var n := (n_in + n_out).normalized()
 			moved.append(pts[k] + n * offset / maxf(n.dot(n_in), 0.3))
 		pts = moved
-	var radius := CURVE
+	var turns := PackedFloat32Array([0.0])
+	for k in range(1, pts.size() - 1):
+		turns.append(wrapf((pts[k + 1] - pts[k]).angle() - (pts[k] - pts[k - 1]).angle(), -PI, PI))
+	turns.append(0.0)
+	var share := PackedFloat32Array()
+	share.resize(pts.size())
+	share.fill(1.0)
+	for k in pts.size() - 1:
+		var need := CURVE * (tan(absf(turns[k]) / 2.0) + tan(absf(turns[k + 1]) / 2.0))
+		var room := pts[k].distance_to(pts[k + 1])
+		if need > room:
+			share[k] = minf(share[k], room / need)
+			share[k + 1] = minf(share[k + 1], room / need)
 	var out: Array[Vector2] = [pts[0]]
 	for k in range(1, pts.size() - 1):
-		var a := pts[k - 1]
 		var p := pts[k]
-		var b := pts[k + 1]
-		var ain := (p - a).angle()
-		var aout := (b - p).angle()
-		var turn := wrapf(aout - ain, -PI, PI)
+		var ain := (p - pts[k - 1]).angle()
+		var turn := turns[k]
 		var side := 1.0 if turn > 0.0 else -1.0
-		var r := radius - side * offset
+		var r := CURVE * share[k] - side * offset
 		var tangent := r * tan(absf(turn) / 2.0)
 		var start := p - Vector2.from_angle(ain) * tangent
 		var centre := start + Vector2(-sin(ain), cos(ain)) * side * r
@@ -1879,15 +1911,8 @@ func _water() -> void:
 				if dd < 16.0:
 					water_mask[key] = true
 				flat_mask[key] = maxf(flat_mask.get(key, 0.0), clampf(1.0 - (dd - 14.0) / 10.0, 0.0, 1.0))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bank := SurfaceTool.new()
-	bank.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in range(baked.size() - 1):
-		_strip(st, baked[k], baked[k + 1] + (baked[k + 1] - baked[k]).normalized() * 0.4, 22.0, 0.1)
-		_strip(bank, baked[k], baked[k + 1] + (baked[k + 1] - baked[k]).normalized() * 0.4, 27.0, 0.05)
 	var water := MeshInstance3D.new()
-	water.mesh = st.commit()
+	water.mesh = _ribbon(river, 22.0, 0.1)
 	var wmat := StandardMaterial3D.new()
 	wmat.albedo_color = Color(0.25, 0.36, 0.40)
 	wmat.roughness = 0.15
@@ -1897,7 +1922,7 @@ func _water() -> void:
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 	var banks := MeshInstance3D.new()
-	banks.mesh = bank.commit()
+	banks.mesh = _ribbon(river, 27.0, 0.05)
 	var bmat := StandardMaterial3D.new()
 	bmat.albedo_color = Color(0.36, 0.33, 0.22)
 	bmat.roughness = 1.0

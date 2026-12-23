@@ -47,6 +47,7 @@ from train_parts import (
     lubricator,
     nut,
     oil_can,
+    only_afar,
     panel,
     plate_oval,
     ribbon_of,
@@ -148,9 +149,41 @@ def both(
     t.lining("right", -at, line, wide, paint, closed, 0.0022)
 
 
-def gold(t: Train, line: Outline, at: float, wide: float = 0.013, closed: bool = False) -> None:
-    with t.faint(RED, 0.27, 0.0012):
-        both(t, line, at, wide, GOLD, closed)
+def beside(line: Outline, far: float, closed: bool = False) -> Outline:
+    """A line so far to the left of another's way."""
+    points, n = [Vector(p) for p in line], len(line)
+    out = []
+    for i, p in enumerate(points):
+        before = (p - points[i - 1]).normalized() if closed or i else (points[1] - p).normalized()
+        after = (points[(i + 1) % n] - p).normalized() if closed or i < n - 1 else before
+        across = Vector((-(before + after).y, (before + after).x)).normalized()
+        out.append(p + across * far / max(0.35, across.dot(Vector((-before.y, before.x)))))
+    return [(p.x, p.y) for p in out]
+
+
+def gold(
+    t: Train, line: Outline, at: float, wide: float = 0.013, closed: bool = False, hand: int = 1
+) -> None:
+    """A gold line on both sides of her with the crimson to the left of its way, or with `hand` -1 to its right. From afar a
+    broad band there, only a little golden, stands in for what would break into dots."""
+    with t.fine():
+        t.lining("left", at, line, wide, GOLD, closed, 0.0032)
+        t.lining("right", -at, line, wide, GOLD, closed, 0.0032)
+
+    def band(reach: float, up: float, paint: Paint) -> None:
+        near, far = beside(line, -hand * wide / 2, closed), beside(line, hand * reach, closed)
+        for i in range(len(line) if closed else len(line) - 1):
+            j = (i + 1) % len(line)
+            for s in (-1, 1):
+                t.face(
+                    [(p[0], s * (at + up), p[1]) for p in (near[i], near[j], far[j], far[i])],
+                    paint,
+                    (0, s, 0),
+                )
+
+    band(0.055, 0.0006, RED.towards(GOLD, 0.3))
+    with t.fine():
+        band(0.0575, 0.0016, RED)
 
 
 def shifted(points: Sequence[tuple[float, float]], u: float, v: float = 0.0) -> Outline:
@@ -292,7 +325,7 @@ def frames(t: Train) -> None:
             inner += [(x + 0.3, 0.66), (x + 0.2, 0.52), (x - 0.2, 0.52), (x - 0.3, 0.66)]
         t.sheet("side", [*inner, (-3.96, 0.72)], (0.575, 0.6), DULL)
     for h in HOLES:
-        gold(t, dee(h, HOLE_Z, 0.4, -0.0185), FRAME, closed=True)
+        gold(t, dee(h, HOLE_Z, 0.4, -0.0185), FRAME, closed=True, hand=-1)
     horns(t)
     # The gold line along the edge of each stretch of crimson.
     z, reach, stem, high = 0.606, 0.253, 0.042, 1.264
@@ -395,9 +428,8 @@ def axle_box(t: Train, x: float, z: float, out: float) -> None:
         (x - 0.096, x + 0.096), (out - 0.06, out - 0.008), (low - 0.004, high - 0.01), DULL, 0.006
     )
     t.box((x - 0.102, x + 0.102), (out - 0.01, out), (low - 0.006, high - 0.012), RED, 0.002)
-    with t.faint(RED, 0.35, 0.0012):
-        ring = rect(x - 0.095, x + 0.095, low + 0.001, high - 0.019)
-        t.lining("left", out, ring, 0.0125, GOLD, lift=0.0022)
+    ring = lambda d: rect(x - 0.1012 + d, x + 0.1012 - d, low - 0.0052 + d, high - 0.0128 - d)
+    lined(t, "left", out, ring, [(0.0, 0.0125, GOLD), (0.0125, 0.06, RED)], RED, 0.0018, share=1.3)
     lid = [
         (x - 0.112, high - 0.012),
         (x + 0.112, high - 0.012),
@@ -576,9 +608,11 @@ def motion(t: Train) -> None:
             GEAR,
             24,
         )
-        t.tube((2.25, at, z), (cross, at, z), 0.034, BRIGHT, 12)
-        for h in (0.115, -0.115):
-            t.box((1.1, 2.3), (at - 0.045, at + 0.045), (z + h - 0.022, z + h + 0.022), RODS, 0.004)
+        with t.faint(DULL, 0.6):
+            t.tube((2.25, at, z), (cross, at, z), 0.034, BRIGHT, 12)
+        with t.faint(DULL, 0.6):
+            for h in (0.115, -0.115):
+                t.box((1.1, 2.3), (at - 0.045, at + 0.045), (z + h - 0.022, z + h + 0.022), RODS)
         t.box(
             (cross - 0.14, cross + 0.14),
             (at - 0.06, at + 0.06),
@@ -616,7 +650,8 @@ def motion(t: Train) -> None:
             for a in (-1.0, -0.5, 0.0, 0.5, 1.0)
         ]
         t.sheet("side", ribbon_of(link, 0.07), (s * 0.05, s * 0.105), INNARDS, bevel=0.004)
-        t.tube((1.02, s * 0.08, 1.09), (2.4, s * 0.12, 1.12), 0.021, BRIGHT, 10)
+        with t.fine():
+            t.tube((1.02, s * 0.08, 1.09), (2.4, s * 0.12, 1.12), 0.021, BRIGHT, 10)
         t.bar([(1.02, s * 0.12, 1.29), (0.8, s * 0.12, 1.33)], 0.022, 0.05, INNARDS)
     # The plate that holds the far ends of the slide bars, and the weigh shaft over the links.
     hole = [circle(at, z, 0.1, 20) for at in (-y, y)]
@@ -894,7 +929,7 @@ def splashers(t: Train) -> None:
                 span = [p for p in span if p[0] < CAB[1] - 0.03 and p[0] > CAB[0] + 0.02]
             if r > 1 and not rear:
                 continue
-            gold(t, span, at if r > 1 else outer, 0.012)
+            gold(t, span, at if r > 1 else outer, 0.012, hand=-1 if r > 1 else 1)
         gold(t, [(u, rise(u) + 0.053) for u, _ in line], outer, 0.012)
     # The iron that joins the front pair's to the boiler, black with a gold line round it.
     x, inner = DRIVERS[0], SPLASHER[0]
@@ -903,8 +938,18 @@ def splashers(t: Train) -> None:
             *arc(x, DRIVER_R, 1.078, 21.5, 158.5, 40),
             *arc(x, DRIVER_R, RIM[1], 159.0, 21.0, 40),
         ]
-        t.sheet("side", ring, (inner - 0.01, inner), JET)
-    gold(t, arc(x, DRIVER_R, 1.0845, 24.0, 158.5, 40), inner - 0.0085, 0.012)
+        t.sheet("side", ring, (inner - 0.01, inner), JET.towards(GOLD, 0.2))
+        with t.fine():
+            t.sheet("side", ring, (inner - 0.009, inner + 0.001), JET)
+            t.lining(
+                "left",
+                inner - 0.0085,
+                arc(x, DRIVER_R, 1.0845, 24.0, 158.5, 40),
+                0.012,
+                GOLD,
+                False,
+                0.0022,
+            )
 
 
 def springs(t: Train) -> None:
@@ -986,7 +1031,7 @@ def steps(t: Train) -> None:
         (-4.013, 0.472),
         (-4.013, 0.79),
     ]
-    gold(t, line, at)
+    gold(t, line, at, hand=-1)
     gold(t, [(-4.013, 0.914), (-3.664, 0.914), (-3.664, 0.822)], at)
     with t.both_sides():
         for a, b, way in ((1.5735, 1.8335, -1), (2.3535, 2.6735, 1)):
@@ -1037,7 +1082,7 @@ def steps(t: Train) -> None:
             (toe - way * 0.1, 0.594),
             (toe - way * 0.15, 0.625),
         ]
-        gold(t, line, at)
+        gold(t, line, at, hand=way)
 
 
 # The boiler and what stands on it
@@ -1069,27 +1114,36 @@ def clad(t: Train, x: tuple[float, float], out: float, paint: Paint) -> None:
         )
 
 
+BAND = Paint((114, 76, 47))
+"""What a black band between two gold lines comes to from afar."""
+
+
 def hoop(t: Train, x: float, box: bool) -> None:
     """A black band round the boiler between two gold lines."""
     z, r = BOILER
-    lines = ((-0.029, -0.0185, GOLD), (0.0185, 0.029, GOLD))
-    if box:
-        clad(t, (x - 0.0185, x + 0.0185), 0.0045, JET)
+    lines = ((-0.029, -0.0185, GOLD), (-0.0185, 0.0185, JET), (0.0185, 0.029, GOLD))
+
+    def ring(a: float, b: float, up: float, paint: Paint) -> None:
+        if box:
+            clad(t, (x + a, x + b), up, paint)
+        else:
+            t.turned((x, 0, z), (9, 0, z), [(a, r + up), (b, r + up)], paint, 72, caps=False)
+
+    with only_afar(t, RED, 1.0):
+        ring(-0.036, 0.036, 0.0008, BAND)
+    with t.fine():
         for a, b, paint in lines:
-            with t.faint(RED, 0.27):
-                clad(t, (x + a, x + b), 0.003, paint)
-        return
-    t.turned(
-        (x, 0, z),
-        (9, 0, z),
-        [(-0.0185, r), (-0.0185, r + 0.0045), (0.0185, r + 0.0045), (0.0185, r)],
-        JET,
-        72,
-        caps=False,
-    )
-    for a, b, paint in lines:
-        with t.faint(RED, 0.27):
-            t.turned((x, 0, z), (9, 0, z), [(a, r + 0.003), (b, r + 0.003)], paint, 72, caps=False)
+            ring(a, b, 0.0045 if paint is JET else 0.0034, paint)
+        if not box:
+            for a in (-0.0185, 0.0185):
+                t.turned(
+                    (x, 0, z),
+                    (9, 0, z),
+                    [(a, r), (a, r + 0.0045)][:: 1 if a < 0 else -1],
+                    JET,
+                    72,
+                    caps=False,
+                )
 
 
 def boiler(t: Train) -> None:
@@ -1140,7 +1194,7 @@ def foot_of_firebox(t: Train, rear: float, front: float) -> None:
         0.013,
     )
     t.box((rear, front), (0.64, 0.683), (1.35, 1.384), RED)
-    with t.faint(RED, 0.27, 0.0012):
+    with t.fine():
         t.lining(
             "left",
             0.683,
@@ -1148,7 +1202,11 @@ def foot_of_firebox(t: Train, rear: float, front: float) -> None:
             0.013,
             GOLD,
             False,
-            0.0022,
+            0.0032,
+        )
+    with only_afar(t, RED, 0.3):
+        t.lining(
+            "left", 0.683, [(rear + 0.02, 1.387), (front - 0.02, 1.387)], 0.06, GOLD, False, 0.0006
         )
 
 
@@ -1161,8 +1219,20 @@ def rail(t: Train) -> None:
     knobs = (-2.6065, -1.5205, -0.4395, 0.5705, 1.5805, 2.8535)
     for s in (-1, 1):
         with side(t, s):
-            t.tube((-2.64, y, high), (3.06, y, high), 0.022, iron, 14)
+            # From afar a dark stripe on the boiler stands for it.
+            with only_afar(t, RED, 0.5):
+                q0, q1 = math.radians(20.0), math.radians(25.0)
+                for a, b in ((CAB[1] + 0.05, FIREBOX[1]), (FIREBOX[1], SMOKEBOX[0] - 0.05)):
+                    t.face(
+                        [
+                            (p, (r + 0.0014) * math.cos(q), z + (r + 0.0014) * math.sin(q))
+                            for p, q in ((a, q0), (b, q0), (b, q1), (a, q1))
+                        ],
+                        iron,
+                        (0, 0.9, 0.4),
+                    )
             with t.fine():
+                t.tube((-2.64, y, high), (3.06, y, high), 0.022, iron, 14)
                 for x in knobs:
                     a = math.atan2(y, high - z)
                     way = Vector((0, math.sin(a), math.cos(a)))
@@ -1720,8 +1790,8 @@ def dome(t: Train) -> None:
             (x - 0.565, 3.655),
         ]
         low = [(x - 0.565, 3.63), (x - 0.35, 3.65), (x - 0.1, 3.672), (x + 0.02, 3.68)]
-        t.sheet("side", lever + low, (y - 0.009, y + 0.009), DULL.shaded(1.25), bevel=0.002)
         with t.fine():
+            t.sheet("side", lever + low, (y - 0.009, y + 0.009), DULL.shaded(1.25), bevel=0.002)
             for u in (0.09, 0.0):
                 t.tube((x + u, y - 0.032, 3.692), (x + u, y + 0.032, 3.692), 0.009, BRASS, 8)
         q = 0.0385
@@ -2140,7 +2210,7 @@ def cab(t: Train) -> None:
         t.sheet("side", line, (CAB_Y - 0.014, CAB_Y - 0.007), BUFF, edge=JET)
         t.sheet("side", line, (CAB_Y, CAB_Y + 0.0012), JET, [cab_panel()])
         rim = [Vector((u, CAB_Y - 0.006, v)) for u, v in smooth(CUT)]
-        with t.faint(JET, 0.45, 0.0):
+        with t.faint(JET, 0.75, 0.0):
             t.bar(rim, 0.013, 0.032, RODS.shaded(1.12), (0, 1, 0))
         # The seam across it with its two rows of rivets.
         with t.fine():
@@ -2200,10 +2270,16 @@ def cab(t: Train) -> None:
             )
     for s in (-1, 1):
         at = s * CAB_Y
-        with t.faint(RED, 0.27, 0.0012):
-            t.sheet(
-                "side", cab_panel(), tuple(sorted((at, at + s * 0.0024))), GOLD, [cab_panel(0.013)]
-            )
+        lined(
+            t,
+            "left" if s > 0 else "right",
+            at,
+            cab_panel,
+            [(0.0, 0.013, GOLD), (0.013, 0.062, RED)],
+            RED,
+            0.0024,
+            share=1.4,
+        )
         number(t, s, at)
     cab_front(t)
     roof(t)
@@ -2651,6 +2727,7 @@ def shaded_letter(
     dusk: Paint,
     fall: tuple[float, float],
     cast: tuple[float, float],
+    curves: int = 3,
 ) -> None:
     """One of the company's letters as they are painted: gold, standing on a blue block that falls to the reader's left,
     with a dark shadow to the right behind that."""
@@ -2671,7 +2748,7 @@ def shaded_letter(
                 wide,
                 depth=0.0008,
                 bold=0.02,
-                curves=3,
+                curves=curves,
             )
         for k, d in enumerate((1.0, 0.66, 0.33)):
             spread = (u + left * fall[0] * d, z - fall[1] * d)
@@ -2686,7 +2763,7 @@ def shaded_letter(
                 wide,
                 depth=0.0008,
                 bold=0.02,
-                curves=3,
+                curves=curves,
             )
         t.lettering(
             word,
@@ -2699,7 +2776,7 @@ def shaded_letter(
             wide,
             depth=0.001,
             bold=0.02,
-            curves=3,
+            curves=curves,
         )
 
 
@@ -2879,6 +2956,8 @@ BRIM = 2.532
 SEAMS = (1.247, -0.665)
 LEG = 0.42
 """How far in the tank's two legs reach beside the way the coal is shovelled out by."""
+EDGING = Paint((104, 58, 42))
+"""What the tank's black edge with the gold line inside it comes to from afar."""
 WELL = 1.7
 """Where that way ends behind."""
 CORNER = 0.07
@@ -2900,10 +2979,10 @@ def tender_wheels(t: Train) -> None:
             (0.066, 0.05),
             0.15,
             angle=8.0 + 11.0 * k,
-            sides=52,
+            sides=40,
             dress=dress,
         )
-        t.tube((x, -1.0, WHEEL_R), (x, 1.0, WHEEL_R), 0.07, GEAR, 18)
+        t.tube((x, -1.0, WHEEL_R), (x, 1.0, WHEEL_R), 0.07, GEAR, 12)
 
 
 def tender_frames(t: Train) -> None:
@@ -2969,7 +3048,7 @@ def tender_frames(t: Train) -> None:
             0.012,
         )
     for h in T_HOLES:
-        gold(t, dee(h, T_HOLE_Z, 0.5, -0.0205), FRAME, closed=True)
+        gold(t, dee(h, T_HOLE_Z, 0.5, -0.0205), FRAME, closed=True, hand=-1)
     for x in AXLES:
         tender_horns(t, x)
     z, reach, stem, high = 0.425, 0.21, 0.042, 0.908
@@ -3006,6 +3085,7 @@ def tender_frames(t: Train) -> None:
         t,
         [*flank(three, -1)[::-1][:-1], (three - reach, z), (-2.112, z), *sweep, (-2.99, 0.856)],
         FRAME,
+        hand=-1,
     )
 
 
@@ -3030,11 +3110,12 @@ def tender_horns(t: Train, x: float) -> None:
                 GEAR,
                 0.004,
             )
-            t.bolts(
+            heads(
+                t,
                 [(x + a * 0.17, out + 0.018, h) for h in (0.86, 0.78, 0.7, 0.62, 0.54, 0.45)],
                 (0, 1, 0),
                 GEAR.shaded(1.3),
-                0.015,
+                0.0165,
             )
         t.box((x - 0.132, x + 0.132), (out, out + 0.034), (0.805, 0.86), RED, 0.003)
         with t.fine():
@@ -3048,8 +3129,10 @@ def tender_horns(t: Train, x: float) -> None:
         t.box(
             (x - 0.022, x + 0.022), (out - 0.018, out + 0.016), (0.86, T_DECK + 0.06), GEAR, 0.004
         )
-        leaf_spring(t, x, (0.93, 1.031), 1.614, 0.405, (1.356, 1.547), RED, GOLD, 13, 0.0108, JET)
-        hangers(t, x, (0.93, 1.031), 1.614, 0.405, 1.112, RED)
+        leaf_spring(
+            t, x, (0.93, 1.031), 1.614, 0.405, (1.356, 1.547), RED, GOLD, 13, 0.0108, JET, bends=7
+        )
+        hangers(t, x, (0.93, 1.031), 1.614, 0.405, 1.112, RED, sides=8)
 
 
 def tender_brakes(t: Train) -> None:
@@ -3062,12 +3145,12 @@ def tender_brakes(t: Train) -> None:
                 *arc(x, WHEEL_R, WHEEL_R + 0.012, 184.0, 224.0, 9),
                 *arc(x, WHEEL_R, WHEEL_R + 0.1, 220.0, 188.0, 7),
             ]
-            t.sheet("side", shoe, (0.69, 0.8), BLOCKS, bevel=0.006)
+            t.sheet("side", shoe, (0.69, 0.8), BLOCKS)
             strap = [
                 *arc(x, WHEEL_R, WHEEL_R + 0.095, 192.0, 214.0, 5),
                 *arc(x, WHEEL_R, WHEEL_R + 0.135, 212.0, 194.0, 4),
             ]
-            t.sheet("side", strap, (0.715, 0.775), rust, bevel=0.004)
+            t.sheet("side", strap, (0.715, 0.775), rust)
             head, foot = Vector((x - 0.76, 0.815, 0.98)), Vector((x - 0.6, 0.815, 0.29))
             t.bar([head, foot], 0.026, 0.07, rust, (1, 0, 0))
             for at, r in ((head, 0.045), (head.lerp(foot, 0.62), 0.036), (foot, 0.042)):
@@ -3076,7 +3159,7 @@ def tender_brakes(t: Train) -> None:
                     (at.x, 9, at.z),
                     [(0, r), (0.05, r), (0.056, r * 0.8)],
                     rust,
-                    14,
+                    10,
                 )
                 nut(t, (at.x, 0.846, at.z), (0, 1, 0), rust, 0.02)
             t.tube((head.x, 0.57, head.z), (head.x, 0.8, head.z), 0.03, GEAR, 12)
@@ -3164,7 +3247,7 @@ def tender_steps(t: Train) -> None:
             (0.05, 0.028),
             (0.052, 0.0),
         ]
-        t.turned((2.95, at + 0.01, 0.425), (2.95, 9, 0.425), boss, GEAR, 24)
+        t.turned((2.95, at + 0.01, 0.425), (2.95, 9, 0.425), boss, GEAR, 18)
         t.bolts(
             around((2.95, at + 0.024, 0.425), (0, 1, 0), 0.071, 3, 1.57),
             (0, 1, 0),
@@ -3271,7 +3354,7 @@ def tank(t: Train) -> None:
         0.011,
     )
     rim = [row[-1] for row in rows]
-    t.pipe(rim, 0.0105, RED.shaded(1.06), 7, 0)
+    t.pipe(rim, 0.0105, RED.shaded(1.06), 6, 0)
     # The sole it stands on, a broad black angle all round.
     foot = [(x + (0.0 if x > 3 else -0.012 if x < back + r else 0.0), v) for x, v in plan]
     t.coping(
@@ -3289,7 +3372,8 @@ def tank(t: Train) -> None:
     t.box((-2.75, back - 0.05), (-0.8, 0.8), (T_DECK, T_DECK + 0.03), JET, 0.004)
     t.box((back + 0.05, front + 0.012), (-TANK_Y, TANK_Y), (T_DECK - 0.004, SOLE - 0.008), JET)
     with t.both_sides():
-        t.bolts(
+        heads(
+            t,
             spaced(
                 (back + 0.1, TANK_Y + 0.036, T_DECK + 0.016),
                 (front - 0.1, TANK_Y + 0.036, T_DECK + 0.016),
@@ -3297,7 +3381,7 @@ def tank(t: Train) -> None:
             ),
             (0, 0, 1),
             JET.shaded(1.7),
-            0.0125,
+            0.014,
         )
     t.bolts(
         spaced((-2.7, -0.7, T_DECK + 0.03), (-2.7, 0.7, T_DECK + 0.03), 0.28),
@@ -3322,7 +3406,8 @@ def tank(t: Train) -> None:
         with t.faint(RED, 0.27, 0.0012):
             line = rect(leg[0] + 0.0615, leg[1] - 0.0615, SOLE + 0.0465, BRIM - 0.0515, 0.022, 3)
             t.lining(name, face, line, 0.013, GOLD, True, 0.0022)
-        t.bolts(
+        heads(
+            t,
             [
                 (face, u, h)
                 for u in (leg[0] + 0.026, leg[1] - 0.026)
@@ -3330,7 +3415,7 @@ def tank(t: Train) -> None:
             ],
             (1, 0, 0),
             JET.shaded(1.7),
-            0.0115,
+            0.013,
         )
         side_name, plane = ("right", s * LEG) if s > 0 else ("left", s * LEG)
         span = tuple(sorted((plane, plane + s * 0.01)))
@@ -3396,7 +3481,7 @@ def seams(t: Train) -> None:
     with t.both_sides():
         run = [
             p
-            for p in spaced((back + 0.09, y, 2.546), (front - 0.06, y, 2.546), 0.058)
+            for p in spaced((back + 0.09, y, 2.546), (front - 0.06, y, 2.546), 0.066)
             if p[0] < 2.9
         ]
         heads(t, run, (0, 1, 0), head, 0.0105)
@@ -3448,13 +3533,21 @@ def panels(t: Train) -> None:
         4,
     )
     with t.both_sides():
-        t.sheet(
-            "side",
-            rect(back + r, front, SOLE, BRIM),
-            (y, y + 0.0011),
-            JET,
-            [[(max(p[0], back + r + 0.0001), p[1]) for p in hole]],
-        )
+        # From afar the black edge and the gold line inside it run together along the top and the foot.
+        t.sheet("side", rect(front - 0.099, front, SOLE, BRIM), (y, y + 0.0011), JET)
+        for low, high in ((SOLE, SOLE + 0.068), (BRIM - 0.068, BRIM)):
+            t.sheet("side", rect(back + r, front - 0.099, low, high), (y, y + 0.0011), EDGING)
+        with t.fine():
+            for low, high in ((v[0] - 0.001, SOLE + 0.0695), (BRIM - 0.0695, v[1] + 0.001)):
+                t.sheet("side", rect(back + r, front - 0.0985, low, high), (y, y + 0.002), RED)
+            t.sheet(
+                "side",
+                rect(back + r, front, SOLE, BRIM),
+                (y, y + 0.0024),
+                JET,
+                [[(max(p[0], back + r + 0.0001), p[1]) for p in hole]],
+            )
+            t.lining("left", y, line, 0.013, GOLD, True, 0.0032)
         t.box(
             (front - 0.014, front + 0.0024),
             (y - 0.002, y + 0.0045),
@@ -3462,13 +3555,13 @@ def panels(t: Train) -> None:
             JET,
             0.002,
         )
-        t.bolts(
+        heads(
+            t,
             [(front - 0.05, y + 0.001, SOLE + 0.05 + 0.0905 * k) for k in range(12)],
             (0, 1, 0),
             JET.shaded(1.7),
-            0.0115,
+            0.013,
         )
-    gold(t, line, y, closed=True)
     # The black band round the corners behind.
     for s in (-1, 1):
         turn = arc(back + r, y - r, r + 0.0011, 90.0, 180.0, 8)
@@ -3507,6 +3600,7 @@ def panels(t: Train) -> None:
                 DUSK,
                 (0.0165, 0.0235),
                 (0.02, 0.035),
+                2,
             )
     for h, rows in (
         (2.325, (("MIDLAND RY. CO.", 0.036, 0.021, 0.168), ("158A", -0.018, 0.044, 0.108))),
@@ -3583,7 +3677,7 @@ def coal_and_tools(t: Train) -> None:
             BRIM + 0.05 + 1.15 * min(half + 0.06 - abs(y), x - first + 0.03, last - x + 0.35),
         )
 
-    t.coal((first, last), (-half, half), top, 4, (0.12, 0.23), spread=0.62, loose=0.6)
+    t.coal((first, last), (-half, half), top, 4, (0.13, 0.24), spread=0.62, loose=0.6)
     # Between the legs it slides down to the footplate.
     slope = lambda x, y: max(
         SOLE + 0.03,
@@ -3595,7 +3689,7 @@ def coal_and_tools(t: Train) -> None:
         (-LEG + 0.02, LEG - 0.02),
         slope,
         6,
-        (0.11, 0.21),
+        (0.12, 0.22),
         spread=0.62,
         loose=0.6,
     )
@@ -3604,14 +3698,14 @@ def coal_and_tools(t: Train) -> None:
         x, y = rng.uniform(-1.2, 1.4), rng.uniform(-0.5, 0.5)
         t.lump((x, y, top(x, y) + 0.05), rng.uniform(0.11, 0.165), COAL.varied(rng, 0.3), rng)
     with t.fine():
-        for _ in range(60):
+        for _ in range(34):
             x, y = rng.uniform(first, last), rng.uniform(-half, half)
             t.lump((x, y, top(x, y) + 0.012), rng.uniform(0.02, 0.05), COAL.varied(rng, 0.35), rng)
-        for _ in range(26):
+        for _ in range(18):
             x, y = 3.02 + abs(rng.gauss(0.0, 0.12)), rng.gauss(0.0, 0.2)
             z = SOLE + 0.005 if x < TANK[1] + 0.03 else T_DECK + 0.026
             t.lump((x, y, z), rng.uniform(0.01, 0.03), COAL.varied(rng, 0.35), rng)
-        for _ in range(40):
+        for _ in range(18):
             x, y = rng.uniform(-2.2, 3.0), rng.choice((-1, 1)) * rng.uniform(0.78, 0.86)
             t.lump((x, y, BRIM - 0.016), rng.uniform(0.007, 0.022), COAL.varied(rng, 0.35), rng)
     chest(t)
@@ -3632,7 +3726,7 @@ def coal_and_tools(t: Train) -> None:
             (0.178, 0),
         ],
         SMOKY,
-        32,
+        26,
     )
     with t.fine():
         t.bolts(around((x, 0, z + 0.02), (0, 0, 1), 0.214, 12), (0, 0, 1), SMOKY.shaded(1.4), 0.011)
@@ -3658,8 +3752,8 @@ def coal_and_tools(t: Train) -> None:
     iron = GEAR.shaded(1.2)
     for y, end in ((0.56, "rake"), (0.64, "dart"), (0.72, "slice")):
         z = BRIM + 0.034
-        t.tube((1.35, y, z), (3.16, y, z), 0.0125, iron, 8)
         with t.fine():
+            t.tube((1.35, y, z), (3.16, y, z), 0.0125, iron, 8)
             grip = [
                 (3.16, y, z),
                 (3.22, y - 0.035, z),
@@ -3667,7 +3761,7 @@ def coal_and_tools(t: Train) -> None:
                 (3.22, y + 0.035, z),
                 (3.165, y + 0.004, z),
             ]
-            t.pipe(curved([Vector(p) for p in grip], 4), 0.0105, iron, 8, 0)
+            t.pipe(curved([Vector(p) for p in grip], 3), 0.0105, iron, 6, 0)
         if end == "rake":
             t.box((1.335, 1.355), (y - 0.09, y + 0.09), (z - 0.03, z + 0.03), iron, 0.003)
         elif end == "slice":
@@ -3778,10 +3872,10 @@ def fall_plate(t: Train) -> None:
     line = [(a, 1.323), (a + 0.03, 1.334), (b - 0.1, 1.356), (b, 1.35)]
     t.sheet("side", [*line, *[(u, v - 0.008) for u, v in line[::-1]]], (-half, half), TREAD)
     with t.fine():
-        for k in range(24):
-            y = -half + 0.03 + (2 * half - 0.06) * k / 23
-            for j in range(4):
-                u = a + 0.05 + 0.06 * j
+        for k in range(14):
+            y = -half + 0.03 + (2 * half - 0.06) * k / 13
+            for j in range(3):
+                u = a + 0.06 + 0.075 * j
                 t.box(
                     (u - 0.012, u + 0.012),
                     (y - 0.003, y + 0.003),
@@ -3807,7 +3901,7 @@ def tender_front(t: Train) -> None:
         (0.86, 0.036),
         (0.865, 0.02),
     ]
-    t.turned((x, y, T_DECK + 0.02), (x, y, 9), shaft, SMOKY, 20)
+    t.turned((x, y, T_DECK + 0.02), (x, y, 9), shaft, SMOKY, 16)
     t.tube((x, y, 2.15), (x, y, 2.47), 0.017, BRIGHT.shaded(0.85), 12)
     t.tube((x - 0.03, y - 0.19, 2.44), (x + 0.03, y + 0.19, 2.44), 0.013, GEAR.shaded(1.3), 10)
     with t.fine():
@@ -3871,7 +3965,7 @@ def tender_front(t: Train) -> None:
                 (0.242, 0.0),
             ],
             GEAR,
-            26,
+            18,
         )
 
 
@@ -3922,7 +4016,7 @@ def tender_beam(t: Train) -> None:
         (out, y + 0.32, 1.37),
         (out, y + 0.2, 1.33),
     ]
-    hose(t, curved([Vector(p) for p in line], 5), 0.037)
+    hose(t, curved([Vector(p) for p in line], 5), 0.037, ring=0.04)
     t.turned(
         (out, y + 0.2, 1.33),
         (out, -9, 1.3),
