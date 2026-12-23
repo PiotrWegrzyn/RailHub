@@ -27,6 +27,9 @@ const SLOPE_ON_TRACK := 0.12
 ## from the middle of its cell one runs, and how many lengths it is of, how far apart.
 const FENCES: Array[String] = ["railings_0", "pickets_0", "railings_0", "hedge_0", "railings_0", "rails_0", "rails_0#4", "rails_0#5", "dry_wall_0"]
 const FENCE_OUT := 29.9
+## What gardens and parks are fenced with, and how near to the water past the side of a cell they need none, in metres.
+const FENCED_WITH: Array[String] = ["pickets", "railings", "rails", "hedge", "wattle", "dry_wall", "chains"]
+const BY_WATER := 8.5
 const LENGTHS := 5
 ## In the core's number of those that lie on the bed of track, what stands for each of them, from one end to the other.
 const ON_TRACK: Array[int] = [1, 4, 16, 8, 2]
@@ -190,6 +193,19 @@ static func fences(land: MapLand, told: PackedInt32Array, on_track: PackedInt32A
 			row.append_array([spot.x, spot.y, turn])
 			found[name_] = row
 	return found
+
+
+## The things of a block of cells without the lengths of fence that would stand in the water past its shore.
+static func open_to_water(land: MapLand, things: Dictionary) -> void:
+	for name_: String in things:
+		if not FENCED_WITH.any(func(kind: String) -> bool: return name_.begins_with(kind)):
+			continue
+		var all: PackedFloat32Array = things[name_]
+		var kept := PackedFloat32Array()
+		for k in range(0, all.size(), 3):
+			if not land.on_shore(Vector2(all[k], all[k + 1]), BY_WATER):
+				kept.append_array(all.slice(k, k + 3))
+		things[name_] = kept
 
 
 ## Whether a length of fence from its middle so far either way comes over a part of the plain.

@@ -260,6 +260,8 @@ func _exit_tree() -> void:
 ## All that the core says of a block of cells, the fences there among its things, without what there is no model of.
 func _things_in(block: Rect2i) -> Dictionary:
 	var told: Dictionary = asks.call([block.position.y, block.end.y], [block.position.x, block.end.x], false)
+	if land.has_shore(block):
+		StreetWorks.open_to_water(land, told.things)
 	var fences := StreetWorks.fences(land, told.fences, told.fences_on_track, buildings.roofs)
 	for name_: String in fences:
 		told.things[name_] = PackedFloat32Array(told.things.get(name_, [])) + fences[name_]
