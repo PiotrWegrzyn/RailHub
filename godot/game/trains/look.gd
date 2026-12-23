@@ -14,8 +14,6 @@ const COLOURS := {
 	"engine": Color(0.13, 0.22, 0.17), "tender": Color(0.13, 0.22, 0.17), "unit": Color(0.42, 0.16, 0.12),
 	"tail": Color(0.42, 0.16, 0.12), "car": Color(0.33, 0.24, 0.17),
 }
-static var EDGE := _dark()
-static var BOX_EDGE := _dark()
 const RIDERS := {"passengers": Color(0.42, 0.21, 0.11), "mail": Color(0.40, 0.12, 0.10), "dining": Color(0.36, 0.15, 0.16)}
 const LETTERS := Color(0.93, 0.88, 0.76)
 ## Goods whose models go by another name.
@@ -39,7 +37,8 @@ var _edge := MultiMeshInstance3D.new()
 var _fine_from := FINE_FROM
 
 
-func _init(about: Dictionary) -> void:
+## `edge` paints the line round a model and `box_edge` that round a box (TrainsOnMap._draw_edges).
+func _init(about: Dictionary, edge: Material, box_edge: Material) -> void:
 	if about.get("chimney") != null:
 		chimney = Vector2(about.chimney[0], about.chimney[1])
 	var model := _model(about)
@@ -55,7 +54,7 @@ func _init(about: Dictionary) -> void:
 		fine = TrainModels.mesh(model, "fine")
 	_many(_body, body)
 	_many(_edge, _hull(body.get_aabb()) if model.is_empty() else body)
-	_edge.material_override = BOX_EDGE if model.is_empty() else EDGE
+	_edge.material_override = box_edge if model.is_empty() else edge
 	_edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if fine != null:
 		_fine = MultiMeshInstance3D.new()
@@ -81,12 +80,6 @@ func stand(places: PackedFloat32Array, dots: float) -> void:
 		if part.visible:
 			part.multimesh.visible_instance_count = count
 			part.multimesh.buffer = places
-
-
-## Makes the line round trains a pixel wide where a metre is so many.
-static func edge(dots: float) -> void:
-	EDGE.set_shader_parameter("wide", 1.0 / dots)
-	BOX_EDGE.set_shader_parameter("wide", sqrt(3.0) / dots)
 
 
 func _many(node: MultiMeshInstance3D, mesh: Mesh) -> void:
@@ -124,12 +117,6 @@ static func _box(about: Dictionary) -> Mesh:
 	var made := ArrayMesh.new()
 	_add(made, shell, Transform3D(Basis.IDENTITY, Vector3(0.0, _half_up(about), 0.0)), paint)
 	return made
-
-
-static func _dark() -> ShaderMaterial:
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://game/trains/edge.gdshader")
-	return paint
 
 
 ## What a box stands for, written on both its sides.
