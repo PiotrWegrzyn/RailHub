@@ -14,10 +14,10 @@ const COLOURS := {
 	"engine": Color(0.13, 0.22, 0.17), "tender": Color(0.13, 0.22, 0.17), "unit": Color(0.42, 0.16, 0.12),
 	"tail": Color(0.42, 0.16, 0.12), "car": Color(0.33, 0.24, 0.17),
 }
-static var EDGE := _dark()
-static var BOX_EDGE := _dark()
 const RIDERS := {"passengers": Color(0.42, 0.21, 0.11), "mail": Color(0.40, 0.12, 0.10), "dining": Color(0.36, 0.15, 0.16)}
 const LETTERS := Color(0.93, 0.88, 0.76)
+## Goods whose models go by another name.
+const CALLED := {"iron ore": "iron", "dairy products": "dairy", "luxury goods": "luxuries"}
 ## From how many pixels a metre small parts, of semaphores too, and the names on boxes show, and trains
 ## throw a shade. Seen from further off than the first, which is the look trial's, small parts break into dots.
 const FINE_FROM := 24.0
@@ -37,7 +37,8 @@ var _edge := MultiMeshInstance3D.new()
 var _fine_from := FINE_FROM
 
 
-func _init(about: Dictionary) -> void:
+## `edge` paints the line round a model and `box_edge` that round a box (TrainsOnMap._draw_edges).
+func _init(about: Dictionary, edge: Material, box_edge: Material) -> void:
 	if about.get("chimney") != null:
 		chimney = Vector2(about.chimney[0], about.chimney[1])
 	var model := _model(about)
@@ -52,8 +53,11 @@ func _init(about: Dictionary) -> void:
 		middle = body.get_aabb().get_center().x
 		fine = TrainModels.mesh(model, "fine")
 	_many(_body, body)
-	_many(_edge, _hull(body.get_aabb()) if model.is_empty() else body)
-	_edge.material_override = BOX_EDGE if model.is_empty() else EDGE
+	_edge.multimesh = _body.multimesh
+	_edge.custom_aabb = EVERYWHERE
+	_edge.position.y = TrainsOnMap.TOP
+	_edge.material_override = box_edge if model.is_empty() else edge
+	add_child(_edge)
 	_edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if fine != null:
 		_fine = MultiMeshInstance3D.new()
@@ -81,12 +85,6 @@ func stand(places: PackedFloat32Array, dots: float) -> void:
 			part.multimesh.buffer = places
 
 
-## Makes the line round trains a pixel wide where a metre is so many.
-static func edge(dots: float) -> void:
-	EDGE.set_shader_parameter("wide", 1.0 / dots)
-	BOX_EDGE.set_shader_parameter("wide", sqrt(3.0) / dots)
-
-
 func _many(node: MultiMeshInstance3D, mesh: Mesh) -> void:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
@@ -107,27 +105,31 @@ static func _model(about: Dictionary) -> String:
 		"tender":
 			name = "tnd_" + about.look
 		"car":
-			name = "car_%s_%d" % [about.good, about.generation]
+			name = "car_%s_%d" % [CALLED.get(about.good, about.good.replace(" ", "_")), about.generation]
 			if not about.full and TrainModels.has(name + "_empty"):
 				name += "_empty"
 	return name if TrainModels.has(name) else ""
 
 
+## A box, each of its vertices carrying which way out of the box its corner is.
 static func _box(about: Dictionary) -> Mesh:
 	var shell := BoxMesh.new()
 	shell.size = Vector3(about.length, HIGH[about.part] - FROM, WIDE)
+	var arrays := shell.get_mesh_arrays()
+	var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var out := PackedFloat32Array()
+	for k in corners.size():
+		out.append_array([signf(corners[k].x), signf(corners[k].y), signf(corners[k].z)])
+		corners[k].y += _half_up(about)
+	arrays[Mesh.ARRAY_VERTEX] = corners
+	arrays[Mesh.ARRAY_CUSTOM0] = out
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = RIDERS.get(about.get("good", ""), COLOURS[about.part])
 	paint.roughness = 0.85
 	var made := ArrayMesh.new()
-	_add(made, shell, Transform3D(Basis.IDENTITY, Vector3(0.0, _half_up(about), 0.0)), paint)
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	made.surface_set_material(0, paint)
 	return made
-
-
-static func _dark() -> ShaderMaterial:
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://game/trains/edge.gdshader")
-	return paint
 
 
 ## What a box stands for, written on both its sides.
@@ -148,24 +150,6 @@ static func _name(about: Dictionary) -> Mesh:
 		var turned := Basis(Vector3.UP, side)
 		_add(made, letters, Transform3D(turned * Basis.from_scale(Vector3(fits, fits, 1.0)),
 				Vector3(0.0, _half_up(about), 0.0) + turned * Vector3(0.0, 0.0, WIDE / 2.0 + PROUD)), ink)
-	return made
-
-
-## A box as big as another, its normals out of its corners, so that the line round it has no gaps.
-static func _hull(box: AABB) -> Mesh:
-	var plain := BoxMesh.new()
-	plain.size = box.size
-	var arrays := plain.get_mesh_arrays()
-	var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var out := PackedVector3Array()
-	for k in corners.size():
-		out.append(corners[k].sign().normalized())
-		corners[k] += box.get_center()
-	arrays[Mesh.ARRAY_VERTEX] = corners
-	arrays[Mesh.ARRAY_NORMAL] = out
-	arrays[Mesh.ARRAY_TANGENT] = null
-	var made := ArrayMesh.new()
-	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return made
 
 

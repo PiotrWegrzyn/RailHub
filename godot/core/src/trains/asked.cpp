@@ -347,8 +347,8 @@ By<Good, bool> Trains::made_near(Cell station) {
     for (const Near& near : game_.land.grid().within_any(built().station_cells(station), stations().reach(station).collection))
         for (const Building& one : built().buildings_at(near.cell)) {
             for (const auto& [good, amount] : trade.kinds().of(one.kind, year).makes) found[good] = true;
-            if (is_port(one.kind))
-                for (const auto& [good, amount] : trade.ports().gives_at(near.cell)) found[good] = true;
+            if (const Port* port = is_port(one.kind) ? trade.ports().at(near.cell) : nullptr)
+                for (const auto& [good, amount] : port->month.gives) found[good] = true;
             if (const Recipe* recipe = recipe_of(one.kind)) {
                 found[recipe->makes] = true;
                 for (const auto& [good, amount] : recipe->also) found[good] = true;

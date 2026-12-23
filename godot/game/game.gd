@@ -5,13 +5,17 @@ extends Node3D
 ##   godot --path godot res://game/game.tscn -- --start=poland-1968 --speed=3
 ##
 ## Off screen, for looking at a change: --shot=FILE.png takes a picture after --after=SECONDS and quits,
-## --at=COL,ROW looks at a cell from --metres=N away, --months=N plays months first and
-## --without=windows,trains leaves parts out.
+## --at=COL,ROW looks at a cell from --metres=N away, --months=N plays months first,
+## --without=windows,trains leaves parts out and --quality=low draws as finely as that (res://quality.gd).
 
 const PARTS: Array[String] = ["map", "building", "trains", "windows"]
+## The most a frame lets pass, so that after a stall the game goes on from where it stood.
+const MOST_SECONDS_A_FRAME := 0.25
 
 var parts := {}
 var flags := {}
+## How finely it is all drawn.
+var quality := Quality.new()
 
 
 func _ready() -> void:
@@ -28,6 +32,8 @@ func _ready() -> void:
 		Core.act("speed", {"speed": int(flags.speed)})
 		Core.act("pause", {"paused": false})
 	_put_up()
+	quality.picked = flags.get("quality", "high" if flags.has("shot") else "")
+	add_child(quality)
 	if flags.has("shot"):
 		_shoot()
 
@@ -52,10 +58,12 @@ func _put_up() -> void:
 		if ResourceLoader.exists(path):
 			parts[part] = (load(path) as PackedScene).instantiate()
 			add_child(parts[part])
+	if parts.has("windows"):
+		parts.windows.quality = quality
 
 
 func _process(delta: float) -> void:
-	Core.advance(delta)
+	Core.advance(minf(delta, MOST_SECONDS_A_FRAME))
 
 
 func _start_path() -> String:

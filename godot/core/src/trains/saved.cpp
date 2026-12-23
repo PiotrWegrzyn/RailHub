@@ -134,18 +134,21 @@ Value as_value(const Train& train, const Grid& grid, int version) {
 Value as_value(const Schedule& schedule, const Schedules& all) {
     Dict rides;
     for (const auto& [stop, earned] : schedule.rides) rides.set(std::to_string(stop), earned);
-    return Dict{{"name", schedule.name},
-                {"stops", listed(schedule.stops, [](const Stop& one) { return rail::as_value(one); })},
-                {"label", schedule.label},
-                {"manual", schedule.manual},
-                {"version", schedule.version},
-                {"problem", schedule.problem},
-                {"tank", schedule.tank},
-                {"shaped", schedule.shape == Schedule::shape_of(schedule.stops)},
-                {"loaded", schedule.loading == Schedule::loading_of(schedule.stops)},
-                {"planned", schedule.planned_for == all.planned_key(schedule)},
-                {"rides", std::move(rides)},
-                {"rides_version", schedule.rides_version}};
+    const bool shaped = schedule.shape == Schedule::shape_of(schedule.stops);
+    Dict found = {{"name", schedule.name},
+                  {"stops", listed(schedule.stops, [](const Stop& one) { return rail::as_value(one); })},
+                  {"label", schedule.label},
+                  {"manual", schedule.manual},
+                  {"version", schedule.version},
+                  {"problem", schedule.problem},
+                  {"tank", schedule.tank},
+                  {"shaped", shaped},
+                  {"loaded", schedule.loading == Schedule::loading_of(schedule.stops)},
+                  {"planned", schedule.planned_for == all.planned_key(schedule)},
+                  {"rides", std::move(rides)},
+                  {"rides_version", schedule.rides_version}};
+    if (!shaped) found.set("shape", listed(schedule.shape, [](const auto& one) { return List{one.first, one.second}; }));
+    return found;
 }
 
 }  // namespace
@@ -169,14 +172,19 @@ void Trains::load(const Dict& start) {
         schedule->version = whole_of(one["version"]);
         schedule->problem = one["problem"].text();
         schedule->tank = one["tank"].real();
-        if (one["shaped"].truth()) schedule->shape = Schedule::shape_of(schedule->stops);
+        if (one["shaped"].truth())
+            schedule->shape = Schedule::shape_of(schedule->stops);
+        else if (const Value* shape = one.find("shape"))
+            for (const Value& stop : shape->list()) schedule->shape.emplace_back(stop[0].cell(), stop[1].truth());
         if (one["loaded"].truth()) schedule->loading = Schedule::loading_of(schedule->stops);
         if (one["planned"].truth()) schedule->planned_for = schedules_.planned_key(*schedule);
         for (const auto& [stop, earned] : one["rides"].dict()) schedule->rides[std::stoi(stop)] = earned.real();
         schedule->rides_version = whole_of(one["rides_version"]);
         schedules_.kept(std::move(schedule));
     }
-    schedules_.held = schedules_.named(read["held"].text());
+    // A way none runs: a train's claims for one it has left are dropped as it next moves, though it may
+    // have none now.
+    const auto gone = std::make_shared<const Way>(std::vector<Point>(), std::vector<double>());
     for (const Value& one : read["trains"].list()) {
         auto made = std::make_unique<Train>();
         Train& train = *made;
@@ -208,7 +216,7 @@ void Trains::load(const Dict& start) {
             held.soft = claim[5].truth();
             train.claims.push_back(held);
         }
-        if (one["claims_for_path"].truth()) train.claims_for = train.path;
+        train.claims_for = one["claims_for_path"].truth() ? train.path : gone;
         train.cleared = one["cleared"].real();
         train.asked = whole_of(one["asked"]);
         train.lane = whole_of(one["lane"]);
@@ -265,7 +273,6 @@ void Trains::save(Dict& start) const {
                    {"queue", queue_},
                    {"bought", bought_},
                    {"schedules_made", schedules_.made()},
-                   {"held", schedules_.held != nullptr ? schedules_.held->name : ""},
                    {"schedules", listed(schedules_.all(), [&](const auto& one) { return as_value(*one, schedules_); })},
                    {"trains", listed(trains_, [&](const auto& one) {
                         return as_value(*one, network_.grid(), built().railway_version());

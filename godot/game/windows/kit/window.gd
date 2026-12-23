@@ -234,9 +234,7 @@ func _lay() -> void:
 		_wood.size = Vector2(right, screen.y - top)
 		return
 	var room := screen.y - top - 8.0
-	if stands == Stands.DIALOG:
-		room = screen.y - 40.0
-	elif stands in [Stands.SIDE, Stands.FREE]:
+	if stands in [Stands.SIDE, Stands.FREE]:
 		room = minf(room, screen.y - 86.0)
 	if most > 0.0:
 		room = minf(room, most)
@@ -255,7 +253,7 @@ func _lay() -> void:
 	match stands:
 		Stands.MIDDLE: _wood.position = Vector2((left + right - box.x) / 2.0, top)
 		Stands.SIDE: _wood.position = Vector2(16, maxf(top, 78.0))
-		Stands.DIALOG: _wood.position = Vector2((left + right - box.x) / 2.0, (screen.y - box.y) / 2.0)
+		Stands.DIALOG: _wood.position = Vector2((left + right - box.x) / 2.0, maxf((screen.y - box.y) / 2.0, top))
 		Stands.MENU: _wood.position = Vector2(clampf(corner.x - box.x, 8.0, screen.x - box.x - 8.0), corner.y)
 		Stands.FREE: _wood.position = place(screen, box)
 	if _was_moved:

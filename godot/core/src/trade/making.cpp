@@ -123,7 +123,7 @@ Fed fed_by(const KindYear& rules, BuildingKind kind, double count, const Stock& 
         if (find(rules.needs, need) == nullptr) must(need, count * amount, received[need]);
     fed.got = fed.needed * divided(score, weights);
     if (is_miracle(kind)) return {fed.needed, fed.needed};
-    if (hungers(kind) && received[Need::FOOD] <= 0) fed.got = fed.bonus = 0.0;
+    if (hungers(kind) && received[Need::FOOD] <= EPSILON) fed.got = fed.bonus = 0.0;
     return fed;
 }
 

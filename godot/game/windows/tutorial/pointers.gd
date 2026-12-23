@@ -22,6 +22,8 @@ const LETTERS := 15
 var marked: Dictionary = {}
 var named: Array = []
 var covered := 0.0
+## What says where a cell lies (steps.gd).
+var steps: RefCounted
 
 
 func _ready() -> void:
@@ -40,8 +42,13 @@ func _clear() -> Rect2:
 	return Rect2(0, 0, size.x - covered, size.y)
 
 
+## Where a place given in cell units shows in the window.
+func _shown(place: Vector2) -> Vector2:
+	return get_viewport().get_camera_3d().unproject_position(Vector3(place.x, 0.0, place.y) * Core.METRES)
+
+
 func _at(cell: Vector2i) -> Vector2:
-	return get_viewport().get_camera_3d().unproject_position(Core.place(cell))
+	return _shown(steps.middle_of(cell))
 
 
 func in_sight(cell: Vector2i) -> bool:
@@ -55,11 +62,10 @@ func _draw() -> void:
 	var corners := Core.points("corners")
 	var hidden: Array = []
 	for cell: Vector2i in marked:
-		var middle := Core.centre(cell)
+		var middle: Vector2 = steps.middle_of(cell)
 		var line := PackedVector2Array()
 		for corner in corners:
-			var at := (middle + corner) * Core.METRES
-			line.append(camera.unproject_position(Vector3(at.x, 0.0, at.y)))
+			line.append(_shown(middle + corner))
 		line.append(line[0])
 		line.append(line[1])
 		draw_polyline(line, Frames.brass(), WIDE, true)
