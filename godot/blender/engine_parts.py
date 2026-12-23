@@ -1558,13 +1558,27 @@ def cab_side(
             t.pipe([*line], 0.011, beading, 6, 0, True)
 
 
-def cab_floor(t: Train, x: tuple[float, float], half: float, z: float, paint: Paint, n: int = 7, inner: Paint | None = None) -> None:
+def cab_floor(
+    t: Train,
+    x: tuple[float, float],
+    half: float,
+    z: float,
+    paint: Paint,
+    n: int = 7,
+    inner: Paint | None = None,
+) -> None:
     """A cab's floor of planks laid across, on a dark plate."""
     t.box(x, (-half, half), (z - 0.05, z - 0.012), inner or paint.shaded(0.5))
     step = (x[1] - x[0]) / n
     for k in range(n):
         shade = paint.shaded(0.88 + 0.08 * ((k * 7) % 4))
-        t.box((x[0] + step * k + 0.004, x[0] + step * (k + 1) - 0.004), (-half, half), (z - 0.012, z), shade, 0.003)
+        t.box(
+            (x[0] + step * k + 0.004, x[0] + step * (k + 1) - 0.004),
+            (-half, half),
+            (z - 0.012, z),
+            shade,
+            0.003,
+        )
 
 
 def archbar_truck(
@@ -1585,8 +1599,22 @@ def archbar_truck(
     t.box((-0.2, 0.2), (-y, y), (low + 0.24, high - 0.04), paint, 0.012)
     with t.both_sides():
         arch = 0.32
-        top = [(-half - 0.16, r + 0.17), (-half + 0.1, r + 0.17), (-arch, high), (arch, high), (half - 0.1, r + 0.17), (half + 0.16, r + 0.17)]
-        under = [(-half - 0.16, r + 0.14), (-half + 0.1, r + 0.14), (-arch, low), (arch, low), (half - 0.1, r + 0.14), (half + 0.16, r + 0.14)]
+        top = [
+            (-half - 0.16, r + 0.17),
+            (-half + 0.1, r + 0.17),
+            (-arch, high),
+            (arch, high),
+            (half - 0.1, r + 0.17),
+            (half + 0.16, r + 0.17),
+        ]
+        under = [
+            (-half - 0.16, r + 0.14),
+            (-half + 0.1, r + 0.14),
+            (-arch, low),
+            (arch, low),
+            (half - 0.1, r + 0.14),
+            (half + 0.16, r + 0.14),
+        ]
         tie = [(-half - 0.16, r - 0.15), (half + 0.16, r - 0.15)]
         for line, deep in ((top, 0.034), (under, 0.034), (tie, 0.026)):
             t.bar([(u, y, v) for u, v in line], 0.1, deep, paint)
@@ -1597,10 +1625,37 @@ def archbar_truck(
         for u in (-0.1, 0.1):
             coil_spring(t, (u, y, low + 0.03), 0.3, 0.075, 5, 0.017, paint)
         for x in (-half, half):
-            t.box((x - box_ / 2, x + box_ / 2), (y - 0.13, y + 0.1), (r - 0.15, r + 0.155), paint, 0.014)
-            lid = rounded([(x - 0.38 * box_, r - 0.12), (x + 0.38 * box_, r - 0.12), (x + 0.38 * box_, r + 0.12), (x - 0.38 * box_, r + 0.12)], 0.03, 3)
+            t.box(
+                (x - box_ / 2, x + box_ / 2),
+                (y - 0.13, y + 0.1),
+                (r - 0.15, r + 0.155),
+                paint,
+                0.014,
+            )
+            lid = rounded(
+                [
+                    (x - 0.38 * box_, r - 0.12),
+                    (x + 0.38 * box_, r - 0.12),
+                    (x + 0.38 * box_, r + 0.12),
+                    (x - 0.38 * box_, r + 0.12),
+                ],
+                0.03,
+                3,
+            )
             t.sheet("side", lid, (y + 0.1, y + 0.122), paint.shaded(1.12), bevel=0.006)
             with t.fine():
-                t.tube((x - 0.3 * box_, y + 0.115, r + 0.125), (x + 0.3 * box_, y + 0.115, r + 0.125), 0.013, paint, 8)
+                t.tube(
+                    (x - 0.3 * box_, y + 0.115, r + 0.125),
+                    (x + 0.3 * box_, y + 0.115, r + 0.125),
+                    0.013,
+                    paint,
+                    8,
+                )
                 for u in (-1, 1):
-                    nut(t, (x + u * (box_ / 2 - 0.02) + u * 0.03, y, r + 0.19), (0, 0, 1), paint, 0.018)
+                    nut(
+                        t,
+                        (x + u * (box_ / 2 - 0.02) + u * 0.03, y, r + 0.19),
+                        (0, 0, 1),
+                        paint,
+                        0.018,
+                    )
