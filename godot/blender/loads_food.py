@@ -202,7 +202,7 @@ def skep(
 
 
 BLUES = [
-    Paint(c, "paint") for c in ((88, 134, 168), (104, 148, 180), (72, 116, 152), (92, 126, 140))
+    Paint(c, "paint") for c in ((76, 118, 150), (90, 132, 162), (62, 102, 136), (80, 112, 126))
 ]
 
 
@@ -240,7 +240,7 @@ def fish(t: Train, bed: Bed, rng: random.Random) -> None:
                         (
                             s * 0.295 + rng.uniform(-0.02, 0.02),
                             -0.375 + 0.15 * k + rng.uniform(-0.012, 0.012),
-                            z + 0.205 + rng.uniform(0, 0.012),
+                            z + 0.218 + rng.uniform(0, 0.012),
                         )
                     )
                     a_fish(
@@ -257,8 +257,8 @@ def a_fish(t: Train, at: Vector, turn: float, long: float, back: Paint, rng: ran
     """A fish lying on its side: blue along its back, silver below, with its eye, gill and fins."""
     c, s = math.cos(turn), math.sin(turn)
     side = rng.choice((-1, 1))
-    silver = Paint((206, 218, 226), "metal").towards(back, 0.12)
-    tones = [back.shaded(0.72), back, silver.towards(back, 0.3), silver, matte(236, 240, 240)]
+    silver = Paint((196, 210, 220), "metal").towards(back, 0.28)
+    tones = [back.shaded(0.72), back, silver.towards(back, 0.3), silver, matte(206, 218, 226)]
 
     def place(u: float, v: float, w: float) -> Vector:
         u, v = u * long, v * long * side
@@ -1702,7 +1702,7 @@ def sake(t: Train, bed: Bed, rng: random.Random) -> None:
         tones = [straw.varied(rng, 0.09) for _ in range(18)]
         with t.tinted(grain((0, 0, 1), 0.16, rng.uniform(0, 50))), t.soft():
             lathe(t, at, line, lambda k, i, tones=tones: tones[i], 18, straw.shaded(0.94))
-        with t.faint(straw.shaded(0.7), 0.4):
+        with t.faint(straw.shaded(0.7), 0.1):
             for h in (0.09, high - 0.11):
                 lathe(
                     t,
@@ -1972,7 +1972,7 @@ def bottles(
                         high * rng.uniform(0.99, 1.01),
                         glass.varied(rng, 0.06),
                         cap,
-                        cap.towards(glass, 0.6),
+                        amid.towards(cap, 0.1),
                         label if outer else None,
                         6 if outer else 5,
                         neck,
@@ -1999,14 +1999,14 @@ def vodka(t: Train, bed: Bed, rng: random.Random) -> None:
         matte(196, 48, 48),
         "VODKA",
         matte(244, 238, 226),
-        matte(150, 128, 132),
+        matte(174, 172, 176),
     )
 
 
 def cola(t: Train, bed: Bed, rng: random.Random) -> None:
     """Red crates of brown bottles with red labels."""
     bottles(t, bed, rng, Paint((88, 50, 36), "gloss"), matte(208, 42, 44), Paint((232, 228, 220), "paint"), matte(184, 44, 44), matte(240, 234, 222), "COLA", matte(190, 34, 38),
-            matte(76, 43, 31), 0.38, 0.5)  # fmt: skip
+            matte(92, 53, 38), 0.38, 0.5)  # fmt: skip
 
 
 FOOD = {

@@ -50,10 +50,11 @@ def matte(*rgb: int) -> Paint:
 
 def sheaf(
     t: Train, at: Sequence[float], r: float, high: float, stalk: Paint, ear: Paint, twine: Paint, rng: random.Random,
-    head: Callable[[Train, Vector, Vector, random.Random], None], count: int, stems: Paint | None = None,
+    head: Callable[[Train, Vector, Vector, random.Random], None], count: int, stems: Paint | None = None, upright: float = 1.0,
 ) -> None:  # fmt: skip
     """A sheaf standing on its cut end, tied round its waist, its heads spread out over that. Up close the `stems` they
-    stand on show between them, which from afar are lost in the colour of the `ear`."""
+    stand on show between them, which from afar are lost in the colour of the `ear`. The heads lean out by `upright` times
+    as much as flowers do: ears that lean out far would be seen end on."""
     x, y, z = at
     lean = (rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05))
     profile = [(0, 0.86 * r), (0.28 * high, 0.71 * r), (0.36 * high, 0.71 * r), (0.62 * high, 0.92 * r),
@@ -116,7 +117,8 @@ def sheaf(
             for a in spun(n, k * 0.37 + rng.uniform(0, 0.2)):
                 a += rng.uniform(-0.5, 0.5) * math.tau / n
                 up = (h + rng.uniform(-0.035, 0.03)) * high
-                foot = spot(a, up, -0.006 if k < 4 else rng.uniform(-0.1, 0.0) * r)
+                foot = spot(a, up, 0.008 - 0.014 * upright if k < 4 else rng.uniform(-0.1, 0.0) * r)
+                droop *= upright
                 out = Vector((math.cos(a), math.sin(a), 0))
                 way = (
                     out * droop
@@ -132,7 +134,7 @@ def wheat(t: Train, bed: Bed, rng: random.Random) -> None:
 
     def ear(t: Train, foot: Vector, way: Vector, rng: random.Random) -> None:
         _, first, second = frame(way)
-        long, thick = rng.uniform(0.15, 0.2), 0.024
+        long, thick = rng.uniform(0.17, 0.23), 0.027
         tone = gold.varied(rng, 0.15)
         middle = foot + way * long * 0.42
         ring = [middle + (first * math.cos(b) + second * math.sin(b)) * thick for b in spun(4, 0.4)]
@@ -156,7 +158,20 @@ def wheat(t: Train, bed: Bed, rng: random.Random) -> None:
     under(t, bed, stalk.shaded(0.5))
     for _, _, x, y in bed.spots(0.62, 0.6):
         at = (x + rng.uniform(-0.03, 0.03), y + rng.uniform(-0.02, 0.02), bed.z - 0.08)
-        sheaf(t, at, 0.335, rng.uniform(0.98, 1.14), stalk, gold, matte(166, 58, 40), rng, ear, 74)
+        sheaf(
+            t,
+            at,
+            0.335,
+            rng.uniform(0.98, 1.14),
+            stalk,
+            gold,
+            matte(166, 58, 40),
+            rng,
+            ear,
+            92,
+            gold.shaded(0.62),
+            0.42,
+        )
 
 
 # The forest's and the mines'
@@ -300,7 +315,7 @@ def logs(t: Train, bed: Bed, rng: random.Random) -> None:
     """Trunks with their bark on piled the length of the wagon, their cut ends pale."""
     barks = [
         matte(*c)
-        for c in ((150, 104, 66), (122, 88, 60), (166, 120, 80), (136, 102, 74), (108, 80, 58))
+        for c in ((124, 87, 57), (100, 74, 52), (138, 101, 69), (112, 85, 63), (90, 68, 50))
     ]
     r, floor = 0.292, bed.z + 0.02
     x0, x1 = bed.span
