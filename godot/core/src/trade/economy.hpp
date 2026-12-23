@@ -25,7 +25,9 @@ public:
         : game_(game), kinds_(kinds), ports_(ports), owners_(owners), market_(game.land) {}
 
     void load(const Value& read);
-    Value value() const;
+    Value value() const { return value(kinds_); }
+    // The same to be read where other rules hold, as on a bigger map whose middle lies in another part of the world.
+    Value value(const Kinds& rules) const;
     static void move(Dict& saved, const Move& move);  // what value() gave onto a bigger map
     void forget() { market_.forget(); }  // the rules of the year, as the boards turn
 
@@ -50,7 +52,8 @@ public:
 
     // What the buildings a station hands goods out to need in a month, only the homes or all of them,
     // and what of it those around them handed out last month.
-    Needs needed(const Market::Post& post, bool homes) const;
+    Needs needed(const Market::Post& post, bool homes) const { return needed(market_, post, homes); }
+    static Needs needed(const Market& market, const Market::Post& post, bool homes);
     Needs from_around(const Market::Post& post) const;
     // The passengers and mail they send, and want, in a month.
     std::array<Load, 2> travellers(const Market::Post& post, bool homes) const;

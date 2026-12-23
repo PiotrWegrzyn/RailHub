@@ -194,8 +194,8 @@ def pilgrims(growth: Growth) -> dict[str, object]:
 
 
 def ports(growth: Growth) -> list[dict[str, object]]:
-    """Every port, with what it gives, takes and has room to store this month, as its trade began."""
-    growth.ports.sync()
+    """Every port that has drawn its goods, with what it gives, takes and has room to store this month, as its
+    trade began. One that came up since, as on land just bought, draws them as the next month begins."""
     month, cols = growth.ports.current(), growth.grid.cols
 
     def of_month(amounts: dict[Good | Need, FloatArray], cell: Cell) -> dict[Good | Need, float]:
@@ -216,6 +216,7 @@ def ports(growth: Growth) -> list[dict[str, object]]:
             },
         }
         for cell, port in growth.ports.at.items()
+        if growth.ports.kind_at(cell) is not None
     ]
 
 

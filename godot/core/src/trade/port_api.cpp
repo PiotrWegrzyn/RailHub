@@ -10,7 +10,7 @@ namespace rail {
 void Trade::enter_ports(Api& api) {
     api.question("port", [this](const Args& args) -> Value {
         const Cell cell = args.cell("cell");
-        const Port* port = ports_.at(cell);
+        const Port* port = ports_.looked_at(cell);
         const auto kind = ports_.kind_at(cell);
         if (port == nullptr || !kind) return {};
         const Market& market = economy_.market();

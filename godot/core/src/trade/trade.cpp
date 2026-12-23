@@ -93,12 +93,14 @@ void Trade::save(Dict& start) const {
                                                 {"pay", pilgrims_.pay}}}});
 }
 
-// The towns are counted anew, and the ports begin a month with what they give and want now.
+// The towns are counted anew. A map whose middle comes to lie in the old Eastern Bloc, or out of it, has other
+// rules from now on, but last month its buildings wanted what they did.
 void Trade::moved(Dict& saved, const Move& move) const {
     Dict& trade = saved["trade"].dict();
     trade.set("towns", Value());
     trade.set("towns_of", List());
-    for (Value& port : trade["ports"].list()) port.dict().set("month", Value());
+    const Kinds rules(game_.module<Boards>(), in_eastern_bloc(saved["land"]["bounds"]));
+    if (rules.east() != kinds_.east()) trade.set("economy", economy_.value(rules));
     Economy::move(trade["economy"].dict(), move);
 }
 
@@ -136,6 +138,7 @@ void Trade::month(const Turn& turn) {
         kinds_.forget();
         economy_.forget();
     }
+    ports_.draw_new();
     ports_.begin_month();
     std::vector<StationMonth> stations = orders();
     economy_.trade(stations);
