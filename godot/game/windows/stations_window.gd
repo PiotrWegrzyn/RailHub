@@ -16,12 +16,11 @@ const KINDS := [
 ]
 const LOOK := 36.0
 
-## What the table keeps, from one opening of the window to the next while the game runs.
-static var kept := {}
-static var category := ""
-static var search := ""
-static var sorted := "Station"
-static var descending := false
+var kept := {}
+var category := ""
+var search := ""
+var sorted := "Station"
+var descending := false
 
 var _stations: Array = []
 
@@ -29,6 +28,7 @@ var _stations: Array = []
 func _init() -> void:
 	stands = Stands.WHOLE
 	scrolls = false
+	keeps = ["kept", "category", "search", "sorted", "descending"]
 
 
 func head() -> Dictionary:
@@ -89,16 +89,16 @@ func _filters(ui: Rows, count: int) -> void:
 			search = "")
 
 
-static func _filtered() -> bool:
+func _filtered() -> bool:
 	return not kept.is_empty() or category != "" or search.strip_edges() != ""
 
 
 ## What a station's row shows, or nothing where the filters leave it out: a search for the station's own
 ## name keeps all its goods the other filters do.
-static func _kept(station: Dictionary) -> Dictionary:
+func _kept(station: Dictionary) -> Dictionary:
 	var goods := {}
 	for flow in station.supply:
-		goods[flow.good] = {"held": flow.amount, "made": flow.most, "wanted": 0.0}
+		goods[flow.good] = {"held": flow.amount, "made": 0.0 if flow.good in TRAVELLERS else flow.most, "wanted": 0.0}
 	for flow in station.demand:
 		if not goods.has(flow.good):
 			goods[flow.good] = {"held": 0.0, "made": 0.0, "wanted": 0.0}
@@ -119,7 +119,7 @@ static func _kept(station: Dictionary) -> Dictionary:
 	return {"station": told, "waiting": waiting}
 
 
-static func _keeps(good: String, told: Dictionary, words: String) -> bool:
+func _keeps(good: String, told: Dictionary, words: String) -> bool:
 	if kept.has("In stock") and told.held < SHOWN or kept.has("Supply") and told.made < SHOWN or kept.has("Demand") and told.wanted < SHOWN:
 		return false
 	var known: Dictionary = Words.goods()[good]
@@ -140,7 +140,7 @@ static func _sum(flows: Array, what: String) -> float:
 	return flows.reduce(func(sum: float, flow: Dictionary) -> float: return sum + flow[what], 0.0)
 
 
-static func _key(row: Dictionary) -> Variant:
+func _key(row: Dictionary) -> Variant:
 	match sorted:
 		"Level": return float(row.station.level)
 		"Room": return float(row.station.cars)
@@ -150,7 +150,7 @@ static func _key(row: Dictionary) -> Variant:
 	return row.station.name
 
 
-static func _sort(rows: Array) -> void:
+func _sort(rows: Array) -> void:
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var one: Variant = _key(a)
 		var other: Variant = _key(b)
@@ -162,7 +162,7 @@ static func _sort(rows: Array) -> void:
 static func _tips() -> Dictionary:
 	var told: Dictionary = Told.words().station
 	return {
-		"Level": "Each level gives it room for %d cars more" % told.level_cars,
+		"Level": "Its level, of %d: each gives it room for %d cars more" % [told.most_level, told.level_cars],
 		"Room": "How many of the era's cars of each good it has room for: %d for each level and %d or more for each storage upgrade" % [told.level_cars, told.storage_cars],
 		"Waiting": "The passengers and mail waiting for a train",
 		"Supply": "The goods it holds or gathers, the most held first: on the left what it holds now, filling up to all it can hold, red once full; on the right, from the top, the most the buildings around could make a month, what came a month on average over the last three and what came last month. Sorts by what came last month",

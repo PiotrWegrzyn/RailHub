@@ -22,6 +22,8 @@ signal tool_taken(tool: String, args: Dictionary)
 signal lens_picked(lens: String)
 ## Cells to outline on the map: what a search found or a month changed; none to clear them.
 signal outlined(cells: Array)
+## The one of those the player has the view taken to, or null.
+signal visited(cell: Variant)
 ## The player leaves for the main menu.
 signal left
 ## The player wants a save loaded in place of this game.
@@ -62,8 +64,11 @@ const LOCKED_WITH: Array[String] = ["boards", "reports", "trains", "stations", "
 const VISIT := 700.0
 const ZOOM_STEP := 1.5
 
-## The keys of the game's own Enter: a dialog's main button.
+## The keys pressing the main button of these dialogs.
 const ENTER: Array[Key] = [KEY_ENTER, KEY_KP_ENTER]
+const ENTERED: Array[String] = ["goal", "land"]
+## What the map under the windows would zoom or move by.
+const WHEELS: Array[MouseButton] = [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]
 
 ## Whether windows come and go at once, as pictures of them want.
 var still := false
@@ -84,6 +89,7 @@ var kept_left := 0.0
 var kept_right := 0.0
 ## Asks the building tools to give up what is begun, or the tool in hand; says whether there was anything.
 var give_up := Callable()
+var outlined_now: Array = []
 var _under: Control
 var _windows: Control
 var _dialogs: Control
@@ -93,7 +99,6 @@ var _tips: Control
 var _open: Dictionary = {}
 ## What each window closed leaves to the next one opened by its name (its `keeps`, and where it stood).
 var _left: Dictionary = {}
-var _outlined: Array = []
 var _soon := false
 ## The station whose window makes room while the player builds from it.
 var _back_to: Variant = null
@@ -177,9 +182,13 @@ func look_at(cell: Vector2i) -> void:
 
 
 func outline(cells: Array) -> void:
-	if cells != _outlined:
-		_outlined = cells
+	if cells != outlined_now:
+		outlined_now = cells
 		outlined.emit(cells)
+
+
+func visit(cell: Variant) -> void:
+	visited.emit(cell)
 
 
 func zoom(by: int) -> void:
@@ -311,10 +320,10 @@ func escape() -> void:
 		open("menu")
 
 
-## Presses the main button of the dialog on top; says whether there was one.
+## Presses the main button of the dialog on top where Enter does so; says whether it did.
 func _enter() -> bool:
 	var top := _topmost()
-	if top == null:
+	if top == null or not ENTERED.any(func(name_: String) -> bool: return window(name_) == top):
 		return false
 	for button: Button in top.find_children("*", "Button", true, false):
 		if button.theme_type_variation == "Main" and button.is_visible_in_tree() and not button.disabled:
@@ -360,6 +369,12 @@ func _bring_forward(at: Vector2) -> void:
 		pressed = pressed.get_parent()
 	if pressed != null and pressed.get_index() < _windows.get_child_count() - 1:
 		pressed.move_to_front()
+
+
+## A wheel turned or fingers moved over a window or a bar, which had no use for it, leave the map alone.
+func _unhandled_input(event: InputEvent) -> void:
+	if (event is InputEventMouseButton and event.button_index in WHEELS or event is InputEventGesture) and on_top(event.position) != null:
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

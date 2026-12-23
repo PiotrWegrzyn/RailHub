@@ -80,11 +80,11 @@ func _draw() -> void:
 func tip_at(where: Vector2) -> String:
 	var waiting := _place("Waiting")
 	if where.x >= waiting.x and where.x < waiting.x + waiting.y:
-		return "\n".join(data.waiting.map(func(flow: Dictionary) -> String: return "%s waiting for a train" % Words.amount_of(flow.good, flow.amount)))
+		return "\n".join(data.waiting.map(func(flow: Dictionary) -> String: return "%s: %s waiting for a train" % [flow.good, Words.number(flow.amount)]))
 	var room_ := _place("Room")
 	if where.x >= room_.x and where.x < room_.x + room_.y:
-		return "Room for %s of each good, in cars of this era" % Words.count(data.station.cars, "car")
-	return "" if where.x > room_.x else "Open this station's window"
+		return "Room for %d of the era's cars of each good" % data.station.cars
+	return "" if where.x > room_.x else "Open this station's details"
 
 
 class Heads extends "kit/bit.gd":
