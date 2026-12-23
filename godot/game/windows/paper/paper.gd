@@ -22,8 +22,12 @@ const LINKS := 0x3F
 var fine := 1.0
 var rounding := 8.0
 
+## What every cell holds, as the shader reads it: the biome, the relief, the links of its minor river with LOCKED
+## while it is not bought, and how many people live there; of which land that is and which version of what is built.
 static var _cells: ImageTexture
+static var _bytes: PackedByteArray = []
 static var _of: Array = []
+static var _built := -1
 var _press: SubViewport
 var _sheet: ColorRect
 var _ink: Lines
@@ -94,31 +98,54 @@ func _draw() -> void:
 		draw_texture_rect(_press.get_texture(), Rect2(Vector2.ZERO, size), false)
 
 
-## What every cell holds, as the shader reads it: the biome, the relief, the links of its minor river with
-## LOCKED while it is not bought, and how many people live there.
+## The cells as a picture: painted whole for another land, and else only where something was built since.
 static func _land() -> ImageTexture:
 	var versions: Dictionary = Core.ask("versions")
 	var land := Core.land()
-	var of := [versions.land, versions.built, land.name, land.size]
-	if _of == of:
+	var of := [versions.land, land.name, land.size]
+	if _of == of and _built == versions.built:
 		return _cells
+	var cells: Variant = Core.ask("built_since", {"version": _built}) if _of == of else null
 	_of = of
-	var words: Dictionary = Told.words().paper
-	var layers: Dictionary = land.layers
+	_built = versions.built
+	if cells == null:
+		_lay_out(land)
 	var cols := int(land.grid.cols)
-	var count: int = layers.terrain.size()
-	var bytes := PackedByteArray()
-	bytes.resize(count * 4)
-	for i in count:
-		bytes[4 * i] = int(words.biomes[layers.vegetation[i] + 3 * (layers.temperature[i] + 3 * (layers.relief[i] + 3 * layers.terrain[i]))])
-		bytes[4 * i + 1] = layers.relief[i]
-		bytes[4 * i + 2] = (int(layers.stream[i]) & LINKS) | (LOCKED if land.locked != null and land.locked[i] else 0)
-	for built in Core.ask("built"):
-		if built.what == "building" and words.people.has(built.kind):
-			var at: int = 4 * (built.cell.y * cols + built.cell.x) + 3
-			bytes[at] = mini(255, bytes[at] + int(words.people[built.kind]))
-	_cells = ImageTexture.create_from_image(Image.create_from_data(cols, count / cols, false, Image.FORMAT_RGBA8, bytes))
+	if _settle(cells, cols) or cells == null:
+		@warning_ignore("integer_division")
+		_cells = ImageTexture.create_from_image(Image.create_from_data(cols, _bytes.size() / 4 / cols, false, Image.FORMAT_RGBA8, _bytes))
 	return _cells
+
+
+static func _lay_out(land: Dictionary) -> void:
+	var biomes: Array = Told.words().paper.biomes
+	var layers: Dictionary = land.layers
+	var count: int = layers.terrain.size()
+	_bytes = PackedByteArray()
+	_bytes.resize(count * 4)
+	for i in count:
+		_bytes[4 * i] = int(biomes[layers.vegetation[i] + 3 * (layers.temperature[i] + 3 * (layers.relief[i] + 3 * layers.terrain[i]))])
+		_bytes[4 * i + 1] = layers.relief[i]
+		_bytes[4 * i + 2] = (int(layers.stream[i]) & LINKS) | (LOCKED if land.locked != null and land.locked[i] else 0)
+
+
+## Counts who lives in the cells given, or everywhere for null; whether that changed anywhere.
+static func _settle(cells: Variant, cols: int) -> bool:
+	var people: Dictionary = Told.words().paper.people
+	var living := {}
+	if cells != null:
+		for cell: Vector2i in cells:
+			living[4 * (cell.y * cols + cell.x) + 3] = 0
+	for built: Dictionary in Core.ask("built", {} if cells == null else {"cells": cells}):
+		if built.what == "building" and people.has(built.kind):
+			var at: int = 4 * (built.cell.y * cols + built.cell.x) + 3
+			living[at] = mini(255, living.get(at, 0) + int(people[built.kind]))
+	var changed := false
+	for at: int in living:
+		if _bytes[at] != living[at]:
+			_bytes[at] = living[at]
+			changed = true
+	return changed
 
 
 class Lines extends Control:

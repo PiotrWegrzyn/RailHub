@@ -11,41 +11,72 @@ const BEND := 0.45
 const BEND_SHARE := 0.25
 const BENDS := 2
 
+## Every piece of track as three points of the map, from one side of its cell through the middle to another, and
+## whether it is wider than a single one.
 static var _pieces: Array = []
 static var _double: PackedInt32Array = []
-static var _version: Variant = null
 static var _plain: Array = []
+static var _stations: PackedVector2Array = []
+## What the core says is built in every cell with track or a stop, as of which version, and how many times that has
+## changed, in all games.
+static var _railway := {}
+static var _built := -1
+static var _changes := 0
 
 
 ## Another game is on, whose track nothing is known of yet.
 static func begin() -> void:
-	_version = null
+	_built = -1
 
 
-## Every piece of track as three points of the map, from one side of its cell through the middle to
-## another, with the track inside the stations, from the middle to each side other track joins.
+## Asks what is built only in the cells where that changed.
 static func _read() -> void:
-	var version: Array = [Core.ask("versions").railway, Core.land().size]
-	if _version == version:
+	var now: int = Core.ask("versions").built
+	if now == _built:
 		return
-	_version = version
+	var cells: Variant = null if _built < 0 else Core.ask("built_since", {"version": _built})
+	_built = now
+	var changed: bool = cells == null
+	if changed:
+		_railway.clear()
+	else:
+		for cell: Vector2i in cells:
+			changed = _railway.erase(cell) or changed
+	for built: Dictionary in Core.ask("built", {} if cells == null else {"cells": cells}):
+		if built.what != "building":
+			_railway.get_or_add(built.cell, []).append(built)
+			changed = true
+	if changed:
+		_changes += 1
+		_lay()
+
+
+## The pieces of all track, with the track inside the stations, from the middle to each side other track joins.
+static func _lay() -> void:
 	_pieces = []
 	_double = PackedInt32Array()
+	_stations = PackedVector2Array()
 	_plain = []
 	var sides := Core.points("track_points")
 	var joined := {}
-	var stations: Array = []
-	for built in Core.ask("built"):
-		if built.what == "track":
-			var middle := Core.centre(built.cell)
+	var stops: Array = []
+	# always in the same order, as a ring's line begins at the first of its pieces
+	var cells := _railway.keys()
+	cells.sort()
+	for cell: Vector2i in cells:
+		var middle := Core.centre(cell)
+		for built: Dictionary in _railway[cell]:
+			if built.what != "track":
+				stops.append(built)
+				if built.what == "station":
+					_stations.append(middle)
+				continue
 			var piece := PackedVector2Array([middle + sides[int(built.ends[0])], middle, middle + sides[int(built.ends[1])]])
 			joined[_spot(piece[0])] = true
 			joined[_spot(piece[2])] = true
 			_pieces.append(piece)
 			_double.append(int(built.width != "single"))
-		elif built.what == "station" or built.what == "annex":
-			stations.append(built)
-	for built in stations:
+	for built: Dictionary in stops:
 		var middle := Core.centre(built.cell)
 		for end in built.ends:
 			var side := middle + sides[int(end)]
@@ -64,6 +95,12 @@ static func _spot(at: Vector2) -> Vector2i:
 static func plain() -> Array:
 	_read()
 	return _plain
+
+
+## The middle of every station and of every platform added to one.
+static func stations() -> PackedVector2Array:
+	_read()
+	return _stations
 
 
 ## All track but where the runs of a schedule lie, then the runs, each [x, y, x, y, ...].
@@ -89,9 +126,10 @@ static func with_runs(runs: Array) -> Array:
 	return lines + laid
 
 
-static func version() -> Variant:
+## Goes up whenever the track changes, or another game's takes its place.
+static func version() -> int:
 	_read()
-	return _version
+	return _changes
 
 
 static func _key(start: Vector2, middle: Vector2, end: Vector2) -> Array:
