@@ -22,16 +22,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(Path(__file__).parent)]
 
-import numpy as np  # noqa: E402
-from plain import plain  # noqa: E402
-from start import opened  # noqa: E402
+import numpy as np
+from plain import plain
+from start import opened
 
-from railroads.saves import SavedGame  # noqa: E402
-from railroads.sim import happenings  # noqa: E402
-from railroads.sim.clock import MONTHS_PER_YEAR  # noqa: E402
-from railroads.sim.company import News, company_value  # noqa: E402
-from railroads.sim.finance import track_upkeep  # noqa: E402
-from railroads.sim.steps import finish  # noqa: E402
+from railroads.saves import SavedGame
+from railroads.sim import happenings
+from railroads.sim.clock import MONTHS_PER_YEAR
+from railroads.sim.company import News, company_value
+from railroads.sim.finance import track_upkeep
+from railroads.sim.steps import finish
 
 NOTES = Path(__file__).parent / "notes"
 
@@ -100,6 +100,8 @@ def main() -> None:
     if asked.no_trains:
         saved.game.railway.trains.clear()
     still_history(saved)
+    # A save from before a building's passengers changed still counts the old ones.
+    saved.game.growth.towns.sending[:] = saved.game.growth.sending()
     saved.clock.seconds = 0.0
     writers = notes()
     began = time.time()

@@ -41,7 +41,9 @@ def parted(ours: Any, theirs: Any, at: str = "") -> Iterator[tuple[str, Any, Any
 
 
 def run(*command: str | Path) -> str:
-    return subprocess.run([str(one) for one in command], check=True, stdout=subprocess.PIPE, text=True).stdout
+    return subprocess.run(
+        [str(one) for one in command], check=True, stdout=subprocess.PIPE, text=True
+    ).stdout
 
 
 def main() -> None:
@@ -63,7 +65,9 @@ def main() -> None:
         )
         ours = [json.loads(line) for line in played.read_text().splitlines()]
         month = ["--months", "1", *(part for name in names for part in ("--ask", f"note_{name}"))]
-        told = [json.loads(line) for line in run(RAILCORE, start, *month * asked.months).splitlines()]
+        told = [
+            json.loads(line) for line in run(RAILCORE, start, *month * asked.months).splitlines()
+        ]
     wrong = 0
     for number, line in enumerate(ours):
         for place, name in enumerate(names):

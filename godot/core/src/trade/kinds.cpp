@@ -146,6 +146,40 @@ std::vector<Need> Kinds::takes(BuildingKind kind, const Recipe& recipe, int year
     return found;
 }
 
+Making Kinds::making(BuildingKind kind, const Recipe& recipe, const KindYear& rules, int year) const {
+    const YearBoards& boards = boards_.of_year(year);
+    const auto line_of = [&](const Recipe& one) {
+        Making::Line line{one.makes, one.most, boards.make_factor(one.makes), one.inputs(boards_, year)};
+        for (auto& [need, per_unit] : line.inputs) per_unit = per_unit * rise_of(boards_, kind, need, year) / line.made;
+        return line;
+    };
+    Making found;
+    found.line = line_of(recipe);
+    if (recipe.other != nullptr) found.other = line_of(*recipe.other);
+    for (const auto& [need, wanted] : rules.boosts) {
+        const double per_unit = amount_of(recipe.boosts, need) * rise_of(boards_, kind, need, year) / found.line.made;
+        const double* more = find(recipe.takes_more, need);
+        (more == nullptr ? found.boosts : found.roomy).push_back({need, per_unit, more == nullptr ? 0.0 : *more});
+    }
+    found.boost_most = recipe.boost_most;
+    found.swaps = rules.swaps;
+    found.also = recipe.also;
+    return found;
+}
+
+double Kinds::stock_of(BuildingKind kind, const Recipe& recipe, Need need, int year) const {
+    static const double MONTHS = table("trade", "STOCK_MONTHS").real();
+    const double rise = rise_of(boards_, kind, need, year);
+    if (recipe.other != nullptr)
+        if (const double* used = find(recipe.other->per_unit, need)) return MONTHS * recipe.other->most * *used * rise;
+    if (const double* used = find(recipe.boosts, need)) return MONTHS * recipe.most * *used * rise;
+    double more = 0.0;
+    for (const auto& [boost, share] : recipe.takes_more) more += share;
+    const auto swap = std::ranges::find(recipe.swaps, need, &Swap::need);
+    const double used = amount_of(recipe.per_unit, swap == recipe.swaps.end() ? need : swap->instead_of);
+    return MONTHS * recipe.most * (1.0 + more) * used * rise;
+}
+
 KindYear Kinds::worked_out(BuildingKind kind, int year) const {
     static const auto GOOD_YEARS = [] {
         std::vector<std::pair<std::pair<BuildingKind, Good>, int>> found;
@@ -197,11 +231,22 @@ KindYear Kinds::worked_out(BuildingKind kind, int year) const {
         for (const auto& [need, amount] : recipe->boosts)
             if (const double* wanted = find(plain, need)) found.boosts.emplace_back(need, *wanted);
         found.swaps = swaps(kind, *recipe, year);
+        found.making = making(kind, *recipe, found, year);
+        for (const Need need : all_of<Need>())
+            if (recipe->ever_takes(need)) found.stock.emplace_back(need, stock_of(kind, *recipe, need, year));
     } else if ((makes_goods(kind) || is_port(kind)) && !is_miracle(kind)) {
         found.boosts = only(plain, [&](Need need) {
             return BONUS_NEEDS[need] || LAND_BOOSTS[need] != 0.0 || find(KIND_BOOSTS[kind], need) != nullptr ||
                    find(added, need) != nullptr;
         });
+        static const double SHARED_MOST = rule("BOOST_MOST").real();
+        const auto own_most = [&](Need need) {
+            const double* own = find(KIND_BOOSTS[kind], need);
+            return own != nullptr ? *own : LAND_BOOSTS[need];
+        };
+        const auto sharing = std::ranges::count_if(found.boosts, [&](const auto& one) { return own_most(one.first) == 0.0; });
+        for (const auto& [need, wanted] : found.boosts)
+            found.lifts.emplace_back(need, own_most(need) != 0.0 ? own_most(need) : SHARED_MOST / static_cast<double>(sharing));
     }
 
     if (!WORKS_BONUSES[kind].empty()) {
