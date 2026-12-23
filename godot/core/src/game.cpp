@@ -214,7 +214,6 @@ void Game::enter() {
         if (std::find(speeds().begin(), speeds().end(), speed) == speeds().end())
             return refused("The game doesn't run at that speed");
         clock.speed = speed;
-        clock.paused = false;
         return done();
     });
 }

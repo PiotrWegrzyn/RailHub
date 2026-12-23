@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 
 from asked.base import Asked, cell, key
+from railroads.sim.amounts import EPSILON
 from railroads.sim.clock import MONTH_NAMES
 from railroads.sim.constructions import PORT_KINDS, Building, BuildingKind
 from railroads.sim.events import EVENTS, make_factor, rise_of
@@ -17,7 +18,7 @@ from railroads.sim.happenings import changes_of
 from railroads.sim.ladders import gives
 from railroads.sim.points import Points
 from railroads.sim.ports import SHIP_WAGONS, SHIPS, STORE_MONTHS
-from railroads.sim.trade import Satisfaction
+from railroads.sim.trade import Satisfaction, levels_of
 from railroads.ui.building_spots import cell_spots
 from railroads.ui.hex_rows import BuildingRow, Flow, Part, RecipeRow, describe, one_cell
 from railroads.ui.map_overlays import cell_moods
@@ -302,13 +303,42 @@ def ports(asked: Asked) -> dict[str, Any]:
     return answers
 
 
+def previews(asked: Asked) -> dict[str, Any]:
+    """A station's first month where one could be put: in the cells shown and those round stations."""
+    growth, answers = asked.game.growth, {}
+    around = {near for at in asked.railway.stations() for near in growth.grid.within(at, 1)}
+    for at in sorted({*shown_cells(asked), *around}):
+        if growth.constructions.station_at(at) is not None:
+            continue
+        told = growth.station_trade.preview(at)
+        answers[key(at)] = {
+            "counted": True,
+            "gathers": [
+                {"good": g.value, "amount": a} for g, a in told.gathers.items() if a > EPSILON
+            ],
+            "short": [{"good": n.value, "amount": a} for n, a in told.short.items() if a > EPSILON],
+            "reached": [
+                {"kind": kind.value, "count": many, "points": points.value, "each": each}
+                for kind, many, points, each in told.reached
+            ],
+        }
+    return answers
+
+
 def satisfaction(asked: Asked) -> dict[str, Any]:
     growth = asked.game.growth
-    each = zip(*(found.tolist() for found in cell_moods(growth.last_trade)), strict=True)
+    cells, shares, starving = cell_moods(growth.last_trade)
+    moods = [Satisfaction(level).name.lower() for level in levels_of(shares).tolist()]
+    each = zip(cells.tolist(), shares.tolist(), moods, starving.tolist(), strict=True)
     return {
         "": [
-            {"cell": cell(divmod(at, growth.grid.cols)), "share": share, "starving": starving}
-            for at, share, starving in each
+            {
+                "cell": cell(divmod(at, growth.grid.cols)),
+                "share": share,
+                "mood": mood,
+                "starving": starves,
+            }
+            for at, share, mood, starves in each
         ]
     }
 
@@ -408,6 +438,7 @@ QUESTIONS = {
     "good_map": one_good,
     "good_in_cell": good_in_cell,
     "port": ports,
+    "station_preview": previews,
     "satisfaction": satisfaction,
     "towns": towns,
     "supply_lines": lines,

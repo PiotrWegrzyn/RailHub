@@ -95,6 +95,12 @@ private:
     void enter_goods(Api& api);
     void enter_ports(Api& api);
     void enter_lenses(Api& api);
+    void enter_preview(Api& api);
+    // What a station would gather each month in a cell, and what the buildings around would want of it.
+    void try_month(Cell cell, Goods& gathers, Needs& short_of);
+    void left_around(Cell cell, Goods& gathers, Needs& short_of);
+    // The buildings a station hands goods out to, a kind at a time, with the points they give.
+    List reached_from(Cell station) const;
     // A station at a glance, as its window and the list of stations show it.
     List traffic(Cell station);
     Dict about(Cell station);

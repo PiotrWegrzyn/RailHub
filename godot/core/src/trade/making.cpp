@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "../tables.hpp"
+#include "amounts.hpp"
 
 namespace rail {
 
@@ -130,6 +131,13 @@ double satisfaction_of(const Fed& fed, double gave, double could_make) {
     static const double A_BONUS = table("trade", "BONUS_PER_GOOD").real();
     const double wanted = fed.needed + could_make;
     return wanted > 0 ? (fed.got + gave) / wanted * (1.0 + A_BONUS * fed.bonus) : 1.0;
+}
+
+Satisfaction mood_of(double share) {
+    static const double HALF = table("trade", "HALF_SATISFIED").real();
+    if (share <= 0.0) return Satisfaction::UNSATISFIED;
+    if (share < HALF) return Satisfaction::SHORT;
+    return share >= 1.0 - EPSILON ? Satisfaction::THRIVING : Satisfaction::CONTENT;
 }
 
 bool hungers(BuildingKind kind) {

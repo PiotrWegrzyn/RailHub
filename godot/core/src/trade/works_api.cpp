@@ -88,14 +88,6 @@ LastMonth last_month(const Market& market, const Group& group) {
     return last;
 }
 
-std::string mood_of(double share) {
-    static const double HALF = table("trade", "HALF_SATISFIED").real();
-    return name_of(share <= 0.0               ? Satisfaction::UNSATISFIED
-                   : share < HALF             ? Satisfaction::SHORT
-                   : share >= 1.0 - EPSILON ? Satisfaction::THRIVING
-                                              : Satisfaction::CONTENT);
-}
-
 // How their satisfaction last month was worked out, in words.
 std::string explained(const Market& market, const Group& group, const LastMonth& last) {
     if (is_miracle(group.kind)) return "MIRACLE: always 100%! Whatever it gets, it works its miracles and is satisfied.";
@@ -233,7 +225,7 @@ Dict CellTold::buildings(BuildingKind kind, int count) const {
     return {{"kind", name_of(kind)},
             {"count", count},
             {"percent", known ? Value(satisfied) : Value()},
-            {"mood", known ? mood_of(satisfied) : "-"},
+            {"mood", known ? name_of(mood_of(satisfied)) : "-"},
             {"unsatisfied", known && satisfied <= 0.0},
             {"miracle", is_miracle(kind)},
             {"explained", known ? explained(market_, group, last) : ""},

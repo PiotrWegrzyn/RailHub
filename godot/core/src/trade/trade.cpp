@@ -50,7 +50,7 @@ std::vector<Facility> by_name(const std::set<Facility>& facilities) {
 Trade::Trade(Game& game)
     : game_(game),
       kinds_(game.module<Boards>(), in_eastern_bloc(game.land.bounds)),
-      ports_(game.built, game.module<Boards>(), [this](Cell cell, BuildingKind kind) { return owners_.controls({kind, cell}); }),
+      ports_(game.built, game.land.grid(), game.module<Boards>(), [this](Cell cell, BuildingKind kind) { return owners_.controls({kind, cell}); }),
       owners_(game, kinds_, ports_, ledger_),
       economy_(game, kinds_, ports_, owners_),
       towns_(game.land, game.built) {}
@@ -97,6 +97,9 @@ void Trade::enter(Api& api) {
     enter_goods(api);
     enter_ports(api);
     enter_lenses(api);
+    enter_preview(api);
+    api.question("note_towns", [this](const Args&) { return towns_.value(); });
+    api.question("note_ports", [this](const Args&) { return ports_.value(); });
     api.question("note_stations", [this](const Args&) -> Value {
         Dict found;
         for (const Cell station : game_.built.stations()) {
@@ -121,7 +124,6 @@ void Trade::month(const Turn& turn) {
         kinds_.forget();
         economy_.forget();
     }
-    ports_.sync();
     std::vector<StationMonth> stations = orders();
     economy_.trade(stations);
     settle_ports();
@@ -246,7 +248,7 @@ void Trade::turn_demand(const std::vector<StationMonth>& stations) {
 Needs Trade::wanted_around(Cell station) {
     const Market::Post& around = economy_.post(station);
     Needs found = economy_.needed(around, false);
-    const Needs local = economy_.from_around(around);
+    const Needs local = economy_.from_around(station);
     for (const Need need : all_of<Need>()) found[need] = std::max(0.0, found[need] - local[need]);
     for (const auto& [good, amount] : economy_.travellers(around, false)) found[need_of(good)] = amount;
     return found;
