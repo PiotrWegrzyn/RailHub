@@ -74,12 +74,19 @@ const std::vector<Event>& events() {
             one.east_only = read["east_only"].truth();
             one.war = read["war"].truth();
             one.towers_fall = static_cast<int>(read["towers_fall"].integer());
+            one.ends_orders = names_in<BuildingKind>(read["ends_orders"]);
             one.big = read["big"].truth();
             found.push_back(std::move(one));
         }
         return found;
     }();
     return EVENTS;
+}
+
+bool orders_ended(BuildingKind kind, int year) {
+    return std::ranges::any_of(events(), [&](const Event& one) {
+        return one.lasts(year) && std::ranges::find(one.ends_orders, kind) != one.ends_orders.end();
+    });
 }
 
 int pilgrim_months() { return static_cast<int>(rule("PILGRIM_MONTHS").integer()); }

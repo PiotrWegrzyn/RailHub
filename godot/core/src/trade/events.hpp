@@ -24,6 +24,7 @@ struct Event {
     bool east_only = false;
     bool war = false;
     int towers_fall = 0;
+    std::vector<BuildingKind> ends_orders;  // which supply levels put up no more of
     bool big = false;  // stops the game until the player has read its news
 
     bool lasts(int in_year) const { return in_year >= year && (years == 0 || in_year < year + years); }
@@ -33,6 +34,7 @@ struct Event {
 
 const std::vector<Event>& events();
 int pilgrim_months();
+bool orders_ended(BuildingKind kind, int year);
 bool in_eastern_bloc(const Value& bounds);
 
 bool is_home(BuildingKind kind);

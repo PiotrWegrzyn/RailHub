@@ -97,6 +97,18 @@ const Line* line_of(BuildingKind kind) {
 double weigh(const LandRules& rules, const Land& land, Cell cell) {
     const Ground own = land.ground(cell);
     if (own.terrain != Terrain::LAND) return 0.0;
+    const double ground = rules.vegetation[static_cast<std::size_t>(own.vegetation)] *
+                          rules.relief[static_cast<std::size_t>(own.relief)] *
+                          rules.temperature[static_cast<std::size_t>(own.temperature)];
+    if (ground == 0.0) return 0.0;
+    if (rules.most_latitude || rules.region) {
+        const auto [lon, lat] = land.lonlat(cell);
+        if (rules.most_latitude && std::abs(lat) >= *rules.most_latitude) return 0.0;
+        if (rules.region) {
+            const auto [west, east, south, north] = *rules.region;
+            if (lon < west || lon > east || lat < south || lat > north) return 0.0;
+        }
+    }
     const auto water = [&](Terrain terrain) { return rules.water[static_cast<std::size_t>(terrain)]; };
     double best = 0.0;
     bool wet = false, mountains = false, open_flat = false, open_water = false;
@@ -118,23 +130,12 @@ double weigh(const LandRules& rules, const Land& land, Cell cell) {
         wet = true;
         best = std::max(best, water(Terrain::RIVER));
     }
-    double weight = rules.vegetation[static_cast<std::size_t>(own.vegetation)] *
-                    rules.relief[static_cast<std::size_t>(own.relief)] *
-                    rules.temperature[static_cast<std::size_t>(own.temperature)] *
-                    (wet ? best : water(Terrain::LAND));
+    double weight = ground * (wet ? best : water(Terrain::LAND));
     if (mountains) weight *= rules.beside_mountains;
     if (rules.forest_edge && !open_flat) return 0.0;
     if (forests < rules.least_forest_nearby) return 0.0;
     if (rules.forest_share) weight = weight * forests / static_cast<double>(land.grid().edge_normals().size() + 1);
     if (own.relief == Relief::FLAT && !open_water) weight *= rules.inland_plain;
-    if (rules.most_latitude || rules.region) {
-        const auto [lon, lat] = land.lonlat(cell);
-        if (rules.most_latitude && std::abs(lat) >= *rules.most_latitude) return 0.0;
-        if (rules.region) {
-            const auto [west, east, south, north] = *rules.region;
-            if (lon < west || lon > east || lat < south || lat > north) return 0.0;
-        }
-    }
     return weight;
 }
 
