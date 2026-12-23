@@ -69,6 +69,11 @@ func hold(shown: bool) -> void:
 		Answers.act("hold_schedule", {"schedule": wanted})
 
 
+## Whether trains wait at their stops for the player to be done with their schedule.
+func holds() -> bool:
+	return _held != ""
+
+
 ## Does something to the schedule open; its trains wait from then on until the player is done.
 func _change(what: String, args := {}) -> void:
 	_setting_up = true
@@ -96,7 +101,7 @@ func build(ui: Rows) -> void:
 
 func _list(ui: Rows, all: Array) -> void:
 	var top := ui.row()
-	top.button("%s  New schedule" % Icons.PLUS, make)
+	top.button("%s  New schedule" % Icons.PLUS, make, {"name": "new_schedule", "lock": true})
 	window.buy_button(top, chosen)
 	var widths := [44.0, 40.0, 84.0]
 	var heads := ui.row({"gap": 8})
@@ -109,7 +114,7 @@ func _list(ui: Rows, all: Array) -> void:
 	var lines := ui.scroll({"reserve": true})
 	lines.box.add_theme_constant_override("separation", 1)
 	for each in all:
-		var line := lines.entry(each.id == chosen, open.bind(each.id))
+		var line := lines.entry(each.id == chosen, open.bind(each.id), {"name": "schedule:" + each.id})
 		var wrong: bool = each.problem != ""
 		var words := line.column({"gap": 1, "fill": true})
 		words.text(("%s  " % Icons.EXCLAMATION_TRIANGLE if wrong else "") + each.title, ("loss" if wrong else "") + (" bold" if each.id == chosen else ""), {"cut": true, "tip": each.title + ("\n" + each.problem if wrong else "")})
@@ -130,7 +135,7 @@ func _schedule(ui: Rows, told: Dictionary) -> void:
 	top.text(told.title, "bold", {"cut": true, "fill": true, "size": 17, "tip": told.title, "stand": "middle"})
 	window.rename(top, told.label if told.label != "" else told.title, told.label != "", "Name this schedule", "Use its stations' name", "", func(to: String) -> void: stage.act("rename_schedule", {"schedule": told.id, "label": to}))
 	if _setting_up and not trains.is_empty():
-		top.button("%s  Done" % Icons.CHECK, func() -> void: _setting_up = false, {"look": "Main",
+		top.button("%s  Done" % Icons.CHECK, func() -> void: _setting_up = false, {"look": "Main", "name": "schedule_done",
 			"tip": "Its trains wait at their stops while you change it. Done lets them go, as does leaving this schedule or closing the window"})
 	window.buy_button(top, told.id)
 	var others: Array = window._told.trains.filter(func(t: Dictionary) -> bool: return t.schedule != told.id)
@@ -216,8 +221,8 @@ func _stops(ui: Rows, told: Dictionary) -> void:
 		line.text("Build stations to give it stops.", "muted")
 		return
 	choices.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.name.naturalnocasecmp_to(b.name) < 0)
-	line.menu("%s  Add a stop" % Icons.PLUS, func() -> Array: return choices.map(func(s: Dictionary) -> Dictionary: return {"text": s.name, "value": s.cell}),
-		func(cell: Vector2i) -> void: _change("add_stop", {"cell": cell}))
+	line.menu("%s  Add a stop" % Icons.PLUS, func() -> Array: return choices.map(func(s: Dictionary) -> Dictionary: return {"text": s.name, "value": s.cell, "name": "stop:" + s.name}),
+		func(cell: Vector2i) -> void: _change("add_stop", {"cell": cell}), {"name": "add_stop"})
 	line.text("A schedule needs a second stop to run." if told.stops.size() == 1 else "or click one on the map", "muted", {"stand": "middle"})
 
 
@@ -335,7 +340,7 @@ func _cars(ui: Rows, told: Dictionary, number: int) -> void:
 	var chips := line.flow({"gap": 5})
 	var locked: int = stop.cars.filter(func(car: Dictionary) -> bool: return car.waits).size()
 	if not stop.cars.is_empty():
-		chips.draw(BigLock, {"locked": locked, "cars": stop.cars.size(), "lock": func(on: bool) -> void: _change("wait_for_all", {"stop": number, "on": on})})
+		chips.draw(BigLock, {"locked": locked, "cars": stop.cars.size(), "lock": func(on: bool) -> void: _change("wait_for_all", {"stop": number, "on": on})}, {"name": "locks:%d" % number})
 	for index in stop.cars.size():
 		var car: Dictionary = stop.cars[index]
 		var goods: Array = car.goods
@@ -357,7 +362,7 @@ func _cars(ui: Rows, told: Dictionary, number: int) -> void:
 			"drops": _car_takes.bind(number, index, goods), "dropped": _car_got.bind(number, index)}
 		if not full:
 			chip.copy = func() -> void: _change("copy_car", {"stop": number, "car": index})
-		chips.draw(CarChip, chip)
+		chips.draw(CarChip, chip, {"name": "car:%d:%d" % [number, index]})
 	for slot in range(stop.cars.size(), maxi(stop.cars.size(), int(told.places))):
 		chips.draw(CarChip, {"goods": [], "empty": true, "copies": true, "lock": null, "caption": "", "drops": func(dragged: Variant) -> bool: return dragged is Dictionary and dragged.has("good"),
 			"dropped": func(dragged: Dictionary, _after: bool) -> void: _add_car(number, dragged.good)})
@@ -426,7 +431,7 @@ func _offers(ui: Rows, told: Dictionary, number: int) -> void:
 			"says": "Drop it on an empty place for a car of %s%s" % [good, ", or on a car to let it take that too" if offer.mixes else ""]}
 		if offer.wanted and not offer.goes_back:
 			card.outline = WANTED
-		cards.draw(OfferCard, card)
+		cards.draw(OfferCard, card, {"name": "cargo:%d:%s" % [number, good]})
 
 
 func _in_order(offers: Array) -> Array:

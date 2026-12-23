@@ -23,6 +23,7 @@ const Bit := preload("bit.gd")
 const Board := preload("board.gd")
 const Clickable := preload("clickable.gd")
 const Sound := preload("sound.gd")
+const Spotlight := preload("spotlight.gd")
 
 ## What holds the windows (../stage.gd): it opens lists under fields and fills the windows anew once
 ## the player did something.
@@ -121,8 +122,9 @@ static func _dress(piece: Control, o: Dictionary) -> void:
 	var weight: float = o.get("weight", 1.0)
 	if piece.size_flags_stretch_ratio != weight:
 		piece.size_flags_stretch_ratio = weight
-	if o.has("name"):
+	if o.get("name", "") != "":
 		piece.set_meta("spot", o.name)
+		Spotlight.stand(o.name, piece)
 
 
 func _sub(container: Container) -> Me:
@@ -255,9 +257,12 @@ func chip(words: String, o := {}) -> Label:
 
 
 ## A button. o: look (Main, Danger, Wood, Pill, Row, Tab, Key), on (shown pressed), left (its words stand
-## at its left), icon (a picture before its words).
+## at its left), icon (a picture before its words), name (the tutorial's for it), lock (a step of the
+## tutorial may lock it, though not while it is on).
 func button(words: String, action: Callable, o := {}) -> Button:
 	var look: String = o.get("look", "")
+	if o.get("lock", false) and not o.get("on", false) and Spotlight.locked(o.name):
+		o = o.merged({"off": true, "tip": Spotlight.LOCKED}, true)
 	var made: Button = next("button " + look, func() -> Button:
 		var fresh := Button.new()
 		if look != "":
@@ -466,7 +471,7 @@ func menu(words: String, list: Callable, picked: Callable, o := {}) -> Button:
 func tabs(names: Array, now: int, picked: Callable) -> void:
 	var line_ := row({"gap": 4})
 	for number in names.size():
-		line_.button(names[number], picked.bind(number), {"look": "Tab", "on": number == now})
+		line_.button(names[number], picked.bind(number), {"look": "Tab", "on": number == now, "name": "tab:" + names[number]})
 	line_.push()
 
 

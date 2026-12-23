@@ -3,6 +3,7 @@ extends "stage.gd"
 
 const Saves := preload("saves.gd")
 const Buildings := preload("buildings.gd")
+const Guide := preload("tutorial/guide.gd")
 
 ## How often the game is asked whether something happened, in seconds.
 const WATCHED_EVERY := 0.2
@@ -26,6 +27,8 @@ func _ready() -> void:
 	if Saves.game == "":
 		Saves.begin_game()
 	_take_up(_flags().get("kept", {}))
+	if _flags().has("tutorial"):
+		_lead({"step": _flags().tutorial, "start": _flags().tutorial})
 	var parts: Variant = get_parent().get("parts")
 	if parts is Dictionary:
 		_map = parts.get("map")
@@ -44,6 +47,16 @@ func _join(tools: Node) -> void:
 	tools.station_glanced.connect(func(cell: Vector2i) -> void: _toggle_place("glance", {"station": cell}))
 	tools.station_picked.connect(func(cell: Vector2i) -> void: _toggle_place("station", {"station": cell}))
 	tools.cell_picked.connect(_pick, CONNECT_DEFERRED)
+	if "refuses" in tools:
+		tools.refuses = func(tool: String, cell: Vector2i, button: MouseButton) -> String: return "" if guide == null else guide.refuses(tool, cell, button)
+
+
+## Has the tutorial lead the player, from a step on or as far as a save says it had got.
+func _lead(from: Dictionary) -> void:
+	guide = Guide.new()
+	guide.stage = self
+	guide.progress.take_up(from)
+	add_child(guide)
 
 
 ## Opens the window of a place on the map, or closes it where it shows that place already.
@@ -96,18 +109,22 @@ func _flags() -> Dictionary:
 ## its edge.
 func _keep() -> Dictionary:
 	var found := {"notes": JSON.from_native(notes.notes)}
-	var camera := _camera()
-	if camera != null:
-		found.view = [camera.target.x, camera.target.z, camera.span]
+	var view := camera()
+	if view != null:
+		found.view = [view.target.x, view.target.z, view.span]
+	if guide != null:
+		found.tutorial = guide.progress.kept()
 	return found
 
 
 func _take_up(kept: Dictionary) -> void:
-	var camera := _camera()
-	if camera != null and kept.has("view"):
-		camera.jump(Vector3(kept.view[0], 0.0, kept.view[1]), kept.view[2])
+	var view := camera()
+	if view != null and kept.has("view"):
+		view.jump(Vector3(kept.view[0], 0.0, kept.view[1]), kept.view[2])
 	if kept.has("notes"):
 		notes.take_up(JSON.to_native(kept.notes))
+	if kept.has("tutorial"):
+		_lead(kept.tutorial)
 
 
 func _process(delta: float) -> void:
@@ -126,8 +143,11 @@ func _watch() -> void:
 	var news: Array = Answers.ask("bar").goal.news
 	if not news.is_empty() and not is_open("goal"):
 		open("goal", {"news": news[0]})
-	elif news.is_empty() and now.waiting and Answers.ask("boards").choosing != null and not is_open("boards") and not is_open("leave"):
-		open("boards")
+	elif news.is_empty() and now.waiting and Answers.ask("boards").choosing != null:
+		if guide != null and not guide.asks_for_cards():
+			guide.turn_the_year()
+		elif not is_open("boards") and not is_open("leave"):
+			open("boards")
 	if _save_due and not now.waiting:
 		_save_due = false
 		var done := Saves.autosave()

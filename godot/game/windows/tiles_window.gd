@@ -5,6 +5,7 @@ extends "kit/window.gd"
 
 const TileCard := preload("tile_card.gd")
 const Told := preload("data/told.gd")
+const Spotlight := preload("kit/spotlight.gd")
 
 const BOARDS := ["supply", "demand"]
 const TITLES := {"supply": "Production", "demand": "Consumption"}
@@ -156,6 +157,8 @@ class Field extends Control:
 				var card: Control = side.get_child(i)
 				card.position = Vector2(left + (i % columns) * (wide + GAP), top + (i / columns) * (tall + GAP))
 				card.size = Vector2(wide, tall)
+				card.set_meta("spot", "card:%s:%s" % [name_, cards[i].tile])
+				Spotlight.stand(card.get_meta("spot"), card)
 				card.show_data({"card": cards[i], "board": name_, "picking": data.choosing and data.board == name_, "pressed": data.pressed})
 
 	## How many cards a row holds and how wide each is, for them to be as large as they can.

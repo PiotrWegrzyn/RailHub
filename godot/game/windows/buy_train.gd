@@ -57,7 +57,7 @@ func build(ui: Rows) -> void:
 		lines.section(group.kind)
 		for name_ in group.engines:
 			var known: Dictionary = Engines.of(name_)
-			lines.entry(engine == name_, func() -> void: engine = name_, {"tip": known.summary}).draw(Entry, {"engine": name_, "on_sale": name_ in told.on_sale, "affordable": cash >= known.price})
+			lines.entry(engine == name_, func() -> void: engine = name_, {"tip": known.summary, "name": "engine:" + name_}).draw(Entry, {"engine": name_, "on_sale": name_ in told.on_sale, "affordable": cash >= known.price})
 	halves.draw(Bits.Upright, {})
 	if engine != "":
 		_engine(halves.column({"down": true}), engine in told.on_sale, cash)
@@ -88,7 +88,7 @@ func _engine(ui: Rows, on_sale: bool, cash: float) -> void:
 	if stands_ != "":
 		ui.text("%s  Would stand: %s" % [Icons.EXCLAMATION_TRIANGLE, stands_], "loss", {"wrap": true})
 	ui.button("%s  Buy for %s" % [Icons.SHOPPING_CART, Words.dollars(known.price)] if on_sale else "%s  On sale from %s" % [Icons.LOCK, known.opened_by], _buy,
-		{"look": "Main", "fill": true, "off": not on_sale or not affordable, "tip": "Not on sale: this engine is only here to compare" if not on_sale else "" if affordable else "Not enough money"})
+		{"look": "Main", "fill": true, "name": "buy_engine", "off": not on_sale or not affordable, "tip": "Not on sale: this engine is only here to compare" if not on_sale else "" if affordable else "Not enough money"})
 
 
 func _figures(ui: Rows, figures: Array) -> void:

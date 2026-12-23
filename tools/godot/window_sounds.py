@@ -1,6 +1,6 @@
 """Writes the sounds the Python game makes (railroads.ui.sounds) into godot/game/windows/sounds/.
 
-    uv run python tools/godot/window_sounds.py"""
+uv run python tools/godot/window_sounds.py"""
 
 import sys
 import wave

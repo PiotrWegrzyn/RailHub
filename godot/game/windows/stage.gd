@@ -10,6 +10,7 @@ const Sound := preload("kit/sound.gd")
 const KitWindow := preload("kit/window.gd")
 const ListMenu := preload("kit/list_menu.gd")
 const Popup_ := preload("kit/popup.gd")
+const Spotlight := preload("kit/spotlight.gd")
 const Answers := preload("answers.gd")
 
 ## The player wants to see a cell of the map.
@@ -52,8 +53,9 @@ const WINDOWS := {
 ## The windows telling of one place on the map, one of them open at a time.
 const PLACES: Array[String] = ["station", "glance", "port", "cell"]
 
-## The keys opening windows.
+## The keys opening windows, and those of the windows a step of the tutorial may lock.
 const KEYS := {KEY_H: "help", KEY_Y: "boards", KEY_G: "reports", KEY_F5: "saves", KEY_T: "trains", KEY_S: "stations", KEY_F: "search"}
+const LOCKED_WITH: Array[String] = ["boards", "reports", "trains", "stations", "search"]
 
 ## How many metres of the map the view shows up and down once it is taken to a cell, at most, and how many
 ## times as close a press on the zoom buttons takes it.
@@ -72,8 +74,15 @@ var notes: Control
 ## The good the goods lens shows, and whether where it is left over and short of or all made and wanted.
 var good_shown := ""
 var gaps_shown := true
+## The tutorial (tutorial/guide.gd) while it leads the player, and how much of the screen it takes at the
+## left and at the right, which windows keep clear of.
+var guide: Node
+var kept_left := 0.0
+var kept_right := 0.0
 var _under: Control
 var _windows: Control
+var _dialogs: Control
+var _guided: Control
 var _over: Control
 var _tips: Control
 var _open: Dictionary = {}
@@ -89,6 +98,8 @@ func _ready() -> void:
 	add_child(Sound.new())
 	_under = _layer(root)
 	_windows = _layer(root)
+	_dialogs = _layer(root)
+	_guided = _layer(root)
 	_over = _layer(root)
 	_tips = Tips.new()
 	root.add_child(_tips)
@@ -119,41 +130,41 @@ func furnish() -> void:
 
 
 ## The camera over the map, or null where no map is shown.
-func _camera() -> GameView:
+func camera() -> GameView:
 	return get_viewport().get_camera_3d() as GameView
 
 
 ## The places of the map at the corners of the screen, in order round it; none without a map.
 func view_corners() -> PackedVector2Array:
-	var camera := _camera()
+	var view := camera()
 	var found := PackedVector2Array()
-	if camera != null:
+	if view != null:
 		var screen := get_viewport().get_visible_rect().size
 		for corner_ in [Vector2.ZERO, Vector2(screen.x, 0), screen, Vector2(0, screen.y)]:
-			var at := camera.under(corner_)
+			var at := view.under(corner_)
 			found.append(Vector2(at.x, at.z) / Core.METRES)
 	return found
 
 
 func view_middle() -> Variant:
-	var camera := _camera()
-	return null if camera == null else Vector2(camera.target.x, camera.target.z) / Core.METRES
+	var view := camera()
+	return null if view == null else Vector2(view.target.x, view.target.z) / Core.METRES
 
 
 ## Takes the view to a place of the map.
 func go_to(place: Vector2) -> void:
-	var camera := _camera()
-	if camera != null:
-		camera.target = Vector3(place.x, 0, place.y) * Core.METRES
+	var view := camera()
+	if view != null:
+		view.target = Vector3(place.x, 0, place.y) * Core.METRES
 
 
 ## Takes the view to a cell, close enough to see what stands there.
 func look_at(cell: Vector2i) -> void:
 	looked_at.emit(cell)
 	go_to(Core.centre(cell))
-	var camera := _camera()
-	if camera != null:
-		camera.span = minf(camera.span, VISIT)
+	var view := camera()
+	if view != null:
+		view.span = minf(view.span, VISIT)
 
 
 func outline(cells: Array) -> void:
@@ -163,9 +174,9 @@ func outline(cells: Array) -> void:
 
 
 func zoom(by: int) -> void:
-	var camera := _camera()
-	if camera != null:
-		camera.span = clampf(camera.span * pow(ZOOM_STEP, -by), GameView.NEAREST, GameView.FURTHEST)
+	var view := camera()
+	if view != null:
+		view.span = clampf(view.span * pow(ZOOM_STEP, -by), GameView.NEAREST, GameView.FURTHEST)
 
 
 ## A tool to build with taken in hand from a window, which makes room for the map.
@@ -202,9 +213,11 @@ func open(name_: String, args := {}) -> Control:
 		for each in args:
 			made.set(each, args[each])
 		_open[name_] = made
-		made.closed.connect(func() -> void: _open.erase(name_))
-		var dialog: bool = made.stands in [KitWindow.Stands.DIALOG, KitWindow.Stands.MENU]
-		(_over if dialog else _windows).add_child(made)
+		made.closed.connect(_closed.bind(name_))
+		var on: Control = _over if made.stands == KitWindow.Stands.MENU else _dialogs if made.stands == KitWindow.Stands.DIALOG else _windows
+		on.add_child(made)
+		if guide != null:
+			guide.make_room()
 	else:
 		for each in args:
 			made.set(each, args[each])
@@ -226,10 +239,16 @@ func is_open(name_: String) -> bool:
 	return window(name_) != null
 
 
-func close_all() -> void:
+func _closed(name_: String) -> void:
+	_open.erase(name_)
+	if guide != null:
+		guide.make_room()
+
+
+func close_all(but: Array = []) -> void:
 	for name_ in _open.keys():
 		var there := window(name_)
-		if there != null:
+		if there != null and name_ not in but:
 			there.close()
 
 
@@ -242,8 +261,9 @@ func any_open() -> bool:
 
 ## Closes what lies on top; with nothing to close, opens the menu.
 func escape() -> void:
-	for number in range(_over.get_child_count() - 1, -1, -1):
-		var top := _over.get_child(number)
+	var dialogs := _dialogs.get_children() + _over.get_children()
+	for number in range(dialogs.size() - 1, -1, -1):
+		var top: Node = dialogs[number]
 		if top is ListMenu or top is Popup_:
 			top.queue_free()
 			return
@@ -290,7 +310,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif not event.echo and not event.is_command_or_control_pressed() and (build.press(event.keycode) or corner.press(event.keycode)):
 		pass
 	elif event.keycode in KEYS and not event.echo and not event.is_command_or_control_pressed():
-		toggle(KEYS[event.keycode])
+		var wanted: String = KEYS[event.keycode]
+		if is_open(wanted) or wanted not in LOCKED_WITH or not Spotlight.locked(wanted):
+			toggle(wanted)
 	elif event.keycode == KEY_SPACE and not event.echo:
 		bar.pause()
 	elif event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
@@ -337,3 +359,39 @@ func _process(_delta: float) -> void:
 ## Where to say the mouse is, for pictures.
 func point(at: Vector2) -> void:
 	_tips.pretended = at
+
+
+func mouse() -> Vector2:
+	return _tips.mouse()
+
+
+## The lens in use; Shift held shows satisfaction.
+func lens() -> String:
+	if Input.is_key_pressed(KEY_SHIFT) and not get_viewport().gui_get_focus_owner() is LineEdit:
+		return "satisfaction"
+	return corner.lens
+
+
+# --- the tutorial -------------------------------------------------------------------------------------
+
+
+## The tutorial's window stands over the windows and dialogs, or under them all while something else has to
+## be read or settled first; its marks on the map lie under everything and its frames over it.
+func put_guide(window_: Control, marks: Control, frames: Control) -> void:
+	_guided.add_child(window_)
+	_under.add_child(marks)
+	_under.move_child(marks, 0)
+	root.add_child(frames)
+	root.move_child(frames, _tips.get_index())
+
+
+func guide_behind(behind: bool) -> void:
+	if behind != (_guided.get_index() < _windows.get_index()):
+		root.move_child(_guided, (_windows if behind else _dialogs).get_index())
+
+
+func keep_clear(left: float, right: float) -> void:
+	if left != kept_left or right != kept_right:
+		kept_left = left
+		kept_right = right
+		refresh_soon()
