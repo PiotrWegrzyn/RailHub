@@ -1,5 +1,5 @@
-"""The company's worth against its target in the top bar, the countdown to bankruptcy while the
-cash is below nothing, and the window telling the player the target is reached, met or missed,
+"""The company's worth and what it is made of, for the board in the top bar
+(railroads.ui.money_board), and the window telling the player the target is reached, met or missed,
 that the cash went below nothing, or that the company went bankrupt (railroads.sim.company)."""
 
 from typing import TYPE_CHECKING
@@ -11,9 +11,8 @@ from railroads.sim.clock import END_YEAR
 from railroads.sim.company import BOOK_SHARE, CompanyValue, Goal, company_value
 from railroads.sim.game import Game
 from railroads.ui import kit
-from railroads.ui.spotlight import spot
-from railroads.ui.theme import BRASS, GONE, GROWN, TEXT_DIM, colored, tip
-from railroads.words import dollars, plural
+from railroads.ui.theme import GONE, GROWN, TEXT_DIM, colored
+from railroads.words import dollars
 
 if TYPE_CHECKING:
     from railroads.ui.app import App
@@ -50,39 +49,8 @@ class Worth:
 WORTH = Worth()
 
 
-def draw_worth(game: Game, target: bool = True) -> None:
-    """The worth, and the target unless `target` is off, on the current line, what the worth is
-    made of on hover, and how many months are left while the cash is below nothing."""
-    goal = game.goal
-    value = WORTH.of(game)
-    imgui.align_text_to_frame_padding()
-    colour = GROWN if value.total >= goal.target else BRASS
-    colored(
-        colour,
-        f"{fa.ICON_FA_UNIVERSITY}  {dollars(value.total)}"
-        + (f" / {dollars(goal.target)}" if target else ""),
-    )
-    WORTH.hovered = imgui.is_item_hovered()
-    if WORTH.hovered:
-        _worth_tip(goal, value)
-    spot("worth")
-    if goal.bankrupt is not None:
-        imgui.same_line(0, 10)
-        colored(GONE, f"{fa.ICON_FA_BAN}  Bankrupt")
-    elif game.finances.cash < 0:
-        imgui.same_line(0, 10)
-        months = goal.months_left
-        colored(
-            GONE,
-            f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  Bankrupt in {months} {plural('month', months)}",
-        )
-        tip(
-            f"If {months} more {plural('month', months)} begin with your cash below "
-            "nothing, the company goes bankrupt and the game ends."
-        )
-
-
-def _worth_tip(goal: Goal, value: CompanyValue) -> None:
+def worth_tip(goal: Goal, value: CompanyValue) -> None:
+    """What the worth is made of, and the target with how the company stands to it."""
     imgui.begin_tooltip()
     imgui.text(f"Company worth: {dollars(value.total)}")
     for name, amount in value.parts():

@@ -46,13 +46,13 @@ $100,000,000 and Hard $150,000,000. Each also sets the starting cash and marks e
 up or down for the whole game (`START_CASHES` and `PRICE_FACTORS`): Normal starts with $100,000
 and goods pay the boards' price, x1.00, Easy $150,000 and a quarter more, x1.25 (+0.25), and Hard
 $80,000 and a quarter less, x0.75 (-0.25). The page lists the difficulties by name and shows the one
-picked in three tiles: what goods pay against a normal game, the start cash and the goal for 2050. The top bar shows the worth against the target, with what
+picked in three tiles: what goods pay against a normal game, the start cash and the goal for 2050. The board in the middle of the top bar shows the worth over the target, with what
 it is made of on hover, and the Reports window charts it at the start of every month. The game
 says when the company is first worth the target, and on 1 January 2050 whether it still is, the
 clock waiting while the window is open; play goes on after that.
 
 The cash can go below nothing, since upkeep is charged whatever it is. The moment it does, a
-window warns the player and the top bar counts down the months left: if six months in a row
+window warns the player and the cash on the board turns red over the months left: if six months in a row
 begin with the cash below nothing, the company goes bankrupt and the game ends, leaving the main
 menu or a save to load. A month begun above nothing starts the count again.
 
@@ -169,9 +169,9 @@ A new game is set up first with:
 Towns grow away from the window, which shows how far they have got: on a thread of its own on
 the desktop, and in a web worker in the browser (`railroads.ui.web_setup`).
 
-In play, the floppy-disk button in the top bar (or F5) opens the saves window. Save the game under
-a name of your own, or over an older save, and load any save. The house button goes back to the
-main menu, after asking. At the start of every year the game saves itself as "autosave 1", behind the
+In play, Save and load in the Menu at the right end of the top bar (or F5) opens the saves window.
+Save the game under a name of your own, or over an older save, and load any save. Main menu, in the
+same Menu, goes back to the main menu, after asking. At the start of every year the game saves itself as "autosave 1", behind the
 screen the year's supply and demand tiles are picked on, which a game loaded from it opens on. The
 autosave before it moves to "autosave 2", keeping the last 2 (`AUTOSAVES` in
 `src/railroads/saves.py`), so one bad save can't lose the game. Autosaves are written on a
@@ -486,7 +486,9 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
   `map_input` (mouse and keys), `map_tools` (what clicks do with each build tool), `map_overlays`
   (outlines, grid lines, station names, compass, search marks, the status strip, hover card and
   the Shift satisfaction tint), `supply_lines` (what the building looked at traded with whom last
-  month) and `top_bar`.
+  month) and `map_corner` (the buttons above the minimap).
+- `railroads.ui.top_bar`: the bar along the top, with the board of the company's money
+  (`money_board`) and the Menu (`game_menu`).
 - `railroads.ui.minimap`: the world with the map marked on it, from a quarter-degree picture of
   the world's land baked into `src/railroads/maps/world-land.npz`, next to the whole map with the
   railway, on the same paper as the map beside a schedule.
@@ -1680,16 +1682,16 @@ shoe works make up to a quarter more with it.
 
 ### Finding things
 
-The search button in the top bar (or F) opens a list of every kind of building; type part of a
+The magnifier above the minimap (or F) opens a list of every kind of building; type part of a
 name, or a good it makes or wants. Picking one outlines every one on the map and marks them on the
 overview, and the arrow buttons or the left and right keys step from one to the next, nearest the
-view first. The help button in the top right corner (or H) lists every building with what it makes
+view first. Help in the top bar (or H) lists every building with what it makes
 and wants in a month, every good with its market price, its freight and who makes and wants it, and every
 engine with the engine table above, its Wikipedia links clickable.
 
 ### Reports
 
-The chart button in the top right corner (or G) opens the reports. At the top, a line shows the
+Reports in the top bar (or G) opens the reports. At the top, a line shows the
 company's worth at the start of every month against its target, drawn on to 1 January 2050. Under
 it, Monthly, Quarterly
 and Yearly pick how the money is shown: a table of what it went in and out on in the last period and
@@ -1755,7 +1757,7 @@ a year at level 1 and $5,000 at level 3 in 1850. Every month each cell of track 
 twice as much where it is double and 4 times where it is quadruple, $50 more for each track where
 it is electric and $600 more for each beam of a maglev guideway, charged once a cell for
 the dearest track in it (`track_upkeep`). Building needs the cash for it, but upkeep is charged
-anyway and can run into debt, which bankrupts the company after six months (see The goal). The top bar shows the cash, with this month's and last month's books on hover, the Reports window the last and this month's, quarter's or year's books by what the money went on, and the
+anyway and can run into debt, which bankrupts the company after six months (see The goal). The top bar shows the cash over what last month left, with this month's and last month's books on hover, the Reports window the last and this month's, quarter's or year's books by what the money went on, and the
 build bar shows what the track under the mouse would cost. Route planning still weighs hills,
 bridges and tunnels lightly, so it stays quick; click a point in between to steer track round a
 river.
@@ -2022,12 +2024,19 @@ Buildings grow as each month turns over. Whenever that changes something within 
 station (3 cells), a card for the month appears along the right edge of the map
 (`railroads.sim.summaries`): how many buildings went up and came down near how many stations.
 Clicking a card opens what changed, station by station, and outlines those cells on the map;
-a right click dismisses it. The newest five cards show.
+a right click dismisses it. As many of the newest show, five at most, as there is room for over the
+buttons above the minimap, and a line counts the older ones.
 
-The top bar shows the date and runs the game at x1, x2, x3, x6 or x10 speed (`SPEEDS`), - and = stepping
-down and up; the pause button or Space stops time while you build. It also zooms, and toggles the map
-overview (M) and the world map (W); in a window narrower than 1,100 pixels it leaves out the target
-and the view's buttons, whose keys and the mouse wheel still work. What is under the mouse shows in a strip at the top of the map, and
+The top bar shows the date over the era and runs the game at x1, x2, x3, x6 or x10 speed (`SPEEDS`),
+- and = stepping down and up; the pause button or Space stops time while you build. From its middle
+hangs a board with the cash over what last month left, or in debt over the months left, and the
+company's worth over its goal. At its right end are the supply and demand boards (Y), the reports
+(G), the help (H) and the Menu, which holds the saves (F5), the sound and the way back to the main
+menu. In a narrower window its buttons show their icons alone, then the goal leaves out its year, and
+in one under about 700 pixels the board hangs below the bar. The buttons that work the map stand
+above the minimap in the corner: finding buildings (F), zooming, the map overview (M) and the world
+map (W), over those of the lenses. What just happened, such as an autosave, shows on a plate under
+the board for a few seconds. What is under the mouse shows in a strip at the top of the map, and
 below it a small card lists the buildings in that cell, one to a line, each with how satisfied it
 is and the icons of what it makes and needs.
 
@@ -2050,7 +2059,7 @@ click as they open and close and buttons as they are pressed; laying track taps 
 station rings a bell and bulldozing thuds. On the map a building coming up ticks, a train sets off
 with a whistle and is paid with coins, each heard only while it is on screen, quieter zoomed out,
 and none more often than it allows, so ten times the speed never becomes a din. Sound starts on
-and quiet; the speaker on the top bar and the main menu mute it and set its volume, kept between
+and quiet; the speaker in the Menu and in the main menu mutes it and sets its volume, kept between
 games. A browser lets the game sound only after the first click or key.
 
 ## Map data
