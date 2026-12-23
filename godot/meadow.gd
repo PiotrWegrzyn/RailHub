@@ -23,6 +23,8 @@ const CHUNK := 40
 ## Between how many pixels a metre the cards take over from the ground's own picture. They come up before it goes, so the meadow
 ## does not pale in between.
 const NEAR := Vector2(24.0, 29.0)
+## And between how many the tufts that stand where they are put do.
+const LONE := Vector2(2.6, 3.2)
 ## How far from the middle of a line, or past the edge of a box, the grass keeps off, and how far that is told.
 const REACH := 6.0
 ## At most one bush comes up to a plot of this many metres, across the picture and down it.
@@ -41,6 +43,9 @@ var pitch := 0.0
 var patch: MultiMesh
 var patches: Array[MultiMeshInstance3D] = []
 var edges: Array[MultiMeshInstance3D] = []
+var lone: Array[MultiMeshInstance3D] = []
+var lone_tuft: ShaderMaterial
+var alone := -1.0
 var drawn := Rect2i()
 var cards := -1.0
 var cards_on := true
@@ -466,8 +471,33 @@ func _planted(what: Array, room: AABB) -> MultiMesh:
 		data[o + 12] = one[1]
 		data[o + 13] = one[2]
 		data[o + 14] = one[3]
+		if one.size() > 4:
+			data[o + 7] = one[4]
+			data[o + 15] = one[5]
 	many.buffer = data
 	return many
+
+
+## Tufts that stand where they are put till far off, such as the dry grass along a river: for each its root, its square on the
+## sheet, how big it is, how high it stands and how dry it is. From further off whoever wears the meadow's clothes draws them,
+## as much as `painted` says.
+func stand(tufts: Array) -> void:
+	tufts.sort_custom(func(a: Array, b: Array) -> bool: return a[0].rotated(turn).y < b[0].rotated(turn).y)
+	lone_tuft = tuft.duplicate()
+	clothe(lone_tuft)
+	var chunks := {}
+	for t: Array in tufts:
+		var chunk := Vector2i((t[0] / BUSH_CHUNK).floor())
+		if not chunks.has(chunk):
+			chunks[chunk] = []
+		chunks[chunk].append([t[0], -1.0, t[1], t[2], t[3], t[4]])
+	for chunk: Vector2i in chunks:
+		var one := MultiMeshInstance3D.new()
+		one.multimesh = _planted(chunks[chunk], AABB(Vector3(chunk.x, 0.0, chunk.y) * BUSH_CHUNK - Vector3(1.0, 1.5, 1.0), Vector3(BUSH_CHUNK + 2.0, 4.0, BUSH_CHUNK + 2.0)))
+		one.material_override = lone_tuft
+		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(one)
+		lone.append(one)
 
 
 func _grow() -> void:
@@ -509,6 +539,13 @@ func _process(_delta: float) -> void:
 		tuft.set_shader_parameter("shown", smoothstep(0.0, 0.75, near))
 		for one in edges:
 			one.visible = near > 0.0
+	var by := clampf(inverse_lerp(LONE.x, LONE.y, screen.y / tall), 0.0, 1.0)
+	if by != alone and lone_tuft != null:
+		alone = by
+		_wear("painted", 1.0 - smoothstep(0.25, 1.0, by))
+		lone_tuft.set_shader_parameter("shown", smoothstep(0.0, 0.75, by))
+		for one in lone:
+			one.visible = by > 0.0
 	var seen := Rect2i()
 	if near > 0.0:
 		var middle := Vector2(foot.x, foot.z).rotated(turn)
