@@ -26,12 +26,15 @@ var crossings := MapCrossings.new()
 var stations := MapStations.new()
 var marks := MapMarks.new()
 var names := MapNames.new()
+var tints := MapTints.new()
 ## The cell under the pointer, or null.
 var hovered: Variant = null
 var _sun := MapLook.sunlight()
 var _land_seen := -1
 var _built_seen := -1
 var _ready_now := false
+## Where the pointer is in the window, or INF while it is elsewhere.
+var _mouse := Vector2.INF
 
 
 func _ready() -> void:
@@ -46,8 +49,10 @@ func _ready() -> void:
 		add_child(part)
 	buildings.land = land
 	marks.land = land
+	tints.land = land
 	add_child(land)
 	add_child(woods)
+	add_child(tints)
 	add_child(marks)
 	var over := CanvasLayer.new()
 	add_child(over)
@@ -75,8 +80,10 @@ func _open() -> void:
 	lines.dress(land)
 	land.looked_at = Vector2(view.target.x, view.target.z)
 	land.read()
+	view.bounds = land.bounds()
 	await cards.photograph(self)
 	woods.prepare(land, cards)
+	tints.prepare()
 	_ready_now = true
 	_look()
 
@@ -93,6 +100,7 @@ func _process(_delta: float) -> void:
 	if now.land != _land_seen:
 		if _land_seen >= 0:
 			land.read()
+			view.bounds = land.bounds()
 			woods.forget_all()
 			_built_seen = -1
 		_land_seen = now.land
@@ -103,11 +111,25 @@ func _process(_delta: float) -> void:
 	_point()
 
 
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_mouse = event.position
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT:
+		_mouse = Vector2.INF
+
+
+## Where the pointer is over the map in the window, or INF.
+func pointer() -> Vector2:
+	return _mouse if hovered != null else Vector2.INF
+
+
 func _point() -> void:
-	var mouse := get_viewport().get_mouse_position()
 	var over: Variant = null
-	if get_viewport().get_visible_rect().has_point(mouse) and get_viewport().gui_get_hovered_control() == null:
-		over = cell_at(mouse)
+	if get_viewport().get_visible_rect().has_point(_mouse) and get_viewport().gui_get_hovered_control() == null:
+		over = cell_at(_mouse)
 	if over == hovered:
 		return
 	hovered = over
@@ -146,7 +168,7 @@ func _draw_built(cells: Variant) -> void:
 			buildings.stand(one)
 		else:
 			stations.stand(one)
-	crossings.stand(Core.ask("bridges"))
+	crossings.stand(Core.ask("bridges"), lines.lines)
 	_clear_ground(changed, here, standing)
 	names.queue_redraw()
 
