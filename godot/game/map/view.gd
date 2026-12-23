@@ -111,6 +111,12 @@ func dots() -> float:
 	return get_viewport().get_visible_rect().size.y * density() / size
 
 
+## How many of them are drawn, fewer where the picture is enlarged to the window (quality.gd): by this goes what of the
+## map shows.
+func drawn_dots() -> float:
+	return dots() * get_viewport().scaling_3d_scale
+
+
 func _process(delta: float) -> void:
 	if not arrows_held and get_viewport().gui_get_focus_owner() == null and get_window().has_focus():
 		var pushed := Vector2.ZERO

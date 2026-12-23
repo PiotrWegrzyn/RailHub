@@ -13,6 +13,8 @@ const AHEAD := 250.0
 const SHADE_FROM := 1.1
 const TREES_FROM := 0.22
 const FLAT_TO := 0.6
+## From how many pixels a metre thin lines are smoothed, as in the look trial.
+const SMOOTH_FROM := 24.0
 const SHADOWS_FROM := 0.7
 ## How far apart the heights are at which the slope of a mountain is looked for under the pointer, in metres.
 const LOOKED_EVERY := 3.0
@@ -50,6 +52,8 @@ var _air := MapLook.environment()
 var _months_seen := -1
 var _land_seen := -1
 var _built_seen := -1
+## What part of the window's lines the picture was last drawn in (quality.gd).
+var _lines_drawn := 1.0
 var _ready_now := false
 
 
@@ -179,7 +183,7 @@ func drawn() -> bool:
 	var seen := view.seen()
 	# from afar neither is laid
 	for part: Array in [[lines, MapLayers.TRACK_BED], [guideways, MapLayers.TRACK_BED], [crossings, MapLayers.BODIES]]:
-		if view.dots() > MapLayers.FROM[part[1]] and not part[0].done(seen):
+		if view.drawn_dots() > MapLayers.FROM[part[1]] and not part[0].done(seen):
 			return false
 	return land.done(seen) and woods.done() and buildings.pictures.done() and stations.pictures.done()
 
@@ -187,6 +191,8 @@ func drawn() -> bool:
 func _process(_delta: float) -> void:
 	if not _ready_now:
 		return
+	if get_viewport().scaling_3d_scale != _lines_drawn:
+		_look()
 	var now: Dictionary = Core.ask("versions")
 	if now.land != _land_seen:
 		if _land_seen >= 0:
@@ -318,7 +324,8 @@ func _along(one: Dictionary) -> Array:
 
 
 func _look() -> void:
-	var dots := view.dots()
+	var dots := view.drawn_dots()
+	_lines_drawn = get_viewport().scaling_3d_scale
 	var trees := dots > TREES_FROM
 	for part: Node in [marks, lenses]:
 		part.density = view.density()
@@ -333,7 +340,9 @@ func _look() -> void:
 	_sun.shadow_caster_mask = seen
 	get_viewport().mesh_lod_threshold = 1.0 if dots > 4.0 else 4.0 if dots > 1.0 else 10.0
 	_sun.shadow_enabled = dots > SHADOWS_FROM
-	_air.ssao_enabled = dots > MapPictures.UP_TO
+	_air.ssao_enabled = dots > MapPictures.UP_TO and _lines_drawn > Quality.LINES.low
+	# up close thin lines break into dots without it, further off there is far more on the picture
+	get_viewport().msaa_3d = Viewport.MSAA_4X if dots >= SMOOTH_FROM else Viewport.MSAA_DISABLED
 	# on a screen as fine as this the cheaper way looks as good
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if view.density() > 1.5 else Viewport.SCREEN_SPACE_AA_SMAA
 	_sun.directional_shadow_max_distance = view.far
