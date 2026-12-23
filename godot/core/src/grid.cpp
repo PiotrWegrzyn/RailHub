@@ -215,10 +215,12 @@ std::vector<Cell> Grid::track_flanks(Cell cell, int point) const {
     return {track_exit(cell, point - 1).cell, track_exit(cell, (point + 1) % count).cell};
 }
 
+// In the steps numpy takes, so that of two ways turning as much the same one comes out first.
 double Grid::track_turn(int start, int end) const {
     const Point in = track_points()[static_cast<std::size_t>(start)], out = track_points()[static_cast<std::size_t>(end)];
-    const double along = -(in.x * out.x + in.y * out.y) / (std::hypot(in.x, in.y) * std::hypot(out.x, out.y));
-    return std::acos(std::clamp(along, -1.0, 1.0)) * 180 / std::numbers::pi;
+    const double from = std::sqrt(in.x * in.x + in.y * in.y), to = std::sqrt(out.x * out.x + out.y * out.y);
+    const double along = -in.x / from * (out.x / to) + -in.y / from * (out.y / to);
+    return std::acos(std::clamp(along, -1.0, 1.0)) * (180 / std::numbers::pi);
 }
 
 }  // namespace rail
