@@ -147,7 +147,7 @@ ROOM = {
 DEEP = {
     "house": (4.6, 5.0),
     "tenement": (9.1, 6.2),
-    **{f"flats_{kind}": (9.0, 6.6) for kind in ("3", "yellow", "blue")},
+    **{f"flats_{kind}": (9.0, 6.6) for kind in ("3", "yellow", "blue", "green")},
     "flats": (9.25, 6.7),
 }
 """How far a home reaches to either side of its middle, and before and behind it. Lengths of a block of panels stand wall to wall."""

@@ -1388,6 +1388,7 @@ BUILDS: dict[str, Callable[..., None]] = {
     "home_flats_3": panel_block,
     "home_flats_yellow": partial(panel_block, colour=matte(240, 184, 44), number="5"),
     "home_flats_blue": partial(panel_block, colour=matte(52, 118, 170), number="8"),
+    "home_flats_green": partial(panel_block, colour=matte(84, 142, 92), number="12"),
 }
 """The three, and the same in other colours, so that a street of them is not one block over and over."""
 
