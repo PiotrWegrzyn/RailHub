@@ -1,0 +1,52 @@
+// The land of a map: a layer of numbers for each thing known of its cells, row by row.
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "grid.hpp"
+#include "names.gen.hpp"
+
+namespace rail {
+
+struct Ground {
+    Terrain terrain;
+    Vegetation vegetation;
+    Temperature temperature;
+    int height_m;
+    Relief relief;
+    bool stream;  // whether a minor river runs through it
+};
+
+class Land {
+public:
+    explicit Land(const Value& start);
+    Value start() const;
+
+    const Grid& grid() const { return *grid_; }
+    std::shared_ptr<const Grid> shared_grid() const { return grid_; }
+
+    Ground ground(Cell cell) const;
+    Terrain terrain_at(Cell cell) const { return static_cast<Terrain>(terrain[at(cell)]); }
+    // Land the player has not bought, where nothing can be built.
+    bool is_locked(Cell cell) const { return !locked.empty() && locked[at(cell)] != 0; }
+
+    std::string name;
+    Value bounds;  // where the map lies in the world
+    std::vector<std::uint8_t> terrain, vegetation, temperature, relief;
+    // A bit for each edge a minor river runs across, in the order of Grid::edge_normals.
+    std::vector<std::uint8_t> stream;
+    std::vector<std::int16_t> height_m;
+    std::vector<std::uint8_t> locked;
+    // Goes up whenever any of it changes.
+    int version = 0;
+
+private:
+    std::size_t at(Cell cell) const { return static_cast<std::size_t>(grid_->flat(cell)); }
+
+    std::shared_ptr<const Grid> grid_;
+};
+
+}  // namespace rail
