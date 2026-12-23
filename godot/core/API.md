@@ -61,9 +61,9 @@ station can hold), `met` (true for a need)}. Samples of every ⏳ answer of the 
 
 | Name | Takes | Gives |
 |---|---|---|
-| ⏳ `station` | `station` | the station's window: `name`, `level`, `most_level`, `joined`, `town`, `town_shared_with`, `gives`, `gathers`, `cars`, `storage_adds`, `storage_price`, `upgrade_price`, `move_price`, `platforms_left`, `upkeep`, `facilities`, `shed` (as `station_places`), `trains` [{`id`, `name`}], `hands_to` [{`kind`, `count`, `points`, `each`}], `supply` and `demand` [flow], `traffic` [{`good`, `supply` (flow), `needs` [flow], and a list of months each, the running one last: `came`, `unloaded`, `stored`, `at_once`, `handed`, `loaded`}] |
-| ⏳ `stations` | | every station for the lists and the maps: [{`cell`, `at` (x, y of its middle), `name`, `level`, `cars`, `supply` [flow], `demand` [flow]}] |
-| ⏳ `marks` | `good` | where a good is wanted and comes from: [{`cell` (a station's), `wanted`, `comes`}] a month |
+| `station` | `station` | (`joined` and `trains` ⏳ from the trains) the station's window: `name`, `level`, `most_level`, `joined`, `town`, `town_shared_with`, `gives`, `gathers`, `cars`, `storage_adds`, `storage_price`, `upgrade_price`, `move_price`, `platforms_left`, `upkeep`, `facilities`, `shed` (as `station_places`), `trains` [{`id`, `name`}], `hands_to` [{`kind`, `count`, `points`, `each`}], `supply` and `demand` [flow], `traffic` [{`good`, `supply` (flow), `needs` [{`need` (flow), `took`}], and how much went each way as [last month, a month on average over the last three]: `took`, `came`, `unloaded`, `stored`, `at_once`, `handed`, `loaded`}] |
+| `stations` | | every station for the lists and the maps: [{`cell`, `at` (x, y of its middle), `name`, `level`, `cars`, `supply` [flow], `demand` [flow]}] |
+| `marks` | `good` | where a good is wanted and comes from: [{`cell` (a station's), `wanted`, `comes`}] a month |
 
 ## Building and clearing
 
