@@ -79,9 +79,7 @@ def ledger(growth: Growth) -> dict[str, object]:
                 books.last[:, at],
                 [
                     [month[:, at], mood[at] if seen[at] else None]
-                    for month, mood, seen in zip(
-                        books.recent, books.moods, books.seen, strict=True
-                    )
+                    for month, mood, seen in zip(books.recent, books.moods, books.seen, strict=True)
                 ],
             ]
             for kind, books in kept._books.items()

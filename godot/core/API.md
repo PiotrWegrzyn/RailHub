@@ -38,8 +38,21 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 | `open` | | what can be bought and built now: `engines`, `bridges`, `electric`, `maglev`, `quadruple`, `mixed_cars`, `wagons` (the generation), `era` |
 | act `pick_card`, `unpick_card` | `board` ("supply" or "demand"), `tile` | only while `choosing` |
 | act `confirm_cards` | | the year begins; refused while a card can still be picked |
+| `bar` | | what the bar along the top shows: `date`, `day`, `month_name`, `year`, `era`, `era_since`, `lowest_supply`, `paused`, `speed`, `speeds`, `cash`, `month`, `last_month`, `worth` {`cash`, `shares`, `stations`, `track`, `trains`}, `goal` {`difficulty`, `target`, `met`, `reached`, `bankrupt`, `months_left`, `news`: [{`title`, `text`, `bad`, `ends_game`}]}, `title`. Time stands still while there is unread news |
+| act `read_news` | | the player has read the first of `goal.news` |
+| `headlines` | | what history brought as this month began: [{`date`, `title`, `story`, `changes`, `big`}] |
+| `worth_history` | | what the company was worth as each month began: [{`year`, `month`, `worth`}] |
+| `years` | | every year so far: [{`year`, `stations`, `population`, `delivered`: {good: cars}}] |
+| `shares` | | `company`, `lots` (how many are traded at once), `owned`: every kind of building in a cell the player has any of |
+| `shares` | `cell` | the same for each kind of building there, owned or not |
+| act `buy_shares`, `sell_shares` | `cell`, `kind`, `shares` | |
+| act `reserve_goods` | `cell`, `kind`, `on` | their goods wait at the stations for the player's trains alone |
 
 ## Goods, buildings and stations
+
+In C++ `game.module<Trade>()` (`trade/trade.hpp`) keeps what each station holds (`store`) and is asked for
+(`demand`), its town (`town_of`, `same_town`), what goods earn there, the ports and the shares; `trade/making.hpp`
+says what one building makes of given goods and how satisfied it is.
 
 ## Building and clearing
 
