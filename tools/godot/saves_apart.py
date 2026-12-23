@@ -20,7 +20,8 @@ sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE)]
 
 from compare import RAILCORE, parted
 
-NOTES = sorted(f"note_{path.stem}" for path in (HERE / "notes").glob("*.py"))
+# The core's own, too: where signals stand, which it works out again only near what changed.
+NOTES = [*sorted(f"note_{path.stem}" for path in (HERE / "notes").glob("*.py")), "note_signals"]
 # What buildings got and made last month is only shown, and saved in half as many digits.
 ROUNDED = {"note_works": 1e-4, "note_ports": 1e-4}
 FRAMES = 300

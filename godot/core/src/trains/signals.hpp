@@ -4,6 +4,7 @@
 // no other train holds any of it; and of trains waiting on each other in a ring one gives way.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <map>
 #include <memory>
@@ -85,6 +86,8 @@ public:
     // train holding track it needs, if one keeps a stretch from being set; `ask` is the place in the
     // queue it takes if it has to wait.
     Train* let_on(Train& train, int ask, double reach);
+    // Whether a train lost the way set for it as this moment began, its path being another than before.
+    bool lost_way(const Train& train) const { return std::find(loose_.begin(), loose_.end(), &train) != loose_.end(); }
     // How far along its path a train may run on the way set for it, a gap short of the tail of
     // any train going its way ahead of it on track they share, with that train.
     std::pair<double, Train*> limit(Train& train);
@@ -175,6 +178,7 @@ private:
     std::vector<Kept> kept_;
     std::vector<std::pair<Mark, Train*>> leaving_;  // set off from a stop and not yet out of it whole
     std::vector<const Train*> short_;
+    std::vector<Train*> loose_;  // whose way has to be set anew
     bool no_room_ = false;
 };
 
