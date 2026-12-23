@@ -11,6 +11,11 @@ var density := 1.0:
 	set(to):
 		density = to
 		_paint.set_shader_parameter("density", to)
+## How many points of the window up a metre of height shows.
+var rise := 1.0:
+	set(to):
+		rise = to
+		_paint.set_shader_parameter("rise", to)
 var _paint := ShaderMaterial.new()
 var _shown := {}
 
@@ -42,13 +47,13 @@ func _mark(drawn: Drawn, inside: Dictionary, colour: Color, wash: float, line: f
 		var here := land.centres[i]
 		if wash > 0.0:
 			var first := drawn.verts.size()
-			for corner in land.corners:
-				drawn.add(here + corner, Vector2.ZERO, Vector2.ZERO, faint)
-			for k in range(1, land.sides - 1):
-				drawn.index.append_array([first, first + k, first + k + 1])
+			for k in land.sides:
+				drawn.add(here + land.corners[k], land.up_at(i, k), Vector2.ZERO, Vector2.ZERO, faint)
+				drawn.index.append_array([first + k, first + (k + 1) % land.sides, first + land.sides])
+			drawn.add(here, land.up_at(i, land.sides), Vector2.ZERO, Vector2.ZERO, faint)
 		for k in land.sides:
 			if not inside.has(land.beside[i * land.sides + k]):
-				drawn.line(here + land.corners[k], here + land.corners[(k + 1) % land.sides], line, colour)
+				drawn.edge(land, i, k, line, colour)
 
 
 ## Draws a line round each of many cells, even where two lie side by side.
@@ -56,18 +61,33 @@ func each(name_: String, all: Array, colour: Color, line := 1.6) -> void:
 	clear(name_)
 	if all.is_empty():
 		return
-	var drawn := Drawn.new()
+	var one := Drawn.new()
 	for k in land.sides:
-		drawn.line(land.corners[k], land.corners[(k + 1) % land.sides], line, colour)
+		one.line(land.corners[k], land.corners[(k + 1) % land.sides], 0.0, 0.0, line, colour)
+	# in the mountains every cell has corners of its own height
+	var steep := Drawn.new()
+	var flat := PackedInt32Array()
+	for cell: Vector2i in all:
+		var i := land.index_of(cell)
+		if land.relief[i] != MapLand.MOUNTAINS:
+			flat.append(i)
+			continue
+		for k in land.sides:
+			steep.edge(land, i, k, line, colour)
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_2D
-	many.mesh = drawn.mesh()
-	many.instance_count = all.size()
-	for i in all.size():
-		many.set_instance_transform_2d(i, Transform2D(0.0, land.centres[land.index_of(all[i])]))
-	var one := MultiMeshInstance2D.new()
-	one.multimesh = many
-	_put(name_, one)
+	many.mesh = one.mesh()
+	many.instance_count = flat.size()
+	for n in flat.size():
+		many.set_instance_transform_2d(n, Transform2D(0.0, land.centres[flat[n]]))
+	var shown := MultiMeshInstance2D.new()
+	shown.multimesh = many
+	_put(name_, shown)
+	if not steep.verts.is_empty():
+		var beside := MeshInstance2D.new()
+		beside.mesh = steep.mesh()
+		beside.material = _paint
+		shown.add_child(beside)
 
 
 ## Lines from place to place, in metres, `wide` pixels to each side.
@@ -76,7 +96,7 @@ func ways(name_: String, all: Array, colour: Color, wide := 2.0) -> void:
 	var drawn := Drawn.new()
 	for way: PackedVector2Array in all:
 		for k in way.size() - 1:
-			drawn.line(way[k], way[k + 1], wide, colour)
+			drawn.line(way[k], way[k + 1], 0.0, 0.0, wide, colour)
 	_show(name_, drawn)
 
 
@@ -101,18 +121,22 @@ class Drawn:
 	var colours := PackedColorArray()
 	var index := PackedInt32Array()
 
-	func add(at: Vector2, way: Vector2, uv: Vector2, colour: Color) -> void:
+	func add(at: Vector2, up: float, way: Vector2, uv: Vector2, colour: Color, climbs := 0.0) -> void:
 		verts.append(Vector3(at.x, at.y, 0.0))
-		ways.append_array([way.x, way.y])
+		ways.append_array([way.x, way.y, climbs, up])
 		uvs.append(uv)
 		colours.append(colour)
 
-	func line(from: Vector2, to: Vector2, wide: float, colour: Color) -> void:
-		var way := (to - from).normalized()
+	## One edge of a cell, from its corner `k` to the next.
+	func edge(land: MapLand, i: int, k: int, wide: float, colour: Color) -> void:
+		var n := (k + 1) % land.sides
+		line(land.centres[i] + land.corners[k], land.centres[i] + land.corners[n], land.up_at(i, k), land.up_at(i, n), wide, colour)
+
+	func line(from: Vector2, to: Vector2, from_up: float, to_up: float, wide: float, colour: Color) -> void:
 		var first := verts.size()
-		for end: Vector2 in [from, to]:
+		for end: Array in [[from, from_up], [to, to_up]]:
 			for side: float in [-1.0, 1.0]:
-				add(end, way, Vector2(side, wide), colour)
+				add(end[0], end[1], to - from, Vector2(side, wide), colour, to_up - from_up)
 		index.append_array([first, first + 1, first + 2, first + 1, first + 3, first + 2])
 
 	func mesh() -> ArrayMesh:
@@ -124,5 +148,5 @@ class Drawn:
 		arrays[Mesh.ARRAY_COLOR] = colours
 		arrays[Mesh.ARRAY_INDEX] = index
 		var made := ArrayMesh.new()
-		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 		return made

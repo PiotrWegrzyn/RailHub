@@ -160,9 +160,12 @@ func _process(_delta: float) -> void:
 			_unstood.erase(shape)
 
 
-## Whether all that is in the part last looked at stands.
-func done() -> bool:
-	return _order.is_empty() and not _jobs.busy()
+## Whether all the track in a part of the map, in metres, stands.
+func done(part: Rect2) -> bool:
+	for cell: Vector2i in _shape_of:
+		if not _parts.has(_shape_of[cell]) and part.has_point(Core.centre(cell) * Core.METRES):
+			return false
+	return true
 
 
 func _exit_tree() -> void:

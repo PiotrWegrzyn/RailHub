@@ -5,6 +5,7 @@
 #include "../money/money.hpp"
 #include "../money/prices.hpp"
 #include "../tables.hpp"
+#include "../trade/trade.hpp"
 #include "../words.hpp"
 #include "building.hpp"
 #include "sites.hpp"
@@ -138,8 +139,19 @@ void Works::enter_building(Api& api) {
             else
                 ++found->second;
         }
+        const Kinds& kinds = game_.module<Trade>().kinds();
+        Dict bonus;
+        for (const Building& one : game_.built.buildings_at(cell)) {
+            const KindYear& rules = kinds.of(one.kind, game_.clock.year());
+            List needs;
+            for (const auto& [need, amount] : rules.demands)
+                if (find(rules.parts, need) != nullptr) needs.push_back(name_of(need));
+            for (const auto& [need, amount] : rules.bonus) needs.push_back(name_of(need));
+            bonus.set(name_of(one.kind), std::move(needs));
+        }
         return Dict{{"built", listed(counts, [](const auto& one) { return times_over(one.first, one.second); })},
-                    {"room", game_.built.space_left(cell)}};
+                    {"room", game_.built.space_left(cell)},
+                    {"bonus", std::move(bonus)}};
     });
     api.question("bulldoze_quote",
                  [this, told](const Args& args) -> Value { return told(clearing_quote(args.cell("cell"), only_of(args))); });

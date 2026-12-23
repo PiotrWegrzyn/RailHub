@@ -10,6 +10,8 @@ const GROUND: Shader = preload("res://game/map/ground.gdshader")
 const STREAM: Shader = preload("res://game/map/stream.gdshader")
 ## How finely the ground of a hill and of a mountain is cut, from the middle of a cell to its edge.
 const HILL_CUTS := 5
+## As high as any mountain stands, in metres.
+const HIGHEST := 86.0
 const ROCK_CUTS := 7
 const STREAM_WIDE := 4.0
 const STREAM_BANK := 7.5
@@ -36,11 +38,18 @@ var wooded := PackedByteArray()
 var lands := PackedColorArray()
 var streams := PackedInt32Array()
 var warmth := PackedFloat32Array()
+## How far its corners lie from the middle of a cell.
+var reach := 0.0
 var locked := PackedByteArray()
 var level := PackedByteArray()
 var town := PackedByteArray()
 var peaks := PackedFloat32Array()
 var ground := ShaderMaterial.new()
+## How high the ground of each cell stands at its corners and its middle, side by side in its row, for what is
+## laid over the picture to lie on it.
+var ups: ImageTexture
+var _ups: Image
+var _ups_stale := false
 var _ways := PackedVector2Array()
 var _brook := ShaderMaterial.new()
 var _rough := FastNoiseLite.new()
@@ -84,6 +93,9 @@ func read() -> void:
 	for k in corners.size():
 		corners[k] *= Core.METRES
 	sides = corners.size()
+	reach = 0.0
+	for corner in corners:
+		reach = maxf(reach, corner.length())
 	_ways = Core.points("edge_normals")
 	for k in _ways.size():
 		_ways[k] *= Core.METRES / 2.0
@@ -116,6 +128,8 @@ func read() -> void:
 		warmth[i] = [-1.0, 0.0, 1.0][heat[i]]
 		var chance := Vector2(centres[i].x * 0.731, centres[i].y * 0.917)
 		peaks[i] = 34.0 + 34.0 * _chance(chance) if rock else 7.5 + 6.5 * _chance(chance)
+	_ups = Image.create_empty(cols * (sides + 1), rows, false, Image.FORMAT_RF)
+	ups = ImageTexture.create_from_image(_ups)
 	for x in range(0, cols, CHUNK):
 		for y in range(0, rows, CHUNK):
 			_dirty[Vector2i(x, y) / CHUNK] = true
@@ -175,6 +189,11 @@ func height(i: int, p: Vector2) -> float:
 			var foot_b := _corner_height(i, (k + 1) % sides)
 			return _craggy(p, peaks[i] * (1.0 - u - v) + foot_a * u + foot_b * v)
 	return 0.0
+
+
+## How high the ground stands at a corner of a cell, or in its middle past the last.
+func up_at(i: int, corner: int) -> float:
+	return height(i, centres[i] + (corners[corner] * 0.999 if corner < sides else Vector2.ZERO))
 
 
 func _hill(i: int, off: Vector2) -> float:
@@ -238,6 +257,20 @@ func _process(_delta: float) -> void:
 	for one: Array in _jobs.taken():
 		_laying.erase(one[0])
 		_show(one[0], one[1], one[2])
+		_ups.blit_rect(one[3], Rect2i(Vector2i.ZERO, one[3].get_size()), Vector2i(one[0].x * (sides + 1), one[0].y) * CHUNK)
+		_ups_stale = true
+	if _ups_stale:
+		_ups_stale = false
+		ups.update(_ups)
+
+
+## Whether the ground of a part of the map, in metres, lies there as it is now.
+func done(part: Rect2) -> bool:
+	var size := centres[many - 1] / Vector2(cols, rows) * CHUNK
+	for key: Vector2i in _dirty.keys() + _laying.keys():
+		if part.intersects(Rect2(Vector2(key) * size, size)):
+			return false
+	return true
 
 
 func _exit_tree() -> void:
@@ -265,10 +298,13 @@ func _lay(key: Vector2i) -> Array:
 	var uvs := PackedVector2Array()
 	var heats := PackedVector2Array()
 	var index := PackedInt32Array()
-	var brook := [PackedVector3Array(), PackedVector2Array(), PackedInt32Array()]
+	var brook := [PackedVector3Array(), PackedVector2Array(), PackedInt32Array(), PackedColorArray()]
+	var measured := PackedFloat32Array()
 	for y in range(key.y * CHUNK, mini((key.y + 1) * CHUNK, rows)):
 		for x in range(key.x * CHUNK, mini((key.x + 1) * CHUNK, cols)):
 			var i := y * cols + x
+			for k in sides + 1:
+				measured.append(up_at(i, k))
 			var own := lands[i]
 			var here := centres[i]
 			var shade := float(locked[i])
@@ -349,37 +385,51 @@ func _lay(key: Vector2i) -> Array:
 		var up := PackedVector3Array()
 		up.resize(brook[0].size())
 		up.fill(Vector3.UP)
-		brooks = _mesh(brook[0], up, brook[1], brook[2])
-	return [key, land, brooks]
+		brooks = _mesh(brook[0], up, brook[1], brook[2], brook[3])
+	@warning_ignore("integer_division")
+	var tall := measured.size() / (sides + 1) / mini(CHUNK, cols - key.x * CHUNK)
+	return [key, land, brooks, Image.create_from_data(measured.size() / tall, tall, false, Image.FORMAT_RF, measured.to_byte_array())]
 
 
-## A minor river through a cell: from one edge it crosses to the next in one bend, or up to its spring.
 func _run_brook(i: int, brook: Array) -> void:
+	var tone := Color(0.42, 0.42, 0.42) if locked[i] else Color.WHITE
+	for pair: Array in brooks_of(i):
+		for n in pair[0].size():
+			var first: int = brook[0].size()
+			for bank in 2:
+				var p: Vector2 = centres[i] + pair[bank][n]
+				brook[0].append(Vector3(p.x, 0.05, p.y))
+				brook[1].append(Vector2(2.0 * bank - 1.0, 1.0) * Vector2(STREAM_BANK, STREAM_WIDE))
+				brook[3].append(tone)
+			if n > 0:
+				brook[2].append_array([first - 2, first - 1, first, first - 1, first + 1, first])
+
+
+## The minor rivers of a cell from its middle, both banks of each: from one edge one crosses to the next in one
+## bend, or up to its spring.
+func brooks_of(i: int) -> Array[Array]:
 	var outs: Array[Vector2] = []
 	for k in _ways.size():
 		if streams[i] >> k & 1:
 			outs.append(_ways[k])
 	var bend := Vector2(_chance(centres[i]) - 0.5, _chance(centres[i] + Vector2(3, 5)) - 0.5) * 16.0
 	if outs.size() == 2:
-		_band(i, outs[0], outs[0] * 0.45 + bend, outs[1] * 0.45 + bend, outs[1], brook)
-		return
+		return [_banks(outs[0], outs[0] * 0.45 + bend, outs[1] * 0.45 + bend, outs[1])]
+	var found: Array[Array] = []
 	for out in outs:
-		_band(i, out, out * 0.5 + bend, bend * 0.5, Vector2.ZERO, brook)
+		found.append(_banks(out, out * 0.5 + bend, bend * 0.5, Vector2.ZERO))
+	return found
 
 
-func _band(i: int, a: Vector2, b: Vector2, c: Vector2, d: Vector2, brook: Array) -> void:
+static func _banks(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> Array:
 	const STEPS := 12
+	var banks := [PackedVector2Array(), PackedVector2Array()]
 	for n in STEPS + 1:
 		var t := float(n) / STEPS
-		var at := centres[i] + a.bezier_interpolate(b, c, d, t)
 		var way := a.bezier_derivative(b, c, d, clampf(t, 0.02, 0.98)).normalized().orthogonal()
-		var first: int = brook[0].size()
-		for side: float in [-1.0, 1.0]:
-			var p := at + way * side * STREAM_BANK
-			brook[0].append(Vector3(p.x, 0.05, p.y))
-			brook[1].append(Vector2(side * STREAM_BANK, STREAM_WIDE))
-		if n < STEPS:
-			brook[2].append_array([first, first + 1, first + 2, first + 1, first + 3, first + 2])
+		for bank in 2:
+			banks[bank].append(a.bezier_interpolate(b, c, d, t) + way * (2.0 * bank - 1.0) * STREAM_BANK)
+	return banks
 
 
 static func _mesh(verts: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array, index: PackedInt32Array, colours := PackedColorArray(), more := PackedVector2Array()) -> ArrayMesh:

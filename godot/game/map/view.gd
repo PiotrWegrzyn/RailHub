@@ -19,6 +19,8 @@ signal clicked(at: Vector2, button: MouseButton)
 ## The wheel turned by whole notches while something else than the zoom listens to it (`wheel_held`).
 signal wheeled(notches: int)
 
+## How many pixels off its place the map comes to rest there.
+const NEAR_ENOUGH := 0.2
 ## How many pixels the pointer may stray between a click's two ends.
 const SLOP := 4.0
 
@@ -36,6 +38,7 @@ var _wheel := 0.0
 var _span_now := span
 var _target_now := target
 var _dragging := false
+var _dragged_with := MOUSE_BUTTON_NONE
 var _down := Vector2.INF
 
 
@@ -118,11 +121,25 @@ func _process(delta: float) -> void:
 		target.x = clampf(target.x, bounds.position.x, bounds.end.x)
 		target.z = clampf(target.z, bounds.position.y, bounds.end.y)
 	var k := 1.0 - exp(-delta * 14.0)
-	if is_equal_approx(_span_now, span) and _target_now.is_equal_approx(target):
+	if _span_now == span and _target_now == target:
 		return
 	_span_now = lerpf(_span_now, span, k)
 	_target_now = _target_now.lerp(target, k)
+	if absf(_span_now - span) < 1e-4 * span and _target_now.distance_to(target) * dots() < NEAR_ENOUGH:
+		_span_now = span
+		_target_now = target
 	_stand()
+
+
+## A drag goes on wherever the pointer goes until the button is let go, over the windows too.
+func _input(event: InputEvent) -> void:
+	if not _dragging:
+		return
+	if event is InputEventMouseMotion and _down.distance_to(event.position) > SLOP:
+		target += under(event.position - event.relative) - under(event.position)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and not event.pressed and event.button_index == _dragged_with:
+		_dragging = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -139,13 +156,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			_zoom(pow(1.0 / 0.94, notch), event.position)
 		elif event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
-			_dragging = event.pressed and event.button_index != MOUSE_BUTTON_RIGHT
 			if event.pressed:
 				_down = event.position
+				if event.button_index != MOUSE_BUTTON_RIGHT:
+					_dragging = true
+					_dragged_with = event.button_index
 			elif _down.distance_to(event.position) <= SLOP:
 				clicked.emit(event.position, event.button_index)
-	elif event is InputEventMouseMotion and _dragging and _down.distance_to(event.position) > SLOP:
-		target += under(event.position - event.relative) - under(event.position)
 	elif event is InputEventMagnifyGesture:
 		_zoom(1.0 / event.factor, event.position)
 	elif event is InputEventPanGesture:

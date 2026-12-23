@@ -127,6 +127,7 @@ func _fill(ui: Rows) -> bool:
 
 
 func _fill_buildings(ui: Rows, rows: Array) -> bool:
+	var bonus: Dictionary = Core.ask("contents", {"cell": cell}).bonus
 	for row: Dictionary in rows:
 		var line := ui.row({"gap": 8})
 		line.text(row.kind + ("" if row.count == 1 else " x%d" % row.count), "bold", {"colour": Buildings.rarity(row.kind)})
@@ -136,7 +137,7 @@ func _fill_buildings(ui: Rows, rows: Array) -> bool:
 			line.text("%s %s" % [row.mood, Words.percent(row.percent)], "", {"colour": Palette.MOODS[row.mood]})
 		_goods(line, "makes", row.makes + ([row.work.good] if row.work != null else []))
 		_goods(line, "needs", _names(row.needs))
-		_goods(line, "bonus", _names(row.bonus))
+		_goods(line, "bonus", bonus.get(row.kind, []))
 	return not rows.is_empty()
 
 

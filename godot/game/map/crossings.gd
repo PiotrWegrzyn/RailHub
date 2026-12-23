@@ -19,10 +19,12 @@ const WALLS := {"stone": Color(0.62, 0.56, 0.46), "concrete": Color(0.66, 0.65, 
 ## From how far off its middle ballast lies on its deck, by what it is made of.
 const FILL := {"stone": 0.0, "concrete": 0.0, "steel": 72.0, "wood": 76.0}
 
-## The cells each bridge standing now takes.
+## The cells each bridge standing now, or yet to be built, takes.
 var spans := {}
 var _wanted := {}
 var _asked := {}
+## Bridges gone that stand on until those taking their place are built.
+var _until := {}
 var _jobs := MapJobs.new(2)
 
 
@@ -34,13 +36,38 @@ func stand(all: Array, lines: Dictionary) -> void:
 		span.leaving = _leaving(span, lines)
 		_wanted[_key(span)] = span
 	for key: int in spans.keys():
-		if not _wanted.has(key):
+		if _wanted.has(key):
+			continue
+		for next: int in _wanted:
+			if not spans.has(next) and _wanted[next].cells.any(func(cell: Vector2i) -> bool: return cell in spans[key]):
+				_until.get_or_add(next, []).append(key)
+				break
+		if not _until.values().any(func(gone: Array) -> bool: return key in gone):
 			clear(key)
-			spans.erase(key)
+		spans.erase(key)
 	for key: int in _wanted:
 		if not spans.has(key):
 			spans[key] = _wanted[key].cells
 			_asked.erase(key)
+	for next: int in _until.keys():
+		if not _wanted.has(next):
+			_let_go(next)
+
+
+func _let_go(next: int) -> void:
+	for gone: int in _until.get(next, []):
+		if not spans.has(gone):
+			clear(gone)
+	_until.erase(next)
+
+
+func done(part: Rect2) -> bool:
+	for key: int in _wanted:
+		if _by_cell.has(key):
+			continue
+		if part.has_point(Vector2(_wanted[key].line[0], _wanted[key].line[1])):
+			return false
+	return true
 
 
 ## Builds what is not built yet of the bridges in a part of the map, in metres.
@@ -98,6 +125,7 @@ func _process(_delta: float) -> void:
 	for one: Array in _jobs.taken():
 		if not _wanted.has(one[0]):
 			continue
+		_let_go(one[0])
 		for part: Array in one[2]:
 			put(one[0], part[0], Transform3D(Basis.IDENTITY, one[1]), part[1], part[2], part[3])
 
