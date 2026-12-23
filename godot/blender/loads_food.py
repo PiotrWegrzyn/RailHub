@@ -202,7 +202,7 @@ def skep(
 
 
 BLUES = [
-    Paint(c, "paint") for c in ((88, 134, 168), (104, 148, 180), (72, 116, 152), (92, 126, 140))
+    Paint(c, "paint") for c in ((76, 118, 150), (90, 132, 162), (62, 102, 136), (80, 112, 126))
 ]
 
 
@@ -240,7 +240,7 @@ def fish(t: Train, bed: Bed, rng: random.Random) -> None:
                         (
                             s * 0.295 + rng.uniform(-0.02, 0.02),
                             -0.375 + 0.15 * k + rng.uniform(-0.012, 0.012),
-                            z + 0.205 + rng.uniform(0, 0.012),
+                            z + 0.218 + rng.uniform(0, 0.012),
                         )
                     )
                     a_fish(
@@ -257,8 +257,8 @@ def a_fish(t: Train, at: Vector, turn: float, long: float, back: Paint, rng: ran
     """A fish lying on its side: blue along its back, silver below, with its eye, gill and fins."""
     c, s = math.cos(turn), math.sin(turn)
     side = rng.choice((-1, 1))
-    silver = Paint((206, 218, 226), "metal").towards(back, 0.12)
-    tones = [back.shaded(0.72), back, silver.towards(back, 0.3), silver, matte(236, 240, 240)]
+    silver = Paint((196, 210, 220), "metal").towards(back, 0.28)
+    tones = [back.shaded(0.72), back, silver.towards(back, 0.3), silver, matte(206, 218, 226)]
 
     def place(u: float, v: float, w: float) -> Vector:
         u, v = u * long, v * long * side
@@ -1458,21 +1458,36 @@ def link(t: Train, a: Vector, b: Vector, r: float, paint: Paint) -> None:
 
 
 def refined_sugar(t: Train, bed: Bed, rng: random.Random) -> None:
-    """Sugar loaves: white cones standing in their blue paper."""
+    """Sugar loaves: white cones standing in their blue paper. From afar both are nearer the colour of the whole load, as the
+    rows of white tips dance otherwise."""
     white, blue = Paint((248, 247, 244), "paint"), matte(92, 122, 188)
+    amid = matte(132, 154, 198)
     under(t, bed, matte(60, 72, 104), 0.24)
+    span = bed.x - bed.half + 0.02, bed.x + bed.half - 0.02
+    across = -bed.wide + 0.02, bed.wide - 0.02
+    between(t, span, across, bed.z - 0.12, matte(44, 54, 82), amid.shaded(0.85))
     for _, _, x, y in bed.spots(0.43, 0.405, 5):
         at = (x + rng.uniform(-0.012, 0.012), y + rng.uniform(-0.01, 0.01), bed.z - 0.2)
         r, high = 0.192 * rng.uniform(0.95, 1.0), rng.uniform(0.6, 0.72)
         turn = rng.uniform(0, 6)
         wide = lambda h, r=r, high=high: r * (1 - (h / high) ** 1.25 * 0.86)
-        lathe(t, at, [(0.3 * high, wide(0.3 * high) - 0.008), (0.55 * high, wide(0.55 * high)), (0.78 * high, wide(0.78 * high)), (0.93 * high, wide(0.93 * high)), (0.99 * high, 0.3 * wide(0.99 * high))],
-              white, 12, white, turn)  # fmt: skip
-        pleat = lambda a, h, turn=turn: 1 + 0.022 * math.sin(12 * a + turn)
         paper = blue.varied(rng, 0.1)
-        lathe(t, at, [(0, 0.98 * r), (0.2 * high, wide(0.2 * high) + 0.01), (0.42 * high, wide(0.42 * high) + 0.012), (0.44 * high, wide(0.44 * high) + 0.002)],
-              lambda k, i, paper=paper: (paper if k < 2 else paper.shaded(1.3)).shaded(1.08 if i % 2 else 0.92), 12, turn=turn, shape=pleat)  # fmt: skip
+        far = [(h * high, 0.9 * wide(h * high)) for h in (0.1, 0.43, 0.92)]
+        lathe(
+            t,
+            at,
+            far,
+            [amid.towards(paper, 0.4), amid.towards(white, 0.95)],
+            6,
+            turn=turn,
+            top=amid.towards(white, 0.95),
+        )
+        pleat = lambda a, h, turn=turn: 1 + 0.022 * math.sin(12 * a + turn)
         with t.fine():
+            lathe(t, at, [(0.3 * high, wide(0.3 * high) - 0.008), (0.55 * high, wide(0.55 * high)), (0.78 * high, wide(0.78 * high)), (0.93 * high, wide(0.93 * high)), (0.99 * high, 0.3 * wide(0.99 * high))],
+                  white, 12, white, turn)  # fmt: skip
+            lathe(t, at, [(0.08 * high, wide(0.08 * high) + 0.006), (0.42 * high, wide(0.42 * high) + 0.012), (0.44 * high, wide(0.44 * high) + 0.002)],
+                  lambda k, i, paper=paper: (paper if k < 1 else paper.shaded(1.3)).shaded(1.08 if i % 2 else 0.92), 12, turn=turn, shape=pleat)  # fmt: skip
             h = 0.31 * high
             cord(
                 t,
@@ -1702,7 +1717,7 @@ def sake(t: Train, bed: Bed, rng: random.Random) -> None:
         tones = [straw.varied(rng, 0.09) for _ in range(18)]
         with t.tinted(grain((0, 0, 1), 0.16, rng.uniform(0, 50))), t.soft():
             lathe(t, at, line, lambda k, i, tones=tones: tones[i], 18, straw.shaded(0.94))
-        with t.faint(straw.shaded(0.7), 0.4):
+        with t.faint(straw.shaded(0.7), 0.1):
             for h in (0.09, high - 0.11):
                 lathe(
                     t,
@@ -1972,7 +1987,7 @@ def bottles(
                         high * rng.uniform(0.99, 1.01),
                         glass.varied(rng, 0.06),
                         cap,
-                        cap.towards(glass, 0.6),
+                        amid.towards(cap, 0.1),
                         label if outer else None,
                         6 if outer else 5,
                         neck,
@@ -1999,14 +2014,14 @@ def vodka(t: Train, bed: Bed, rng: random.Random) -> None:
         matte(196, 48, 48),
         "VODKA",
         matte(244, 238, 226),
-        matte(150, 128, 132),
+        matte(174, 172, 176),
     )
 
 
 def cola(t: Train, bed: Bed, rng: random.Random) -> None:
     """Red crates of brown bottles with red labels."""
     bottles(t, bed, rng, Paint((88, 50, 36), "gloss"), matte(208, 42, 44), Paint((232, 228, 220), "paint"), matte(184, 44, 44), matte(240, 234, 222), "COLA", matte(190, 34, 38),
-            matte(76, 43, 31), 0.38, 0.5)  # fmt: skip
+            matte(92, 53, 38), 0.38, 0.5)  # fmt: skip
 
 
 FOOD = {

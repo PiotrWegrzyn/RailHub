@@ -60,8 +60,8 @@ from train_people import (
 )
 from wagon_kit import flatten
 
-UMBER = Paint((124, 74, 48), "gloss")
-CREAM = Paint((244, 224, 172), "gloss")
+UMBER = Paint((106, 57, 33), "gloss")
+CREAM = Paint((242, 216, 154), "gloss")
 FROSTED = Paint((206, 214, 214), "glass")
 PLUSH = Paint((140, 44, 42), "matte")
 WALNUT = Paint((92, 58, 38))
