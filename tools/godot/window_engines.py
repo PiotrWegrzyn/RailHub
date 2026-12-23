@@ -15,22 +15,24 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from railroads.catalogue import (  # noqa: E402
+from railroads.catalogue import (
     FIGURE_TIPS,
     ORIGIN_FIGURES,
     cars_pulled,
     engine_figures,
 )
-from railroads.sim.grids import HexGrid  # noqa: E402
-from railroads.sim.trains import ENGINES, OPENED_BY  # noqa: E402
-from railroads.ui.buy_train import FIGURE_ICONS, opened_by  # noqa: E402
-from railroads.ui.engine_guide import GUIDE, story  # noqa: E402
-from railroads.ui.loading_guide import LOADING_GUIDE  # noqa: E402
-from railroads.ui.pixel.projection import PixelProjection  # noqa: E402
-from railroads.ui.pixel.train_layer import engine_picture  # noqa: E402
-from railroads.ui.pixel.trains import GrownTrainSprites  # noqa: E402
-from railroads.ui.pixel.trains import liveries_of  # noqa: E402
-from railroads.ui.train_texts import engine_summary, engines_by_kind  # noqa: E402
+from railroads.sim.grids import HexGrid
+from railroads.sim.trains import ENGINES, OPENED_BY
+from railroads.ui.buy_train import FIGURE_ICONS, opened_by
+from railroads.ui.engine_guide import GUIDE, story
+from railroads.ui.loading_guide import LOADING_GUIDE
+from railroads.ui.pixel.projection import PixelProjection
+from railroads.ui.pixel.train_layer import engine_picture
+from railroads.ui.pixel.trains import (
+    GrownTrainSprites,
+    liveries_of,
+)
+from railroads.ui.train_texts import engine_summary, engines_by_kind
 
 WINDOWS = ROOT / "godot" / "game" / "windows"
 TIMES = 24

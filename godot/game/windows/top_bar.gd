@@ -161,13 +161,13 @@ func _fill_keys() -> void:
 
 
 func pause() -> void:
-	Answers.act("set_paused", {"paused": not told.paused})
+	Answers.act("pause", {"paused": not told.paused})
 	refresh()
 
 
 func run_at(speed: float) -> void:
-	Answers.act("set_speed", {"speed": speed})
-	Answers.act("set_paused", {"paused": false})
+	Answers.act("speed", {"speed": speed})
+	Answers.act("pause", {"paused": false})
 	refresh()
 
 
@@ -175,7 +175,7 @@ func run_at(speed: float) -> void:
 func faster(by: int) -> void:
 	var speeds: Array = told.speeds
 	var at := clampi(speeds.find(told.speed) + by, 0, speeds.size() - 1)
-	Answers.act("set_speed", {"speed": speeds[at]})
+	Answers.act("speed", {"speed": speeds[at]})
 	refresh()
 
 

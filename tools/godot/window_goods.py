@@ -10,9 +10,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from railroads.sim.goods import FITS, HANDED_OUT, WIRED, Good, Need  # noqa: E402
-from railroads.sim.trains import GOOD_KG, SELF_COUNTED, UNIT_KG, unit_name  # noqa: E402
-from railroads.ui.theme import GOOD_COLORS, badges_of  # noqa: E402
+from railroads.sim.goods import FITS, HANDED_OUT, WIRED, Good, Need
+from railroads.sim.trains import GOOD_KG, SELF_COUNTED, UNIT_KG, unit_name
+from railroads.ui.theme import GOOD_COLORS, badges_of
 
 OUT = ROOT / "godot" / "game" / "windows" / "icons" / "goods.json"
 

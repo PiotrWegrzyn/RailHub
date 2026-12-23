@@ -13,7 +13,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from railroads.ui.glyphs import Glyph, glyph_pixels  # noqa: E402
+from railroads.ui.glyphs import Glyph, glyph_pixels
 
 OUT = ROOT / "godot" / "game" / "windows" / "textures"
 ICONS = OUT.parent / "icons"
