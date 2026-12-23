@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(Path(__file__).parent)]
 
 import numpy as np
+from mended import mend
 from plain import plain
 from start import opened
 
@@ -58,10 +59,11 @@ def month(saved: SavedGame, trade: bool = True) -> None:
     if begun == 0:
         growth.history.close_year(growth.year - 1, len(railway.stations()), growth.population())
         railway.new_year(growth.year)
+    # A new era's cars make room in the stations as it begins, not only after its first month's trade.
+    railway.year = growth.year
     if trade:
         finish(growth._trade_steps())
     else:
-        railway.year = growth.year
         railway.finances.close_month(railway.year)
         railway._supply_facilities()
         upkeep = sum(railway.station_upkeep(station) for station in railway.stations())
@@ -100,6 +102,7 @@ def main() -> None:
     if asked.no_trains:
         saved.game.railway.trains.clear()
     still_history(saved)
+    mend()
     # A save from before a building's passengers changed still counts the old ones.
     saved.game.growth.towns.sending[:] = saved.game.growth.sending()
     saved.clock.seconds = 0.0
