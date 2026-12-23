@@ -46,6 +46,10 @@ public:
     };
     std::vector<std::pair<std::size_t, std::vector<Gathered>>> gathering(Train& train);
 
+    // Which of its cars a train standing at a stop waits to fill, and which stay behind there; those of
+    // a train that waits for none are all left out.
+    void look_over(const Train& train, const Stop& stop, std::vector<char>& waited, std::vector<char>& left) const;
+
     // Where the cars taken on at a stop are bound: the next that isn't only for refuelling.
     std::optional<Cell> next_cell(const Train& train, const Stop& stop) const;
     bool boards(const Train& train, const Stop& stop, Good good) const;

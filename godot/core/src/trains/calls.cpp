@@ -251,6 +251,12 @@ std::vector<std::pair<std::size_t, std::vector<Calls::Gathered>>> Calls::gatheri
     return found;
 }
 
+void Calls::look_over(const Train& train, const Stop& stop, std::vector<char>& waited, std::vector<char>& left) const {
+    waited = waited_for(train, stop);
+    if (std::ranges::find(waited, 1) == waited.end()) return;
+    for (const Room& one : rooms(train, stop)) left[one.car] = one.goods.empty();
+}
+
 std::pair<std::vector<Car>, std::vector<Car>> Calls::match_cars(std::vector<Car> cars, const std::vector<Asked>& wanted,
                                                                 const Engine& engine) const {
     const Rolling& rolling = trains_.rolling();

@@ -136,9 +136,30 @@ private:
     std::vector<Cell> cells_of(Cell stop) const;  // of the station a stop is at
     Cell main_of(Cell stop) const { return built().main_station(stop).value_or(stop); }
     bool outside(const Way& way, std::size_t stretch);  // whether a stretch of a way is outside stops
+    void number_trains();
+
+    // ---- what the windows ask (asked.cpp) and do (told.cpp)
     void enter_questions(Api& api);
     void enter_actions(Api& api);
-    void number_trains();
+    Train& train_in(const Args& args);
+    Schedule& schedule_in(const Args& args);
+    std::string shown(const std::string& status) const;  // with the trains it names called by their titles
+    std::string standing(Train& train);  // why it stands, and how near a car waiting for a good is to full
+    std::string leg_warning(const std::vector<Stop>& stops, std::size_t index, double leg, const Engine& engine);
+    std::string warning(const Train& train);
+    std::vector<std::pair<std::size_t, double>> long_legs(const std::vector<Stop>& stops, const Engine& engine);
+    std::string none_on_sale(const Schedule& schedule);
+    Dict about(Train& train);  // as both the list and its own page show it
+    List cars_of(Train& train);
+    Value told_list();
+    Value told(Train& train);
+    Value told(Schedule& schedule, int asking);
+    Value told_schedules();
+    // A stop of a schedule through a train standing in for it: its stops, behind the engine that
+    // sets how many cars and how much weight a stop can take.
+    Dict told_stop(Schedule& schedule, const Train& view, std::size_t number, const Engine& fuel, int asking);
+    std::vector<std::pair<Good, double>> brought_in(const Train& view, std::size_t number) const;
+    Value told_route(const std::vector<Stop>& stops, const Engine& engine, const std::vector<Train*>& riders);
 
     Game& game_;
     std::vector<std::unique_ptr<Train>> trains_;
