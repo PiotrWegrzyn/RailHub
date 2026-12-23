@@ -1150,13 +1150,11 @@ func _camera() -> void:
 	var rect := ColorRect.new()
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/tiltshift.gdshader")
-	if shot == "far":
-		mat.set_shader_parameter("strength", 1.6)
-		mat.set_shader_parameter("band", 0.3)
+	mat.shader = load("res://shaders/edges.gdshader")
 	rect.material = mat
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(rect)
+	# the tools in the notes still ask for it by the name of the blur that it once was
 	if not "tilt" in off:
 		add_child(layer)
 	if "msaa" in off:
