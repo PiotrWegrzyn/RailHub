@@ -92,6 +92,9 @@ var train_at := Vector3.ZERO
 ## thinner than one breaks into dots.
 const FINE_SIZE := 24.0
 var fine_shown := true
+## At those zooms the picture is smoothed four times over as well, or thin rods and lines break into steps; further off
+## there is far more on it and SMAA is enough. `--msaa` and `--off=msaa` set one smoothing for every zoom.
+var smooth_by_zoom := true
 ## Buildings and vehicles are drawn whole at every zoom: the simplified meshes the importer makes leave out thin
 ## roofs and sheets, and with a camera standing this far off the shadows come from the simplest of them.
 const WHOLE := 100.0
@@ -145,6 +148,7 @@ func _ready() -> void:
 			get_viewport().scaling_3d_scale = float(arg.substr(10))
 		elif arg.begins_with("--msaa="):
 			get_viewport().msaa_3d = int(arg.substr(7)) as Viewport.MSAA
+			smooth_by_zoom = false
 		elif arg == "--squares":
 			squares = true
 		elif arg == "--iso":
@@ -175,6 +179,8 @@ func _ready() -> void:
 			bench = true
 		elif arg.begins_with("--off="):
 			off = arg.substr(6).split(",")
+			if "msaa" in off:
+				smooth_by_zoom = false
 	if iso and not squares and not yaw_given:
 		view_yaw = deg_to_rad(45.0)
 	if layout_path != "":
@@ -1375,6 +1381,8 @@ func _fit_depth() -> void:
 
 func _show_fine() -> void:
 	var shows := get_viewport().get_visible_rect().size.y >= cam.size * FINE_SIZE
+	if smooth_by_zoom:
+		get_viewport().msaa_3d = Viewport.MSAA_4X if shows else Viewport.MSAA_DISABLED
 	if shows != fine_shown:
 		fine_shown = shows
 		get_tree().set_group("fine", "visible", shows)
