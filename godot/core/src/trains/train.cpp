@@ -142,6 +142,15 @@ int Train::onward(int index) const {
     return (index + 1) % count;
 }
 
+int Train::before(int index) const {
+    const int count = static_cast<int>(stops.size());
+    for (int step = 1; step <= count; ++step) {
+        const int earlier = (index - step + count) % count;
+        if (!stops[static_cast<std::size_t>(earlier)].refuel_only) return earlier;
+    }
+    return (index - 1 + count) % count;
+}
+
 void Train::restart() {
     platform.reset();
     heading = 1;
