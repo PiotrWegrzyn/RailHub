@@ -50,7 +50,8 @@ std::vector<Facility> by_name(const std::set<Facility>& facilities) {
 Trade::Trade(Game& game)
     : game_(game),
       kinds_(game.module<Boards>(), in_eastern_bloc(game.land.bounds)),
-      ports_(game.built, game.module<Boards>(), [this](Cell cell, BuildingKind kind) { return owners_.controls({kind, cell}); }),
+      ports_(game.land, game.built, game.module<Boards>(), kinds_,
+             [this](Cell cell, BuildingKind kind) { return owners_.controls({kind, cell}); }),
       owners_(game, kinds_, ports_, ledger_),
       economy_(game, kinds_, ports_, owners_),
       towns_(game.land, game.built) {}
@@ -71,6 +72,8 @@ void Trade::load(const Dict& start) {
     const Value& pilgrims = (*read)["pilgrims"];
     pilgrims_ = {static_cast<int>(pilgrims["town"].integer()), static_cast<int>(pilgrims["months"].integer()),
                  pilgrims["pay"].real()};
+    // Towns counted anew have other numbers.
+    if (!(*read)["towns"] && pilgrims_.months > 0) pilgrims_.town = pilgrims_town();
 }
 
 void Trade::save(Dict& start) const {
@@ -88,6 +91,15 @@ void Trade::save(Dict& start) const {
                               })},
                              {"pilgrims", Dict{{"town", pilgrims_.town}, {"months", pilgrims_.months},
                                                 {"pay", pilgrims_.pay}}}});
+}
+
+// The towns are counted anew, and the ports begin a month with what they give and want now.
+void Trade::moved(Dict& saved, const Move& move) const {
+    Dict& trade = saved["trade"].dict();
+    trade.set("towns", Value());
+    trade.set("towns_of", List());
+    for (Value& port : trade["ports"].list()) port.dict().set("month", Value());
+    Economy::move(trade["economy"].dict(), move);
 }
 
 void Trade::enter(Api& api) {
@@ -256,17 +268,21 @@ Needs Trade::wanted_around(Cell station) {
 }
 
 void Trade::lead_pilgrims(const Turn& turn) {
-    static const int NEAR = static_cast<int>(table("station_trade", "TOWN_NEAR").integer());
     if (pilgrims_.months > 0 && --pilgrims_.months == 0) pilgrims_ = {};
     for (const Event& event : events()) {
         if (event.year != turn.year || event.month != turn.month || event.pilgrims == 1.0) continue;
         if (event.east_only && !kinds_.east()) continue;
-        std::optional<Cell> stands;
-        for (const Cell cell : game_.built.cells())
-            for (const Building& one : game_.built.buildings_at(cell))
-                if (one.kind == BuildingKind::ST_PETERS && (!stands || cell < *stands)) stands = cell;
-        pilgrims_ = {stands ? towns_.most_in(game_.land.grid().within(*stands, NEAR)) : 0, pilgrim_months(), event.pilgrims};
+        pilgrims_ = {pilgrims_town(), pilgrim_months(), event.pilgrims};
     }
+}
+
+int Trade::pilgrims_town() const {
+    static const int NEAR = static_cast<int>(table("station_trade", "TOWN_NEAR").integer());
+    std::optional<Cell> stands;
+    for (const Cell cell : game_.built.cells())
+        for (const Building& one : game_.built.buildings_at(cell))
+            if (one.kind == BuildingKind::ST_PETERS && (!stands || cell < *stands)) stands = cell;
+    return stands ? towns_.most_in(game_.land.grid().within(*stands, NEAR)) : 0;
 }
 
 int Trade::town_of(Cell station) {

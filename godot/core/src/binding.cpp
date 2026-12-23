@@ -325,6 +325,7 @@ const std::vector<Method>& methods() {
          [](RailCore& core, const Given& given) -> Value {
              std::string trouble;
              Value answer = core.open().api.act(given[0].text(), given_args(given), trouble);
+             rail::gone_on(core.game);
              core.tell(trouble);
              return answer;
          }},

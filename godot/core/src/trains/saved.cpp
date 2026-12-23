@@ -41,6 +41,18 @@ Value or_null(const std::optional<T>& one) {
 
 std::optional<Cell> cell_or_none(const Value& read) { return read.is_null() ? std::nullopt : std::optional(read.cell()); }
 
+void move_points(Value& points, const Move& move) {
+    for (Value& point : points.list()) point = as_value(move.point(point_from(point)));
+}
+
+// The point of a train's way that has this mark: its mark elsewhere is not that of the rounded one moved.
+Point unrounded(Mark mark, const Train& train) {
+    if (train.path)
+        for (const Point& point : train.path->points)
+            if (mark_of(point) == mark) return point;
+    return mark.point();
+}
+
 Value as_value(const Car& car) {
     return Dict{{"good", name_of(car.good)},
                 {"load", car.load},
@@ -224,6 +236,27 @@ void Trains::load(const Dict& start) {
     number_trains();
     std::size_t k = 0;
     for (const Value& one : read["trains"].list()) trains_[k++]->giving_way = named(one["giving_way"].text());
+}
+
+// Every way over the track is looked at again there, and trains take the track they hold anew.
+void Trains::moved(Dict& saved, const Move& move) const {
+    Dict& kept = saved["trains"].dict();
+    for (Value& schedule : kept["schedules"].list()) schedule.dict().set("planned", false);
+    std::size_t k = 0;
+    for (Value& one : kept["trains"].list()) {
+        const Train& now = *trains_[k++];
+        Dict& train = one.dict();
+        List& claims = train["claims"].list();
+        for (std::size_t c = 0; c < claims.size(); ++c) {
+            const Pass& pass = now.claims[c].pass;
+            claims[c].list()[1] = as_value(move.point(unrounded(pass.entry, now)));
+            claims[c].list()[2] = as_value(move.point(unrounded(pass.exit, now)));
+        }
+        for (const char* way : {"path", "came_by"})
+            if (Value& points = train[way]; points) move_points(points.dict()["points"], move);
+        train.set("claims_for_path", false);
+        train.set("laid", false);
+    }
 }
 
 void Trains::save(Dict& start) const {

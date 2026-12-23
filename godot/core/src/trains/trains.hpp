@@ -40,6 +40,7 @@ public:
     void month(const Turn& turn) override;
     void station_moved(Cell from, Cell to) override;
     void station_gone(Cell station) override;
+    void moved(Dict& saved, const Move& move) const override;
 
     // ---- what the other parts of the rules ask
 

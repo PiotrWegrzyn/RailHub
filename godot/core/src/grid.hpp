@@ -54,12 +54,14 @@ public:
 
     virtual Point size() const = 0;
     virtual Point centre(Cell cell) const = 0;
+    virtual double row_step() const = 0;  // how far the middles of a row lie south of those of the row above
     // The cell under a point; it can lie outside the map.
     virtual Cell cell_at(double x, double y) const = 0;
     virtual std::vector<Point> corners(Cell cell) const = 0;
 
     // The cells sharing an edge with this one, always in the same order.
     std::vector<Cell> neighbours(Cell cell) const;
+    virtual int steps_between(Cell one, Cell other) const = 0;  // from cell to neighbouring cell
     // Every cell at most `steps` steps away, itself first, then ring by ring: goods are handed out
     // in this order.
     std::vector<Near> within(Cell cell, int steps) const;

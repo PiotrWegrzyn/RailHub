@@ -29,6 +29,7 @@ public:
     void station_built(Cell station) override;
     void station_moved(Cell from, Cell to) override;
     void station_gone(Cell station) override;
+    void moved(Dict& saved, const Move& move) const override;
 
     const Kinds& kinds() const { return kinds_; }
     Ports& ports() { return ports_; }
@@ -77,6 +78,7 @@ private:
         double pay = 1.0;
     };
     void lead_pilgrims(const Turn& turn);
+    int pilgrims_town() const;
     // What each station joined to another brings to a month's trade; and once that is over, puts into the
     // stations what they gathered, takes out what they handed out, and tells the ports and the books.
     std::vector<StationMonth> orders();
