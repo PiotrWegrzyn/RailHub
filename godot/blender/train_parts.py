@@ -272,13 +272,14 @@ def leaf_spring(
     top: Paint | None = None,
     short: float = 0.36,
     eyes: bool = True,
+    bends: int = 10,
 ) -> None:
     """A leaf spring on the left side, y between two places, that hangs by the ends of its longest leaf and carries its
     load in the middle, every leaf drawn.
 
     Its pins stand at `eye` high, `reach` out from the middle, and the buckle round its middle from one height to another.
     `short` is how long the lowest leaf is beside the longest. `line` edges the outer leaves and the buckle, as on a lined
-    out engine, and `top` paints what faces up.
+    out engine, and `top` paints what faces up. Each leaf is made of so many straight `bends`.
     """
     y0, y1 = y
     low, high = buckle
@@ -288,7 +289,7 @@ def leaf_spring(
     dark = paint.shaded(0.42)
     top = top or paint
 
-    def sheet_of(a: float, z0: float, z1: float, n: int = 10) -> Outline:
+    def sheet_of(a: float, z0: float, z1: float, n: int = bends) -> Outline:
         spots = [-a + 2 * a * k / n for k in range(n + 1)]
         under = [(x + u, z0 + lift * u * u) for u in spots]
         return under + [(x + u, z1 + lift * u * u) for u in spots[::-1]]
@@ -355,6 +356,7 @@ def hangers(
     paint: Paint,
     wide: float = 0.05,
     thick: float = 0.014,
+    sides: int = 14,
 ) -> None:
     """The flat links, two to an end, that a spring of `leaf_spring` hangs from or stands on, down to a pin at `foot`."""
     y0, y1 = y
@@ -365,7 +367,7 @@ def hangers(
         for z, big in ((eye, 0.034), (foot, 0.03)):
             for a, out in ((y0 - 0.004 - thick, -1), (y1 + 0.004 + thick, 1)):
                 head = [(0.0, 0.0), (0.0, big), (0.016, big), (0.021, big * 0.8), (0.021, 0.0)]
-                t.turned((at, a, z), (at, a + out, z), head, paint, 14, caps=False)
+                t.turned((at, a, z), (at, a + out, z), head, paint, sides, caps=False)
         t.tube((at, y0, foot), (at, y1, foot), 0.02, paint, 10)
 
 
