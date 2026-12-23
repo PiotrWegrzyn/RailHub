@@ -24,10 +24,16 @@ struct Slot {
 };
 
 struct Port {
+    // What it gives, takes and has room to store of what it ships in a month.
+    struct Trading {
+        Amounts<Good> gives;
+        Amounts<Need> takes, stores;
+    };
     std::vector<Slot> slots;
     std::vector<std::pair<Good, Cell>> ships;  // what it ships, and to where
     Amounts<Good> store;                       // it holds to ship
     Amounts<Good> landed;                      // from ships, to give out
+    Trading month;  // this month, as its trade began: ships and picks since count from the next one on
 };
 
 Need need_of(Good good);  // the need a port takes a good by
@@ -47,8 +53,10 @@ public:
 
     double amount(const Slot& slot) const;  // it gives or takes in a month this year
     double load_of(Good good) const;        // a ship carries in a month this year
-    // What the port in a cell gives a month, landed from ships too, takes, and has room to store of
-    // what it ships.
+    // Has every port trade for a month in what it gives, takes and has room for now.
+    void begin_month();
+    // What the port in a cell gives a month as it stands, landed from ships too, takes, and has room to store
+    // of what it ships.
     Amounts<Good> gives_at(Cell cell) const;
     Amounts<Need> takes_at(Cell cell) const;
     Amounts<Need> stores_at(Cell cell) const;

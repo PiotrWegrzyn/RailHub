@@ -50,15 +50,17 @@ void set(Amounts<Key>& amounts, Key key, double amount) {
     amounts.emplace_back(key, amount);
 }
 
-Dict as_dict(const Amounts<Good>& amounts) {
+template <class Key>
+Dict as_dict(const Amounts<Key>& amounts) {
     Dict found;
-    for (const auto& [good, amount] : amounts) found.set(name_of(good), amount);
+    for (const auto& [one, amount] : amounts) found.set(name_of(one), amount);
     return found;
 }
 
-Amounts<Good> amounts_from(const Value& read) {
-    Amounts<Good> found;
-    for (const auto& [name, amount] : read.dict()) found.emplace_back(named<Good>(name), amount.real());
+template <class Key>
+Amounts<Key> amounts_from(const Value& read) {
+    Amounts<Key> found;
+    for (const auto& [name, amount] : read.dict()) found.emplace_back(named<Key>(name), amount.real());
     return found;
 }
 
@@ -74,8 +76,10 @@ void Ports::load(const Value& read) {
             port.slots.push_back({named<Good>(slot["good"].text()), named<Tier>(slot["tier"].text()),
                                   slot["gives"].truth(), slot["picked"].truth()});
         for (const auto& [good, to] : one["ships"].dict()) port.ships.emplace_back(named<Good>(good), to.cell());
-        port.store = amounts_from(one["store"]);
-        port.landed = amounts_from(one["landed"]);
+        port.store = amounts_from<Good>(one["store"]);
+        port.landed = amounts_from<Good>(one["landed"]);
+        const Value& month = one["month"];
+        port.month = {amounts_from<Good>(month["gives"]), amounts_from<Need>(month["takes"]), amounts_from<Need>(month["stores"])};
         at_.emplace_back(one["cell"].cell(), std::move(port));
     }
 }
@@ -95,7 +99,10 @@ Value Ports::value() const {
                                      })},
                     {"ships", std::move(ships)},
                     {"store", as_dict(port.store)},
-                    {"landed", as_dict(port.landed)}};
+                    {"landed", as_dict(port.landed)},
+                    {"month", Dict{{"gives", as_dict(port.month.gives)},
+                                   {"takes", as_dict(port.month.takes)},
+                                   {"stores", as_dict(port.month.stores)}}}};
     });
 }
 
@@ -150,6 +157,11 @@ double Ports::amount(const Slot& slot) const {
 double Ports::load_of(Good good) const {
     static const double WAGONS = table("ports", "SHIP_WAGONS").real();
     return WAGONS * car_size(good, boards_.wagons());
+}
+
+void Ports::begin_month() {
+    follow();
+    for (auto& [cell, port] : at_) port.month = {gives_at(cell), takes_at(cell), stores_at(cell)};
 }
 
 Amounts<Good> Ports::gives_at(Cell cell) const {

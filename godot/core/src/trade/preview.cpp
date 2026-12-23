@@ -43,7 +43,9 @@ void Trade::try_month(Cell cell, Goods& gathers, Needs& short_of) {
     empty.generation = boards.wagons();
     for (const Good good : all_of<Good>()) fresh.room[good] = empty.limit(good);
 
-    Market trial = economy_.apart(cells);
+    Ports ports = ports_;
+    ports.begin_month();
+    Market trial = economy_.apart(cells, ports);
     for (StationMonth& one : stations) one.post = &trial.post(one.station, places.reach(one.station), game_.built);
     MonthOfTrade month(trial, boards, stations);
     month.exchange();

@@ -193,9 +193,12 @@ void Market::fill(Group& group, const Kinds& kinds, const Ports& ports, std::vec
             found.asks = true;
             return found;
         };
-        for (const auto& [need, amount] : ports.takes_at(group.cell)) want(need).month += group.count * amount;
-        for (const auto& [need, amount] : ports.stores_at(group.cell)) want(need).more += group.count * amount;
-        for (const auto& [good, amount] : ports.gives_at(group.cell))
+        static const Port::Trading NOTHING;
+        const Port* port = ports.at(group.cell);
+        const Port::Trading& month = port == nullptr ? NOTHING : port->month;
+        for (const auto& [need, amount] : month.takes) want(need).month += group.count * amount;
+        for (const auto& [need, amount] : month.stores) want(need).more += group.count * amount;
+        for (const auto& [good, amount] : month.gives)
             found_or_added(made, static_cast<std::size_t>(group.makes.first), good, &Make::good).most = group.count * amount;
     }
     group.wants.last = size_of(taken);

@@ -57,9 +57,9 @@ const Market::Post& Economy::post(Cell station) {
     return market_.post(station, game_.module<Works>().stations().reach(station), game_.built);
 }
 
-Market Economy::apart(const std::vector<Cell>& cells) {
+Market Economy::apart(const std::vector<Cell>& cells, const Ports& ports) {
     refresh(false);
-    return market_.apart(cells, game_.built, kinds_, ports_);
+    return market_.apart(cells, game_.built, kinds_, ports);
 }
 
 void Economy::trade(std::vector<StationMonth>& stations) {

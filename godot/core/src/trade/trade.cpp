@@ -124,6 +124,7 @@ void Trade::month(const Turn& turn) {
         kinds_.forget();
         economy_.forget();
     }
+    ports_.begin_month();
     std::vector<StationMonth> stations = orders();
     economy_.trade(stations);
     settle_ports();
