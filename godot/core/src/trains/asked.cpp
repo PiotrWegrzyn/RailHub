@@ -202,6 +202,7 @@ Value Trains::told_list() {
         double price = 0.0, least = 0.0;
     };
     std::vector<std::pair<const Engine*, Alike>> newer;
+    std::map<const Engine*, std::vector<const Engine*>> swaps;
     for (const auto& one : trains_) {
         Train& train = *one;
         Dict told = about(train);
@@ -219,7 +220,9 @@ Value Trains::told_list() {
             if (std::ranges::find(calls, stop.cell) == calls.end()) calls.push_back(stop.cell);
         told.set("calls_cells", listed(calls, [](Cell cell) { return cell; }));
         Dict upgraded;
-        for (const Engine* engine : upgrades(train)) {
+        const auto [swap, unknown] = swaps.try_emplace(train.engine);
+        if (unknown) swap->second = upgrades(*train.engine);
+        for (const Engine* engine : swap->second) {
             const double price = swap_price(train, *engine);
             upgraded.set(engine->name, price);
             auto same = std::ranges::find(newer, engine, [](const auto& each) { return each.first; });
