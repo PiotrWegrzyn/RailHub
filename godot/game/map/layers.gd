@@ -1,0 +1,29 @@
+class_name MapLayers
+extends RefCounted
+## What of the map shows from how near: each thing is on one layer, and the camera sees only those that
+## its zoom calls for.
+
+const ALWAYS := 1
+const BODIES := 2
+const FINE := 4
+const PLANTS := 8
+const DOTS := 16
+const TRACK_BAND := 32
+const TRACK_BARS := 64
+const TRACK_SOLID := 128
+const TRACK_SMALL := 256
+const TRACK_BED := 512
+
+## From how many pixels a metre each shows, and up to how many.
+const FROM := {
+	BODIES: 0.30, FINE: 9.0, PLANTS: 5.0, TRACK_BED: 1.2, TRACK_BARS: 1.2, TRACK_SOLID: 32.0, TRACK_SMALL: 40.0,
+}
+const TO := {DOTS: 0.30, TRACK_BAND: 1.2, TRACK_BARS: 32.0}
+
+
+static func seen_at(dots: float) -> int:
+	var found := ALWAYS
+	for one: int in [BODIES, FINE, PLANTS, DOTS, TRACK_BAND, TRACK_BARS, TRACK_SOLID, TRACK_SMALL, TRACK_BED]:
+		if dots >= FROM.get(one, 0.0) and dots < TO.get(one, INF):
+			found |= one
+	return found
