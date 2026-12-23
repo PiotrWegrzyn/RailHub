@@ -1,0 +1,11 @@
+{
+"SECONDS_PER_MONTH":150.0,
+"QUARTER":3,
+"MONTHS_PER_YEAR":12,
+"FIRST_RAILWAY_YEAR":1804,
+"START_YEAR":1850,
+"HISTORY_START":850,
+"END_YEAR":2050,
+"SPEEDS":[1,2,3,6,10],
+"MONTH_NAMES":["January","February","March","April","May","June","July","August","September","October","November","December"]
+}

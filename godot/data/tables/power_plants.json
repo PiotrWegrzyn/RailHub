@@ -1,0 +1,9 @@
+{
+"PLANT_FUEL":{"power plant":"coal","diesel power plant":"fuel","gas power plant":"gas"},
+"ELECTRICITY_PER_POINT":10.0,
+"ELECTRIFICATION":[1880,2030],
+"PLANT_APART":6,
+"FUEL_REACH":10,
+"PLACE_STEPS":8,
+"PLANT_TOWNS":12
+}

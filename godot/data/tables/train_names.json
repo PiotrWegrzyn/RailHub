@@ -1,0 +1,4 @@
+{
+"Category":[["EXPRESS","Express","Express"],["LOCAL","Local","Local"],["CARGO","Cargo","Cargo"]],
+"CATEGORIES":{"express":"Express","light":"Local","regional":"Local","heavy freight":"Cargo"}
+}

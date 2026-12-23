@@ -1,0 +1,10 @@
+{
+"DEMOLITION_PER_POINT":{"population":5000.0,"food":5000.0,"timber":15000.0,"industry":15000.0,"ore":20000.0,"oil":20000.0,"trade":30000.0,"corporate":20000.0,"entertainment":20000.0,"worship":2000.0,"military":50000.0,"air travel":200000.0},
+"SKYSCRAPER_DEMOLITION":1000000.0,
+"BULLDOZE_FACTOR":10.0,
+"UNIQUE":["Olympic stadium","Pear Company headquarters","St. Peter's Basilica","World's Fair hall","amusement park","battery gigafactory","film studio","railway works","royal palace","salt mine cathedral","spa resort","space center"],
+"TRACK_REMOVAL_SHARE":0.25,
+"STATION_REMOVAL":5000.0,
+"FACILITY_REMOVAL":2000.0,
+"BulldozeFilter":[["EVERYTHING","Everything","Everything"],["TRACKS","Tracks only","Tracks only"]]
+}

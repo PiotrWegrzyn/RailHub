@@ -1,0 +1,9 @@
+{
+"CLEARING_PER_POINT":2e-05,
+"CLEARING_PER_MILL":0.001,
+"SPREAD_PER_FOREST":4e-05,
+"MILLS_CLOSE_BELOW":3,
+"NEXT_CAMP_STEPS":12,
+"POPULATION_PER_CLEARING_POINT":6,
+"FORESTS":{"clearing_per_point":2e-05,"clearing_per_mill":0.001,"spread_per_forest":4e-05,"mills_close_below":3}
+}

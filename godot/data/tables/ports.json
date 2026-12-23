@@ -1,0 +1,12 @@
+{
+"Tier":[["COMMON","common","common"],["RARE","rare","rare"],["EPIC","epic","epic"],["LEGENDARY","legendary","legendary"]],
+"TIER_VALUES":{"common":5010.0,"rare":20040.0,"epic":40080.0,"legendary":83500.0},
+"TIER_COLOURS":{"common":[86,190,92],"rare":[78,140,232],"epic":[168,92,222],"legendary":[232,186,52]},
+"TIER_GOODS":{"common":["wheat","logs","potatoes","rice","chickens","milk","apples","bananas","dates","oranges","sugar","fish","sand","soybeans","maize","tofu","bricks","meat","dairy products","planks","wood chips","coal","gas","clay","limestone","miso","cement","steel"],"rare":["refined sugar","sausages","fertiliser","barrels","salt","iron ore","cans","wool","grapes","fuel","soy sauce","hops","glass","paper","juice","oil","cotton","flax","chemicals","leather","stove tiles","copper","wax","castings","incense","steel"],"epic":["rubber","tea","plastics","coffee","furniture","beer","porcelain","clothes","sake","shoes","electronics","goods","vodka","tools","wine","guns","machinery","appliances","luxury goods","steel"],"legendary":["gold","diamonds","cars","tanks","planes"]},
+"LOW_TIERS":["common","rare"],
+"HIGH_TIERS":["epic","legendary"],
+"DRAW_RADIUS":300,
+"SHIPS":{"port":1,"big port":2,"mega port":4},
+"SHIP_WAGONS":2,
+"STORE_MONTHS":2
+}
