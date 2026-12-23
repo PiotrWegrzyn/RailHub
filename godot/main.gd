@@ -69,6 +69,8 @@ var map_rows := ROWS
 var flat_cells: Array = []
 var occupied := {}
 var forest := {}
+const River := preload("res://river.gd")
+## How far from the middle of the river the 4 m squares near it lie.
 var water_mask := {}
 var river: Curve3D = null
 var town_cells: Array = TOWN
@@ -233,7 +235,12 @@ func _ready() -> void:
 	_mark_flat()
 	if not layout.is_empty():
 		_water()
-	_ground(lines)
+	var bare := _no_grass(lines)
+	_ground(bare)
+	if river != null:
+		var stream := River.new()
+		add_child(stream)
+		stream.lay(river, meadow, bare, Rect2(ground_lo, ground_hi - ground_lo))
 	if "roads" in off:
 		pass
 	elif squares and not layout.is_empty():
@@ -368,9 +375,13 @@ func cell_of(p: Vector3) -> Vector2i:
 
 func ground_height(x: float, z: float) -> float:
 	var h := height_noise.get_noise_2d(x, z) * 0.9 + height_noise.get_noise_2d(x * 3.1, z * 3.1) * 0.15
-	var key := Vector2i(int(x / 4.0), int(z / 4.0))
+	var key := Vector2i(floori(x / 4.0), floori(z / 4.0))
 	var flat: float = flat_mask.get(key, 0.0)
-	return h * (1.0 - flat)
+	h *= 1.0 - flat
+	if water_mask.has(key):
+		var p := Vector3(x, 0.0, z)
+		h += River.bed(river.get_closest_point(p).distance_to(p))
+	return h
 
 
 func _environment() -> void:
@@ -498,7 +509,7 @@ func _mark_flat() -> void:
 				flat_mask[key] = maxf(flat_mask.get(key, 0.0), f)
 
 
-func _ground(lines: Array[Curve3D]) -> ShaderMaterial:
+func _ground(bare: Array) -> ShaderMaterial:
 	var grid := {}
 	if squares:
 		grid = {"grid_on": not "grid" in off, "grid_centre": Vector2(sq_centre.x, sq_centre.z), "half_extent": sq_cells * cm / 2.0, "small_size": slot, "big_size": cm}
@@ -508,7 +519,7 @@ func _ground(lines: Array[Curve3D]) -> ShaderMaterial:
 			short.append(c)
 	add_child(meadow)
 	meadow.sun = sun_way()
-	return meadow.lay(ground_lo, ground_hi, ground_height, view_yaw, view_pitch, _no_grass(lines), grid, short)
+	return meadow.lay(ground_lo, ground_hi, ground_height, view_yaw, view_pitch, bare, grid, short)
 
 
 ## What no grass grows on, for the meadow: the track, the river, and on squares the streets, the stations, the farmyards,
@@ -532,7 +543,7 @@ func _no_grass(lines: Array[Curve3D]) -> Array:
 		var middle := PackedVector2Array()
 		for p in river.get_baked_points():
 			middle.append(Vector2(p.x, p.z))
-		keep.append([middle, 13.2])
+		keep.append([middle, River.MEADOW])
 	if not squares or layout.is_empty():
 		return keep
 	var box := func(from: Vector2, to: Vector2) -> Array:
@@ -587,28 +598,6 @@ func _strip(st: SurfaceTool, a: Vector3, b: Vector3, width: float, lift: float, 
 		st.set_normal(Vector3.UP)
 		st.set_uv(uvs[k] * uv_scale)
 		st.add_vertex(Vector3(v.x, lift, v.z))
-
-
-## A band along a line, whole on both sides of its bends: its edge at every point lies square to the way from the point
-## before to the one after. The points are 4 m apart: nearer ones would turn faster than the inner edge goes on.
-func _ribbon(line: Curve3D, width: float, lift: float) -> ArrayMesh:
-	var long := line.get_baked_length()
-	var steps := maxi(roundi(long / 4.0), 1)
-	var edges: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
-	for k in steps + 1:
-		var s := long * k / steps
-		var along := line.sample_baked(minf(s + 4.0, long)) - line.sample_baked(maxf(s - 4.0, 0.0))
-		var side := along.cross(Vector3.UP).normalized() * width / 2.0
-		var p := line.sample_baked(s)
-		edges[0].append(Vector3(p.x - side.x, lift, p.z - side.z))
-		edges[1].append(Vector3(p.x + side.x, lift, p.z + side.z))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in steps:
-		for v: Vector3 in [edges[0][k], edges[1][k + 1], edges[1][k], edges[0][k], edges[0][k + 1], edges[1][k + 1]]:
-			st.set_normal(Vector3.UP)
-			st.add_vertex(v)
-	return st.commit()
 
 
 func _roads() -> void:
@@ -921,7 +910,7 @@ func _near_track(p: Vector3, d: float) -> bool:
 
 func _in_town(p: Vector3, margin: float) -> bool:
 	if not layout.is_empty():
-		if water_mask.has(Vector2i(int(floor(p.x / 4.0)), int(floor(p.z / 4.0)))):
+		if water_mask.get(Vector2i(int(floor(p.x / 4.0)), int(floor(p.z / 4.0))), INF) < 16.0:
 			return true
 		if squares:
 			var q := _sq_local(p) / cm
@@ -1958,8 +1947,8 @@ func _layout_farms() -> void:
 		_multimesh(soil, soils)
 
 
-## Rivers, lakes and the sea of the layout: a river as a band of water some 24 m wide winding
-## through the middles of its cells, rounded at every bend, the land flat beside it.
+## The course of the layout's river, winding through the middles of its cells and rounded at every bend, the land flat
+## beside it.
 func _water() -> void:
 	var cells := []
 	for c: Vector2i in layout:
@@ -1999,41 +1988,23 @@ func _water() -> void:
 	if pts.size() >= 2:
 		var a: Vector2 = pts[0]
 		var b: Vector2 = pts[1]
-		pts.insert(0, a + (a - b).normalized() * 300.0)
+		pts.insert(0, a + (a - b).normalized() * 900.0)
 		var y: Vector2 = pts[-1]
 		var z: Vector2 = pts[-2]
-		pts.append(y + (y - z).normalized() * 300.0)
+		pts.append(y + (y - z).normalized() * 900.0)
 	river = _round_line(pts, 0.0, squares)
 	var baked := river.get_baked_points()
-	for p in baked:
+	for k in range(0, baked.size(), 4):
+		var p := baked[k]
 		var ci := int(floor(p.x / 4.0))
 		var cj := int(floor(p.z / 4.0))
-		for i in range(ci - 6, ci + 7):
-			for j in range(cj - 6, cj + 7):
+		for i in range(ci - 7, ci + 8):
+			for j in range(cj - 7, cj + 8):
 				var dd := Vector2(i * 4.0 + 2.0 - p.x, j * 4.0 + 2.0 - p.z).length()
 				var key := Vector2i(i, j)
-				if dd < 16.0:
-					water_mask[key] = true
-				flat_mask[key] = maxf(flat_mask.get(key, 0.0), clampf(1.0 - (dd - 14.0) / 10.0, 0.0, 1.0))
-	var water := MeshInstance3D.new()
-	water.mesh = _ribbon(river, 22.0, 0.1)
-	var wmat := StandardMaterial3D.new()
-	wmat.albedo_color = Color(0.25, 0.36, 0.40)
-	wmat.roughness = 0.15
-	wmat.metallic_specular = 0.6
-	wmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	water.material_override = wmat
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(water)
-	var banks := MeshInstance3D.new()
-	banks.mesh = _ribbon(river, 27.0, 0.05)
-	var bmat := StandardMaterial3D.new()
-	bmat.albedo_color = Color(0.36, 0.33, 0.22)
-	bmat.roughness = 1.0
-	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	banks.material_override = bmat
-	banks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(banks)
+				if dd < 19.0:
+					water_mask[key] = minf(water_mask.get(key, INF), dd)
+				flat_mask[key] = maxf(flat_mask.get(key, 0.0), clampf(1.0 - (dd - 20.0) / 10.0, 0.0, 1.0))
 
 
 ## A farm on squares: its farmstead along the cell's top two slots, the rest ploughed and sown in rows
@@ -2560,6 +2531,7 @@ func _sq_farmsteads() -> void:
 	var soil_mat := StandardMaterial3D.new()
 	soil_mat.albedo_color = Color(0.36, 0.28, 0.2)
 	soil_mat.roughness = 1.0
+	soils = _dry_soils(soils)
 	var soil := BoxMesh.new()
 	soil.material = soil_mat
 	_multimesh(soil, soils)
@@ -2571,9 +2543,63 @@ func _sq_farmsteads() -> void:
 	_multimesh(stubble, stubbles)
 	for row: String in rows:
 		var list: Array[Transform3D] = []
-		list.assign(rows[row])
+		list.assign(_dry_rows(rows[row]))
 		_multimesh(_model_mesh(row), list)
 	var tree := "fruit_tree" if _model_mesh("fruit_tree") != null else "broadleaf_3"
 	_multimesh(_model_mesh(tree), trees)
 	if _model_mesh("stook") != null:
 		_multimesh(_model_mesh("stook"), stooks)
+
+
+## How much of a stretch from its middle `half` metres each way along `way` lies clear of the river and its banks: from where to
+## where, or nothing.
+func _dry_part(middle: Vector3, way: Vector3, half: float) -> Vector2:
+	var from := INF
+	var to := -INF
+	for k in ceili(2.0 * half / 0.5) + 1:
+		var u := minf(-half + 0.5 * k, half)
+		var p := middle + way * u
+		p.y = 0.0
+		if river.get_closest_point(p).distance_to(p) > River.FIELD:
+			from = minf(from, u)
+			to = maxf(to, u)
+	return Vector2(from, to)
+
+
+func _by_river(at: Vector3, reach: float) -> bool:
+	at.y = 0.0
+	return river != null and river.get_closest_point(at).distance_to(at) < River.FIELD + reach
+
+
+## The pieces of a crop's rows up to the river's bank: one that would run into it moves back along its row, in among the plants
+## of the next.
+func _dry_rows(pieces: Array) -> Array:
+	var out := []
+	for piece: Transform3D in pieces:
+		var half := 5.0 * piece.basis.x.length()
+		if _by_river(piece.origin, half):
+			var way := piece.basis.x.normalized()
+			var dry := _dry_part(piece.origin, way, half)
+			if dry.y - dry.x < 1.0:
+				continue
+			piece.origin += way * (dry.y - half if dry.x <= -half else dry.x + half)
+		out.append(piece)
+	return out
+
+
+## The soil of the fields, cut into strips where it would run into the river.
+func _dry_soils(fields: Array[Transform3D]) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for field in fields:
+		var wide := field.basis.x
+		var deep := field.basis.z
+		if not _by_river(field.origin, (wide + deep).length() / 2.0):
+			out.append(field)
+			continue
+		var many := ceili(deep.length() / 0.25)
+		for k in many:
+			var middle := field.origin + deep * ((k + 0.5) / many - 0.5)
+			var dry := _dry_part(middle, wide.normalized(), wide.length() / 2.0)
+			if dry.y > dry.x:
+				out.append(Transform3D(Basis(wide.normalized() * (dry.y - dry.x), field.basis.y, deep / many), middle + wide.normalized() * (dry.x + dry.y) / 2.0))
+	return out
