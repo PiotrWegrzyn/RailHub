@@ -18,7 +18,7 @@ void Towns::load(const Value& read) {
     next_ = static_cast<int>(read["next"].integer());
     for (const Value& one : read["cells"].list()) {
         const Cell cell = one[0].cell();
-        places_[cell] = {static_cast<int>(one[1].integer()), sent_from(cell)};
+        if (const double sends = sent_from(cell); sends > EPSILON) places_[cell] = {static_cast<int>(one[1].integer()), sends};
     }
 }
 
