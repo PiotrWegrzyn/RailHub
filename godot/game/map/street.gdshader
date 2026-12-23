@@ -57,6 +57,8 @@ const float WALK = 1.75;
 const float STONE = 0.32;
 /// How round the corners of blocks are.
 const float ROUND = 3.6;
+/// How far from a side with no road along it the ground of a town ends, as its shore lies there.
+const float SHORE = 9.5;
 
 varying vec2 spot;
 varying flat ivec4 runs;
@@ -84,7 +86,7 @@ float joined(float a, float b, float r) {
 /// along its side, from the ones beside that and from its two corners.
 float nearness(vec4 off, float along, int low, int high, float r) {
 	float found = -100.0;
-	ivec3 here = runs.xyz & ivec3(7);
+	ivec3 here = runs.xyz & ivec3(OVER_WATER - 1);
 	if (here.x >= low && here.x <= high) {
 		found = -along;
 	}
@@ -101,6 +103,14 @@ float nearness(vec4 off, float along, int low, int high, float r) {
 		found = max(found, -off.w);
 	}
 	return found;
+}
+
+/// How far in from the nearest side with no road along it a spot lies.
+float from_shore(vec4 off, float along) {
+	ivec3 here = runs.xyz & ivec3(OVER_WATER - 1);
+	float found = here.x == 0 ? along : 100.0;
+	found = min(found, here.y == 0 ? off.x : 100.0);
+	return min(found, here.z == 0 ? off.y : 100.0);
 }
 
 void lay(inout vec4 all, vec3 colour, float cover) {
@@ -160,9 +170,9 @@ float line(float aside, float half_wide, float pixel) {
 	return (1.0 - smoothstep(wide - 0.5 * pixel, wide + 0.5 * pixel, abs(aside))) * min(1.0, half_wide / wide);
 }
 
-/// A row of long stones along a kerb, from its street side on.
-void border(inout vec4 all, float from_street, float along, float pixel, float wide) {
-	float cover = line(from_street - wide * 0.5, wide * 0.5, pixel);
+/// A row of long stones along a kerb, from its street side on, but where another road comes in (`shut` 0).
+void border(inout vec4 all, float from_street, float along, float pixel, float wide, float shut) {
+	float cover = line(from_street - wide * 0.5, wide * 0.5, pixel) * shut;
 	float stone = floor(along / 1.15);
 	float joint = line((fract(along / 1.15) - 0.5) * 1.15, 0.03, pixel);
 	vec3 seen = KERB * (0.86 + 0.24 * fract(sin(stone * 12.9898 + leaves.w * 78.233) * 43758.5453));
@@ -181,6 +191,10 @@ void fragment() {
 	float from_setts = -nearness(off, p.y, SETTS, SETTS, ROUND);
 	float from_track = -nearness(off, p.y, TRACK, TRACK, 1.5);
 	float inside = min(min(from_street - CARRIAGE - WALK, from_setts - CARRIAGE), from_track - LANE_HALF - 0.9);
+	inside = min(inside, from_shore(off, p.y) - SHORE);
+	// a street is open to the setts and the lanes that come into it, and setts are to lanes
+	float no_lane = smoothstep(-pixel, pixel, from_track - LANE_HALF);
+	float no_road = no_lane * smoothstep(-pixel, pixel, from_setts - CARRIAGE);
 
 	if (runs.w == MOWN_GROUND) {
 		float swath = abs(fract(spot.x / (2.0 * MOWN)) * 2.0 - 1.0) - 0.5;
@@ -191,27 +205,29 @@ void fragment() {
 		pave(all, FLAGS, 0.38 - abs(ring), pixel, vec3(1.0));
 		pave(all, FLAGS, min(inside, 0.7 - inside), pixel, vec3(1.0));
 	}
+	if (from_street < CARRIAGE + WALK + 0.8) {
+		pave(all, FLAGS, CARRIAGE + WALK - from_street, pixel, vec3(1.0));
+	}
 	if (from_track < 4.0) {
 		tread(all, from_track, (runs.x & OVER_WATER) != 0 ? abs(p.x) : 100.0, pixel);
 	}
 	if (from_setts < CARRIAGE + 0.8) {
 		pave_across(all, CARRIAGE - from_setts, pixel, vec3(1.0));
-		border(all, from_setts - CARRIAGE + STONE, p.x, pixel, STONE);
+		border(all, from_setts - CARRIAGE + STONE, p.x, pixel, STONE, no_lane);
 	}
-	if (from_street < CARRIAGE + WALK + 0.8) {
+	if (from_street < CARRIAGE + 0.8) {
 		vec3 worn = vec3(1.0 - 0.3 * smoothstep(-0.35, 0.25, 0.3 - abs(from_street - CARRIAGE + 0.5) + 0.3 * (bumps(spot * 0.7) - 0.5)));
 		ivec3 kinds = runs.xyz & ivec3(OVER_WATER - 1);
 		bool tarred = max(max(kinds.x, max(kinds.y, kinds.z)), int(max(leaves.x, leaves.y))) == ASPHALT;
-		pave(all, FLAGS, CARRIAGE + WALK - from_street, pixel, vec3(1.0));
 		if (tarred) {
 			pave(all, TAR, CARRIAGE - from_street, pixel, worn * mix(1.0, 0.86, smoothstep(0.55, 0.75, bumps(spot * 0.21 + 9.0))));
 			float dash = line(abs(mod(p.x, 6.0) - 3.0), 1.5, pixel) * step(abs(p.x), leaves.z - CARRIAGE - 1.5) * line(p.y, 0.07, pixel);
-			all.rgb = mix(all.rgb, PAINT * all.a, (runs.x & 7) == ASPHALT ? dash * (0.6 + 0.4 * bumps(spot * 3.0)) : 0.0);
+			all.rgb = mix(all.rgb, PAINT * all.a, kinds.x == ASPHALT ? dash * (0.6 + 0.4 * bumps(spot * 3.0)) : 0.0);
 		} else {
 			pave_across(all, CARRIAGE - from_street, pixel, worn * CARRIAGEWAY);
 		}
-		border(all, from_street - CARRIAGE, p.x, pixel, STONE);
-		all.rgb *= 1.0 - 0.45 * line(from_street - CARRIAGE + 0.07, 0.09, pixel);
+		border(all, from_street - CARRIAGE, p.x, pixel, STONE, no_road);
+		all.rgb *= 1.0 - 0.45 * line(from_street - CARRIAGE + 0.07, 0.09, pixel) * no_road;
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	int of = whose(spot, false);

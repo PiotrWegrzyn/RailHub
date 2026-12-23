@@ -15,11 +15,13 @@ const PLANKS: Shader = preload("res://game/map/planks.gdshader")
 ## What each road is surfaced with (street.gdshader): which of the pavings, how far that repeats and its tint.
 const ROADS := [[7, 6.0, Color(1.2, 1.2, 1.2)], [6, 8.4, Color(1.3, 1.28, 1.2)], [0, 8.4, Color(1.3, 1.3, 1.3)], [0, 8.4, Color(0.99, 1.03, 1.0)], [7, 6.0, Color(1.2, 1.2, 1.2)]]
 ## How high the tops of the rails lie, how far below them what lies between them, and how far past the outer rails
-## that reaches before it slopes down over how far, in metres.
+## that reaches before it slopes down over how far, in metres; a track of earth has no more than planks along the rails.
 const RAILS := 0.482
 const BELOW := 0.02
 const PAST := 1.35
 const SLOPE := 2.1
+const PAST_ON_TRACK := 1.05
+const SLOPE_ON_TRACK := 0.12
 
 ## The fences along the streets before buildings: which model stands for each style the core counts them by, how far
 ## from the middle of its cell one runs, and how many lengths it is of, how far apart.
@@ -127,8 +129,9 @@ static func planks(spread: float, half_long: float, made: int, road: int) -> Arr
 		for told: Array in [["made", made], ["paving", load("res://textures/paving.webp")], ["road", ROADS[road][0]], ["repeats", ROADS[road][1]], ["tint", ROADS[road][2]]]:
 			_paints[paint].set_shader_parameter(told[0], told[1])
 	var top := RAILS - BELOW
-	var flat := spread + PAST
-	var line := [[-flat - SLOPE, 0.04], [-flat, top], [flat, top], [flat + SLOPE, 0.04]]
+	var flat := spread + (PAST_ON_TRACK if road == TRACK else PAST)
+	var foot := flat + (SLOPE_ON_TRACK if road == TRACK else SLOPE)
+	var line := [[-foot, 0.04], [-flat, top], [flat, top], [foot, 0.04]]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for n in 3:
@@ -143,7 +146,7 @@ static func planks(spread: float, half_long: float, made: int, road: int) -> Arr
 	for end: float in [-1.0, 1.0]:
 		st.set_normal(Vector3(end, 0, 0))
 		var corners := line.map(func(one: Array) -> Vector3: return Vector3(end * half_long, one[1], one[0]))
-		corners.append_array([Vector3(end * half_long, 0.0, flat + SLOPE), Vector3(end * half_long, 0.0, -flat - SLOPE)])
+		corners.append_array([Vector3(end * half_long, 0.0, foot), Vector3(end * half_long, 0.0, -foot)])
 		for n in range(1, corners.size() - 1):
 			for k: int in ([0, n + 1, n] if end < 0.0 else [0, n, n + 1]):
 				st.set_uv(Vector2(half_long, corners[k].z))

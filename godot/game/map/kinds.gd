@@ -42,11 +42,8 @@ const FIELDS := {
 	"silk farm": {"crop": "6f9448", "soil": "7a6440", "apart": 0.0, "stead": "barn", "trees": ["plum", "hazel"]},
 }
 
-## Those with neither model nor field that still stand on the land they work and make no town of a cell.
-const OUTDOORS: Array[String] = [
-	"mine", "iron mine", "copper mine", "gold mine", "silver mine", "diamond mine", "oil well", "salt works", "clay pit", "sand pit",
-	"limestone quarry", "logging camp", "trapper", "beekeeper", "fishery", "military outpost",
-]
+## Those that work among the trees; round everything else the woods are cleared.
+const IN_THE_WOODS: Array[String] = ["logging camp", "trapper"]
 
 ## How big a plain box is by how many sixths of a cell a building takes: across, up and deep.
 const BOXES := {1: Vector3(11, 8, 9), 2: Vector3(20, 9, 13), 3: Vector3(42, 11, 17), 6: Vector3(50, 13, 34)}
@@ -64,10 +61,6 @@ static func colour(kind: String) -> Color:
 ## How far a building's dot reaches from afar, in metres.
 static func dot(kind: String) -> float:
 	return float(_look(kind).get("dot", 0.12)) * Core.METRES
-
-
-static func makes_town(kind: String) -> bool:
-	return not FIELDS.has(kind) and kind not in OUTDOORS
 
 
 static func model(kind: String, look: int) -> String:

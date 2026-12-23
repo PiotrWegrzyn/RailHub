@@ -4,6 +4,8 @@ extends Node3D
 ## of a wood, on hills and around what is built each tree stands on its own, where the wandering edge of
 ## the wood, the ground and the room there let it. A chunk's trees are planted when it is first looked at.
 
+## From how many pixels a metre trees stand at all.
+const SEEN_FROM := 0.22
 ## How many places for a tree there are in a cell, and how far a tree keeps from its neighbours.
 const PLACES := 120
 const PATCHES := 5
