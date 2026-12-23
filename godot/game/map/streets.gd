@@ -14,8 +14,9 @@ const THINGS_FROM := 0.5
 const PATCH := 4
 const STOOD_FOR := 4000
 const SHOWN_FOR := 3000
-## What there is to do for a chunk: its ground, all that stands on it, or only the pictures of that anew.
-enum { GROUND, THINGS, PICTURES }
+## What there is to do for a chunk: its ground, all that stands on it, of that only the trees, which show from further
+## off, or only the pictures anew.
+enum { GROUND, THINGS, TREES, PICTURES }
 ## How far trees keep from the middle of a street, in metres, and in how many steps along it that is looked after.
 const FREE := 8.5
 const FREE_ALONG := 6
@@ -34,10 +35,11 @@ var _models := MapThings.new()
 var _works := MapThings.new()
 var _grounds := {}
 var _worn := {}
-## Chunks whose ground is laid, those whose things are put up, with what those are, and what is to be done, the most
-## pressing last: [chunk, what].
+## Chunks whose ground is laid, those whose things are put up, with what those are, those whose trees are, and what is to
+## be done, the most pressing last: [chunk, what].
 var _laid := {}
 var _dressed := {}
+var _planted := {}
 var _wanted: Array[Array] = []
 ## Chunks put up without some of their pictures, and how many lots of those had been taken by then.
 var _lacking := {}
@@ -99,6 +101,10 @@ func look_at_part(part: Rect2, dots: float) -> void:
 		for key in chunks:
 			if not _dressed.has(key):
 				_wanted.append([key, THINGS])
+	elif dots >= MapWoods.SEEN_FROM:
+		for key in chunks:
+			if not _planted.has(key):
+				_wanted.append([key, TREES])
 	for key in chunks:
 		if not _laid.has(key):
 			_wanted.append([key, GROUND])
@@ -182,6 +188,7 @@ func forget(cells: Array) -> void:
 	for cell: Vector2i in cells:
 		_laid.erase(land.chunk_of(cell))
 		_dressed.erase(land.chunk_of(cell))
+		_planted.erase(land.chunk_of(cell))
 		if _stood.has(_patch_of(cell)):
 			_stood[_patch_of(cell)] = false
 
@@ -189,6 +196,7 @@ func forget(cells: Array) -> void:
 func forget_all() -> void:
 	_laid.clear()
 	_dressed.clear()
+	_planted.clear()
 	for patch: Vector2i in _stood:
 		_stood[patch] = false
 
@@ -229,8 +237,13 @@ func _begin(key: Vector2i, what: int) -> void:
 		if told.cells.is_empty() and not _grounds.has(key):
 			return
 		_jobs.start(_lay.bind(key, told))
+	elif what == TREES:
+		var trees: Dictionary = asks.call([block.position.y, block.end.y], [block.position.x, block.end.x], false).trees
+		_planted[key] = true
+		_jobs.start(_plant.bind(key, trees))
 	elif what == THINGS:
 		var told := _things_in(block)
+		_planted[key] = true
 		_dressed[key] = _standing(told.things)
 		_ask_for_pictures(key)
 		_jobs.start(_dress.bind(key, told, _dressed[key], _crowd.known))
@@ -339,6 +352,10 @@ func _stand(patch: Vector2i) -> void:
 
 func _arrange(key: Vector2i, things: Dictionary, pictures: Dictionary) -> Dictionary:
 	return {"chunk": key, "crowd": MapCrowd.arranged(things, pictures)}
+
+
+func _plant(key: Vector2i, trees: Dictionary) -> Dictionary:
+	return {"chunk": key, "planted": Planted.plant(trees, cards)}
 
 
 func _dress(key: Vector2i, told: Dictionary, standing: Dictionary, pictures: Dictionary) -> Dictionary:

@@ -13,7 +13,6 @@ const AHEAD := 250.0
 const STANDS_AHEAD := 60.0
 ## From how many pixels a metre trees throw a shade, and below how many a wood is only painted.
 const SHADE_FROM := 1.1
-const TREES_FROM := 0.22
 const FLAT_TO := 0.6
 ## From how many pixels a metre thin lines are smoothed, as in the look trial.
 const SMOOTH_FROM := 24.0
@@ -335,8 +334,7 @@ func _draw_built(cells: Variant, beside_streets := []) -> void:
 
 ## Levels the ground under what is built and keeps trees off it.
 func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, beside_streets: Array) -> void:
-	var towns := {}
-	var fields := {}
+	var cleared := {}
 	var only_under_rock := {}
 	var beside_water := {}
 	for cell: Vector2i in here:
@@ -347,12 +345,9 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 		only_under_rock.erase(one.cell)
 		var middle := Vector2(one.x, one.y) * Core.METRES
 		if one.what == "building":
-			if MapKinds.makes_town(one.kind):
-				towns[one.cell] = true
-			elif MapKinds.FIELDS.has(one.kind):
-				fields[one.cell] = true
 			here[one.cell].append(Vector3(middle.x, middle.y, MapKinds.KEEPS_OFF[int(one.space)]))
-			if towns.has(one.cell):
+			if one.kind not in MapKinds.IN_THE_WOODS and not cleared.has(one.cell):
+				cleared[one.cell] = true
 				var whole := land.centres[land.index_of(one.cell)]
 				here[one.cell].append(Vector3(whole.x, whole.y, land.reach))
 			beside_water.get_or_add(one.cell, []).append_array(buildings.feet(one.kind, middle, int(one.space)))
@@ -366,7 +361,7 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 			woods.kept_free[cell] = here[cell]
 		else:
 			woods.kept_free.erase(cell)
-		land.build_on(cell, stands, towns.has(cell) or fields.has(cell))
+		land.build_on(cell, stands, cleared.has(cell))
 		for near: Vector2i in [cell, cell - Vector2i.ONE, cell + Vector2i.ONE, cell + Vector2i(1, -1), cell + Vector2i(-1, 1)]:
 			stale[near] = true
 	for cell: Vector2i in beside_streets:
@@ -394,7 +389,7 @@ func _along(one: Dictionary) -> PackedVector3Array:
 func _look() -> void:
 	var dots := view.drawn_dots()
 	_lines_drawn = get_viewport().scaling_3d_scale
-	var trees := dots > TREES_FROM
+	var trees := dots > MapWoods.SEEN_FROM
 	for part: Node in [marks, lenses]:
 		part.density = view.density()
 	_plain.transform = view.onto_window()
