@@ -88,6 +88,7 @@ func _change(what: String, args := {}) -> void:
 
 
 func _ask() -> Variant:
+	Answers.act("settle_schedule", {"schedule": chosen})
 	return Answers.ask("schedule", {"schedule": chosen, "generation": _generation.get(chosen, 0)})
 
 
@@ -316,10 +317,10 @@ func _stop_head(ui: Rows, told: Dictionary, number: int, open_: bool) -> void:
 		_change("remove_stop", {"stop": number}), {"size": SMALL, "tip": "Remove this stop"})
 
 
-func _move(from: int, to: int) -> void:
+func _move(from: int, to: int, dragged := false) -> void:
 	var opened: Array = _open_cards[chosen]
 	opened.insert(to, opened.pop_at(from))
-	_change("move_stop", {"from": from, "to": to})
+	_change("move_stop", {"from": from, "to": to, "dragged": dragged})
 
 
 func _may_drop(_at: Vector2, dragged: Variant, number: int) -> bool:
@@ -332,7 +333,7 @@ func _may_drop(_at: Vector2, dragged: Variant, number: int) -> bool:
 
 func _dropped(_at: Vector2, dragged: Variant, number: int) -> void:
 	_over_stop = -1
-	_move(dragged.stop, number)
+	_move(dragged.stop, number, true)
 	Rows.acted()
 
 

@@ -338,6 +338,9 @@ static func upgrade_tip(engine: String) -> String:
 
 func _train(ui: Rows, room: float) -> void:
 	var told: Dictionary = Answers.ask("train", {"train": train})
+	if told.schedule != "":
+		Answers.act("settle_schedule", {"schedule": told.schedule})
+		told = Answers.ask("train", {"train": train})
 	# The buttons go under its name where that leaves them no room.
 	var lines := ui.flow()
 	var top := lines.row({"fill": true})

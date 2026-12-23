@@ -282,7 +282,7 @@ void Signals::begin(const std::vector<Train*>& trains) {
             leaving_.emplace_back(course(*train).points.front(), train);
     loose_.clear();
     for (Train* train : trains_) {
-        if (train->claims_for != train->path) {
+        if (!train->path || train->claims_for != train->path) {
             train->claims.clear();
             train->cleared = 0.0;
             train->asked = 0;
