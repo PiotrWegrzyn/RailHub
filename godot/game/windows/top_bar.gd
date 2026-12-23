@@ -311,7 +311,7 @@ func tell(notice: String, failed: bool, plain: bool) -> void:
 func _hang() -> void:
 	var middle := _money.position.x + _money.size.x / 2.0
 	var top := _money.position.y + _money.size.y + 1.0
-	_paused.visible = told.paused
+	_paused.visible = told.paused and not Core.ask("game").waiting
 	var label: Label = _paused.get_child(0)
 	label.text = "%s  PAUSED  -  Space to go on" % Icons.PAUSE
 	_paused.size = _paused.get_combined_minimum_size()

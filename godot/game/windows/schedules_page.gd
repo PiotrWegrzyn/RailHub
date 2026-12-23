@@ -81,10 +81,19 @@ func holds() -> bool:
 	return _held != ""
 
 
-## Does something to the schedule open; its trains wait from then on until the player is done.
+## Does something to the schedule open. Once that changed the player's own stops, and not only those the game puts
+## in, its trains wait until the player is done.
 func _change(what: String, args := {}) -> void:
-	if window.stage.act(what, {"schedule": chosen}.merged(args)).ok:
+	var before := _own_stops()
+	if window.stage.act(what, {"schedule": chosen}.merged(args)).ok and _own_stops() != before:
 		_setting_up = true
+
+
+## The stops the player gave the schedule, each with what it is for and what it loads.
+func _own_stops() -> Array:
+	var told: Variant = Answers.ask("schedule", {"schedule": chosen, "generation": 0})
+	return [] if told == null else told.stops.filter(func(stop: Dictionary) -> bool: return not stop.auto).map(func(stop: Dictionary) -> Array:
+		return [stop.cell, stop.refuel_only, stop.cars.map(func(car: Dictionary) -> Array: return [car.goods, car.generation, car.waits])])
 
 
 func _ask() -> Variant:
