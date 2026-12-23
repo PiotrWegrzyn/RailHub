@@ -2306,8 +2306,8 @@ func _ends(name: String) -> Vector2:
 	return ends[name]
 
 
-## A train standing on a track, its head `head` metres along the line, each vehicle set back by its own ends.
-## Running forwards it faces the way the line runs.
+## A train standing on a track, its head `head` metres along the line, each vehicle set back by its own ends
+## and tilted as the line climbs. Running forwards it faces the way the line runs.
 func _consist(path: Curve3D, head: float, names: Array, forward := true) -> void:
 	var total := path.get_baked_length()
 	var d := head
@@ -2319,7 +2319,7 @@ func _consist(path: Curve3D, head: float, names: Array, forward := true) -> void
 		var p := path.sample_baked(clampf(mid, 0.0, total))
 		var q := path.sample_baked(clampf(mid + 1.0, 0.0, total))
 		var dir := (q - p).normalized() * (1.0 if forward else -1.0)
-		_stand(name, Transform3D(ybasis(_yaw_of(dir), Vector3.ONE), p + Vector3.UP * 0.482))
+		_stand(name, Transform3D(ybasis(_yaw_of(dir), Vector3.ONE) * Basis(Vector3.BACK, asin(dir.y)), p + Vector3.UP * 0.482))
 		d += (-1.0 if forward else 1.0) * (end.x - end.y + 0.1)
 
 
