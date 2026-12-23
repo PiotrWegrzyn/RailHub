@@ -2,7 +2,7 @@ extends "window_hand.gd"
 ## Plays the program with a made-up mouse and keys and takes pictures, from the main menu or, with --start, in
 ## a game at once:
 ##
-##   godot --path godot --resolution 2560x1600 --script $PWD/tools/godot/window_play.gd -- --out=DIR \
+##   godot --path godot --resolution 2560x1600 --script $PWD/tools/godot/window_play.gd -- --out=DIR --quality=high \
 ##       "--steps=press New game; label 1868; press Start; ready; key T; wait 1; shot trains"
 ##
 ## Steps: press WORDS (a button), label WORDS, twice WORDS (a double click on a label), tip WORDS (what has such a
