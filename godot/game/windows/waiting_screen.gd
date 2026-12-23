@@ -53,7 +53,8 @@ func _ready() -> void:
 	_held.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_held)
 	var wall := Board.wood(0.0, 0.0, 0.0)
-	wall.paint("rim_width", 0.0)
+	for part in ["rim_width", "edge", "sunk"]:
+		wall.paint(part, 0.0)
 	wall.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_held.add_child(wall)
 	var middle := CenterContainer.new()

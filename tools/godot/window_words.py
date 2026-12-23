@@ -18,7 +18,7 @@ from window_map_words import build, lenses
 from railroads.newgame import EARLIEST_START_YEAR
 from railroads.settings import MapChoice
 from railroads.sim.clock import END_YEAR, HISTORY_START, START_YEAR
-from railroads.sim.company import START_CASHES, TARGETS, Difficulty
+from railroads.sim.company import PRICE_FACTORS, START_CASHES, TARGETS, Difficulty
 from railroads.sim.facilities import (
     BY_SHED,
     LEVEL,
@@ -80,6 +80,7 @@ def new_game() -> dict[str, object]:
             {
                 "name": difficulty.value,
                 "cash": START_CASHES[difficulty],
+                "price_factor": PRICE_FACTORS[difficulty],
                 "target": TARGETS[difficulty],
                 "figures": [
                     {"label": label, "value": value, "what": what}

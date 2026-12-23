@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from railroads.sim.constructions import GREW_FROM, MERGED, PORT_KINDS, BuildingKind
 from railroads.sim.goods import MAKES, NEEDS
+from railroads.sim.ladders import Points, gives
 from railroads.sim.rarity import RARITY
 from railroads.ui.building_pictures import building_thumb
 from railroads.ui.search import goods_of, kinds_matching
@@ -62,6 +63,7 @@ def main() -> None:
             "base": base.value,
             "size": (base, *MERGED.get(base, ())).index(kind),
             "goods": (makes or needs)[:3],
+            "people": sum(many for given, many in gives(kind) if given is Points.POPULATION),
             "makes": bool(makes),
             "trades": sorted(goods_of(kind)),
             "port": kind in PORT_KINDS,
