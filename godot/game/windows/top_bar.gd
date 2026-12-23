@@ -301,9 +301,10 @@ func _hang() -> void:
 		return
 	_notice.size = _notice.get_combined_minimum_size()
 	var at := Vector2(middle - _notice.size.x / 2.0, top)
+	var right: float = stage.notes.left() if stage.notes != null else size.x
 	if _paused.visible:
 		at.x = _paused.position.x + _paused.size.x + 6.0
-		if at.x + _notice.size.x > size.x - 6.0:
+		if at.x + _notice.size.x > right - 6.0:
 			at = Vector2(middle - _notice.size.x / 2.0, top + _paused.size.y + 6.0)
 	at.x = clampf(at.x, 6.0, maxf(6.0, size.x - 6.0 - _notice.size.x))
 	_notice.position = at.round()
