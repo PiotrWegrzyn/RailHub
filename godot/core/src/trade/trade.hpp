@@ -8,6 +8,7 @@
 
 #include "../game.hpp"
 #include "demand.hpp"
+#include "economy.hpp"
 #include "kinds.hpp"
 #include "ledger.hpp"
 #include "owners.hpp"
@@ -17,8 +18,6 @@
 
 namespace rail {
 
-using Load = std::pair<Good, double>;
-
 class Trade final : public Module {
 public:
     explicit Trade(Game& game);
@@ -27,6 +26,7 @@ public:
     void save(Dict& start) const override;
     void enter(Api& api) override;
     void month(const Turn& turn) override;
+    void station_built(Cell station) override;
     void station_moved(Cell from, Cell to) override;
     void station_gone(Cell station) override;
 
@@ -36,6 +36,7 @@ public:
     Owners& owners() { return owners_; }
     const Owners& owners() const { return owners_; }
     const Ledger& ledger() const { return ledger_; }
+    Economy& economy() { return economy_; }
 
     // What a station holds, its room as it is now, and what the buildings around want of it.
     StationStore& store(Cell station);
@@ -53,8 +54,8 @@ public:
 
     // What each load would earn if a train unloaded it at a station now, one after another.
     std::vector<double> worth_at(Cell station, const std::vector<Load>& cargo);
-    // Lets the buildings around a station take a good that has just reached it, so much of it from a
-    // train. Nothing is taken until the month's trade is in the core.
+    // Lets the buildings around a station take a good trains have just brought to it, so much of it this
+    // moment. They pay as they take.
     void hand_out_now(Cell station, Good good, double unloaded = 0.0);
     // Pays the freight for what the buildings around took, and uses up their demand for it.
     void pay_for(Cell station, Need need, Good good, double amount);
@@ -76,12 +77,22 @@ private:
         double pay = 1.0;
     };
     void lead_pilgrims(const Turn& turn);
+    // What each station joined to another brings to a month's trade; and once that is over, puts into the
+    // stations what they gathered, takes out what they handed out, and tells the ports and the books.
+    std::vector<StationMonth> orders();
+    void settle(const std::vector<StationMonth>& stations);
+    void settle_ports();
+    void keep_books();
+    void turn_demand(const std::vector<StationMonth>& stations);
+    // What the buildings around a station want of it a month: what those around them don't hand them
+    // themselves, and passengers and mail.
+    Needs wanted_around(Cell station);
 
     int year() const;
     void enter_shares(Api& api);
     void enter_stations(Api& api);
+    void enter_works(Api& api);
     // A station at a glance, as its window and the list of stations show it.
-    Goods most_made(Cell station) const;  // around it in a month
     List traffic(Cell station);
     Dict about(Cell station);
 
@@ -90,6 +101,7 @@ private:
     Ports ports_;
     Ledger ledger_;
     Owners owners_;
+    Economy economy_;
     Towns towns_;
     Pilgrims pilgrims_;
     std::map<Cell, std::pair<int, int>> towns_of_;  // of each station, and the year it was worked out in

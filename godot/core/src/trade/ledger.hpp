@@ -2,10 +2,9 @@
 // were (railroads.sim.ledger): this year so far, last year and each of the last quarter's months.
 #pragma once
 
-#include <deque>
-#include <map>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "../value.hpp"
 #include "../names.gen.hpp"
@@ -32,8 +31,8 @@ public:
         Takings taken;
         std::optional<double> satisfaction;  // nothing where they did not trade
     };
-    // Counts a month of trade, so many months from the start, into the books.
-    void record(const std::map<Place, Month>& trade, int month);
+    // Counts a month of trade, so many months from the start, into the books; the places in their order.
+    void record(const std::vector<std::pair<Place, Month>>& trade, int month);
 
     // Nothing if trade did not run through all of last year.
     std::optional<Takings> last_year(Place place) const;
@@ -46,12 +45,12 @@ public:
 private:
     struct Books {
         Takings year, last;
-        std::deque<Month> recent;  // the latest last, as many as the quarter has
+        std::vector<Month> recent;  // the latest last, as many as the quarter has
         bool empty() const;
     };
     const Books* find(Place place) const;
 
-    std::map<Place, Books> books_;
+    std::vector<std::pair<Place, Books>> books_;  // in the order of the places
     std::optional<int> year_;  // counted from the start, the books are open for
     int months_ = 0, last_months_ = 0, recent_months_ = 0;
 };

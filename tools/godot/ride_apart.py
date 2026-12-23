@@ -21,6 +21,7 @@ HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE)]
 
 from compare import RAILCORE, run
+from mended import mend
 from start import opened
 
 from railroads.sim import trains as sim_trains
@@ -142,10 +143,10 @@ def main() -> None:
             text=True,
         )
         saved = opened(asked.save)
+        mend()
         railway = saved.game.railway
         towns = {station: railway.town_of(station) for station in railway.stations()}
         railway.town_of = towns.__getitem__
-        railway.station_trade = None
         python = Python(railway)
         gaps: Counter[int] = Counter()
         far: list[tuple[float, int, str, int, Part, list[float]]] = []

@@ -271,6 +271,14 @@ KindYear Kinds::worked_out(BuildingKind kind, int year) const {
 
     for (const auto& [need, amount] : PARTS[kind])
         found.parts.emplace_back(need, amount * want_factor(boards_, kind, need, year, east_));
+    if (const Recipe* recipe = recipe_of(kind)) {
+        found.asks = takes(kind, *recipe, year);
+        for (const auto* more : {&found.boosts, &found.bonus})
+            for (const auto& [need, amount] : *more)
+                if (!lists(found.asks, need)) found.asks.push_back(need);
+    } else {
+        for (const auto& [need, amount] : found.needs) found.asks.push_back(need);
+    }
     return found;
 }
 
