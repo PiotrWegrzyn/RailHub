@@ -63,6 +63,8 @@ public:
     // the Python game, which tools/godot/play.py plays the same way. Nothing the player would be asked
     // holds them up: a year begins with the lowest tiles for the cards not picked.
     void play_months(int months, int frames = 1);
+    // Lets this much of a month pass without turning it.
+    void roll(double months);
     // Whether time stands still until the player does something a new month waits for.
     bool waiting() const { return !due_.empty(); }
     // How many months have begun since play did.
