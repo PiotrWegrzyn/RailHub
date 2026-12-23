@@ -7,11 +7,17 @@
 
 namespace rail {
 
-int Rolling::wagon_era() const { return std::min(boards_.wagons(), generations()); }
+const Rolling::Brought& Rolling::brought() const {
+    if (const int year = boards_.year(); brought_.year != year)
+        brought_ = {year, std::min(boards_.wagons(), generations()), boards_.mixed_cars_open()};
+    return brought_;
+}
+
+int Rolling::wagon_era() const { return brought().wagons; }
 
 bool Rolling::can_carry(const Engine& engine, const Cargo& cargo) const {
     if (cargo.mixed()) {
-        if (!boards_.mixed_cars_open()) return false;
+        if (!brought().mixed) return false;
         return std::none_of(cargo.goods.begin(), cargo.goods.end(), is_traveller) &&
                std::all_of(cargo.goods.begin(), cargo.goods.end(), [&](Good good) { return can_carry(engine, good); });
     }

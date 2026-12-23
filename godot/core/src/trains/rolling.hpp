@@ -39,8 +39,16 @@ public:
 
 private:
     std::vector<double> full_cars(const Cargo& cargo, const Engine& engine, int asked) const;
+    // What the boards of a year brought, asked for many times a frame.
+    struct Brought {
+        int year = -1;
+        int wagons = 0;
+        bool mixed = false;
+    };
+    const Brought& brought() const;
 
     const Boards& boards_;
+    mutable Brought brought_;
 };
 
 // What a car costs each time its train leaves a stop.
