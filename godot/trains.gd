@@ -225,9 +225,9 @@ class Train:
 
 
 ## The crossovers the main line needs so that trains turning round can change to the track on their right, at whichever
-## platform they stand: two past the first station, one either way, over which trains also run between the far track and
-## the branch, and two before the last. They keep off the platforms where there is room. `stops` is the scene's list of stations and
-## `reach` how far each one's model reaches along the track.
+## platform they stand: two past the first station, one either way, and two before the last; and one from the far track
+## before a branch, where the first two are not beside it. They keep off the platforms where there is room, and off any
+## slope. `stops` is the scene's list of stations and `reach` how far each one's model reaches along the track.
 static func crossovers(lines: Array[Curve3D], stops: Array, reach: Callable) -> Array[Curve3D]:
 	var out: Array[Curve3D] = []
 	if lines.size() < 2:
@@ -245,24 +245,51 @@ static func crossovers(lines: Array[Curve3D], stops: Array, reach: Callable) -> 
 		return out
 	var wide := near.sample_baked(0.0).distance_to(far.sample_baked(far.get_closest_offset(near.sample_baked(0.0))))
 	var long := _crossing_length(wide)
-	var first: float = places[0][0] + places[0][1] + APART
-	out.append(_crossover(near, far, first, wide))
-	out.append(_crossover(far, near, first + long + APART, wide))
+	var both := 2.0 * long + APART
+	var add := func(from: float, want: float, to: float, over: Array) -> void:
+		var at := _level_place(near, from, want, to, long * over.size() + APART * (over.size() - 1))
+		for k in over.size():
+			if at >= 0.0:
+				out.append(_crossover(near if over[k] else far, far if over[k] else near, at + k * (long + APART), wide))
+	var past := func(k: int) -> float: return places[k][0] + places[k][1] + APART
+	var short_of := func(k: int) -> float: return places[k][0] - places[k][2] - APART
+	add.call(past.call(0), past.call(0), short_of.call(1), [true, false])
+	for branch: Curve3D in lines.slice(FAR + 1):
+		var leaves := near.get_closest_offset(branch.sample_baked(0.0))
+		var k := places.size() - 1
+		while k > 0 and places[k][0] > leaves:
+			k -= 1
+		if k > 0:
+			add.call(past.call(k), past.call(k), leaves + LEAD, [false])
 	var before: Array = places[-2]
 	var last: Array = places[-1]
-	var both := 2.0 * long + APART
 	var room := Vector2(before[0] + before[1], last[0] - last[2])
 	if room.y - room.x < both:
 		room = Vector2(before[0] + STAND, last[0] - STAND)
-	var second := (room.x + room.y - both) / 2.0
-	out.append(_crossover(far, near, second, wide))
-	out.append(_crossover(near, far, second + long + APART, wide))
+	add.call(room.x, (room.x + room.y - both) / 2.0, room.y, [false, true])
 	for branch: Curve3D in lines.slice(FAR + 1):
 		for stop: Array in stops:
 			var at := branch.get_closest_offset(stop[1])
 			if branch.sample_baked(at).distance_to(stop[1]) < 1.0 and near.sample_baked(near.get_closest_offset(stop[1])).distance_to(stop[1]) > 1.0:
 				out.append(_passing(branch, at, Basis(Vector3.UP, stop[2]) * Vector3.BACK * wide))
 	return out
+
+
+## Where on a line between two places `long` metres of it lie on level ground, as near as can be to where they are
+## wanted, or minus one.
+static func _level_place(line: Curve3D, from: float, want: float, to: float, long: float) -> float:
+	for k in int(maxf(want - from, to - want)) + 1:
+		for at: float in [want + k, want - k]:
+			if at < from - 0.01 or at + long > to + 0.01:
+				continue
+			var level := true
+			var s := at - LEAD
+			while level and s <= at + long + LEAD:
+				level = absf(line.sample_baked(s).y) < 0.01
+				s += 1.0
+			if level:
+				return at
+	return -1.0
 
 
 ## A second track beside a halt on single line, `aside` from it, so that two trains can pass there.
