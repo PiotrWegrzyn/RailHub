@@ -106,6 +106,16 @@ const BUFFERS := 1.3
 var ends := {}
 ## Where on the main line, in cells, one train stands alone to be looked at: open meadow on both sides.
 const TRAIN_VIEW := 10.35
+## The bridge that carries the main line over the river: its middle in cells along the line, and in metres how long each of
+## its ramps is, how long it is between them and how high it carries the track. `blender/bridges.py` has the same numbers.
+const BRIDGE_AT := 5.575
+const BRIDGE_RAMP := 72.0
+const BRIDGE_LEVEL := 39.6
+const BRIDGE_HIGH := 10.0
+## Which bridge stands there, `--bridge=NAME`, and how far from its middle the track lies on ballast again: past the walls
+## of an open deck.
+const BRIDGE_FILL := {"stone": 0.0, "concrete": 0.0, "steel": 72.0, "wood": 76.0}
+var bridge := "stone"
 var meshes := {}
 var sq_cells := MAP_CELLS
 var sq_centre := MAP_CENTRE
@@ -154,6 +164,8 @@ func _ready() -> void:
 			train_size = float(arg.substr(7))
 		elif arg.begins_with("--time="):
 			train_time = float(arg.substr(7))
+		elif arg.begins_with("--bridge="):
+			bridge = arg.substr(9)
 		elif arg == "--bench":
 			bench = true
 		elif arg.begins_with("--off="):
@@ -222,6 +234,8 @@ func _ready() -> void:
 	var track := preload("res://track.gd").new()
 	add_child(track)
 	track.lay(lines, sun_way(), ground)
+	if _bridged():
+		_build_bridge(track)
 	if squares and not layout.is_empty():
 		_layout_sq_town()
 		_layout_farms()
@@ -1655,7 +1669,7 @@ func _layout_lines() -> Array[Curve3D]:
 		var y := (LAYOUT_ROW + 0.5) * cm
 		for k in 2:
 			var yk := y + (k - 0.5) * TRACKS_APART
-			lines.append(_round_line([Vector2(6.15 * cm, yk), Vector2((map_cols + 3) * cm, yk)], 0.0, true))
+			lines.append(_bridged_line(yk) if _bridged() else _round_line([Vector2(6.15 * cm, yk), Vector2((map_cols + 3) * cm, yk)], 0.0, true))
 		var y1 := y - 0.5 * TRACKS_APART
 		var x1 := 11.5 * cm + (y - y1)
 		lines.append(_round_line([Vector2(10.3 * cm, y1), Vector2(x1, y1), Vector2(x1 + 9.0 * cm, y1 - 9.0 * cm)], 0.0, true))
@@ -1669,6 +1683,75 @@ func _layout_lines() -> Array[Curve3D]:
 	var bend := Vector2(CELL * 11.5 + 0.5 * TRACKS_APART * 0.5 / 0.866, z1)
 	lines.append(_round_line([Vector2(CELL * 10.4, z1), bend, bend + up * 640.0], 0.0, false))
 	return lines
+
+
+func _bridged() -> bool:
+	return squares and not layout.is_empty() and not "rail" in off and _model_mesh("bridge_" + bridge) != null
+
+
+## How high the bridge carries the main line at a place, in metres along it, on the game's own slope: bent at the foot of
+## each ramp and at its head, and straight between.
+func _bridge_rise(x: float) -> float:
+	var e := 1.0 / 6.0
+	var steep := 1.0 / (1.0 - e)
+	var u := clampf((BRIDGE_LEVEL / 2.0 + BRIDGE_RAMP - absf(x - BRIDGE_AT * cm)) / BRIDGE_RAMP, 0.0, 1.0)
+	if u < e:
+		return BRIDGE_HIGH * steep * u * u / (2.0 * e)
+	if u > 1.0 - e:
+		return BRIDGE_HIGH * (1.0 - steep * (1.0 - u) * (1.0 - u) / (2.0 * e))
+	return BRIDGE_HIGH * steep * (u - e / 2.0)
+
+
+## A track of the main line from the far side of the river, over the bridge and on to the map's edge.
+func _bridged_line(y: float) -> Curve3D:
+	var curve := Curve3D.new()
+	curve.add_point(_sq_world(Vector2(1.1 * cm, y)))
+	var half := BRIDGE_LEVEL / 2.0 + BRIDGE_RAMP
+	for k in 121:
+		var x := BRIDGE_AT * cm + half * (k / 60.0 - 1.0)
+		curve.add_point(_sq_world(Vector2(x, y)) + Vector3.UP * _bridge_rise(x))
+	curve.add_point(_sq_world(Vector2((map_cols + 3) * cm, y)))
+	curve.bake_interval = 0.5
+	return curve
+
+
+## Stands the bridge under the raised line, and strews the track's own ballast between its parapets or walls. The strips end
+## where the bank on the ground does.
+func _build_bridge(track: Node3D) -> void:
+	var mid := Vector2(BRIDGE_AT, LAYOUT_ROW + 0.5) * cm
+	_stand("bridge_" + bridge, Transform3D(ybasis(_yaw_of(_sq_world(Vector2(10, 0)) - _sq_world(Vector2.ZERO)), Vector3.ONE), _sq_world(mid)))
+	var across := [-4.76, -4.4, -4.15, -3.6, -3.25, -2.9, -2.5, -2.1, -1.75, -1.4, -0.85, 0.0]
+	for k in range(across.size() - 2, -1, -1):
+		across.append(-across[k])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := BRIDGE_LEVEL / 2.0 + BRIDGE_RAMP
+	var many := across.size()
+	var rows := 0
+	for run: Array in [[-half, -BRIDGE_FILL[bridge]], [BRIDGE_FILL[bridge], half]]:
+		var steps := ceili((run[1] - run[0]) / 0.5)
+		var from := rows
+		for i in steps + 1:
+			var x := lerpf(run[0], run[1], i / float(steps))
+			var up := _bridge_rise(mid.x + x)
+			if up < track.LIFTED * 0.9:
+				continue
+			for y: float in across:
+				var side: float = absf(absf(y) - 0.5 * TRACKS_APART)
+				st.set_uv(Vector2(side, 1.0))
+				st.add_vertex(_sq_world(mid + Vector2(x, y)) + Vector3.UP * (up + track.BED - 0.1 * smoothstep(1.5, 2.3, side) * float(absf(y) > 2.5)))
+			rows += 1
+		for i in range(from, rows - 1):
+			for k in many - 1:
+				var a := i * many + k
+				for v: int in [a, a + many, a + many + 1, a, a + many + 1, a + 1]:
+					st.add_index(v)
+	st.generate_normals()
+	var strip := MeshInstance3D.new()
+	strip.mesh = st.commit()
+	strip.material_override = track.stuff.ballast
+	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(strip)
 
 
 ## The cells track runs through for more than a few metres: what stood there moves aside.
@@ -2228,6 +2311,8 @@ func _layout_stops(lines: Array[Curve3D]) -> Array:
 		var p := branch.sample_baked(at)
 		var q := branch.sample_baked(at + 2.0)
 		out.append(["station_l1", p, _yaw_of(q - p)])
+	if _model_mesh("station_l1") != null and _bridged():
+		out.append(["station_l1", _sq_world(Vector2(2.0 * cm, y)), east])
 	if out.is_empty():
 		out.append(["station_1850", _sq_world(Vector2(7.6 * cm, y)), east])
 	for stop: Array in out:
@@ -2282,9 +2367,8 @@ func _layout_trains(lines: Array[Curve3D]) -> void:
 	layout_tracks = lines
 	var near := lines[0]
 	var far := lines[1]
-	var start := 6.15 * cm
 	var at := func(x_cells: float) -> float:
-		return x_cells * cm - start
+		return near.get_closest_offset(_sq_world(Vector2(x_cells, LAYOUT_ROW + 0.5) * cm))
 	if not train_names.is_empty():
 		var long := 0.0
 		for name: String in train_names:
