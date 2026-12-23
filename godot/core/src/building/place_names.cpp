@@ -49,16 +49,9 @@ void PlaceNames::moved(Cell from, Cell to) {
 
 std::optional<std::string> PlaceNames::town_at(Cell cell) const {
     static const double km_per_degree = table("geo", "KM_PER_DEGREE_LAT").real();
-    static const Value& from = table("places", "REACH_KM");
-    static const double reach_km = from.real(), per_scale = table("places", "REACH_KM_PER_SCALE").real(),
+    static const double reach_km = table("places", "REACH_KM").real(), per_scale = table("places", "REACH_KM_PER_SCALE").real(),
                         scale = table("places", "SCALE_PEOPLE").real(), nearest_km = table("places", "NEAREST_KM").real();
-    const Point at = land_.grid().centre(cell);
-    const double km = land_.grid().km_per_cell();
-    const Value& bounds = land_.bounds;
-    const Value* held = bounds.find("mid_lat");
-    const double middle = held ? held->real() : (bounds["south"].real() + bounds["north"].real()) / 2;
-    const double lon = bounds["west"].real() + at.x * km / (km_per_degree * std::cos(radians(middle)));
-    const double lat = bounds["north"].real() - at.y * km / km_per_degree;
+    const auto [lon, lat] = land_.lonlat(cell);
     const double squeezed = std::cos(radians(lat));
     const Place *deepest = nullptr, *closest = nullptr;
     double least_depth = 0.0, least = 0.0;
