@@ -15,6 +15,7 @@ std::string plural(std::string_view word, int n);      // "month" for one, "mont
 std::string times_over(std::string_view name, int n);  // "farm", "farm x3"
 std::string counted(int n);                            // in words up to twelve
 std::string share_of(double share);                    // "half", "three quarters", or a percentage
+std::string percent(double share, int decimals = 0);    // "15%"
 std::string times(double factor);                      // "twice", "2.5 times"
 std::string either(const std::vector<std::string>& items);  // "3, 4 or 5"
 

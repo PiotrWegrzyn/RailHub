@@ -6,6 +6,8 @@ namespace rail {
 
 Game::Game(const Value& start)
     : title(start["title"].text()), land(start["land"]), built(land, start["built"]), clock(start["clock"]) {
+    if (const Value* waiting = start.find("waiting"))
+        for (const Value& month : waiting->list()) due_.push_back(static_cast<int>(month.integer()));
     enter();
     add_modules(*this);
     for (const auto& module : modules_) module->load(start.dict());
@@ -18,13 +20,14 @@ Game::~Game() {
 
 Value Game::save() const {
     Dict start = {{"title", title}, {"land", land.start()}, {"built", built.start()}, {"clock", clock.start()}};
+    start.set("waiting", listed(due_, [](int month) { return month; }));
     for (const auto& module : modules_) module->save(start);
     return start;
 }
 
 void Game::advance(double seconds) {
     begin_due();
-    if (waiting()) return;
+    if (waiting() || std::any_of(modules_.begin(), modules_.end(), [](const auto& one) { return one->holds(); })) return;
     const double months = clock.months_in(seconds);
     if (months <= 0) return;
     for (const auto& module : modules_) module->roll(months);
@@ -36,20 +39,20 @@ void Game::advance(double seconds) {
 
 void Game::play_months(int months, int frames) {
     clock.seconds = 0.0;
+    begin_due(false);
     for (int i = 0; i < months; ++i) {
         for (int frame = 0; frame < frames; ++frame)
             for (const auto& module : modules_) module->roll(1.0 / frames);
         due_.push_back(++clock.months);
-        begin_due();
-        if (waiting()) throw Wrong("The month waits for the player");
+        begin_due(false);
     }
 }
 
-void Game::begin_due() {
+void Game::begin_due(bool asking) {
     while (!due_.empty()) {
         const int months = due_.front();
         const Turn turn = {months, clock.year_of(months), months % 12};
-        if (std::any_of(modules_.begin(), modules_.end(), [&](const auto& one) { return one->waits(turn); })) return;
+        if (asking && std::any_of(modules_.begin(), modules_.end(), [&](const auto& one) { return one->waits(turn); })) return;
         due_.erase(due_.begin());
         for (const auto& module : modules_) module->month(turn);
     }

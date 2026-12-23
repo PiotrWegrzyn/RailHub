@@ -139,7 +139,9 @@ public:
     bool is_flyover(const Track& track) const;
 
     std::vector<Building> buildings_at(Cell cell) const;
-    std::vector<Half> clear_halves(Cell cell) const { return rail::clear_halves(land_.grid(), track_points_at(cell)); }
+    std::vector<Half> clear_halves(Cell cell) const { return clear_halves(track_points_at(cell)); }
+    // The halves of a cell that track leaving it by these points would not run into.
+    std::vector<Half> clear_halves(const std::set<int>& points) const { return rail::clear_halves(land_.grid(), points); }
 
     // Room in a cell, of its CELL_SPACE: all its track takes as much as its widest piece.
     int space_left(Cell cell) const;
@@ -149,8 +151,8 @@ public:
 
     // Why this cannot be built, or nothing when it can.
     Problem why_not(const Construction& one) const;
-    // Why a building cannot stand in its cell, leaving aside the room already taken.
-    Problem site_problem(const Building& building) const;
+    // The same leaving aside the room already taken in its cell.
+    Problem site_problem(const Construction& one) const;
     void build(const Construction& one);
     void remove(const Construction& one);
 
@@ -172,6 +174,7 @@ private:
     static void log(Log& kept, int version, Cell cell, std::size_t most);
     static std::optional<std::set<Cell>> since(const Log& kept, int now, int version);
     Problem track_problem(const Track& track) const;
+    Problem building_problem(const Building& building) const;
     Problem bridge_problem(const Track& track) const;
     Problem bed_problem(Cell cell, TrackBed bed, Bridge bridge) const;
     bool by_water(Cell cell) const;

@@ -385,28 +385,25 @@ std::optional<Cell> Constructions::nearest_free(BuildingKind kind, Cell centre, 
 }
 
 Problem Constructions::why_not(const Construction& one) const {
-    const Cell cell = cell_of(one);
-    if (!land_.grid().contains(cell)) return "That is off the map";
-    if (land_.is_locked(cell)) return locked_words();
-    Problem problem;
-    if (const auto* track = std::get_if<Track>(&one)) {
-        problem = track_problem(track->in_order());
-    } else if (const auto* station = std::get_if<Station>(&one)) {
-        problem = on_site(land_.ground(cell), station_relief(), "station");
-        if (!problem && station->ends) problem = way_problem(*station->ends);
-    } else if (std::holds_alternative<Annex>(one)) {
-        problem = on_site(land_.ground(cell), station_relief(), "facility");
-    } else {
-        problem = site_problem(std::get<Building>(one));
-    }
-    if (problem) return problem;
-    const int needed = room_needed(one), left = space_left(cell);
+    if (Problem problem = site_problem(one)) return problem;
+    const int needed = room_needed(one), left = space_left(cell_of(one));
     if (needed > left)
         return "Not enough room: needs " + std::to_string(needed) + ", " + std::to_string(left) + " left";
     return std::nullopt;
 }
 
-Problem Constructions::site_problem(const Building& building) const {
+Problem Constructions::site_problem(const Construction& one) const {
+    const Cell cell = cell_of(one);
+    if (!land_.grid().contains(cell)) return "That is off the map";
+    if (land_.is_locked(cell)) return locked_words();
+    if (const auto* track = std::get_if<Track>(&one)) return track_problem(track->in_order());
+    if (const auto* building = std::get_if<Building>(&one)) return building_problem(*building);
+    const auto* station = std::get_if<Station>(&one);
+    if (Problem problem = on_site(land_.ground(cell), station_relief(), station ? "station" : "facility")) return problem;
+    return station && station->ends ? way_problem(*station->ends) : std::nullopt;
+}
+
+Problem Constructions::building_problem(const Building& building) const {
     const BuildingRules& rules = rules_of(building.kind);
     const std::string name = name_of(building.kind);
     if (Problem problem = on_site(land_.ground(building.cell), rules.relief, name)) return problem;
