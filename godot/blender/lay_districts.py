@@ -1,8 +1,8 @@
 """Lays out the example districts of the Godot trial: two kinds for every age a town goes through, from a village to a big city.
 
 They are laid as the game lays its own (`railroads.ui.pixel.plot_layouts`): a road along every edge of a cell, homes along it and
-gardens, a green, a market, a park or a square in what is left. All stand on a map of their own, `districts.json`, two by two along
-the way to the upper right; what the ground is where lies in two pictures.
+gardens, a green, a market, a park or a square in what is left. All stand on a map of their own, `districts.json`, on both sides of
+the trial's railway; what the ground is where lies in two pictures.
 
     uv run python godot/blender/lay_districts.py godot
     godot --path godot -- --layout=districts.json --squares --iso
@@ -37,6 +37,14 @@ STAGES = (
     (city_square, city_avenue),
 )
 """The two kinds of every age, from a village on."""
+PLACES = (((18, 8), (19, 4)), ((15, 8), (16, 4)), ((12, 8), (10, 4)), ((7, 8), (7, 4)))
+"""Where each stands, below and above the line the trial's trains run along (`main.gd`): the bigger a town, the bigger its station."""
+FIELDS = {
+    "farm": ((20, 8), (21, 9), (18, 10), (21, 4), (20, 2), (22, 5)),
+    "orchard": ((20, 9), (19, 10), (21, 5), (19, 2)),
+}
+"""The farms round the villages."""
+COLS, ROWS = 23, 12
 
 
 def table() -> dict[str, int]:
@@ -49,29 +57,27 @@ def table() -> dict[str, int]:
 def main() -> None:
     out = Path(sys.argv[1])
     district_kit.learn(table())
-    laid, taken = [], set()
-    for age, pair in enumerate(STAGES):
-        for kind, build in enumerate(pair):
-            i, j = 1 + 3 * age, 1 + 3 * kind
-            taken |= {(i + a, j + b) for a in range(2) for b in range(2)}
+    laid, taken = [], {cell: kind for kind, cells in FIELDS.items() for cell in cells}
+    for pair, places in zip(STAGES, PLACES, strict=True):
+        for build, (i, j) in zip(pair, places, strict=True):
+            taken |= {(i + a, j + b): "district" for a in range(2) for b in range(2)}
             laid.append((build(), (i * CELL, j * CELL)))
     for name, stuffs in (("soft", SOFT), ("hard", HARD)):
         pictured([d for d, _ in laid], stuffs, out / "textures" / f"districts_{name}.png")
-    cols, rows = 3 * len(STAGES) + 1, 7
     cells = [
         {
             "i": i,
             "j": j,
             "terrain": 0,
             "forest": False,
-            "b": [["district", 6]] if (i, j) in taken else [],
+            "b": [[taken[i, j], 6]] if (i, j) in taken else [],
         }
-        for j in range(rows)
-        for i in range(cols)
+        for j in range(ROWS)
+        for i in range(COLS)
     ]
     districts = told(laid)
     (out / "districts.json").write_text(
-        json.dumps({"cols": cols, "rows": rows, "cells": cells, "districts": districts})
+        json.dumps({"cols": COLS, "rows": ROWS, "cells": cells, "districts": districts})
     )
     orchards = [orchard(look) for look in range(len(SORTS))]
     pictured(orchards, SOFT, out / "textures" / "orchards.png")
