@@ -3,10 +3,13 @@ extends RefCounted
 ## The look trial's models by name, each as one mesh standing on its own origin.
 
 static var _held := {}
+static var _there := {}
 
 
 static func has(name: String) -> bool:
-	return ResourceLoader.exists("res://models/%s.glb" % name)
+	if not _there.has(name):
+		_there[name] = ResourceLoader.exists("res://models/%s.glb" % name)
+	return _there[name]
 
 
 ## The mesh of a model, or that of one of its parts, such as the small things only seen from close by
