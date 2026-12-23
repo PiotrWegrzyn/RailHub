@@ -177,8 +177,9 @@ func drawn() -> bool:
 	if not _ready_now or _built_seen < 0:
 		return false
 	var seen := view.seen()
-	for part: MapThings in [lines, guideways, crossings]:
-		if not part.done(seen):
+	# from afar neither is laid
+	for part: Array in [[lines, MapLayers.TRACK_BED], [guideways, MapLayers.TRACK_BED], [crossings, MapLayers.BODIES]]:
+		if view.dots() > MapLayers.FROM[part[1]] and not part[0].done(seen):
 			return false
 	return land.done(seen) and woods.done() and buildings.pictures.done() and stations.pictures.done()
 

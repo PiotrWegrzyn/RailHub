@@ -117,4 +117,6 @@ static func _cell(text: String) -> Vector2i:
 static func _read(text: String) -> Variant:
 	if text.contains(","):
 		return _cell(text)
+	if text.is_valid_int():
+		return int(text)
 	return {"true": true, "false": false}.get(text, text.replace("+", " "))
