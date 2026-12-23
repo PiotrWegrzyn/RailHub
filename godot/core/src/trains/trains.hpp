@@ -115,6 +115,7 @@ public:
 
 private:
     void run(Train& train, double months, Signals& signals);
+    Train* ask_way(Train& train, Signals& signals, double reach);
     bool new_round(Train& train, double months);
     bool set_off(Train& train, double months, Signals& signals);
     void reach_stop(Train& train);

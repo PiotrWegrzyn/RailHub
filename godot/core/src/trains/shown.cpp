@@ -1,8 +1,11 @@
 #include "shown.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <map>
 #include <set>
+#include <tuple>
 
 #include "../sums.hpp"
 #include "../tables.hpp"
@@ -55,16 +58,18 @@ void Shown::enter(Api& api) {
         return List{found->at.x * CELL_METRES, found->at.y * CELL_METRES};
     });
     api.question("train_sounds", [this](const Args&) { return sounds(); });
-    api.question("signals", [this](const Args&) -> Value {
-        Floats found;
-        Ints guided;
-        for (const Mast& one : masts()) {
-            for (const double part : {one.x, one.y, one.up, one.way_x, one.way_y}) found.push_back(static_cast<float>(part));
-            guided.push_back(one.guided ? 1 : 0);
-        }
-        return Dict{{"masts", found}, {"guided", guided}};
-    });
+    api.question("signals", [this](const Args& args) { return told(static_cast<int>(args.integer("version", -1))); });
     api.question("signals_clear", [this](const Args&) { return clear(); });
+    // Where each signal stands and whether it shows clear, for tools/godot/saves_apart.py.
+    api.question("note_signals", [this](const Args&) -> Value {
+        const Value shown = clear();
+        std::vector<std::array<double, 7>> found;
+        for (std::size_t k = 0; k < masts_.size(); ++k)
+            if (const Mast& one = masts_[k]; !one.gone)
+                found.push_back({one.x, one.y, one.up, one.way_x, one.way_y, one.guided ? 1.0 : 0.0, shown.ints()[k] ? 1.0 : 0.0});
+        std::sort(found.begin(), found.end());
+        return listed(found, [](const auto& one) { return listed(one, [](double part) { return Value(part); }); });
+    });
     api.question("note_riding", [this](const Args&) { return ridden(); });
 }
 
@@ -263,11 +268,60 @@ Value Shown::under(const Args& args) const {
     return found != nullptr ? Value(found->name) : Value();
 }
 
+// The signals that stand otherwise than at a state of the track, by their numbers, and how many there are;
+// `guided` is -1 for one that is gone.
+Value Shown::told(int seen) {
+    Ints changed, guided;
+    Floats at;
+    const std::vector<Mast>& all = masts();
+    for (std::size_t k = 0; k < all.size(); ++k) {
+        const Mast& one = all[k];
+        if (one.since <= seen) continue;
+        changed.push_back(static_cast<int>(k));
+        for (const double part : {one.x, one.y, one.up, one.way_x, one.way_y}) at.push_back(static_cast<float>(part));
+        guided.push_back(one.gone ? -1 : one.guided ? 1 : 0);
+    }
+    return Dict{{"count", static_cast<int>(all.size())}, {"changed", changed}, {"masts", at}, {"guided", guided}};
+}
+
+// Puts up the signals there are now: each keeps its number as long as it stands, and a new one takes that of
+// one gone, so that only those that changed have to be stood on the map again.
+void Shown::put_up(std::vector<Mast> now) {
+    const auto place = [](const Mast& one) { return std::tuple(one.guided, one.x, one.y, one.up, one.way_x, one.way_y); };
+    std::map<decltype(place(Mast{})), std::size_t> stood;
+    for (std::size_t k = 0; k < masts_.size(); ++k)
+        if (!masts_[k].gone) stood.emplace(place(masts_[k]), k);
+    std::vector<Mast*> fresh;
+    for (Mast& one : now) {
+        const auto before = stood.find(place(one));
+        if (before == stood.end()) {
+            fresh.push_back(&one);
+            continue;
+        }
+        masts_[before->second].guards = std::move(one.guards);
+        stood.erase(before);
+    }
+    for (const auto& [_, k] : stood) {
+        masts_[k] = {};
+        masts_[k].since = masts_for_;
+        masts_[k].gone = true;
+    }
+    std::size_t next = 0;
+    for (Mast* one : fresh) {
+        while (next < masts_.size() && !masts_[next].gone) ++next;
+        one->since = masts_for_;
+        if (next < masts_.size())
+            masts_[next] = std::move(*one);
+        else
+            masts_.push_back(std::move(*one));
+    }
+}
+
 const std::vector<Shown::Mast>& Shown::masts() {
     const Constructions& built = trains_.built();
     if (masts_for_ == built.railway_version()) return masts_;
     masts_for_ = built.railway_version();
-    masts_.clear();
+    std::vector<Mast> found;
     const Grid& grid = trains_.network().grid();
     for (const bool guided : {false, true}) {
         Riding& riding = guided ? guideways_ : rails_;
@@ -294,15 +348,16 @@ const std::vector<Shown::Mast>& Shown::masts() {
             const double back = here && here->under ? -PAST_PORTAL : up > 0 ? BRIDGE_BEFORE : BEFORE;
             const double x = at.x * CELL_METRES - way.x * back - way.y * aside;
             const double y = at.y * CELL_METRES - way.y * back + way.x * aside;
-            const auto beside = std::find_if(masts_.begin(), masts_.end(), [&](const Mast& one) {
+            const auto beside = std::find_if(found.begin(), found.end(), [&](const Mast& one) {
                 return one.guided == guided && std::hypot(one.x - x, one.y - y) < SHARED && one.way_x * way.x + one.way_y * way.y > 0.8;
             });
-            if (beside == masts_.end())
-                masts_.push_back({x, y, up, way.x, way.y, guided, {{grid.flat(spot.cell), spot.at}}});
+            if (beside == found.end())
+                found.push_back({x, y, up, way.x, way.y, guided, {{grid.flat(spot.cell), spot.at}}, 0, false});
             else
                 beside->guards.emplace_back(grid.flat(spot.cell), spot.at);
         }
     }
+    put_up(std::move(found));
     return masts_;
 }
 
@@ -314,6 +369,8 @@ Value Shown::clear() {
             if (!claim.soft && claim.pass.start > train->along)
                 set.insert({train->engine->maglev(), claim.pass.cell, claim.pass.entry});
     const Grid& grid = trains_.network().grid();
+    for (const auto& train : trains_.all())
+        if (train->path && !train->claims.empty()) passes(trains_.network(), *train->path);
     for (const bool guided : {false, true})
         for (const SignalSpot* spot : trains_.signals(guided).blocks().occupied(trains_.all()))
             held.insert({guided, grid.flat(spot->cell), spot->at});
