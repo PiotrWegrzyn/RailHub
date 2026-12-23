@@ -222,7 +222,7 @@ func _draw_marks() -> void:
 		var ahead: bool = mark.level > _level()
 		disc(middle + Vector2(0, 0.8), radius, Color(0.2, 0.12, 0.06, 0.25))
 		disc(middle, radius, Palette.BRONZE_DARK if not ahead else Palette.GUNMETAL)
-		disc(middle, radius - 1.0, AHEAD if ahead else Palette.BRONZE_LIGHT if mark.level <= card.level else Palette.OLIVE)
+		disc(middle, radius - 1.0, AHEAD if ahead else Palette.BRONZE_LIGHT if mark.level <= card.level else Palette.BRONZE_DARK)
 		if not mark.perks.is_empty():
 			_sign(mark.perks[0].kind, middle, radius * 0.66, Palette.BRONZE_LIGHT if ahead else Palette.WALNUT)
 
