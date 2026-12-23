@@ -1,0 +1,88 @@
+// Ports (railroads.sim.ports): the goods each one gives and takes, the good the owner of a mega port
+// picks, and what the player ships between the ports they control.
+#pragma once
+
+#include <functional>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../constructions.hpp"
+#include "../money/boards.hpp"
+#include "kinds.hpp"
+
+namespace rail {
+
+// A good a port gives or takes, of a tier, drawn or picked by its owner.
+struct Slot {
+    Good good{};
+    Tier tier{};
+    bool gives = false;
+    bool picked = false;
+};
+
+struct Port {
+    std::vector<Slot> slots;
+    std::vector<std::pair<Good, Cell>> ships;  // what it ships, and to where
+    Amounts<Good> store;                       // it holds to ship
+    Amounts<Good> landed;                      // from ships, to give out
+
+    bool has(Good good) const;
+};
+
+Need need_of(Good good);  // the need a port takes a good by
+
+class Ports {
+public:
+    using Controls = std::function<bool(Cell, BuildingKind)>;  // whether the player does
+
+    Ports(const Constructions& built, const Boards& boards, Controls controls)
+        : built_(built), boards_(boards), controls_(std::move(controls)) {}
+    void load(const Value& read);
+    Value value() const;
+
+    std::optional<BuildingKind> kind_at(Cell cell) const;
+    const Port* at(Cell cell) const;
+    const std::vector<std::pair<Cell, Port>>& all() const { return at_; }
+    // Forgets the ports pulled down.
+    void sync();
+
+    double amount(const Slot& slot) const;  // it gives or takes in a month this year
+    double load_of(Good good) const;        // a ship carries in a month this year
+    // What the port in a cell gives a month, landed from ships too, takes, and has room to store of
+    // what it ships.
+    Amounts<Good> gives_at(Cell cell) const;
+    Amounts<Need> takes_at(Cell cell) const;
+    Amounts<Need> stores_at(Cell cell) const;
+
+    using Tiered = std::pair<Good, Tier>;
+    std::vector<Tiered> pick_choices() const;  // every good in the game now
+    std::vector<Good> ship_choices() const;
+    bool can_pick(Cell cell) const;
+    void pick(Cell cell, std::optional<Tiered> good);
+    std::vector<Cell> controlled() const;
+    // Ships a good to another of the player's ports, or no longer; why not, if it can't.
+    Problem ship(Cell cell, Good good, std::optional<Cell> to);
+    static int most_ships(BuildingKind kind);
+
+    // How much of a need a port got in the month's trade, and how much of a good went out of all it
+    // offered.
+    struct Went {
+        std::function<double(Cell, Need)> got;
+        std::function<std::optional<double>(Cell, Good)> share_gone;
+    };
+    void settle(const Went& went);
+
+private:
+    Port* find(Cell cell);
+    void sail();
+
+    const Constructions& built_;
+    const Boards& boards_;
+    Controls controls_;
+    std::vector<std::pair<Cell, Port>> at_;  // in the order their ships sail
+};
+
+}  // namespace rail

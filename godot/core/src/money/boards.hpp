@@ -83,6 +83,7 @@ public:
     bool kind_opened(BuildingKind kind, int year) const;
     // The goods meeting a need, the most valuable first, without those that no longer do.
     std::vector<Good> handed_out(Need need, int year) const;
+    bool dropped(Need need, Good good, int year) const;
     // How many times its base buyers wanted of a need when a kind of building came with its era.
     double entry_want(BuildingKind kind, Need need) const;
 

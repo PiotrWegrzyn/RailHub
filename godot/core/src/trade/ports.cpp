@@ -1,0 +1,261 @@
+#include "ports.hpp"
+
+#include <algorithm>
+
+#include "../money/goods.hpp"
+#include "../tables.hpp"
+#include "../trains/stock.hpp"
+#include "amounts.hpp"
+#include "events.hpp"
+
+namespace rail {
+
+namespace {
+
+const std::vector<std::pair<Tier, std::vector<Good>>>& tiers() {
+    static const auto TIERS = [] {
+        std::vector<std::pair<Tier, std::vector<Good>>> found;
+        for (const auto& [name, goods] : table("ports", "TIER_GOODS").dict())
+            found.emplace_back(named<Tier>(name), names_in<Good>(goods));
+        return found;
+    }();
+    return TIERS;
+}
+
+double store_months() {
+    static const double MONTHS = table("ports", "STORE_MONTHS").real();
+    return MONTHS;
+}
+
+template <class Key>
+void add(Amounts<Key>& amounts, Key key, double amount) {
+    for (auto& [one, held] : amounts) {
+        if (one == key) {
+            held += amount;
+            return;
+        }
+    }
+    amounts.emplace_back(key, amount);
+}
+
+template <class Key>
+void set(Amounts<Key>& amounts, Key key, double amount) {
+    for (auto& [one, held] : amounts) {
+        if (one == key) {
+            held = amount;
+            return;
+        }
+    }
+    amounts.emplace_back(key, amount);
+}
+
+Dict as_dict(const Amounts<Good>& amounts) {
+    Dict found;
+    for (const auto& [good, amount] : amounts) found.set(name_of(good), amount);
+    return found;
+}
+
+Amounts<Good> amounts_from(const Value& read) {
+    Amounts<Good> found;
+    for (const auto& [name, amount] : read.dict()) found.emplace_back(named<Good>(name), amount.real());
+    return found;
+}
+
+}  // namespace
+
+Need need_of(Good good) { return named<Need>(name_of(good)); }
+
+bool Port::has(Good good) const { return std::ranges::find(slots, good, &Slot::good) != slots.end(); }
+
+void Ports::load(const Value& read) {
+    for (const Value& one : read.list()) {
+        Port port;
+        for (const Value& slot : one["slots"].list())
+            port.slots.push_back({named<Good>(slot["good"].text()), named<Tier>(slot["tier"].text()),
+                                  slot["gives"].truth(), slot["picked"].truth()});
+        for (const auto& [good, to] : one["ships"].dict()) port.ships.emplace_back(named<Good>(good), to.cell());
+        port.store = amounts_from(one["store"]);
+        port.landed = amounts_from(one["landed"]);
+        at_.emplace_back(one["cell"].cell(), std::move(port));
+    }
+}
+
+Value Ports::value() const {
+    return listed(at_, [](const auto& one) -> Value {
+        const auto& [cell, port] = one;
+        Dict ships;
+        for (const auto& [good, to] : port.ships) ships.set(name_of(good), to);
+        return Dict{{"cell", cell},
+                    {"slots", listed(port.slots,
+                                     [](const Slot& slot) -> Value {
+                                         return Dict{{"good", name_of(slot.good)},
+                                                     {"tier", name_of(slot.tier)},
+                                                     {"gives", slot.gives},
+                                                     {"picked", slot.picked}};
+                                     })},
+                    {"ships", std::move(ships)},
+                    {"store", as_dict(port.store)},
+                    {"landed", as_dict(port.landed)}};
+    });
+}
+
+std::optional<BuildingKind> Ports::kind_at(Cell cell) const {
+    for (const Construction& one : built_.at(cell))
+        if (const auto* building = std::get_if<Building>(&one); building != nullptr && is_port(building->kind))
+            return building->kind;
+    return std::nullopt;
+}
+
+const Port* Ports::at(Cell cell) const {
+    const auto found = std::ranges::find(at_, cell, &std::pair<Cell, Port>::first);
+    return found == at_.end() ? nullptr : &found->second;
+}
+
+Port* Ports::find(Cell cell) { return const_cast<Port*>(std::as_const(*this).at(cell)); }
+
+void Ports::sync() {
+    std::erase_if(at_, [&](const auto& one) { return !kind_at(one.first); });
+}
+
+double Ports::amount(const Slot& slot) const {
+    static const By<Tier, double> VALUES(table("ports", "TIER_VALUES"), 0.0, [](const Value& v) { return v.real(); });
+    const double base = VALUES[slot.tier] / price_of(slot.good);
+    if (slot.gives) return base * make_factor(boards_, slot.good, boards_.year());
+    return base * rise_of(boards_, BuildingKind::PORT, need_of(slot.good), boards_.year());
+}
+
+double Ports::load_of(Good good) const {
+    static const double WAGONS = table("ports", "SHIP_WAGONS").real();
+    return WAGONS * car_size(good, boards_.wagons());
+}
+
+Amounts<Good> Ports::gives_at(Cell cell) const {
+    Amounts<Good> gives;
+    const Port* port = at(cell);
+    if (port == nullptr) return gives;
+    for (const Slot& slot : port->slots)
+        if (slot.gives && boards_.good_exists(slot.good, boards_.year())) add(gives, slot.good, amount(slot));
+    for (const auto& [good, held] : port->landed)
+        if (held > EPSILON) add(gives, good, held);
+    return gives;
+}
+
+Amounts<Need> Ports::takes_at(Cell cell) const {
+    Amounts<Need> takes;
+    const Port* port = at(cell);
+    if (port == nullptr) return takes;
+    for (const Slot& slot : port->slots)
+        if (!slot.gives && boards_.good_exists(slot.good, boards_.year())) add(takes, need_of(slot.good), amount(slot));
+    return takes;
+}
+
+Amounts<Need> Ports::stores_at(Cell cell) const {
+    Amounts<Need> stores;
+    const Port* port = at(cell);
+    if (port == nullptr) return stores;
+    for (const auto& [good, to] : port->ships)
+        add(stores, need_of(good), store_months() * load_of(good) - amount_of(port->store, good));
+    return stores;
+}
+
+std::vector<Ports::Tiered> Ports::pick_choices() const {
+    std::vector<Tiered> found;
+    for (const auto& [tier, goods] : tiers())
+        for (const Good good : goods)
+            if (boards_.good_exists(good, boards_.year())) found.emplace_back(good, tier);
+    return found;
+}
+
+std::vector<Good> Ports::ship_choices() const {
+    std::vector<Good> found;
+    for (const auto& [good, tier] : pick_choices())
+        if (std::ranges::find(found, good) == found.end()) found.push_back(good);
+    return found;
+}
+
+bool Ports::can_pick(Cell cell) const {
+    return kind_at(cell) == BuildingKind::MEGA_PORT && controls_(cell, BuildingKind::MEGA_PORT);
+}
+
+void Ports::pick(Cell cell, std::optional<Tiered> good) {
+    Port* port = find(cell);
+    if (port == nullptr) return;
+    std::erase_if(port->slots, [](const Slot& slot) { return slot.picked; });
+    if (!good) return;
+    const auto choices = pick_choices();
+    if (std::ranges::find(choices, *good) == choices.end() || port->has(good->first)) return;
+    port->slots.push_back({good->first, good->second, true, true});
+}
+
+std::vector<Cell> Ports::controlled() const {
+    std::vector<Cell> found;
+    for (const auto& [cell, port] : at_)
+        if (const auto kind = kind_at(cell); kind && controls_(cell, *kind)) found.push_back(cell);
+    std::ranges::sort(found);
+    return found;
+}
+
+int Ports::most_ships(BuildingKind kind) {
+    static const By<BuildingKind, int> SHIPS(table("ports", "SHIPS"), 0,
+                                             [](const Value& v) { return static_cast<int>(v.integer()); });
+    return SHIPS[kind];
+}
+
+Problem Ports::ship(Cell cell, Good good, std::optional<Cell> to) {
+    Port* port = find(cell);
+    const auto kind = kind_at(cell);
+    const std::vector<Cell> mine = controlled();
+    const auto is_mine = [&](Cell one) { return std::ranges::find(mine, one) != mine.end(); };
+    if (port == nullptr || !kind || !is_mine(cell)) return "You don't control this port";
+    const auto shipped = std::ranges::find(port->ships, good, &std::pair<Good, Cell>::first);
+    if (!to) {
+        if (shipped != port->ships.end()) port->ships.erase(shipped);
+        return std::nullopt;
+    }
+    if (*to == cell || !is_mine(*to)) return "Ships sail only to another port you control";
+    if (shipped != port->ships.end()) {
+        shipped->second = *to;
+        return std::nullopt;
+    }
+    const int most = most_ships(*kind);
+    if (static_cast<int>(port->ships.size()) >= most)
+        return "A " + name_of(*kind) + " ships at most " + std::to_string(most) + " goods";
+    port->ships.emplace_back(good, *to);
+    return std::nullopt;
+}
+
+void Ports::settle(const Went& went) {
+    for (auto& [cell, port] : at_) {
+        if (!kind_at(cell)) continue;
+        for (const auto& [good, to] : port.ships) {
+            double took = 0.0;
+            for (const Slot& slot : port.slots)
+                if (!slot.gives && slot.good == good) took += amount(slot);
+            const double extra = std::max(went.got(cell, need_of(good)) - took, 0.0);
+            set(port.store, good, amount_of(port.store, good) + extra);
+        }
+        for (auto& [good, held] : port.landed)
+            if (const auto gone = went.share_gone(cell, good)) held *= 1.0 - *gone;
+    }
+    sail();
+}
+
+void Ports::sail() {
+    const std::vector<Cell> mine = controlled();
+    const auto is_mine = [&](Cell one) { return std::ranges::find(mine, one) != mine.end(); };
+    for (auto& [cell, port] : at_) {
+        for (const auto& [good, to] : port.ships) {
+            Port* target = find(to);
+            if (!is_mine(cell) || !is_mine(to) || target == nullptr) continue;
+            const double load = load_of(good);
+            const double room = store_months() * load - amount_of(target->landed, good);
+            const double held = amount_of(port.store, good);
+            const double carried = std::min({held, load, std::max(room, 0.0)});
+            if (carried <= EPSILON) continue;
+            set(port.store, good, held - carried);
+            set(target->landed, good, amount_of(target->landed, good) + carried);
+        }
+    }
+}
+
+}  // namespace rail

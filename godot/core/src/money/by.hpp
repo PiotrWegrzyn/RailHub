@@ -2,7 +2,6 @@
 #pragma once
 
 #include <array>
-#include <cmath>
 #include <vector>
 
 #include "../names.gen.hpp"
@@ -35,19 +34,5 @@ std::vector<E> names_in(const Value& read) {
     for (const Value& one : read.list()) found.push_back(named<E>(one.text()));
     return found;
 }
-
-// Adds real numbers up as Python's sum does, with what each step rounds off kept aside.
-class Sum {
-public:
-    void add(double one) {
-        const double both = high_ + one;
-        low_ += std::abs(high_) >= std::abs(one) ? (high_ - both) + one : (one - both) + high_;
-        high_ = both;
-    }
-    operator double() const { return low_ != 0 && std::isfinite(low_) ? high_ + low_ : high_; }
-
-private:
-    double high_ = 0.0, low_ = 0.0;
-};
 
 }  // namespace rail
