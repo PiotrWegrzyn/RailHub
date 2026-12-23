@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <optional>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "hand_outs.hpp"
@@ -13,6 +14,10 @@
 #include "store.hpp"
 
 namespace rail {
+
+// The month's trade a step at a time: a need is served, or a kind of works makes what it can.
+using Step = std::variant<Need, BuildingKind>;
+const std::vector<Step>& pipeline();
 
 // A station as the month's trade finds it, and what it handed out and took in.
 struct StationMonth {
@@ -23,7 +28,7 @@ struct StationMonth {
     Goods trains_room;  // the trains waiting to load at it have left
 
     Goods handed;
-    Tally<Taken> handed_for;
+    Tally<TakenFor> handed_for;
     // What nobody around took, and of what the player's own buildings made what it can hand out and what
     // waits for the player's trains.
     Goods gathered, owned_brought, owned_reserved;

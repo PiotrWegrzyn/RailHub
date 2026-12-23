@@ -3,6 +3,22 @@
 "LEAST_MADE": 30.0,
 "LEAST_WANTED": 0.5,
 "WANTED_LEFT": 0.5,
+"WATER_BIOMES": {
+"sea": "sea",
+"lake": "lake",
+"river": "river"
+},
+"LAND_BIOMES": {
+"cold|barren": "tundra",
+"cold|grass": "tundra",
+"cold|forest": "taiga",
+"normal|barren": "badlands",
+"normal|grass": "grassland",
+"normal|forest": "forest",
+"hot|barren": "desert",
+"hot|grass": "savanna",
+"hot|forest": "jungle"
+},
 "LIVERIES": {
 "sm42": [
 [

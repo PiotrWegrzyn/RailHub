@@ -40,6 +40,8 @@ int size_of(const auto& list) { return static_cast<int>(list.size()); }
 
 }  // namespace
 
+bool trades(BuildingKind kind) { return order_of(kind) >= 0; }
+
 const std::vector<Need>& meets(Good good) {
     static const By<Good, std::vector<Need>> MEETS(table("station_trade", "MEETS"), {}, names_in<Need>);
     return MEETS[good];
@@ -249,9 +251,7 @@ void Market::keep_from(const Before& before) {
         if (at == before.groups.size() || before.groups[at].cell != group.cell) continue;
         const Group& was = before.groups[at];
         group.traded = was.traded;
-        group.fed = was.fed;
-        group.gave = was.gave;
-        group.could_make = was.could_make;
+        group.wanted = was.wanted;
         group.satisfaction = was.satisfaction;
         for (int i = was.wants.first; i < was.wants.last; ++i)
             if (Want* want = want_of(group, before.wants[i].need)) {
@@ -264,6 +264,7 @@ void Market::keep_from(const Before& before) {
             }
         for (int i = was.makes.first; i < was.makes.last; ++i)
             if (Make* make = make_of(group, before.makes[i].good)) {
+                make->could = before.makes[i].could;
                 make->offered = before.makes[i].offered;
                 make->given = before.makes[i].given;
                 make->sent = before.makes[i].sent;
@@ -298,19 +299,34 @@ Make* Market::make_of(const Group& group, Good good) {
     return nullptr;
 }
 
+bool Market::takes(const Group& group, std::optional<Good> good) const {
+    for (int i = group.wants.first; i < group.wants.last; ++i) {
+        const Want& want = wants[i];
+        if (want.asks && (good ? std::ranges::find(meets(*good), want.need) != meets(*good).end() : want.need == Need::WORK))
+            return true;
+    }
+    return false;
+}
+
+bool Market::gives(const Group& group, std::optional<Good> good) const {
+    if (!good) return work_made(group.kind) > 0;
+    const Make* make = make_of(group, *good);
+    return make != nullptr && (make->most > 0 || make->offered > 0);
+}
+
 void Market::weigh(Group& group) {
     const Recipe* recipe = recipe_of(group.kind);
-    group.gave = group.could_make = 0.0;
+    double gave = 0.0, could_make = 0.0;
     for (int i = group.makes.first; i < group.makes.last; ++i) {
         const Make& make = makes[i];
         if (make.other) {
-            group.gave += make.given * recipe->most / recipe->other->most;
+            gave += make.given * recipe->most / recipe->other->most;
         } else {
-            group.gave += make.given;
-            group.could_make += make.most;
+            gave += make.given;
+            could_make += make.could;
         }
     }
-    if (is_miracle(group.kind)) group.gave = group.could_make;
+    if (is_miracle(group.kind)) gave = could_make;
     Amounts<Need> more;
     for (int i = group.wants.first; i < group.wants.last; ++i) {
         const Want& want = wants[i];
@@ -319,10 +335,11 @@ void Market::weigh(Group& group) {
         const double extra = want.month / group.count - amount_of(group.rules->needs, want.need);
         if (extra > 0) more.emplace_back(want.need, extra);
     }
-    group.fed = fed_by(*group.rules, group.kind, group.count, got_, more);
+    const Fed fed = fed_by(*group.rules, group.kind, group.count, got_, more);
     for (int i = group.wants.first; i < group.wants.last; ++i) got_[wants[i].need] = 0.0;
+    group.wanted = fed.needed + could_make;
     group.satisfaction.reset();
-    if (group.fed.needed + group.could_make > 0) group.satisfaction = satisfaction_of(group.fed, group.gave, group.could_make);
+    if (group.wanted > 0) group.satisfaction = satisfaction_of(fed, gave, could_make);
 }
 
 const Market::Post& Market::post(Cell station, Reach reach, const Constructions& built) {

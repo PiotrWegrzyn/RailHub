@@ -7,8 +7,10 @@ from railroads.sim.grids import Cell
 
 
 class Asked:
-    def __init__(self, saved: Any) -> None:
+    def __init__(self, saved: Any, every_cell: bool = False) -> None:
         self.saved = saved
+        # Whether to tell of every cell with buildings, or of a few with something of everything.
+        self.every_cell = every_cell
         self.game = saved.game
         self.clock = saved.clock
         self.railway = saved.game.railway
