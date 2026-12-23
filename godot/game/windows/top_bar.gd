@@ -10,6 +10,7 @@ const Icons := preload("kit/icons.gd")
 const Words := preload("kit/words.gd")
 const Board := preload("kit/board.gd")
 const Bit := preload("kit/bit.gd")
+const Spotlight := preload("kit/spotlight.gd")
 const Answers := preload("answers.gd")
 const Told := preload("data/told.gd")
 
@@ -100,6 +101,7 @@ func _ready() -> void:
 	_halves.get_child(0).set_meta("tip", _cash_tip)
 	_halves.get_child(1).set_meta("tip", _worth_tip)
 	_halves.get_child(1).set_meta("spot", "worth")
+	Spotlight.stand("worth", _halves.get_child(1))
 	for half in _halves.get_children():
 		half.set_meta("tip_below", 13.0)
 	_paused = _plate()
@@ -214,7 +216,7 @@ func _lay() -> void:
 		var button: Array = BUTTONS[number]
 		var named: bool = fit[1] if number == 3 else fit[0]
 		ui.button(_label(button) if named else button[1], stage.toggle.bind(button[0]), {
-			"look": "Wood", "on": stage.is_open(button[0]), "tip": button[3], "name": button[0], "height": 30.0, "width": 0.0 if named else 34.0})
+			"look": "Wood", "on": stage.is_open(button[0]), "tip": button[3], "name": button[0], "lock": button[0] in ["boards", "reports"], "height": 30.0, "width": 0.0 if named else 34.0})
 	ui.done()
 	var wide := _buttons.get_combined_minimum_size().x
 	_buttons.position = Vector2(size.x - RIGHT - wide, (TALL - 30.0) / 2.0)
@@ -261,6 +263,10 @@ func _worth_told(year: bool) -> Dictionary:
 	elif year:
 		aim += " by %d" % END_YEAR
 	return {"worth": Words.short_dollars(worth()), "goal": aim, "enough": enough}
+
+
+func points_at_worth() -> bool:
+	return _halves.get_child(1).get_global_rect().has_point(stage.mouse())
 
 
 func worth() -> float:

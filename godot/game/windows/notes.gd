@@ -44,7 +44,7 @@ func _ready() -> void:
 
 ## Where the cards begin, or the edge of the screen while there are none.
 func left() -> float:
-	return size.x if notes.is_empty() else size.x - MARGIN - WIDE
+	return size.x - stage.kept_right if notes.is_empty() else size.x - stage.kept_right - MARGIN - WIDE
 
 
 ## Puts a new card over the others, unless nothing in it is worth telling.
@@ -99,7 +99,7 @@ func refresh() -> void:
 	ui.done()
 	_clear.visible = not notes.is_empty()
 	_clear.reset_size()
-	var right := size.x - MARGIN
+	var right: float = size.x - stage.kept_right - MARGIN
 	var y: float = 54.0
 	_clear.position = Vector2(right - _clear.size.x, y)
 	y += CLEAR + GAP

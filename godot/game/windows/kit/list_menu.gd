@@ -32,7 +32,7 @@ func _ready() -> void:
 		if entry.has("head"):
 			ui.section(entry.head)
 			continue
-		var line := ui.entry(typeof(entry.value) == typeof(now) and entry.value == now, _pick.bind(entry.value), {"off": entry.get("off", false), "tip": entry.get("tip", "")})
+		var line := ui.entry(typeof(entry.value) == typeof(now) and entry.value == now, _pick.bind(entry.value), {"off": entry.get("off", false), "tip": entry.get("tip", ""), "name": entry.get("name", "")})
 		if entry.has("good"):
 			line.good(entry.good)
 		line.text(entry.text, entry.get("style", ""), {"fill": true})

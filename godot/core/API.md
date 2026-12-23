@@ -50,6 +50,7 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 | `shares` | `cell` | the same for each kind of building there, owned or not |
 | act `buy_shares`, `sell_shares` | `cell`, `kind`, `shares` | |
 | act `reserve_goods` | `cell`, `kind`, `on` | their goods wait at the stations for the player's trains alone |
+| act `tutorial_money` ⏳ | `amount`, below 0 to take it back | what a step of the tutorial gives the player to do it with, in the books as "tutorial" (`Tutorial._begin`) |
 
 ## Goods, buildings and stations
 
@@ -67,6 +68,7 @@ station can hold), `met` (true for a need)}. Samples of every ⏳ answer of the 
 | `station` | `station` | the station's window: `name`, `level`, `most_level`, `joined`, `town`, `town_shared_with`, `gives`, `gathers`, `cars`, `storage_adds`, `storage_price`, `upgrade_price`, `move_price`, `platforms_left`, `upkeep`, `facilities`, `shed` (as `station_places`), `trains` [{`id`, `name`}], `hands_to` [{`kind`, `count`, `points`, `each`}], `supply` and `demand` [flow], `traffic` [{`good`, `supply` (flow), `needs` [{`need` (flow), `took`}], and how much went each way as [last month, a month on average over the last three]: `took`, `came`, `unloaded`, `stored`, `at_once`, `handed`, `loaded`}] |
 | `stations` | | every station for the lists and the maps: [{`cell`, `at` (x, y of its middle), `name`, `level`, `cars`, `supply` [flow], `demand` [flow]}] |
 | `marks` | `good` | where a good is wanted and comes from: [{`cell` (a station's), `wanted`, `comes`}] a month |
+| `moved` ⏳ | `station` | what went through it month by month, the one under way first, then the last three, the latest first: [{`unloaded`, `loaded`, `at_once`, `handed`}], each {good: amount}, what the buildings around took added up over their needs. The tutorial sees by it what a train has just brought |
 | `cell` ⏳ | `cell` | what a cell's window shows: `title`, `land` (one line), `points` [{`name`, `here`, `nearby`}], `buildings` [{`kind`, `count`, `percent`, `mood` ("starving", "unsatisfied" …), `unsatisfied`, `miracle`, `explained` (why it is as satisfied as it is), `got`, `gave`, `bonus` [{`good`, `done`, `wanted`, of `got` also `weight`}], `stock` [{`good`, `amount`}], `work` {`good`, `done`, `wanted`} or null, `makes` [good], `needs` [{`good`, `amount`}], `recipes` [{`inputs`, `outputs`, `boosts`: [{`good`, `amount`, `done`, `wanted`, `instead`, `unsold`, `held`}]}], `formulas` [[{`inputs`, `outputs`: [[amount, good]], `note`, `coming`}]]}], `others` [line], `handed` [{`good`, `to`, `amount`}], what a station there handed out last month}. As `hex_rows.describe` gives it |
 | `goods_map` ⏳ | | every good last month: [{`good`, `made`, `left` (over), `wanted`, `short`}] (`goods_map.goods_totals`) |
 | `good_map` ⏳ | `good` | where: `most_made`, `most_left`, `most_wanted`, `most_short`, each the five first [{`cell`, `kind`, `need` or null, `amount`}], and `tops` {`made`, `left`, `wanted`, `short`}: the most in one cell; for the goods lens also `cells` [cell] with the four figures as flat lists `made`, `left`, `wanted`, `short` |

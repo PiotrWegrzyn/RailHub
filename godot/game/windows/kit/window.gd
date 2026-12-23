@@ -178,9 +178,11 @@ class Tile extends "bit.gd":
 func _lay() -> void:
 	var screen := size
 	var top: float = stage.call("under_bar") if stage != null else 66.0
+	var left: float = stage.kept_left if stage != null else 0.0
+	var right: float = screen.x - (stage.kept_right if stage != null else 0.0)
 	if stands == Stands.WHOLE:
 		_wood.position = Vector2(0, top)
-		_wood.size = Vector2(screen.x, screen.y - top)
+		_wood.size = Vector2(right, screen.y - top)
 		return
 	var room := screen.y - top - 8.0
 	if stands == Stands.DIALOG:
@@ -189,7 +191,8 @@ func _lay() -> void:
 		room = minf(room, screen.y - 86.0)
 	if most > 0.0:
 		room = minf(room, most)
-	var box := Vector2(minf(wanted.x, screen.x - 16.0), minf(wanted.y, room))
+	var across := right - left if stands in [Stands.MIDDLE, Stands.DIALOG] else screen.x
+	var box := Vector2(minf(wanted.x, across - 16.0), minf(wanted.y, room))
 	if wanted.y <= 0.0:
 		_wood.size.x = box.x
 		var over := _wood.get_combined_minimum_size().y
@@ -201,9 +204,9 @@ func _lay() -> void:
 		box.y = minf(over, room)
 	_wood.size = box
 	match stands:
-		Stands.MIDDLE: _wood.position = Vector2((screen.x - box.x) / 2.0, top)
+		Stands.MIDDLE: _wood.position = Vector2((left + right - box.x) / 2.0, top)
 		Stands.SIDE: _wood.position = Vector2(16, maxf(top, 78.0))
-		Stands.DIALOG: _wood.position = (screen - box) / 2.0
+		Stands.DIALOG: _wood.position = Vector2((left + right - box.x) / 2.0, (screen.y - box.y) / 2.0)
 		Stands.MENU: _wood.position = Vector2(clampf(corner.x - box.x, 8.0, screen.x - box.x - 8.0), corner.y)
 		Stands.FREE: _wood.position = place(screen, box)
 	if _was_moved:

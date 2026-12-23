@@ -72,11 +72,21 @@ func top() -> float:
 	return _legend.position.y if _legend.visible else _keys.position.y
 
 
+## Where its buttons begin.
+func left() -> float:
+	return _keys.position.x
+
+
 func _pick(wanted: String) -> void:
 	lens = "" if lens == wanted else wanted
 	stage.lens_picked.emit(lens)
 	if lens == "goods" and stage.good_shown == "":
 		stage.open("search", {"tab": 1})
+
+
+func put_away_lens() -> void:
+	if lens != "":
+		_pick(lens)
 
 
 ## Turns the goods lens on for the good the search picked, or off.
@@ -107,7 +117,7 @@ func refresh() -> void:
 	var ui := Rows.of(_keys.get_child(0))
 	_keys.get_child(0).columns = 5
 	for each in working:
-		ui.button("%s  %s" % [each[0], each[1]] if named else each[0], each[3], {"look": "Wood", "tip": each[2], "on": each[4], "name": each[5], "width": floorf(across), "height": 30.0,
+		ui.button("%s  %s" % [each[0], each[1]] if named else each[0], each[3], {"look": "Wood", "tip": each[2], "on": each[4], "name": each[5], "lock": each[5] != "", "width": floorf(across), "height": 30.0,
 			"off": each[5] == "lens:growth"})
 	ui.done()
 	_explain(lenses)

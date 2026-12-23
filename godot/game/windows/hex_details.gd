@@ -146,7 +146,7 @@ func _building(ui: Rows, row: Dictionary) -> void:
 		else:
 			line.text("%s shares, none yours" % Words.number(shares.total), "muted", {"stand": "middle"})
 		line.push()
-		line.button("Shares", stage.open.bind("shares", {"cell": cell, "kind": row.kind}), {"name": "shares"})
+		line.button("Shares", stage.open.bind("shares", {"cell": cell, "kind": row.kind}), {"name": "shares", "lock": true})
 
 
 ## Goods with how much of each went or came last month on bars, two to a row.

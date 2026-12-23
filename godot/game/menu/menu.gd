@@ -13,6 +13,7 @@ const WaitingScreen := preload("../windows/waiting_screen.gd")
 const Saves := preload("../windows/saves.gd")
 const Buildings := preload("../windows/buildings.gd")
 const Stage := preload("../windows/stage.gd")
+const Progress := preload("../windows/tutorial/progress.gd")
 
 const GAME := "res://game/game.tscn"
 const PICTURE := "res://game/menu/layout.webp"
@@ -57,6 +58,7 @@ func open_menu(wrong := "") -> void:
 	menu.error = wrong
 	menu.start_wanted.connect(_start, CONNECT_DEFERRED)
 	menu.load_wanted.connect(_load, CONNECT_DEFERRED)
+	menu.tutorial_wanted.connect(_teach, CONNECT_DEFERRED)
 	menu.quit_wanted.connect(func() -> void: get_tree().quit())
 	for number in 2:
 		_held.root.add_child([_picture, menu][number])
@@ -82,6 +84,15 @@ func _start(settings: Dictionary) -> void:
 		if each.map == settings.map and each.year == settings.start_year:
 			Saves.begin_game()
 			_begin("Setting up a new game", ReadyGames.with_settings(each.path, settings), {})
+
+
+## The tutorial from the first step of a chapter on, over the start made for it.
+func _teach(chapter: int) -> void:
+	var book: Dictionary = Progress.Steps.book()
+	var opening: Array = book.opening
+	Saves.begin_game()
+	_begin("Setting up the tutorial", Core.STARTS.path_join(book.chapters[chapter].start + ".json"),
+		{"tutorial": Progress.first_of(chapter), "at": "%d,%d" % [opening[0], opening[1]]})
 
 
 func _load(name_: String) -> void:
@@ -112,7 +123,7 @@ func _begin(doing: String, path: String, more: Dictionary) -> void:
 	if more.has("save"):
 		Saves.game = Saves.about(more.save).game
 		more.kept = Saves.about(more.save).kept
-	else:
+	elif not more.has("at"):
 		more.at = _biggest_town()
 	_put_away()
 	await _read(GAME)

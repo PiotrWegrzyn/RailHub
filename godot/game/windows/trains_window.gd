@@ -11,6 +11,7 @@ const RouteMap := preload("route_map.gd")
 const Split := preload("split.gd")
 const SchedulesPage := preload("schedules_page.gd")
 
+const TABS := ["Trains", "Schedules"]
 const LIST_SHARE := 0.52
 const ANY := "Any schedule"
 const FIRST_TIP := "Sends it on to its next stop at once: it takes the way from every train holding any of it and runs on, past trains standing in its way, keeping behind only a train ahead going its way. For untangling a jam."
@@ -106,7 +107,7 @@ func marks() -> Dictionary:
 
 
 func build(ui: Rows) -> void:
-	ui.tabs(["Trains", "Schedules"], tab, func(to: int) -> void: tab = to)
+	ui.tabs(TABS, tab, func(to: int) -> void: tab = to)
 	if tab == 1:
 		schedules.build(ui)
 		return
@@ -234,7 +235,7 @@ static func sort(trains: Array, by: String, descending: bool) -> void:
 ## A button opening the screen to buy a train for a schedule.
 func buy_button(ui: Rows, for_: String, o := {}) -> void:
 	ui.button("%s  Buy a train" % Icons.SHOPPING_CART, func() -> void: stage.open("buy", {"schedule": for_}),
-		{"off": for_ == "", "tip": "Open a schedule first: a train is bought for the schedule open" if for_ == "" else "Buy a train that runs %s" % title_of(for_)}.merged(o, true))
+		{"off": for_ == "", "tip": "Open a schedule first: a train is bought for the schedule open" if for_ == "" else "Buy a train that runs %s" % title_of(for_), "name": "buy_train", "lock": true}.merged(o, true))
 
 
 func title_of(schedule_: String) -> String:

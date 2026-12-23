@@ -10,6 +10,7 @@ const Words := preload("kit/words.gd")
 const Palette := preload("kit/palette.gd")
 const Bit := preload("kit/bit.gd")
 const Legend := preload("kit/legend.gd")
+const Spotlight := preload("kit/spotlight.gd")
 const Answers := preload("answers.gd")
 const Told := preload("data/told.gd")
 
@@ -86,7 +87,7 @@ func _toggle(wanted: String) -> void:
 func press(key: int) -> bool:
 	if not KEYS.has(key):
 		return false
-	_toggle(KEYS[key])
+	take("" if tool == KEYS[key] or Spotlight.locked("tool:" + KEYS[key]) else KEYS[key])
 	return true
 
 
@@ -134,7 +135,7 @@ func _fill(ui: Rows) -> void:
 
 
 static func _look(tip: String, on: bool, name_ := "") -> Dictionary:
-	return {"look": "Wood", "tip": tip, "on": on, "name": name_, "height": TALL}
+	return {"look": "Wood", "tip": tip, "on": on, "name": name_, "lock": name_ != "" and not name_.begins_with("width:"), "height": TALL}
 
 
 ## Nothing stays chosen that can't be built now.
