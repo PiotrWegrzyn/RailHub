@@ -1,0 +1,264 @@
+## A window of the control room: a frame of fluted walnut with a bronze rim, on it a tile with the
+## window's icon, its title in spaced capitals and round buttons, the cross last, and what it holds on
+## a cream page under them, scrolling while the title stays put. A window extends this, says in `head`
+## what stands on the wood and fills its page in `build` and, below what scrolls, its `foot`.
+extends Control
+
+const Board := preload("board.gd")
+const Rows := preload("rows.gd")
+const Look := preload("look.gd")
+const Palette := preload("palette.gd")
+const Icons := preload("icons.gd")
+const Words := preload("words.gd")
+const Bits := preload("bits.gd")
+const Sound := preload("sound.gd")
+const Answers := preload("../answers.gd")
+
+signal closed
+
+enum Stands { WHOLE, MIDDLE, SIDE, DIALOG, MENU, FREE }
+
+const TILE := 42.0
+const FILLED_EVERY := 0.15
+const TIME := 0.14
+
+## Where it stands: over the whole screen under the bar, in its middle, at its left side, in the middle
+## over the dimmed map, hanging under a button, or where `place` puts it.
+var stands := Stands.MIDDLE
+## How big it is; no height makes it as tall as what it holds.
+var wanted := Vector2(560, 460)
+## Whether its page scrolls as one; if not, it lays its page out itself, down to the foot.
+var scrolls := true
+var closes := true
+## The upper right corner of a menu.
+var corner := Vector2.ZERO
+var stage: Node
+## Its page fills it from one side to the other: what stands on the page keeps its own room.
+var page_room := Vector2(14, 12)
+
+var _wood: PanelContainer
+var _head: HBoxContainer
+var _page: PanelContainer
+var _scroll: ScrollContainer
+var _box: VBoxContainer
+var _foot: VBoxContainer
+var _since := 0.0
+var _dragged := false
+var _moved := Vector2.ZERO
+var _was_moved := false
+
+
+## What stands on its wood: {title, icon, lamps: [lit, total], subtitle, count, buttons: [[icon, what it does, action], ...]}
+func head() -> Dictionary:
+	return {"title": "", "icon": ""}
+
+
+func build(_ui: Rows) -> void:
+	pass
+
+
+func foot(_ui: Rows) -> void:
+	pass
+
+
+## Called by Escape: closes what is open in it first and says so, else the window itself closes.
+func step_back() -> bool:
+	return false
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP if stands in [Stands.DIALOG, Stands.MENU] else Control.MOUSE_FILTER_IGNORE
+	_wood = Board.wood()
+	_wood.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_wood)
+	var whole := VBoxContainer.new()
+	whole.add_theme_constant_override("separation", 9)
+	whole.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wood.add_child(whole)
+	_head = HBoxContainer.new()
+	_head.add_theme_constant_override("separation", 8)
+	_head.mouse_filter = Control.MOUSE_FILTER_PASS
+	_head.gui_input.connect(_drag)
+	_head.custom_minimum_size.y = TILE
+	whole.add_child(_head)
+	_page = Board.page()
+	_page.margins(page_room.x, page_room.y, page_room.x if not scrolls else page_room.x - 6.0, page_room.y)
+	_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_page.mouse_filter = Control.MOUSE_FILTER_PASS
+	whole.add_child(_page)
+	var held := VBoxContainer.new()
+	held.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_page.add_child(held)
+	_box = VBoxContainer.new()
+	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_box.mouse_filter = Control.MOUSE_FILTER_PASS
+	if scrolls:
+		_scroll = ScrollContainer.new()
+		_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var room := MarginContainer.new()
+		room.add_theme_constant_override("margin_right", 6)
+		room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		room.mouse_filter = Control.MOUSE_FILTER_PASS
+		room.add_child(_box)
+		_scroll.add_child(room)
+		held.add_child(_scroll)
+	else:
+		held.add_child(_box)
+	_foot = VBoxContainer.new()
+	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	held.add_child(_foot)
+	refresh()
+	_lay()
+	_come()
+
+
+func _process(delta: float) -> void:
+	_since += delta
+	if _since >= FILLED_EVERY:
+		refresh()
+	_lay()
+
+
+## Fills the window anew from what the game says now.
+func refresh() -> void:
+	_since = 0.0
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	_fill_head()
+	var ui := Rows.of(_box)
+	build(ui)
+	ui.done()
+	ui = Rows.of(_foot)
+	foot(ui)
+	ui.done()
+	_foot.visible = _foot.get_child_count() > 0
+
+
+func _fill_head() -> void:
+	var told := head()
+	var ui := Rows.of(_head)
+	if told.get("icon", "") != "":
+		ui.draw(Tile, told.icon)
+		ui.space(2)
+	var words := ui.column({"gap": 1, "stand": "middle"})
+	var title: Label = words.text(told.title.to_upper(), "bone", {"cut": true, "size": 19})
+	title.add_theme_font_override("font", Look.spaced(2, true))
+	if told.has("lamps") or told.get("subtitle", "") != "":
+		var second := words.row({"gap": 8})
+		if told.has("lamps"):
+			second.draw(Bits.Lamps, told.lamps)
+		second.text(told.get("subtitle", ""), "dim", {"cut": true, "fill": true, "size": 14})
+	for button in told.get("buttons", []):
+		ui.knob(button[0], button[2], {"tip": button[1]})
+	if closes:
+		ui.knob(Icons.TIMES, close, {"tip": "Close (Esc)"})
+	ui.done()
+
+
+class Tile extends "bit.gd":
+	func room() -> Vector2:
+		return Vector2(42, 42)
+
+	func _draw() -> void:
+		draw_style_box(Look.plate(Color("3F4247"), Color("232528"), Color("8F6C48"), Color("4A3522"), 10.0, 1.2, 0.35), Rect2(Vector2.ZERO, size))
+		write_middle(size / 2.0, data, Palette.BONE, 18)
+
+
+## Puts the window in its place, as tall as what it holds where it has no height of its own.
+func _lay() -> void:
+	var screen := size
+	var top: float = stage.call("under_bar") if stage != null else 66.0
+	if stands == Stands.WHOLE:
+		_wood.position = Vector2(0, top)
+		_wood.size = Vector2(screen.x, screen.y - top)
+		return
+	if stands == Stands.FREE:
+		var rect := place(screen)
+		_wood.position = rect.position
+		_wood.size = rect.size
+		return
+	var room := screen.y - top - 8.0
+	if stands == Stands.DIALOG:
+		room = screen.y - 40.0
+	var box := Vector2(minf(wanted.x, screen.x - 16.0), minf(wanted.y, room))
+	if wanted.y <= 0.0:
+		_wood.size.x = box.x
+		var over := _wood.get_combined_minimum_size().y
+		if _scroll != null:
+			var inside := (_scroll.get_child(0) as Control).get_combined_minimum_size().y
+			over -= _scroll.custom_minimum_size.y
+			_scroll.custom_minimum_size.y = minf(inside, room - over)
+			over += _scroll.custom_minimum_size.y
+		box.y = minf(over, room)
+	_wood.size = box
+	match stands:
+		Stands.MIDDLE: _wood.position = Vector2((screen.x - box.x) / 2.0, top)
+		Stands.SIDE: _wood.position = Vector2(16, maxf(top, 78.0))
+		Stands.DIALOG: _wood.position = (screen - box) / 2.0
+		Stands.MENU: _wood.position = Vector2(clampf(corner.x - box.x, 8.0, screen.x - box.x - 8.0), corner.y)
+	if _was_moved:
+		_wood.position = (_wood.position + _moved).clamp(Vector2(40.0 - box.x, top - 20.0), screen - Vector2(40, 60))
+	_wood.position = _wood.position.round()
+
+
+## Where a window that `stands` FREE stands on a screen this big.
+func place(screen: Vector2) -> Rect2:
+	return Rect2(Vector2(16, 78), Vector2(minf(wanted.x, screen.x - 32.0), wanted.y))
+
+
+func rect() -> Rect2:
+	return _wood.get_global_rect()
+
+
+func _drag(event: InputEvent) -> void:
+	if stands not in [Stands.MIDDLE, Stands.SIDE]:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		_dragged = event.pressed
+		if event.pressed:
+			move_to_front()
+	elif event is InputEventMouseMotion and _dragged:
+		_moved += event.relative
+		_was_moved = true
+		_lay()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if stands == Stands.MENU and event is InputEventMouseButton and event.pressed:
+		accept_event()
+		close()
+
+
+func _draw() -> void:
+	if stands == Stands.DIALOG:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.05, 0.03, 0.45))
+
+
+func _come() -> void:
+	Sound.play("open")
+	if stage != null and stage.get("still"):
+		return
+	modulate.a = 0.0
+	var way := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	way.tween_property(self, "modulate:a", 1.0, TIME)
+	position.y = 10.0
+	way.tween_property(self, "position:y", 0.0, TIME)
+
+
+func close() -> void:
+	if is_queued_for_deletion() or not is_processing():
+		return
+	Sound.play("close")
+	set_process(false)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	closed.emit()
+	if stage == null or stage.get("still") or not is_inside_tree():
+		queue_free()
+		return
+	var way := create_tween().set_parallel()
+	way.tween_property(self, "modulate:a", 0.0, 0.09)
+	way.chain().tween_callback(queue_free)
