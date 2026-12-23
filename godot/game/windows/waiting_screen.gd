@@ -99,6 +99,12 @@ static func put_version(on: Control) -> void:
 	version.position -= Vector2(10, 6)
 
 
+## Nothing pressed or turned meanwhile is meant for the game behind the screen.
+func _input(event: InputEvent) -> void:
+	if _pieces == null and event is not InputEventMouseMotion:
+		get_viewport().set_input_as_handled()
+
+
 func _process(delta: float) -> void:
 	_seconds += minf(delta, LONGEST_STEP) if _pieces != null else delta
 	if _pieces == null:
