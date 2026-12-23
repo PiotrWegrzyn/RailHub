@@ -37,4 +37,14 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 
 ## Building and clearing
 
+The player's stations, in C++ `game.module<Works>().stations()` (`building/stations.hpp`): name, level, storage,
+reach, platforms left, facilities, shed. `Works::about(station)` is the part of a station's window that is theirs.
+
+| Name | Takes | Gives |
+|---|---|---|
+| `station_places` | | every station: [{`cell`, `name`, `level`, `platforms`, `gives`, `gathers`}] |
+| `station_places` | `station` | one: also `most_level`, `storage`, `storage_price`, `upgrade_price`, `platforms_left`, `upkeep`, `facilities` {each: `built`, `price`}, `shed` {`cell`, `level`, `price`} or null |
+| act `upgrade_station`, `add_storage`, `upgrade_shed` | `station` | |
+| act `put_up_facility`, `close_facility` | `station`, `facility` | one standing in the station itself or by its shed |
+
 ## Trains and schedules
