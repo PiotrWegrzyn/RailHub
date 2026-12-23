@@ -1272,17 +1272,8 @@ def _settee(t: Train, x: float, a: float, b: float) -> None:
     shape = [
         (x + u, z) for u, z in (*rear, *top, *seat, (0.585, 1.36), (0.572, 1.31), (0.54, 1.29))
     ]
-    middle = Vector((x + 0.12, 1.45))
     for (u, v), (p, q) in pairwise([*shape, shape[0]]):
-        way = Vector((q - v, u - p))
-        out = (
-            way
-            if way.dot(Vector(((u + p) / 2, (v + q) / 2)) - middle) > 0 or len(shape) < 3
-            else -way
-        )
-        if u > x + 0.06 and 1.41 < (v + q) / 2 < 1.8:
-            out = Vector((abs(way.x), abs(way.y)))
-        t.face([(u, a, v), (u, b, v), (p, b, q), (p, a, q)], RATTAN, (out.x, 0, out.y))
+        t.face([(u, a, v), (u, b, v), (p, b, q), (p, a, q)], RATTAN, (v - q, 0, p - u))
     for y, way in ((a, -1), (b, 1)):
         t.face([(u, y, v) for u, v in shape], RATTAN.shaded(0.82), (0, way, 0))
         t.box(
