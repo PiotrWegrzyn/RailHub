@@ -255,7 +255,8 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 	for y in range(block.position.y, block.end.y):
 		for x in range(block.position.x, block.end.x):
 			var i := land.index_of(Vector2i(x, y))
-			if land.terrain[i] != 0 or land.gone[i] != 0:
+			var on_rim := land.on_rim(i)
+			if land.terrain[i] != 0 or land.gone[i] != 0 and not on_rim:
 				continue
 			var met := PackedColorArray()
 			var most := land.lands[i].r
@@ -278,7 +279,7 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 			var alike := true
 			for corner in land.corners:
 				alike = alike and _spruce(here + corner, from) == spruce
-			if alike and least > 0.99 and free.is_empty() and land.relief[i] == 0 and land.streams[i] == 0:
+			if alike and least > 0.99 and free.is_empty() and land.relief[i] == 0 and land.streams[i] == 0 and not on_rim:
 				var n := int(MapLand._chance(here) * PATCHES * 0.999)
 				var where := Transform3D(Basis.IDENTITY, Vector3(here.x, 0, here.y))
 				_put(groups, [_patches[[spruce, n]], cards.needles if spruce else cards.leaves], where, tone, Color(0, 0, 1, 1))
@@ -301,6 +302,11 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 					continue
 				if _within(p, free) or land.streams[i] != 0 and spot.length() < 20.0:
 					continue
+				if on_rim:
+					var whose := land.lots.whose(p)
+					if whose == MapLots.Whose.NOBODY:
+						continue
+					tone = UNOWNED if whose == MapLots.Whose.SHOWN else Color.WHITE
 				spruce = _spruce(p, from)
 				var tree := _tree(spruce, a, b, c)
 				var kind: String = tree.kind
@@ -320,6 +326,8 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 
 ## Bushes and a small tree here and there at the foot of a hill, where its ground is lush.
 func _plant_hollows(groups: Dictionary, i: int, met: PackedColorArray, free: PackedVector3Array, rng: RandomNumberGenerator) -> void:
+	var tint := UNOWNED if land.locked[i] else Color.WHITE
+	var on_rim := land.on_rim(i)
 	for spot in _spots:
 		var a := rng.randf()
 		var b := rng.randf()
@@ -328,12 +336,17 @@ func _plant_hollows(groups: Dictionary, i: int, met: PackedColorArray, free: Pac
 			continue
 		if _wet(i, spot, met) > 0.40 or _within(p, free):
 			continue
+		if on_rim:
+			var whose := land.lots.whose(p)
+			if whose == MapLots.Whose.NOBODY:
+				continue
+			tint = UNOWNED if whose == MapLots.Whose.SHOWN else Color.WHITE
 		var tone := 0.42 + 0.12 * b
 		var kind := "hazel" if a > 0.8 else "shrub"
 		var place: Array = cards.kinds[kind].place
 		var s := 0.55 + 0.35 * b
 		var at := Vector3(p.x, land.height(i, p) - 0.15, p.y)
-		var shown := Color(tone, tone, tone * 0.9, 0.2) * (UNOWNED if land.locked[i] else Color.WHITE)
+		var shown := Color(tone, tone, tone * 0.9, 0.2) * tint
 		_put(groups, [_sheet, cards.leaves], cards.stands(kind, s, at), shown, Color(place[0], place[1], place[2], place[3]))
 		_put(groups, [_shade_mesh, _dark], shading_at(at, cards.crown(kind, s)), Color.WHITE, Color(0, 0, 1, 1))
 

@@ -2,9 +2,11 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_never, specular_disabled, cull_disabled;
 
 /// A minor river: a narrow band of water between strips of sand running out into the grass.
-/// UV: how far from its middle, in metres, and how far from there its water reaches.
+/// UV: how far from its middle, in metres, and how far from there its water reaches. COLOR: whether the cell is the player's,
+/// and how clearly it shows.
 
 #include "res://game/map/turf.gdshaderinc"
+#include "res://game/map/lots.gdshaderinc"
 
 const vec3 WATER = vec3(0.050, 0.215, 0.255);
 const vec3 SHORE = vec3(0.420, 0.360, 0.170);
@@ -21,8 +23,9 @@ void fragment() {
 	float edge = max(fwidth(UV.x), 0.05);
 	float under = 1.0 - smoothstep(UV.y - edge, UV.y + edge, off);
 	float ripple = bumps(p / vec2(2.1, 1.4)) - 0.5;
-	ALBEDO = COLOR.rgb * mix(SHORE * (0.8 + 0.4 * bumps(p / 0.9)), WATER * (1.0 + 0.3 * ripple), under);
-	ALPHA = COLOR.a * (1.0 - smoothstep(UV.y + 0.5, UV.y + 2.2, off));
+	int of = whose(p, COLOR.r < 0.5);
+	ALBEDO = (of == OWNED ? 1.0 : 0.42) * mix(SHORE * (0.8 + 0.4 * bumps(p / 0.9)), WATER * (1.0 + 0.3 * ripple), under);
+	ALPHA = of == BEYOND ? 0.0 : COLOR.a * (1.0 - smoothstep(UV.y + 0.5, UV.y + 2.2, off));
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

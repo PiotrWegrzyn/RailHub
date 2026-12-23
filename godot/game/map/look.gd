@@ -3,6 +3,8 @@ extends RefCounted
 ## The light the map stands in, the look trial's own, turned with the camera.
 
 const SUN := Vector3(-0.62, 0.80, 0.34)
+## What shows where there is no land.
+const NOTHING := Color(0.09, 0.12, 0.13)
 
 
 static func view_basis() -> Basis:
@@ -16,7 +18,7 @@ static func sun_way() -> Vector3:
 static func environment() -> Environment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.09, 0.12, 0.13)
+	env.background_color = NOTHING
 	var sky := Sky.new()
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	sky.radiance_size = Sky.RADIANCE_SIZE_32

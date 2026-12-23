@@ -1,7 +1,11 @@
 class_name MapLots
 extends Node2D
 ## The land for sale around the player's: a chain round each lot, a padlock in its middle and under it what it
-## costs. The land itself lies in shade (land.gd), a little lighter under the pointer.
+## costs. The land itself lies in shade (land.gd), a little lighter under the pointer. Lots are big hexagons standing on a
+## corner, numbered by the steps along two of their sides from one of them; their sides run straight across the cells.
+
+## Whose a lot is: the player's, one shown around, or of the rest, where nothing shows.
+enum Whose { PLAYER, SHOWN, NOBODY }
 
 ## A chain's links: how long one is and how high the whole chain, in points of the window.
 const LINK := 11.0
@@ -27,6 +31,13 @@ var view: GameView
 ## The lots shown as the core's "land_offers" gives them, each with its `outline` in metres.
 var all: Array[Dictionary] = []
 var price := 0.0
+## Where the middle of the lot numbered 0, 0 lies and how far the corners of each are from its middle, in metres; 0 for land
+## that is not sold.
+var from := Vector2.ZERO
+var reach := 0.0
+## Whose they are as a picture for shaders (lots.gdshaderinc), and which lot its first dot is.
+var told: ImageTexture
+var first := Vector2i.ZERO
 ## The lot under the pointer, or null.
 var hovered: Variant = null:
 	set(to):
@@ -34,6 +45,8 @@ var hovered: Variant = null:
 			hovered = to
 			queue_redraw()
 var _sides: Array[PackedVector2Array] = []
+var _by_number := {}
+var _whose := {}
 var _afforded := true
 var _since := 0.0
 var _font: Font = load("res://fonts/Bitter-Bold.ttf")
@@ -49,23 +62,83 @@ func _init() -> void:
 func read() -> void:
 	all.clear()
 	_sides.clear()
+	_by_number.clear()
 	hovered = null
-	var told: Variant = Core.ask("land_offers") if Core.has("land_offers") else null
-	if told != null:
-		price = told.price
+	reach = 0.0
+	var offers: Variant = Core.ask("land_offers") if Core.has("land_offers") else null
+	if offers != null:
+		price = offers.price
 		var met := {}
-		for one: Dictionary in told.lots:
+		for one: Dictionary in offers.lots:
 			var outline := PackedVector2Array()
 			for k in range(0, one.corners.size(), 2):
 				outline.append(Vector2(one.corners[k], one.corners[k + 1]) * Core.METRES)
 			all.append(one.merged({"outline": outline}))
+			_by_number[Vector2i(one.lot[0], one.lot[1])] = all[-1]
 			for k in outline.size():
 				var side := PackedVector2Array([outline[k], outline[(k + 1) % outline.size()]])
 				var middle := Vector2i(((side[0] + side[1]) / 2.0).round())
 				if not met.has(middle):
 					met[middle] = true
 					_sides.append(side)
+	if not all.is_empty():
+		var middle := _middle(all[0])
+		reach = middle.distance_to(all[0].outline[0])
+		from = middle - _step(Vector2i(all[0].lot[0], all[0].lot[1]))
 	queue_redraw()
+
+
+static func _middle(lot: Dictionary) -> Vector2:
+	return Vector2(lot.middle[0], lot.middle[1]) * Core.METRES
+
+
+## How far a lot lies from the one numbered 0, 0.
+func _step(lot: Vector2i) -> Vector2:
+	return Vector2(sqrt(3.0) * (lot.x + lot.y / 2.0), 1.5 * lot.y) * reach
+
+
+## Works out whose every lot is that lies over a land around the player's, from the cell in the middle of each.
+func part(land: MapLand) -> void:
+	_whose.clear()
+	if reach == 0.0:
+		return
+	var over := land.bounds()
+	var lo := Vector2i.MAX
+	var hi := Vector2i.MIN
+	for corner: Vector2 in [over.position, Vector2(over.end.x, over.position.y), over.end, Vector2(over.position.x, over.end.y)]:
+		lo = lo.min(number_at(corner))
+		hi = hi.max(number_at(corner))
+	first = lo
+	var picture := Image.create_empty(hi.x - lo.x + 1, hi.y - lo.y + 1, false, Image.FORMAT_R8)
+	for q in range(lo.x, hi.x + 1):
+		for r in range(lo.y, hi.y + 1):
+			var middle := from + _step(Vector2i(q, r))
+			var one := Whose.NOBODY
+			if over.has_point(middle):
+				var i := land.nearest(middle)
+				one = Whose.NOBODY if land.gone[i] else Whose.SHOWN if land.locked[i] else Whose.PLAYER
+			_whose[Vector2i(q, r)] = one
+			picture.set_pixel(q - lo.x, r - lo.y, Color(one / 2.0, 0.0, 0.0))
+	told = ImageTexture.create_from_image(picture)
+
+
+## The number of the lot a place on the plain lies in.
+func number_at(place: Vector2) -> Vector2i:
+	var p := (place - from) / reach
+	var steps := Vector3(p.x * sqrt(3.0) / 3.0 - p.y / 3.0, p.y * 2.0 / 3.0, 0.0)
+	steps.z = -steps.x - steps.y
+	var whole := steps.round()
+	var off := (whole - steps).abs()
+	if off.x > off.y and off.x > off.z:
+		whole.x = -whole.y - whole.z
+	elif off.y > off.z:
+		whole.y = -whole.x - whole.z
+	return Vector2i(int(whole.x), int(whole.y))
+
+
+## Whose the lot is that a place on the plain lies in.
+func whose(place: Vector2) -> Whose:
+	return _whose.get(number_at(place), Whose.NOBODY)
 
 
 ## The part of the plain the lots take, in metres.
@@ -77,12 +150,9 @@ func bounds() -> Rect2:
 	return found
 
 
-## The lot a place on the plain lies in, or null.
+## The lot shown that a place on the plain lies in, or null.
 func at(place: Vector2) -> Variant:
-	for one in all:
-		if Geometry2D.is_point_in_polygon(place, one.outline):
-			return one
-	return null
+	return null if reach == 0.0 else _by_number.get(number_at(place))
 
 
 func _process(delta: float) -> void:
@@ -105,7 +175,7 @@ func _draw() -> void:
 	for side in _sides:
 		_draw_chain(onto * side[0], onto * side[1], frame)
 	for one in all:
-		var middle: Vector2 = onto * (Vector2(one.middle[0], one.middle[1]) * Core.METRES)
+		var middle := onto * _middle(one)
 		var radius := middle.distance_to(onto * one.outline[0])
 		var size := clampf(radius * LOCK_SHARE * 2.0, LOCK_LEAST, LOCK_MOST)
 		if not frame.grow(4.0 * size).has_point(middle):
