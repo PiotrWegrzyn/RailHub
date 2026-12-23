@@ -1,10 +1,10 @@
-## A port: its size, the goods it gives and takes with the tier of each and how much of its month went, the
-## player's shares of it, and for a port the player controls the good a mega port's owner picks and what
-## its ships carry to their other ports.
+## A port: its size, how satisfied it is, the goods it gives and takes with the tier of each and how much of its
+## month went, the player's shares of it, for a port the player controls the good a mega port's owner picks and
+## what its ships carry to their other ports, and where what it gave went.
 extends "kit/window.gd"
 
 const BuildingTile := preload("building_tile.gd")
-const Buildings := preload("buildings.gd")
+const HexDetails := preload("hex_details.gd")
 
 const SIZES := ["port", "big port", "mega port"]
 const MERGES := {
@@ -16,8 +16,15 @@ const TIERS := {"common": Color("34994A"), "rare": Color("3D7DD8"), "epic": Colo
 const NAMES := 118.0
 const MARKS := 16.0
 
-var cell: Vector2i
+## Another port is shown from its top.
+var cell: Vector2i:
+	set(to):
+		if to != cell and _scroll != null:
+			_scroll.scroll_vertical = 0
+		cell = to
 var told: Dictionary = {}
+## What its cell's own window would tell, null where nothing is known of it.
+var about: Variant = null
 var _good := ""
 var _to: Variant = null
 var _said := ""
@@ -26,6 +33,8 @@ var _said := ""
 func _init() -> void:
 	stands = Stands.SIDE
 	wanted = Vector2(470, 0)
+	most = 640.0
+	keeps = ["_good", "_to"]
 
 
 func refresh() -> void:
@@ -34,6 +43,7 @@ func refresh() -> void:
 		close()
 		return
 	told = answer
+	about = Answers.ask("cell", {"cell": cell})
 	super()
 
 
@@ -44,7 +54,7 @@ func close() -> void:
 
 
 static func name_of(kind: String, at: Vector2i) -> String:
-	return "%s at %d, %d" % [Words.capital(kind), at.x, at.y]
+	return "%s at %d, %d" % [Words.capital(kind), at.y, at.x]
 
 
 func head() -> Dictionary:
@@ -53,10 +63,13 @@ func head() -> Dictionary:
 
 
 func build(ui: Rows) -> void:
+	# A port fills its cell, so it is the only building there.
+	var port: Variant = null if about == null else about.buildings[0]
 	var top := ui.row({"gap": 10})
 	top.draw(BuildingTile, {"kind": told.kind, "box": Vector2(92, 70)})
-	var side := top.column({"gap": 6, "stand": "middle"})
-	side.text(MERGES[told.kind], "muted small", {"wrap": true})
+	var side := top.column({"gap": 4, "stand": "middle"})
+	if port != null:
+		HexDetails.standing(side, port)
 	var mine: Array = Answers.ask("shares", {"cell": cell}).filter(func(each: Dictionary) -> bool: return each.kind == told.kind)
 	if not mine.is_empty():
 		var line := side.row({"gap": 8})
@@ -64,6 +77,9 @@ func build(ui: Rows) -> void:
 		line.text("Yours: %s of %s shares" % [Words.number(held), Words.number(mine[0].total)] if held > 0 else "%s shares, none yours" % Words.number(mine[0].total), "" if held > 0 else "muted", {"stand": "middle"})
 		line.push()
 		line.button("Shares", stage.open.bind("shares", {"cell": cell, "kind": told.kind}))
+	ui.text(MERGES[told.kind], "muted small", {"wrap": true})
+	if port != null:
+		HexDetails.points(ui, about.points)
 	ui.section("Supply", "What it gives a month, and how much of it buildings and stations took last month")
 	for slot in told.gives:
 		_slot(ui, slot, Palette.MADE_FILL, "taken")
@@ -71,6 +87,8 @@ func build(ui: Rows) -> void:
 		_by_ship(ui, good, "%s landed" % Words.number(told.landed[good]), "by ship")
 	if told.gives.is_empty() and told.landed.is_empty():
 		ui.text("Nothing", "muted")
+	if port != null and port.work != null:
+		_work(ui, port.work)
 	ui.section("Demand", "What it takes a month, and how much of it came last month")
 	for slot in told.takes:
 		_slot(ui, slot, Palette.MET_FILL, "met")
@@ -78,13 +96,25 @@ func build(ui: Rows) -> void:
 		_by_ship(ui, ship.good, "%s of %s" % [Words.number(ship.held), Words.number(ship.room)], "in store to ship")
 	if told.takes.is_empty() and told.ships.is_empty():
 		ui.text("Nothing", "muted")
+	if port != null:
+		HexDetails.bonuses(ui, port.bonus)
+		HexDetails.handed(ui, about.handed)
+
+
+## What the player does with a port of theirs, always in view.
+func foot(ui: Rows) -> void:
+	# as far in as what scrolls over it
+	var inset := ui.row({"gap": 0})
+	inset.space(SHADOW)
+	var box := inset.column()
+	inset.space(SHADOW)
 	if not told.controlled:
-		ui.space(2)
-		ui.text("Control it to pick goods for it and ship them", "muted")
+		box.line()
+		box.text("Control it to pick goods for it and ship them", "muted")
 		return
 	if told.can_pick:
-		_pick(ui)
-	_ships(ui)
+		_pick(box)
+	_ships(box)
 
 
 func _slot(ui: Rows, slot: Dictionary, fill: Color, done: String) -> void:
@@ -97,6 +127,14 @@ func _slot(ui: Rows, slot: Dictionary, fill: Color, done: String) -> void:
 		row.text("%s a month" % Words.number(slot.amount), "", {"stand": "middle", "tip": tip})
 	else:
 		row.bar(slot.last, slot.amount, fill, {"fill": true, "tip": "%s; %s %s last month" % [tip, Words.number(slot.last), done]})
+
+
+func _work(ui: Rows, work: Dictionary) -> void:
+	var row := ui.row({"gap": 6})
+	row.space(MARKS)
+	row.good(work.good, 24.0, {"column": true})
+	row.text(work.good, "", {"stand": "middle", "width": NAMES, "cut": true})
+	row.bar(work.done, work.wanted, Palette.MADE_FILL, {"fill": true, "tip": "%s a month\n%s" % [HexDetails.of_all(work), HexDetails.WORK_HELP]})
 
 
 func _by_ship(ui: Rows, good: String, amount: String, how: String) -> void:
