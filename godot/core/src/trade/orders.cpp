@@ -42,9 +42,12 @@ By<BuildingKind, bool> Trade::orderable() const {
 bool Trade::has_land_for(BuildingKind kind) const {
     std::optional<bool>& known = has_land_[kind];
     if (known) return *known;
-    const Grid& grid = game_.land.grid();
+    const Land& land = game_.land;
     known = false;
-    for (int flat = 0; flat < grid.count() && !*known; ++flat) known = suits(kind, game_.land, grid.cell(flat)).value_or(0.0) > 0;
+    for (int flat = 0; flat < land.grid().count() && !*known; ++flat) {
+        const Cell cell = land.grid().cell(flat);
+        known = !land.is_locked(cell) && suits(kind, land, cell).value_or(0.0) > 0;
+    }
     return *known;
 }
 

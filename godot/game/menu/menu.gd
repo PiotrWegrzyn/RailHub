@@ -129,9 +129,7 @@ func _begin(doing: String, path: String, more: Dictionary, random_place := false
 	if wrong != "":
 		_give_up(wrong)
 		return
-	# No time passes behind the screen.
 	var stood: bool = Core.ask("game").paused
-	Core.act("pause", {"paused": true})
 	if more.has("save"):
 		Saves.game = Saves.about(more.save).game
 		more.kept = Saves.about(more.save).kept
@@ -143,6 +141,8 @@ func _begin(doing: String, path: String, more: Dictionary, random_place := false
 	game.flags = {"start": path}.merged(more)
 	game.child_entered_tree.connect(_hear)
 	add_child(game)
+	# No time passes behind the screen; the game has only now opened its start.
+	Core.act("pause", {"paused": true})
 	_waiting.share = WaitingScreen.STANDS
 	await WaitingScreen.drawn(game)
 	_waiting.share = 1.0

@@ -10,6 +10,7 @@ const Words := preload("kit/words.gd")
 
 const FOLDER := "user://saves"
 const SUFFIX := ".save"
+const PART := ".part"
 const FORMAT := 1
 const AUTOSAVES := 2
 const AUTOSAVE := "autosave"
@@ -22,6 +23,10 @@ const LONGEST := 40
 static var game := ""
 static var kept := Callable()
 static var _read: Dictionary = {}
+## The autosave being written on another thread, as WorkerThreadPool counts them, or -1, and how the last one went
+## until that is told.
+static var _writing := -1
+static var _outcome := {}
 
 
 static func begin_game() -> void:
@@ -34,6 +39,7 @@ static func path_of(name_: String) -> String:
 
 ## Every save, the newest first, with why one can't be loaded as its `problem`.
 static func told() -> Dictionary:
+	finish()
 	var found: Array = []
 	for file in DirAccess.get_files_at(FOLDER) if DirAccess.dir_exists_absolute(FOLDER) else PackedStringArray():
 		if file.ends_with(SUFFIX):
@@ -46,6 +52,7 @@ static func told() -> Dictionary:
 
 ## What a save's first line says of it.
 static func about(name_: String) -> Dictionary:
+	finish()
 	var changed := FileAccess.get_modified_time(path_of(name_))
 	if not _read.has(name_) or _read[name_].changed != changed:
 		var found := _header(path_of(name_), name_)
@@ -100,49 +107,91 @@ static func save_game(name_: String) -> Dictionary:
 
 
 ## Keeps the game as the newest autosave, and every five years as a milestone too, under a free name: one
-## played again from an older save gets a number.
-static func autosave() -> Dictionary:
+## played again from an older save gets a number. The game waits only until what it holds is taken down; the rest
+## is done on another thread, and autosaved() says how it went.
+static func autosave() -> void:
+	finish()
 	var now: Dictionary = Core.ask("game")
-	var said := "Autosaved"
-	var wrong := ""
+	var milestone := ""
 	if int(now.year) % MILESTONE_YEARS == 0:
 		var title := _plain(now.title)
-		var milestone := _free("%s%s%d" % ["Game" if title == "" else title, DASH, now.year])
-		wrong = _write(milestone)
-		said = "Saved '%s'" % milestone
-	if wrong == "":
-		wrong = _write(AUTOSAVE)
+		milestone = _free("%s%s%d" % ["Game" if title == "" else title, DASH, now.year])
+	var wrong := _take_down(AUTOSAVE)
 	if wrong != "":
-		return _done("Autosave failed: %s" % wrong, "")
-	for number in range(AUTOSAVES, 1, -1):
-		var older := path_of("%s %d" % [AUTOSAVE, number - 1])
-		if FileAccess.file_exists(older):
-			DirAccess.rename_absolute(older, path_of("%s %d" % [AUTOSAVE, number]))
-	DirAccess.rename_absolute(path_of(AUTOSAVE), path_of(AUTOSAVE + " 1"))
-	_read.clear()
-	return _done("", said)
+		_outcome = _done("Autosave failed: %s" % wrong, "")
+		return
+	_writing = WorkerThreadPool.add_task(_put_by.bind(_said(), milestone))
 
 
-## Writes the game beside its save first, so that one half written never takes a good one's place.
+static func _put_by(said: Dictionary, milestone: String) -> void:
+	var wrong := _put_away(AUTOSAVE, said)
+	if wrong == "" and milestone != "" and DirAccess.copy_absolute(path_of(AUTOSAVE), path_of(milestone)) != OK:
+		wrong = _unwritten(milestone)
+	if wrong == "":
+		for number in range(AUTOSAVES, 1, -1):
+			var older := path_of("%s %d" % [AUTOSAVE, number - 1])
+			if FileAccess.file_exists(older):
+				DirAccess.rename_absolute(older, path_of("%s %d" % [AUTOSAVE, number]))
+		DirAccess.rename_absolute(path_of(AUTOSAVE), path_of(AUTOSAVE + " 1"))
+	_outcome = _done("" if wrong == "" else "Autosave failed: %s" % wrong, "Autosaved" if milestone == "" else "Saved '%s'" % milestone)
+
+
+## Waits until the autosave being written is.
+static func finish() -> void:
+	if _writing >= 0:
+		WorkerThreadPool.wait_for_task_completion(_writing)
+		_writing = -1
+		_read.clear()
+
+
+## How the last autosave went, once it is written and once only; {} while there is nothing to tell.
+static func autosaved() -> Dictionary:
+	if _writing >= 0 and not WorkerThreadPool.is_task_completed(_writing):
+		return {}
+	finish()
+	var found := _outcome
+	_outcome = {}
+	return found
+
+
 static func _write(name_: String) -> String:
-	DirAccess.make_dir_recursive_absolute(FOLDER)
-	var part := path_of(name_) + ".part"
-	var failed := "The game couldn't be saved: can't write %s." % ProjectSettings.globalize_path(path_of(name_))
-	if Core.save(part) != "":
-		return failed
-	var whole := FileAccess.get_file_as_string(part)
-	var now: Dictionary = Core.ask("game")
-	var said := {"save": {"format": FORMAT, "title": now.title, "date": now.date, "game": game,
-		"saved_at": Time.get_datetime_string_from_system(false, true), "kept": kept.call() if kept.is_valid() else {}}}
-	var file := FileAccess.open(part, FileAccess.WRITE)
-	if file == null or not file.store_line(JSON.stringify(said).trim_suffix("}") + ",") or not file.store_string(whole.substr(whole.find("{") + 1)):
-		return failed
-	file.close()
+	finish()
+	var wrong := _take_down(name_)
+	if wrong == "":
+		wrong = _put_away(name_, _said())
 	_read.clear()
-	return "" if DirAccess.rename_absolute(part, path_of(name_)) == OK else failed
+	return wrong
+
+
+static func _unwritten(name_: String) -> String:
+	return "The game couldn't be saved: can't write %s." % ProjectSettings.globalize_path(path_of(name_))
+
+
+## Writes the game as it is now beside its save, so that one half written never takes a good one's place.
+static func _take_down(name_: String) -> String:
+	DirAccess.make_dir_recursive_absolute(FOLDER)
+	return "" if Core.save(path_of(name_) + PART) == "" else _unwritten(name_)
+
+
+## What a save's first line says of the game now.
+static func _said() -> Dictionary:
+	var now: Dictionary = Core.ask("game")
+	return {"save": {"format": FORMAT, "title": now.title, "date": now.date, "game": game,
+		"saved_at": Time.get_datetime_string_from_system(false, true), "kept": kept.call() if kept.is_valid() else {}}}
+
+
+static func _put_away(name_: String, said: Dictionary) -> String:
+	var part := path_of(name_) + PART
+	var whole := FileAccess.get_file_as_bytes(part)
+	var file := FileAccess.open(part, FileAccess.WRITE)
+	if file == null or not file.store_line(JSON.stringify(said).trim_suffix("}") + ",") or not file.store_buffer(whole.slice(whole.find(ord("{")) + 1)):
+		return _unwritten(name_)
+	file.close()
+	return "" if DirAccess.rename_absolute(part, path_of(name_)) == OK else _unwritten(name_)
 
 
 static func export_save(name_: String, path: String) -> Dictionary:
+	finish()
 	if not FileAccess.file_exists(path_of(name_)):
 		return _done("'%s' couldn't be read." % name_, "")
 	return _done("" if DirAccess.copy_absolute(path_of(name_), path) == OK else "Can't write %s." % path, "")
@@ -167,6 +216,7 @@ static func export_milestones(path: String) -> Dictionary:
 ## Brings in a save file from elsewhere, under a name no save has yet: the file's own without what a save's
 ## can't hold.
 static func import_save(path: String) -> Dictionary:
+	finish()
 	var file := path.get_file().trim_suffix(SUFFIX)
 	var found := _header(path, file)
 	if found.problem != "":
