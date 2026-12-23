@@ -51,6 +51,11 @@ var from: Variant = null
 var turned: Variant = null
 ## What keeps a click on a cell with a tool, or none for "", from doing anything, in words, or "": the tutorial's.
 var refuses := func(_tool: String, _cell: Vector2i, _button: MouseButton) -> String: return ""
+## What the windows leave of the map for what is under the pointer to be told in: nothing while one covers it all or
+## the trains window is open, only the strip while one stands at its left; and how far to the right the strip may reach.
+var quiet := false
+var side_taken := false
+var strip_ends := INF
 ## A station whose reach the map shows while its window is open.
 var opened: Variant = null:
 	set(to):
@@ -143,9 +148,10 @@ func _process(delta: float) -> void:
 		_preview()
 	_note.stand(_map.pointer() if _over != null else Vector2.INF)
 	_map.view.wheel_held = placing() and _over != null
-	_pointed.cell = _map.hovered
+	_pointed.cell = null if quiet else _map.hovered
 	_pointed.placing = tool in ["station", "move_station"]
-	_pointed.covered = opened != null or _map.selected != null
+	_pointed.covered = side_taken or opened != null or _map.selected != null
+	_pointed.ends = strip_ends
 
 
 ## Goes on looking for the way of the track to the cell under the pointer; whether that is over.
