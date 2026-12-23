@@ -1,5 +1,6 @@
 """Builds the farmsteads, crop rows and farm extras in true metres. The wheat farm and its reapers are drawn in `wheat_farm.py`,
-and its field, stooks and sheaves are pictures, drawn by `wheat_field.py`.
+the orchard's farmstead in `orchard_farm.py`; the wheat, stooks and sheaves are pictures, drawn by `wheat_field.py`, and the orchard's
+trees too, by `build_trees.py`.
 
 Run: blender -b --factory-startup --python godot/blender/build_farms.py -- OUT_DIR [names…]
 
@@ -16,6 +17,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import orchard_farm
 import wheat_farm
 from build_models import (  # noqa: E402
     BARK,
@@ -330,18 +332,6 @@ def gravel_yard(x0, x1, y0, y1, seed=1, extra=()):
     return parts
 
 
-def crates(x, y, n=3, red=True, rot=0.0):
-    parts = []
-    for i in range(n):
-        parts.append(box((0.9, 0.6, 0.45), (i * 0.95, 0, 0.23), CRATE))
-        parts.append(box((0.8, 0.5, 0.1), (i * 0.95, 0, 0.5), APPLE_RED if (red ^ (i % 2 == 1)) else APPLE_GREEN))
-    if n > 1:
-        parts.append(box((0.9, 0.6, 0.45), (0.45, 0, 0.7), CRATE))
-        parts.append(box((0.8, 0.5, 0.1), (0.45, 0, 0.97), APPLE_RED))
-    place(parts, x, y, rot)
-    return parts
-
-
 def sacks(x, y, n=4):
     parts = []
     rng = random.Random(n)
@@ -530,65 +520,6 @@ def pole_stack(n=9, h=5.0):
         p.location = (c.x * 0.5, c.y * 0.5, h / 2)
         parts.append(p)
     parts.append(cylinder(0.7, 0.1, (0, 0, 2.3), ROPE, vertices=12))
-    return parts
-
-
-def fruit_store(w=15.0, d=7.0):
-    parts = [body(w, d, 3.2, 38, BRICK_PALE)]
-    parts.append(box((w + 0.1, d + 0.1, 0.4), (0, 0, 0.2), PLINTH))
-    rf, rise = gable_roof(w, d, 3.2, 38, 0.45, 0.16, TILES)
-    parts += rf
-    front = -d / 2
-    parts.append(box((2.6, 0.14, 2.6), (-2.4, front - 0.04, 1.7), TIMBER_BROWN))
-    parts.append(box((0.1, 0.16, 2.6), (-2.4, front - 0.06, 1.7), FRAME))
-    parts.append(box((2.9, 0.16, 0.14), (-2.4, front - 0.06, 3.05), FRAME))
-    for i in range(5):
-        parts.append(box((0.5, 0.05, 1.0), (1.8 + i * 1.25, front - 0.02, 1.9), TIMBER_TAR))
-        for k in range(4):
-            parts.append(box((0.62, 0.07, 0.07), (1.8 + i * 1.25, front - 0.05, 1.5 + k * 0.25), FRAME))
-    parts.append(box((w * 0.3, 1.1, 0.5), (0, 0, 3.2 + rise + 0.2), TIMBER_TAR))
-    gb, _ = gable_roof(w * 0.3, 1.1, 3.2 + rise + 0.4, 30, 0.15, 0.08, TILES)
-    parts += gb
-    parts.append(box((0.8, 0.8, 1.2 + rise), (w * 0.3, 0, 3.2 + (rise + 1.2) / 2 - 0.1), BRICK))
-    return parts
-
-
-def ladder(x, y, h=4.0, ang=0.0):
-    parts = []
-    for s in (-1, 1):
-        r = box((0.06, 0.05, h), (s * 0.25, 0, h / 2), POLE)
-        parts.append(r)
-    for i in range(10):
-        parts.append(box((0.5, 0.05, 0.05), (0, 0, 0.3 + i * h / 10.5), POLE))
-    for p in parts:
-        p.rotation_euler = (0, 0, 0)
-    tilt = math.radians(14)
-    m = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(ang, 4, "Z") @ Matrix.Rotation(-tilt, 4, "X")
-    for p in parts:
-        p.matrix_world = m @ p.matrix_world
-    return parts
-
-
-def farmstead_orchard():
-    parts = gravel_yard(-27, 24, -7.8, 0.5, 11)
-    parts += place(fruit_store(), -15, 1.9)
-    parts += crates(-4.2, -3.8, 3, True, 0.1)
-    parts += crates(-1.5, -5.2, 2, False, -0.1)
-    parts += place(house(9.0, 6.4, 3.8, 42, WHITEWASH, TILES, shutters=GREEN_TRIM, door=DOOR_RED, chimneys=(-0.45,)), 9, 2.4)
-    parts += well(20, -2.6)
-    parts += place(barrel_stack(), 18.5, 5.0)
-    parts += ladder(-22.5, -1.55, 3.6)
-    parts += place(cart(True), -20, -4.2, 0.35)
-    export("farmstead_orchard", parts)
-
-
-def barrel_stack():
-    parts = []
-    for i in range(3):
-        parts.append(cylinder(0.45, 0.9, (i * 0.95, 0, 0.45), TIMBER_BROWN, vertices=12))
-        parts.append(cylinder(0.465, 0.07, (i * 0.95, 0, 0.2), BLACK_IRON, vertices=12))
-        parts.append(cylinder(0.465, 0.07, (i * 0.95, 0, 0.7), BLACK_IRON, vertices=12))
-    parts.append(cylinder(0.45, 0.9, (0.48, 0, 1.3), TIMBER_BROWN, vertices=12))
     return parts
 
 
@@ -818,10 +749,10 @@ def fruit_tree():
 
 BUILDS = {
     **wheat_farm.BUILDS,
+    **orchard_farm.BUILDS,
     "farmstead_maize": farmstead_maize,
     "farmstead_potato": farmstead_potato,
     "farmstead_hops": farmstead_hops,
-    "farmstead_orchard": farmstead_orchard,
     "farmstead_chicken": farmstead_chicken,
     "row_maize": row_maize,
     "row_potato": row_potato,

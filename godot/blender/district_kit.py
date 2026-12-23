@@ -146,9 +146,10 @@ class Home(NamedTuple):
 class Ground:
     """How deep every spot of a district lies inside each stuff, in metres: below nothing it lies outside."""
 
-    def __init__(self) -> None:
-        n = round((SPAN + 2 * MARGIN) * EACH)
-        line = (np.arange(n) + 0.5) / EACH - MARGIN
+    def __init__(self, span: float = SPAN, margin: float = MARGIN) -> None:
+        self.span, self.margin = span, margin
+        n = round((span + 2 * margin) * EACH)
+        line = (np.arange(n) + 0.5) / EACH - margin
         self.x, self.y = np.meshgrid(line, line)
         self.depth = {stuff: np.full((n, n), -9.0) for stuff in (*SOFT, *HARD)}
 
@@ -156,8 +157,8 @@ class Ground:
         n = self.x.shape[0]
         ends = [
             (
-                max(0, math.floor((a + MARGIN - 3) * EACH)),
-                min(n, math.ceil((b + MARGIN + 3) * EACH)),
+                max(0, math.floor((a + self.margin - 3) * EACH)),
+                min(n, math.ceil((b + self.margin + 3) * EACH)),
             )
             for a, b in zip(low, high, strict=True)
         ]
@@ -257,10 +258,12 @@ class Ground:
 class District:
     """One example district being laid out."""
 
-    def __init__(self, name: str, seed: int) -> None:
+    def __init__(self, name: str, seed: int, span: float = SPAN, margin: float = MARGIN) -> None:
         self.name = name
         self.rng = random.Random(seed)
-        self.ground = Ground()
+        self.ground = Ground(span, margin)
+        self.shared: tuple[int, int] = (0, 0)
+        """Which of its things a neighbour of its kind has as well, such as the fence between them."""
         self.homes: list[Home] = []
         self.things: list[tuple[str, float, float, float, float, float]] = []
         self.trees: list[tuple[str, float, float, float]] = []
@@ -634,7 +637,9 @@ class District:
         return {
             "name": self.name,
             "at": list(place),
+            "span": [-self.ground.margin, self.ground.span + 2 * self.ground.margin],
             "asphalt": self.asphalt,
+            "shared": list(self.shared),
             "homes": [
                 [h.model, *moved(h.x, h.y), round(h.front, 1), self.height(h.x, h.y)]
                 for h in self.homes

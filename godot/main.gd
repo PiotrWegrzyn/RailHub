@@ -2312,7 +2312,6 @@ func _sq_farmsteads() -> void:
 	var steads := {"farm": "farmstead_wheat", "maize_field": "farmstead_maize", "potato_farm": "farmstead_potato", "hop_garden": "farmstead_hops", "orchard": "farmstead_orchard", "chicken_farm": "farmstead_chicken"}
 	var crops := {"maize_field": ["row_maize", 0.9], "potato_farm": ["row_potato", 0.85], "hop_garden": ["row_hops", 2.4], "sugar": ["row_beet", 0.65], "flax_field": ["row_flax", 0.5]}
 	var rows := {}
-	var trees: Array[Transform3D] = []
 	var wheat := {"field_wheat": [], "field_wheat_cut": []}
 	var sheaves := {"load": [], "held": [], "harvest": []}
 	var yards: Array[Transform3D] = []
@@ -2336,13 +2335,6 @@ func _sq_farmsteads() -> void:
 		var lo := Vector2(c0.x + 2.0, top + band + 1.5)
 		var hi := Vector2(c0.x + cm - 2.0, c0.y + cm - 2.0)
 		if kind == "orchard":
-			var y := lo.y + 3.0
-			while y < hi.y - 2.0:
-				var x := lo.x + 3.5
-				while x < hi.x - 2.0:
-					trees.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3.ONE * rng.randf_range(0.9, 1.1)), _at(Vector2(x, y))))
-					x += 6.5
-				y += 6.5
 			continue
 		if kind == "farm":
 			var cut := hash(c) % 3 != 0
@@ -2383,8 +2375,6 @@ func _sq_farmsteads() -> void:
 		var list: Array[Transform3D] = []
 		list.assign(rows[row])
 		_multimesh(_model_mesh(row), list)
-	var tree := "fruit_tree" if _model_mesh("fruit_tree") != null else "broadleaf_3"
-	_multimesh(_model_mesh(tree), trees)
 
 
 ## The harvest in a wheat field: the reapers at the foot of the standing wheat with what they have just mown, and the sheaves set

@@ -49,8 +49,8 @@ GREENS: dict[str, tuple[RGB, RGB, RGB]] = {
 }
 """Leaves deep in the crown, in its middle and on the tips."""
 COLOURS: dict[str, tuple[RGB, float]] = {
-    "red": ((196, 38, 24), 0.25),
-    "russet": ((206, 112, 44), 0.25),
+    "red": ((206, 34, 20), 0.25),
+    "russet": ((214, 104, 36), 0.25),
     "yellow": ((222, 196, 74), 0.25),
     "blue": ((82, 58, 118), 0.3),
     "crimson": ((176, 18, 34), 0.3),
@@ -248,11 +248,11 @@ SHAPES: dict[str, tuple[int, Callable[[int], Plant]]] = {
     "lilac": _sprays("lilac", 0.095, 0.07, 7, 0.2),
     "hazel": _sprays("hazel", 0.1, 0.078, 7, 0.2),
     "box": _sprays("box", 0.04, 0.026, 12, 0.12),
-    "red": (3, lambda seed: fruit(seed, "red", 0.062)),
-    "russet": (3, lambda seed: fruit(seed, "russet", 0.06)),
-    "yellow": (3, lambda seed: fruit(seed, "yellow", 0.055, 1.3)),
-    "blue": (3, lambda seed: fruit(seed, "blue", 0.042, 1.15, 3)),
-    "crimson": (3, lambda seed: fruit(seed, "crimson", 0.032, 1.0, 5)),
+    "red": (3, lambda seed: fruit(seed, "red", 0.082)),
+    "russet": (3, lambda seed: fruit(seed, "russet", 0.078)),
+    "yellow": (3, lambda seed: fruit(seed, "yellow", 0.07, 1.3)),
+    "blue": (3, lambda seed: fruit(seed, "blue", 0.052, 1.15, 3)),
+    "crimson": (3, lambda seed: fruit(seed, "crimson", 0.042, 1.0, 5)),
     "candle": (3, lambda seed: plume(seed, "white", 0.32, 0.17)),
     "purple": (3, lambda seed: plume(seed, "purple", 0.26, 0.15)),
     "white": (3, lambda seed: plume(seed, "white", 0.26, 0.15)),
@@ -556,16 +556,16 @@ def _borne(rng: np.random.Generator, tree: Tree, at: Points, out: np.ndarray) ->
 
 
 APPLE = Tree(
-    4.9, 5.2, 1.35, "apple", girth=0.13, boughs=28, dense=5, bears="red", many=330, shape="dome"
+    4.9, 5.2, 1.35, "apple", girth=0.13, boughs=28, dense=5, bears="red", many=430, shape="dome"
 )
 CLIPPED = Tree(6.6, 4.6, 2.3, "lime", "grey_bark", 0.13, dense=5, shape="clipped")
 BUSH = Tree(2.9, 3.2, 0.2, "lilac", "grey_bark", 0.04, 22, 0.4, 5, shape="bush")
 TREES: dict[str, Tree] = {
     "apple_1": APPLE._replace(seed=11),
     "apple_2": APPLE._replace(high=4.5, wide=5.0, bears="russet", seed=12),
-    "apple_3": APPLE._replace(high=4.2, wide=4.4, boughs=24, many=260, seed=13),
+    "apple_3": APPLE._replace(high=4.2, wide=4.4, boughs=24, many=360, seed=13),
     "pear": Tree(
-        6.2, 4.0, 1.5, "pear", girth=0.13, boughs=30, dense=5, bears="yellow", many=260, seed=21
+        6.2, 4.0, 1.5, "pear", girth=0.13, boughs=30, dense=5, bears="yellow", many=340, seed=21
     ),
     "plum": Tree(
         4.6,
@@ -581,7 +581,7 @@ TREES: dict[str, Tree] = {
         seed=31,
     ),
     "cherry": Tree(
-        5.4, 5.6, 1.5, "cherry", girth=0.14, boughs=30, dense=5, bears="crimson", many=340, seed=41
+        5.4, 5.6, 1.5, "cherry", girth=0.14, boughs=30, dense=5, bears="crimson", many=420, seed=41
     ),
     "willow": Tree(
         8.6, 7.6, 2.3, "willow", girth=0.3, boughs=38, loose=0.6, dense=5, shape="weeping", seed=51

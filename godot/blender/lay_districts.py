@@ -22,7 +22,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import district_kit
 from district_cities import city_avenue, city_square, town_garden, town_square
-from district_kit import CELL, HARD, SOFT
+from district_kit import CELL, HARD, SOFT, District
+from district_orchard import SORTS, orchard
 from district_towns import small_town_market, small_town_park
 from district_villages import village_along_a_lane, village_round_a_green
 
@@ -54,14 +55,8 @@ def main() -> None:
             i, j = 1 + 3 * age, 1 + 3 * kind
             taken |= {(i + a, j + b) for a in range(2) for b in range(2)}
             laid.append((build(), (i * CELL, j * CELL)))
-    n = laid[0][0].ground.x.shape[0]
-    across, down = math.ceil(len(laid) / 2), 2
     for name, stuffs in (("soft", SOFT), ("hard", HARD)):
-        sheet = np.zeros((down * n, across * n, 4), np.uint8)
-        for k, (d, _) in enumerate(laid):
-            y, x = k % down * n, k // down * n
-            sheet[y : y + n, x : x + n] = d.ground.picture(stuffs)
-        Image.fromarray(sheet).save(out / "textures" / f"districts_{name}.png", optimize=True)
+        pictured([d for d, _ in laid], stuffs, out / "textures" / f"districts_{name}.png")
     cols, rows = 3 * len(STAGES) + 1, 7
     cells = [
         {
@@ -74,16 +69,42 @@ def main() -> None:
         for j in range(rows)
         for i in range(cols)
     ]
-    districts = []
-    for k, (d, place) in enumerate(laid):
-        one = d.as_dict(place)
-        one["ground"] = [k // down / across, k % down / down, 1 / across, 1 / down]
-        one["span"] = [-district_kit.MARGIN, district_kit.SPAN + 2 * district_kit.MARGIN]
-        districts.append(one)
-        print(d.name, len(d.homes), "homes,", len(d.things), "things,", len(d.trees), "trees")
+    districts = told(laid)
     (out / "districts.json").write_text(
         json.dumps({"cols": cols, "rows": rows, "cells": cells, "districts": districts})
     )
+    orchards = [orchard(look) for look in range(len(SORTS))]
+    pictured(orchards, SOFT, out / "textures" / "orchards.png")
+    (out / "orchards.json").write_text(
+        json.dumps({"districts": told([(d, (0.0, 0.0)) for d in orchards])})
+    )
+
+
+def pictured(laid: list[District], stuffs: tuple[str, ...], path: Path) -> None:
+    """What the ground of some districts is where, side by side in one picture, two rows of them when they are many."""
+    n, (across, down) = laid[0].ground.x.shape[0], spread(len(laid))
+    sheet = np.zeros((down * n, across * n, 4), np.uint8)
+    for k, d in enumerate(laid):
+        y, x = k % down * n, k // down * n
+        sheet[y : y + n, x : x + n] = d.ground.picture(stuffs)
+    Image.fromarray(sheet).save(path, optimize=True)
+
+
+def spread(many: int) -> tuple[int, int]:
+    down = 2 if many > 4 else 1
+    return math.ceil(many / down), down
+
+
+def told(laid: list[tuple[District, tuple[float, float]]]) -> list[dict]:
+    """Districts as the scene reads them, each with its part of the pictures of their ground."""
+    across, down = spread(len(laid))
+    all_told = []
+    for k, (d, place) in enumerate(laid):
+        one = d.as_dict(place)
+        one["ground"] = [k // down / across, k % down / down, 1 / across, 1 / down]
+        all_told.append(one)
+        print(d.name, len(d.homes), "homes,", len(d.things), "things,", len(d.trees), "trees")
+    return all_told
 
 
 if __name__ == "__main__":
