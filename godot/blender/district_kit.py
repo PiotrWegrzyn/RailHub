@@ -14,6 +14,7 @@ from collections.abc import Iterable, Sequence
 from typing import NamedTuple
 
 import numpy as np
+from estate_things import room
 
 Spot = tuple[float, float]
 
@@ -130,10 +131,30 @@ ROOM = {
     "washing": (0.7, 4.2),
     "privy": (1.3, 1.3),
     "coal_cart": (3.0, 1.8),
+    "decker": (4.2, 1.3),
+    "coach": (4.0, 1.2),
+    "square_bus": (5.0, 1.3),
+    "van": (2.3, 0.9),
+    "square_van": (2.5, 1.0),
+    "ice_cream_van": (2.5, 1.1),
+    **{kind: (2.0, 0.8) for kind in ("small", "tiny", "hatch", "high_cab", "roundback")},
+    **{
+        kind: (2.6, 1.0) for kind in ("saloon", "packed_saloon", "finned", "taxi", "boxy", "estate")
+    },
+    **room(),
 }
 """How far some things reach from their middle ahead and to either side, for people to keep clear of."""
-DEEP = {"house": (4.6, 5.0), "tenement": (9.1, 6.2)}
-"""How far a home reaches to either side of its middle, and before and behind it."""
+DEEP = {
+    "house": (4.6, 5.0),
+    "tenement": (9.1, 6.2),
+    **{f"flats_{kind}": (9.0, 6.6) for kind in ("3", "yellow", "blue")},
+    "flats": (9.25, 6.7),
+}
+"""How far a home reaches to either side of its middle, and before and behind it. Lengths of a block of panels stand wall to wall."""
+
+
+def size_of(model: str) -> Spot:
+    return next(size for kind, size in DEEP.items() if kind in model)
 
 
 class Home(NamedTuple):
@@ -273,7 +294,6 @@ class District:
         self.ponds: list[list[Spot]] = []
         self.asphalt = False
         """Whether its streets are laid with asphalt instead of setts."""
-        self._last: dict[str, int] = {}
 
     # Homes ------------------------------------------------------------------------------------
 
@@ -295,7 +315,7 @@ class District:
             if isinstance(model, float):
                 start += model
                 continue
-            aside, deep = DEEP["tenement" if "tenement" in model else "house"]
+            aside, deep = size_of(model)
             u, back = start + aside, deep if front in (LOWER_RIGHT, UPPER_RIGHT) else -deep
             spot = (u, line - back) if front in (LOWER_RIGHT, UPPER_LEFT) else (line - back, u)
             self.home(model, *spot, front)
@@ -316,13 +336,15 @@ class District:
 
     # Things -----------------------------------------------------------------------------------
 
-    def look(self, kind: str, many: int) -> int:
-        """Another look than the last time."""
-        one = self.rng.randrange(many)
-        if many > 1 and one == self._last.get(kind):
-            one = (one + 1) % many
-        self._last[kind] = one
-        return one
+    def look(self, kind: str, many: int, at: Spot) -> int:
+        """The look whose twin stands furthest off."""
+        near = [math.inf] * many
+        for name, x, y, *_ in self.things:
+            other, _, look = name.rpartition("_")
+            if other == kind:
+                near[int(look)] = min(near[int(look)], math.dist(at, (x, y)))
+        first = self.rng.randrange(many)
+        return max(((first + k) % many for k in range(many)), key=near.__getitem__)
 
     def put(
         self,
@@ -341,7 +363,7 @@ class District:
         facing += self.rng.uniform(-1, 1) * (25.0 if stray else 1.5)
         self.things.append(
             (
-                f"{kind}_{self.look(kind, many) if look is None else look % many}",
+                f"{kind}_{self.look(kind, many, (x, y)) if look is None else look % many}",
                 x,
                 y,
                 facing,
@@ -355,7 +377,7 @@ class District:
     def free(self, x: float, y: float, room: float) -> bool:
         """Whether nothing of any size stands within so many metres of a spot."""
         for h in self.homes:
-            aside, deep = DEEP["tenement" if "tenement" in h.model else "house"]
+            aside, deep = size_of(h.model)
             half = (aside, deep) if h.front in (LOWER_RIGHT, UPPER_LEFT) else (deep, aside)
             if abs(x - h.x) < half[0] + room and abs(y - h.y) < half[1] + room:
                 return False
@@ -384,12 +406,22 @@ class District:
         )
         return away < math.dist(near, (mx, my)) + 1.0
 
-    def crowd(self, kinds: str, low: Spot, high: Spot, many: int, room: float = 0.5) -> None:
-        """People here and there in an oblong, wherever nothing stands."""
+    def crowd(
+        self,
+        kinds: str,
+        low: Spot,
+        high: Spot,
+        many: int,
+        room: float = 0.5,
+        lawns: Sequence[tuple[Spot, Spot]] = (),
+    ) -> None:
+        """People here and there in an oblong, wherever nothing stands and off the lawns named."""
         tries = 0
         while many and tries < 4000:
             tries += 1
             x, y = self.rng.uniform(low[0], high[0]), self.rng.uniform(low[1], high[1])
+            if any(a[0] < x < b[0] and a[1] < y < b[1] for a, b in lawns):
+                continue
             if self.free(x, y, room):
                 self.someone(kinds, x, y, stray=0.0)
                 many -= 1
@@ -655,7 +687,7 @@ class District:
                 [name, *moved(x, y), self.height(x + 1, y + 1)] for name, x, y in self.hedges
             ],
             "plats": [[*moved(*a), *moved(*b), corner] for a, b, corner in self.plats],
-            "ponds": [[moved(*p) for p in ring] for ring in self.ponds],
+            "ponds": [[[*moved(*p), self.height(*p)] for p in ring] for ring in self.ponds],
         }
 
 
