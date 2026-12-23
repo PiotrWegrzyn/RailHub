@@ -71,6 +71,7 @@ private:
     Meets meets(const Track& piece, int point) const;
     int width_beyond(const Track& piece, int point) const;
     std::array<Sides, 2> ends_of(const Track& piece);
+    double aside(const Track& piece, int point) const;
     const std::optional<Branch>& branch(const Track& piece, int point);
     std::optional<Branch> find_branch(const Track& piece, int point);
     bool turns_out(const Track& piece, int point, const Track& main, double lane, double mine) const;

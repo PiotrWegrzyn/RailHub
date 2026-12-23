@@ -265,9 +265,28 @@ std::array<Lines::Sides, 2> Lines::ends_of(const Track& piece) {
             for (const Sides& joins : leaves->joins) found[end].push_back(joins.front());
         } else {
             found[end] = lane_sides(std::min(lanes, width_beyond(piece, point)), lanes);
+            const double shift = aside(piece, point);
+            for (double& side : found[end]) side += shift;
         }
     }
     return found;
+}
+
+// How far to the left of the middle a piece goes on at an end where wider track turns off from it: from the
+// tracks on its own side, as between two tracks its rails would meet none.
+double Lines::aside(const Track& piece, int point) const {
+    if (built_.is_stop(piece.cell)) return 0.0;
+    std::optional<Track> wider;
+    for (const Track& other : tracks_at(piece.cell)) {
+        if (!other.ends_at(point) || other.width <= piece.width) continue;
+        if (!wider || grid_.track_turn(other.ends[0], other.ends[1]) < grid_.track_turn(wider->ends[0], wider->ends[1])) wider = other;
+    }
+    if (!wider) return 0.0;
+    const int lanes = static_cast<int>(piece.width), there = std::min(static_cast<int>(wider->width), width_beyond(piece, point));
+    if (there <= lanes) return 0.0;
+    const double side = cross(half_step(wider->other_end(point)), half_step(piece.other_end(point))) > 0 ? 1.0 : -1.0;
+    const double out = lane_sides(there, there).back() - lane_sides(lanes, lanes).back();
+    return (point == piece.ends[0] ? side : -side) * out;
 }
 
 const std::optional<Lines::Branch>& Lines::branch(const Track& piece, int point) {
