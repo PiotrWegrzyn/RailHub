@@ -16,7 +16,18 @@ from railroads.newgame import EARLIEST_START_YEAR  # noqa: E402
 from railroads.settings import MapChoice  # noqa: E402
 from railroads.sim.clock import END_YEAR, HISTORY_START, START_YEAR  # noqa: E402
 from railroads.sim.company import START_CASHES, TARGETS, Difficulty  # noqa: E402
+from railroads.sim.facilities import (  # noqa: E402
+    BY_SHED,
+    LEVEL,
+    PLACED,
+    REACH,
+    SHED_LEVELS,
+    SHED_STALLS,
+    USES,
+)
 from railroads.sim.level_perks import era_brings  # noqa: E402
+from railroads.sim.railway import PLATFORM_REACH, REACH_LEVEL  # noqa: E402
+from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP  # noqa: E402
 from railroads.sim.tiles import ERAS  # noqa: E402
 from railroads.tutorial.steps import CHAPTERS  # noqa: E402
 from railroads.ui.main_menu import (  # noqa: E402
@@ -27,6 +38,7 @@ from railroads.ui.main_menu import (  # noqa: E402
     map_note,
     maps_by_level,
 )
+from railroads.ui.station_window import FACILITIES_HELP, FACILITY_EFFECTS  # noqa: E402
 
 OUT = ROOT / "godot" / "game" / "windows" / "data" / "words.json"
 
@@ -72,6 +84,21 @@ def new_game() -> dict[str, object]:
     }
 
 
+def facilities() -> list[dict[str, object]]:
+    return [
+        {
+            "name": facility.value,
+            "good": good.value,
+            "amount": amount,
+            "level": LEVEL[facility],
+            "effect": FACILITY_EFFECTS[facility],
+            "placed": facility in PLACED,
+            "by_shed": facility in BY_SHED,
+        }
+        for facility, (good, amount) in USES.items()
+    ]
+
+
 def main() -> None:
     told = {
         "version": tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"],
@@ -80,6 +107,18 @@ def main() -> None:
             {"title": chapter.title, "about": chapter.about, "minutes": chapter.minutes}
             for chapter in CHAPTERS
         ],
+        "facilities": facilities(),
+        "facilities_help": FACILITIES_HELP,
+        "station": {
+            "level_cars": LEVEL_CARS,
+            "storage_cars": STORAGE_CARS,
+            "storage_step": STORAGE_STEP,
+            "reach_level": REACH_LEVEL,
+            "platform_reach": PLATFORM_REACH,
+            "facility_reach": REACH,
+            "shed_levels": SHED_LEVELS,
+            "shed_stalls": SHED_STALLS,
+        },
         "eras": [
             {"level": era.level, "brings": era_brings(number)}
             for number, era in enumerate(ERAS, start=1)

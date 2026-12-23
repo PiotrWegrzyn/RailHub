@@ -1,14 +1,22 @@
 """Makes the textures the windows in Godot are built of: fluted walnut and faintly veined cream
-marble, both running on without a seam, two pixels to a point of the screen.
+marble, both running on without a seam, two pixels to a point of the screen,
+and the icons the icon font lacks.
 
     uv run python tools/godot/window_textures.py"""
 
+import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-OUT = Path(__file__).resolve().parents[2] / "godot" / "game" / "windows" / "textures"
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+
+from railroads.ui.glyphs import Glyph, glyph_pixels  # noqa: E402
+
+OUT = ROOT / "godot" / "game" / "windows" / "textures"
+ICONS = OUT.parent / "icons"
 WALNUT = np.array([0x4E, 0x33, 0x24]) / 255
 MARBLE = np.array([0xF0, 0xE8, 0xDC]) / 255
 VEIN = np.array([0xC9, 0xB9, 0xA2]) / 255
@@ -61,6 +69,9 @@ def main() -> None:
     for name, made in (("walnut", walnut()), ("marble", marble())):
         pixels = np.uint8(np.clip(made, 0, 1) * 255 + 0.5)
         Image.fromarray(pixels).save(OUT / f"{name}.webp", quality=92, method=6)
+    for glyph in Glyph:
+        pixels = glyph_pixels(glyph, 128)
+        Image.fromarray(pixels).save(ICONS / f"{glyph.value}.png", optimize=True)
 
 
 if __name__ == "__main__":

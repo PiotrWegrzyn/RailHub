@@ -219,6 +219,64 @@
    "minutes": 5
   }
  ],
+ "facilities": [
+  {
+   "name": "engine shed",
+   "good": "coal",
+   "amount": 15.0,
+   "level": 3,
+   "effect": "trains short of a full load wait in it, 3 for each of its levels",
+   "placed": true,
+   "by_shed": false
+  },
+  {
+   "name": "sand tower",
+   "good": "sand",
+   "amount": 4.5,
+   "level": 1,
+   "effect": "trains leaving here pick up speed 2 times as fast",
+   "placed": false,
+   "by_shed": true
+  },
+  {
+   "name": "post office",
+   "good": "paper",
+   "amount": 3.0,
+   "level": 1,
+   "effect": "mail delivered here pays 50% more",
+   "placed": false,
+   "by_shed": false
+  },
+  {
+   "name": "refreshment room",
+   "good": "coffee",
+   "amount": 2.0,
+   "level": 1,
+   "effect": "passengers arriving here pay 25% more",
+   "placed": false,
+   "by_shed": false
+  },
+  {
+   "name": "cattle pens",
+   "good": "wheat",
+   "amount": 10.0,
+   "level": 1,
+   "effect": "livestock delivered here pays 30% more",
+   "placed": false,
+   "by_shed": false
+  }
+ ],
+ "facilities_help": "Putting one up costs 12 months of the good it uses at the market price, and every month it uses that good and pays the market price for it: 50% of that for what the station holds, gathered or brought. An engine shed fills a cell up to 2 cells from the station with track of its own; the others go in the station itself",
+ "station": {
+  "level_cars": 5,
+  "storage_cars": 2,
+  "storage_step": 3,
+  "reach_level": 3,
+  "platform_reach": 2,
+  "facility_reach": 2,
+  "shed_levels": 3,
+  "shed_stalls": 3
+ },
  "eras": [
   {
    "level": 1,
