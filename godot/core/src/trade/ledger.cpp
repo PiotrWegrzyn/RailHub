@@ -29,7 +29,8 @@ bool Ledger::Books::empty() const {
 
 void Ledger::load(const Value& read) {
     for (const Value& one : read["books"].list()) {
-        Books& books = books_[{named<BuildingKind>(one[0].text()), one[1].cell()}];
+        auto& [place, books] = books_.emplace_back();
+        place = {named<BuildingKind>(one[0].text()), one[1].cell()};
         books.year = takings_from(one[2]);
         books.last = takings_from(one[3]);
         for (const Value& month : one[4].list()) {
@@ -38,6 +39,7 @@ void Ledger::load(const Value& read) {
             if (month[1]) found.satisfaction = month[1].real();
         }
     }
+    std::ranges::sort(books_, {}, &std::pair<Place, Books>::first);
     if (read["year"]) year_ = static_cast<int>(read["year"].integer());
     months_ = static_cast<int>(read["months"].integer());
     last_months_ = static_cast<int>(read["last_months"].integer());
@@ -60,7 +62,7 @@ Value Ledger::value() const {
                 {"recent_months", recent_months_}};
 }
 
-void Ledger::record(const std::map<Place, Month>& trade, int month) {
+void Ledger::record(const std::vector<std::pair<Place, Month>>& trade, int month) {
     const int year = month / YEAR;
     if (year_ && year != *year_) {
         last_months_ = year == *year_ + 1 ? months_ : 0;
@@ -73,22 +75,30 @@ void Ledger::record(const std::map<Place, Month>& trade, int month) {
     year_ = year;
     ++months_;
     recent_months_ = std::min(quarter(), recent_months_ + 1);
-    for (auto& [place, books] : books_) books.recent.emplace_back();
+    for (auto& [place, books] : books_) {
+        if (static_cast<int>(books.recent.size()) >= quarter()) books.recent.erase(books.recent.begin());
+        books.recent.emplace_back();
+    }
+    const std::size_t known = books_.size();
+    std::size_t next = 0;
     for (const auto& [place, one] : trade) {
         if (!one.taken.any() && !one.satisfaction) continue;
-        const auto [found, fresh] = books_.try_emplace(place);
-        if (fresh) found->second.recent.emplace_back();
-        found->second.year.add(one.taken);
-        found->second.recent.back() = one;
+        while (next < known && books_[next].first < place) ++next;
+        if (next == known || books_[next].first != place) {
+            books_.emplace_back(place, Books{one.taken, {}, {one}});
+            continue;
+        }
+        Books& books = books_[next].second;
+        books.year.add(one.taken);
+        books.recent.back() = one;
     }
-    for (auto& [place, books] : books_)
-        while (static_cast<int>(books.recent.size()) > quarter()) books.recent.pop_front();
+    if (books_.size() > known) std::ranges::sort(books_, {}, &std::pair<Place, Books>::first);
     std::erase_if(books_, [](const auto& one) { return one.second.empty(); });
 }
 
 const Ledger::Books* Ledger::find(Place place) const {
-    const auto found = books_.find(place);
-    return found == books_.end() ? nullptr : &found->second;
+    const auto found = std::ranges::lower_bound(books_, place, {}, &std::pair<Place, Books>::first);
+    return found == books_.end() || found->first != place ? nullptr : &found->second;
 }
 
 std::optional<Takings> Ledger::last_year(Place place) const {

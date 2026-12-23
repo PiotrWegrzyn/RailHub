@@ -1,6 +1,5 @@
 """Rolls the trains of the same save in the Python game and in the core, a few frames at a time, and
-says where they first part: without months turning, and without the buildings around stations taking
-anything at once.
+says where they first part: without months turning.
 
     uv run python tools/godot/trains_apart.py SAVE.save [--looks 100] [--every 3] [--frames 300]"""
 
@@ -16,6 +15,7 @@ HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE)]
 
 from compare import RAILCORE, parted, run
+from mended import mend
 from notes.trains import note
 from plain import plain
 from start import opened
@@ -40,10 +40,10 @@ def main() -> None:
             text=True,
         )
         saved = opened(asked.save)
+        mend()
         railway = saved.game.railway
         towns = {station: railway.town_of(station) for station in railway.stations()}
         railway.town_of = towns.__getitem__
-        railway.station_trade = None
         spent = 0.0
         assert core.stdout is not None
         for number in range(1, asked.looks + 1):

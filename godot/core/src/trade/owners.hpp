@@ -48,6 +48,9 @@ public:
 
     const std::string& company() const { return company_; }
 
+    // Goes up with every change to who owns what.
+    int version() const { return version_; }
+
 private:
     struct Lot {
         int until;  // the month it can be sold from
@@ -63,6 +66,7 @@ private:
     std::map<Place, std::vector<Lot>> lots_;
     std::set<Place> reserved_;
     std::string company_;
+    int version_ = 0;
 };
 
 }  // namespace rail

@@ -24,6 +24,12 @@ By<BuildingKind, T> for_each_kind(Work work) {
     return found;
 }
 
+double a_point_sends(Points points) {
+    static const By<Points, double> PASSENGERS(table("ladders", "PASSENGERS_PER_POINT"), 0.0,
+                                               [](const Value& v) { return v.real(); });
+    return PASSENGERS[points];
+}
+
 }  // namespace
 
 std::pair<Points, int> points_of(BuildingKind kind) {
@@ -55,12 +61,18 @@ int people_in(BuildingKind kind) {
 }
 
 double passengers_of(BuildingKind kind) {
-    static const By<Points, double> PER_POINT(table("ladders", "PASSENGERS_PER_POINT"), 0.0,
-                                              [](const Value& v) { return v.real(); });
     static const auto SENT = for_each_kind<double>([](BuildingKind one) {
         double sent = 0.0;
-        each_given(one, [&](Points points, int value) { sent += PER_POINT[points] * value; });
+        each_given(one, [&](Points points, int value) { sent += a_point_sends(points) * value; });
         return sent;
+    });
+    return SENT[kind];
+}
+
+double boarders_of(BuildingKind kind) {
+    static const auto SENT = for_each_kind<double>([](BuildingKind one) {
+        const auto [points, value] = points_of(one);
+        return a_point_sends(points) * value;
     });
     return SENT[kind];
 }
