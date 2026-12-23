@@ -1,6 +1,6 @@
 import pytest
 
-from railroads.words import counted, either, share_of, times
+from railroads.words import counted, either, share_of, short_dollars, times
 
 
 @pytest.mark.parametrize(("n", "text"), [(7, "seven"), (12, "twelve"), (13, "13"), (1500, "1,500")])
@@ -31,6 +31,24 @@ def test_simple_shares_are_words_and_the_rest_percentages(share: float, text: st
 )
 def test_factors_read_as_times(factor: float, text: str) -> None:
     written = times(factor)
+
+    assert written == text
+
+
+@pytest.mark.parametrize(
+    ("amount", "text"),
+    [
+        (9_999.0, "$9,999"),
+        (165_000.0, "$165K"),
+        (-12_400.0, "-$12.4K"),
+        (999_600.0, "$1M"),
+        (3_412_600.0, "$3.41M"),
+        (100_000_000.0, "$100M"),
+        (1_234_567_890.0, "$1.23B"),
+    ],
+)
+def test_large_amounts_of_money_are_shortened_to_three_figures(amount: float, text: str) -> None:
+    written = short_dollars(amount)
 
     assert written == text
 

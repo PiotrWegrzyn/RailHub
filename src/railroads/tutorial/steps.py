@@ -1031,8 +1031,8 @@ BASICS: tuple[Step, ...] = (
             ),
             (
                 "Ashford is the farming village in front of you. With Station in hand the mouse "
-                "wheel turns the station instead of zooming: zoom with the two magnifiers at the "
-                "top."
+                "wheel turns the station instead of zooming: zoom with the minus and plus above "
+                "the minimap."
             ),
         ),
         "Pick Station in the bar at the bottom (1) and click the cell marked Ashford.",
@@ -1612,8 +1612,8 @@ BOARDS: tuple[Step, ...] = (
                 "is of what many want, the more a unit earns."
             ),
         ),
-        "Open the boards (Y, or the scales at the top) and rest the mouse on the triangle of a card "
-        "to see what its goods earn.",
+        "Open the boards (Y, or Supply & demand at the top) and rest the mouse on the triangle of a "
+        "card to see what its goods earn.",
         lambda game, seen: seen.boards_open,
         spots=spots("boards"),
         looks="close the boards",
@@ -1701,7 +1701,7 @@ COMPANY: tuple[Step, ...] = (
                 "Reports list what came in and what went out, by month, quarter or year."
             ),
         ),
-        "Open Reports (G, or the chart at the top).",
+        "Open Reports at the top (G).",
         lambda game, seen: seen.reports_open,
         spots=spots("reports"),
         told=costs_told,
@@ -1777,11 +1777,11 @@ COMPANY: tuple[Step, ...] = (
                 "engine."
             ),
             (
-                "You can play on here, or press the house at the top for the main menu and start a "
+                "You can play on here, or open Menu at the top, leave for the main menu and start a "
                 "new game."
             ),
         ),
-        spots=spots("menu"),
+        spots=spots("menu", "leave"),
         free=True,
     ),
 )

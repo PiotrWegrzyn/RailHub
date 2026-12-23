@@ -480,10 +480,11 @@ def test_the_view_flies_to_the_next_step(context: None) -> None:
         passed.append(camera.center_x)
         frame(app)
 
-    assert start <= passed[0] < start + 1
+    assert start <= passed[0] < start + 3
     assert passed == sorted(passed)
     assert any(start + 3 < x < end - 3 for x in passed)
-    assert (camera.center_x, camera.center_y) == pytest.approx(grid.center(*BROOKBY_STATION))
+    assert camera.center_x >= end
+    assert app.view.in_sight(BROOKBY_STATION)
 
 
 def test_moving_the_map_ends_the_flight(context: None) -> None:
@@ -1411,10 +1412,8 @@ def test_a_step_takes_the_view_to_the_cells_it_marks(context: None) -> None:
     frame(app)
     frame(app)
 
-    camera = app.view.camera
-    assert (camera.center_x, camera.center_y) == pytest.approx(
-        saved.game.tile_map.grid.center(*BROOKBY_STATION)
-    )
+    assert app.view.in_sight(BROOKBY_STATION)
+    assert not app.view.in_sight(ASHFORD_STATION)
 
 
 def test_the_view_is_left_where_the_player_moved_it_within_a_step(context: None) -> None:

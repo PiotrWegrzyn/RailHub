@@ -1,8 +1,9 @@
 """What stands and lies in the gardens, parks, squares and markets of towns and villages
 (railroads.ui.pixel.plots), each a lit model in metres (railroads.ui.pixel.art.lit_scene): what
 grows there (garden_beds), what stands about a garden (garden_things), a square (square_things)
-and a market (market_things), who is at work (garden_folk) and who sits on the benches
-(plot_benches), and the fences round it all (garden_fences).
+and a market (market_things), the plain things of all of them (plain_things) and what came with the
+1900s (later_things), who is at work (garden_folk) and who sits on the benches (plot_benches), and
+the fences round it all (garden_fences).
 
 Every thing (PLOT_THINGS) is drawn turned as many ways as it looks different: six for what has a
 front, three for what looks the same from behind, such as a bed of cabbages, one for what is
@@ -76,6 +77,9 @@ PLOT_THINGS: dict[str, Thing] = {
     "village_bench": Thing("plot_benches.village_bench", 3, 1.0, ages=(0, 3), front=True),
     "on_a_bench": Thing("plot_benches.on_a_bench", 5, 1.0, ages=(0, 1), front=True),
     "bench": Thing("plot_benches.bench", 2, 1.0, ages=(2, 6), front=True),
+    "bench_of_1930": Thing("plot_benches.bench_of_1930", 4, 1.0, ages=(2, 3), front=True),
+    "bench_of_1970": Thing("plot_benches.bench_of_1970", 4, 1.0, ages=(4, 5), front=True),
+    "bench_of_today": Thing("plot_benches.bench_of_today", 4, 1.0, ages=(6, 6), front=True),
     "round_bench": Thing("plot_benches.round_bench", 2, 1.0, ways=1, ages=(0, 2)),
     "swing": Thing("garden_things.swing", 2, ways=3),
     "path": Thing("garden_things.path", 1, ways=3, flat=True),
@@ -90,6 +94,56 @@ PLOT_THINGS: dict[str, Thing] = {
     "feeding_hens": Thing("garden_folk.feeding_hens", 4, 1.0, ages=(0, 4)),
     "picking": Thing("garden_folk.picking", 2, 1.0, ages=(0, 3)),
     "raking": Thing("garden_folk.with_a_rake", 3, 1.0, ages=(0, 3)),
+    # What is plain, and left lying or grazing.
+    "dug_patch": Thing("plain_things.dug_patch", 3, 1.0, ways=3, flat=True),
+    "hay_rows": Thing("plain_things.hay_rows", 1, 1.0, ways=3, ages=(0, 4), flat=True),
+    "hay_cock": Thing("plain_things.hay_cock", 2, 1.0, ways=1, ages=(0, 4)),
+    "compost": Thing("plain_things.compost", 2, front=True),
+    "currants": Thing("plain_things.currants", 3, 1.0, ways=3),
+    "sapling": Thing("plain_things.sapling", 3, 1.0, ways=1),
+    "wild_flowers": Thing("plain_things.wild_flowers", 4, 1.0, ways=3),
+    "flower_bed": Thing("plain_things.flower_bed", 6, ways=1),
+    "long_bed": Thing("plain_things.long_bed", 6, ways=3),
+    "low_hedge": Thing("plain_things.low_hedge", 1, 1.0, ways=3),
+    "planter": Thing("plain_things.planter", 4, ways=3),
+    "stump": Thing("plain_things.stump", 2, 1.0, ways=3),
+    "timber": Thing("plain_things.timber", 3, ways=3),
+    "empty_cart": Thing("plain_things.empty_cart", 3, 1.0, ages=(0, 3)),
+    "chicken_run": Thing("plain_things.chicken_run", 1, ways=3),
+    "horse_at_grass": Thing("plain_things.horse_at_grass", 3, 1.0, ages=(0, 5)),
+    "trestles": Thing("plain_things.trestles", 2, ways=3),
+    "loose_straw": Thing("plain_things.loose_straw", 2, 1.0, ways=3, flat=True),
+    "green": Thing("plain_things.green", 1, 1.0, flat=True),
+    "small_green": Thing("plain_things.small_green", 1, 1.0, ways=3, flat=True),
+    "verge": Thing("plain_things.verge", 1, 1.0, ways=3, flat=True),
+    "round_green": Thing("plain_things.round_green", 1, 1.0, ways=1, flat=True),
+    "mown_lawn": Thing("plain_things.mown_lawn", 2, 1.0, ways=3, ages=(3, 6), flat=True),
+    "terrace": Thing("plain_things.terrace", 2, ways=3, ages=(2, 6), flat=True),
+    "gravel_drive": Thing("plain_things.gravel_drive", 1, 1.0, ways=3, ages=(2, 3), flat=True),
+    "paved_drive": Thing("plain_things.paved_drive", 1, 1.0, ways=3, ages=(4, 6), flat=True),
+    "bays": Thing("plain_things.bays", 1, 1.0, ways=3, ages=(3, 6), flat=True),
+    # What the 1900s brought to gardens and playgrounds.
+    "greenhouse": Thing("later_things.greenhouse", 2, ages=(2, 6), front=True),
+    "garage": Thing("later_things.garage", 2, 1.0, ages=(2, 6), front=True),
+    "panel_garage": Thing("later_things.panel_garage", 1, 1.0, ages=(4, 6), front=True),
+    "car_of_1910": Thing("early_motors.tourer", 2, 1.0, ages=(2, 2)),
+    "car_of_1940": Thing("motor_cars.roundback", 2, 1.0, ages=(3, 3)),
+    "car_of_1960": Thing("motor_cars.small", 3, 1.0, ages=(4, 4)),
+    "car_of_1980": Thing("motor_cars.hatch", 3, 1.0, ages=(5, 5)),
+    "car_of_2010": Thing("motor_cars.modern", 3, 1.0, ages=(6, 6)),
+    "caravan": Thing("later_things.caravan", 3, 1.0, ages=(4, 6)),
+    "garden_set": Thing("later_things.garden_set", 3, ways=1, ages=(3, 6)),
+    "loungers": Thing("later_things.loungers", 2, ages=(4, 6)),
+    "paddling_pool": Thing("later_things.paddling_pool", 2, ways=1, ages=(4, 6)),
+    "trampoline": Thing("later_things.trampoline", 2, ways=1, ages=(6, 6)),
+    "rotary_dryer": Thing("later_things.rotary_dryer", 2, ways=1, ages=(4, 6)),
+    "bins": Thing("later_things.bins", 1, ages=(5, 6), front=True),
+    "motor_mower": Thing("later_things.motor_mower", 2, 1.0, ages=(4, 6)),
+    "sandpit": Thing("later_things.sandpit", 2, ways=3, ages=(3, 6)),
+    "slide": Thing("later_things.slide", 2, ages=(3, 6)),
+    "climbing_frame": Thing("later_things.climbing_frame", 2, ways=3, ages=(3, 6)),
+    "seesaw": Thing("later_things.seesaw", 2, ages=(3, 6)),
+    "goal": Thing("later_things.goal", 2, ages=(3, 6)),
     # On market squares.
     "stall": Thing("market_things.stall", 14, front=True),
     "crocks": Thing("market_things.crocks", 2, front=True),
@@ -107,6 +161,9 @@ PLOT_THINGS: dict[str, Thing] = {
     "fountain": Thing("square_things.fountain", 2, 1.35, ways=1),
     "monument": Thing("square_things.monument", 2, 1.35, front=True),
     "cafe_table": Thing("square_things.cafe_table", 6, 1.6, ages=(0, 1)),
+    "table_of_1930": Thing("square_things.table_of_1930", 3, 1.6, ages=(2, 3)),
+    "table_of_1970": Thing("square_things.table_of_1970", 3, 1.6, ages=(4, 5)),
+    "table_of_today": Thing("square_things.table_of_today", 3, 1.6, ages=(6, 6)),
     "empty_table": Thing("square_things.empty_table", 4, 1.6, ways=3, ages=(2, 6)),
     "waiter": Thing("square_things.waiter", 1, 1.0),
     "kiosk": Thing("square_things.kiosk", 3, ways=1),
@@ -122,6 +179,15 @@ PLOT_THINGS: dict[str, Thing] = {
     "grate": Thing("square_things.grate", 1, ways=3, flat=True),
     "trough": Thing("square_things.trough", 1, ways=3, ages=(0, 2)),
     "candelabra": Thing("square_things.candelabra", 1, ways=1),
+    # What the 1900s brought to squares.
+    "street_clock": Thing("later_things.street_clock", 1, ways=3, ages=(2, 6)),
+    "phone_box": Thing("later_things.phone_box", 1, ways=3, ages=(3, 5)),
+    "bus_shelter": Thing("later_things.bus_shelter", 1, ages=(3, 4), front=True),
+    "steel_shelter": Thing("later_things.steel_shelter", 1, ages=(5, 6), front=True),
+    "bike_rack": Thing("later_things.bike_rack", 2, ways=3, ages=(3, 6)),
+    "concrete_box": Thing("later_things.concrete_box", 3, ages=(4, 6)),
+    "wet_stones": Thing("later_things.wet_stones", 1, 1.0, ways=1, ages=(6, 6), flat=True),
+    "jets": Thing("later_things.jets", 2, 1.0, ways=1, ages=(6, 6)),
     # In parks, and by the water.
     "round_walk": Thing("park_things.round_walk", 1, 1.0, ways=1, flat=True),
     "gate_walk": Thing("park_things.gate_walk", 1, 1.0, ways=3, flat=True),

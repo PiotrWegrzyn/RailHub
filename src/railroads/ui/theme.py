@@ -227,26 +227,32 @@ ICON_SIZE = 20.0
 GOOD_ITEM_WIDTH = 78.0
 # Room the monthly summary cards take along the right edge of the map; windows open beside it.
 CARDS_WIDTH = 278.0
-# Where windows open: big ones just under the top bar and the plate hanging from it while the game
-# is paused (top_bar.draw_pause_banner), and a cell's or station's details down the left side of
-# the map.
+# Where windows open: big ones just under the board with the company's money and the plate hanging
+# from it while the game is paused (top_bar.draw_pause_banner), and a cell's or station's details
+# down the left side of the map.
 WINDOW_TOP = 66.0
-SIDE_WINDOW_TOP = 96.0
+SIDE_WINDOW_TOP = 100.0
 SIDE_WINDOW_POS = (16.0, SIDE_WINDOW_TOP)
-# How far down the screen the plate hanging from the top bar while the game is paused reaches, as
-# the bar last measured it (top_bar.draw_top_bar), and the room between it and big windows.
+# How far down the screen the plate a paused game hangs under the board reaches, as the bar last
+# measured it (top_bar.draw_top_bar), and the room between it and big windows.
 _PLATE = {"bottom": 0.0}
 PLATE_GAP = 8.0
 
 
 def window_top() -> float:
-    """How far down the screen big windows open: under the plate hanging from the top bar while
-    the game is paused, so it covers none of their titles, and at least WINDOW_TOP."""
+    """How far down the screen big windows open: under the plate a paused game hangs under the
+    board, so it covers none of their titles, and at least WINDOW_TOP."""
     return max(WINDOW_TOP, _PLATE["bottom"] + PLATE_GAP)
 
 
+def window_size(size: tuple[float, float]) -> tuple[float, float]:
+    """A big window's size, lower where the screen has too little room for it under window_top."""
+    room = imgui.get_io().display_size.y - window_top() - PLATE_GAP
+    return size[0], min(size[1], room)
+
+
 def plate_reaches(bottom: float) -> None:
-    """Notes how far down the screen the plate hanging from the top bar reaches (window_top)."""
+    """Notes how far down the screen the plate of a paused game reaches (window_top)."""
     _PLATE["bottom"] = bottom
 
 
@@ -543,13 +549,13 @@ def building_name(kind: BuildingKind, text: str | None = None) -> None:
 def toggle_button(
     label: str, on: bool, tooltip: str = "", size: tuple[float, float] = (0, 0)
 ) -> bool:
-    """A button lit in brass while `on`, on a page in bronze with bone letters; returns whether
-    it was clicked."""
+    """A button lit while `on`: on the wood of a bar in light bronze with gunmetal letters, on a
+    page in bronze with bone ones; returns whether it was clicked."""
     if on:
         page = on_page()
-        lit = palette.BRONZE if page else BRASS_DARK
-        hovered = palette.BRONZE_LIGHT if page else BRASS
-        letters = palette.BONE if page else (0.12, 0.09, 0.05, 1.0)
+        lit = palette.BRONZE if page else palette.BRONZE_LIGHT
+        hovered = palette.BRONZE_LIGHT if page else palette.BEIGE
+        letters = palette.BONE if page else palette.GUNMETAL
         imgui.push_style_color(imgui.Col_.button, imgui.ImVec4(*lit))
         imgui.push_style_color(imgui.Col_.button_hovered, imgui.ImVec4(*hovered))
         imgui.push_style_color(imgui.Col_.text, imgui.ImVec4(*letters))

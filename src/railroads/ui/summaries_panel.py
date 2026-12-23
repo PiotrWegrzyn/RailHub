@@ -5,6 +5,7 @@ by station, and outlines those cells on the map; clicking news opens its story a
 changes. The cross on a card takes it away, and the button over them takes away all of them, the
 older ones it only counts too."""
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 
@@ -50,6 +51,11 @@ CROSS = kit.ROUND * 2 / 3
 CROSS_ROOM = 26.0
 CROSS_GAP = 1.0
 MOST_CARDS = 5
+# How tall the plate counting the older cards is and how far in its words start, and how far over
+# the buttons in the corner of the map it ends.
+OLDER_HEIGHT = 24.0
+OLDER_PADDING = 10.0
+FOOT_GAP = 6.0
 # A month's card: how many of its stations it shows, each in a row of its own, how high a row and
 # the line counting the rest are, and the tile a building's picture stands on.
 MOST_ROWS = 2
@@ -180,10 +186,12 @@ class SummariesPanel:
         bottom_right: Vec2,
         look_at: Callable[[Cell], None],
         name_of: Callable[[Cell], str],
+        foot: float = math.inf,
     ) -> None:
+        """The cards over the map between these corners, in a column ending above `foot`."""
         if self.notes:
             self._draw_clear(top_left, bottom_right)
-            self._draw_cards(top_left, bottom_right, name_of)
+            self._draw_cards(top_left, bottom_right, name_of, foot)
         if self.open is not None:
             self._draw_window(look_at, name_of)
 
@@ -201,26 +209,39 @@ class SummariesPanel:
         imgui.end()
         imgui.pop_style_var()
 
+    def _shown(self, room: float, name_of: Callable[[Cell], str]) -> list[Note]:
+        """The newest cards, as many as there is room for and one at least."""
+        shown: list[Note] = []
+        room -= OLDER_HEIGHT + FOOT_GAP
+        for note in self.notes[:MOST_CARDS]:
+            if isinstance(note.summary, MonthSummary) and note.rows is None:
+                note.rows = card_rows(note.summary, name_of)
+            room -= _card_height(note.rows)
+            if shown and room < 0:
+                break
+            shown.append(note)
+            room -= CARD_GAP
+        return shown
+
     def _draw_cards(
-        self, top_left: Vec2, bottom_right: Vec2, name_of: Callable[[Cell], str]
+        self, top_left: Vec2, bottom_right: Vec2, name_of: Callable[[Cell], str], foot: float
     ) -> None:
-        imgui.set_next_window_pos(
-            (bottom_right[0] - 12, top_left[1] + CARDS_TOP), imgui.Cond_.always.value, (1.0, 0.0)
-        )
+        top = top_left[1] + CARDS_TOP
+        shown = self._shown(foot - top, name_of)
+        imgui.set_next_window_pos((bottom_right[0] - 12, top), imgui.Cond_.always.value, (1.0, 0.0))
         imgui.push_style_var(imgui.StyleVar_.window_padding.value, imgui.ImVec2(0, 0))
         imgui.push_style_var(imgui.StyleVar_.item_spacing.value, imgui.ImVec2(0, CARD_GAP))
         imgui.begin("##summaries", flags=CARDS_FLAGS)
-        for index, note in enumerate(list(self.notes[:MOST_CARDS])):
-            self._draw_card(index, note, name_of)
-        if len(self.notes) > MOST_CARDS:
-            imgui.text_disabled(f"  {len(self.notes) - MOST_CARDS} older")
+        older = len(self.notes) - len(shown)
+        for index, note in enumerate(shown):
+            self._draw_card(index, note)
+        if older:
+            _draw_older(older)
         imgui.end()
         imgui.pop_style_var(2)
 
-    def _draw_card(self, index: int, note: Note, name_of: Callable[[Cell], str]) -> None:
+    def _draw_card(self, index: int, note: Note) -> None:
         summary = note.summary
-        if isinstance(summary, MonthSummary) and note.rows is None:
-            note.rows = card_rows(summary, name_of)
         low = imgui.get_cursor_screen_pos()
         size = (CARD_SIZE[0], _card_height(note.rows))
         high = imgui.ImVec2(low.x + size[0], low.y + size[1])
@@ -385,6 +406,19 @@ class SummariesPanel:
         kit.end_window()
         if not still_open:
             self.open = None
+
+
+def _draw_older(count: int) -> None:
+    """How many older cards there was no room for, on a small plate under the others."""
+    text = f"{count} older"
+    wide, tall = imgui.calc_text_size(text)
+    low = imgui.get_cursor_screen_pos()
+    high = (low.x + wide + 2 * OLDER_PADDING, low.y + OLDER_HEIGHT)
+    draw_list = imgui.get_window_draw_list()
+    kit.wood_rect(draw_list, low, high, CARD_ROUNDING, fill=True)
+    at = (low.x + OLDER_PADDING, low.y + (OLDER_HEIGHT - tall) / 2)
+    draw_list.add_text(at, rgba_u32(BONE_DIM), text)
+    imgui.dummy((high[0] - low.x, OLDER_HEIGHT))
 
 
 def _card_height(rows: list[Row] | None) -> float:

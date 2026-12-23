@@ -7,8 +7,8 @@ from builders import flat_map
 from railroads.sim.constructions import CELL_SPACE
 from railroads.sim.grids import Cell
 from railroads.ui.iso_camera import LOOKS
-from railroads.ui.pixel.art.plot_things import PLOT_THINGS
-from railroads.ui.pixel.plot_layouts import FENCE_OUT, FENCES, LAYOUTS, Put
+from railroads.ui.pixel.art.plot_things import PLOT_THINGS, thing_name
+from railroads.ui.pixel.plot_layouts import FENCE_OUT, FENCES, LAYOUTS, PARTINGS, Put
 from railroads.ui.pixel.plots import (
     BANKS,
     EVERY_LAYOUT,
@@ -23,13 +23,26 @@ from railroads.ui.pixel.projection import PixelProjection
 from railroads.ui.pixel.sheet import SpriteSheet
 
 AGES = range(7)
-NAMES = (*LAYOUTS, *FENCES)
+NAMES = (*LAYOUTS, *FENCES, *PARTINGS)
+FIRST_PARTING = len(LAYOUTS) + len(FENCES)
 CELLS = tuple((row, col) for row in range(4, 16, 2) for col in range(4, 16, 2))
+# Which of the plots' own things a sprite shows, and the way it is turned.
+OF_SPRITE = {
+    thing_name(name, look, way): (name, way)
+    for name, thing in PLOT_THINGS.items()
+    for look in range(thing.looks)
+    for way in range(thing.ways)
+}
 
 
 @pytest.fixture(scope="module")
-def looks() -> PlotLooks:
-    return PlotLooks(SpriteSheet.load())
+def sheet() -> SpriteSheet:
+    return SpriteSheet.load()
+
+
+@pytest.fixture(scope="module")
+def looks(sheet: SpriteSheet) -> PlotLooks:
+    return PlotLooks(sheet)
 
 
 def plots_of(sixths: dict[Cell, list[str | None]], age: int = 0) -> Laid:
@@ -40,6 +53,17 @@ def plots_of(sixths: dict[Cell, list[str | None]], age: int = 0) -> Laid:
 
 def around_a_house(kind: str) -> list[str | None]:
     return [kind] * (CELL_SPACE - 1) + [None]
+
+
+def shown_in(kind: str, age: int, sheet: SpriteSheet, looks: PlotLooks) -> list[tuple[str, int]]:
+    """What of PLOT_THINGS stands on the plots of a kind, with the way it is turned."""
+    plots = plots_of({cell: around_a_house(kind) for cell in CELLS}, age)
+    drawn = [
+        sheet.names[sprite]
+        for things, _ in things_in(plots, looks, 0, 0, 2000, 2000)
+        for sprite in np.unique(things.sprite).tolist()
+    ]
+    return [OF_SPRITE[name] for name in drawn if name in OF_SPRITE]
 
 
 def layouts_in(plots: Laid) -> dict[int, list[str]]:
@@ -60,15 +84,45 @@ def reach(put: Put, sixths: int) -> float:
     return best
 
 
-@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("name", LAYOUTS)
 def test_every_layout_has_something_to_show_in_every_age_it_belongs_to(
     looks: PlotLooks, name: str
 ) -> None:
-    number, (first, last) = NAMES.index(name), EVERY_LAYOUT[NAMES.index(name)].ages
+    number, (first, last) = NAMES.index(name), LAYOUTS[name].ages
 
-    kits = [looks.kit(number, age) for age in range(first, last + 1)]
+    shown = [looks.table(age).many[number] for age in range(first, last + 1)]
 
-    assert all(kit is not None and kit.looks.min() > 0 for kit in kits)
+    assert min(shown) > 0
+
+
+@pytest.mark.parametrize("number", range(len(LAYOUTS), len(NAMES)))
+def test_a_fence_has_no_gaps_in_any_age_it_belongs_to(looks: PlotLooks, number: int) -> None:
+    fence = EVERY_LAYOUT[number]
+
+    lengths = {looks.table(age).many[number] for age in range(fence.ages[0], fence.ages[1] + 1)}
+
+    assert lengths == {len(fence.puts)}
+
+
+def test_everything_drawn_for_the_plots_stands_in_some_layout() -> None:
+    used = {name for layout in EVERY_LAYOUT for put in layout.puts for name in put.what}
+
+    assert used >= PLOT_THINGS.keys()
+
+
+@pytest.mark.parametrize("age", AGES)
+@pytest.mark.parametrize("kind", sorted(PLOTS))
+def test_nothing_stands_on_a_plot_before_its_time_or_after_it(
+    sheet: SpriteSheet, looks: PlotLooks, kind: str, age: int
+) -> None:
+    shown = {name for name, _ in shown_in(kind, age, sheet, looks)}
+
+    strangers = {
+        name for name in shown if not PLOT_THINGS[name].ages[0] <= age <= PLOT_THINGS[name].ages[1]
+    }
+
+    assert shown
+    assert not strangers
 
 
 @pytest.mark.parametrize("name", LAYOUTS)
@@ -121,17 +175,31 @@ def test_a_river_through_a_garden_is_crossed_by_no_fence_and_has_nothing_in_its_
             assert name.endswith("_banks") == (side in (1, 3))
 
 
-def test_what_has_a_front_never_turns_its_back_to_the_viewer(looks: PlotLooks) -> None:
-    fronts = {name for name, thing in PLOT_THINGS.items() if thing.front}
+def test_gardens_are_parted_from_each_other_alone_and_by_the_fence_along_their_road() -> None:
+    kinds = ["garden", "vegetables", None, "garden", "park", None]
+
+    plots = plots_of({(row, col): list(kinds) for row in range(2, 40) for col in range(2, 40)})
+
+    rows = list(zip(plots.cell.tolist(), plots.side.tolist(), plots.layout.tolist(), strict=True))
+    parted = {cell: NAMES[layout] for cell, _, layout in rows if layout >= FIRST_PARTING}
+    along = {
+        cell: NAMES[layout].removesuffix("_gate")
+        for cell, side, layout in rows
+        if side == 0 and len(LAYOUTS) <= layout < FIRST_PARTING
+    }
+    assert {side for _, side, layout in rows if layout >= FIRST_PARTING} == {0}
+    assert parted == {cell: along[cell] for cell in parted}
+
+
+@pytest.mark.parametrize("age", AGES)
+@pytest.mark.parametrize("kind", sorted(PLOTS))
+def test_what_has_a_front_never_turns_its_back_to_the_viewer(
+    sheet: SpriteSheet, looks: PlotLooks, kind: str, age: int
+) -> None:
+    shown = shown_in(kind, age, sheet, looks)
 
     backs = [
-        (name, put.what)
-        for number, name in enumerate(LAYOUTS)
-        if (kit := looks.kit(number, LAYOUTS[name].ages[0])) is not None
-        and len(kit.looks) == len(LAYOUTS[name].puts)
-        for place, put in enumerate(LAYOUTS[name].puts)
-        if put.turn is not None and fronts.issuperset(put.what)
-        if kit.way[..., place].max() > CELL_SPACE // 2
+        (name, way) for name, way in shown if PLOT_THINGS[name].front and way > CELL_SPACE // 2
     ]
 
     assert not backs
@@ -154,12 +222,13 @@ def test_the_plots_of_a_cell_stay_as_they_are_whatever_is_built_elsewhere(
 
 
 def test_no_tree_of_a_plot_hides_the_building_behind_it(looks: PlotLooks) -> None:
+    table = looks.table(0)
     tall = {
-        int(sprite)
-        for number, name in enumerate(LAYOUTS)
-        if (kit := looks.kit(number, LAYOUTS[name].ages[0])) is not None
-        for sprite in np.unique(kit.sprites[kit.tall])
-        if sprite
+        sprite
+        for first, many in zip(
+            table.look[table.tall].tolist(), table.looks[table.tall].tolist(), strict=True
+        )
+        for sprite in table.sprites[first : first + many].ravel().tolist()
     }
     house = 4
     sixths: dict[Cell, list[str | None]] = {
