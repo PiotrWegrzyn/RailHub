@@ -1,8 +1,7 @@
 extends SceneTree
-## Plays the map with a made-up pointer and takes pictures, off the screen. The variable before the command
-## has macOS give the keyboard back at once to whatever the user is typing in:
+## Plays the map with a made-up pointer and takes pictures, off the screen:
 ##
-##   __CFBundleIdentifier=org.godotengine.godot godot --path godot --resolution 1600x900 --position 9000,9000 \
+##   godot --path godot --resolution 1600x900 --position 9000,9000 \
 ##       --script $PWD/tools/godot/map_play.gd -- \
 ##       --start=poland-1868 --at=62,58 --metres=500 --out=DIR \
 ##       "--steps=take track; point 60,58; click; point 66,55; shot plan; click; wait 0.5; shot laid"
