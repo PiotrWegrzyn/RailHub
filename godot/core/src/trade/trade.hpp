@@ -27,6 +27,7 @@ public:
     void enter(Api& api) override;
     void month(const Turn& turn) override;
     void station_built(Cell station) override;
+    void station_raised(Cell station) override { station_built(station); }
     void station_moved(Cell from, Cell to) override;
     void station_gone(Cell station) override;
 
