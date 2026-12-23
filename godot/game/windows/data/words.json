@@ -823,6 +823,9 @@
   "shed_levels": 3,
   "shed_stalls": 3
  },
+ "trains": {
+  "resale": "half"
+ },
  "waiting": {
   "jokes": [
    "Random bullshit coming!"

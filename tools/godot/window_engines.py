@@ -74,6 +74,7 @@ def words() -> dict[str, object]:
             "pulls": cars_pulled(engine),
             "top_generation": engine.top_generation,
             "opened_by": opened_by(name) if name in OPENED_BY else "",
+            "opens": engine.opens[1],
             "summary": engine_summary(engine),
             "story": story(name),
             "figures": [

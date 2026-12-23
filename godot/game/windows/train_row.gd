@@ -9,9 +9,10 @@ const CarChip := preload("car_chip.gd")
 
 const TALL := 42.0
 const PICTURE := Vector2(58, 32)
+const NAMES := PICTURE.x + 9.0
 const WAGON := Vector2(12, 18)
 const LAST_TIP := "What its last whole round earned: its cargo's worth where it was unloaded, less its fuel and car trips"
-const LOAD_TIP := "What its cars weigh now, against the most its engine pulls"
+const LOAD_TIP := "What its cars and their load weigh now, against the most its engine pulls"
 
 
 func _init() -> void:
@@ -54,10 +55,9 @@ func _draw() -> void:
 	var train: Dictionary = data.train
 	var middle := size.y / 2.0
 	Engines.draw(self, train.engine, int(train.get("look", 0)), Rect2(Vector2(0, middle - PICTURE.y / 2.0), PICTURE), train.category)
-	var names := _place("Train")
-	var most := names.y - PICTURE.x - 10.0
-	write(Vector2(PICTURE.x + 9.0, middle - 9.0), cut(train.title, most, Look.BODY, true), Palette.INK, Look.BODY, true)
-	write(Vector2(PICTURE.x + 9.0, middle + 9.5), cut(train.doing, most, Look.SMALL), Palette.CHERRY if train.stuck else Palette.MUTED, Look.SMALL)
+	var most := _place("Train").y - NAMES
+	write(Vector2(NAMES, middle - 9.0), _named(train.title, most), Palette.INK, Look.BODY, true)
+	write(Vector2(NAMES, middle + 9.5), cut(train.doing, most, Look.SMALL), Palette.CHERRY if train.stuck else Palette.MUTED, Look.SMALL)
 	var at := _place("Schedule")
 	if at.x >= 0.0:
 		_schedule(at, middle, train.schedule_title if train.schedule_title != "" else "-")
@@ -76,14 +76,26 @@ func _draw() -> void:
 		_wagon(Rect2(Vector2(at.x + number * (WAGON.x + 1.0), middle - WAGON.y / 2.0), WAGON), train.cars[number])
 
 
-## A schedule's name on one line, or on two when it is long: where it runs from over where it runs to.
+## A name as it fits, cut short before the number that tells the trains of one engine apart.
+static func _named(title: String, most: float) -> String:
+	var number := title.substr(title.rfind(" "))
+	if not number.strip_edges().is_valid_int():
+		number = ""
+	return cut(title.trim_suffix(number), most - wide(number, Look.BODY, true), Look.BODY, true) + number
+
+
 func _schedule(at: Vector2, middle: float, name_: String) -> void:
+	var lines := _lines(name_, at.y)
+	for number in lines.size():
+		write(Vector2(at.x, middle + 18.0 * number - 9.0 * (lines.size() - 1)), cut(lines[number], at.y, 14), Palette.MUTED, 14)
+
+
+## A schedule's name on one line, or on two when it is long: where it runs from over where it runs to.
+static func _lines(name_: String, across: float) -> PackedStringArray:
 	var parted := name_.find(" – ")
-	if wide(name_, 14) <= at.y or parted < 0:
-		write(Vector2(at.x, middle), cut(name_, at.y, 14), Palette.MUTED, 14)
-		return
-	write(Vector2(at.x, middle - 9.0), cut(name_.left(parted + 2), at.y, 14), Palette.MUTED, 14)
-	write(Vector2(at.x, middle + 9.0), cut(name_.substr(parted + 3), at.y, 14), Palette.MUTED, 14)
+	if wide(name_, 14) <= across or parted < 0:
+		return [name_]
+	return [name_.left(parted + 2), name_.substr(parted + 3)]
 
 
 func _wagon(box_: Rect2, car: Dictionary) -> void:
@@ -107,6 +119,7 @@ func _wagon(box_: Rect2, car: Dictionary) -> void:
 	box(box_, Palette.CLEAR, 3.0, CarChip.EDGE, 1)
 
 
+## The names tell more only where they are cut short.
 func tip_at(where: Vector2) -> String:
 	var train: Dictionary = data.train
 	for column in columns(size.x, data.most, data.shown):
@@ -115,9 +128,11 @@ func tip_at(where: Vector2) -> String:
 			continue
 		match column[0]:
 			"Train":
-				return "%s\n%s" % [train.title, train.doing]
+				var short := maxf(wide(train.title, Look.BODY, true), wide(train.doing, Look.SMALL)) > at.y - NAMES
+				return "%s\n%s" % [train.title, train.doing] if short else ""
 			"Schedule":
-				return train.schedule_title
+				var short := Array(_lines(train.schedule_title, at.y)).any(func(line: String) -> bool: return wide(line, 14) > at.y)
+				return train.schedule_title if short else ""
 			"Load":
 				return LOAD_TIP
 			"Last round":
@@ -133,7 +148,13 @@ static func car_tip(car: Dictionary) -> String:
 		return "Dining car"
 	if not car.gathering.is_empty():
 		return gathering_tip(car.gathering)
-	return "%s: %s of %s %s" % [Words.capital(car.good), Words.number(car.load), Words.number(car.capacity), Words.goods()[car.good].many]
+	return "%s: %s of %s %s" % [car.good, Words.number(car.load), Words.number(car.capacity), units(car.good, car.capacity)]
+
+
+## What so many units of a good are called: 1 plane, 144 sacks.
+static func units(good: String, amount: float) -> String:
+	var told: Dictionary = Words.goods()[good]
+	return told.one if roundi(amount) == 1 else told.many
 
 
 ## What a car waiting for enough of one of its goods waits for.

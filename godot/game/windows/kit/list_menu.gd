@@ -1,10 +1,12 @@
-## The list a field opens under itself to pick from (kit/rows.gd, pick).
+## The list a field opens under itself to pick from (kit/rows.gd, pick). An entry that `carries` goods shows
+## them after its words, each with how many cars of it (../cargo_counts.gd).
 extends Control
 
 const Rows := preload("rows.gd")
 const Look := preload("look.gd")
 const Palette := preload("palette.gd")
 const Icons := preload("icons.gd")
+const CargoCounts := preload("../cargo_counts.gd")
 const TALLEST := 360.0
 
 var under: Rect2
@@ -35,7 +37,9 @@ func _ready() -> void:
 		var line := ui.entry(typeof(entry.value) == typeof(now) and entry.value == now, _pick.bind(entry.value), {"off": entry.get("off", false), "tip": entry.get("tip", ""), "name": entry.get("name", "")})
 		if entry.has("good"):
 			line.good(entry.good)
-		line.text(entry.text, entry.get("style", ""), {"fill": true})
+		line.text(entry.text, entry.get("style", ""), {"fill": not entry.has("carries")})
+		if not entry.get("carries", []).is_empty():
+			line.draw(CargoCounts, {"carries": entry.carries, "hint": "taken on over its round"})
 		if entry.has("trailing"):
 			line.text(entry.trailing, "muted")
 	ui.done()
