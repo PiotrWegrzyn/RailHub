@@ -70,6 +70,7 @@ var flat_cells: Array = []
 var occupied := {}
 var forest := {}
 var water_mask := {}
+var river: Curve3D = null
 var town_cells: Array = TOWN
 var town_centre := Vector3.ZERO
 var layout_path := ""
@@ -1847,8 +1848,8 @@ func _water() -> void:
 		var y: Vector2 = pts[-1]
 		var z: Vector2 = pts[-2]
 		pts.append(y + (y - z).normalized() * 300.0)
-	var curve := _round_line(pts, 0.0, squares)
-	var baked := curve.get_baked_points()
+	river = _round_line(pts, 0.0, squares)
+	var baked := river.get_baked_points()
 	for p in baked:
 		var ci := int(floor(p.x / 4.0))
 		var cj := int(floor(p.z / 4.0))
@@ -1922,7 +1923,8 @@ func _sq_farm(c: Vector2i, kind: String, crop: Array, rows: Array[Transform3D], 
 
 ## Streets along every edge of every town cell, a slot wide: a carriageway of setts 6 m wide between
 ## stone kerbs and pavements of flags, a square of setts where streets meet, and an oil lamp on a post
-## at each corner of a crossing.
+## at each corner of a crossing. A street that would run into the river stops at its bank, with a
+## pavement across its end.
 func _layout_sq_roads() -> void:
 	var road := SurfaceTool.new()
 	road.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1932,6 +1934,7 @@ func _layout_sq_roads() -> void:
 	kerbs.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var done := {}
 	var corners := {}
+	var shores := {}
 	var lamps: Array[Transform3D] = []
 	var h := slot / 2.0
 	var lane := 3.0
@@ -1950,17 +1953,31 @@ func _layout_sq_roads() -> void:
 			var b: Vector2 = e[1]
 			var along := (b - a).normalized()
 			var across := Vector2(-along.y, along.x)
-			var wa := _sq_world(a + along * lane)
-			var wb := _sq_world(b - along * lane)
-			_strip(road, wa, wb, 2.0 * lane, 0.06)
+			var wet_a := _to_shore(a, b)
+			var wet_b := _to_shore(b, a)
+			var from := a + along * maxf(wet_a, lane)
+			var to := b - along * maxf(wet_b, lane)
+			_strip(road, _sq_world(from), _sq_world(to), 2.0 * lane, 0.06)
 			for sgn: float in [-1.0, 1.0]:
-				var pa := _sq_world(a + along * lane + across * sgn * (lane + 0.75))
-				var pb := _sq_world(b - along * lane + across * sgn * (lane + 0.75))
-				_strip(walk, pa, pb, 1.5, 0.15)
-				var ka := _sq_world(a + along * lane + across * sgn * (lane + 0.1))
-				var kb := _sq_world(b - along * lane + across * sgn * (lane + 0.1))
-				_strip(kerbs, ka, kb, 0.24, 0.17)
+				var walk_off := across * sgn * (lane + 0.75)
+				_strip(walk, _sq_world(from + walk_off), _sq_world(to + walk_off), 1.5, 0.15)
+				var kerb_off := across * sgn * (lane + 0.1)
+				_strip(kerbs, _sq_world(from + kerb_off), _sq_world(to + kerb_off), 0.24, 0.17)
+			for end: Array in [[a, from, along, wet_a], [b, to, -along, wet_b]]:
+				if end[3] == 0.0:
+					continue
+				var mid: Vector2 = end[1] + end[2] * 0.75
+				var inner: Vector2 = end[1] + end[2] * 1.4
+				_strip(walk, _sq_world(mid - across * (lane + 1.5)), _sq_world(mid + across * (lane + 1.5)), 1.5, 0.151)
+				_strip(kerbs, _sq_world(inner - across * lane), _sq_world(inner + across * lane), 0.24, 0.17)
+				for sgn: float in [-1.0, 1.0]:
+					shores.get_or_add(end[0], []).append(mid + across * sgn * (lane + 0.45))
 	for p: Vector2 in corners:
+		if shores.has(p):
+			for q: Vector2 in shores[p]:
+				if rng.randf() < 0.5:
+					lamps.append(Transform3D(Basis.IDENTITY, _sq_world(q)))
+			continue
 		_strip(road, _sq_world(p - Vector2(lane, 0)), _sq_world(p + Vector2(lane, 0)), 2.0 * lane, 0.061)
 		for sx: float in [-1.0, 1.0]:
 			for sy: float in [-1.0, 1.0]:
@@ -1990,6 +2007,19 @@ func _layout_sq_roads() -> void:
 	kerb.material_override = kmat
 	add_child(kerb)
 	_lamps(lamps)
+
+
+## How far from `a` towards `b` the river and its bank reach, for a street and its pavements to stay
+## dry past them; none where `a` lies on dry land.
+func _to_shore(a: Vector2, b: Vector2) -> float:
+	var far := a.distance_to(b)
+	var s := 0.0
+	while river != null and s < far:
+		var p := _sq_world(a.move_toward(b, s))
+		if river.get_closest_point(p).distance_to(p) > 18.0:
+			break
+		s += 0.5
+	return s
 
 
 ## Oil lamps of the 1850s: a cast-iron post 3.2 m high, painted dark green, under a glazed lantern.
