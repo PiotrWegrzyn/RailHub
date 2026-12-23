@@ -159,6 +159,7 @@ func _curve(flat: Array, open_start: bool, open_end: bool) -> Curve3D:
 	if not open_end:
 		spots[-1] += (spots[-1] - spots[-2]).normalized() * OVER
 	var line := Curve3D.new()
+	line.up_vector_enabled = false
 	for spot in spots:
 		line.add_point(spot)
 	return line
