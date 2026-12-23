@@ -68,7 +68,7 @@ func _paint_in(cell: Vector2i, paint: Material) -> Material:
 	if _land == null or paint != TrackModel.shared.ballast:
 		return paint
 	var i := _land.index_of(cell)
-	return TrackModel.shared.ballast_in_town if _land.town[i] else TrackModel.shared.ballast_in_wood if _land.lands[i].r > 0.5 else paint
+	return TrackModel.shared.ballast_in_town if _land.streets[i] != 0 else TrackModel.shared.ballast_in_wood if _land.lands[i].r > 0.5 else paint
 
 
 func forget(cell: Vector2i) -> void:
@@ -108,16 +108,21 @@ func look_at_part(part: Rect2) -> void:
 	_wanted.clear()
 	var middle := part.get_center()
 	var far := {}
-	for cell: Vector2i in _shape_of:
-		var shape: String = _shape_of[cell]
+	for shape: String in _unstood:
 		if _parts.has(shape) or _asked.has(shape):
 			continue
-		var at := Core.centre(cell) * Core.METRES
-		if part.has_point(at) and at.distance_to(middle) < far.get(shape, INF):
-			far[shape] = at.distance_to(middle)
-			_wanted[shape] = lines[cell]
+		for cell: Vector2i in _unstood[shape]:
+			var at := _middle(cell)
+			if part.has_point(at) and at.distance_to(middle) < far.get(shape, INF):
+				far[shape] = at.distance_to(middle)
+				_wanted[shape] = lines[cell]
 	_order = _wanted.keys()
 	_order.sort_custom(func(a: String, b: String) -> bool: return far[a] > far[b])
+
+
+## Where the middle of a cell lies on the plain, in metres.
+func _middle(cell: Vector2i) -> Vector2:
+	return Core.centre(cell) * Core.METRES if _land == null else _land.centres[_land.index_of(cell)]
 
 
 func _ask(shape: String, pieces: Array) -> void:
@@ -172,8 +177,8 @@ func _process(_delta: float) -> void:
 
 ## Whether all the track in a part of the map, in metres, stands.
 func done(part: Rect2) -> bool:
-	for cell: Vector2i in _shape_of:
-		if not _parts.has(_shape_of[cell]) and part.has_point(Core.centre(cell) * Core.METRES):
+	for shape: String in _unstood:
+		if _unstood[shape].any(func(cell: Vector2i) -> bool: return part.has_point(_middle(cell))):
 			return false
 	return true
 

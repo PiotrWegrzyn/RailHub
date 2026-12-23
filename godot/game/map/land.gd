@@ -13,6 +13,9 @@ const HILL_CUTS := 5
 ## As high as any mountain stands, in metres.
 const HIGHEST := 86.0
 const ROCK_CUTS := 7
+## How far from the middle of a street its level ground reaches, and from where on a hill beside it has its whole
+## height, in metres.
+const LEVEL_BESIDE := Vector2(7.6, 21.0)
 const STREAM_WIDE := 4.0
 const STREAM_BANK := 7.5
 
@@ -21,6 +24,8 @@ const WOODED := 2
 const HILLS := 1
 const MOUNTAINS := 2
 
+## The first cell of the land here, up and left of the player's own map where land for sale lies around it.
+var first := Vector2i.ZERO
 var cols := 0
 var rows := 0
 var many := 0
@@ -42,9 +47,13 @@ var warmth := PackedFloat32Array()
 var bends := PackedVector2Array()
 ## How far its corners lie from the middle of a cell.
 var reach := 0.0
+## Cells that are not the player's yet, and those where nothing shows, past all that is for sale.
 var locked := PackedByteArray()
+var gone := PackedByteArray()
 var level := PackedByteArray()
-var town := PackedByteArray()
+## Where streets run along a cell: a bit for each of its sides, in the order of the core's, then one for each corner
+## a street leaves away from it, and one more where the ground of a town lies in it.
+var streets := PackedInt32Array()
 var peaks := PackedFloat32Array()
 var ground := ShaderMaterial.new()
 ## How high the ground of each cell stands at its corners and its middle, side by side in its row, for what is
@@ -60,9 +69,10 @@ var _chunks := {}
 var _dirty := {}
 var _laying := {}
 var _next := []
+var _ordered_from := Vector2.INF
 ## The place in the middle of the picture, in metres.
 var looked_at := Vector2.ZERO
-var _jobs := MapJobs.new()
+var _jobs := MapJobs.new(5)
 
 
 func _init() -> void:
@@ -82,9 +92,11 @@ func _init() -> void:
 	_brook.render_priority = -4
 
 
-## Reads the whole land anew; every chunk is laid again.
+## Reads the whole land anew, the player's and what is for sale around it; every chunk is laid again.
 func read() -> void:
-	var land := Core.land()
+	var around: Variant = Core.ask("land_around") if Core.has("land_around") else null
+	var land: Dictionary = Core.land() if around == null else around
+	first = Vector2i.ZERO if around == null else -Vector2i(int(around.left), int(around.top))
 	cols = land.grid.cols
 	rows = land.grid.rows
 	many = cols * rows
@@ -110,15 +122,17 @@ func read() -> void:
 	streams = PackedInt32Array(layers.stream)
 	var plants := PackedInt32Array(layers.vegetation)
 	var heat := PackedInt32Array(layers.temperature)
-	locked.resize(many)
-	locked.fill(0)
-	if land.locked != null:
-		for i in many:
-			locked[i] = land.locked[i]
-	for array: PackedByteArray in [level, town, wooded]:
+	for array: PackedByteArray in [locked, gone]:
+		array.resize(many)
+	for i in many:
+		var shown := 0 if around == null else int(around.shown[i])
+		locked[i] = int(shown == 1 or around == null and land.locked != null and land.locked[i] != 0)
+		gone[i] = int(shown == 2)
+	for array: PackedByteArray in [level, wooded]:
 		array.resize(many)
 	level.fill(0)
-	town.fill(0)
+	streets.resize(many)
+	streets.fill(0)
 	lands.resize(many)
 	warmth.resize(many)
 	peaks.resize(many)
@@ -151,25 +165,128 @@ func bounds() -> Rect2:
 
 
 func index_of(cell: Vector2i) -> int:
-	return cell.y * cols + cell.x
+	return (cell.y - first.y) * cols + cell.x - first.x
 
 
-## Tells which cells have something built on them, so that they lie level, which are of a town, and which
-## have their wood cleared. Gives whether that changed.
-func build_on(cell: Vector2i, stands: bool, in_town: bool, cleared: bool) -> bool:
+func cell_of(i: int) -> Vector2i:
+	@warning_ignore("integer_division")
+	return Vector2i(i % cols, i / cols) + first
+
+
+## The cell whose middle is nearest a place on the plain, by its index.
+func nearest(place: Vector2) -> int:
+	var size := _chunk_size() / CHUNK
+	var guess := Vector2i(((place - centres[0]) / size).round())
+	var found := 0
+	var least := INF
+	for y in range(maxi(guess.y - 1, 0), mini(guess.y + 1, rows - 1) + 1):
+		for x in range(maxi(guess.x - 1, 0), mini(guess.x + 1, cols - 1) + 1):
+			var away := centres[y * cols + x].distance_squared_to(place)
+			if away < least:
+				least = away
+				found = y * cols + x
+	return found
+
+
+func has(cell: Vector2i) -> bool:
+	return Rect2i(first, Vector2i(cols, rows)).has_point(cell)
+
+
+func chunk_of(cell: Vector2i) -> Vector2i:
+	return (cell - first) / CHUNK
+
+
+## The cells of a chunk.
+func block_of(chunk: Vector2i) -> Rect2i:
+	return Rect2i(first + chunk * CHUNK, Vector2i.ONE * CHUNK).intersection(Rect2i(first, Vector2i(cols, rows)))
+
+
+## The chunks that lie in a part of the plain, in metres, the nearest to its middle last.
+func chunks_in(part: Rect2) -> Array[Vector2i]:
+	var size := _chunk_size()
+	var lo := Vector2i(((part.position - centres[0]) / size).floor()).maxi(0)
+	var hi := Vector2i(((part.end - centres[0]) / size).floor()).min(Vector2i(cols - 1, rows - 1) / CHUNK)
+	var found: Array[Vector2i] = []
+	for x in range(lo.x, hi.x + 1):
+		for y in range(lo.y, hi.y + 1):
+			found.append(Vector2i(x, y))
+	var middle := (part.get_center() - centres[0]) / size - Vector2.ONE / 2.0
+	found.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return middle.distance_squared_to(a) > middle.distance_squared_to(b))
+	return found
+
+
+## The cells whose middles lie in a part of the plain, in metres, and those round them.
+func cells_in(part: Rect2) -> Rect2i:
+	var size := _chunk_size() / CHUNK
+	var lo := Vector2i(((part.position - centres[0]) / size).floor()) - Vector2i.ONE
+	var hi := Vector2i(((part.end - centres[0]) / size).ceil()) + Vector2i.ONE
+	return Rect2i(first + lo, hi - lo).intersection(Rect2i(first, Vector2i(cols, rows)))
+
+
+## The box round everything that stands in a block of cells.
+func room_of(block: Rect2i) -> AABB:
+	var a := centres[index_of(block.position)]
+	var b := centres[index_of(block.end - Vector2i.ONE)]
+	return AABB(Vector3(a.x - 2.0 * reach, -5.0, a.y - 2.0 * reach), Vector3(b.x - a.x + 4.0 * reach, HIGHEST + 40.0, b.y - a.y + 4.0 * reach))
+
+
+func _chunk_size() -> Vector2:
+	return (centres[many - 1] - centres[0]) / Vector2(cols, rows) * CHUNK
+
+
+## Tells which cells have something built on them, so that they lie level, and which have their wood cleared.
+## Gives whether that changed.
+func build_on(cell: Vector2i, stands: bool, cleared: bool) -> bool:
 	var i := index_of(cell)
 	var wood := float(wooded[i] != 0 and not cleared)
-	if level[i] == int(stands) and town[i] == int(in_town) and lands[i].r == wood:
+	if level[i] == int(stands) and lands[i].r == wood:
 		return false
 	level[i] = int(stands)
-	town[i] = int(in_town)
 	lands[i].r = wood
-	_dirty[cell / CHUNK] = true
+	_dirty[chunk_of(cell)] = true
 	for k in range(i * sides * 3, (i + 1) * sides * 3):
 		if mates[k] >= 0:
-			@warning_ignore("integer_division")
-			_dirty[Vector2i(mates[k] % cols, mates[k] / cols) / CHUNK] = true
+			_dirty[chunk_of(cell_of(mates[k]))] = true
 	return true
+
+
+## Tells where streets run along a cell (`streets`), so that its ground is level beside them. Gives whether that changed.
+func run_streets(cell: Vector2i, along: int) -> bool:
+	var i := index_of(cell)
+	if streets[i] == along:
+		return false
+	streets[i] = along
+	if _rises(i):
+		_dirty[chunk_of(cell)] = true
+	return true
+
+
+## What is left of a cell when so many metres from the middle of every street along it are taken off, from its middle.
+func beside_streets(i: int, wide: float) -> PackedVector2Array:
+	var left := corners
+	for k in sides:
+		if streets[i] >> k & 1:
+			var way := _ways[k].normalized()
+			var along := way.orthogonal() * 2.0 * reach
+			var edge := way * (_ways[k].length() - wide)
+			var before := PackedVector2Array([edge + along, edge - along, edge - along - way * 3.0 * reach, edge + along - way * 3.0 * reach])
+			left = Geometry2D.intersect_polygons(left, before)[0]
+	return left
+
+
+## How much of its height the ground of a cell keeps at a spot beside the streets along it.
+func _beside_streets(i: int, off: Vector2) -> float:
+	if streets[i] == 0:
+		return 1.0
+	var room := INF
+	for k in sides:
+		if streets[i] >> k & 1:
+			var way := _ways[k].normalized()
+			room = minf(room, _ways[k].length() - off.dot(way))
+		if streets[i] >> (sides + k) & 1:
+			var between := (_ways[k] + _ways[(k + 1) % sides]).normalized() * reach
+			room = minf(room, off.distance_to(between))
+	return smoothstep(LEVEL_BESIDE.x, LEVEL_BESIDE.y, room)
 
 
 ## Whether the ground rises there; a minor river runs through a level valley between the hills.
@@ -181,9 +298,9 @@ func _rises(i: int) -> bool:
 func height(i: int, p: Vector2) -> float:
 	if not _rises(i):
 		return 0.0
-	if relief[i] == HILLS:
-		return _hill(i, p - centres[i])
 	var off := p - centres[i]
+	if relief[i] == HILLS:
+		return _hill(i, off) * _beside_streets(i, off)
 	for k in sides:
 		var a := corners[k]
 		var b := corners[(k + 1) % sides]
@@ -193,7 +310,7 @@ func height(i: int, p: Vector2) -> float:
 		if u >= -1e-4 and v >= -1e-4:
 			var foot_a := _corner_height(i, k)
 			var foot_b := _corner_height(i, (k + 1) % sides)
-			return _craggy(p, peaks[i] * (1.0 - u - v) + foot_a * u + foot_b * v)
+			return _craggy(p, peaks[i] * (1.0 - u - v) + foot_a * u + foot_b * v) * _beside_streets(i, off)
 	return 0.0
 
 
@@ -203,16 +320,37 @@ func up_at(i: int, corner: int) -> float:
 
 
 func _hill(i: int, off: Vector2) -> float:
+	return _on_hill(_shape_of_hill(i), off).x
+
+
+## Some hills are long and some round, none reaching past its cell: where one's top is, the way it lies, how far it
+## reaches along that and across, one through the square of each, and how high it is.
+func _shape_of_hill(i: int) -> PackedFloat32Array:
 	var one := _chance(centres[i])
 	var other := _chance(centres[i].orthogonal())
-	# some long and some round, none reaching past its cell
-	var along := (off - Vector2(one - 0.5, other - 0.5) * 8.0).rotated(TAU * one)
-	var far := Vector2(along.x / 33.0, along.y / lerpf(20.0, 33.0, other)).length()
-	return 0.0 if far >= 1.0 else peaks[i] * (1.0 - far * far) * (1.0 - far * far)
+	var wide := lerpf(20.0, 33.0, other)
+	return PackedFloat32Array([(one - 0.5) * 8.0, (other - 0.5) * 8.0, cos(TAU * one), sin(TAU * one), 1.0 / (33.0 * 33.0), 1.0 / (wide * wide), peaks[i]])
+
+
+## How high a hill is at a spot of its cell, and how steeply it rises there to the east and to the south.
+static func _on_hill(shape: PackedFloat32Array, off: Vector2) -> Vector3:
+	var x := off.x - shape[0]
+	var y := off.y - shape[1]
+	var along := x * shape[2] - y * shape[3]
+	var across := x * shape[3] + y * shape[2]
+	var left := 1.0 - along * along * shape[4] - across * across * shape[5]
+	if left <= 0.0:
+		return Vector3.ZERO
+	var steep := -4.0 * shape[6] * left
+	return Vector3(shape[6] * left * left, steep * (along * shape[4] * shape[2] + across * shape[5] * shape[3]), steep * (across * shape[5] * shape[2] - along * shape[4] * shape[3]))
 
 
 func _craggy(p: Vector2, up: float) -> float:
-	return maxf(0.0, up + (_rough.get_noise_2dv(p) - 0.1) * minf(up, 24.0) * 0.75)
+	return _crag(_rough.get_noise_2dv(p), up)
+
+
+static func _crag(noise: float, up: float) -> float:
+	return maxf(0.0, up + (noise - 0.1) * minf(up, 24.0) * 0.75)
 
 
 ## Mountains stand as high at a corner as those that meet there, and come down to nothing beside other land.
@@ -235,28 +373,19 @@ func corner_lands(i: int, k: int) -> Color:
 	var sum := lands[i]
 	var met := 1.0
 	for m in range((i * sides + k) * 3, (i * sides + k) * 3 + 3):
-		if mates[m] >= 0:
+		if mates[m] >= 0 and gone[mates[m]] == 0:
 			sum += lands[mates[m]]
-			met += 1.0
-	return sum / met
-
-
-## How much of what meets at a corner of a cell is a town.
-func _corner_town(i: int, k: int) -> float:
-	var sum := float(town[i])
-	var met := 1.0
-	for m in range((i * sides + k) * 3, (i * sides + k) * 3 + 3):
-		if mates[m] >= 0:
-			sum += town[mates[m]]
 			met += 1.0
 	return sum / met
 
 
 func _process(_delta: float) -> void:
 	if not _dirty.is_empty():
-		_next = _dirty.keys()
-		var middle := looked_at / (centres[many - 1] / Vector2(cols, rows)) / CHUNK - Vector2.ONE / 2.0
-		_next.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return middle.distance_squared_to(a) > middle.distance_squared_to(b))
+		var middle := (looked_at - centres[0]) / _chunk_size() - Vector2.ONE / 2.0
+		if _next.size() != _dirty.size() or middle.distance_to(_ordered_from) > 0.5:
+			_ordered_from = middle
+			_next = _dirty.keys()
+			_next.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return middle.distance_squared_to(a) > middle.distance_squared_to(b))
 	while not _next.is_empty() and _jobs.room() > 0 and not _laying.has(_next[-1]):
 		var key: Vector2i = _next.pop_back()
 		_dirty.erase(key)
@@ -274,9 +403,9 @@ func _process(_delta: float) -> void:
 
 ## Whether the ground of a part of the map, in metres, lies there as it is now.
 func done(part: Rect2) -> bool:
-	var size := centres[many - 1] / Vector2(cols, rows) * CHUNK
+	var size := _chunk_size()
 	for key: Vector2i in _dirty.keys() + _laying.keys():
-		if part.intersects(Rect2(Vector2(key) * size, size)):
+		if part.intersects(Rect2(centres[0] + Vector2(key) * size, size)):
 			return false
 	return true
 
@@ -313,10 +442,11 @@ func _lay(key: Vector2i) -> Array:
 			var i := y * cols + x
 			for k in sides + 1:
 				measured.append(up_at(i, k))
+			if gone[i] != 0:
+				continue
 			var own := lands[i]
 			var here := centres[i]
 			var shade := float(locked[i])
-			var trodden := float(town[i])
 			var cuts := 1
 			if _rises(i):
 				cuts = HILL_CUTS if relief[i] == HILLS else ROCK_CUTS
@@ -324,25 +454,26 @@ func _lay(key: Vector2i) -> Array:
 			for k in sides:
 				met.append(corner_lands(i, k))
 			if cuts == 1:
-				var first := verts.size()
+				var from := verts.size()
 				verts.append(Vector3(here.x, 0, here.y))
 				colours.append(own)
 				for k in sides:
 					verts.append(Vector3(here.x + corners[k].x, 0, here.y + corners[k].y))
 					colours.append(met[k])
-					index.append_array([first, first + 1 + k, first + 1 + (k + 1) % sides])
+					index.append_array([from, from + 1 + k, from + 1 + (k + 1) % sides])
 				for k in sides + 1:
 					normals.append(Vector3.UP)
-					uvs.append(Vector2(trodden if k == 0 else _corner_town(i, k - 1), shade))
+					uvs.append(Vector2(0, shade))
 					heats.append(Vector2(warmth[i], 0))
 			else:
+				var rocky := relief[i] == MOUNTAINS
+				var hill := PackedFloat32Array() if rocky else _shape_of_hill(i)
 				for k in sides:
 					var a := corners[k]
 					var b := corners[(k + 1) % sides]
-					var first := verts.size()
+					var from := verts.size()
 					var foot_a := 0.0
 					var foot_b := 0.0
-					var rocky := relief[i] == MOUNTAINS
 					if rocky:
 						foot_a = _corner_height(i, k)
 						foot_b = _corner_height(i, (k + 1) % sides)
@@ -354,10 +485,16 @@ func _lay(key: Vector2i) -> Array:
 							var off := a * u + b * v
 							var p := here + off
 							var up := 0.0
+							var rough := 0.0
+							var on_hill := Vector3.ZERO
 							if rocky:
-								up = _craggy(p, peaks[i] * (1.0 - u - v) + foot_a * u + foot_b * v)
+								rough = _rough.get_noise_2dv(p)
+								up = _crag(rough, peaks[i] * (1.0 - u - v) + foot_a * u + foot_b * v)
 							else:
-								up = _hill(i, off)
+								on_hill = _on_hill(hill, off)
+								up = on_hill.x
+							if streets[i] != 0:
+								up *= _beside_streets(i, off)
 							heights.append(up)
 							verts.append(Vector3(p.x, up, p.y))
 							colours.append(own * (1.0 - u - v) + met[k] * u + met[(k + 1) % sides] * v)
@@ -366,18 +503,22 @@ func _lay(key: Vector2i) -> Array:
 							var e := 1.5
 							var dx := 0.0
 							var dz := 0.0
-							if rocky:
+							if streets[i] != 0:
+								dx = (height(i, p + Vector2(e, 0)) - height(i, p - Vector2(e, 0))) / (2.0 * e)
+								dz = (height(i, p + Vector2(0, e)) - height(i, p - Vector2(0, e))) / (2.0 * e)
+							elif rocky:
 								# the slope of the plane between the middle and two corners, and of the crags on it
 								var det := a.cross(b)
 								var rise_a := foot_a - peaks[i]
 								var rise_b := foot_b - peaks[i]
-								dx = (rise_a * b.y - rise_b * a.y) / det + (_rough.get_noise_2d(p.x + e, p.y) - _rough.get_noise_2d(p.x - e, p.y)) / (2.0 * e) * minf(up, 24.0) * 0.75
-								dz = (rise_b * a.x - rise_a * b.x) / det + (_rough.get_noise_2d(p.x, p.y + e) - _rough.get_noise_2d(p.x, p.y - e)) / (2.0 * e) * minf(up, 24.0) * 0.75
+								var crags := minf(up, 24.0) * 0.75 / e
+								dx = (rise_a * b.y - rise_b * a.y) / det + (_rough.get_noise_2d(p.x + e, p.y) - rough) * crags
+								dz = (rise_b * a.x - rise_a * b.x) / det + (_rough.get_noise_2d(p.x, p.y + e) - rough) * crags
 							else:
-								dx = (_hill(i, off + Vector2(e, 0)) - _hill(i, off - Vector2(e, 0))) / (2.0 * e)
-								dz = (_hill(i, off + Vector2(0, e)) - _hill(i, off - Vector2(0, e))) / (2.0 * e)
+								dx = on_hill.y
+								dz = on_hill.z
 							normals.append(Vector3(-dx, 1.0, -dz).normalized())
-					var row := first
+					var row := from
 					for m in cuts:
 						var long := cuts + 1 - m
 						for n in long - 1:
@@ -387,7 +528,7 @@ func _lay(key: Vector2i) -> Array:
 						row += long
 			if streams[i] != 0 and terrain[i] == 0:
 				_run_brook(i, brook)
-	var land := _mesh(verts, normals, uvs, index, colours, heats)
+	var land: ArrayMesh = null if verts.is_empty() else _mesh(verts, normals, uvs, index, colours, heats)
 	var brooks: ArrayMesh = null
 	if not brook[0].is_empty():
 		var up := PackedVector3Array()
@@ -404,14 +545,14 @@ func _run_brook(i: int, brook: Array) -> void:
 	for pair: Array in brooks_of(i):
 		for n in pair[0].size():
 			tone.a = pair[2][n]
-			var first: int = brook[0].size()
+			var from: int = brook[0].size()
 			for bank in 2:
 				var p: Vector2 = centres[i] + pair[bank][n]
 				brook[0].append(Vector3(p.x, 0.05, p.y))
 				brook[1].append(Vector2(2.0 * bank - 1.0, 1.0) * Vector2(STREAM_BANK, STREAM_WIDE))
 				brook[3].append(tone)
 			if n > 0:
-				brook[2].append_array([first - 2, first - 1, first, first - 1, first + 1, first])
+				brook[2].append_array([from - 2, from - 1, from, from - 1, from + 1, from])
 
 
 ## The minor rivers of a cell from its middle, both banks of each and how clearly it shows there: from one edge one
@@ -469,8 +610,7 @@ func bend_round(i: int, circles: Array) -> void:
 			break
 	if best != bends[i]:
 		bends[i] = best
-		@warning_ignore("integer_division")
-		_dirty[Vector2i(i % cols, i / cols) / CHUNK] = true
+		_dirty[chunk_of(cell_of(i))] = true
 
 
 func _edge_towards(way: Vector2) -> int:

@@ -4,6 +4,8 @@ extends "res://track.gd"
 
 const GROUND_OF_ITS_OWN := "res://shaders/meadow.gdshaderinc"
 const GROUND_HERE := "res://game/map/turf.gdshaderinc"
+## In the shader of its ballast: where the stones are laid over the ground.
+const LAID := "ALBEDO = mix(below, c, lies);"
 ## How far past a cell's edge track is laid to meet the next cell's, whose first point may lie as far in.
 const OVER := 0.25
 const WIRE_UP := 5.6
@@ -189,9 +191,12 @@ func _dress() -> void:
 	stuff.ballast.set_shader_parameter("meadow_nap", load("res://textures/meadow_nap.png"))
 	stuff.ballast.set_shader_parameter("meadow_turn", -GameView.YAW)
 	stuff.ballast_in_wood = stuff.ballast.duplicate()
-	stuff.ballast_in_wood.set_shader_parameter("beneath", Vector2(1.0, 0.0))
+	stuff.ballast_in_wood.set_shader_parameter("beneath", 1.0)
+	# on a street or a square the last of its stones lie on whatever that is paved with
+	var strewn := Shader.new()
+	strewn.code = stony.code.replace(LAID, "if (lies < 0.5 && bare < 0.55) { discard; }\n\t" + LAID)
 	stuff.ballast_in_town = stuff.ballast.duplicate()
-	stuff.ballast_in_town.set_shader_parameter("beneath", Vector2(0.0, 1.0))
+	stuff.ballast_in_town.shader = strewn
 	var iron := StandardMaterial3D.new()
 	iron.albedo_color = Color(0.16, 0.17, 0.17)
 	iron.roughness = 0.9

@@ -26,6 +26,8 @@ const FILL := {"stone": 0.0, "concrete": 0.0, "steel": 72.0, "wood": 76.0}
 var spans := {}
 var _wanted := {}
 var _asked := {}
+## By the line of each bridge, the cells it lies in and the ways of the tracks that leave it there (`_leaving`).
+var _left := {}
 ## Bridges gone that stand on until those taking their place are built.
 var _until := {}
 ## The parts of each bridge built lately and where they stand; what is planned and what stands share them.
@@ -39,12 +41,21 @@ func share(other: MapCrossings) -> void:
 
 
 ## Puts up every bridge the core's "bridges" lists and takes away those gone.
-## `lines` is what track runs through each cell, as MapLines holds it.
-func stand(all: Array, lines: Dictionary) -> void:
+## `lines` is what track runs through each cell, as MapLines holds it, and `changed` the cells where that may be
+## another than the last time, none for all of them.
+func stand(all: Array, lines: Dictionary, changed := {}) -> void:
 	_wanted.clear()
+	var left := {}
 	for span: Dictionary in all:
-		span.leaving = _leaving(span, lines)
+		var way := hash([span.line, span.width])
+		var kept: Array = _left.get(way, [])
+		if changed.is_empty() or kept.is_empty() or kept[0].any(func(cell: Vector2i) -> bool: return changed.has(cell)):
+			var cells := _cells_of(span)
+			kept = [cells, _leaving(span, cells, lines)]
+		left[way] = kept
+		span.leaving = kept[1]
 		_wanted[_key(span)] = span
+	_left = left
 	for key: int in spans.keys():
 		if _wanted.has(key):
 			continue
@@ -92,11 +103,16 @@ func look_at_part(part: Rect2) -> void:
 		_jobs.start(_build.bind(key, span))
 
 
-## The ways of the tracks that leave a bridge's own to its side, in metres on the map.
-static func _leaving(span: Dictionary, lines: Dictionary) -> Array:
+static func _line_of(span: Dictionary) -> PackedVector2Array:
 	var own := PackedVector2Array()
 	for i in range(0, span.line.size(), 2):
 		own.append(Vector2(span.line[i], span.line[i + 1]))
+	return own
+
+
+## The cells a bridge lies in, and those a little past its feet.
+static func _cells_of(span: Dictionary) -> Array:
+	var own := _line_of(span)
 	var cells := {}
 	for spot in own:
 		cells[Core.cell_under(Vector3(spot.x, 0, spot.y))] = true
@@ -105,6 +121,12 @@ static func _leaving(span: Dictionary, lines: Dictionary) -> Array:
 			var beyond: Vector2 = foot[0] + (foot[0] - foot[1]).normalized() * on
 			cells[Core.cell_under(Vector3(beyond.x, 0, beyond.y))] = true
 	cells.erase(null)
+	return cells.keys()
+
+
+## The ways of the tracks that leave a bridge's own to its side, in metres on the map.
+static func _leaving(span: Dictionary, cells: Array, lines: Dictionary) -> Array:
+	var own := _line_of(span)
 	var found := []
 	for cell: Vector2i in cells:
 		var middle := Core.centre(cell) * Core.METRES
