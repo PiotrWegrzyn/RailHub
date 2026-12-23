@@ -1,6 +1,8 @@
 #include "building.hpp"
 
+#include <chrono>
 #include <cstdio>
+#include <limits>
 
 #include "../money/boards.hpp"
 #include "../money/money.hpp"
@@ -141,15 +143,34 @@ Quote Works::clearing_quote(Cell cell, BulldozeFilter only) const {
     return leaving(*price, 0.0, buildings);
 }
 
-std::optional<Route> Works::plan(Cell start, Cell end, TrackWish wish) {
+bool Works::plan_on(Cell start, Cell end, TrackWish wish, double ms) {
+    using Clock = std::chrono::steady_clock;
+    const Clock::time_point began = Clock::now();
     if (planner_grid_ != &game_.land.grid()) {
+        looking_.reset();
+        looked_for_.reset();
         planner_ = std::make_unique<Planner>(game_.land, game_.built);
         planner_grid_ = &game_.land.grid();
     }
     wish.open.clear();
     for (const Bridge one : all_of<Bridge>())
         if (game_.module<Boards>().bridge_open(one)) wish.open.push_back(one);
-    return planner_->plan(start, end, wish);
+    const Found wanted = {start, end, wish, game_.built.version(), game_.land.version};
+    if (looked_for_ != wanted) {
+        looked_for_ = wanted;
+        looking_ = planner_->plan(start, end, wish);
+    }
+    if (!looking_) return true;
+    while (looking_->step())
+        if (std::chrono::duration<double, std::milli>(Clock::now() - began).count() >= ms) return false;
+    found_ = looking_->finish();
+    looking_.reset();
+    return true;
+}
+
+std::optional<Route> Works::plan(Cell start, Cell end, TrackWish wish) {
+    plan_on(start, end, std::move(wish), std::numeric_limits<double>::infinity());
+    return found_;
 }
 
 void Works::pay_for_station(double site) {

@@ -29,6 +29,8 @@ UNORDERED: dict[str, Callable[[Any], Any]] = {
     "makers": lambda one: one["kind"],
     "buyers": lambda one: (one["kind"], one["need"]),
     "nearby": lambda one: one["need"],
+    "gathers": lambda one: (-round(one["amount"], 6), one["good"]),
+    "short": lambda one: (-round(one["amount"], 6), one["good"]),
     "handed": lambda one: (one["good"], one["to"]),
     "supply_lines": lambda one: (one["brings"], one["from"]["cell"], one["to"]["cell"]),
 }
@@ -46,7 +48,7 @@ def args_of(question: str, key: str) -> dict[str, Any]:
     if question == "route":
         what, _, name = key.partition(" ")
         return {what: name}
-    if question in ("cell", "port", "supply_lines"):
+    if question in ("cell", "port", "supply_lines", "station_preview"):
         return {"cell": row_first(key)}
     if question == "good_in_cell":
         at, _, good = key.partition(" ")
@@ -72,7 +74,8 @@ def turned(answer: Any, name: str = "") -> Any:
 
 
 def ordered(answer: list[Any], name: str) -> list[Any]:
-    return sorted(answer, key=UNORDERED[name]) if name in UNORDERED else answer
+    of_dicts = bool(answer) and isinstance(answer[0], dict)
+    return sorted(answer, key=UNORDERED[name]) if of_dicts and name in UNORDERED else answer
 
 
 def in_order(answer: Any, name: str = "") -> Any:

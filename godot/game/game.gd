@@ -26,6 +26,7 @@ func _ready() -> void:
 		Core.play_months(int(flags.months))
 	if flags.has("speed"):
 		Core.act("speed", {"speed": int(flags.speed)})
+		Core.act("pause", {"paused": false})
 	var without: PackedStringArray = flags.get("without", "").split(",")
 	for part in PARTS:
 		if part in without:

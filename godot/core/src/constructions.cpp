@@ -509,25 +509,41 @@ void Constructions::remove(const Construction& one) {
     note(gone, -1);
 }
 
-void Constructions::log(Log& kept, int version, Cell cell, std::size_t most) {
-    kept.emplace_back(version, cell);
+void Constructions::touch(Cell cell) {
+    static const std::size_t most = log_length("BUILT_LOG");
+    log(built_log_, ++version_, cell, most);
+}
+
+void Constructions::log(Log& kept, int version, Cell cell, std::size_t most, std::optional<BuildingKind> kind, int count) {
+    kept.push_back({version, cell, kind, count});
     if (kept.size() > most) kept.pop_front();
 }
 
+bool Constructions::reaches(const Log& kept, int now, int version) {
+    if (version == now) return true;
+    return version >= 0 && !kept.empty() && kept.front().version <= version + 1 && kept.back().version == now;
+}
+
 std::optional<std::set<Cell>> Constructions::since(const Log& kept, int now, int version) {
-    if (version == now) return std::set<Cell>();
-    if (version < 0 || kept.empty() || kept.front().first > version + 1 || kept.back().first != now)
-        return std::nullopt;
+    if (!reaches(kept, now, version)) return std::nullopt;
     std::set<Cell> found;
-    for (const auto& [at, cell] : kept)
-        if (at > version) found.insert(cell);
+    for (const Change& one : kept)
+        if (one.version > version) found.insert(one.cell);
+    return found;
+}
+
+std::optional<std::vector<Constructions::Change>> Constructions::changes_since(int version) const {
+    if (!reaches(built_log_, version_, version)) return std::nullopt;
+    std::vector<Change> found;
+    std::ranges::copy_if(built_log_, std::back_inserter(found), [&](const Change& one) { return one.version > version; });
     return found;
 }
 
 void Constructions::note(const Construction& one, int change) {
     static const std::size_t built_most = log_length("BUILT_LOG"), railway_most = log_length("RAILWAY_LOG");
     const Cell cell = cell_of(one);
-    log(built_log_, ++version_, cell, built_most);
+    const auto* building = std::get_if<Building>(&one);
+    log(built_log_, ++version_, cell, built_most, building == nullptr ? std::nullopt : std::optional(building->kind), change);
     if (const auto* station = std::get_if<Station>(&one)) {
         if (!station->main) {
             if (change > 0)

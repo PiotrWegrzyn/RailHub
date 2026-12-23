@@ -4,6 +4,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <utility>
 
 #include "../building/spots.hpp"
@@ -66,20 +67,32 @@ std::vector<End> ends_in(const Game& game, const Market& market, Cell cell, cons
 }  // namespace
 
 void Trade::enter_lenses(Api& api) {
-    api.question("satisfaction", [this](const Args&) -> Value {
-        const std::vector<Group>& groups = economy_.market().groups;
+    // How satisfied everything in a cell is, each kind counting by how much it wants; nothing where none
+    // traded last month.
+    const auto satisfied = [](std::span<const Group> here) -> Value {
+        double wanted = 0.0, got = 0.0;
+        bool starving = false;
+        for (const Group& group : here) {
+            if (!group.traded || !group.satisfaction) continue;
+            wanted += group.wanted;
+            got += group.wanted * *group.satisfaction;
+            starving |= *group.satisfaction <= 0;
+        }
+        if (wanted <= 0) return {};
+        const double share = got / wanted;
+        return Dict{{"cell", here.front().cell}, {"share", share}, {"mood", name_of(mood_of(share))}, {"starving", starving}};
+    };
+    api.question("satisfaction", [this, satisfied](const Args& args) -> Value {
+        const Market& market = economy_.market();
+        const std::span<const Group> groups = market.groups;
+        if (args.find("cell")) {
+            const Slice here = market.groups_at(args.cell("cell"));
+            return satisfied(groups.subspan(static_cast<std::size_t>(here.first), static_cast<std::size_t>(here.last - here.first)));
+        }
         List cells;
-        for (auto group = groups.begin(); group != groups.end();) {
-            const Cell cell = group->cell;
-            double wanted = 0.0, got = 0.0;
-            bool starving = false;
-            for (; group != groups.end() && group->cell == cell; ++group) {
-                if (!group->traded || !group->satisfaction) continue;
-                wanted += group->wanted;
-                got += group->wanted * *group->satisfaction;
-                starving |= *group->satisfaction <= 0;
-            }
-            if (wanted > 0) cells.push_back(Dict{{"cell", cell}, {"share", got / wanted}, {"starving", starving}});
+        for (std::size_t first = 0, last = 0; first < groups.size(); first = last) {
+            while (last < groups.size() && groups[last].cell == groups[first].cell) ++last;
+            if (Value one = satisfied(groups.subspan(first, last - first))) cells.push_back(std::move(one));
         }
         return cells;
     });

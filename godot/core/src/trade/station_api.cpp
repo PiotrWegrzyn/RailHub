@@ -1,6 +1,7 @@
 // What windows ask of a station: what it holds, what comes to it, what is wanted of it and how each good
 // went through it (railroads.ui.station_stock, station_traffic, route_map).
 #include <algorithm>
+#include <ranges>
 #include <tuple>
 
 #include "../building/building.hpp"
@@ -174,22 +175,6 @@ Dict Trade::about(Cell station) {
     List shared;
     for (const Cell other : game_.built.stations())
         if (other != station && town_of(other) == town) shared.push_back(works.stations().name(other));
-    std::vector<std::tuple<int, int, BuildingKind, int>> around;
-    for (const Near& near : game_.land.grid().within_any(game_.built.station_cells(station), works.stations().reach(station).delivery))
-        for (const Building& one : game_.built.buildings_at(near.cell)) {
-            const auto same = std::ranges::find_if(around, [&](const auto& row) { return std::get<2>(row) == one.kind; });
-            if (same != around.end()) ++std::get<3>(*same);
-            else around.emplace_back(0, 0, one.kind, 1);
-        }
-    List hands_to;
-    for (auto& [order, at, kind, many] : around) {
-        at = place_of(kind);
-        order = -many * points_of(kind).second;
-    }
-    std::ranges::sort(around);
-    for (const auto& [order, at, kind, many] : around)
-        hands_to.push_back(Dict{{"kind", name_of(kind)}, {"count", many}, {"points", name_of(points_of(kind).first)},
-                                {"each", points_of(kind).second}});
     Dict facilities = found.at("facilities").dict();
     for (const Facility one : all_of<Facility>()) {
         Dict told = facilities.at(name_of(one)).dict();
@@ -209,7 +194,7 @@ Dict Trade::about(Cell station) {
     found.set("town_shared_with", std::move(shared));
     found.set("cars", held.cars);
     found.set("storage_adds", storage_cars(works.stations().storage(station)));
-    found.set("hands_to", std::move(hands_to));
+    found.set("hands_to", reached_from(station));
     found.set("supply", supply(station));
     found.set("demand", wanted(station));
     found.set("traffic", traffic(station));
@@ -217,7 +202,33 @@ Dict Trade::about(Cell station) {
 }
 
 void Trade::enter_stations(Api& api) {
-    api.question("station", [this](const Args& args) -> Value { return about(args.cell("station")); });
+    const auto stands = [this](Cell cell) {
+        const Station* station = game_.built.station_at(cell);
+        return station != nullptr && !station->main;
+    };
+    api.question("station", [this, stands](const Args& args) -> Value {
+        const Cell station = args.cell("station");
+        return stands(station) ? Value(about(station)) : Value();
+    });
+    // What went through it month by month, the one under way first.
+    api.question("moved", [this, stands](const Args& args) -> Value {
+        const Cell station = args.cell("station");
+        if (!stands(station)) return List{};
+        const auto taken = [](const Tally<TakenFor>& tally) {
+            Tally<Good> goods;
+            for (const auto& [one, amount] : tally) goods.add(one.second, amount);
+            return as_dict(goods);
+        };
+        const auto told = [&](const Moved& month) {
+            return Dict{{"unloaded", as_dict(month.unloaded)}, {"loaded", as_dict(month.loaded)},
+                        {"at_once", taken(month.at_once)}, {"handed", taken(month.handed)}};
+        };
+        const StationStore& held = store(station);
+        List months;
+        months.push_back(told(held.moved()));
+        for (const Moved& month : std::views::reverse(held.months_moved())) months.push_back(told(month));
+        return months;
+    });
     api.question("stations", [this](const Args&) -> Value {
         Stations& stations = game_.module<Works>().stations();
         return listed(game_.built.stations(), [&](Cell cell) {

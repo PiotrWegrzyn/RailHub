@@ -19,7 +19,6 @@ const PREVIEW_WIDE := 390.0
 const STATION_AFTER := 1.0
 const FILLED_EVERY := 0.5
 const RIDERS := ["passengers", "mail"]
-const MOODS := ["thriving", "content", "short", "unsatisfied"]
 ## As the map marks where a station gathers and where it hands out.
 const SUPPLY := Color(0.56, 0.74, 1.0, 0.95)
 const DEMAND := Color(0.98, 0.78, 0.36)
@@ -38,9 +37,11 @@ var placing := false:
 			placing = to
 			_since = FILLED_EVERY
 ## A window telling of a place stands where the card would.
-var covered := false
-var _shares := {}
-var _shares_seen := {}
+var covered := false:
+	set(to):
+		if to != covered:
+			covered = to
+			_since = FILLED_EVERY
 var _strip: PanelContainer
 var _line := Label.new()
 var _card := PanelContainer.new()
@@ -95,22 +96,10 @@ func _said() -> Array:
 	var here: Dictionary = Core.ask("contents", {"cell": cell})
 	if not here.built.is_empty():
 		said.append_array([", ".join(here.built), "room for %d" % here.room if here.room else "full"])
-	var share: Variant = _share()
-	if share != null:
-		said.append(MOODS[MapLenses.mood(share)])
+	var told: Variant = Core.ask("satisfaction", {"cell": cell})
+	if told != null:
+		said.append(told.mood)
 	return said
-
-
-## How much of all they want the buildings of the cell get, or null where none wants anything.
-func _share() -> Variant:
-	var now: Dictionary = Core.ask("versions")
-	var seen := {"built": now.built, "months": now.months}
-	if seen != _shares_seen:
-		_shares_seen = seen
-		_shares.clear()
-		for one: Dictionary in Core.ask("satisfaction"):
-			_shares[one.cell] = one.share
-	return _shares.get(cell)
 
 
 func _fill(ui: Rows) -> bool:
@@ -123,6 +112,7 @@ func _fill(ui: Rows) -> bool:
 
 
 func _fill_buildings(ui: Rows, rows: Array) -> bool:
+	var bonus: Dictionary = Core.ask("contents", {"cell": cell}).bonus
 	for row: Dictionary in rows:
 		var line := ui.row({"gap": 8})
 		line.text(row.kind + ("" if row.count == 1 else " x%d" % row.count), "bold", {"colour": Buildings.rarity(row.kind)})
@@ -132,7 +122,7 @@ func _fill_buildings(ui: Rows, rows: Array) -> bool:
 			line.text("%s %s" % [row.mood, Words.percent(row.percent)], "", {"colour": Palette.MOODS[row.mood]})
 		_goods(line, "makes", row.makes + ([row.work.good] if row.work != null else []))
 		_goods(line, "needs", _names(row.needs))
-		_goods(line, "bonus", _names(row.bonus))
+		_goods(line, "bonus", bonus.get(row.kind, []))
 	return not rows.is_empty()
 
 
@@ -162,8 +152,6 @@ func _fill_station(ui: Rows, station: Vector2i) -> bool:
 
 
 func _fill_preview(ui: Rows) -> bool:
-	if not Core.has("station_preview"):
-		return false
 	var told: Dictionary = Core.ask("station_preview", {"cell": cell})
 	ui.text("Its first month, joined to another station", "muted", {"width": PREVIEW_WIDE})
 	_amounts(ui, "Supply", told.gathers, "nothing left over around", SUPPLY)

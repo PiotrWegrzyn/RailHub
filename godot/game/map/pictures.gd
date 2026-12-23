@@ -33,6 +33,10 @@ func add(cell: Variant, body: Mesh, where: Transform3D) -> void:
 	_stale[key] = true
 
 
+func done() -> bool:
+	return _untaken.is_empty() and not _taking
+
+
 func clear(cell: Variant) -> void:
 	for key: Array in _in_cell.get(cell, {}):
 		_kinds[key].places.erase(cell)
