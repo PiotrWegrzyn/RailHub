@@ -1,4 +1,6 @@
 // The land for sale around the map by name, and buying it.
+#include <algorithm>
+
 #include "../land_drawn.hpp"
 #include "../money/money.hpp"
 #include "../regrid.hpp"
@@ -32,7 +34,7 @@ Dict Works::buy_land(Lot lot) {
     Dict start = regridded(game_, bought.land, bought.rows, bought.cols, bought.buildings);
     start.set("lots", lots.start());
     add_places(start["building"].dict()["places"], bought.names);
-    auto next = std::make_unique<Game>(start, game_);
+    auto next = std::make_unique<Game>(Value(std::move(start)), game_);
     next->module<Money>().pay(price, "land");
     game_.next = std::move(next);
     Dict found = done("Land bought for " + dollars(price) + ".");
