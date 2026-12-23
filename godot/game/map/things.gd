@@ -1,0 +1,50 @@
+class_name MapThings
+extends Node3D
+## What stands in each cell, put straight to the renderer: thousands of things without a node each.
+## Everything of a cell goes at once when it is cleared.
+
+## How long models keep their full shape as they grow small: what the importer makes of them loses its edges soon.
+const WHOLE := 12.0
+
+var _by_cell := {}
+var _world: RID
+
+
+func _enter_tree() -> void:
+	_world = get_world_3d().scenario
+
+
+func _exit_tree() -> void:
+	for cell: Variant in _by_cell:
+		_free(_by_cell[cell])
+	_by_cell.clear()
+
+
+func clear(cell: Variant) -> void:
+	if _by_cell.has(cell):
+		_free(_by_cell[cell])
+		_by_cell.erase(cell)
+
+
+func cells() -> Array:
+	return _by_cell.keys()
+
+
+## Stands a mesh or a multimesh in a cell.
+func put(cell: Variant, base: Resource, where: Transform3D, layer: int, shade := true, material: Material = null) -> RID:
+	var one := RenderingServer.instance_create2(base.get_rid(), _world)
+	RenderingServer.instance_set_transform(one, where)
+	RenderingServer.instance_set_layer_mask(one, layer)
+	RenderingServer.instance_geometry_set_lod_bias(one, WHOLE)
+	if not shade:
+		RenderingServer.instance_geometry_set_cast_shadows_setting(one, RenderingServer.SHADOW_CASTING_SETTING_OFF)
+	if material != null:
+		RenderingServer.instance_geometry_set_material_override(one, material.get_rid())
+	# the renderer keeps no hold of what it is given, so it is kept here as long as it stands
+	_by_cell.get_or_add(cell, []).append([one, base, material])
+	return one
+
+
+func _free(all: Array) -> void:
+	for one: Array in all:
+		RenderingServer.free_rid(one[0])
