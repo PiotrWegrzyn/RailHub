@@ -278,7 +278,7 @@ func _point() -> void:
 
 ## Takes up where streets run now; gives the cells where that changed.
 func _run_streets() -> Array:
-	var cells: Variant = null if _built_seen < 0 else Core.ask("streets_since", {"version": _built_seen})
+	var cells: Variant = null if _built_seen < 0 else Core.ask("streets_since", {"version": _built_seen, "age": _age_seen})
 	if cells == null:
 		streets.forget_all()
 		return streets.survey(Rect2i(Vector2i.ZERO, Vector2i(int(Core.land().grid.cols), int(Core.land().grid.rows))))

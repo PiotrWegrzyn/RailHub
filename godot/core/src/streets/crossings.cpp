@@ -4,6 +4,7 @@
 #include <array>
 #include <map>
 #include <numbers>
+#include <tuple>
 
 #include "../tables.hpp"
 #include "noise.hpp"
@@ -88,50 +89,68 @@ std::optional<Crossings::Paved> Crossings::paved(const Leaving& one, const std::
         const Surface other = surface_of(hexes_.edge(one.cell, beside));
         if (other != NO_ROAD && (widest == NO_ROAD || rules().half(other) > rules().half(widest))) widest = other;
     }
-    if (widest == NO_ROAD || one.spread * rules().metres > rules().room) return std::nullopt;
+    if (widest == NO_ROAD) return std::nullopt;
     const double half = rules().half(widest) * 2 / std::sqrt(3.0), corner = HEX_RADIUS / 2 * rules().metres;
     if (surface_of(edge) == NO_ROAD) return Paved{NONE, widest, corner - half, corner + half};
     return Paved{edge, surface_of(edge), 0.0, corner + half};
 }
 
 void Crossings::lay(const std::vector<Leaving>& leaving, const std::vector<Surface>& surfaces) {
+    // What lies between the rails of all track that leaves a cell by the same point, as far out as the widest of it.
+    struct Half {
+        Paved road;
+        double spread = 0.0;
+    };
+    std::map<std::pair<int, int>, Half> halves;
+    std::vector<const Leaving*> too_wide;
+    for (const Leaving& one : leaving) {
+        const auto road = paved(one, surfaces);
+        if (!road) continue;
+        const bool along = one.point % 2 == 1;
+        if (along && one.spread * rules().metres > rules().room) {
+            too_wide.push_back(&one);
+            continue;
+        }
+        Half& half = halves.try_emplace({one.cell, one.point}, Half{*road}).first->second;
+        half.spread = std::max(half.spread, one.spread);
+        if (road->edge == NONE) continue;
+
+        // Of track across a road and track along it as wide the one across has its say.
+        Crossing& crossing = all_.try_emplace(road->edge, Crossing{-1.0, 0.0, along, road->surface}).first->second;
+        if (one.spread > crossing.spread || (one.spread == crossing.spread && crossing.along && !along))
+            crossing = {one.spread, 30.0 * one.point, along, road->surface};
+    }
+    // Where narrower track has something between its rails, track that takes up all of the road has it too.
+    for (const Leaving* one : too_wide)
+        if (const auto found = halves.find({one->cell, one->point}); found != halves.end())
+            found->second.spread = std::max(found->second.spread, one->spread);
+
     // From how far before a spot to how far past it, in metres, and the cell it belongs to.
     struct Strip {
         int cell = NONE;
         Planks planks;
         double from = 0.0, to = 0.0;
     };
-    // By the road and whether the track runs along it, or by the cell and the point its track leaves it by where that
-    // only passes a corner.
-    std::map<std::array<int, 3>, Strip> strips;
-    for (const Leaving& one : leaving) {
-        const auto road = paved(one, surfaces);
-        if (!road) continue;
-        const auto& [edge, surface, near, far] = *road;
-        const double way = 30.0 * one.point;
-        const bool forward = way < 180, along = one.point % 2 == 1;
-        const double from = forward ? -far : near, to = forward ? -near : far;
-        const std::array<int, 3> place = edge == NONE ? std::array{NONE, one.cell, one.point} : std::array{edge, along ? 1 : 0, 0};
+    // Track running on into the next cell crosses the road there too, from the other side: one strip for both if it is as
+    // wide. By the road and whether the track runs along it, or by the cell and the point where it only passes a corner.
+    std::map<std::tuple<int, int, int, double>, Strip> strips;
+    for (const auto& [leaves, half] : halves) {
+        const auto& [cell, point] = leaves;
+        const auto& [road, spread] = half;
+        const double way = 30.0 * point;
+        const bool forward = way < 180;
+        const double from = forward ? -road.far : road.near, to = forward ? -road.near : road.far;
+        const auto place = road.edge == NONE ? std::tuple{NONE, cell, point, spread} : std::tuple{road.edge, point % 2, 0, spread};
         const auto [found, fresh] = strips.try_emplace(place);
         Strip& strip = found->second;
         if (fresh) {
-            const Point step = grid_.track_steps()[static_cast<std::size_t>(one.point)];
-            const Point middle = grid_.centre(grid_.cell(one.cell));
-            const Point out = {middle.x + step.x / 2, middle.y + step.y / 2};
-            const int made = surface == DIRT ? SLEEPERS : rules().pavings.at(age_);
-            strip = {edge == NONE ? one.cell : Hexes::first_of(edge),
-                     {out, forward ? way : way - 180, one.spread, 0.0, made}, from, to};
+            const Point step = grid_.track_steps()[static_cast<std::size_t>(point)], middle = grid_.centre(grid_.cell(cell));
+            const int made = road.surface == DIRT ? SLEEPERS : rules().pavings.at(age_);
+            strip = {road.edge == NONE ? cell : Hexes::first_of(road.edge),
+                     {{middle.x + step.x / 2, middle.y + step.y / 2}, forward ? way : way - 180, spread, 0.0, made}, from, to};
         }
-        // Track running on into the next cell crosses there too, from the other side, and so may more of it here.
-        strip.planks.spread = std::max(strip.planks.spread, one.spread);
         strip.from = std::min(strip.from, from);
         strip.to = std::max(strip.to, to);
-        if (edge == NONE) continue;
-
-        // Of track across a road and track along it as wide the one across has its say.
-        Crossing& crossing = all_.try_emplace(edge, Crossing{-1.0, 0.0, along, surface}).first->second;
-        if (one.spread > crossing.spread || (one.spread == crossing.spread && crossing.along && !along))
-            crossing = {one.spread, way, along, surface};
     }
     for (auto& [place, strip] : strips) {
         const Point ahead = unit(strip.planks.way);

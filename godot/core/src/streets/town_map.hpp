@@ -44,8 +44,9 @@ public:
     const Crossings& crossings() const { return *crossings_; }
 
     // The cells of which anything shown may be otherwise than at a version of what is built, or nothing where
-    // that is too long ago to know or the streets came to another age since.
-    std::optional<std::vector<int>> changed_since(int version) const;
+    // that is too long ago to know or the streets came to another age since. They may do that while nothing is built:
+    // at that version only the age they were `seen` in tells whether it was before or after.
+    std::optional<std::vector<int>> changed_since(int version, std::optional<Age> seen = {}) const;
 
 private:
     std::uint64_t print(int cell) const;
@@ -77,6 +78,7 @@ private:
     std::vector<std::uint64_t> prints_;
     std::deque<Change> changes_;
     int known_from_ = 0;
+    int turned_at_ = NONE;  // the version the streets came to this age at, if they were looked at in the last one at it too
 };
 
 }  // namespace rail::streets

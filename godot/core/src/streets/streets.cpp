@@ -16,7 +16,7 @@ using namespace streets;
 
 namespace {
 
-// In the number of a road: it crosses a minor river.
+// In the number of a road: a minor river runs under it, or over a dirt track, which has no bridge and fords it.
 constexpr int OVER_WATER = 8;
 
 // From the first of "rows" or "cols" to before the last, as far as the map goes; all of them where none are given.
@@ -133,7 +133,7 @@ void Streets::lay_plots(int cell, Shown& shown) const {
     const Sixths& sixths = map_->sixths(cell);
     if (std::ranges::none_of(sixths, is_plot)) return;
     const Cell here = map_->hexes().cell(cell);
-    const auto free = [&](Point at, double room) { return !map_->rails().on_bed(cell, at, room); };
+    const auto free = [&](Point from, Point to) { return !map_->rails().crosses_bed(cell, from, to); };
     plots_->stand(here, game_.land.grid().centre(here), sixths, free, shown.standing);
 }
 
@@ -182,7 +182,10 @@ void Streets::enter(Api& api) {
     api.question("streets", [this](const Args& args) -> Value { return shown(args); });
     api.question("streets_since", [this](const Args& args) -> Value {
         if (!on_hexagons()) return List{};
-        const auto changed = now().changed_since(args.integer("version"));
+        std::optional<Age> seen;
+        if (const Value* age = args.find("age"); age != nullptr && age->find("age") != nullptr)
+            seen = Age{static_cast<int>((*age)["age"].integer()), (*age)["motoring"].truth()};
+        const auto changed = now().changed_since(args.integer("version"), seen);
         if (!changed) return {};
         return listed(*changed, [&](int cell) { return map_->hexes().cell(cell); });
     });

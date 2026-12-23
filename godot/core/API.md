@@ -42,7 +42,7 @@ from the boards, so nothing of it is kept in a save. In C++ `streets/`; its rule
 | Name | Takes | Gives |
 |---|---|---|
 | `streets` | `rows`, `cols` ([from, to], without `to` itself; all of the map unless given), `viewer` (the way round the map is looked at from, 45 unless given), `ground` (true for no more than the first four) | everything on the cells of that block, as lists of numbers: `cells`, `edges`, `spokes`, `grounds`, `things`, `trees`, `fences`, `fences_on_track`, `planks`, told below. A block of 16 by 16 cells takes under a millisecond |
-| `streets_since` | `version`: one of `versions.built` | the cells of which `streets` may give something else now, or null where that is too long ago or the streets came to another age since: then all of them |
+| `streets_since` | `version`: one of `versions.built`, `age`: what `streets_age` gave then | the cells of which `streets` may give something else now, or null where that is too long ago or the streets came to another age since: then all of them. They may come to it while nothing is built: at that version it stays null without the `age` until something is |
 | `streets_age` | | `age`, 0 to 6, by which who and what is about changes, and `motoring`, whether the streets of towns are asphalt |
 
 Ways are in degrees round from east through south. Side k of a cell faces 60 k degrees, as the k-th of `edge_normals`, and
@@ -50,25 +50,29 @@ runs from the corner at 60 k - 30 to the one at 60 k + 30. Places are in metres 
 
 - `cells`: the row and column of every cell with something to lay on its ground. For each of them six numbers, side 0 first:
   `edges`, what runs along the side (0 nothing, 1 a dirt track, 2 setts, 3 a street of setts, 4 asphalt, and 8 more where a
-  minor river runs under it); `spokes`, what leaves the corner between side k and side k + 1 away from the cell, numbered
-  alike but without the 8; `grounds`, what the sixth inside side k is laid with (0 the land's own ground, 1 a lawn, 2 paving).
+  minor river crosses it, in the middle of the side: a paved road runs over that on a stone bridge, and a dirt track fords it,
+  stopping at both banks with the river running through); `spokes`, what leaves the corner between side k and side k + 1
+  away from the cell, numbered alike but without the 8; `grounds`, what the sixth inside side k is laid with (0 the land's own
+  ground, 1 a lawn, 2 paving).
 - `things`: under the name of each model, a kind and its look ("well_0"), three numbers for each that stands there: x, y and
   the way it faces or goes. All that is laid out in gardens, parks, squares and markets, with the lengths of fence along the
   roads and between two gardens, which run across the way they face; who and what goes along the roads and waits there; lamps
   ("lamp_gas_0", "lamp_swan_0", "lamp_arc_0", "lamp_slim_0"), their arms reaching the way they face; and at level crossings
   what closes the road ("crossing_gates_0", "crossing_booms_0", "crossing_halves_0", and "crossing_cross_0" on a dirt track),
   facing away from the track, and the hut of who minds it ("hut_gates_0", "hut_booms_0", "hut_halves_0"). A gardener's barrow is
-  "garden_barrow_0", as "barrow_0" is a coster's. What would stand on the bed of track, as the end of a fence beside it, is
-  left out.
+  "garden_barrow_0", as "barrow_0" is a coster's. What would stand on the bed of track, or under it on a bridge, is left out, of
+  a fence every length that comes onto it.
 - `trees`: under the name of each kind three numbers for each: x, y and a number from 0 up to 1 to pick its look by, the
   number times how many looks there are.
 - `fences`: along the sides of buildings, inside the road there, five numbers for each: row, column, side, style (its place in
   `fences.STYLES` of the table) and gate (0 for none, else 1 and the place of the building's rarity in `rarity.TIERS`).
-  `fences_on_track` has one more for each: 1 where its end at 60 k - 30 lies on the bed of track, 2 where the other does, 3 for both:
-  there it stops short.
+  `fences_on_track` has one more for each: which of the five lengths it is built of would stand on the bed of track, so that it
+  stops short there, added up: 1 the one at its end at 60 k - 30 and 2 the one at the other, 4 and 8 those next to these and
+  16 the middle one. Where quadruple track runs along the side that is all five.
 - `planks`: what lies between the rails where a road crosses them, or where track runs along the middle of one, a strip each of six
   numbers: x and y of its middle, the way the track runs, how far from its middle the outermost track lies, how far along
-  the track the strip reaches either way, and of what it is (1 planks, 2 slabs of concrete, 3 rubber).
+  the track the strip reaches either way, and of what it is (1 planks, 2 slabs of concrete, 3 rubber). Where track of another
+  width runs on from the middle of the road there is a strip for each.
 
 A thing belongs to the cell it is laid out for, and what goes along a road or crosses it to the first, by row and then by
 column, of the two cells beside it, so blocks side by side give all of the map once.

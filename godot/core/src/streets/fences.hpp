@@ -13,7 +13,7 @@ struct Fence {
     int side = 0;
     int style = 0;  // among the styles of the table
     int gate = 0;   // none, or 1 and the place of the building's rarity among them
-    int on_track = 0;  // 1 if its first end lies on the bed of track, 2 its second, 3 both
+    int on_track = 0;  // which of its LENGTHS would stand on the bed of track, added up
 };
 
 std::vector<Fence> fences_of(const Constructions& built, const Land& land, const Rails& rails, Cell cell, double viewer);
