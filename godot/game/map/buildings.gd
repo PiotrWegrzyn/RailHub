@@ -120,7 +120,7 @@ func _box(kind: String, size: Vector3) -> Mesh:
 func _sow(cell: Vector2i, kind: String) -> void:
 	var field: Dictionary = MapKinds.FIELDS[kind]
 	var i := land.index_of(cell)
-	var key: Variant = [kind, i, land.bends.get(i)] if land.streams[i] != 0 else kind
+	var key: Variant = [kind, i, land.bends[i]] if land.streams[i] != 0 else kind
 	if not _fields.has(key):
 		_fields[key] = _field(field, land.brooks_of(i))
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
@@ -133,31 +133,62 @@ func _sow(cell: Vector2i, kind: String) -> void:
 	if made.has("rows"):
 		put(cell, made.rows, where, MapLayers.PLANTS, false)
 	var way := _stead_way(field)
-	var stead := way * _dry_stead(i, way)
+	var stead := way * _dry_stead(i, field)
 	if Models.has(field.stead):
 		_model(cell, kind, field.stead, where * Transform3D(way, stead))
 	if field.stead == "barn":
 		named.get_or_add(cell, []).append([kind, where.origin + stead + Vector3(0, 14, 0)])
 
 
-## Where along the back of its field a farmstead stands, off the minor rivers through the cell if it can.
-func _dry_stead(i: int, way: Basis) -> Vector3:
+## Circles over what a building stands on, [middle, how far] in metres, for a minor river to keep off: a farmyard
+## is long.
+func feet(kind: String, middle: Vector2, space: int) -> Array:
+	var dry: float = MapKinds.DRY[space]
+	if not MapKinds.FIELDS.has(kind):
+		return [[middle, dry]]
+	var field: Dictionary = MapKinds.FIELDS[kind]
+	var found := []
+	for spot in _yard(field):
+		found.append([middle + spot, dry])
+	return found
+
+
+## Places along the yard of a farmstead where it stands by itself, from the middle of its cell.
+static func _yard(field: Dictionary) -> PackedVector2Array:
+	var way := _stead_way(field)
+	var found := PackedVector2Array()
+	var foot := Models.mesh(field.stead).get_aabb() if Models.has(field.stead) else AABB(Vector3(-8, 0, -6), Vector3(16, 8, 12))
+	var many := maxi(1, roundi(foot.size.x / 14.0))
+	for k in many:
+		var at := way * (STEAD_AT + Vector3(foot.position.x + foot.size.x * (k + 0.5) / many, 0.0, foot.get_center().z))
+		found.append(Vector2(at.x, at.z))
+	return found
+
+
+## Where along the back of its field a farmstead stands: where the least of its yard is in a minor river, and as near
+## to its own place as that lets it.
+func _dry_stead(i: int, field: Dictionary) -> Vector3:
 	var best := STEAD_AT
 	if land.streams[i] == 0:
 		return best
-	var most := -INF
-	for aside: float in [0.0, 6.0, -6.0, 12.0, -12.0, 18.0, -18.0]:
-		var at := STEAD_AT + Vector3(aside, 0.0, 0.0)
-		var spot := Vector2((way * at).x, (way * at).z)
-		if not Geometry2D.is_point_in_polygon(spot * 1.35, land.corners):
-			continue
-		var room := INF
-		for pair: Array in land.brooks_of(i):
-			for n in pair[0].size():
-				room = minf(room, spot.distance_to((pair[0][n] + pair[1][n]) / 2.0))
-		if minf(room, 18.0) > most + 1.0:
-			most = minf(room, 18.0)
-			best = at
+	var way := _stead_way(field)
+	var yard := _yard(field)
+	var least := INF
+	for aside: float in [0.0, 5.0, -5.0, 10.0, -10.0, 15.0, -15.0, 20.0, -20.0]:
+		var by := way * Vector3(aside, 0.0, 0.0)
+		var wet := absf(aside) * 0.01
+		for spot in yard:
+			var at := spot + Vector2(by.x, by.z)
+			if not Geometry2D.is_point_in_polygon(at * 1.15, land.corners):
+				wet += 2.0
+			for pair: Array in land.brooks_of(i):
+				var room := INF
+				for n in pair[0].size():
+					room = minf(room, at.distance_to((pair[0][n] + pair[1][n]) / 2.0))
+				wet += maxf(1.0 - room / 13.0, 0.0)
+		if wet < least:
+			least = wet
+			best = STEAD_AT + Vector3(aside, 0.0, 0.0)
 	return best
 
 

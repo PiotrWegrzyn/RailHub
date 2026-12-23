@@ -262,7 +262,7 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 			var hilly := land.relief[i] == MapLand.HILLS
 			if most < 0.2:
 				if hilly:
-					_plant_hollows(groups, i, circles.get(Vector2i(x, y), []), rng)
+					_plant_hollows(groups, i, met, circles.get(Vector2i(x, y), []), rng)
 				continue
 			var free: Array = circles.get(Vector2i(x, y), [])
 			var tone := UNOWNED if land.locked[i] else Color.WHITE
@@ -316,12 +316,14 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 
 
 ## Bushes and a small tree here and there at the foot of a hill, where its ground is lush.
-func _plant_hollows(groups: Dictionary, i: int, free: Array, rng: RandomNumberGenerator) -> void:
+func _plant_hollows(groups: Dictionary, i: int, met: PackedColorArray, free: Array, rng: RandomNumberGenerator) -> void:
 	for spot in _spots:
 		var a := rng.randf()
 		var b := rng.randf()
 		var p := land.centres[i] + spot
 		if _wild.get_noise_2dv(p * 1.6) + 0.3 * a < 0.38 or land.height(i, p) > 1.2 or (land.streams[i] != 0 and spot.length() < 20.0):
+			continue
+		if _wet(i, spot, met) > 0.40:
 			continue
 		if free.any(func(circle: Array) -> bool: return circle[0].distance_squared_to(p) < circle[1] * circle[1]):
 			continue

@@ -83,6 +83,9 @@ void Works::enter_building(Api& api) {
                     {"anger_each", table("anger", "ANGER_PER_BUILDING")},
                     {"dearer", surcharge(anger_)}};
     });
+    api.question("way_found", [this](const Args& args) -> Value {
+        return plan_on(args.cell("from"), args.cell("to"), wish_of(args), args.real("ms"));
+    });
     api.question("track_quote", [this, told](const Args& args) -> Value {
         const std::optional<Route> route = plan(args.cell("from"), args.cell("to"), wish_of(args));
         if (!route) {

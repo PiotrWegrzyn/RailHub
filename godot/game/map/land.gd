@@ -38,9 +38,8 @@ var wooded := PackedByteArray()
 var lands := PackedColorArray()
 var streams := PackedInt32Array()
 var warmth := PackedFloat32Array()
-## Where the minor rivers of cells with something built bend, from their middles.
-var bends := {}
-var _best := Vector2.ZERO
+## Where the minor river of each cell bends, from its middle.
+var bends := PackedVector2Array()
 ## How far its corners lie from the middle of a cell.
 var reach := 0.0
 var locked := PackedByteArray()
@@ -132,6 +131,9 @@ func read() -> void:
 		warmth[i] = [-1.0, 0.0, 1.0][heat[i]]
 		var chance := Vector2(centres[i].x * 0.731, centres[i].y * 0.917)
 		peaks[i] = 34.0 + 34.0 * _chance(chance) if rock else 5.0 + 8.5 * _chance(chance)
+	bends.resize(many)
+	for i in many:
+		bends[i] = _bend(i, 0)
 	_ups = Image.create_empty(cols * (sides + 1), rows, false, Image.FORMAT_RF)
 	ups = ImageTexture.create_from_image(_ups)
 	for x in range(0, cols, CHUNK):
@@ -415,6 +417,10 @@ func _run_brook(i: int, brook: Array) -> void:
 ## The minor rivers of a cell from its middle, both banks of each and how clearly it shows there: from one edge one
 ## crosses to another in one bend, or up to its spring, straight over every edge so that it meets the next cell's.
 func brooks_of(i: int) -> Array[Array]:
+	return _brooks(i, bends[i])
+
+
+func _brooks(i: int, bend: Vector2) -> Array[Array]:
 	const OUT := 9.0
 	var outs: Array[Vector2] = []
 	var into_water: Array[bool] = []
@@ -423,7 +429,6 @@ func brooks_of(i: int) -> Array[Array]:
 			outs.append(_ways[k])
 			var next := beside[i * sides + _edge_towards(_ways[k])]
 			into_water.append(next >= 0 and terrain[next] != 0)
-	var bend: Vector2 = bends.get(i, _bend(i, 0))
 	var found: Array[Array] = []
 	if outs.size() == 2:
 		var along := (outs[1] - outs[0]).normalized() * 11.0
@@ -448,25 +453,24 @@ func _bend(i: int, choice: int) -> Vector2:
 func bend_round(i: int, circles: Array) -> void:
 	if streams[i] == 0:
 		return
-	bends.erase(i)
-	_dirty[Vector2i(i % cols, i / cols) / CHUNK] = true
-	if circles.is_empty():
-		return
+	var best := _bend(i, 0)
 	var most := -INF
-	_best = _bend(i, 0)
-	for choice in 14:
-		bends[i] = _bend(i, choice)
+	for choice in 14 if not circles.is_empty() else 0:
+		var bend := _bend(i, choice)
 		var room := INF
-		for pair: Array in brooks_of(i):
+		for pair: Array in _brooks(i, bend):
 			for n in pair[0].size():
 				for circle: Array in circles:
 					room = minf(room, ((pair[0][n] + pair[1][n]) / 2.0 + centres[i]).distance_to(circle[0]) - circle[1])
 		if room > most + 0.5:
 			most = room
-			_best = bends[i]
+			best = bend
 		if room > STREAM_BANK:
 			break
-	bends[i] = _best
+	if best != bends[i]:
+		bends[i] = best
+		@warning_ignore("integer_division")
+		_dirty[Vector2i(i % cols, i / cols) / CHUNK] = true
 
 
 func _edge_towards(way: Vector2) -> int:

@@ -90,13 +90,15 @@ func each(name_: String, all: Array, colour: Color, line := 1.6) -> void:
 		shown.add_child(beside)
 
 
-## Lines from place to place, in metres, `wide` pixels to each side.
+## Lines from place to place, `wide` pixels to each side.
 func ways(name_: String, all: Array, colour: Color, wide := 2.0) -> void:
 	clear(name_)
 	var drawn := Drawn.new()
-	for way: PackedVector2Array in all:
+	for way: PackedVector3Array in all:
 		for k in way.size() - 1:
-			drawn.line(way[k], way[k + 1], 0.0, 0.0, wide, colour)
+			var a := way[k]
+			var b := way[k + 1]
+			drawn.line(Vector2(a.x, a.z), Vector2(b.x, b.z), a.y, b.y, wide, colour)
 	_show(name_, drawn)
 
 
