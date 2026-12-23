@@ -238,7 +238,8 @@ func open(name_: String, args := {}) -> Control:
 			made.set(each, args[each])
 		_open[name_] = made
 		made.closed.connect(_closed.bind(name_))
-		var on: Control = _over if made.stands == KitWindow.Stands.MENU else _dialogs if made.stands == KitWindow.Stands.DIALOG else _windows
+		var over_dialog: bool = made.stands == KitWindow.Stands.DIALOG or _topmost() is KitWindow
+		var on: Control = _over if made.stands == KitWindow.Stands.MENU else _dialogs if over_dialog else _windows
 		on.add_child(made)
 		if guide != null:
 			guide.make_room()
@@ -302,7 +303,7 @@ func escape() -> void:
 	if top is ListMenu or top is Popup_:
 		top.queue_free()
 	elif top != null:
-		if top.closes:
+		if top.closes and top.escapes:
 			top.close()
 	elif give_up.is_valid() and give_up.call():
 		pass
