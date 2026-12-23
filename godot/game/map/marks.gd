@@ -24,12 +24,15 @@ func clear(name_: String) -> void:
 ## Washes cells in a colour, `wash` as strong, with a line round all of them together.
 func cells(name_: String, all: Array, colour: Color, wash := 0.16, line := 1.6) -> void:
 	clear(name_)
-	if all.is_empty():
-		return
 	var inside := {}
 	for cell: Vector2i in all:
 		inside[land.index_of(cell)] = true
 	var drawn := Drawn.new()
+	_mark(drawn, inside, colour, wash, line)
+	_show(name_, drawn)
+
+
+func _mark(drawn: Drawn, inside: Dictionary, colour: Color, wash: float, line: float) -> void:
 	var faint := Color(colour, wash)
 	for i: int in inside:
 		var here := land.centres[i]
@@ -42,6 +45,14 @@ func cells(name_: String, all: Array, colour: Color, wash := 0.16, line := 1.6) 
 		for k in land.sides:
 			if not _shared(i, k, inside):
 				drawn.line(here + land.corners[k], here + land.corners[(k + 1) % land.sides], line, colour)
+
+
+## Marks cells one by one, each with its own line even where two lie side by side.
+func each(name_: String, all: Array, colour: Color, wash := 0.16, line := 1.6) -> void:
+	clear(name_)
+	var drawn := Drawn.new()
+	for cell: Vector2i in all:
+		_mark(drawn, {land.index_of(cell): true}, colour, wash, line)
 	_show(name_, drawn)
 
 

@@ -7,6 +7,8 @@ const DOT: Shader = preload("res://game/map/dot.gdshader")
 ## How far from the middle of a cell towards its back a field ends and its farmstead begins, in metres.
 const HEADLAND := -3.5
 const STEAD_AT := Vector3(-1.0, 0.0, -14.0)
+## Farmsteads made only of the sides seen when their front runs away to the upper right; the rest face the lower left.
+const SIDEWAYS: Array[String] = ["farmstead_wheat", "farmstead_orchard"]
 const FIELD_SHARE := 0.93
 
 var cards: Cards
@@ -111,9 +113,14 @@ func _sow(cell: Vector2i, kind: String) -> void:
 	if made.has("rows"):
 		put(cell, made.rows, where, MapLayers.PLANTS, false)
 	if Models.has(field.stead):
-		_model(cell, field.stead, where * Transform3D(Basis.IDENTITY, STEAD_AT))
+		var way := _stead_way(field)
+		_model(cell, field.stead, where * Transform3D(way, way * STEAD_AT))
 	if field.stead == "barn":
 		named.get_or_add(cell, []).append([kind, where.origin + STEAD_AT + Vector3(0, 14, 0)])
+
+
+static func _stead_way(field: Dictionary) -> Basis:
+	return Basis(Vector3.UP, PI / 2.0) if field.stead in SIDEWAYS else Basis.IDENTITY
 
 
 ## What a field of a kind is made of; every cell with one shows the same.
@@ -122,7 +129,10 @@ func _field(field: Dictionary) -> Dictionary:
 	for corner in land.corners:
 		outline.append(corner * FIELD_SHARE)
 	var far := 200.0
-	var before := PackedVector2Array([Vector2(-far, HEADLAND), Vector2(far, HEADLAND), Vector2(far, far), Vector2(-far, far)])
+	var before := PackedVector2Array()
+	for corner in [Vector3(-far, 0, HEADLAND), Vector3(far, 0, HEADLAND), Vector3(far, 0, far), Vector3(-far, 0, far)]:
+		var turned: Vector3 = _stead_way(field) * corner
+		before.append(Vector2(turned.x, turned.z))
 	outline = Geometry2D.intersect_polygons(outline, before)[0]
 	var paint := ShaderMaterial.new()
 	paint.shader = FIELD

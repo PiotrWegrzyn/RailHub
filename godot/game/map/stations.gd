@@ -45,7 +45,7 @@ func stand(one: Dictionary) -> void:
 		var fine := Models.mesh(model, "fine")
 		if fine != null:
 			put(cell, fine, where, MapLayers.FINE, false)
-		places[cell] = {"name": one.name, "at": middle, "level": level}
+		places[cell] = {"name": one.get("name", ""), "at": middle, "level": level}
 	elif one.what == "annex" and one.get("facility", "") == "engine shed":
 		put(cell, _house, Transform3D(turn, middle - front * (out + 12.0) + Vector3.UP * SHED.y / 2.0), MapLayers.BODIES)
 	else:

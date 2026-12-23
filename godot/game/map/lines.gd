@@ -36,6 +36,11 @@ func _init() -> void:
 	_hollow.roughness = 1.0
 
 
+## Takes up whatever another has laid already, and the other way round.
+func share(other: MapLines) -> void:
+	_parts = other._parts
+
+
 ## Lets the banks of the track run out into the land's own grass.
 func dress(land: MapLand) -> void:
 	TrackModel.shared.ballast.set_shader_parameter("rough", land.ground.get_shader_parameter("rough"))
