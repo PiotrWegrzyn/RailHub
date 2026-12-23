@@ -8,6 +8,7 @@ from itertools import pairwise
 
 from building_kit import GERANIUM, IRON, MARIGOLD, Paint, cuts
 from carriages import growler
+from footbridges import Covered, covered_bridge
 from masonry_kit import AHEAD, EDGE, FLOOR, LEAD, Masonry, Opening
 from mathutils import Vector
 from station_kit import between
@@ -34,6 +35,7 @@ DECK = Paint((142, 112, 76), "matte")
 LEAVES = Paint((84, 122, 40), "matte")
 BARK = Paint((112, 82, 56), "matte")
 PINK = Paint((228, 96, 104), "matte")
+BRIDGE = Covered(CHOCOLATE, CREAM, DECK, SLATE, BASE)
 
 MAIN = ((-5.4, 7.4), (0.0, 9.0))
 EAVES, TOP = FLOOR + 6.9, FLOOR + 12.6
@@ -64,7 +66,7 @@ def spire_station(quick: bool) -> None:
     canopy(b)
     b.stone_platform((-31.0, 31.0), (EDGE, 0.0), FLOOR, 31, WALL_STONE, PAVING)
     b.stone_platform((-28.0, 28.0), (-17.3, -14.2), FLOOR, 41, WALL_STONE, PAVING, far_rim=0.55)
-    covered_bridge(b, 22.4)
+    covered_bridge(b, 22.4, BRIDGE)
     platform_life(b, rng)
     yard(b, rng)
     if not quick:
@@ -77,12 +79,7 @@ def spire_station(quick: bool) -> None:
 
 def lights(b, rng, spots, foot, wide, tall, seed, hood=0.24, rise=0.22):
     """Windows in a row under hoods of stone, each a rounded head over two sashes."""
-    holes = []
-    for k, x in enumerate(spots):
-        at = Opening(x, foot, wide, tall, rise)
-        holes.append(b.arched_window(at, rng, CREAM, BRICK, sill=BANDS))
-        b.ring(at, hood, BANDS, seed + k, 0.05, 0.34, foot=0.26, spread=0.035)
-    return holes
+    return b.lights(spots, (foot, wide, tall, rise), rng, (CREAM, BRICK, BANDS), seed, hood)
 
 
 def banded(b, half, eaves, holes, seed, gable=None, cornice=(), courses=COURSES):
@@ -558,204 +555,6 @@ def canopy(b: Masonry) -> None:
         wall = 0.35 if x > 6.6 else 0.0
         with b.on_wall(0, wall, x, low + 0.02):
             b.curved_bracket(out - 0.1 + 0.35 - wall, 1.75, BROWN)
-
-
-# The footbridge
-
-
-def covered_bridge(b: Masonry, x: float) -> None:
-    """A timber footbridge under a roof of slates, boarded to the waist and glazed over it, its steps running down towards the
-    station from both ends."""
-    y0, y1, deck, half = -17.1, -2.1, 5.5, 1.1
-    waist, head = deck + 1.05, deck + 2.15
-    for turn, way in ((270, -1), (90, 1)):
-        with b.side((x - half, x + half), (y0, y1), turn) as reach:
-            open_ = []
-            if way < 0:
-                open_ = [
-                    (-reach + 0.12, -reach + 1.78, deck, head),
-                    (reach - 1.78, reach - 0.12, deck, head),
-                ]
-            for u0, u1 in between(-reach, reach, [h[:2] for h in open_]):
-                shape = [(u0, deck - 0.1), (u1, deck - 0.1), (u1, waist), (u0, waist)]
-                b.upright_boards(shape, CHOCOLATE, (), 21 + turn, 0.16 if way < 0 else 0.4)
-                b.box(
-                    (u0, u1),
-                    (-0.05, 0.03),
-                    (waist - 0.05, waist + 0.07),
-                    CREAM,
-                    0.012,
-                    CREAM.shaded(1.05),
-                )
-                n = max(1, round((u1 - u0) / 1.22))
-                for k in range(n):
-                    a, c = u0 + (u1 - u0) * k / n, u0 + (u1 - u0) * (k + 1) / n
-                    b._pane((a + 0.05, c - 0.05), (waist + 0.07, head), 0.0, None)
-                    with b.slight():
-                        b.box(
-                            ((a + c) / 2 - 0.02, (a + c) / 2 + 0.02),
-                            (-0.02, 0.0),
-                            (waist, head),
-                            CREAM,
-                        )
-                        b.box((a, c), (-0.02, 0.0), (waist + 0.66, waist + 0.7), CREAM)
-                for k in range(n + 1):
-                    u = u0 + (u1 - u0) * k / n
-                    b.box((u - 0.06, u + 0.06), (-0.04, 0.02), (waist, head), CREAM)
-            b.box((-reach, reach), (-0.06, 0.02), (head, head + 0.16), CREAM, 0.012)
-            b.box(
-                (-reach, reach),
-                (-0.08, 0.1),
-                (deck - 0.52, deck - 0.08),
-                CHOCOLATE.shaded(0.72),
-                0.02,
-            )
-            for a, c, *_ in open_:
-                b.face(
-                    [(a, 1.9, deck), (c, 1.9, deck), (c, 1.9, head), (a, 1.9, head)],
-                    CHOCOLATE.shaded(0.6),
-                    AHEAD,
-                )
-                b.face(
-                    [(a, 0.0, deck), (c, 0.0, deck), (c, 1.9, deck), (a, 1.9, deck)],
-                    DECK.shaded(0.8),
-                    (0, 0, 1),
-                )
-                for u, look in ((a, 1), (c, -1)):
-                    b.box((u - 0.06, u + 0.06), (-0.05, 0.05), (deck, head), CREAM)
-                    b.face(
-                        [(u, 0.0, deck), (u, 1.9, deck), (u, 1.9, head), (u, 0.0, head)],
-                        CHOCOLATE.shaded(0.7),
-                        (look, 0, 0),
-                    )
-    for turn in (0, 180):
-        with b.side((x - half, x + half), (y0, y1), turn):
-            shape = [(-half, deck - 0.5), (half, deck - 0.5), (half, waist), (-half, waist)]
-            b.upright_boards(shape, CHOCOLATE, (), 31 + turn, 0.16)
-            b._pane((-half + 0.1, half - 0.1), (waist + 0.07, head), 0.0, None)
-            b.box((-half, half), (-0.05, 0.0), (waist - 0.05, waist + 0.07), CREAM)
-            for u in (-half + 0.05, 0.0, half - 0.05):
-                b.box((u - 0.05, u + 0.05), (-0.04, 0.0), (waist, head), CREAM)
-            gable = [
-                (-half, head),
-                (half, head),
-                (half, head + 0.16),
-                (0.0, head + 0.16 + 0.55 * half),
-                (-half, head + 0.16),
-            ]
-            b.upright_boards(gable, CREAM, (), 33 + turn, 0.16)
-    pitch, over, out = 0.55, 0.34, 0.4
-    reach, low, top = (
-        half + over,
-        head + 0.16 - over * pitch + 0.06,
-        head + 0.16 + half * pitch + 0.06,
-    )
-    long, deep = reach * math.hypot(1.0, pitch), y1 - y0 + 2 * out
-    shape = [(0.0, 0.0), (deep, 0.0), (deep, long), (0.0, long)]
-    for facing, corner in ((270, (x - reach, y1 + out, low)), (90, (x + reach, y0 - out, low))):
-        with b.on_slope(corner, facing, pitch):
-            b.slates(shape, SLATE, 140 + facing, run=2 if facing == 270 else 4)
-        way = -1 if facing == 270 else 1
-        line = [(x + way * reach, y1 + out, low), (x + way * reach, y0 - out, low)]
-        b.board(line if way < 0 else line[::-1], 0.14, CREAM, (way, 0, 0), 0.05)
-    b.capping((x, y0 - out, top), (x, y1 + out, top), SLATE.shaded(0.72), 143, 0.09, 0.5)
-    for y, way in ((y0 - out - 0.02, -1), (y1 + out + 0.02, 1)):
-        for side in (-1, 1):
-            foot, peak = Vector((x + side * (reach + 0.02), y, low)), Vector((x, y, top + 0.02))
-            line = [foot, peak] if side * way > 0 else [peak, foot]
-            n = 5
-            b.scallops(foot, peak, n, 0.12, 0.1, CREAM, (0, way, 0), 0.05)
-        b.finial((x, y, top), 0.7, CREAM, 0.045)
-    for y, ground in ((-3.0, FLOOR), (-16.2, FLOOR)):
-        legs(b, x, y, ground, deck - 0.5)
-        flight(b, x - half, y, ground, deck)
-
-
-def legs(b: Masonry, x: float, y: float, ground: float, top: float) -> None:
-    """The trestle under one end of the bridge."""
-    dark = CHOCOLATE.shaded(0.8)
-    spots = [(x - 0.95, y - 0.72), (x + 0.95, y - 0.72), (x + 0.95, y + 0.72), (x - 0.95, y + 0.72)]
-    for u, v in spots:
-        b.box(
-            (u - 0.11, u + 0.11), (v - 0.11, v + 0.11), (ground, top), dark, 0.02, dark.shaded(1.3)
-        )
-        b.box((u - 0.2, u + 0.2), (v - 0.2, v + 0.2), (ground - 0.05, ground + 0.16), BASE, 0.03)
-    for (u0, v0), (u1, v1) in zip(spots, spots[1:] + spots[:1], strict=True):
-        way = (0, 1, 0) if abs(u1 - u0) > 0.1 else (1, 0, 0)
-        for a, c in ((ground + 0.4, top - 0.35), (top - 0.35, ground + 0.4)):
-            b.bar(
-                [(u0, v0, a), (u1, v1, c)],
-                0.09,
-                0.13,
-                dark.shaded(1.1),
-                up=(0, 0, 1)
-                if abs(a - c) < 0.1
-                else Vector(way).cross(Vector((u1 - u0, v1 - v0, c - a))),
-            )
-        b.bar([(u0, v0, top - 0.1), (u1, v1, top - 0.1)], 0.12, 0.2, dark)
-
-
-def flight(b: Masonry, x: float, y: float, ground: float, deck: float) -> None:
-    """Steps from the bridge down along the platform towards -x, between boarded sides."""
-    n = round((deck - ground) / 0.2)
-    tall, tread, wide = (deck - ground) / n, 0.3, 0.8
-    rng = random.Random(round(y * 7))
-    for k in range(n - 1):
-        u, z = x - k * tread, deck - (k + 1) * tall
-        wood = DECK.varied(rng, 0.1)
-        b.box((u - tread - 0.03, u + 0.02), (y - wide, y + wide), (z - 0.05, z), wood)
-        with b.slight():
-            b.face(
-                [
-                    (u - tread, y - wide, z - tall),
-                    (u - tread, y + wide, z - tall),
-                    (u - tread, y + wide, z - 0.05),
-                    (u - tread, y - wide, z - 0.05),
-                ],
-                wood.shaded(0.62),
-                (-1, 0, 0),
-            )
-        with b.fine():
-            b.box(
-                (u - tread - 0.036, u - tread),
-                (y - wide, y + wide),
-                (z - 0.05, z + 0.003),
-                wood.shaded(1.3),
-            )
-    run = (n - 1) * tread
-    slope = tall / tread
-    for side in (-1, 1):
-        at = y + side * (wide + 0.04)
-
-        def climb(p: Vector, at: float = at) -> Vector:
-            return Vector((x - run + p.x, at + p.y, ground + 0.1 + slope * p.x + p.z))
-
-        with b.bent(climb), b.moved(run / 2, -0.035, 0.0):
-            shape = [(-run / 2, -0.2), (run / 2, -0.2), (run / 2, 0.98), (-run / 2, 0.98)]
-            b.upright_boards(shape, CHOCOLATE, (), 51 + side, 0.16)
-        with b.bent(climb):
-            back = [(0.0, 0.035, -0.2), (run, 0.035, -0.2), (run, 0.035, 0.98), (0.0, 0.035, 0.98)]
-            b.face(back, CHOCOLATE, (0, 1, 0))
-            b.box((-0.05, run), (-0.07, 0.07), (0.98, 1.07), CREAM, 0.015)
-            b.box((-0.02, run), (-0.055, 0.055), (-0.26, -0.12), CHOCOLATE.shaded(0.72))
-        b.box(
-            (x - run - 0.12, x - run + 0.06),
-            (at - 0.09, at + 0.09),
-            (ground, ground + 1.3),
-            CREAM,
-            0.02,
-        )
-        b.ball((x - run - 0.03, at, ground + 1.37), 0.1, CREAM, 8)
-    for share in (0.42, 0.8):
-        u, z = x - run * share, deck - (deck - ground) * share
-        for v in (y - wide - 0.02, y + wide + 0.02):
-            if z - ground > 0.8:
-                b.box(
-                    (u - 0.08, u + 0.08),
-                    (v - 0.07, v + 0.07),
-                    (ground, z - 0.15),
-                    CHOCOLATE.shaded(0.8),
-                )
 
 
 # What stands about

@@ -8,6 +8,7 @@ from train_people import SILK_HAT, Look, person
 
 BLACK = Paint((44, 42, 46), "matte")
 CUSHION = Paint((96, 52, 34), "matte")
+LIVERY = Paint((40, 48, 84), "matte")
 
 
 def growler(
@@ -17,7 +18,7 @@ def growler(
     mane: Paint,
     wheels: Paint,
     luggage: Paint | None = None,
-    livery: Paint = Paint((40, 48, 84), "matte"),
+    livery: Paint = LIVERY,
 ) -> None:
     """A closed cab for four with its driver on the box, its fore axle at x = 0, after the London growlers."""
     tub = [(-2.2, 1.22), (-2.12, 0.8), (-1.86, 0.6), (-0.96, 0.56), (-0.7, 0.76), (-0.6, 1.22)]
@@ -68,7 +69,7 @@ def growler(
             b.box((x - 0.2, x + 0.2), (-0.5, 0.5), (r + 0.04, 0.68), BLACK)
             for y in (-0.76, 0.76):
                 with b.moved(x, y, 0, 180 if y > 0 else 0):
-                    b.spoked_wheel(r, 12 if x else 10, wheels, 0.055, 0.085, sides=16)
+                    b.spoked_wheel(r, 10 if x else 8, wheels, 0.055, 0.085, sides=14)
                 turns = [math.radians(d) for d in range(35, 151, 23)]
                 guard = [
                     (x + (r + 0.07) * math.cos(t), y, r + (r + 0.07) * math.sin(t)) for t in turns

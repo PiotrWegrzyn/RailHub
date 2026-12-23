@@ -24,7 +24,6 @@ from build_models import (
     BLACK,
     BRASS,
     BRICK,
-    DOOR_GREEN,
     FRAME,
     GLASS,
     GOLD,
@@ -44,11 +43,13 @@ from build_models import (
     text,
 )
 from building_kit import GERANIUM, MARIGOLD, WHITE, Paint, cuts
+from long_station import long_station
 from mathutils import Vector, noise
 from skirted_station import skirted_station
 from spire_station import spire_station
 from station_kit import Station, between, off_line
 from train_people import Look
+from twin_towered_station import twin_towered_station
 
 OUT = Path(sys.argv[sys.argv.index("--") + 1])
 
@@ -871,75 +872,6 @@ def depot_yard(b, rng):
     b.tufts(grass, 13)
 
 
-# Level 4: Jackson, Michigan. A long one-storey wing between two-storey hipped pavilions with wide pale
-# eaves, a timber-post canopy all along the track, and a train shed over both tracks.
-def level4():
-    parts = platform(-50, 64, y1=-0.5)
-    parts += island(-50, 64)
-    cy = 2.5
-    D = 9.0
-    cy - D / 2 + 0.5
-    # long wing
-    wing, _ = gabled(0, cy + 0.5, 46.0, 7.0, 5.2, 24, 1.0, BRICK_ORANGE, SLATE, thick=0.2)
-    parts += wing
-    parts.append(box((46.1, 7.1, 1.1), (0, cy + 0.5, 0.55), PLINTH))
-    parts.append(box((46.1, 7.1, 0.2), (0, cy + 0.5, 1.1), SANDSTONE_PALE))
-    wf = cy + 0.5 - 3.5
-    for k in range(10):
-        x = -19.5 + k * 4.33
-        parts += arch_window(x, wf, 2.2, 1.2, 2.6, CREAM)
-        parts.append(box((1.7, 0.12, 0.22), (x, wf - 0.12, 5.1), CREAM))
-    for x in (-8.0, 8.0):
-        parts += door(x, wf, PLATFORM_H, 1.6, 2.8, DOOR_GREEN, arched=True)
-    # the two pavilions
-    for s in (-1, 1):
-        px = s * 26.0
-        pav = box((9.0, 9.0, 8.4), (px, cy, 4.2), BRICK_ORANGE)
-        parts.append(pav)
-        parts.append(box((9.12, 9.12, 1.1), (px, cy, 0.55), PLINTH))
-        parts.append(box((9.1, 9.1, 0.2), (px, cy, 1.1), SANDSTONE_PALE))
-        parts.append(box((9.1, 9.1, 0.2), (px, cy, 4.8), SANDSTONE_PALE))
-        parts.append(box((9.5, 9.5, 0.4), (px, cy, 8.4), CREAM))
-        roof, rise = hip(px, cy, 9.0, 9.0, 8.6, 24, 1.6, SLATE, truncate=0.0)
-        parts.append(roof)
-        parts.append(box((9.3, 9.3, 0.3), (px, cy, 8.55), CREAM)) if False else None
-        pf = cy - 4.5
-        for dx in (-2.8, 0.0, 2.8):
-            parts += arch_window(px + dx, pf, 2.2, 1.2, 2.5, CREAM)
-            parts += arch_window(px + dx, pf, 5.6, 1.1, 2.3, CREAM)
-            parts.append(box((1.6, 0.14, 0.24), (px + dx, pf - 0.14, 8.0), CREAM))
-        for dy in (-3.0, 0.0, 3.0):
-            parts += [box((0.1, 1.2, 2.4), (px + s * 4.55, cy + dy, 3.0), GLASS)]
-        for cxo, cyo in ((-2.2, 1.5), (2.2, 1.5)):
-            parts += chimney(
-                px + cxo, cy + cyo, 8.4 + rise - 1.2, 8.4 + rise + 2.0, 0.9, 0.9, BRICK_DARK
-            )
-    # timber-post canopy all along the track
-    parts += lean_to(-31, 31, -2.0, -5.0, 4.5, 3.95, METAL_ROOF, 0.16)
-    k = 0
-    while -31 + k * 3.5 <= 31 + 1e-6:
-        x = -31 + k * 3.5
-        parts.append(box((0.24, 0.24, 3.05), (x, -4.7, PLATFORM_H + 1.52), TIMBER_BROWN))
-        parts.append(box((0.12, 1.2, 0.12), (x, -4.0, 3.55), TIMBER_BROWN, rot=(0.5, 0, 0)))
-        k += 1
-    parts += sign_board(0, -5.05, 4.2, 6.5, 0.6, "KRAKOW GLOWNY", 0.42, MAROON, GOLD)
-    # the train shed
-    parts += shed(32, 62, -16.5, -3.5, 6.2, 4.3, 5.0, col_ys=(-15.4, -3.9))
-    parts += furniture(-48, -33, -1.4, 7.0, -5.2)
-    parts += furniture(34, 60, -1.4, 7.0, -5.2)
-    for k in range(5):
-        parts += bench(-40 + k * 14, -15.5)
-    for k in range(4):
-        parts += bench(-18 + k * 14, -15.5)
-    parts += platform_canopy(
-        -50, 30, -15.9, -14.4, 4.0, METAL_ROOF, 5.0, -15.4, slope=0.2, posts_mat=IRON_GREEN
-    )
-    parts += footbridge(
-        -36.0, -5.0, -15.1, 5.8, 8.0, 8.0, z_a=PLATFORM_H, z_b=PLATFORM_H, roofed=True
-    )
-    return parts
-
-
 # Level 5: Debrecen, 1902. A red brick headhouse with a giant arched hall window under a baroque gable,
 # two copper-domed towers, arcaded wings with mansard roofs, and a great train shed.
 def level5():
@@ -1120,8 +1052,8 @@ BUILDS = {
     "station_l1": timber_depot,
     "station_l2": lambda: skirted_station("--quick" in sys.argv),
     "station_l3": lambda: spire_station("--quick" in sys.argv),
-    "station_l4": lambda: plain(4, level4),
-    "station_l5": lambda: plain(5, level5),
+    "station_l4": lambda: long_station("--quick" in sys.argv),
+    "station_l5": lambda: twin_towered_station("--quick" in sys.argv),
 }
 
 
