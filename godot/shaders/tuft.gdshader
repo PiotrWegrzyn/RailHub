@@ -4,7 +4,8 @@ render_mode blend_premul_alpha, depth_draw_never, cull_disabled, specular_disabl
 /// A tuft of grass or a clump of flowers, standing as a card with its photograph on it. It stands upright where its
 /// foremost blade touches the ground, looks at the camera and takes the colour of the ground under it.
 /// INSTANCE_CUSTOM: its own number, below how thick such tufts stand if it is there, always when it is less than nothing;
-/// its square on the sheet, tufts first and then flowers; how big it is.
+/// its square on the sheet, tufts first and then flowers; how big it is; how dry it is where it stands on a river's bank, as
+/// high as it was put there.
 
 #include "res://shaders/meadow.gdshaderinc"
 
@@ -30,11 +31,16 @@ const vec2 TUFTS = vec2(8.0, 6.0);
 const vec2 FLOWERS = vec2(8.0, 4.0);
 const float SHORT = 24.0;
 const float TALL = 40.0;
+/// Dry grass, and what its blades are tinted in the shade and in the light.
+const vec3 DRY = vec3(0.2950, 0.3480, 0.0770);
+const vec3 DUSKY = vec3(0.98, 0.94, 0.94);
+const vec3 BLEACHED = vec3(1.30, 1.18, 0.98);
 
 varying flat vec3 ground;
 varying flat float bloom;
 varying flat float seen;
 varying float sunny;
+varying flat float dry;
 
 void vertex() {
 	vec3 root = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -65,11 +71,14 @@ void vertex() {
 	vec2 q = mix(box.xy, box.zw, UV);
 	vec2 square = vec2(mod(cell, sheet.x), sheet.y - 1.0 - floor(cell / sheet.x));
 	UV = (square + clamp(q, 0.004, 0.996)) / sheet;
-	root.y = textureLod(heights, ((root.xz - meadow_lo) / height_step + 0.5) / vec2(textureSize(heights, 0)), 0.0).r;
+	if (INSTANCE_CUSTOM.a == 0.0) {
+		root.y = textureLod(heights, ((root.xz - meadow_lo) / height_step + 0.5) / vec2(textureSize(heights, 0)), 0.0).r;
+	}
 	VERTEX = root + right * (q.x - side) * CARD * size + back * foot * CARD * size * deep + vec3(0.0, (1.0 - q.y) * CARD * size * stretch, 0.0);
 	NORMAL = vec3(0.0, 1.0, 0.0);
-	ground = land.rgb;
+	ground = mix(land.rgb, DRY, INSTANCE_CUSTOM.a);
 	seen = there * shown;
+	dry = INSTANCE_CUSTOM.a;
 }
 
 void fragment() {
@@ -82,7 +91,15 @@ void fragment() {
 	} else {
 		vec4 t = texture(tufts, UV);
 		vec2 light = t.rg * MOST;
-		ALBEDO = mix(ground * DEEP * blade_tint(light / max(t.a, 0.05)), STRAW, dryness(t.b)) * seen;
+		vec2 own = light / max(t.a, 0.05);
+		vec3 tint = DEEP * blade_tint(own);
+		if (dry > 0.0) {
+			// from further off light and dark blades run together, so they are drawn apart
+			float afar = smoothstep(0.03, 0.12, 12.8 * length(vec2(dFdx(UV.x), dFdy(UV.x))));
+			light *= mix(1.0, clamp(1.30 - 0.18 / max(own.x, 0.1), 0.65, 1.30), afar);
+			tint = mix(tint, mix(DUSKY, BLEACHED, smoothstep(0.3, 1.7, SUNNY * own.x + (1.0 - SUNNY) * own.y)), dry);
+		}
+		ALBEDO = mix(ground * tint, STRAW, dryness(t.b)) * seen;
 		ALPHA = t.a * seen;
 		sunny = light.x;
 		AO = light.y;
