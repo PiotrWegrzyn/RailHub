@@ -258,9 +258,12 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 				met.append(land.corner_lands(i, k))
 				most = maxf(most, met[k].r)
 				least = minf(least, met[k].r)
-			if most < 0.2:
-				continue
 			var here := land.centres[i]
+			var hilly := land.relief[i] == MapLand.HILLS
+			if most < 0.2:
+				if hilly:
+					_plant_hollows(groups, i, circles.get(Vector2i(x, y), []), rng)
+				continue
 			var free: Array = circles.get(Vector2i(x, y), [])
 			var tone := UNOWNED if land.locked[i] else Color.WHITE
 			var high := land.relief[i] == MapLand.MOUNTAINS
@@ -309,6 +312,26 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 	for group: Array in groups:
 		made.append([group[0], group[1], groups[group]])
 	return [key, made]
+
+
+## Bushes and a small tree here and there at the foot of a hill, where its ground is lush.
+func _plant_hollows(groups: Dictionary, i: int, free: Array, rng: RandomNumberGenerator) -> void:
+	for spot in _spots:
+		var a := rng.randf()
+		var b := rng.randf()
+		var p := land.centres[i] + spot
+		if _wild.get_noise_2dv(p * 1.6) + 0.3 * a < 0.38 or land.height(i, p) > 1.2 or (land.streams[i] != 0 and spot.length() < 20.0):
+			continue
+		if free.any(func(circle: Array) -> bool: return circle[0].distance_squared_to(p) < circle[1] * circle[1]):
+			continue
+		var tone := 0.42 + 0.12 * b
+		var kind := "hazel" if a > 0.8 else "shrub"
+		var place: Array = cards.kinds[kind].place
+		var s := 0.55 + 0.35 * b
+		var at := Vector3(p.x, land.height(i, p) - 0.15, p.y)
+		var shown := Color(tone, tone, tone * 0.9, 0.2) * (UNOWNED if land.locked[i] else Color.WHITE)
+		_put(groups, [_sheet, cards.leaves], cards.stands(kind, s, at), shown, Color(place[0], place[1], place[2], place[3]))
+		_put(groups, [_shade_mesh, _dark], _shading_at({"at": at, "wide": cards.kinds[kind].wide * s, "tall": cards.kinds[kind].tall * s}), Color.WHITE, Color(0, 0, 1, 1))
 
 
 ## Whether spruces grow at a place rather than broadleaved trees: in stands of their own.
