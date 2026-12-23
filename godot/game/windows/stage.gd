@@ -92,6 +92,10 @@ var kept_right := 0.0
 ## Asks the building tools to give up what is begun, or the tool in hand; says whether there was anything.
 var give_up := Callable()
 var outlined_now: Array = []
+## The windows' scripts being read in behind the map, so that none keeps the player waiting when it is first
+## opened, and those read already.
+var _reading: Array[String] = []
+var _scripts: Array[Resource] = []
 var _under: Control
 var _windows: Control
 var _dialogs: Control
@@ -144,9 +148,9 @@ func furnish() -> void:
 	notes = load("res://game/windows/notes.gd").new()
 	notes.stage = self
 	_under.add_child(notes)
-	# Read in meanwhile, so that no window keeps the player waiting when it is first opened.
 	for script: String in WINDOWS.values():
-		ResourceLoader.load_threaded_request("res://game/windows/" + script)
+		_reading.append("res://game/windows/" + script)
+		ResourceLoader.load_threaded_request(_reading[-1])
 
 
 ## The camera over the map, or null where no map is shown.
@@ -435,6 +439,8 @@ func refresh_soon() -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _reading.is_empty() and ResourceLoader.load_threaded_get_status(_reading[-1]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		_scripts.append(ResourceLoader.load_threaded_get(_reading.pop_back()))
 	if not _soon:
 		return
 	_soon = false
