@@ -160,13 +160,14 @@ static func fenced(kind: String) -> bool:
 
 ## The lengths of fences the core tells of as things of their own, by name x, y and the way each faces, three each; a
 ## gate has the number of its colour after its name. `on_track` tells which ends of each lie on the bed of track,
-## where it stops short.
-static func fences(land: MapLand, told: PackedInt32Array, on_track: PackedInt32Array) -> Dictionary:
+## where it stops short, as it does where one of the buildings of its cell stands (`roofs`, as MapBuildings has them).
+static func fences(land: MapLand, told: PackedInt32Array, on_track: PackedInt32Array, roofs: Dictionary) -> Dictionary:
 	var found := {}
 	for at in range(0, told.size(), 5):
 		@warning_ignore("integer_division")
 		var short := on_track[at / 5]
-		var here := land.centres[land.index_of(Vector2i(told[at + 1], told[at]))]
+		var cell := Vector2i(told[at + 1], told[at])
+		var here := land.centres[land.index_of(cell)]
 		var turn := 360.0 / land.sides * told[at + 2]
 		var out := Vector2.from_angle(deg_to_rad(turn))
 		for n in LENGTHS:
@@ -177,10 +178,21 @@ static func fences(land: MapLand, told: PackedInt32Array, on_track: PackedInt32A
 			if gated:
 				name_ = "%s_gate_0%s%d" % [name_.get_slice("_0", 0), PAINTED, told[at + 4] - 1]
 			var spot := here + out * FENCE_OUT + out.orthogonal() * -1.0 * LENGTH * (n - LENGTHS / 2)
+			if roofs.get(cell, []).any(func(roof: Array) -> bool: return _runs_into(roof[3], spot, out.orthogonal() * LENGTH / 2.0)):
+				continue
 			var row: PackedFloat32Array = found.get(name_, PackedFloat32Array())
 			row.append_array([spot.x, spot.y, turn])
 			found[name_] = row
 	return found
+
+
+## Whether a length of fence from its middle so far either way comes over a part of the plain.
+static func _runs_into(room: Rect2, middle: Vector2, half: Vector2) -> bool:
+	const STEPS := 6
+	for n in STEPS + 1:
+		if room.has_point(middle + half * (2.0 * n / STEPS - 1.0)):
+			return true
+	return false
 
 
 ## What a multimesh of the bare ground among these things holds: under those that wear the grass away, but on what is

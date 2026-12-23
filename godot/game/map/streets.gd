@@ -19,6 +19,7 @@ const FREE_ALONG := 6
 var land: MapLand
 var woods: MapWoods
 var cards: Cards
+var buildings: MapBuildings
 ## Gives what the core's "streets" says of a block of cells, or no more than their ground.
 var asks := func(rows: Array, cols: Array, only_ground: bool) -> Dictionary: return Core.ask("streets", {"rows": rows, "cols": cols, "ground": only_ground})
 var _paint := ShaderMaterial.new()
@@ -208,7 +209,7 @@ func _exit_tree() -> void:
 ## All that the core says of a block of cells, the fences there among its things, without what there is no model of.
 func _things_in(block: Rect2i) -> Dictionary:
 	var told: Dictionary = asks.call([block.position.y, block.end.y], [block.position.x, block.end.x], false)
-	var fences := StreetWorks.fences(land, told.fences, told.fences_on_track)
+	var fences := StreetWorks.fences(land, told.fences, told.fences_on_track, buildings.roofs)
 	for name_: String in fences:
 		told.things[name_] = PackedFloat32Array(told.things.get(name_, [])) + fences[name_]
 	for name_: String in told.things.keys():

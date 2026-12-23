@@ -82,6 +82,7 @@ func _ready() -> void:
 	lenses.land = land
 	lenses.lots = lots
 	land.lots = lots
+	streets.buildings = buildings
 	lenses.tints = tints
 	add_child(land)
 	add_child(woods)
