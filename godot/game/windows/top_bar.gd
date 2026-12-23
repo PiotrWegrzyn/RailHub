@@ -184,7 +184,6 @@ func faster(by: int) -> void:
 ## Changes how fast time runs, or will once it runs again.
 func set_speed(speed: float) -> void:
 	Answers.act("speed", {"speed": speed})
-	Answers.act("pause", {"paused": told.paused})
 	refresh()
 
 
