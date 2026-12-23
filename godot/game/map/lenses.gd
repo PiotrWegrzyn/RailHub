@@ -7,8 +7,19 @@ const WIRE: Shader = preload("res://game/map/wire.gdshader")
 const DIM: Shader = preload("res://game/map/dim.gdshader")
 const SIGN: Shader = preload("res://game/map/sign.gdshader")
 const DIMMED := Color(0.05, 0.06, 0.1, 0.55)
+## Cells by how much of all they want their buildings get, from so much of it up; and the edge of those
+## where some of them get nothing.
+const MOODS := [[1.0, Color(0.2, 0.85, 0.25, 0.5)], [0.5, Color(0.95, 0.88, 0.15, 0.5)], [1e-9, Color(1.0, 0.5, 0.1, 0.5)], [0.0, Color(0.9, 0.12, 0.1, 0.5)]]
+const STARVING := Color(0.42, 0.02, 0.02, 0.1)
 ## Every town in a colour of its own, a golden angle from the one before.
 const GOLDEN := 0.381966
+## Who makes a good and who wants it, the clearer the more, down from the most on the map in one cell to a
+## hundredth of it.
+const MAKERS := Color(0.72, 0.36, 0.95)
+const BUYERS := Color(0.95, 0.18, 0.16)
+const LEAST := 0.15
+const MOST := 0.75
+const SPAN := 100.0
 
 var land: MapLand
 var tints: MapTints
@@ -79,18 +90,55 @@ func _process(_delta: float) -> void:
 	_shown = lens
 	_seen = seen
 	_show_wires(lens == "wires")
+	var asked: Variant = null
 	match lens:
-		"towns": _show_towns()
-		_: tints.clear("lens")
-
-
-func _show_towns() -> void:
-	if not Core.has("towns"):
+		"satisfaction", "towns": asked = Core.ask(lens)
+		"goods" when _good != "": asked = Core.ask("good_map", {"good": _good})
+	if asked == null:
+		tints.clear("lens")
 		return
+	match lens:
+		"satisfaction": show_moods(asked)
+		"towns": show_towns(asked)
+		"goods": show_good(asked)
+
+
+func show_moods(told: Array) -> void:
 	var colours := {}
-	for town: Dictionary in Core.ask("towns"):
+	var starving := []
+	for one: Dictionary in told:
+		for mood: Array in MOODS:
+			if one.share >= mood[0] - 1e-6 * mood[0]:
+				colours.get_or_add(mood[1], []).append(one.cell)
+				break
+		if one.starving:
+			starving.append(one.cell)
+	tints.wash("lens", colours, starving, STARVING)
+
+
+func show_towns(told: Array) -> void:
+	var colours := {}
+	for town: Dictionary in told:
 		colours[Color.from_hsv(fposmod(town.town * GOLDEN, 1.0), 0.75, 0.95, 0.5)] = town.cells
 	tints.wash("lens", colours)
+
+
+func show_good(told: Dictionary) -> void:
+	var makers: Array = told.left if _gaps else told.made
+	var buyers: Array = told.short if _gaps else told.wanted
+	var tops := [told.tops.left if _gaps else told.tops.made, told.tops.short if _gaps else told.tops.wanted]
+	var colours := {}
+	for i: int in told.cells.size():
+		if makers[i] <= 0.0 and buyers[i] <= 0.0:
+			continue
+		var made := _place(makers[i], tops[0])
+		var wanted := _place(buyers[i], tops[1])
+		colours.get_or_add(Color(MAKERS if made >= wanted else BUYERS, lerpf(LEAST, MOST, maxf(made, wanted))), []).append(told.cells[i])
+	tints.wash("lens", colours)
+
+
+static func _place(amount: float, most: float) -> float:
+	return clampf(log(maxf(amount, 1e-12) / most) / log(SPAN) + 1.0, 0.0, 1.0) if most > 0.0 else 0.0
 
 
 func _show_wires(on: bool) -> void:
