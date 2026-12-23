@@ -3,7 +3,7 @@ extends RefCounted
 ## Takes pictures of models as the map shows them, each with its shade on the ground, side by side on one sheet.
 
 const SHADE: Shader = preload("res://game/map/shade.gdshader")
-## How many pixels a metre takes on a sheet.
+## How many pixels a metre takes on a sheet, unless told otherwise.
 const DOTS := 6.0
 const WIDE := 4096
 const TALLEST := 2048
@@ -24,18 +24,18 @@ class Taken:
 
 
 ## Null if the host is gone before they are taken.
-static func photograph(host: Node, keys: Array[Array]) -> Taken:
+static func photograph(host: Node, keys: Array[Array], dots := DOTS) -> Taken:
 	var taken := Taken.new()
 	var view := MapLook.view_basis()
 	var framed := {}
 	for key: Array in keys:
-		framed[key] = frame(key[0].get_aabb(), key[1])
+		framed[key] = frame(key[0].get_aabb(), key[1], dots)
 	keys = keys.duplicate()
 	keys.sort_custom(func(a: Array, b: Array) -> bool: return framed[a].size.y > framed[b].size.y)
 	var next := Vector2i.ONE * APART
 	var tall := 0
 	for key: Array in keys:
-		var size := Vector2i((framed[key].size * DOTS).ceil())
+		var size := Vector2i((framed[key].size * dots).ceil())
 		if next.x + size.x + APART > WIDE:
 			next = Vector2i(APART, next.y + tall + APART)
 			tall = 0
@@ -47,7 +47,7 @@ static func photograph(host: Node, keys: Array[Array]) -> Taken:
 		next.x += size.x + APART
 		tall = maxi(tall, size.y)
 	taken.whole = Vector2i(WIDE, next.y + tall + APART)
-	var room := _studio(taken.whole)
+	var room := _studio(taken.whole, dots)
 	host.add_child(room)
 	for key: Array in taken.spots:
 		var one := MeshInstance3D.new()
@@ -56,11 +56,11 @@ static func photograph(host: Node, keys: Array[Array]) -> Taken:
 			one.material_override = key[2]
 		# where its middle goes on the picture, and from there on the ground
 		var seen: Rect2 = framed[key]
-		var at := Vector2(taken.spots[key]) / DOTS - Vector2(taken.whole) / DOTS / 2.0
+		var at := (Vector2(taken.spots[key]) - Vector2(taken.whole) / 2.0) / dots
 		var up := -(at.y + seen.end.y)
 		one.transform = Transform3D(key[1], view.x * (at.x - seen.position.x) + away() * up / sin(GameView.PITCH))
 		room.add_child(one)
-		taken.spots[key] = Vector2(taken.spots[key]) + Vector2(-seen.position.x, seen.end.y) * DOTS
+		taken.spots[key] = Vector2(taken.spots[key]) + Vector2(-seen.position.x, seen.end.y) * dots
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	var image: Image = await _handed_over(room) if is_instance_valid(room) else null
@@ -98,7 +98,7 @@ static func away() -> Vector3:
 
 
 ## What a model and its shade cover in the picture, in metres from its middle, upwards.
-static func frame(box: AABB, turn: Basis) -> Rect2:
+static func frame(box: AABB, turn: Basis, dots := DOTS) -> Rect2:
 	var view := MapLook.view_basis()
 	var sun := MapLook.sun_way()
 	var found := Rect2()
@@ -107,10 +107,10 @@ static func frame(box: AABB, turn: Basis) -> Rect2:
 		for spot: Vector3 in [corner, corner - sun * maxf(corner.y, 0.0) / sun.y]:
 			var seen := Vector2(spot.dot(view.x), spot.dot(view.y))
 			found = Rect2(seen, Vector2.ZERO) if k == 0 and spot == corner else found.expand(seen)
-	return found.grow(1.5 / DOTS)
+	return found.grow(1.5 / dots)
 
 
-static func _studio(whole: Vector2i) -> SubViewport:
+static func _studio(whole: Vector2i, dots: float) -> SubViewport:
 	var room := SubViewport.new()
 	room.size = whole
 	room.transparent_bg = true
@@ -128,7 +128,7 @@ static func _studio(whole: Vector2i) -> SubViewport:
 	room.add_child(world)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = whole.y / DOTS
+	cam.size = whole.y / dots
 	cam.basis = MapLook.view_basis()
 	var reach := cam.size / 2.0 / tan(GameView.PITCH)
 	cam.near = 1.0
@@ -141,7 +141,7 @@ static func _studio(whole: Vector2i) -> SubViewport:
 	room.add_child(sun)
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * (whole.x + whole.y) * 2.0 / DOTS
+	plane.size = Vector2.ONE * (whole.x + whole.y) * 2.0 / dots
 	var paint := ShaderMaterial.new()
 	paint.shader = SHADE
 	plane.material = paint

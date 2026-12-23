@@ -345,9 +345,10 @@ func _stand(patch: Vector2i) -> void:
 	for name_: String in things:
 		var body := StreetModels.mesh(name_)
 		var paint := StreetModels.paint(name_)
+		var layer := MapLayers.THIN_MODELS if MapCrowd.is_thin(name_) else MapLayers.MODELS
 		var all: PackedFloat32Array = things[name_]
 		for k in range(0, all.size(), 3):
-			_models.put(patch, body, Transform3D(MapCrowd.basis_of(all[k + 2]), Vector3(all[k], UP, all[k + 1])), MapLayers.MODELS, true, paint)
+			_models.put(patch, body, Transform3D(MapCrowd.basis_of(all[k + 2]), Vector3(all[k], UP, all[k + 1])), layer, true, paint)
 
 
 func _arrange(key: Vector2i, things: Dictionary, pictures: Dictionary) -> Dictionary:

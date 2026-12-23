@@ -1,10 +1,9 @@
 shader_type spatial;
 render_mode specular_disabled, cull_disabled;
 
-/// What lies between the rails where a road crosses track: old planks, slabs of concrete or plates of rubber, the
-/// rails and the gaps for the wheels beside them cut into it, and the slopes the road climbs to it by.
-/// UV: how far along the track and across it, in metres. UV2: how far out its outermost track lies, and whether this
-/// is level.
+/// What lies between the rails where a road crosses track: old planks, slabs of concrete or plates of rubber, and the
+/// slopes the road climbs to it by. The rails themselves stand a little out of it.
+/// UV: how far along the track and across it, in metres. UV2.y: whether this is level.
 
 #include "res://shaders/noise.gdshaderinc"
 
@@ -20,9 +19,6 @@ varying vec2 spot;
 void vertex() {
 	spot = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
-
-const float RAIL = 0.7535;
-const float APART = 5.0;
 
 float line(float aside, float half_wide, float pixel) {
 	float wide = max(half_wide, 0.35 * pixel);
@@ -40,14 +36,7 @@ void fragment() {
 	vec3 seen = made == 1 ? vec3(0.150, 0.118, 0.086) * (0.75 + 0.6 * own) : made == 2 ? vec3(0.44, 0.43, 0.41) * (0.88 + 0.2 * own) : vec3(0.055) * (0.85 + 0.4 * own);
 	seen *= 0.88 + 0.24 * vnoise(UV * vec2(1.7, 9.0));
 	seen *= 1.0 - 0.6 * gaps;
-	// the tracks lie APART from one another, as many as reach out so far
-	float off = UV.y + UV2.x;
-	float nearest = UV2.x < 0.1 ? UV.y : off - APART * clamp(round(off / APART), 0.0, round(2.0 * UV2.x / APART));
-	float from_rail = abs(nearest) - RAIL;
-	if (UV2.y > 0.5) {
-		seen = mix(seen, vec3(0.02), line(from_rail + 0.075, 0.035, pixel) * 0.9);
-		seen = mix(seen, vec3(0.42, 0.41, 0.40), line(from_rail, 0.036, pixel));
-	} else {
+	if (UV2.y < 0.5) {
 		seen = texture(paving, vec3(spot / repeats, float(road))).rgb * tint;
 	}
 	ALBEDO = seen;
