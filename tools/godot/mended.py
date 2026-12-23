@@ -6,6 +6,7 @@ import textwrap
 
 import numpy as np
 import numpy.typing as npt
+import true_lengths
 
 from railroads.sim import economy, railway, signals
 from railroads.sim.constructions import BuildingKind
@@ -32,6 +33,7 @@ def mend() -> None:
     StationTrade.measure_demand = measure_all(StationTrade.measure_demand)
     railway.supply = unreserved(railway.supply)
     Railway.facility_cost = cost_unreserved(Railway.facility_cost)
+    true_lengths.mend()
 
 
 def spare(

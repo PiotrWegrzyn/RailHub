@@ -95,9 +95,9 @@ void Train::couple(std::vector<Car> cars) {
     length_for_ = nullptr;
 }
 
-void Train::couple(std::vector<Car> cars, double length) {
+void Train::couple(std::vector<Car> cars, double behind) {
     cars_ = std::move(cars);
-    length_ = length;
+    behind_ = behind;
     length_for_ = engine;
 }
 
@@ -105,14 +105,16 @@ double Train::tonnes() const {
     return sum_of(cars_, [](const Car& car) { return car.tonnes(); });
 }
 
-double Train::length() const {
-    if (length_for_ == engine) return length_;
+double Train::length() const { return engine->length + cars_length(); }
+
+double Train::cars_length() const {
+    if (length_for_ == engine) return behind_;
     Sum behind;
     for (std::size_t i = static_cast<std::size_t>(engine->own_cars); i < cars_.size(); ++i)
         behind += car_length(cars_[i].good, cars_[i].built_as(*engine), engine->maglev());
-    length_ = engine->length + behind;
+    behind_ = behind;
     length_for_ = engine;
-    return length_;
+    return behind_;
 }
 
 double Train::speed_up(double months, double pickup) {

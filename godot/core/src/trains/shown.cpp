@@ -94,8 +94,8 @@ const Shown::Body& Shown::body(const Train& train) {
     if (body.made_of == made_of) return body;
     body = {std::move(made_of), {}, {}};
     double back = 0.0;
-    const auto add = [&](int look, double length) {
-        body.parts.push_back({look, back + length / 2, length / 2});
+    const auto add = [&](int look, double length, bool backwards = false) {
+        body.parts.push_back({look, back + length / 2, length / 2, backwards});
         body.places.emplace_back(back + length / 2, length / 2);
         back += length + coupling();
     };
@@ -109,7 +109,7 @@ const Shown::Body& Shown::body(const Train& train) {
         Dict about = {{"part", kind}, {"engine", engine.name}, {"look", name}, {"title", engine.title},
                       {"index", index}, {"length", length}};
         if (index == 0) about.set("chimney", chimney);
-        add(look(kind + "/" + name + "/" + std::to_string(index), std::move(about)), length);
+        add(look(kind + "/" + name + "/" + std::to_string(index), std::move(about)), length, kind == "tail");
     };
     const List& parts = made.dict().at("parts").list();
     int index = 0;
@@ -175,9 +175,10 @@ Value Shown::drawn(const Args& args) {
             const double dx = a.x - b.x, dy = a.y - b.y, du = a.up - b.up;
             const double flat = std::hypot(dx, dy), far = std::hypot(flat, du);
             if (flat < 1e-6) continue;
-            // Along, up from the rails and to the right.
-            const double ax = dx / far, au = du / far, ay = dy / far;
-            const double sx = -dy / flat, sy = dx / flat;
+            // Along, up from the rails and to the right; the engine at a unit's back runs backwards.
+            const double facing = made.parts[k].backwards ? -1.0 : 1.0;
+            const double ax = facing * dx / far, au = facing * du / far, ay = facing * dy / far;
+            const double sx = facing * -dy / flat, sy = facing * dx / flat;
             const double ux = -au * sy, uu = ax * sy - ay * sx, uy = au * sx;
             const std::size_t look = static_cast<std::size_t>(made.parts[k].look);
             const double off = look < ahead_by.size() ? static_cast<double>(ahead_by[look]) : 0.0;
