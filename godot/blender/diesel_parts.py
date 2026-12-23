@@ -1629,17 +1629,17 @@ def about_face(t: Train) -> Train:
     return t
 
 
-def trailing(t: Train) -> Train:
-    """Makes a leading car the last one of its train: the red lamps lit, the white ones out, and turned round to face the other way."""
+def trailing(t: Train, red: bool = False) -> Train:
+    """The leading car as the last one: turned round, its white lamps showing red and its red lenses dull, or, where it has red lamps of
+    its own to light (`red`), those lit and the white ones out."""
+    lit = Paint((226, 34, 28), "glass")
     out = []
-    for points, paint, fine in t.faces:
-        if paint.finish == "glass":
-            red, green, _ = paint.rgb
-            if paint.rgb == LENS.rgb:
-                paint = paint._replace(rgb=(226, 34, 28))
-            elif red > 150 and green < 60:
-                paint = paint._replace(rgb=(96, 88, 84))
-        out.append((points, paint, fine))
+    for corners, paint, fine in t.faces:
+        if paint == LENS:
+            paint = Paint((150, 146, 132), "glass") if red else lit
+        elif paint.finish == "glass" and paint.rgb[0] > 150 and paint.rgb[1] < 60:
+            paint = lit if red else Paint((96, 88, 84), "glass")
+        out.append((corners, paint, fine))
     t.faces = out
     return about_face(t)
 
