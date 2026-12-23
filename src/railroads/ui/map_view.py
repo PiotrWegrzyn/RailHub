@@ -725,6 +725,16 @@ class MapView:
         draw_legend(ladder, self.growth_window.odds.tints(self.growth, ladder))
         imgui.end()
 
+    @property
+    def window_open(self) -> bool:
+        """Whether any of the windows close_windows closes is open."""
+        windows = self.growth_window, self.build.trains, self.build.stations, self.search
+        return (
+            any(window.open for window in windows)
+            or self._side_window_open()
+            or self.summaries.open is not None
+        )
+
     def close_windows(self) -> None:
         """Closes the windows over the map: trains, stations, a station's, a cell's details and
         its shares, a month's summary, the search and the growth window."""
