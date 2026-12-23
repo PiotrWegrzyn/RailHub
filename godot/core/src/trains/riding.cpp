@@ -117,15 +117,21 @@ WayPtr came_by(const Train& train) {
 void Riding::keep_current() {
     const int now = built_.railway_version();
     if (version_ == now) return;
-    // How track runs in a cell follows from what it runs into there, or past a stop between them.
+    lines_ = std::make_unique<Lines>(built_, land_, guided_);
+    // How track runs in a cell follows from what it runs into there, or past a stop between them, and how high a bridge
+    // lies from all of it.
     if (const auto changed = version_ < 0 ? std::nullopt : built_.railway_changed_since(version_)) {
         for (const Cell cell : *changed)
-            for (const Near& near : grid_.within(cell, 2)) laid_.erase(grid_.flat(near.cell));
+            for (const Near& near : grid_.within(cell, 2)) {
+                laid_.erase(grid_.flat(near.cell));
+                for (const Track& piece : built_.track_at(near.cell))
+                    if (piece.bed == TrackBed::BRIDGE)
+                        for (const Track& one : lines_->bridge_of(piece)) laid_.erase(grid_.flat(one.cell));
+            }
     } else {
         laid_.clear();
     }
     version_ = now;
-    lines_ = std::make_unique<Lines>(built_, land_, guided_);
 }
 
 const std::vector<Lanes>& Riding::laid(Cell cell) {
