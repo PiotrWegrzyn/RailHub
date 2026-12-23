@@ -176,9 +176,12 @@ int puts_up(GoodsTile tile, int level) {
     return closing(orders, level) ? 0 : whole(orders["each"]);
 }
 
-Value supply_odds(GoodsTile tile, int level) {
+Dict supply_odds(GoodsTile tile, int level, const By<BuildingKind, bool>& orderable) {
     const Value& orders = rule("SUPPLY_ORDERS")[name_of(tile)];
-    return closing(orders, level) ? Value(Dict{}) : orders["odds"];
+    Dict found;
+    if (closing(orders, level) == 0)
+        for (const auto& [kind, odds] : orders["odds"].dict()) found.set(kind, orderable[named<BuildingKind>(kind)] ? odds : Value(0));
+    return found;
 }
 
 }  // namespace rail
