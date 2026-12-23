@@ -323,7 +323,7 @@ func _click(cell: Variant, button: MouseButton) -> void:
 		if lot.offered:
 			land_picked.emit({"lot": lot.lot, "price": _map.lots.price})
 		else:
-			told.emit("This land isn't for sale.", false)
+			told.emit(_map.lots.closed_for(Vector2i(lot.lot[0], lot.lot[1])), false)
 	if lot != null or cell == null or _is_locked(cell):
 		return
 	var refused: String = refuses.call(tool, cell, button)
