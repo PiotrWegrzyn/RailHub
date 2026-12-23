@@ -425,7 +425,7 @@ func _cuts(run: Run, from: float, to: float, bend: float, straight: float, busy 
 			while step > bend and run.bent(s, s + step):
 				step = maxf(step / 2.0, bend)
 		s = minf(s + step, to)
-		if to - s < 0.3 * step:
+		if to - s < 0.3 * step and not (busy.is_valid() and busy.call(s) < to - s):
 			s = to
 		cuts.append(s)
 	return cuts
@@ -593,7 +593,10 @@ func _plain_rails(run: Run) -> void:
 					e = hole[0]
 				var rail := Rail.new()
 				var narrow := func(c: float) -> float:
-					return 0.3 if _nose_width(run, side, c - 0.01) < 1.0 or _nose_width(run, side, c + 0.3) < 1.0 else 16.0
+					var full := 0.0
+					while full < 16.0 and _nose_width(run, side, c + full) == 1.0:
+						full += 0.3
+					return maxf(full - 0.3, 0.3)
 				for c in _cuts(run, s, e, 1.0, 16.0, narrow):
 					var across := right(run.heading(c)) * side
 					var w := _nose_width(run, side, c)
