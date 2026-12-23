@@ -184,7 +184,8 @@ Amounts<Need> Ports::stores_at(Cell cell) const {
     const Port* port = at(cell);
     if (port == nullptr) return stores;
     for (const auto& [good, to] : port->ships)
-        add(stores, need_of(good), store_months() * load_of(good) - amount_of(port->store, good));
+        if (const double room = store_months() * load_of(good) - amount_of(port->store, good); room > EPSILON)
+            add(stores, need_of(good), room);
     return stores;
 }
 
