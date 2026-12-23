@@ -241,9 +241,14 @@ std::array<Load, 2> Economy::travellers(const Market::Post& post, bool homes) co
 
 Goods Economy::most_made(const Market::Post& post) const {
     Goods found;
-    for (const Good good : all_of<Good>())
-        if (!is_wired(good))
-            for (const Market::Reached& one : post.far[good]) found[good] += market_.sellers[good][one.place].most;
+    for (const Good good : all_of<Good>()) {
+        if (is_wired(good)) continue;
+        for (const Market::Reached& one : post.far[good]) {
+            const Slice here = market_.groups_on(market_.sellers[good][one.place].spot);
+            for (int g = here.first; g < here.last; ++g)
+                if (const Make* make = market_.make_of(market_.groups[g], good)) found[good] += make->could;
+        }
+    }
     return found;
 }
 

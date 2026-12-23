@@ -23,6 +23,9 @@ int good_era(Good good);
 int need_era(Need need);
 int kind_era(BuildingKind kind);
 int last_era();
+// From when a kind of building takes a need, in a few words: the demand level that opens it, the era of
+// its goods or its year; "" for always.
+std::string opened_from(BuildingKind kind, Need need);
 
 // The boards of one year.
 struct YearBoards {
