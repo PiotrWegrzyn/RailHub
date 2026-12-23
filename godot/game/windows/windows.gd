@@ -145,8 +145,8 @@ func _mark_shown() -> void:
 		_tools.opened = station
 	_map.select(cell)
 	if "quiet" in _tools:
-		_tools.quiet = covers_map()
-		_tools.side_taken = (PLACES + (["search"] as Array[String])).any(is_open)
+		_tools.quiet = any_stands([KitWindow.Stands.WHOLE])
+		_tools.side_taken = any_stands([KitWindow.Stands.SIDE, KitWindow.Stands.MIDDLE])
 		_tools.strip_ends = bar.board_left()
 
 

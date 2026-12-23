@@ -305,9 +305,9 @@ func close_all(but: Array = []) -> bool:
 	return any
 
 
-## Whether a window lies over the whole map.
-func covers_map() -> bool:
-	return _open.keys().any(func(name_: String) -> bool: return is_open(name_) and window(name_).stands == KitWindow.Stands.WHOLE)
+## Whether a window standing in one of these ways is open.
+func any_stands(ways: Array) -> bool:
+	return _open.keys().any(func(name_: String) -> bool: return is_open(name_) and window(name_).stands in ways)
 
 
 ## The list, card or dialog on top of the windows, or null.
