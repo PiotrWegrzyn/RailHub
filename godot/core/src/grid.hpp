@@ -66,6 +66,9 @@ public:
     // The same around several cells, each as far as from the nearest of them: a station with more
     // platforms.
     std::vector<Near> within_any(std::span<const Cell> cells, int steps) const;
+    // The steps from a cell on an even row, or on an odd one, to every cell at most so many away: rows
+    // down and columns across, in the order of `within` clear of the map's edges.
+    std::vector<Near> steps_around(bool odd_row, int steps) const;
 
     // One unit vector for each edge, straight across it to the neighbour's centre.
     const std::vector<Point>& edge_normals() const { return ways().normals; }

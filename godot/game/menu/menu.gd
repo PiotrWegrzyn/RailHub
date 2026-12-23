@@ -1,0 +1,202 @@
+## The whole program: the main menu over a layout with its trains running, a game being made ready behind
+## the waiting screen, and a game in play.
+##
+##   godot --path godot res://game/menu/menu.tscn
+##
+## --game=NAME goes straight to a ready game (data/starts), as game.tscn's --start does.
+extends Node
+
+const MainMenu := preload("main_menu.gd")
+const Layout := preload("layout.gd")
+const ReadyGames := preload("ready_games.gd")
+const WaitingScreen := preload("../windows/waiting_screen.gd")
+const Saves := preload("../windows/saves.gd")
+const Buildings := preload("../windows/buildings.gd")
+const Stage := preload("../windows/stage.gd")
+
+const GAME := "res://game/game.tscn"
+const PICTURE := "res://game/menu/layout.webp"
+const FADES := 0.8
+## How much of the waiting bar is full once the game's pictures and models are read, and once it stands.
+const READ := 0.5
+const STANDS := 0.7
+
+var game: Node
+var menu: Control
+var _held: CanvasLayer
+var _layout: Node3D
+var _picture: TextureRect
+var _waiting: CanvasLayer
+## Goes up whenever what is on is put away, for what was waiting for it to know.
+var _put_away_times := 0
+
+
+func _ready() -> void:
+	get_window().content_scale_factor = DisplayServer.screen_get_scale(get_window().current_screen)
+	get_window().title = "RailHub"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--game="):
+			Saves.begin_game()
+			_begin("Setting up a new game", Core.STARTS.path_join(arg.trim_prefix("--game=") + ".json"), {})
+			return
+	open_menu()
+
+
+func open_menu(wrong := "") -> void:
+	_held = Stage.new()
+	add_child(_held)
+	_picture = TextureRect.new()
+	_picture.texture = load(PICTURE) if ResourceLoader.exists(PICTURE) else null
+	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu = MainMenu.new()
+	menu.stage = _held
+	menu.ready_games = ReadyGames.found()
+	menu.error = wrong
+	menu.start_wanted.connect(_start, CONNECT_DEFERRED)
+	menu.load_wanted.connect(_load, CONNECT_DEFERRED)
+	menu.quit_wanted.connect(func() -> void: get_tree().quit())
+	for number in 2:
+		_held.root.add_child([_picture, menu][number])
+		_held.root.move_child([_picture, menu][number], number)
+	_run_layout()
+
+
+## Lets the trains run behind the menu once its map is drawn, the picture fading away into it.
+func _run_layout() -> void:
+	var times := _put_away_times
+	await _frames(3)
+	if times != _put_away_times:
+		return
+	_layout = Layout.new()
+	add_child(_layout)
+	await _drawn(_layout)
+	if times == _put_away_times:
+		create_tween().tween_property(_picture, "modulate:a", 0.0, FADES)
+
+
+func _start(settings: Dictionary) -> void:
+	for each: Dictionary in menu.ready_games:
+		if each.map == settings.map and each.year == settings.start_year:
+			Saves.begin_game()
+			_begin("Setting up a new game", ReadyGames.with_settings(each.path, settings), {})
+
+
+func _load(name_: String) -> void:
+	_begin("Loading '%s'" % name_, Saves.path_of(name_), {"save": name_})
+
+
+## Opens a start or a save behind the waiting screen, in place of what is on now; one that can't be opened
+## leaves that as it was, with what is wrong said there.
+func _begin(doing: String, path: String, more: Dictionary) -> void:
+	if _waiting != null:
+		return
+	_waiting = WaitingScreen.new()
+	_waiting.doing = doing
+	_waiting.share = 0.0
+	add_child(_waiting)
+	for each in [game, _layout]:
+		if each != null:
+			each.process_mode = Node.PROCESS_MODE_DISABLED
+	await _frames(2)
+	var wrong: String = Saves.about(more.save).problem if more.has("save") else ""
+	if wrong == "":
+		wrong = Core.open(path)
+		if wrong != "" and more.has("save"):
+			wrong = "'%s' is damaged: it can't be read." % more.save
+	if wrong != "":
+		_give_up(wrong)
+		return
+	if more.has("save"):
+		Saves.game = Saves.about(more.save).game
+		more.kept = Saves.about(more.save).kept
+	else:
+		more.at = _biggest_town()
+	_put_away()
+	await _read(GAME)
+	game = (load(GAME) as PackedScene).instantiate()
+	game.flags = {"start": path}.merged(more)
+	add_child(game)
+	_waiting.share = STANDS
+	var windows: Node = game.parts.get("windows")
+	if windows != null:
+		windows.left.connect(_leave, CONNECT_DEFERRED)
+		windows.load_wanted.connect(_load, CONNECT_DEFERRED)
+	await _drawn(game)
+	_waiting.share = 1.0
+	await _frames(2)
+	_waiting.finish()
+	_waiting = null
+
+
+## The cell with the most people within two cells of it, and of those the one with the most on it.
+func _biggest_town() -> String:
+	var people := {}
+	for one: Dictionary in Core.ask("standing"):
+		var many: float = Buildings.kinds()[one.kind].people if one.what == "building" else 0.0
+		if many > 0.0:
+			for near: Dictionary in Core.ask("around", {"cell": one.cell, "steps": 2}):
+				people[near.cell] = people.get(near.cell, 0.0) + many * (1.001 if near.away == 0 else 1.0)
+	var best := Vector2i(50, 50)
+	for cell: Vector2i in people:
+		if people[cell] > people.get(best, 0.0):
+			best = cell
+	return "%d,%d" % [best.x, best.y]
+
+
+## Reads the game's scenes on another thread, the waiting bar showing how far that has got.
+func _read(path: String) -> void:
+	ResourceLoader.load_threaded_request(path, "", true)
+	var far := []
+	while ResourceLoader.load_threaded_get_status(path, far) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		_waiting.share = READ * far[0]
+		await get_tree().process_frame
+	_waiting.share = READ
+	await _frames(2)
+
+
+func _give_up(wrong: String) -> void:
+	_waiting.queue_free()
+	_waiting = null
+	for each in [game, _layout]:
+		if each != null:
+			each.process_mode = Node.PROCESS_MODE_INHERIT
+	if game != null:
+		game.parts.windows.tell(wrong, true)
+	else:
+		menu.error = wrong
+		menu.refresh()
+
+
+func _put_away() -> void:
+	_put_away_times += 1
+	for each in [game, _layout, _held]:
+		if each != null:
+			remove_child(each)
+			each.free()
+	game = null
+	_layout = null
+	_held = null
+	menu = null
+
+
+func _leave() -> void:
+	_put_away()
+	open_menu()
+
+
+## Waits until a map has drawn what shows of it.
+func _drawn(of: Node) -> void:
+	var times := _put_away_times
+	var map: Node = of.parts.get("map")
+	var since := Time.get_ticks_msec()
+	await _frames(5)
+	while times == _put_away_times and (not map.drawn() if map.has_method("drawn") else Time.get_ticks_msec() - since < 3000):
+		await get_tree().process_frame
+
+
+func _frames(count: int) -> void:
+	for frame in count:
+		await get_tree().process_frame

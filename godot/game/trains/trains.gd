@@ -6,6 +6,7 @@ extends Node3D
 
 const TOP := preload("res://track.gd").TOP
 const Trial := preload("res://trains.gd")
+const Sound := preload("res://game/windows/kit/sound.gd")
 ## How far past the picture trains are asked for, in metres.
 const AHEAD := 80.0
 ## From how many pixels a metre small parts and smoke show, and trains throw a shade.
@@ -15,8 +16,15 @@ const SHADE_FROM := 1.1
 ## How high over the plain a train is pointed at, in metres, and how many pixels beside it still count.
 const POINTED_UP := 2.0
 const SLACK := 4.0
+## From how many metres of map in the picture trains are heard in full, and from how many at their
+## quietest, which is so loud against that.
+const NEAR := 170.0
+const FAR := 8000.0
+const QUIETEST := 0.25
 
 var signals := SignalsOnMap.new()
+## The train the camera stays with, for looking at one off screen: --follow=ID.
+var followed := ""
 var _looks: Array[TrainLook] = []
 var _middles := PackedFloat32Array()
 var _shown := []
@@ -26,6 +34,9 @@ var _puffs := MultiMeshInstance3D.new()
 
 func _ready() -> void:
 	add_child(signals)
+	var flags: Variant = get_parent().get("flags")
+	if flags != null:
+		followed = flags.get("follow", "")
 	_smoke.transform_format = MultiMesh.TRANSFORM_3D
 	_smoke.use_colors = true
 	var quad := QuadMesh.new()
@@ -38,19 +49,24 @@ func _ready() -> void:
 	_puffs.custom_aabb = TrainLook.EVERYWHERE
 	_puffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_puffs)
+	_make_looks()
 
 
 ## The train under a point of the window, by its id, or null.
 func train_at(pixel: Vector2) -> Variant:
 	var camera := get_viewport().get_camera_3d()
 	var at := _over(camera, pixel, POINTED_UP)
-	return Core.ask("train_at", {"x": at.x, "y": at.z, "slack": SLACK / _dots(camera)})
+	return Core.ask("train_at", {"x": at.x, "y": at.z, "slack": SLACK * camera.size / get_viewport().get_visible_rect().size.y})
 
 
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	if not followed.is_empty() and camera is GameView:
+		var place: Variant = Core.ask("train_place", {"train": followed})
+		if place != null:
+			camera.jump(Vector3(place[0], 0.0, place[1]), camera.span)
 	var dots := _dots(camera)
 	var seen := _seen(camera)
 	var drawn: Variant = Core.ask("trains_drawn", {
@@ -59,11 +75,7 @@ func _process(_delta: float) -> void:
 	if drawn == null:
 		return
 	if drawn.known > _looks.size():
-		for about: Dictionary in Core.ask("train_looks", {"from": _looks.size()}):
-			var look := TrainLook.new(about)
-			_looks.append(look)
-			_middles.append(look.middle)
-			add_child(look)
+		_make_looks()
 	var now := {}
 	for i in drawn.looks.size():
 		var look := _looks[drawn.looks[i]]
@@ -74,7 +86,17 @@ func _process(_delta: float) -> void:
 			look.visible = false
 	_shown = now.keys()
 	_puff(drawn, dots)
+	_sound(camera)
 	signals.look(dots)
+
+
+func _make_looks() -> void:
+	for about: Dictionary in Core.ask("train_looks", {"from": _looks.size()}):
+		var look := TrainLook.new(about)
+		look.visible = false
+		_looks.append(look)
+		_middles.append(look.middle)
+		add_child(look)
 
 
 ## Lays each engine's smoke back over the way it runs, a puff for every so many metres it has gone.
@@ -108,8 +130,16 @@ func _puff(drawn: Dictionary, dots: float) -> void:
 		_smoke.buffer = buffer
 
 
+## Has the trains setting off and paid heard from where they stand, quieter the further away the map is.
+func _sound(camera: Camera3D) -> void:
+	var away := clampf(inverse_lerp(log(NEAR), log(FAR), log(camera.size)), 0.0, 1.0)
+	for one: Dictionary in Core.ask("train_sounds"):
+		Sound.play(one.sound, lerpf(1.0, QUIETEST, away), camera.unproject_position(Vector3(one.x, 0.0, one.y)))
+
+
+## How many dots of the screen a metre is.
 static func _dots(camera: Camera3D) -> float:
-	return camera.get_viewport().get_visible_rect().size.y / camera.size
+	return camera.get_viewport().get_texture().get_height() / camera.size
 
 
 static func _over(camera: Camera3D, pixel: Vector2, up: float) -> Vector3:

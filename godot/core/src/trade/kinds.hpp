@@ -80,6 +80,7 @@ struct Making {
 struct KindYear {
     Amounts<Good> makes;     // the most in a month
     Amounts<Need> needs;     // in a month, all of them
+    std::vector<Need> asks;  // what it takes in at all: a works what it makes things of and builds with
     Amounts<Need> demands;   // of those, what it must get to be satisfied
     Amounts<Need> bonus;     // and what only adds to that
     Amounts<Need> boosts;    // and what makes it make more

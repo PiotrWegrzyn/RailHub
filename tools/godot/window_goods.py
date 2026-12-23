@@ -1,5 +1,6 @@
 """Writes what the windows say and show of every good and need into godot/game/windows/icons/goods.json:
-its name, units, colour, the categories shown beside its icon and, for a category, what is in it.
+its name, units, colour, the categories shown beside its icon, the kind it is filtered by and, for a
+category, what is in it.
 
     uv run python tools/godot/window_goods.py"""
 
@@ -12,6 +13,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from railroads.sim.goods import FITS, HANDED_OUT, WIRED, Good, Need
 from railroads.sim.trains import GOOD_KG, SELF_COUNTED, UNIT_KG, unit_name
+from railroads.ui.station_stock import category_of
 from railroads.ui.theme import GOOD_COLORS, badges_of
 
 OUT = ROOT / "godot" / "game" / "windows" / "icons" / "goods.json"
@@ -19,7 +21,11 @@ OUT = ROOT / "godot" / "game" / "windows" / "icons" / "goods.json"
 
 def of(cargo: Good | Need) -> dict[str, object]:
     fits = [each.value for each in FITS.get(cargo, ())] if isinstance(cargo, Need) else []
-    told: dict[str, object] = {"badges": [need.value for need in badges_of(cargo)], "fits": fits}
+    told: dict[str, object] = {
+        "badges": [need.value for need in badges_of(cargo)],
+        "fits": fits,
+        "category": category_of(cargo),
+    }
     if isinstance(cargo, Need):
         told["handed_out"] = [each.value for each in HANDED_OUT[cargo] if each not in WIRED]
     if isinstance(cargo, Good):

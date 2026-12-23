@@ -1,0 +1,22 @@
+## What runs behind the main menu: the map of a ready game with its trains, as in play.
+extends Node3D
+
+const START := Core.STARTS + "/poland-1968.json"
+
+## Where the map is looked at (map/map.gd reads them of its parent).
+var flags := {"at": "57,58", "metres": "520"}
+var parts := {}
+
+
+func _ready() -> void:
+	Core.open(START)
+	Core.act("pause", {"paused": false})
+	for part in ["map", "trains"]:
+		parts[part] = (load("res://game/%s/%s.tscn" % [part, part]) as PackedScene).instantiate()
+		add_child(parts[part])
+
+
+func _process(delta: float) -> void:
+	Core.advance(delta)
+	if Core.ask("game").waiting:
+		Core.play_months(0)

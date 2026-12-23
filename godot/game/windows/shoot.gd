@@ -4,7 +4,10 @@
 ##         [--size=1280x800] [--scale=2] [--game=early] SHOT ...
 ##
 ## A SHOT is a name, then what to show: name,window=station,cell=12:30,point=400:300,press=Text,game=late.
-## Each `press` clicks the button whose words hold that text; `set.NAME=VALUE` sets a variable of the window.
+## `live` asks the core instead of the samples, played on to a date with these words (live=1875)
+## or to where the year's cards are picked (live=picks).
+## Each `press` clicks the button whose words hold that text; `set.NAME=VALUE` sets a variable of the window
+## and `call.NAME=VALUE` calls a function of it.
 extends Node
 
 const Stage := preload("stage.gd")
@@ -13,7 +16,8 @@ const Answers := preload("answers.gd")
 var out := "/tmp"
 var shots: Array = []
 var stage: CanvasLayer
-var view: SubViewport
+var _first := "early"
+var _playing := ""
 
 
 func _ready() -> void:
@@ -41,7 +45,8 @@ func _ready() -> void:
 	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(back)
-	_play(Answers.game)
+	_first = Answers.game
+	_play(_first)
 	for shot in shots:
 		await _shoot(shot)
 	get_tree().quit()
@@ -49,6 +54,7 @@ func _ready() -> void:
 
 ## Answers with the samples of a game, on the land it was played on.
 func _play(game: String) -> void:
+	_playing = game
 	Answers.game = game
 	Core.open("res://data/starts/%s.json" % {"early": "poland-1868", "late": "poland-1968"}[game])
 
@@ -62,14 +68,27 @@ func _shoot(shot: String) -> void:
 	if stage != null:
 		stage.queue_free()
 		await get_tree().process_frame
+	if _playing != _first or not Answers.samples_only:
+		_play(_first)
+	Answers.samples_only = true
 	stage = Stage.new()
 	stage.still = true
 	add_child(stage)
-	var shown: Control = null
+	var shown: Node = null
 	for each in told:
 		match each[0]:
 			"game": _play(each[1])
 			"bar": stage.furnish()
+			"live":
+				Answers.samples_only = false
+				Core.act("pause", {"paused": false})
+				for step in 1200:
+					if each[1] == "" or each[1] == "picks" and Core.ask("boards").choosing != null or Core.ask("bar").date.contains(each[1]):
+						break
+					if each[1] == "picks":
+						Core.advance(2.0)
+					else:
+						Core.play_months(1)
 			"window":
 				var args := {}
 				for more in told:
@@ -100,8 +119,28 @@ func _shoot(shot: String) -> void:
 			"tree":
 				await _frames(20)
 				_tell(stage.root, each[1].replace("_", " "), 0)
+			"note":
+				stage.notes.add(each[1], Answers.sample("month_changes") if each[1] == "month" else Answers.sample("headlines")[0])
+			"note_open":
+				stage.notes._press(stage.notes.notes[int(each[1])])
 			"wait":
 				await _frames(int(each[1]))
+			"type":
+				await _frames(3)
+				var fields: Array = stage.root.find_children("*", "LineEdit", true, false)
+				fields[-1].text = each[1].replace("_", " ")
+				fields[-1].text_changed.emit(fields[-1].text)
+	for each in told:
+		if each[0].begins_with("call."):
+			await _frames(3)
+			shown.callv(each[0].substr(5), [] if each[1] == "" else [str_to_var(each[1].replace("_", " "))])
+		elif each[0] == "after":
+			await _frames(int(each[1]))
+		elif each[0] == "scroll":
+			stage.refresh_soon()
+			await _frames(6)
+			var bars: Array = stage.root.find_children("*", "ScrollContainer", true, false).filter(func(bar: ScrollContainer) -> bool: return bar.is_visible_in_tree() and bar.get_v_scroll_bar().visible)
+			bars[-1].scroll_vertical = int(each[1])
 	for pass_ in 3:
 		await _frames(3)
 		if shown != null and is_instance_valid(shown) and shown.has_method("refresh"):
@@ -118,7 +157,7 @@ func _frames(count: int) -> void:
 
 
 func _button(from: Node, words: String) -> Button:
-	if from is Button and from.is_visible_in_tree() and from.text.contains(words):
+	if from is Button and from.is_visible_in_tree() and (from.text.contains(words) or str(from.get_meta("tip", "")).begins_with(words)):
 		return from
 	for number in range(from.get_child_count() - 1, -1, -1):
 		var found := _button(from.get_child(number), words)

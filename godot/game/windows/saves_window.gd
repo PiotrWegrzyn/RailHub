@@ -3,6 +3,7 @@
 extends "kit/window.gd"
 
 const SaveList := preload("save_list.gd")
+const Saves := preload("saves.gd")
 
 var tab := 0
 var name_ := ""
@@ -34,7 +35,7 @@ func _build_save(ui: Rows, saves: Array) -> void:
 	SaveList.show(ui, mine, selected, func(to: String, _twice: bool) -> void:
 		selected = to
 		name_ = to)
-	var problem := SaveList.problem(name_)
+	var problem := Saves.problem(name_)
 	var there := problem == "" and saves.any(func(save: Dictionary) -> bool: return save.name == name_.strip_edges())
 	var row := ui.row()
 	row.field(name_, func(to: String) -> void: name_ = to, {"hint": "Name of the save", "entered": func(_to: String) -> void: _save(), "stand": "fill"})
@@ -69,7 +70,7 @@ func _say(ui: Rows) -> void:
 
 
 func _save() -> void:
-	if SaveList.problem(name_) != "":
+	if Saves.problem(name_) != "":
 		return
 	var done := Answers.act("save_game", {"name": name_.strip_edges()})
 	failed = not done.ok

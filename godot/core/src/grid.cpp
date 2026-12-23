@@ -199,6 +199,15 @@ std::vector<Near> Grid::within_any(std::span<const Cell> cells, int steps) const
     return found;
 }
 
+std::vector<Near> Grid::steps_around(bool odd_row, int steps) const {
+    const int middle = 2 * steps + 2, across = 2 * middle + 2;
+    const auto roomy = made(Dict{{"kind", kind()}, {"rows", across}, {"cols", across}, {"km_per_cell", km_per_cell_}});
+    const Cell from = {middle + odd_row, middle};
+    std::vector<Near> found = roomy->within(from, steps);
+    for (Near& one : found) one.cell = {one.cell.row - from.row, one.cell.col - from.col};
+    return found;
+}
+
 bool Grid::is_track_end(int point) const {
     const std::vector<int>& ends = track_ends();
     return std::find(ends.begin(), ends.end(), point) != ends.end();
