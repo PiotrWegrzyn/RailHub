@@ -31,7 +31,7 @@ struct WayOn {
 // What signalling asks every frame of a train's way that stays the same as long as the train keeps
 // to one path, is as long and the track is cut into the same blocks.
 struct Course {
-    Course(const Blocks& blocks, WayPtr path, const std::vector<Pass>& crossings, double length);
+    Course(const Blocks& blocks, WayPtr path, std::shared_ptr<const std::vector<Pass>> crossings, double length);
 
     struct Signal {
         double along;
@@ -39,6 +39,7 @@ struct Course {
     };
 
     WayPtr path;
+    const std::shared_ptr<const std::vector<Pass>> crossed;
     const std::vector<Pass>& crossings;
     double length;
     std::vector<Signal> signals;
