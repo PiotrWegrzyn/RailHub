@@ -1659,3 +1659,52 @@ def archbar_truck(
                         paint,
                         0.018,
                     )
+
+
+def arched_name(
+    t: Train,
+    words: str,
+    name: str,
+    centre: tuple[float, float],
+    r: float,
+    y: float,
+    height: float,
+    spread: float,
+    ground: Paint,
+    metal: Paint,
+    font: str = "gill",
+) -> None:
+    """A nameplate bent over a splasher on the side `name`, about a `centre` (x, z), its letters standing r out from there and
+    reaching `spread` degrees either way, in raised `metal` on its `ground` inside a rim."""
+    s = 1 if name == "left" else -1
+    wide = {
+        "I": 0.45,
+        " ": 0.55,
+        "L": 0.8,
+        "F": 0.8,
+        "S": 0.8,
+        "M": 1.3,
+        "O": 1.15,
+        "G": 1.1,
+        "N": 1.1,
+    }
+    whole = sum(wide.get(c, 1.0) for c in words)
+    reach, low, high = spread + 2.5, r - 0.85 * height, r + 0.85 * height
+    for near, far, a, b, paint in (
+        (y - 0.02, y, low - 0.02, high + 0.02, metal),
+        (y - 0.004, y + 0.003, low, high, ground),
+    ):
+        turn = reach if paint is metal else reach - 0.7
+        outline = arc(*centre, b, 90 - turn, 90 + turn, 30) + arc(
+            *centre, a, 90 + turn, 90 - turn, 30
+        )
+        t.sheet("side", outline, tuple(sorted((s * near, s * far))), paint)
+    at = 0.0
+    for c in words:
+        step = wide.get(c, 1.0)
+        turn = -spread + 2 * spread * (at + step / 2) / whole
+        at += step
+        if c != " ":
+            a = math.radians(turn)
+            spot = (centre[0] - s * r * math.sin(a), centre[1] + r * math.cos(a))
+            t.lettering(c, name, s * (y + 0.003), spot, height, metal, font, turn=-turn)
