@@ -12,8 +12,9 @@ const NEAR := 0
 const FAR := 1
 const BRANCH := 2
 ## The years of each set and its trains: which line each runs on, its engine and what runs behind that. Cars there are only of
-## the 1850s to the 1870s, so later engines run alone. A unit whose rear end is open has its other end behind it: the same
-## model turned round, `-`.
+## the 1850s to the 1870s, so later engines run alone. An engine of several sections has them behind it by itself; the row of
+## a unit names its cars, about as many as a platform holds, and `tail_` is its other cab, turned round already. `-` turns any
+## other model round.
 const SETS := [
 	["1804–1838", [
 		[NEAR, "rocket", "Rocket", RIDERS, RIDERS], [NEAR, "novelty", "Novelty", RIDERS],
@@ -34,24 +35,29 @@ const SETS := [
 	]],
 	["1921–1945", [
 		[NEAR, "a4", "Mallard"], [NEAR, "flying_scotsman", "Flying Scotsman"], [NEAR, "gg1", "GG1"], [NEAR, "ae36", "Ae 3/6"],
-		[NEAR, "et167", "ET 167", "-eng_et167"], [FAR, "big_boy", "Big Boy"], [FAR, "sncf_141r", "141 R"], [FAR, "ty2", "Ty2"],
-		[FAR, "p5a", "P5a"], [FAR, "ge44", "GE 44-tonner"], [BRANCH, "pannier", "Pannier"], [BRANCH, "aec_railcar", "AEC railcar"],
+		[NEAR, "et167", "ET 167", "unit_et167_0", "unit_et167_0", "tail_et167"], [FAR, "big_boy", "Big Boy"],
+		[FAR, "sncf_141r", "141 R"], [FAR, "ty2", "Ty2"], [FAR, "p5a", "P5a"], [FAR, "ge44", "GE 44-tonner"],
+		[BRANCH, "pannier", "Pannier"], [BRANCH, "aec_railcar", "AEC railcar"],
 	]],
 	["1949–1964", [
-		[NEAR, "shinkansen", "Shinkansen 0", "-eng_shinkansen"], [NEAR, "e8", "E8"], [NEAR, "budd_rdc", "Budd RDC"],
-		[NEAR, "en57", "EN57", "-eng_en57"], [FAR, "gtel", "GTEL"], [FAR, "f7", "F7"], [FAR, "sd24", "SD24"],
+		[NEAR, "shinkansen", "Shinkansen 0", "unit_shinkansen_0", "tail_shinkansen"], [NEAR, "e8", "E8"],
+		[NEAR, "budd_rdc", "Budd RDC"], [NEAR, "en57", "EN57", "unit_en57_0", "tail_en57"],
+		[FAR, "gtel", "GTEL"], [FAR, "f7", "F7"], [FAR, "sd24", "SD24"],
 		[FAR, "class08", "Class 08"], [BRANCH, "vt98", "VT 98"], [BRANCH, "sm42", "SM42"],
 	]],
 	["1965–1982", [
-		[NEAR, "tgv", "TGV", "-eng_tgv"], [NEAR, "hst", "InterCity 125", "-eng_hst"], [NEAR, "db103", "DB 103"], [NEAR, "eu07", "EU07"],
-		[NEAR, "e60", "E60"], [FAR, "centennial", "Centennial"], [FAR, "et22", "ET22"], [FAR, "su46", "SU46"], [FAR, "mp15", "MP15"],
-		[FAR, "df7", "DF7"], [BRANCH, "kiha40", "KiHa 40"], [BRANCH, "de10", "DE10"],
+		[NEAR, "tgv", "TGV", "unit_tgv_1", "unit_tgv_2", "tail_tgv"],
+		[NEAR, "hst", "InterCity 125", "unit_hst_0", "unit_hst_0", "tail_hst"],
+		[NEAR, "db103", "DB 103"], [NEAR, "eu07", "EU07"], [NEAR, "e60", "E60"], [FAR, "centennial", "Centennial"], [FAR, "et22", "ET22"],
+		[FAR, "su46", "SU46"], [FAR, "mp15", "MP15"], [FAR, "df7", "DF7"], [BRANCH, "kiha40", "KiHa 40"], [BRANCH, "de10", "DE10"],
 	]],
 	["1995–2020", [
-		[NEAR, "n700", "N700", "-eng_n700"], [NEAR, "transrapid", "Transrapid", "-eng_transrapid"], [NEAR, "db101", "DB 101"],
-		[NEAR, "eu44", "EU44 Husarz"], [NEAR, "flirt", "FLIRT", "-eng_flirt"], [NEAR, "impuls", "Impuls", "-eng_impuls"],
+		[NEAR, "n700", "N700", "unit_n700_0", "tail_n700"],
+		[NEAR, "transrapid", "Transrapid", "unit_transrapid_0", "tail_transrapid"], [NEAR, "db101", "DB 101"],
+		[NEAR, "eu44", "EU44 Husarz"], [NEAR, "flirt", "FLIRT", "unit_flirt_0", "unit_flirt_0", "tail_flirt"],
+		[NEAR, "impuls", "Impuls", "unit_impuls_0", "unit_impuls_0", "tail_impuls"],
 		[FAR, "shen24", "Shen 24"], [FAR, "iore", "IORE"], [FAR, "ac6000cw", "AC6000CW"], [FAR, "sd70ace_t4", "SD70ACe-T4"],
-		[FAR, "eurorunner", "Eurorunner"], [BRANCH, "lint", "LINT", "-eng_lint"], [BRANCH, "dg6", "6Dg"],
+		[FAR, "eurorunner", "Eurorunner"], [BRANCH, "lint", "LINT", "tail_lint"], [BRANCH, "dg6", "6Dg"],
 	]],
 ]
 ## How tall the picture is over a train that is gone along with: this part of how long its engine is, but at least so much.
@@ -77,7 +83,7 @@ static func send(of: Node3D, which: int) -> void:
 		var one: Array = SETS[which][1][k]
 		var train := ["eng_" + one[1], "tnd_" + one[1]]
 		var part := 0
-		while of._model_mesh("unit_%s_%d" % [one[1], part]) != null:
+		while one.size() == 3 and of._model_mesh("unit_%s_%d" % [one[1], part]) != null:
 			train.append("unit_%s_%d" % [one[1], part])
 			part += 1
 		of.moving.add(train + one.slice(3), one[0], float(k))
