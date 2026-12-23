@@ -606,13 +606,12 @@ def _unbent(p: Vector, by: float) -> tuple[float, float, float]:
 
 
 def _yard(b: Farm) -> None:
-    """The ground trodden bare before the barn's doors and thinly along its side, and the ruts of the wagon, which came round from
-    the field."""
-    doors, side = (
-        [(-11.4, 1.5), (-6.4, 1.6)],
-        [(-7.4, 1.0), (-6.4, -2.4), (-3.4, -3.5), (2.6, -3.3)],
-    )
+    """The ground trodden bare before the barn's doors and under the wagon, worn thin along the barn's side to the silos and round
+    the foot of every wall, and the ruts of the wagon, which came round from the field."""
+    crowded = [(-13.4, 2.6), (-9.6, 0.2), (-6.6, -2.3)], [(-6.6, 4.2), (-6.8, -1.6)]
+    path = [(-6.4, -3.0), (-1.0, -3.5), (6.0, -3.9), (8.2, -3.6)]
     came = [(-32.0, -8.6), (-27.5, -3.6), (-22.5, 1.6), (-18.0, 4.6), (-14.6, 3.9), (-10.0, 0.55)]
+    half, long = HALF, LONG + 0.4
 
     def off(u: float, v: float, line: Outline) -> float:
         spot, least = Vector((u, v)), 99.0
@@ -621,11 +620,16 @@ def _yard(b: Farm) -> None:
             least = min(least, (spot - a.lerp(c, t)).length)
         return least
 
-    def inside(u: float, v: float) -> float:
-        return max(2.3 - off(u, v, doors), 0.9 - off(u, v, side))
+    def bare(u: float, v: float) -> float:
+        busy = min(off(u, v, line) for line in crowded)
+        walls = math.hypot(
+            max(0.0, abs(u - BARN_AT[0]) - long), max(0.0, abs(v - BARN_AT[1]) - half)
+        )
+        walls = min(walls, *(math.hypot(u - x, v - y) - r for x, y, r, _ in SILOS))
+        return max(1 - (busy - 0.9) / 3.4, 0.55 - off(u, v, path) / 3.6, 0.3 - walls / 5.0)
 
     way = _rounded(came, 9)
-    b.trodden(inside, (-17, 8), (-8, 7), 6, [offset(way, by) for by in (0.92, -0.92)])
+    b.trodden(bare, (-19, 19), (-10, 12), 6, [offset(way, by) for by in (0.92, -0.92)])
 
 
 def _rounded(line: Outline, steps: int) -> Outline:

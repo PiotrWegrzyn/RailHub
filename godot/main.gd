@@ -2368,9 +2368,9 @@ func _sq_farmsteads() -> void:
 	_multimesh(soil, soils)
 	for name: String in wheat:
 		_sheets(name, "top", wheat[name], "field_top", "wheat_top")
-		_sheets(name, "stubble", wheat[name], "patch", "stubble", -3)
+		_sheets(name, "ground", wheat[name], "patch", "stubble", -3, {"field": Vector2(68.0, 42.5)})
 		_sheets(name, "rim", wheat[name], "field_rim", "wheat_rim", -2)
-	_sheets("farmstead_wheat", "yard", yards, "patch", "earth", -3, {"in_alpha": true})
+	_sheets("farmstead_wheat", "yard", yards, "patch", "earth", -3)
 	sheaves["load"] = yards
 	for part: String in sheaves:
 		_sheets("sheaves", part, sheaves[part], "field_rim", "sheaves", -1, {"level": 9.0 if part in ["load", "held"] else 0.3})

@@ -635,37 +635,36 @@ class Farm(Station):
 
     def trodden(
         self,
-        inside: Callable[[float, float], float],
+        bare: Callable[[float, float], float],
         x: tuple[float, float],
         y: tuple[float, float],
         seed: int,
         ruts: Sequence[Outline] = (),
         z: float = 0.03,
     ) -> None:
-        """Ground trodden bare where `inside` gives more than nothing at a spot, the metres in from its edge, thinning out into
-        whatever lies round it, and along `ruts`, which wheels pressed and which fade away towards their beginnings. Its earth is
-        a picture, `wheat_field.py`'s. Nothing may move it afterwards."""
-        rng, step, half = random.Random(seed), 0.5, 0.24
+        """Ground people and wheels wear bare: how bare it is at a spot, from nothing, the meadow, over grass that is only worn
+        thin to one, plain earth, and along `ruts`, which fade away towards their beginnings. It runs out softly into whatever
+        lies round it. Its earth is a picture, `wheat_field.py`'s. Nothing may move it afterwards."""
+        rng, step, half = random.Random(seed), 0.5, 0.36
         move = Vector((seed * 1.7, seed * 3.1, 0.0))
         long = [sum((Vector(q) - Vector(p)).length for p, q in pairwise(rut)) for rut in ruts]
 
-        def bare(u: float, v: float) -> float:
+        def worn(u: float, v: float) -> float:
             p = Vector((u, v, 0.0))
-            rough = 0.9 * noise.noise((p + move) * 0.42) + 0.7 * noise.noise((p + move) * 1.15)
-            share = max(0.0, min(1.0, (inside(u, v) + rough + 0.6) / 2.4))
-            share = share * share * (3 - 2 * share)
+            aside = noise.noise_vector((p + move) * 0.3) * 0.9 + noise.noise_vector(p + move) * 0.35
+            share = max(0.0, min(1.0, bare(u + aside.x, v + aside.y)))
             for rut, whole in zip(ruts, long, strict=True):
                 gone = 0.0
                 for a, c in pairwise(rut):
                     start, run = Vector((*a, 0.0)), Vector((*c, 0.0)) - Vector((*a, 0.0))
                     t = max(0.0, min(1.0, (p - start).dot(run) / run.length_squared))
                     off = (p - start - run * t).length
-                    worn = 0.8 * min(1.0, 1.4 * (gone + t * run.length) / whole)
-                    share = max(share, worn * (1.0 - off / half))
+                    deep = 0.62 * min(1.0, 1.6 * (gone + t * run.length) / whole)
+                    share = max(share, deep * max(0.0, 1.0 - (off / half) ** 2))
                     gone += run.length
             return share
 
-        self._bare = bare
+        self._bare = worn
         nx, ny = math.ceil((x[1] - x[0]) / step), math.ceil((y[1] - y[0]) / step)
         spots = {
             (i, j): (
@@ -687,7 +686,7 @@ class Farm(Station):
                 rings += [[a, c, d, b] for (a, c), (b, d) in strip]
         with self.slight():
             for ring in rings:
-                if max(bare(*p) for p in ring) > 0.02:
+                if max(worn(*p) for p in ring) > 0.01:
                     self.face([(*p, z) for p in ring], EARTH, (0, 0, 1))
 
     def drop_unseen(self) -> None:

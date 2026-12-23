@@ -110,7 +110,8 @@ STUFFS = {
     "stone": ((150, 146, 138), None, 0.0),
     "soil": ((106, 91, 58), None, 0.0),
     "chaff": ((166, 146, 86), None, 0.0),
-    "yard": ((112, 98, 48), None, 0.0),
+    "yard": ((100, 97, 48), None, 0.0),
+    "hay": ((196, 176, 84), (140, 134, 62), 0.35),
 }
 """Each stuff's colour, its colour near the ground and how much light comes through it. They are deeper than the true ones, so
 that they come out right on the scene's film."""
@@ -292,12 +293,12 @@ def flower(seed: int, kind: str) -> Plant:
     return p
 
 
-def tuft(seed: int) -> Plant:
+def tuft(seed: int, name: str = "green") -> Plant:
     """A tuft of the meadow's grass."""
     p = Plant(seed)
     for _ in range(22):
         foot = np.array((*p.rng.normal(0, 0.05, 2), 0))
-        p.blade(foot, p.rng.uniform(0.15, 0.45), 0.004, p.rng.uniform(1.0, 1.5), "green")
+        p.blade(foot, p.rng.uniform(0.15, 0.45), 0.004, p.rng.uniform(1.0, 1.5), name)
     return p
 
 
@@ -391,6 +392,7 @@ SHAPES = {
     "band": (3, band),
     "clod": (5, lambda seed: lump(seed, "clod")),
     "stone": (4, lambda seed: lump(seed, "stone")),
+    "hay": (6, lambda seed: tuft(seed, "hay")),
 }
 """How many different ones there are of each plant, and what draws one."""
 
@@ -452,6 +454,10 @@ def tile(seed: int = 5, apart: float = 0.1, stalks: int = 4) -> Sown:
     return Sown(foot, deep, each(size, 0.02), lean, kind, luck, each(tone, 0.04)).only(keep)
 
 
+THIN, ROUND = 1.9, 2.5
+"""Over how many metres the wheat thins out towards the meadow and how round the corners of a field are."""
+
+
 class Plot(NamedTuple):
     """A field: how far it runs from its back left corner, x to the right and y, below nothing, to the front, and whether its
     front is cut, as the reapers left it, or as it grew."""
@@ -460,24 +466,31 @@ class Plot(NamedTuple):
     deep: float
     cut: bool
 
-    def sides(self, x: np.ndarray, y: np.ndarray) -> dict[str, tuple[np.ndarray, np.ndarray]]:
-        """How far inside each side a spot lies and where along that side."""
-        return {
-            "left": (x, y),
-            "right": (self.long - x, y),
-            "back": (-y, x),
-            "front": (y + self.deep, x),
-        }
+    def depth(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+        """How far in from where it meets the meadow a spot lies. A cut front meets no meadow."""
+        half, front = self.long / 2, (self.deep + 20 * self.cut) / 2
+        u, v = np.abs(x - half) - half + ROUND, np.abs(y + front) - front + ROUND
+        corner = np.hypot(np.maximum(u, 0), np.maximum(v, 0))
+        return ROUND - corner - np.minimum(np.maximum(u, v), 0) - verge(x, y)
+
+    def outward(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+        """Which way the meadow is nearest."""
+        e = 0.05
+        gone = [
+            self.depth(x + e, y) - self.depth(x - e, y),
+            self.depth(x, y + e) - self.depth(x, y - e),
+        ]
+        way = -np.stack(gone, 1)
+        return way / np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-6)
 
 
-OUTWARD = {"left": (-1, 0), "right": (1, 0), "back": (0, 1), "front": (0, -1)}
 WHOLE, REAPED = Plot(*FIELD, False), Plot(FIELD[0], FIELD[1] - 4 * LAND, True)
 """A field as it grew and one with four lands of it reaped."""
 
 
-def verge(side: str, along: np.ndarray) -> np.ndarray:
-    """How far inside its plot the wheat begins along a side: the edge wavers."""
-    return 0.13 + 0.13 * waves(10 + list(OUTWARD).index(side), 0.8, 6)(along, 0 * along)
+def verge(x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """How far inside its plot the wheat begins: the edge wanders."""
+    return np.clip(0.2 + 0.2 * waves(10, 1.4, 8, 24)(x, y), 0, 0.55)
 
 
 Area = tuple[float, float, float, float]
@@ -504,63 +517,69 @@ def together(parts: list[Sown]) -> Sown:
 
 
 def rimmed(sown: Sown, plot: Plot) -> Sown:
-    """The wheat of a field with its edges: there it thins out, stands lower and leans out into the light, but a cut front stands
-    as straight as a wall."""
-    keep, size, lean = np.ones(sown.x.size, bool), sown.size.copy(), sown.lean.copy()
-    for side, (deep, along) in plot.sides(sown.x, sown.y).items():
-        if side == "front" and plot.cut:
-            keep &= deep > 0.03 * waves(20, 0.5, 3)(along, 0 * along)
-            fallen = np.exp(-np.maximum(deep, 0) / 0.05) * (sown.luck > 0.86)
-            lean += np.outer(np.radians(60) * fallen * (sown.luck - 0.6), OUTWARD[side])
-            continue
-        deep = deep - verge(side, along)
-        near = np.exp(-np.maximum(deep, 0) / 0.3)
-        keep &= (deep > 0) & (sown.luck > 0.6 - deep / 0.5)
-        size *= 1 - near * (0.08 + 0.28 * sown.luck)
-        lean += np.outer(near * np.radians(6 + 24 * sown.luck), OUTWARD[side])
-    return sown._replace(size=size, lean=lean).only(keep)
+    """The wheat of a field with its edges: there it thins out into the meadow in clumps, stands lower and leans out into the
+    light, but a cut front stands as straight as a wall."""
+    x, y, size, lean = sown.x, sown.y, sown.size.copy(), sown.lean.copy()
+    deep = plot.depth(x, y)
+    clumps = 0.4 * waves(21, 0.35, 1.6, 40)(x, y)
+    keep = sown.luck < np.clip((deep + clumps * np.exp(-np.maximum(deep, 0))) / THIN, 0, 1) ** 1.4
+    own, near = 7.3 * sown.luck % 1, np.exp(-np.maximum(deep, 0) / 0.7)
+    size *= 1 - near * (0.05 + 0.3 * own)
+    lean += (near * np.radians(3 + 20 * own))[:, None] * plot.outward(x, y)
+    if plot.cut:
+        wall = y + plot.deep
+        keep &= wall > 0.03 * waves(20, 0.5, 3)(x, 0 * x)
+        fallen = np.exp(-np.maximum(wall, 0) / 0.05) * (own > 0.86)
+        lean += np.outer(np.radians(60) * fallen * (own - 0.6), (0, -1))
+    return sown._replace(size=size, lean=lean).only(keep & (deep > 0))
 
 
 FLOWERS = "poppy", "cornflower", "daisy"
 
 
-def fringe(rng: np.random.Generator, side: str, long: float) -> Sown:
-    """What grows wild along so many metres of a side: flowers in drifts, most of a drift alike, and the meadow's grass. x runs
-    along the side and y inwards."""
+def fringe(rng: np.random.Generator, long: float) -> Sown:
+    """What grows wild along so many metres of a field's edge, x along it and y inwards: flowers in drifts, most of a drift alike,
+    and tufts of the meadow's grass, more of them dry the further in they stand."""
     many = rng.integers(2, 13, round(long / 1.5))
     n = many.sum()
-    at = np.repeat(rng.uniform(0, long, many.size), many) + rng.normal(0, 0.3, n)
+    at = np.repeat(rng.uniform(0, long, many.size), many) + rng.normal(0, 0.35, n)
     like = np.repeat(rng.choice(3, many.size, p=(0.36, 0.36, 0.28)), many)
     like = np.where(rng.random(n) < 0.85, like, rng.integers(0, 3, n))
     kind = np.choose(like, [kinds(rng, name, n) for name in FLOWERS])
-    deep = verge(side, at) + np.abs(rng.normal(0, 0.35, n))
-    size = rng.uniform(0.85, 1.12, n) - 0.25 * np.exp(-deep / 0.2)
+    deep = np.repeat(rng.normal(0.55, 0.45, many.size), many) + rng.normal(0, 0.28, n)
+    size = rng.uniform(0.7, 1.05, n) - 0.25 * np.exp(-np.maximum(deep, 0) / 0.4)
     blooms = Sown(at, deep, size, rng.normal(0, 0.12, (n, 2)), kind, rng.random(n), np.ones(n))
-    n = round(long * 26)
-    at = rng.uniform(0, long, n)
-    deep = verge(side, at) + rng.normal(-0.08, 0.1, n)
-    size, tone = rng.uniform(0.5, 1.1, n), rng.uniform(0.8, 1.2, n)
-    lean, kind = rng.normal(0, 0.12, (n, 2)), kinds(rng, "tuft", n)
-    return together([blooms, Sown(at, deep, size, lean, kind, rng.random(n), tone)])
+    n = round(long * 70)
+    at, deep = rng.uniform(0, long, n), np.clip(rng.normal(0.1, 0.62, n), -1.15, 1.8)
+    full = waves(22, 0.4, 2.5, 40)(at, deep) + rng.normal(0, 0.6, n) > -0.1
+    dry = rng.random(n) < np.clip(0.45 + 0.35 * deep, 0.08, 0.85)
+    kind = np.where(dry, kinds(rng, "hay", n), kinds(rng, "tuft", n))
+    size = rng.uniform(0.35, 0.95, n) * np.clip(0.75 + 0.25 * deep, 0.4, 1)
+    tone, lean = rng.uniform(0.8, 1.2, n), rng.normal(0, 0.14, (n, 2))
+    grass = Sown(at, deep, size, lean, kind, rng.random(n), tone).only(full)
+    return together([blooms, grass])
 
 
 def wild(plot: Plot) -> Sown:
-    """The flowers and the grass all round a field but along a cut front. Fields of any depth have the same ones at the same
-    distance from their back."""
-    parts = []
-    for k, (side, out) in enumerate(OUTWARD.items()):
+    """The flowers and the grass all round a field but along a cut front, round its corners too. Fields of any depth have the same
+    ones at the same distance from their back."""
+    parts, (long, deep) = [], FIELD
+    for k, side in enumerate(("left", "right", "back", "front")):
         if side == "front" and plot.cut:
             continue
-        some = fringe(np.random.default_rng(30 + k), side, FIELD[side in ("left", "right")])
+        run = deep if side in ("left", "right") else long
+        some = fringe(np.random.default_rng(30 + k), run)
+        ends = np.clip(ROUND - np.minimum(some.x, run - some.x), 0, ROUND)
+        inner = some.y + ROUND - np.sqrt(ROUND**2 - ends**2)
         x, y = {
-            "left": (some.y, -some.x),
-            "right": (plot.long - some.y, -some.x),
-            "back": (some.x, -some.y),
-            "front": (some.x, some.y - plot.deep),
+            "left": (inner, -some.x),
+            "right": (long - inner, -some.x),
+            "back": (some.x, -inner),
+            "front": (some.x, inner - plot.deep),
         }[side]
-        parts.append(some._replace(x=x, y=y, lean=some.lean + 0.12 * np.array(out)))
+        parts.append(some._replace(x=x, y=y))
     every = together(parts)
-    return every.only(every.y > -plot.deep - 0.3)
+    return every.only(every.y > -plot.deep - (0.3 if plot.cut else 2.0))
 
 
 HALF = FIELD[0] / 2
@@ -568,7 +587,7 @@ HALF = FIELD[0] / 2
 
 def margin() -> Sown:
     """The flowers and the grass the reapers leave along the edge of their stubble, a piece that repeats every half field."""
-    some = fringe(np.random.default_rng(37), "front", HALF)
+    some = fringe(np.random.default_rng(37), HALF)
     some = some._replace(x=some.x % HALF, y=some.y - FIELD[1])
     return together([some._replace(x=some.x + k * HALF) for k in (-1, 0, 1)])
 
@@ -606,12 +625,10 @@ def mown(seed: int = 8) -> Sown:
 
 
 def trodden(seed: int = 9) -> Sown:
-    """The earth of a farmyard: small clods and pebbles, a straw here and there and short grass where nobody walks."""
+    """The earth of a farmyard: small clods and pebbles, a straw here and there and short grass worn thin all over."""
     rng = np.random.default_rng(seed)
-    grass = strewn(rng, "tuft", 90, 0.12, 0.34)
-    lush = waves(51, 1.2, 4.5, period=STUBBLE)(grass.x, grass.y)
-    parts = [grass.only(lush + rng.normal(0, 0.5, lush.size) > 0.15)]
-    parts += [strewn(rng, "clod", 160, 0.05, 0.3), strewn(rng, "stone", 16, 0.05, 0.3)]
+    parts = [strewn(rng, "tuft", 34, 0.08, 0.2), strewn(rng, "hay", 30, 0.08, 0.22)]
+    parts += [strewn(rng, "clod", 160, 0.05, 0.26), strewn(rng, "stone", 12, 0.05, 0.26)]
     return together([*parts, strewn(rng, "strew", 2.5, 0.5, 1.0)])
 
 
@@ -821,10 +838,9 @@ class Studio:
         n, m = i1 - i0 + 1, j1 - j0 + 1
         x, y = (g.ravel() * step for g in np.meshgrid(np.arange(i0, i1 + 1), np.arange(j0, j1 + 1)))
         bare = np.ones(x.size, bool)
-        for side, (deep, along) in plot.sides(x, y).items() if plot else ():
-            straight = side == "front" and plot.cut
-            rough = 0.05 * waves(60, 0.12, 0.5, 30)(x, y)
-            bare &= deep > (0 if straight else verge(side, along) + rough)
+        if plot:
+            bare = plot.depth(x, y) > 1.0 + 0.4 * waves(60, 0.12, 0.9, 40)(x, y)
+            bare &= (y > -plot.deep) | (not plot.cut)
         first = (np.arange(m - 1)[:, None] * n + np.arange(n - 1)).ravel()
         ring = np.stack([first, first + 1, first + n + 1, first + n], 1)
         mesh = bpy.data.meshes.new("soil")
@@ -1004,9 +1020,9 @@ def inside(studio: Studio, px: float, size: float = TILE) -> np.ndarray:
     return studio.draw(*window, px)
 
 
-def floor(studio: Studio, base: Sown, earth: str, px: float) -> np.ndarray:
+def floor(studio: Studio, base: Sown, earth: str, px: float, level: bool = False) -> np.ndarray:
     """The repeating picture of a piece of bare ground. In place of cover it holds the share of the ground that stands lower than
-    each spot: where the ground thins out at its edges, the lowest go first."""
+    each spot: where the ground thins out at its edges, the lowest go first, or on `level` ground crumb by crumb."""
     window = Vector(), Vector((STUBBLE, 0, 0)), Vector((0, STUBBLE, 0))
     area = around(*window, by=0.6)
     some = spread(base, area, STUBBLE)
@@ -1018,6 +1034,8 @@ def floor(studio: Studio, base: Sown, earth: str, px: float) -> np.ndarray:
     n = standing.shape[0]
     x, y = np.meshgrid((np.arange(n) + 0.5) / px, (np.arange(n) + 0.5) / px)
     high = waves(52, 0.08, 0.7, 60, period=STUBBLE)(x, y) + 2.2 * standing
+    if level:
+        high = waves(53, 0.035, 0.3, 160, period=STUBBLE)(x, y)
     picture[..., 3] = np.argsort(np.argsort(high, None)).reshape(high.shape) / high.size
     return picture
 
@@ -1047,10 +1065,18 @@ def look(studio: Studio, plot: Plot | None, at: Vector, metres: float, px: float
 # The pictures and the sheets they lie on
 
 
-OUT, IN = 0.35, 1.2
-"""How far before the wheat the upright sheets of its rim stand and how far into the field its rim reaches."""
-UPRIGHT = Vector((0, 0, EARS + IN + OUT))
-"""A metre up an upright sheet looks the same as a metre back on the level one, so the two meet where the rim ends."""
+OUT, IN = 1.2, 2.5
+CUT_OUT, CUT_IN = 0.35, 1.2
+"""How far before the wheat the upright sheets of its rim stand and how far into the field its rim reaches: where it meets the
+meadow and where it is cut."""
+FAR = 0.45
+"""How far past the wheat the level sheets of its far rims reach."""
+
+
+def upright(out: float, deep: float) -> Vector:
+    """The way up such a sheet. A metre up an upright one looks the same as a metre back on a level one, so the two meet where the
+    rim ends."""
+    return Vector((0, 0, EARS + deep + out))
 
 
 class Strip(NamedTuple):
@@ -1065,44 +1091,23 @@ class Strip(NamedTuple):
 
 
 def strips() -> dict[str, Strip]:
-    def front(plot: Plot) -> Strip:
-        return Strip(
-            plot,
-            Vector((-OUT, -plot.deep - OUT, 0)),
-            Vector((plot.long + 0.45, 0, 0)),
-            UPRIGHT,
-            False,
-        )
-
-    far = 0.45
     long, deep = FIELD
+    along, tall = Vector((long + 2 * OUT, 0, 0)), upright(OUT, IN)
+    front, cut = Vector((-OUT, -deep - OUT, 0)), Vector((-OUT, -REAPED.deep - CUT_OUT, 0))
+    down, right = Vector((0, -deep - 2 * OUT, 0)), Vector((long - IN, -IN, EARS))
+    inner, past = Vector((long + FAR - IN, 0, 0)), Vector((0, IN + FAR, 0))
+    edge, wide = Vector((0, -deep - 1.6, 0.035)), Vector((0, 4.4, 0))
     return {
-        "front": front(WHOLE),
-        "cut": front(REAPED),
-        "left": Strip(
-            WHOLE, Vector((-OUT, 0.1, 0)), Vector((0, -deep - OUT - 0.1, 0)), UPRIGHT, False
-        ),
-        "back": Strip(
-            WHOLE,
-            Vector((IN, -IN, EARS)),
-            Vector((long + far - IN, 0, 0)),
-            Vector((0, IN + far, 0)),
-            True,
-        ),
-        "right": Strip(
-            WHOLE,
-            Vector((long - IN, -IN, EARS)),
-            Vector((0, 2 * IN - deep, 0)),
-            Vector((IN + far, 0, 0)),
-            True,
-        ),
-        "margin": Strip(
-            None, Vector((0, -deep - OUT, 0)), Vector((HALF, 0, 0)), Vector((0, 0, 1.9)), False
-        ),
+        "front": Strip(WHOLE, front, along, tall, False),
+        "cut": Strip(REAPED, cut, along, upright(CUT_OUT, CUT_IN), False),
+        "left": Strip(WHOLE, Vector((-OUT, OUT, 0)), down, tall, False),
+        "back": Strip(WHOLE, Vector((IN, -IN, EARS)), inner, past, True),
+        "right": Strip(WHOLE, right, Vector((0, 2 * IN - deep, 0)), Vector((IN + FAR, 0, 0)), True),
+        "margin": Strip(None, edge, Vector((HALF, 0, 0)), wide, False),
     }
 
 
-RIM_PX, WIDE, PAD = 118.0, 4096, 8
+RIM_PX, WIDE, PAD = 100.0, 4096, 8
 """Pixels a metre of the rims' picture, its width and how many pixels past a strip's edge it goes on."""
 
 
@@ -1177,40 +1182,39 @@ def piece(strip: str, low: float, high: float) -> list[Quad]:
 
 
 def rim(plot: Plot) -> list[Quad]:
-    """The strips round a field. The far ones of a reaped field are the same as a whole one's, only shorter."""
-    long, ends = plot.long + 1, plot.deep - 2 * IN
-    quads = piece("cut" if plot.cut else "front", 0, long) + piece("back", 0, long)
-    return quads + piece("left", 0, plot.deep + OUT + 0.1) + piece("right", 0, ends)
+    """The strips round a field. The far ones of a reaped field are the same as a whole one's, only shorter, and the end of its left
+    one fills what the lower strip of its cut front leaves open."""
+    long = plot.long + 2 * OUT
+    if not plot.cut:
+        return [q for side in ("front", "back", "left", "right") for q in piece(side, 0, long)]
+    ends = OUT + plot.deep + CUT_OUT
+    quads = piece("cut", 0, long) + piece("back", 0, long) + piece("left", 0, ends)
+    low, high = upright(CUT_OUT, CUT_IN).z, upright(OUT, IN).z
+    ((ring, seen),) = piece("left", ends, ends + high - low)
+    up = low / high
+    foot = ring[0].lerp(ring[3], up), (seen[0][0], seen[0][1] + (seen[3][1] - seen[0][1]) * up)
+    quads.append(([foot[0], ring[2], ring[3]], [foot[1], seen[2], seen[3]]))
+    return quads + piece("right", 0, plot.deep - IN - CUT_IN)
 
 
 def hedge() -> list[Quad]:
-    """The flowers and grass along the edges of the stubble: before it, and turned a quarter to its left and right."""
+    """The flowers and grass along the edges of the stubble: before it, and along its sides with right and back changed about, as
+    the view is the same both ways."""
     (one,) = piece("margin", 0, HALF)
-    (half,) = piece("margin", 0, STUBBLE * 2)
+    (half,) = piece("margin", 1.5, STUBBLE * 2)
     deep = FIELD[1]
     quads = [([p + Vector((k * HALF, 0, 0)) for p in one[0]], one[1]) for k in range(2)]
-    for x in (-OUT, FIELD[0] + 0.05):
-        ring = [Vector((x, p.x - deep, p.z)) for p in half[0]]
-        quads.append((ring, half[1]))
+    for x in (0, FIELD[0] - 0.4):
+        quads.append(([Vector((x + p.y + deep, p.x - deep, p.z)) for p in half[0]], half[1]))
     return quads
 
 
-def patch(
-    x: tuple[float, float], y: tuple[float, float], over: float = 0.3, fade: float = 0.9
-) -> list[Quad]:
-    """A level piece of ground that thins out at its left, right and front edges. Its places are how much of it there is, from
-    nothing `over` metres past its edge to all of it, and nothing else."""
-    xs = [x[0] - over, x[0] + fade, x[1] - fade, x[1] + over]
-    ys = [y[0] - over, y[0] + fade, y[1]]
-    full = {xs[1], xs[2]}, {ys[1], ys[2]}
-    quads = []
-    for i, j in ((i, j) for i in range(3) for j in range(2)):
-        ring = [(xs[i], ys[j]), (xs[i + 1], ys[j]), (xs[i + 1], ys[j + 1]), (xs[i], ys[j + 1])]
-        some = [float(p[0] in full[0] and p[1] in full[1]) for p in ring]
-        if some[0] + some[2] > some[1] + some[3]:
-            ring, some = ring[1:] + ring[:1], some[1:] + some[:1]
-        quads.append(([Vector((*p, 0.02)) for p in ring], [(k, 0.0) for k in some]))
-    return quads
+def floor_sheet(plot: Plot, past: float = 2.0) -> list[Quad]:
+    """The ground of a field, some way past its edges, where the meadow dries towards it. Its places are how far from the back the
+    stubble begins, and nothing else: `patch.gdshader` works out the rest from where a spot lies."""
+    low, high, first = -past, FIELD[0] + past, plot.deep if plot.cut else 99.0
+    ring = [(low, -FIELD[1] - past), (high, -FIELD[1] - past), (high, past), (low, past)]
+    return [([Vector((*p, 0.02)) for p in ring], [(first, 0.0)] * 4)]
 
 
 class Card(NamedTuple):
@@ -1303,7 +1307,8 @@ def sheets(name: str, parts: dict[str, list[Quad]], out: Path) -> None:
     for part, quads in parts.items():
         mesh = bpy.data.meshes.new(part)
         points = [p for ring, _ in quads for p in ring]
-        mesh.from_pydata(points, [], [tuple(range(4 * k, 4 * k + 4)) for k in range(len(quads))])
+        ends = np.cumsum([0, *(len(ring) for ring, _ in quads)]).tolist()
+        mesh.from_pydata(points, [], [tuple(range(*e)) for e in pairwise(ends)])
         places = mesh.uv_layers.new(name="UVMap").data
         for k, place in enumerate(place for _, four in quads for place in four):
             places[k].uv = place
@@ -1315,12 +1320,13 @@ def sheets(name: str, parts: dict[str, list[Quad]], out: Path) -> None:
 
 def field(plot: Plot) -> dict[str, list[Quad]]:
     """The sheets of a field: its inside, reaching a little under its rim, its rim and what is reaped of it."""
-    x, y = (IN - 0.3, plot.long - IN + 0.3), (0.3 + IN - 0.6 - plot.deep, 0.3 - IN)
+    front = CUT_IN if plot.cut else IN
+    x, y = (IN - 0.3, plot.long - IN + 0.3), (front - 0.3 - plot.deep, 0.3 - IN)
     ring = [Vector((*p, EARS)) for p in ((x[0], y[0]), (x[1], y[0]), (x[1], y[1]), (x[0], y[1]))]
     parts = {"top": [(ring, [(p.x / TILE, p.y / TILE) for p in ring])], "rim": rim(plot)}
+    parts["ground"] = floor_sheet(plot)
     if plot.cut:
         parts["rim"] += hedge()
-        parts["stubble"] = patch((0, plot.long), (-FIELD[1], 0.6 - plot.deep))
     return parts
 
 
@@ -1352,7 +1358,7 @@ def main() -> None:
         "wheat_rim": rims,
         "sheaves": sheaves,
         "stubble": lambda studio: floor(studio, mown(), "chaff", share * 1024 / STUBBLE)[::-1],
-        "earth": lambda studio: floor(studio, trodden(), "yard", share * 1024 / STUBBLE)[::-1],
+        "earth": lambda s: floor(s, trodden(), "yard", share * 1024 / STUBBLE, True)[::-1],
     }
     for name in names or [*pictures, "sheets"]:
         if name == "sheets":
