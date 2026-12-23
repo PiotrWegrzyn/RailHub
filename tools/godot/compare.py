@@ -1,7 +1,7 @@
 """Plays the same months from the same save in the Python game and in the core and says where they part.
 
     uv run python tools/godot/compare.py SAVE.save MONTHS [--only tiles money] [--frames 300]
-    [--no-trains] [--no-trade]
+    [--no-trains]
 
 Every file in tools/godot/notes/ notes what the Python game has after each month, and the core
 answers the question `note_` and its name with the same. Numbers are the same when they are to one
@@ -61,7 +61,6 @@ def main() -> None:
     args.add_argument("--only", nargs="*", default=[])
     args.add_argument("--frames", type=int, default=300)
     args.add_argument("--no-trains", action="store_true")
-    args.add_argument("--no-trade", action="store_true")
     asked = args.parse_args()
     names = asked.only or sorted(path.stem for path in (HERE / "notes").glob("*.py"))
     with tempfile.TemporaryDirectory() as folder:
@@ -75,7 +74,6 @@ def main() -> None:
             *(sys.executable, HERE / "play.py", asked.save, str(asked.months), played),
             *("--frames", str(asked.frames)),
             *(["--no-trains"] if asked.no_trains else []),
-            *(["--no-trade"] if asked.no_trade else []),
         )
         ours = [json.loads(line) for line in played.read_text().splitlines()]
         month = ["--months", "1", *(part for name in names for part in ("--ask", f"note_{name}"))]
