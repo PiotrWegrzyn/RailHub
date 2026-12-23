@@ -10,6 +10,7 @@
 #include "../sums.hpp"
 #include "../tables.hpp"
 #include "../trains/trains.hpp"
+#include "amounts.hpp"
 #include "events.hpp"
 
 namespace rail {
@@ -51,6 +52,7 @@ Trade::Trade(Game& game)
       kinds_(game.module<Boards>(), in_eastern_bloc(game.land.bounds)),
       ports_(game.built, game.module<Boards>(), [this](Cell cell, BuildingKind kind) { return owners_.controls({kind, cell}); }),
       owners_(game, kinds_, ports_, ledger_),
+      economy_(game, kinds_, ports_, owners_),
       towns_(game.land, game.built) {}
 
 void Trade::load(const Dict& start) {
@@ -62,6 +64,7 @@ void Trade::load(const Dict& start) {
     ports_.load((*read)["ports"]);
     ledger_.load((*read)["ledger"]);
     owners_.load((*read)["owners"]);
+    economy_.load((*read)["economy"]);
     towns_.load((*read)["towns"]);
     for (const Value& one : (*read)["towns_of"].list())
         towns_of_[one[0].cell()] = {static_cast<int>(one[1].integer()), static_cast<int>(one[2].integer())};
@@ -78,6 +81,7 @@ void Trade::save(Dict& start) const {
                              {"ports", ports_.value()},
                              {"ledger", ledger_.value()},
                              {"owners", owners_.value()},
+                             {"economy", economy_.value()},
                              {"towns", towns_.value()},
                              {"towns_of", listed(towns_of_, [](const auto& one) {
                                   return List{one.first, one.second.first, one.second.second};
@@ -89,6 +93,7 @@ void Trade::save(Dict& start) const {
 void Trade::enter(Api& api) {
     enter_shares(api);
     enter_stations(api);
+    enter_works(api);
     api.question("note_stations", [this](const Args&) -> Value {
         Dict found;
         for (const Cell station : game_.built.stations()) {
@@ -96,7 +101,8 @@ void Trade::enter(Api& api) {
             const StationStore& held = store(station);
             Dict one = held.value().dict();
             Dict room;
-            for (const Good good : held.freight()) room.set(name_of(good), held.room(good));
+            for (const Good good : held.freight())
+                if (held.held(good) > EPSILON) room.set(name_of(good), held.room(good));
             one.set("room", std::move(room));
             one.set("demand", demand(station).value());
             one.set("town", town_of(station));
@@ -108,17 +114,136 @@ void Trade::enter(Api& api) {
 }
 
 void Trade::month(const Turn& turn) {
-    if (turn.new_year()) kinds_.forget();
+    if (turn.new_year()) {
+        kinds_.forget();
+        economy_.forget();
+    }
     ports_.sync();
+    std::vector<StationMonth> stations = orders();
+    economy_.trade(stations);
+    settle_ports();
+    keep_books();
+    settle(stations);
+    turn_demand(stations);
     Money& money = game_.module<Money>();
     money.close_month(turn.year);
     supply_facilities();
-    const Stations& stations = game_.module<Works>().stations();
+    const Stations& places = game_.module<Works>().stations();
     const int era = game_.module<Boards>().wagons();
-    money.spend(sum_of(game_.built.stations(), [&](Cell one) { return stations.upkeep(one, era); }), "station upkeep");
+    money.spend(sum_of(game_.built.stations(), [&](Cell one) { return places.upkeep(one, era); }), "station upkeep");
     money.spend(track_upkeep(game_.built.track()), "track upkeep");
     money.spend(game_.module<Trains>().crew_wages(), "crew wages");
+    for (const auto part : {&StationMonth::owned_brought, &StationMonth::owned_reserved})
+        for (const StationMonth& one : stations)
+            for (const Good good : all_of<Good>())
+                if ((one.*part)[good] > 0) sell_own(good, (one.*part)[good]);
+    for (const StationMonth& one : stations)
+        for (const auto& [taken, amount] : one.handed_for) earn_freight(one.station, taken.second, amount);
     lead_pilgrims(turn);
+}
+
+std::vector<StationMonth> Trade::orders() {
+    Trains& trains = game_.module<Trains>();
+    std::vector<StationMonth> found;
+    for (const Cell station : trains.connected()) {
+        const StationStore& held = store(station);
+        StationMonth& one = found.emplace_back();
+        one.station = station;
+        for (const Good good : all_of<Good>()) {
+            const double stockpile = is_traveller(good) ? 0.0 : held.stockpile[good];
+            one.brought[good] = held.brought[good] + stockpile;
+            one.room[good] = std::max(held.limit(good) - held.reserved[good] - held.brought[good] - stockpile, 0.0);
+        }
+        for (const auto& [good, amount] : trains.room_at(station)) one.trains_room[good] = amount;
+    }
+    return found;
+}
+
+void Trade::settle(const std::vector<StationMonth>& stations) {
+    for (const StationMonth& one : stations) {
+        StationStore& held = store(one.station);
+        for (const Good good : all_of<Good>()) {
+            if (one.owned_brought[good] > 0) held.bring(good, {{Origin(one.station), one.owned_brought[good]}});
+            if (one.owned_reserved[good] > 0) held.reserve(good, one.owned_reserved[good]);
+            if (one.handed[good] > 0) {
+                const double from_trains = std::min(one.handed[good], held.brought[good]);
+                held.release(good, from_trains);
+                if (one.handed[good] > from_trains)
+                    held.stockpile[good] = std::max(0.0, held.stockpile[good] - (one.handed[good] - from_trains));
+            }
+            held.stockpile[good] += one.gathered[good];
+        }
+        for (const auto& [taken, amount] : one.handed_for) {
+            demand(one.station).use(taken.first, amount);
+            held.moved().handed.add(taken, amount);
+        }
+    }
+}
+
+void Trade::settle_ports() {
+    const Market& market = economy_.market();
+    const auto port_at = [&](Cell cell) { return market.find(*ports_.kind_at(cell), cell); };
+    ports_.settle({[&](Cell cell, Need need) {
+                       const Want* want = market.want_of(*port_at(cell), need);
+                       return want == nullptr ? 0.0 : want->got;
+                   },
+                   [&](Cell cell, Good good) -> std::optional<double> {
+                       const Make* make = market.make_of(*port_at(cell), good);
+                       if (make == nullptr) return std::nullopt;
+                       return make->most > EPSILON ? std::min(make->given / make->most, 1.0) : 0.0;
+                   }});
+}
+
+void Trade::keep_books() {
+    const Market& market = economy_.market();
+    std::map<Ledger::Place, Ledger::Month> month;
+    for (const Group& group : market.groups) {
+        Ledger::Month& one = month[{group.kind, group.cell}];
+        one.satisfaction = group.satisfaction;
+        for (int i = group.makes.first; i < group.makes.last; ++i) {
+            const Make& make = market.makes[i];
+            one.taken.output += make.given * price_of(make.good);
+            one.taken.sold += make.sent * price_of(make.good);
+            one.taken.freight += make.sent * freight_of(make.good);
+        }
+    }
+    ledger_.record(month, std::max(0, game_.months() - 1));
+}
+
+void Trade::turn_demand(const std::vector<StationMonth>& stations) {
+    std::map<Cell, std::pair<Needs, Needs>> months;
+    for (const Cell station : game_.built.stations()) {
+        const Market::Post& around = economy_.post(station);
+        StationStore& held = store(station);
+        Goods got;
+        const auto traded = std::ranges::find(stations, station, &StationMonth::station);
+        if (traded != stations.end())
+            for (const Good good : all_of<Good>())
+                got[good] = traded->gathered[good] + (traded->owned_brought[good] + traded->owned_reserved[good]);
+        Needs all = economy_.needed(around, false), homes = economy_.needed(around, true);
+        for (const auto& [good, amount] : economy_.travellers(around, false)) {
+            held.board(good, amount);
+            got[good] = held.stockpile[good];
+            all[need_of(good)] = amount;
+        }
+        for (const auto& [good, amount] : economy_.travellers(around, true)) homes[need_of(good)] = amount;
+        held.count_month(got);
+        for (const Need need : all_of<Need>()) homes[need] = all[need] > 0 ? std::min(homes[need] / all[need], 1.0) : 0.0;
+        months[station] = {wanted_around(station), homes};
+    }
+    for (const auto& [station, month] : months) {
+        demand(station).year = year();
+        demand(station).turn_month(month.first, month.second);
+    }
+}
+
+Needs Trade::wanted_around(Cell station) {
+    const Market::Post& around = economy_.post(station);
+    Needs found = economy_.needed(around, false);
+    const Needs local = economy_.from_around(around);
+    for (const Need need : all_of<Need>()) found[need] = std::max(0.0, found[need] - local[need]);
+    for (const auto& [good, amount] : economy_.travellers(around, false)) found[need_of(good)] = amount;
+    return found;
 }
 
 void Trade::lead_pilgrims(const Turn& turn) {
@@ -144,6 +269,8 @@ int Trade::town_of(Cell station) {
     return town;
 }
 
+void Trade::station_built(Cell station) { demand(station).capacity = wanted_around(station); }
+
 void Trade::station_moved(Cell from, Cell to) {
     towns_of_.erase(from);
     if (auto held = stores_.extract(from)) {
@@ -154,6 +281,7 @@ void Trade::station_moved(Cell from, Cell to) {
         wanted.key() = to;
         demands_.insert(std::move(wanted));
     }
+    station_built(to);
 }
 
 void Trade::station_gone(Cell station) {
@@ -193,17 +321,41 @@ double Trade::facility_pay(Cell station, Good good) {
 }
 
 std::vector<double> Trade::worth_at(Cell station, const std::vector<Load>& cargo) {
-    std::vector<Load> travellers;
-    std::ranges::copy_if(cargo, std::back_inserter(travellers), [](const Load& one) { return is_traveller(one.first); });
-    const std::vector<double> fares = demand(station).worth(travellers);
+    const StationStore& held = store(station);
+    std::vector<Load> travellers, goods;
+    std::map<Good, double> room;
+    for (const auto& [good, amount] : cargo) {
+        if (is_traveller(good)) {
+            travellers.emplace_back(good, amount);
+            continue;
+        }
+        double& left = room.try_emplace(good, held.room(good)).first->second;
+        goods.emplace_back(good, std::min(amount, left));
+        left -= goods.back().second;
+    }
+    const std::vector<double> fares = travellers.empty() ? std::vector<double>() : demand(station).worth(travellers);
+    const std::vector<double> taken = goods.empty() ? std::vector<double>() : economy_.would_take(station, goods);
     std::vector<double> earned;
-    std::size_t next = 0;
-    for (const auto& [good, amount] : cargo)
-        earned.push_back(is_traveller(good) ? fares[next++] * price_factor(good) * facility_pay(station, good) : 0.0);
+    std::size_t next_fare = 0, next_good = 0;
+    for (const auto& [good, amount] : cargo) {
+        const double base = is_traveller(good) ? fares[next_fare++] : freight_of(good) * taken[next_good++];
+        earned.push_back(base == 0.0 ? 0.0 : base * price_factor(good) * facility_pay(station, good));
+    }
     return earned;
 }
 
-void Trade::hand_out_now(Cell, Good, double) {}
+void Trade::hand_out_now(Cell station, Good good, double unloaded) {
+    if (is_traveller(good)) return;
+    StationStore& held = store(station);
+    for (const auto& [need, amount] : economy_.hand_out(station, good, held.brought[good])) {
+        held.release(good, amount);
+        pay_for(station, need, good, amount);
+        const double at_once = std::min(amount, unloaded);
+        unloaded -= at_once;
+        if (at_once > 0) held.moved().at_once.add({need, good}, at_once);
+        if (amount > at_once) held.moved().handed.add({need, good}, amount - at_once);
+    }
+}
 
 void Trade::pay_for(Cell station, Need need, Good good, double amount) {
     demand(station).use(need, amount);

@@ -1,0 +1,324 @@
+#include "market.hpp"
+
+#include <algorithm>
+#include <utility>
+
+#include "../tables.hpp"
+#include "points.hpp"
+
+namespace rail {
+
+namespace {
+
+// Where each kind stands among those sharing a cell: as the tables list who makes, who needs and ports.
+int order_of(BuildingKind kind) {
+    static const auto ORDER = [] {
+        By<BuildingKind, int> found(-1);
+        int next = 0;
+        const auto put = [&](BuildingKind one) {
+            if (found[one] < 0) found[one] = next++;
+        };
+        for (const char* constant : {"MAKES", "NEEDS"})
+            for (const auto& [name, amounts] : table("goods", constant).dict()) put(named<BuildingKind>(name));
+        for (const BuildingKind one : names_in<BuildingKind>(table("constructions", "PORT_KINDS"))) put(one);
+        return found;
+    }();
+    return ORDER[kind];
+}
+
+template <class List, class Key, class Of>
+auto& found_or_added(List& list, std::size_t from, Key key, Of of) {
+    for (std::size_t at = from; at < list.size(); ++at)
+        if (list[at].*of == key) return list[at];
+    auto& added = list.emplace_back();
+    added.*of = key;
+    return added;
+}
+
+int size_of(const auto& list) { return static_cast<int>(list.size()); }
+
+}  // namespace
+
+const std::vector<Need>& meets(Good good) {
+    static const By<Good, std::vector<Need>> MEETS(table("station_trade", "MEETS"), {}, names_in<Need>);
+    return MEETS[good];
+}
+
+bool is_by_wire(Need need) {
+    static const auto BY_WIRE = [] {
+        By<Need, bool> found(false);
+        for (const Need one : names_in<Need>(table("station_trade", "BY_WIRE"))) found[one] = true;
+        return found;
+    }();
+    return BY_WIRE[need];
+}
+
+Market::Market(const Land& land)
+    : land_(land),
+      rim_(static_cast<int>(table("reach", "WIRED_REACH").integer())),
+      width_(land.grid().cols() + 2 * rim_) {
+    for (int odd = 0; odd < 2; ++odd) {
+        starts_ = {0};
+        for (const Near& one : land.grid().steps_around(odd == 1, rim_)) {
+            std::vector<int>& steps = steps_[static_cast<std::size_t>(odd)];
+            if (one.away >= size_of(starts_)) starts_.push_back(size_of(steps));
+            steps.push_back(one.cell.row * width_ + one.cell.col);
+        }
+        starts_.push_back(size_of(steps_[static_cast<std::size_t>(odd)]));
+    }
+}
+
+const Market::Pattern& Market::pattern(BuildingKind kind, const Kinds& kinds) {
+    std::optional<Pattern>& found = patterns_[kind];
+    if (found) return *found;
+    found.emplace();
+    const KindYear& rules = kinds.of(kind, year_);
+    const auto want = [&](Need need) -> Want& { return found_or_added(found->wants, 0, need, &Want::need); };
+    const auto make = [&](Good good) -> Make& { return found_or_added(found->makes, 0, good, &Make::good); };
+    for (const auto& [need, amount] : rules.needs) {
+        Want& one = want(need);
+        one.month = amount;
+        one.bonus = amount_of(rules.parts, need);
+    }
+    for (const auto& [need, most] : rules.stock) {
+        Want& one = want(need);
+        one.stocked = true;
+        one.most = most;
+    }
+    for (const Need need : rules.asks) want(need).asks = true;
+    for (const auto& [good, amount] : rules.makes) make(good).most = amount;
+    if (rules.making) {
+        make(rules.making->line.makes);
+        for (const auto& [good, amount] : rules.making->also) make(good);
+        if (rules.making->other) make(rules.making->other->makes).other = true;
+    }
+    return *found;
+}
+
+bool Market::lay_out(const Constructions& built, const Kinds& kinds, const Ports& ports, int year, bool new_month) {
+    const bool as_it_was = version_ == built.version() && year_ == year;
+    if (as_it_was && (!new_month || ports.all().empty())) return false;
+    if (year_ != year) patterns_ = {};
+    version_ = built.version();
+    year_ = year;
+    Before before;
+    before.groups.swap(groups);
+    before.wants.swap(wants);
+    before.makes.swap(makes);
+    for (const Need need : all_of<Need>()) {
+        takers[need].clear();
+        buyers[need].clear();
+    }
+    for (const Good good : all_of<Good>()) {
+        makers[good].clear();
+        sellers[good].clear();
+    }
+    for (const BuildingKind kind : all_of<BuildingKind>()) works[kind].clear();
+    posts_.clear();
+    first_on_.assign(static_cast<std::size_t>(spots()), -1);
+    groups.reserve(before.groups.size());
+    wants.reserve(before.wants.size());
+    makes.reserve(before.makes.size());
+
+    std::vector<std::pair<BuildingKind, int>> here;
+    const Grid& grid = land_.grid();
+    for (int flat = 0; flat < grid.count(); ++flat) {
+        const Cell cell = grid.cell(flat);
+        const std::vector<Construction>& standing = built.at(cell);
+        if (standing.empty()) continue;
+        here.clear();
+        for (const Construction& one : standing) {
+            const auto* building = std::get_if<Building>(&one);
+            if (building == nullptr) continue;
+            const auto same = std::ranges::find(here, building->kind, &std::pair<BuildingKind, int>::first);
+            if (same != here.end()) ++same->second;
+            else here.emplace_back(building->kind, 1);
+        }
+        std::ranges::sort(here, {}, [](const auto& one) { return order_of(one.first); });
+        for (const auto& [kind, count] : here) add(kind, cell, count, kinds, ports);
+    }
+    keep_from(before);
+    return true;
+}
+
+void Market::add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports) {
+    const int at = size_of(groups);
+    Group group;
+    group.kind = kind;
+    group.cell = cell;
+    group.spot = spot(cell);
+    group.count = count;
+    group.rules = &kinds.of(kind, year_);
+    group.wants.first = size_of(wants);
+    group.makes.first = size_of(makes);
+    const Pattern& each = pattern(kind, kinds);
+    for (Want want : each.wants) {
+        want.month *= count;
+        want.most *= count;
+        want.bonus *= count;
+        wants.push_back(want);
+    }
+    for (Make make : each.makes) {
+        make.most *= count;
+        makes.push_back(make);
+    }
+    if (is_port(kind)) add_port(group, ports);
+    group.wants.last = size_of(wants);
+    group.makes.last = size_of(makes);
+    for (int i = group.wants.first; i < group.wants.last; ++i) wants[i].group = at;
+    for (int i = group.makes.first; i < group.makes.last; ++i) makes[i].group = at;
+    if (first_on_[group.spot] < 0) first_on_[group.spot] = at;
+    if (group.rules->making) works[kind].push_back(at);
+    groups.push_back(group);
+    list(groups.back());
+}
+
+void Market::add_port(Group& group, const Ports& ports) {
+    const auto first = static_cast<std::size_t>(group.wants.first);
+    const auto want = [&](Need need) -> Want& {
+        Want& found = found_or_added(wants, first, need, &Want::need);
+        found.asks = true;
+        return found;
+    };
+    for (const auto& [need, amount] : ports.takes_at(group.cell)) want(need).month += group.count * amount;
+    for (const auto& [need, amount] : ports.stores_at(group.cell)) want(need).more += group.count * amount;
+    for (const auto& [good, amount] : ports.gives_at(group.cell))
+        found_or_added(makes, static_cast<std::size_t>(group.makes.first), good, &Make::good).most = group.count * amount;
+}
+
+// Counts a group's cell among those wanting what it takes and making what it does.
+void Market::list(Group& group) {
+    for (int i = group.wants.first; i < group.wants.last; ++i) {
+        Want& want = wants[i];
+        std::vector<Buyer>& known = buyers[want.need];
+        std::vector<int>& taking = takers[want.need];
+        if (known.empty() || known.back().spot != group.spot) known.push_back({group.spot, {size_of(taking), 0}, false});
+        taking.push_back(i);
+        known.back().stocks |= want.stocked;
+        known.back().takers.last = size_of(taking);
+        want.buyer = size_of(known) - 1;
+    }
+    for (int i = group.makes.first; i < group.makes.last; ++i) {
+        Make& make = makes[i];
+        std::vector<Seller>& known = sellers[make.good];
+        if (known.empty() || known.back().spot != group.spot) known.push_back({group.spot, 0.0, 0.0, 0.0});
+        makers[make.good].push_back(i);
+        known.back().most += make.most;
+        make.seller = size_of(known) - 1;
+    }
+}
+
+void Market::keep_from(const Before& before) {
+    std::size_t next = 0;
+    for (Group& group : groups) {
+        while (next < before.groups.size() && before.groups[next].cell < group.cell) ++next;
+        std::size_t at = next;
+        while (at < before.groups.size() && before.groups[at].cell == group.cell && before.groups[at].kind != group.kind) ++at;
+        if (at == before.groups.size() || before.groups[at].cell != group.cell) continue;
+        const Group& was = before.groups[at];
+        group.traded = was.traded;
+        group.fed = was.fed;
+        group.gave = was.gave;
+        group.could_make = was.could_make;
+        group.satisfaction = was.satisfaction;
+        for (int i = was.wants.first; i < was.wants.last; ++i)
+            if (Want* want = want_of(group, before.wants[i].need)) {
+                const Want& had = before.wants[i];
+                want->stock = had.stock;
+                want->taken = had.taken;
+                want->got = had.got;
+                want->wanted = had.wanted;
+                want->local = had.local;
+            }
+        for (int i = was.makes.first; i < was.makes.last; ++i)
+            if (Make* make = make_of(group, before.makes[i].good)) {
+                make->offered = before.makes[i].offered;
+                make->given = before.makes[i].given;
+                make->sent = before.makes[i].sent;
+            }
+    }
+}
+
+Span Market::groups_on(int spot) const {
+    const int first = first_on_.empty() ? -1 : first_on_[spot];
+    if (first < 0) return {};
+    int last = first;
+    while (last < size_of(groups) && groups[last].spot == spot) ++last;
+    return {first, last};
+}
+
+Group* Market::find(BuildingKind kind, Cell cell) {
+    const Span here = groups_at(cell);
+    for (int at = here.first; at < here.last; ++at)
+        if (groups[at].kind == kind) return &groups[at];
+    return nullptr;
+}
+
+Want* Market::want_of(const Group& group, Need need) {
+    for (int i = group.wants.first; i < group.wants.last; ++i)
+        if (wants[i].need == need) return &wants[i];
+    return nullptr;
+}
+
+Make* Market::make_of(const Group& group, Good good) {
+    for (int i = group.makes.first; i < group.makes.last; ++i)
+        if (makes[i].good == good) return &makes[i];
+    return nullptr;
+}
+
+void Market::weigh(Group& group) {
+    const Recipe* recipe = recipe_of(group.kind);
+    group.gave = group.could_make = 0.0;
+    for (int i = group.makes.first; i < group.makes.last; ++i) {
+        const Make& make = makes[i];
+        if (make.other) {
+            group.gave += make.given * recipe->most / recipe->other->most;
+        } else {
+            group.gave += make.given;
+            group.could_make += make.most;
+        }
+    }
+    if (is_miracle(group.kind)) group.gave = group.could_make;
+    Amounts<Need> more;
+    for (int i = group.wants.first; i < group.wants.last; ++i) {
+        const Want& want = wants[i];
+        got_[want.need] = want.got;
+        if (!is_port(group.kind)) continue;
+        const double extra = want.month / group.count - amount_of(group.rules->needs, want.need);
+        if (extra > 0) more.emplace_back(want.need, extra);
+    }
+    group.fed = fed_by(*group.rules, group.kind, group.count, got_, more);
+    for (int i = group.wants.first; i < group.wants.last; ++i) got_[wants[i].need] = 0.0;
+    group.satisfaction.reset();
+    if (group.fed.needed + group.could_make > 0) group.satisfaction = satisfaction_of(group.fed, group.gave, group.could_make);
+}
+
+const Market::Post& Market::post(Cell station, Reach reach, const Constructions& built) {
+    const auto [at, fresh] = posts_.try_emplace(station);
+    Post& post = at->second;
+    if (!fresh && post.reach.delivery == reach.delivery && post.reach.collection == reach.collection) return post;
+    post = {};
+    post.reach = reach;
+    const auto add = [](std::vector<Reached>& reached, int place, int away) {
+        if (reached.empty() || reached.back().place != place) reached.push_back({place, away});
+    };
+    const std::vector<Cell> cells = built.station_cells(station);
+    for (const Near& near : land_.grid().within_any(cells, reach.delivery)) {
+        const Span here = groups_at(near.cell);
+        for (int g = here.first; g < here.last; ++g) {
+            post.groups.push_back(g);
+            for (int i = groups[g].wants.first; i < groups[g].wants.last; ++i)
+                add(post.near[wants[i].need], wants[i].buyer, near.away);
+        }
+    }
+    std::ranges::stable_sort(post.groups, {}, [&](int g) { return place_of(groups[g].kind); });
+    for (const Near& near : land_.grid().within_any(cells, reach.collection)) {
+        const Span here = groups_at(near.cell);
+        for (int g = here.first; g < here.last; ++g)
+            for (int i = groups[g].makes.first; i < groups[g].makes.last; ++i)
+                add(post.far[makes[i].good], makes[i].seller, near.away);
+    }
+    return post;
+}
+
+}  // namespace rail
