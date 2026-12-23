@@ -11,18 +11,26 @@ const CarChip := preload("car_chip.gd")
 const CAPTION := 15.0
 
 var _down := false
+var _over := false
 
 
 func _init() -> void:
 	super()
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	mouse_entered.connect(func() -> void: data.pointed.call(data.flow.good))
-	mouse_exited.connect(func() -> void: data.pointed.call(""))
+	mouse_entered.connect(_point.bind(true))
+	mouse_exited.connect(_point.bind(false))
+
+
+func _point(on: bool) -> void:
+	_over = on
+	data.pointed.call(data.flow.good if on else "")
 
 
 func show_data(given: Variant) -> void:
 	var before: Variant = data
 	data = given
+	if _over and before.flow.good != given.flow.good:
+		_point(true)
 	modulate.a = 0.5 if given.off else 1.0
 	mouse_default_cursor_shape = Control.CURSOR_ARROW if given.off or not given.has("hit") else Control.CURSOR_POINTING_HAND
 	if before == null or before.flow != given.flow or before.caption != given.caption or before.get("outline") != given.get("outline") or before.get("by_train") != given.get("by_train"):
@@ -31,7 +39,7 @@ func show_data(given: Variant) -> void:
 
 
 func _get_minimum_size() -> Vector2:
-	return Vector2.ZERO if data == null else Vector2(maxf(room().x, wide(data.caption, Look.TINY)), room().y + CAPTION)
+	return Vector2.ZERO if data == null else Vector2(maxf(room().x, wide(data.caption, Look.TINY)), room().y + (CAPTION if data.caption != "" else 0.0))
 
 
 func _draw() -> void:
