@@ -1000,8 +1000,17 @@ class Station(Building):
             tone = paint.shaded(rng.uniform(0.9, 1.08))
             self.foliage((u, v, w), r, tone, rng, 0.11, 0.92, loose=70)
 
-    def broadleaf(self, high: float, wide: float, seed: int, leaves: Paint, bark: Paint) -> None:
-        """A grown broadleaved tree about the origin: a forked trunk and a crown of clumps of leaves, lit above and dark below."""
+    def broadleaf(
+        self,
+        high: float,
+        wide: float,
+        seed: int,
+        leaves: Paint,
+        bark: Paint,
+        grain_: float = 0.235,
+    ) -> None:
+        """A grown broadleaved tree about the origin: a forked trunk and a crown of clumps of leaves, lit above and dark below,
+        its leaves in scraps about `grain_` across."""
         rng = random.Random(seed)
         fork = 0.3 * high
         with self.tinted(grain((0, 0, 1), 0.22, seed)):
@@ -1036,7 +1045,7 @@ class Station(Building):
         for at, r in clumps:
             tone = 0.86 + 0.22 * max(-1.0, min(1.0, (at.z - crown.z) / tall))
             self.foliage(
-                at, r, leaves.shaded(tone * rng.uniform(0.93, 1.07)), rng, 0.235, 0.86, loose=60
+                at, r, leaves.shaded(tone * rng.uniform(0.93, 1.07)), rng, grain_, 0.86, loose=60
             )
 
     def pickets(
@@ -1450,18 +1459,19 @@ class Station(Building):
         hub: float = 0.09,
         tyre: Paint = HOOP,
         turn: float = 0.0,
+        sides: int = 20,
     ) -> None:
         """A cart's wheel standing at the origin, rolling along x, the middle of its hub r high: an iron tyre round a wooden rim."""
         half = wide / 2
         a, b = Vector((0, -half, r)), Vector((0, half, r))
         rim = [(0.0, r - 0.075), (0.0, r - 0.014), (wide, r - 0.014), (wide, r - 0.075)]
-        self.turned(a, b, rim, paint, 20, closed=True)
+        self.turned(a, b, rim, paint, sides, closed=True)
         self.turned(
             a - Vector((0, 0.004, 0)),
             b,
             [(0.0, r - 0.014), (0.0, r), (wide + 0.008, r), (wide + 0.008, r - 0.014)],
             tyre,
-            20,
+            sides,
             closed=True,
         )
         self.turned(

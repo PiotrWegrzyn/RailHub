@@ -45,6 +45,8 @@ from build_models import (
 )
 from building_kit import GERANIUM, MARIGOLD, WHITE, Paint, cuts
 from mathutils import Vector, noise
+from skirted_station import skirted_station
+from spire_station import spire_station
 from station_kit import Station, between, off_line
 from train_people import Look
 
@@ -869,202 +871,6 @@ def depot_yard(b, rng):
     b.tufts(grass, 13)
 
 
-# Level 2: Chester, Vermont. One and a half storeys of red brick under slate, a skirt canopy all round,
-# a cross gable with a triple window, and a lattice footbridge as at Cromford.
-def level2():
-    parts = platform(-40, 40, y1=-0.5)
-    L, D, eave = 20.0, 7.5, 5.2
-    cx, cy = -6.0, 1.5
-    front = cy - D / 2
-    wall, ridge_z = gabled(cx, cy, L, D, eave, 40, 0.6, BRICK, SLATE)
-    parts += wall
-    parts.append(box((L + 0.12, D + 0.12, 0.9 + 0.35), (cx, cy, (0.9 + 0.35) / 2), PLINTH))
-    parts.append(box((L + 0.1, D + 0.1, 0.18), (cx, cy, 4.4), SANDSTONE_PALE))
-    parts.append(box((L + 0.1, D + 0.1, 0.12), (cx, cy, 1.35), SANDSTONE_PALE))
-    for dx in (-L / 2, L / 2):
-        parts.append(box((0.24, D + 0.24, eave), (cx + dx, cy, eave / 2), BRICK_DARK))
-    # cross gable
-    gw = 5.2
-    cg, _cg_top = gabled(
-        cx, front + 0.4 - 0.1, 3.6, gw, 1.3, 40, 0.3, BRICK, SLATE, z0=eave - 1.0, quarter=True
-    )
-    parts += cg
-    front - 1.3
-    for dx in (-1.1, 0.0, 1.1):
-        parts += arch_window(
-            cx + dx, front - 1.5, eave + 0.1, 0.8, 1.5 + (0.3 if dx == 0 else 0), DOOR_GREEN
-        )
-    # windows and doors on the front
-    for dx in (-8.0, -5.2, 2.6, 5.4):
-        parts += arch_window(cx + dx, front, 1.7, 1.1, 2.2, DOOR_GREEN)
-    parts += door(cx - 1.7, front, PLATFORM_H, 1.5, 2.7, DOOR_GREEN, arched=True)
-    parts += door(
-        cx + 0.0 + 1.2 - 0.0 + 8.3 - 0.0, front, PLATFORM_H, 1.3, 2.5, DOOR_GREEN, arched=True
-    )
-    # the skirt canopy of brown metal with green brackets and scallops
-    parts += lean_to(
-        cx - L / 2 - 1.4, cx + L / 2 + 1.4, front + 0.05, front - 3.0, 4.05, 3.55, METAL_ROOF, 0.14
-    )
-    parts += brackets(cx - L / 2 - 1.0, cx + L / 2 + 1.0, front, front - 2.9, 3.9, 2.5, DOOR_GREEN)
-    for k in range(int((L + 2) / 0.9)):
-        parts.append(
-            box(
-                (0.7, 0.05, 0.28),
-                (cx - L / 2 - 1.0 + k * 0.9 + 0.45, front - 3.0, 3.35),
-                DOOR_GREEN,
-            )
-        )
-    parts += sign_board(
-        cx + 1.5, front - 3.03, 3.55 - 0.45, 5.4, 0.55, "NOWY SACZ", 0.4, MAROON, GOLD
-    )
-    # canopy over each gable end, short
-    for s in (-1, 1):
-        ex = cx + s * (L / 2)
-        parts += lean_to(
-            ex + s * 0.05,
-            ex + s * 1.6,
-            cy - D / 2 + 0.2,
-            cy - D / 2 - 3.0,
-            4.05,
-            3.55,
-            METAL_ROOF,
-            0.1,
-        )[:0]
-    # a gabled dormer at the back and three chimneys
-    back_dormer, _ = gabled(
-        cx + 3.0,
-        cy + D / 2 - 1.2,
-        2.4,
-        2.2,
-        1.2,
-        40,
-        0.2,
-        BRICK,
-        SLATE,
-        z0=eave - 0.5,
-        quarter=True,
-    )
-    parts += back_dormer
-    for dx in (-7.5, -1.0, 7.0):
-        parts += chimney(cx + dx, cy + 0.2, ridge_z - 1.4, ridge_z + 1.1, 0.8, 0.8, BRICK_DARK)
-    # footbridge over the track
-    parts += footbridge(24.0, -5.0, -10.4, 5.6, 7.5, -8.0, z_a=PLATFORM_H, z_b=0.0)
-    parts.append(box((4.0, 3.2, 0.12), (24.0 + 0.0, -12.3 + 0.0, 0.0), GRAVEL)) if False else None
-    parts += picket_fence(-40, -14.0, -0.9, PLATFORM_H)
-    parts += picket_fence(8.0, 40, -0.9, PLATFORM_H)
-    parts += picket_fence(-17, 11, 5.8, 0.0)
-    parts += furniture(-36, -17, -1.4, 7.0, -5.2)
-    parts += furniture(14, 36, -1.4, 7.0, -5.2)
-    return parts
-
-
-# Level 3: Point of Rocks, Maryland. Gothic red brick with stone bands, a flared-roof tower with a cupola
-# and a spire at one end, a gabled baggage wing at the other, canopy, island platform and a covered bridge.
-def level3():
-    parts = platform(-50, 50, y1=-0.5)
-    parts += island(-42, 42)
-    L, D, eave = 22.0, 8.0, 7.8
-    cx, cy = 3.0, 2.0
-    front = cy - D / 2
-    wall, ridge_z = gabled(cx, cy, L, D, eave, 52, 0.6, BRICK, SLATE)
-    parts += wall
-    parts.append(box((L + 0.12, D + 0.12, 1.1), (cx, cy, 0.55), PLINTH))
-    for z in (1.1, 4.4, 7.65):
-        parts.append(box((L + 0.12, D + 0.12, 0.2), (cx, cy, z), SANDSTONE_PALE))
-    for dx in (-L / 2, L / 2):
-        parts.append(box((0.3, D + 0.3, eave), (cx + dx, cy, eave / 2), BRICK_DARK))
-    # wall dormers on the front with stick-work gables
-    for dx in (-5.0, 4.5):
-        dm, _ = gabled(
-            cx + dx,
-            front - 0.05 + 1.8 - 1.8 + 0.0 + 0.0,
-            3.6,
-            3.0,
-            2.2,
-            52,
-            0.3,
-            BRICK,
-            SLATE,
-            z0=eave - 1.0,
-            quarter=True,
-        )
-        shift(dm, 0, -0.9 + 0.0, 0)
-        parts += dm
-        parts += arch_window(cx + dx, front - 1.7, eave + 0.2, 0.9, 1.7, CREAM)
-        parts.append(
-            box((2.2, 0.08, 0.1), (cx + dx, front - 1.75, eave + 2.4), CREAM, rot=(0, 0.0, 0))
-        )
-    # windows: two storeys
-    for dx in (-8.0, -4.6, -1.4, 1.4, 4.6, 8.0):
-        parts += arch_window(cx + dx, front, 2.3, 1.0, 2.0, CREAM)
-        parts += arch_window(cx + dx, front, 5.2, 0.9, 1.8, CREAM)
-    parts += door(cx, front, PLATFORM_H, 1.6, 2.7, DOOR_GREEN, arched=True)
-    # skirt canopy, dark
-    parts += lean_to(
-        cx - L / 2 - 0.5, cx + L / 2 + 0.5, front + 0.05, front - 3.4, 4.35, 3.8, METAL_ROOF, 0.16
-    )
-    parts += brackets(cx - L / 2, cx + L / 2, front, front - 3.3, 4.2, 2.2, TIMBER_BROWN)
-    parts += sign_board(cx, front - 3.38, 3.4, 5.0, 0.55, "TARNOW", 0.42, SIGN, GOLD)
-    for dx in (-7.0, 0.0, 7.0):
-        parts.append(box((0.22, 0.22, 3.0), (cx + dx, front - 3.2, PLATFORM_H + 1.5), TIMBER_BROWN))
-    for dx in (-5.0, 7.5):
-        parts += chimney(cx + dx, cy + 1.2, ridge_z - 1.8, ridge_z + 1.5, 0.9, 0.9, BRICK_DARK)
-    # tower at the left end
-    tx, ty, tw = cx - L / 2 - 2.3, cy - 0.5, 4.6
-    th = 11.0
-    parts.append(box((tw, tw, th), (tx, ty, th / 2), BRICK))
-    parts.append(box((tw + 0.2, tw + 0.2, 1.1), (tx, ty, 0.55), PLINTH))
-    for z in (4.4, 7.65):
-        parts.append(box((tw + 0.14, tw + 0.14, 0.2), (tx, ty, z), SANDSTONE_PALE))
-    parts.append(box((tw + 0.5, tw + 0.5, 0.35), (tx, ty, th + 0.1), SANDSTONE_PALE))
-    pyr, prise = hip(tx, ty, tw, tw, th + 0.27, 62, 0.45, SLATE)
-    parts.append(pyr)
-    cup_z = th + 0.27 + prise
-    parts.append(box((1.5, 1.5, 1.4), (tx, ty, cup_z + 0.6), CREAM))
-    parts.append(box((1.7, 1.7, 0.15), (tx, ty, cup_z - 0.05), IRON))
-    sp, sprise = hip(tx, ty, 1.5, 1.5, cup_z + 1.3, 74, 0.1, SLATE)
-    parts.append(sp)
-    parts.append(cylinder(0.04, 1.2, (tx, ty, cup_z + 1.3 + sprise + 0.5), IRON, vertices=6))
-    for s in (-1, 1):
-        parts += arch_window(tx + s * 1.0, ty - tw / 2, 2.4, 0.9, 2.0, CREAM)
-        parts += arch_window(tx + s * 1.0, ty - tw / 2, 6.0, 0.8, 1.8, CREAM)
-    parts += arch_window(tx, ty - tw / 2, 8.8, 1.2, 1.7, CREAM)
-    parts.append(box((1.2, 1.2, 1.2), (tx, ty - tw / 2 - 0.0, th + 1.0), SLATE)) if False else None
-    # the baggage wing at the right end
-    wx = cx + L / 2 + 4.0
-    wing, wing_top = gabled(wx, cy - 0.5, 7.0, 5.6, 3.6, 38, 0.5, BRICK, SLATE)
-    parts += wing
-    parts.append(box((7.1, 5.7, 1.1), (wx, cy - 0.5, 0.55), PLINTH))
-    wf = cy - 0.5 - 2.8
-    parts += [
-        box((2.2, 0.12, 2.5), (wx - 0.8, wf - 0.06, PLATFORM_H + 1.25), TIMBER_BROWN),
-        box((0.1, 0.14, 2.5), (wx - 0.8, wf - 0.1, PLATFORM_H + 1.25), IRON),
-    ]
-    parts += arch_window(wx + 2.2, wf, 2.2, 0.9, 1.5, CREAM)
-    parts += chimney(wx + 2.6, cy - 0.5 + 1.2, wing_top - 1.4, wing_top + 0.9, 0.7, 0.7, BRICK_DARK)
-    parts += platform_canopy(wx - 3.5, wx + 3.5, wf, wf - 2.0, 3.9, METAL_ROOF, 3.5, wf - 1.8)
-    # brick paving by the building
-    parts.append(
-        box((L + 6, 1.6, 0.04), (cx, front - 0.6, PLATFORM_H + 0.02), BRICK_PAVING)
-    ) if False else None
-    # the island platform with a light canopy
-    parts += platform_canopy(
-        -30, 30, -15.9, -14.4, 4.1, METAL_ROOF, 5.0, -15.4, slope=0.2, posts_mat=IRON_GREEN
-    )
-    # a roofed footbridge crossing both tracks
-    parts += footbridge(
-        20.0, -5.0, -15.1, 5.8, 8.0, 8.0, z_a=PLATFORM_H, z_b=PLATFORM_H, roofed=True
-    )
-    parts += furniture(-46, -14, -1.4, 7.0, -5.2)
-    parts += furniture(30, 46, -1.4, 7.0, -5.2)
-    for k in range(7):
-        parts += bench(-30 + k * 10, -15.5)
-    parts += picket_fence(-50, -17, -0.9, PLATFORM_H)
-    parts += picket_fence(27, 50, -0.9, PLATFORM_H)
-    parts += picket_fence(-14, 20, 6.8, 0.0)
-    return parts
-
-
 # Level 4: Jackson, Michigan. A long one-storey wing between two-storey hipped pavilions with wide pale
 # eaves, a timber-post canopy all along the track, and a train shed over both tracks.
 def level4():
@@ -1312,8 +1118,8 @@ def plain(level, parts):
 
 BUILDS = {
     "station_l1": timber_depot,
-    "station_l2": lambda: plain(2, level2),
-    "station_l3": lambda: plain(3, level3),
+    "station_l2": lambda: skirted_station("--quick" in sys.argv),
+    "station_l3": lambda: spire_station("--quick" in sys.argv),
     "station_l4": lambda: plain(4, level4),
     "station_l5": lambda: plain(5, level5),
 }
