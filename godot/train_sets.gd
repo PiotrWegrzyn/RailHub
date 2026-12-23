@@ -168,5 +168,8 @@ func _process(_delta: float) -> void:
 		return
 	var engine: Object = train.vehicles[0]
 	var last: Object = train.vehicles[maxi(train.leading, 1) - 1]
-	var middle: Vector3 = (engine.node.position + last.node.position) / 2.0
-	scene.want_position = middle + Vector3.UP * 2.0 + scene.view_back() * scene.CAM_BACK
+	var middle: Vector3 = (engine.node.position + last.node.position) / 2.0 + Vector3.UP * 2.0
+	# Down to the ground along the view, which shows the same: how deep the camera sees is measured from there, and a train on
+	# the bridge is far above it.
+	var back: Vector3 = scene.view_back()
+	scene.want_position = middle - back * middle.y / back.y + back * scene.CAM_BACK
