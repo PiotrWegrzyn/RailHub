@@ -593,6 +593,29 @@ def flatten(t: Train) -> None:
     t.faces = faces
 
 
+def deepen(t: Train, more: float = 1.7, shade: float = 1.0, since: int = 0) -> int:
+    """Makes the paint of every face from the `since`-th on deeper and, but for white, darker, and tells how many faces there
+    are. The scene's film tones wash colours out, and this has them come out about as the old drawings showed them: measured
+    on tiles of 26 of their colours. Metal and glass stay as they are."""
+
+    def deep(rgb: tuple[float, float, float]) -> tuple[float, float, float]:
+        grey = 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2]
+        light = max(0.72, (grey / 255) ** 0.3) * shade
+        return tuple(max(0.0, min(255.0, (grey + (c - grey) * more) * light)) for c in rgb)
+
+    t.faces[since:] = [
+        (
+            corners,
+            paint._replace(rgb=deep(paint.rgb), under=paint.under and deep(paint.under))
+            if paint.finish in ("matte", "paint", "gloss")
+            else paint,
+            fine,
+        )
+        for corners, paint, fine in t.faces[since:]
+    ]
+    return len(t.faces)
+
+
 def number(
     t: Train,
     words: str,
@@ -1144,7 +1167,7 @@ def pen(t: Train, paint: Paint, fence: Fence, full: bool, seed: float) -> Bed:
                 n = 5
                 for k in range(1, n):
                     x = a + (b - a) * k / n
-                    with t.faint(BARE, 0.45):
+                    with t.faint(BARE, 0.7):
                         t.box(
                             (x - 0.022, x + 0.022),
                             tuple(sorted((s * (WIDE - 0.064), s * (WIDE - 0.036)))),
@@ -1254,12 +1277,12 @@ def pen(t: Train, paint: Paint, fence: Fence, full: bool, seed: float) -> Bed:
                 plain=True,
             )
     if fence.above:
-        z = low + fence.above
+        z, floor = low + fence.above, Paint((150, 122, 90), "matte")
         t.box(
             (-half + 0.04, half - 0.04),
             (-y0, y0),
             (z - 0.045, z - 0.004),
-            paint.shaded(0.8).towards(BARE, 0.3),
+            floor.shaded(1.04),
         )
         with t.fine():
             n = 9
@@ -1270,7 +1293,7 @@ def pen(t: Train, paint: Paint, fence: Fence, full: bool, seed: float) -> Bed:
                     (-half + 0.04, half - 0.04),
                     (v + 0.004, v + 2 * y0 / n - 0.004),
                     (z - 0.05, z),
-                    Paint((150, 122, 90), "matte").varied(rng, 0.12),
+                    floor.varied(rng, 0.12),
                     rng.uniform(0, 90),
                     0.2,
                 )

@@ -6,7 +6,8 @@ render_mode specular_disabled;
 /// they shade each other; at its foot they thin out one by one over trodden earth into the grass.
 /// UV: how far the middle of the nearest track is, and how thickly the stones lie.
 
-#include "res://shaders/ground_colour.gdshaderinc"
+#include "res://shaders/noise.gdshaderinc"
+#include "res://shaders/meadow.gdshaderinc"
 
 uniform sampler2D stones : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D relief : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -86,15 +87,15 @@ void fragment() {
 	c *= mix(vec3(1.0), vec3(1.0, 0.84, 0.70), rusty * 0.7);
 	float slow = fbm(p * 0.33);
 	c *= 0.84 + 0.34 * slow;
-	vec3 grass = ground_colour(p);
+	Turf grass = turf(p);
 	vec3 earth = vec3(0.150, 0.112, 0.062) * (0.8 + 0.4 * vnoise(p * 7.0));
 	float bare = smoothstep(0.12, 0.62, share + (vnoise(p * 3.1 + 7.0) - 0.5) * 0.5);
-	vec3 below = mix(grass, earth, bare * 0.85);
+	vec3 below = mix(grass.colour, earth, bare * 0.85);
 	below *= 1.0 - 0.25 * share;
 	ALBEDO = mix(below, c, lies);
 	vec3 n = normalize(bank + vec3(shape.x * 2.0 - 1.0, 0.0, shape.y * 2.0 - 1.0) * lies * mix(0.55, 0.9, close));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-	float seen = mix(1.0, min(shape.b * 1.45, 1.0), lies);
+	float seen = mix(mix(grass.sky, 1.0, bare * 0.85), min(shape.b * 1.45, 1.0), lies);
 	AO = seen;
 	AO_LIGHT_AFFECT = 0.0;
 	ROUGHNESS = 1.0;
@@ -110,7 +111,7 @@ void fragment() {
 		}
 		through = mix(through, 1.0 - 0.85 * shade, close);
 	}
-	lit = mix(1.0, through, lies);
+	lit = mix(mix(grass.sun, 1.0, bare * 0.85), through, lies);
 	stony = lies;
 }
 
