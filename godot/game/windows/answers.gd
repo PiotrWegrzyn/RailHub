@@ -3,6 +3,7 @@
 ## version by tools/godot/window_samples.py.
 extends RefCounted
 
+const Saves := preload("saves.gd")
 const SAMPLES := "res://game/windows/samples/"
 
 ## Which game's samples answer: "early" (June 1868) or "late" (May 1968).
@@ -20,6 +21,8 @@ static func knows(name: String) -> bool:
 
 
 static func ask(question: String, args := {}) -> Variant:
+	if question == "saves" and not samples_only:
+		return Saves.told()
 	if knows(question):
 		return Core.ask(question, args)
 	from_samples[question] = true
@@ -27,6 +30,11 @@ static func ask(question: String, args := {}) -> Variant:
 
 
 static func act(what: String, args := {}) -> Dictionary:
+	match what:
+		"save_game": return Saves.save_game(args.name)
+		"export_save": return Saves.export_save(args.name, args.path)
+		"export_milestones": return Saves.export_milestones(args.path)
+		"import_save": return Saves.import_save(args.path)
 	if knows(what):
 		return Core.act(what, args)
 	return {"ok": false, "message": "Not made yet: %s" % what}

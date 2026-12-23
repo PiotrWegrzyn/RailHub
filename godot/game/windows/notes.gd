@@ -42,6 +42,11 @@ func _ready() -> void:
 	refresh()
 
 
+## Where the cards begin, or the edge of the screen while there are none.
+func left() -> float:
+	return size.x if notes.is_empty() else size.x - MARGIN - WIDE
+
+
 ## Puts a new card over the others, unless nothing in it is worth telling.
 func add(kind: String, told: Dictionary) -> void:
 	if kind == "month" and told.stations.is_empty():
@@ -49,6 +54,14 @@ func add(kind: String, told: Dictionary) -> void:
 	notes.push_front({"kind": kind, "told": told, "seen": false})
 	while notes.size() > KEPT:
 		notes.pop_back()
+	refresh()
+
+
+## The cards a loaded game was left with.
+func take_up(kept: Variant) -> void:
+	notes = kept if kept is Array else []
+	for number in notes.size():
+		notes[number].number = -number - 1
 	refresh()
 
 

@@ -6,8 +6,6 @@ const Icons := preload("kit/icons.gd")
 const Words := preload("kit/words.gd")
 const Palette := preload("kit/palette.gd")
 const Answers := preload("answers.gd")
-const MILESTONE_DASH := " – "
-const MAX_NAME := 40
 
 
 ## The list; `picked` is called with a save's name and whether it was double-clicked.
@@ -33,20 +31,6 @@ static func show(ui: Rows, saves: Array, selected: String, picked: Callable, o :
 			words.text(Words.DOT.join([save.date, save.title].filter(func(part: String) -> bool: return part != "")), "muted", {"cut": true})
 		if number < saves.size() - 1:
 			list.line()
-
-
-static func problem(name_: String) -> String:
-	var plain := name_.strip_edges()
-	if plain == "":
-		return "Give the save a name."
-	if plain.length() > MAX_NAME:
-		return "Keep the name to %d letters." % MAX_NAME
-	var allowed := RegEx.create_from_string("^[\\w ,.'()-]+$")
-	if allowed.search(plain) == null or plain.begins_with("."):
-		return "Use letters, digits, spaces and - _ ' . , ( ) only."
-	if plain.to_lower().begins_with("autosave"):
-		return "Names starting with 'autosave' are kept for autosaves."
-	return ""
 
 
 static func loadable(saves: Array, name_: String) -> bool:
