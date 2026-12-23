@@ -5,6 +5,12 @@ extends Node3D
 const TINT: Shader = preload("res://game/map/tint.gdshader")
 
 var land: MapLand
+## How many pixels there are to each point of the screen.
+var density := 1.0:
+	set(to):
+		density = to
+		for name_: String in _layers:
+			_layers[name_].paint.set_shader_parameter("density", to)
 var _layers := {}
 var _cells: MultiMesh
 var _mates: ImageTexture
@@ -24,6 +30,7 @@ func wash(name_: String, colours: Dictionary) -> void:
 		var paint := ShaderMaterial.new()
 		paint.shader = TINT
 		paint.render_priority = 6 + _layers.size()
+		paint.set_shader_parameter("density", density)
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = _cells
 		node.material_override = paint

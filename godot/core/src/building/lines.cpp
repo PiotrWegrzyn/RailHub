@@ -465,6 +465,17 @@ std::vector<Lanes> Lines::at(Cell cell) {
     return found;
 }
 
+Path3 Lines::middle(const Track& piece) {
+    const Path line = centre_line(piece);
+    const std::vector<double> lengths = lengths_of(line);
+    const Point at = grid_.centre(piece.cell);
+    Path3 found;
+    for (std::size_t i = 0; i < line.size(); ++i)
+        found.push_back({(at.x + line[i].x) * CELL_METRES, (at.y + line[i].y) * CELL_METRES,
+                         rise(piece, lengths[i] * CELL_METRES, lengths.back() * CELL_METRES)});
+    return found;
+}
+
 std::vector<Span> Lines::spans() {
     std::set<std::pair<Cell, Ends>> seen;
     std::vector<Span> found;
