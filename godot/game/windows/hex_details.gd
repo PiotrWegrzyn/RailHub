@@ -14,8 +14,6 @@ const MADE_HELP := "Last month: how much of each good it makes buildings and sta
 const GOT_HELP := "Last month: how much it got of each good it must have, of what it needs"
 const BONUS_HELP := "Last month: how much it got of each good it can do without, of what it wants"
 const WORK_HELP := "Buildings make work when they are satisfied: all of it at 100%. It goes to the homes up to 8 cells around."
-const MAKERS := Color("7A3FA8")
-const BUYERS := Color("B8322A")
 
 ## The kinds of works whose recipes are written out.
 static var books: Dictionary = {}
@@ -27,7 +25,8 @@ var _shares: Dictionary = {}
 
 func _init() -> void:
 	stands = Stands.SIDE
-	wanted = Vector2(500, 640)
+	wanted = Vector2(500, 0)
+	most = 640.0
 
 
 func refresh() -> void:
@@ -54,9 +53,21 @@ static func _of(at: Vector2i) -> Dictionary:
 	return {
 		"title": Words.capital(ground.vegetation if ground.terrain == "land" else ground.terrain),
 		"land": Words.DOT.join([ground.relief, ground.vegetation, "%s climate" % ground.temperature, "%d m" % ground.height_m]),
-		"points": [], "others": others, "handed": [],
+		"points": null, "others": others, "handed": [],
 		"buildings": counts.keys().map(func(kind: String) -> Dictionary: return {"kind": kind, "count": counts[kind]}),
 	}
+
+
+func step_back() -> bool:
+	var drawer: Control = stage.window("shares")
+	if drawer != null:
+		drawer.close()
+	return drawer != null
+
+
+func close() -> void:
+	step_back()
+	super()
 
 
 func head() -> Dictionary:
@@ -69,13 +80,18 @@ func head() -> Dictionary:
 
 
 func build(ui: Rows) -> void:
-	if told.points.is_empty():
+	if told.points == null:
+		pass
+	elif told.points.is_empty():
 		ui.text("No points nearby", "muted small")
 	else:
 		var chips := ui.flow({"gap": 6})
 		for each in told.points:
-			chips.chip("%s %d/%d" % [Words.capital(each.name), each.here, each.nearby], {"tip": "%s points: here / nearby" % each.name})
-		chips.help(POINTS_HELP)
+			var last: bool = each == told.points[-1]
+			var place_ := chips.row({"gap": 6}) if last else chips
+			place_.chip("%s %d/%d" % [Words.capital(each.name), each.here, each.nearby], {"tip": "%s points: here / nearby" % each.name})
+			if last:
+				place_.help(POINTS_HELP)
 	if told.buildings.is_empty() and told.others.is_empty():
 		ui.text("Nothing built here", "muted")
 	for row in told.buildings:
@@ -100,7 +116,7 @@ func _building(ui: Rows, row: Dictionary) -> void:
 	if row.get("miracle", false):
 		name_.text("MIRACLE: always 100%!", "gain")
 	elif row.has("mood"):
-		name_.text(row.mood, "muted" if percent == null else "loss" if row.unsatisfied else "gain")
+		name_.text(row.mood, "", {"colour": Palette.MUTED if percent == null else Palette.MOODS.get(row.mood, Palette.OLIVE)})
 	if percent != null and not row.get("miracle", false):
 		var meter := side.row({"gap": 6})
 		meter.meter(percent, Palette.CHERRY if row.get("unsatisfied", false) else Palette.MADE_FILL, "%s satisfied" % Words.percent(percent), {"past": Palette.OLIVE,
@@ -279,9 +295,9 @@ func _good_here(ui: Rows) -> void:
 	if found.makers.is_empty() and found.buyers.is_empty():
 		ui.text("Nothing here makes or wants it.", "muted")
 	for each in found.makers:
-		ui.text("%s made %s, left over %s" % [each.kind, _amount(each.made), _amount(each.left)], "", {"wrap": true, "colour": MAKERS})
+		ui.text("%s made %s, left over %s" % [each.kind, _amount(each.made), _amount(each.left)], "", {"wrap": true, "colour": Palette.MAKERS_INK})
 	for each in found.buyers:
-		ui.text("%s wants %s %s, got %s, short of %s" % [each.kind, _amount(each.wanted), each.need, _amount(each.got), _amount(maxf(each.wanted - each.got, 0.0))], "", {"wrap": true, "colour": BUYERS})
+		ui.text("%s wants %s %s, got %s, short of %s" % [each.kind, _amount(each.wanted), each.need, _amount(each.got), _amount(maxf(each.wanted - each.got, 0.0))], "", {"wrap": true, "colour": Palette.BUYERS_INK})
 	for each in found.nearby:
 		ui.text("%s: %s from sellers nearby, %s from stations" % [each.need, _amount(each.nearby), _amount(maxf(each.got - each.nearby, 0.0))], "muted small", {"wrap": true})
 

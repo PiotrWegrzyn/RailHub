@@ -6,9 +6,12 @@ from typing import Any
 import numpy as np
 
 from asked.base import Asked, cell, key
+from railroads.sim.clock import MONTH_NAMES
 from railroads.sim.constructions import Building
+from railroads.sim.events import EVENTS
 from railroads.sim.goods import MIRACLES
 from railroads.sim.goods_map import cell_good, good_map, goods_totals
+from railroads.sim.happenings import changes_of
 from railroads.sim.ports import SHIP_WAGONS, SHIPS, STORE_MONTHS
 from railroads.sim.trade import Satisfaction
 from railroads.ui.hex_rows import Flow, Part, describe
@@ -208,7 +211,7 @@ def ports(asked: Asked) -> dict[str, Any]:
             "ships": [
                 {
                     "good": good.value,
-                    "to": cell(to),
+                    "to_cell": cell(to),
                     "held": port.store.get(good, 0.0),
                     "room": STORE_MONTHS * every.load(good),
                 }
@@ -222,7 +225,7 @@ def ports(asked: Asked) -> dict[str, Any]:
                 {"good": good.value, "tier": tier.value} for good, tier in every.pick_choices()
             ],
             "ship_choices": [good.value for good in every.ship_choices()],
-            "targets": [cell(other) for other in controlled if other != at],
+            "target_cells": [cell(other) for other in controlled if other != at],
         }
     return answers
 
@@ -252,11 +255,29 @@ def month_changes(asked: Asked) -> dict[str, Any]:
     return {"": None}
 
 
+def headlines(asked: Asked) -> dict[str, Any]:
+    """The newest pieces of history up to the game's year."""
+    past = [event for event in EVENTS if event.year <= asked.game.growth.year]
+    return {
+        "": [
+            {
+                "date": f"{MONTH_NAMES[event.month]} {event.year}",
+                "title": event.title,
+                "story": event.story,
+                "changes": list(changes_of(event)),
+                "big": False,
+            }
+            for event in sorted(past, key=lambda each: -each.year)[:3]
+        ]
+    }
+
+
 QUESTIONS = {
     "cell": cells,
     "goods_map": goods_map,
     "good_map": one_good,
     "good_in_cell": good_in_cell,
     "port": ports,
+    "headlines": headlines,
     "month_changes": month_changes,
 }

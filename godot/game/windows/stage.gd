@@ -19,6 +19,8 @@ signal tool_taken(tool: String, args: Dictionary)
 ## The player wants the map tinted by a lens: "satisfaction", "towns", "goods" (`good_shown`), "wires" or ""
 ## for none.
 signal lens_picked(lens: String)
+## Cells to outline on the map: what a search found or a month changed; none to clear them.
+signal outlined(cells: Array)
 ## The player leaves for the main menu.
 signal left
 ## The player wants a save loaded in place of this game.
@@ -62,6 +64,8 @@ var bar: Control
 ## The build bar and the corner of the map, once a game is on.
 var build: Control
 var corner: Control
+## The cards at the right edge telling what happened.
+var notes: Control
 ## The good the goods lens shows, and whether where it is left over and short of or all made and wanted.
 var good_shown := ""
 var gaps_shown := true
@@ -70,6 +74,7 @@ var _windows: Control
 var _over: Control
 var _tips: Control
 var _open: Dictionary = {}
+var _outlined: Array = []
 var _soon := false
 
 
@@ -105,6 +110,9 @@ func furnish() -> void:
 	corner = load("res://game/windows/map_corner.gd").new()
 	corner.stage = self
 	_under.add_child(corner)
+	notes = load("res://game/windows/notes.gd").new()
+	notes.stage = self
+	_under.add_child(notes)
 
 
 ## The camera over the map, or null where no map is shown.
@@ -143,6 +151,12 @@ func look_at(cell: Vector2i) -> void:
 	var camera := _camera()
 	if camera != null:
 		camera.span = minf(camera.span, VISIT)
+
+
+func outline(cells: Array) -> void:
+	if cells != _outlined:
+		_outlined = cells
+		outlined.emit(cells)
 
 
 func zoom(by: int) -> void:
@@ -308,7 +322,7 @@ func _process(_delta: float) -> void:
 		var there := window(name_)
 		if there != null:
 			there.refresh()
-	for part in [bar, build, corner]:
+	for part in [bar, build, corner, notes]:
 		if part != null:
 			part.refresh()
 
