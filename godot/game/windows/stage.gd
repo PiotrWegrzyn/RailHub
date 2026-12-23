@@ -17,6 +17,8 @@ signal looked_at(cell: Vector2i)
 signal tool_taken(tool: String, args: Dictionary)
 ## The player leaves for the main menu.
 signal left
+## The player wants a save loaded in place of this game.
+signal load_wanted(name_: String)
 
 ## The windows by the names they are opened by.
 const WINDOWS := {
@@ -38,6 +40,9 @@ const WINDOWS := {
 	"land": "land_dialog.gd",
 	"gallery": "gallery.gd",
 }
+
+## The keys opening windows.
+const KEYS := {KEY_H: "help", KEY_Y: "boards", KEY_G: "reports", KEY_F5: "saves", KEY_T: "trains", KEY_S: "stations", KEY_F: "search"}
 
 ## Whether windows come and go at once, as pictures of them want.
 var still := false
@@ -164,6 +169,24 @@ func open_list(field: Control, list: Array, now: Variant, picked: Callable) -> v
 	made.now = now
 	made.picked = picked
 	_over.add_child(made)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event.pressed or bar == null:
+		return
+	if event.keycode == KEY_ESCAPE and not event.echo:
+		escape()
+	elif event.keycode in KEYS and not event.echo and not event.is_command_or_control_pressed():
+		toggle(KEYS[event.keycode])
+	elif event.keycode == KEY_SPACE and not event.echo:
+		bar.pause()
+	elif event.keycode in [KEY_MINUS, KEY_KP_SUBTRACT]:
+		bar.faster(-1)
+	elif event.keycode in [KEY_EQUAL, KEY_KP_ADD]:
+		bar.faster(1)
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 ## Tells the player what just happened, on a plate under the bar's board.

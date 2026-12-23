@@ -391,9 +391,11 @@ func slider(value: float, low: float, high: float, changed: Callable, o := {}) -
 			acted())
 		return fresh, {"fill": true, "height": 22.0}.merged(o, true))
 	made.set_meta("action", changed)
+	made.set_block_signals(true)
 	made.min_value = low
 	made.max_value = high
 	made.step = o.get("step", 1.0)
+	made.set_block_signals(false)
 	made.editable = not o.get("off", false)
 	if not made.has_focus() and made.value != value:
 		made.set_value_no_signal(value)
