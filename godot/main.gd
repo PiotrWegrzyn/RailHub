@@ -481,7 +481,7 @@ func _ground(lines: Array[Curve3D]) -> ShaderMaterial:
 		grid = {"grid_on": not "grid" in off, "grid_centre": Vector2(sq_centre.x, sq_centre.z), "half_extent": sq_cells * cm / 2.0, "small_size": slot, "big_size": cm}
 	var short: Array = town_cells.duplicate() if squares and not layout.is_empty() else []
 	for c: Vector2i in layout:
-		if squares and not layout[c].b.is_empty() and layout[c].b[0][0] == "orchard":
+		if squares and not layout[c].b.is_empty() and layout[c].b[0][0] in ["orchard", "district"]:
 			short.append(c)
 	add_child(meadow)
 	meadow.sun = sun_way()
@@ -535,9 +535,12 @@ func _no_grass(lines: Array[Curve3D]) -> Array:
 	for c: Vector2i in layout:
 		if town_cells.has(c) or layout[c].b.is_empty():
 			continue
+		if layout[c].b[0][0] == "district":
+			keep.append(box.call(Vector2(c) * cm, Vector2(c) * cm + Vector2(cm + slot, cm + slot)))
+			continue
 		var yard := Vector2(c) * cm + Vector2(0.0, slot)
 		keep.append(box.call(yard + Vector2(3.0, 1.0), yard + Vector2(cm - 3.0, 17.0)))
-		if layout[c].b[0][0] not in ["orchard", "chicken_farm"]:
+		if layout[c].b[0][0] != "chicken_farm":
 			keep.append(box.call(yard + Vector2(2.0, 18.5), Vector2(c) * cm + Vector2(cm - 2.0, cm - 2.0)))
 	for stop: Array in stops:
 		var room := _stop_box(stop)
