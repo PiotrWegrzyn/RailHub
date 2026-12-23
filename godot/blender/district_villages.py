@@ -494,7 +494,7 @@ def village_round_a_green() -> District:
         ("countrywoman", "y", 76.5, 100.0, True),
         ("boy", "y", 76.5, 126.0, True),
         ("cowherd", "x", 76.5, 118.0, False),
-        ("rider", "x", 76.5, 96.0, True),
+        ("rider", "x", 76.5, 87.0, True),
         ("farmer", "y", 4.5, 50.0, True),
         ("shepherd", "x", 148.5, 58.0, True),
         ("farmer", "x", 148.5, 118.0, False),
