@@ -42,13 +42,25 @@ const FIELDS := {
 	"silk farm": {"crop": "6f9448", "soil": "7a6440", "apart": 0.0, "stead": "barn", "trees": ["plum", "hazel"]},
 }
 
+## Where in the yard of each farmstead its buildings stand, as circles: how far along it from the model's middle, how far
+## before that and how far each reaches, in metres.
+const YARDS := {
+	"farmstead_chicken": [Vector3(-25, 0, 6), Vector3(-6, -1, 5), Vector3(24, -3, 5)],
+	"farmstead_hops": [Vector3(-21, -1, 8), Vector3(-8, -1, 8), Vector3(12, -3, 8)],
+	"farmstead_maize": [Vector3(-14, -1, 8), Vector3(-1, -1, 8), Vector3(12, -1, 8), Vector3(24, -1, 8)],
+	"farmstead_orchard": [Vector3(-19, -3, 7), Vector3(-10, -3, 7), Vector3(12, -1, 7)],
+	"farmstead_potato": [Vector3(-25, -2, 7), Vector3(-15, -2, 7), Vector3(15, -2, 7)],
+	"farmstead_wheat": [Vector3(-8, -2, 8), Vector3(3, -2, 7), Vector3(12, -2, 5)],
+	"barn": [Vector3(-3, 0, 7), Vector3(6, 0, 7), Vector3(16, 0, 7)],
+}
+
 ## Those that work among the trees; round everything else the woods are cleared.
 const IN_THE_WOODS: Array[String] = ["logging camp", "trapper"]
 
 ## How big a plain box is by how many sixths of a cell a building takes: across, up and deep.
 const BOXES := {1: Vector3(11, 8, 9), 2: Vector3(20, 9, 13), 3: Vector3(42, 11, 17), 6: Vector3(50, 13, 34)}
 ## How far from its middle a minor river keeps off, by how many sixths it takes, and how far trees do.
-const DRY := {1: 8.0, 2: 11.0, 3: 15.0, 6: 10.0}
+const DRY := {1: 8.0, 2: 11.0, 3: 15.0, 6: 20.0}
 const KEEPS_OFF := {1: 11.0, 2: 15.0, 3: 23.0, 6: 46.0}
 
 static var _looks := {}

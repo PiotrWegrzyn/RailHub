@@ -223,28 +223,24 @@ func _sow(cell: Vector2i, kind: String) -> void:
 		named.get_or_add(cell, []).append([kind, where.origin + stead + Vector3(0, 14, 0)])
 
 
-## Circles over what a building stands on, [middle, how far] in metres, for a minor river to keep off: a farmyard
-## is long.
-func feet(kind: String, middle: Vector2, space: int) -> Array:
-	var dry: float = MapKinds.DRY[space]
+## Circles over what a building stands on, the x and y of the middle of each and how far it reaches, in metres, for a
+## minor river to keep off.
+func feet(kind: String, middle: Vector2, space: int) -> PackedVector3Array:
 	if not MapKinds.FIELDS.has(kind):
-		return [[middle, dry]]
-	var field: Dictionary = MapKinds.FIELDS[kind]
-	var found := []
-	for spot in _yard(field):
-		found.append([middle + spot, dry])
+		return PackedVector3Array([Vector3(middle.x, middle.y, MapKinds.DRY[space])])
+	var found := PackedVector3Array()
+	for one in _yard(MapKinds.FIELDS[kind]):
+		found.append(one + Vector3(middle.x, middle.y, 0.0))
 	return found
 
 
-## Places along the yard of a farmstead where it stands by itself, from the middle of its cell.
-static func _yard(field: Dictionary) -> PackedVector2Array:
+## The same over the buildings of a farmstead where it stands by itself, from the middle of its cell.
+static func _yard(field: Dictionary) -> PackedVector3Array:
 	var way := _stead_way(field)
-	var found := PackedVector2Array()
-	var foot := Models.mesh(field.stead).get_aabb() if Models.has(field.stead) else AABB(Vector3(-8, 0, -6), Vector3(16, 8, 12))
-	var many := maxi(1, roundi(foot.size.x / 14.0))
-	for k in many:
-		var at := way * (STEAD_AT + Vector3(foot.position.x + foot.size.x * (k + 0.5) / many, 0.0, foot.get_center().z))
-		found.append(Vector2(at.x, at.z))
+	var found := PackedVector3Array()
+	for one: Vector3 in MapKinds.YARDS[field.stead]:
+		var at := way * (STEAD_AT + Vector3(one.x, 0.0, one.y))
+		found.append(Vector3(at.x, at.z, one.z))
 	return found
 
 
@@ -271,24 +267,25 @@ func _clear_stead(i: int, field: Dictionary, lines: Array[PackedVector2Array]) -
 		return best
 	var way := _stead_way(field)
 	var yard := _yard(field)
+	var brooks := land.brooks_of(i)
 	var least := INF
-	for aside: float in [0.0, 5.0, -5.0, 10.0, -10.0, 15.0, -15.0, 20.0, -20.0]:
+	for aside: float in [0.0, 4.0, -4.0, 8.0, -8.0, 12.0, -12.0, 16.0, -16.0, 20.0, -20.0]:
 		var by := way * Vector3(aside, 0.0, 0.0)
-		var wet := absf(aside) * 0.01
-		for spot in yard:
-			var at := spot + Vector2(by.x, by.z)
+		var wet := absf(aside) * 0.02
+		for one in yard:
+			var at := Vector2(one.x + by.x, one.y + by.z)
 			if not Geometry2D.is_point_in_polygon(at * 1.15, land.corners):
-				wet += 2.0
-			for pair: Array in land.brooks_of(i):
+				wet += 4.0
+			for pair: Array in brooks:
 				var room := INF
 				for n in pair[0].size():
 					room = minf(room, at.distance_to((pair[0][n] + pair[1][n]) / 2.0))
-				wet += maxf(1.0 - room / 13.0, 0.0)
+				wet += maxf(one.z + MapLand.STREAM_WIDE + 1.0 - room, 0.0)
 			for line in lines:
 				var room := INF
 				for place in line:
 					room = minf(room, at.distance_to(place - land.centres[i]))
-				wet += 3.0 * maxf(1.0 - room / 10.0, 0.0)
+				wet += 3.0 * maxf(one.z + OFF_TRACK - room, 0.0)
 		if wet < least:
 			least = wet
 			best = STEAD_AT + Vector3(aside, 0.0, 0.0)

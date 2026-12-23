@@ -20,6 +20,9 @@ const LEVEL_BESIDE := Vector2(7.6, 21.0)
 const LAPPED := 1.0006
 const STREAM_WIDE := 4.0
 const STREAM_BANK := 7.5
+## In how many ways a minor river may bend by chance, and in how many directions more, near and far, to keep off buildings.
+const BENDS := 14
+const WAYS_ROUND := 12
 
 const DRY_LAND := 0
 const WOODED := 2
@@ -630,25 +633,29 @@ func _brooks(i: int, bend: Vector2) -> Array[Array]:
 	return found
 
 
-## One of the ways a minor river may bend through a cell.
+## One of the ways a minor river may bend through a cell, the later ones the wider.
 func _bend(i: int, choice: int) -> Vector2:
+	if choice >= BENDS:
+		return Vector2.from_angle(TAU * choice / WAYS_ROUND) * (12.0 + 8.0 * ((choice - BENDS) / WAYS_ROUND))
 	var at := centres[i] + Vector2(3.1, 5.7) * choice
 	return Vector2(_chance(at) - 0.5, _chance(at + Vector2(3, 5)) - 0.5) * (16.0 if choice == 0 else 34.0)
 
 
-## Has the minor river of a cell bend clear of what stands there, circles of [middle, how far] in metres.
-func bend_round(i: int, circles: Array) -> void:
+## Has the minor river of a cell bend clear of what stands there: circles, the x and y of the middle of each and how far it
+## reaches, in metres.
+func bend_round(i: int, circles: PackedVector3Array) -> void:
 	if streams[i] == 0:
 		return
 	var best := _bend(i, 0)
 	var most := -INF
-	for choice in 14 if not circles.is_empty() else 0:
+	for choice in BENDS + 2 * WAYS_ROUND if not circles.is_empty() else 0:
 		var bend := _bend(i, choice)
 		var room := INF
 		for pair: Array in _brooks(i, bend):
 			for n in pair[0].size():
-				for circle: Array in circles:
-					room = minf(room, ((pair[0][n] + pair[1][n]) / 2.0 + centres[i]).distance_to(circle[0]) - circle[1])
+				var spot: Vector2 = (pair[0][n] + pair[1][n]) / 2.0 + centres[i]
+				for circle in circles:
+					room = minf(room, spot.distance_to(Vector2(circle.x, circle.y)) - circle.z)
 		if room > most + 0.5:
 			most = room
 			best = bend
