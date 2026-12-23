@@ -142,6 +142,12 @@ class Way:
 		var p: Array = pieces[k]
 		return runs[p[0]].heading(p[1] + (d - starts[k]) * signf(p[2] - p[1])) * signf(p[2] - p[1])
 
+	## How high over level ground the track lies there.
+	func height(d: float) -> float:
+		var k := piece(d)
+		var p: Array = pieces[k]
+		return runs[p[0]].height(p[1] + (d - starts[k]) * signf(p[2] - p[1]))
+
 	## How far along the way a place on a run lies, or minus one.
 	func along(run: int, s: float) -> float:
 		for k in pieces.size():
@@ -998,12 +1004,16 @@ func _faded(train: Train) -> float:
 
 ## Where a vehicle stands: held to the rails at two places, so that it turns with the track under it.
 func placed(train: Train, v: Vehicle) -> Transform3D:
-	var a := train.way.point(train.head - v.back(v.pivots.x))
-	var b := train.way.point(train.head - v.back(v.pivots.y))
-	var ahead := (a - b).normalized()
-	var middle := (a + b) / 2.0 - ahead * (v.pivots.x + v.pivots.y) / 2.0
-	var x := Vector3(ahead.x, 0.0, ahead.y)
-	return Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), Vector3(middle.x, track.TOP, middle.y))
+	var front := train.head - v.back(v.pivots.x)
+	var rear := train.head - v.back(v.pivots.y)
+	var a := train.way.point(front)
+	var b := train.way.point(rear)
+	var at := Vector3(a.x, train.way.height(front), a.y)
+	var behind := Vector3(b.x, train.way.height(rear), b.y)
+	var x := (at - behind).normalized()
+	var side := x.cross(Vector3.UP).normalized()
+	var middle := (at + behind) / 2.0 - x * (v.pivots.x + v.pivots.y) / 2.0
+	return Transform3D(Basis(x, side.cross(x), side), middle + Vector3.UP * track.TOP)
 
 
 func _lay_smoke() -> void:
