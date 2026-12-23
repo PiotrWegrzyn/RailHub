@@ -1,0 +1,14 @@
+{
+"SHARES":1000,
+"LOT":100,
+"LOTS":[100,200,600],
+"CONTROL":0.6,
+"OWNED_CHANCE":1.0,
+"PAYBACK_YEARS":10,
+"PRICE_BY_SATISFACTION":[[0.0,0.6666666666666666],[1.0,1.0],[2.0,2.0]],
+"MOST_PRICED":2.0,
+"HOLD_MONTHS":60,
+"COMPANY":"The Trains Corp",
+"POWER_PLANT_PRICE":2000000.0,
+"POWER_PLANTS":["diesel power plant","gas power plant","power plant"]
+}
