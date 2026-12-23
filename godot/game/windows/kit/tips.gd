@@ -1,0 +1,82 @@
+## Shows what the thing under the mouse says of itself: its "tip", words or a function filling the tip's
+## box (kit/rows.gd), or what its `tip_at` says of the place the mouse is on.
+extends Control
+
+const Rows := preload("rows.gd")
+const Look := preload("look.gd")
+const Palette := preload("palette.gd")
+const WIDEST := 440.0
+const DELAY := 0.06
+
+var _card: PanelContainer
+var _box: VBoxContainer
+var _on: Control
+var _since := 0.0
+## Where to say the mouse is, for pictures of the windows taken with none.
+var pretended := Vector2(-1, -1)
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_card = PanelContainer.new()
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_card.add_theme_stylebox_override("panel", Look.plate(Color("FDFAF5"), Color("F6F0E6"), Color("B98D5F"), Color("8F6A45"), 8.0, 1.4, 0.5, Vector2(12, 8)))
+	_box = VBoxContainer.new()
+	_box.add_theme_constant_override("separation", 3)
+	_card.add_child(_box)
+	_card.hide()
+	add_child(_card)
+
+
+func _process(delta: float) -> void:
+	var under := get_viewport().gui_get_hovered_control() if pretended.x < 0.0 else _under(get_parent(), pretended)
+	while under != null and not under.has_meta("tip") and not under.has_method("tip_at"):
+		under = under.get_parent() as Control
+	if under == null or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and pretended.x < 0.0:
+		_card.hide()
+		_on = null
+		return
+	if under != _on:
+		_since = 0.0 if not _card.visible else DELAY
+		_on = under
+	_since += delta
+	if _since < DELAY and pretended.x < 0.0:
+		return
+	var tip: Variant = under.get_meta("tip") if under.has_meta("tip") else under.tip_at(_mouse() - under.global_position)
+	if tip is String and tip == "" or tip == null:
+		_card.hide()
+		return
+	var ui := Rows.of(_box)
+	if tip is Callable:
+		tip.call(ui)
+	else:
+		var words: String = tip
+		var width := 0.0
+		for line in words.split("\n"):
+			width = maxf(width, Look.regular().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x)
+		ui.text(words, "", {"wrap": true, "size": 14, "width": minf(ceilf(width) + 2.0, WIDEST)})
+	ui.done()
+	_card.show()
+	_card.reset_size()
+	var room := size - _card.size - Vector2(6, 6)
+	var at := _mouse() + Vector2(14, 18)
+	if at.y > room.y:
+		at.y = _mouse().y - _card.size.y - 10.0
+	_card.position = Vector2(clampf(at.x, 6.0, maxf(room.x, 6.0)), clampf(at.y, 6.0, maxf(room.y, 6.0)))
+
+
+func _mouse() -> Vector2:
+	return get_global_mouse_position() if pretended.x < 0.0 else pretended
+
+
+static func _under(from: Control, at: Vector2) -> Control:
+	for number in range(from.get_child_count() - 1, -1, -1):
+		var child := from.get_child(number) as Control
+		if child != null and child.is_visible_in_tree():
+			var deeper := _under(child, at)
+			if deeper != null:
+				return deeper
+	if from.mouse_filter != Control.MOUSE_FILTER_IGNORE and from.get_global_rect().has_point(at) and not from.clip_contents:
+		return from
+	return null
