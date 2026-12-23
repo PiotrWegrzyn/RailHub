@@ -47,6 +47,8 @@ var from: Variant = null
 ## The way the player turned what is being placed, by its place among the ways; none while it takes the
 ## one it has there by itself.
 var turned: Variant = null
+## What keeps a click on a cell with a tool, or none for "", from doing anything, in words, or "": the tutorial's.
+var refuses := func(_tool: String, _cell: Vector2i, _button: MouseButton) -> String: return ""
 ## A station whose reach the map shows while its window is open.
 var opened: Variant = null:
 	set(to):
@@ -101,6 +103,18 @@ func turn(by: int) -> void:
 func _stop() -> void:
 	from = null
 	turned = null
+
+
+## Gives up what is half built, the track begun before the tool itself; whether there was anything to give up.
+func give_up() -> bool:
+	if tool == "":
+		return false
+	if from != null:
+		_stop()
+		_stale = true
+	else:
+		_put_down()
+	return true
 
 
 func _put_down() -> void:
@@ -182,6 +196,10 @@ func _asked() -> Dictionary:
 
 
 func _noted(quote: Dictionary) -> String:
+	if tool == "station" and _over != null:
+		var refused: String = refuses.call(tool, _over, MOUSE_BUTTON_NONE)
+		if refused != "":
+			return refused
 	if quote.is_empty():
 		return ""
 	var price: Variant = quote.price
@@ -256,7 +274,7 @@ func _show_reach() -> void:
 		if focus == null and placed:
 			focus = _over
 	if focus == null and not placed:
-		focus = opened
+		focus = args.station if tool in ["platform", "facility"] else opened
 	var wanted: Variant = null if focus == null else [focus, placed]
 	if wanted == _reach_of and wanted != null:
 		return
@@ -290,6 +308,10 @@ func _click(cell: Variant, button: MouseButton) -> void:
 	if _is_locked(cell):
 		if button == MOUSE_BUTTON_LEFT:
 			land_picked.emit(cell)
+		return
+	var refused: String = refuses.call(tool, cell, button)
+	if refused != "":
+		told.emit(refused, true)
 		return
 	_over = cell
 	_stale = true
@@ -352,8 +374,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if event.keycode == KEY_Q and placing():
 		turn(1)
-	elif event.keycode == KEY_ESCAPE:
-		_put_down()
-	else:
+	elif event.keycode != KEY_ESCAPE or not give_up():
 		return
 	get_viewport().set_input_as_handled()

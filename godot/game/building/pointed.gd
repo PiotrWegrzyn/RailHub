@@ -38,7 +38,11 @@ var placing := false:
 			placing = to
 			_since = FILLED_EVERY
 ## A window telling of a place stands where the card would.
-var covered := false
+var covered := false:
+	set(to):
+		if to != covered:
+			covered = to
+			_since = FILLED_EVERY
 var _shares := {}
 var _shares_seen := {}
 var _strip: PanelContainer

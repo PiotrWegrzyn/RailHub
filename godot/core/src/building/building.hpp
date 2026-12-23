@@ -103,6 +103,14 @@ private:
     Room room_;
     std::unique_ptr<Planner> planner_;
     const Grid* planner_grid_ = nullptr;  // the grid it was made for
+    // The way found last, as what it costs, how it would look and laying it are asked for one after another.
+    struct Found {
+        Cell start, end;
+        TrackWish wish;
+        int built = 0, land = 0;
+        std::optional<Route> route;
+    };
+    std::optional<Found> found_;
     int anger_ = 0;
     std::vector<std::pair<std::string, std::string>> news_;
 };

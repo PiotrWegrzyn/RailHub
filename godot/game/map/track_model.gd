@@ -6,12 +6,19 @@ const GROUND_OF_ITS_OWN := "res://shaders/meadow.gdshaderinc"
 const GROUND_HERE := "res://game/map/turf.gdshaderinc"
 ## How far past a cell's edge track is laid to meet the next cell's, whose first point may lie as far in.
 const OVER := 0.25
-const MAST_EVERY := 36.0
 const WIRE_UP := 5.6
+## How far in from where they stop wires are held by a mast, or from the end of the track there; how far it stands
+## beside the track, and how far out the stay holding it reaches.
+const ANCHOR_IN := 10.7
+const BESIDE_STOP := 1.1
+const MAST_ASIDE := 3.0
+const STAY := 6.4
 
 static var shared := {}
 
-var electric := false
+## For each run with wires over it, past which of its ends they go on.
+var _wired := {}
+var _stops := []
 
 
 ## The parts made, each [mesh or multimesh, material, layer, whether it throws a shadow].
@@ -29,7 +36,7 @@ func parts() -> Array:
 			layer = one.get_meta("layer")
 		var base: Resource = one.multimesh if one is MultiMeshInstance3D else one.mesh
 		found.append([base, one.material_override, layer, one.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF])
-	return found
+	return found + _stops
 
 
 ## Lays a cell's track as "track_lines" gives it.
@@ -39,8 +46,9 @@ func lay_cell(pieces_there: Array) -> void:
 	for piece: Dictionary in pieces_there:
 		if piece.bed == "tunnel":
 			continue
-		electric = electric or piece.electric
 		for k in piece.paths.size():
+			if piece.electric:
+				_wired[lines.size()] = piece.wired_on
 			lines.append(_curve(piece.paths[k], piece.open))
 			ends_open.append(piece.open if k < piece.width else [false, false])
 	rng.seed = 1850
@@ -63,8 +71,9 @@ func lay_cell(pieces_there: Array) -> void:
 		_plain_sleepers(run)
 	for key: Vector2i in pieces:
 		_make(pieces[key])
-	if electric:
+	if not _wired.is_empty():
 		_wire()
+	_stops = MapStops.across(pieces_there, BED)
 
 
 ## Where two tracks part so close to the cell's edge that their rails never cross in it, both are laid whole.
@@ -118,6 +127,7 @@ func _off(run: Run, s: float, p: Vector2) -> float:
 
 ## Makes the materials all track shares, unless they are there.
 static func dress() -> void:
+	_cube()
 	if shared.is_empty():
 		var one: Node = load("res://game/map/track_model.gd").new()
 		one._dress()
@@ -142,41 +152,73 @@ func _dress() -> void:
 	shared = stuff
 
 
-## Plain masts beside the outer tracks with an arm over each, and a wire over every track.
+## Plain masts beside the outer tracks with an arm over each, a wire over every track that has one, and where the
+## wires stop a taller mast that holds them, with a stay down to the ground.
 func _wire() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var cube := BoxMesh.new()
-	var bar := func(from: Vector3, to: Vector3, thick: float) -> void:
-		var way := (to - from).normalized()
-		var side := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized()
-		var lies := Basis(side * thick, way.cross(side) * -thick, way * from.distance_to(to))
-		st.append_from(cube, 0, Transform3D(lies, (from + to) / 2.0))
-	for run in runs:
-		var steps := maxi(1, int(run.length() / 6.0))
-		for k in steps:
-			var s := run.length() * k / steps
-			var e := run.length() * (k + 1) / steps
-			var a := run.point(s)
-			var b := run.point(e)
-			bar.call(Vector3(a.x, run.height(s) + WIRE_UP, a.y), Vector3(b.x, run.height(e) + WIRE_UP, b.y), 0.05)
-		var at := run.length() / 2.0
-		var mid := run.point(at)
-		var aside := right(run.heading(at))
-		var out := 0.0
-		for side: float in [1.0, -1.0]:
-			var free := true
-			for other in runs:
-				if other != run and _off(other, _nearest(other, mid + aside * side * 3.0), mid + aside * side * 3.0) < 2.3:
-					free = false
-			if free:
-				out = side * 3.0
-				break
-		if out != 0.0:
-			var foot := mid + aside * out
-			var up := run.height(at)
-			bar.call(Vector3(foot.x, up, foot.y), Vector3(foot.x, up + WIRE_UP + 1.2, foot.y), 0.24)
-			bar.call(Vector3(foot.x, up + WIRE_UP + 0.7, foot.y), Vector3(mid.x, up + WIRE_UP + 0.1, mid.y), 0.09)
+	for k: int in _wired:
+		var run := runs[k]
+		var on: Array = _wired[k]
+		var from := 0.0 if on[0] else BESIDE_STOP if run.open_start else ANCHOR_IN
+		var to := run.length() - (0.0 if on[1] else BESIDE_STOP if run.open_end else ANCHOR_IN)
+		var steps := maxi(1, int((to - from) / 6.0))
+		for step in steps:
+			_beam_to(st, _over(run, lerpf(from, to, step / float(steps))), _over(run, lerpf(from, to, (step + 1) / float(steps))), 0.05)
+		var masts := [[(from + to) / 2.0, 0.0, false]]
+		if not on[0]:
+			masts.append([from, -1.0, run.open_start])
+		if not on[1]:
+			masts.append([to, 1.0, run.open_end])
+		for mast: Array in masts:
+			_mast(st, run, mast[0], mast[1], mast[2])
 	var one := _add(st.commit(), "mast")
 	one.set_meta("layer", MapLayers.TRACK_BED)
 	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func _over(run: Run, s: float) -> Vector3:
+	var at := run.point(s)
+	return Vector3(at.x, run.height(s) + WIRE_UP, at.y)
+
+
+## A mast on whichever side of a track has room for one; one that holds the wires where they stop runs `out`
+## along the track with its stay, unless the track ends there too.
+func _mast(st: SurfaceTool, run: Run, s: float, out: float, by_stop: bool) -> void:
+	var mid := run.point(s)
+	var aside := right(run.heading(s))
+	for side: float in [1.0, -1.0]:
+		var foot := mid + aside * side * MAST_ASIDE
+		var free := true
+		for other in runs:
+			if other != run and _off(other, _nearest(other, foot), foot) < 2.3:
+				free = false
+		if not free:
+			continue
+		var ground := Vector3(foot.x, run.height(s), foot.y)
+		var tall := WIRE_UP + (1.2 if out == 0.0 else 2.6)
+		_beam_to(st, ground, ground + Vector3.UP * tall, 0.24 if out == 0.0 else 0.34)
+		if out == 0.0:
+			_beam_to(st, ground + Vector3.UP * (WIRE_UP + 0.7), _over(run, s) + Vector3.UP * 0.1, 0.09)
+		else:
+			_beam_to(st, ground + Vector3.UP * (WIRE_UP + 0.4), _over(run, s), 0.05)
+			if not by_stop:
+				var way := run.heading(s) * out * STAY
+				_beam_to(st, ground + Vector3.UP * (tall - 0.2), ground + Vector3(way.x, 0.0, way.y), 0.06)
+		return
+
+
+static func _beam_to(st: SurfaceTool, from: Vector3, to: Vector3, thick: float) -> void:
+	var way := (to - from).normalized()
+	var side := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized()
+	var lies := Basis(side * thick, way.cross(side) * -thick, way * from.distance_to(to))
+	st.append_from(_cube(), 0, Transform3D(lies, (from + to) / 2.0))
+
+
+static var _unit: BoxMesh
+
+
+static func _cube() -> BoxMesh:
+	if _unit == null:
+		_unit = BoxMesh.new()
+	return _unit

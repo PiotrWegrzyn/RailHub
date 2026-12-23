@@ -149,7 +149,10 @@ std::optional<Route> Works::plan(Cell start, Cell end, TrackWish wish) {
     wish.open.clear();
     for (const Bridge one : all_of<Bridge>())
         if (game_.module<Boards>().bridge_open(one)) wish.open.push_back(one);
-    return planner_->plan(start, end, wish);
+    const int built = game_.built.version(), land = game_.land.version;
+    if (!found_ || found_->start != start || found_->end != end || found_->built != built || found_->land != land || found_->wish != wish)
+        found_ = {start, end, wish, built, land, planner_->plan(start, end, wish)};
+    return found_->route;
 }
 
 void Works::pay_for_station(double site) {
