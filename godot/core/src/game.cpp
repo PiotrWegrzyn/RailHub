@@ -1,55 +1,21 @@
 #include "game.hpp"
 
 #include <algorithm>
-#include <cmath>
-#include <unordered_map>
+
+#include "land_drawn.hpp"
 
 namespace rail {
 
-namespace {
+Game::Game(const Value& start) : Game(start, nullptr) {}
 
-// For every corner of every cell, up to three other cells that share it, -1 where there are fewer.
-Ints corner_mates(const Grid& grid) {
-    constexpr std::size_t MATES = 3;
-    std::unordered_map<std::uint64_t, std::vector<std::int32_t>> meeting;
-    std::vector<std::uint64_t> keys;
-    for (int i = 0; i < grid.count(); ++i)
-        for (const Point& corner : grid.corners(grid.cell(i))) {
-            const auto x = static_cast<std::uint64_t>(std::llround(corner.x * 1000) + 100000);
-            const auto y = static_cast<std::uint64_t>(std::llround(corner.y * 100) + 100000);
-            keys.push_back(x << 32 | y);
-            meeting[keys.back()].push_back(i);
-        }
-    const std::size_t sides = keys.size() / static_cast<std::size_t>(std::max(1, grid.count()));
-    Ints found(keys.size() * MATES, -1);
-    for (std::size_t at = 0; at < keys.size(); ++at) {
-        std::size_t mate = 0;
-        for (const std::int32_t cell : meeting[keys[at]])
-            if (cell != static_cast<std::int32_t>(at / sides) && mate < MATES) found[at * MATES + mate++] = cell;
-    }
-    return found;
-}
+Game::Game(const Value& start, const Game& before) : Game(start, &before) {}
 
-// For every edge of every cell, from each corner to the next, the cell across it, -1 for none.
-Ints edge_mates(const Grid& grid) {
-    Ints found;
-    for (int i = 0; i < grid.count(); ++i) {
-        const Point middle = grid.centre(grid.cell(i));
-        const std::vector<Point> corners = grid.corners(grid.cell(i));
-        for (std::size_t k = 0; k < corners.size(); ++k) {
-            const Point& a = corners[k];
-            const Point& b = corners[(k + 1) % corners.size()];
-            const Cell across = grid.cell_at(a.x + b.x - middle.x, a.y + b.y - middle.y);
-            found.push_back(grid.contains(across) ? grid.flat(across) : -1);
-        }
-    }
-    return found;
-}
-
-}  // namespace
-
-Game::Game(const Value& start)
+Game::Game(const Value& start, const Game* before)
     : title(start["title"].text()), land(start["land"]), built(land, start["built"]), clock(start["clock"]) {
+    if (before != nullptr) {
+        land.version = before->land.version + 1;
+        built.go_on_from(before->built);
+    }
     if (const Value* waiting = start.find("waiting"))
         for (const Value& month : waiting->list()) due_.push_back(static_cast<int>(month.integer()));
     enter();
@@ -60,6 +26,10 @@ Game::Game(const Value& start)
 
 Game::~Game() {
     while (!modules_.empty()) modules_.pop_back();
+}
+
+void gone_on(std::unique_ptr<Game>& game) {
+    if (game->next) game = std::move(game->next);
 }
 
 std::size_t Game::next_kind() {
@@ -128,38 +98,7 @@ void Game::enter() {
                     {"railway", built.railway_version()},
                     {"months", clock.months - static_cast<int>(due_.size())}};
     });
-    // The whole land for drawing it. Centres are x and y of every cell in cell units, row by row;
-    // corners, edge normals, track points and the steps to the cells beyond them are from a cell's
-    // centre.
-    api.question("land", [this](const Args&) -> Value {
-        const Grid& grid = land.grid();
-        Floats centres;
-        for (int i = 0; i < grid.count(); ++i) {
-            const Point at = grid.centre(grid.cell(i));
-            centres.push_back(static_cast<float>(at.x));
-            centres.push_back(static_cast<float>(at.y));
-        }
-        const auto flat = [](const std::vector<Point>& points, Point from) {
-            Floats found;
-            for (const Point& one : points) {
-                found.push_back(static_cast<float>(one.x - from.x));
-                found.push_back(static_cast<float>(one.y - from.y));
-            }
-            return found;
-        };
-        const Cell any = {0, 0};
-        Dict found = land.start().dict();
-        found.set("size", List{grid.size().x, grid.size().y});
-        found.set("centres", std::move(centres));
-        found.set("corners", flat(grid.corners(any), grid.centre(any)));
-        found.set("corner_mates", corner_mates(grid));
-        found.set("edge_mates", edge_mates(grid));
-        found.set("edge_normals", flat(grid.edge_normals(), {}));
-        found.set("track_points", flat(grid.track_points(), {}));
-        found.set("track_steps", flat(grid.track_steps(), {}));
-        found.set("track_ends", listed(grid.track_ends(), [](int one) { return one; }));
-        return found;
-    });
+    api.question("land", [this](const Args&) { return drawn(land); });
     api.question("cell_at", [this](const Args& args) -> Value {
         const Cell cell = land.grid().cell_at(args.real("x"), args.real("y"));
         return land.grid().contains(cell) ? Value(cell) : Value();

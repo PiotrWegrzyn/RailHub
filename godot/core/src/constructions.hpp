@@ -157,6 +157,8 @@ public:
     void remove(const Construction& one);
     // Something of what stands in a cell changed that is not kept here, such as a station's level.
     void touch(Cell cell);
+    // Counts its versions on from those of what stood on another map, with nothing known of what changed.
+    void go_on_from(const Constructions& before);
 
     // Goes up with everything built or removed, and with every change to the railway alone.
     int version() const { return version_; }

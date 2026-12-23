@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "../money/by.hpp"
+#include "../regrid.hpp"
 
 namespace rail {
 
@@ -42,12 +43,15 @@ private:
     std::vector<Source> sources_;  // for each cell and need those it came from last first
 };
 
+void move_sources(Value& saved, const Move& move);  // what StockSources::value gave onto a bigger map
+
 struct HandOuts {
     std::vector<Sent> to_cells, to_stations, from_stations;
     std::vector<Source> in_stock;  // what works held as the month began
 
     Value value() const;
     static HandOuts read(const Value& read);
+    static void move(Dict& saved, const Move& move);  // what value() gave onto a bigger map
 };
 
 }  // namespace rail

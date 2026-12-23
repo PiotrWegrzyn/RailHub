@@ -514,6 +514,14 @@ void Constructions::touch(Cell cell) {
     log(built_log_, ++version_, cell, most);
 }
 
+void Constructions::go_on_from(const Constructions& before) {
+    version_ = before.version_ + 1;
+    railway_version_ = before.railway_version_ + 1;
+    built_log_.clear();
+    railway_log_.clear();
+    in_order_at_ = -1;
+}
+
 void Constructions::log(Log& kept, int version, Cell cell, std::size_t most, std::optional<BuildingKind> kind, int count) {
     kept.push_back({version, cell, kind, count});
     if (kept.size() > most) kept.pop_front();

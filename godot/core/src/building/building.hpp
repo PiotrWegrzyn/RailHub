@@ -5,6 +5,7 @@
 
 #include "../game.hpp"
 #include "clearing.hpp"
+#include "lots.hpp"
 #include "room.hpp"
 #include "routes.hpp"
 #include "shares.hpp"
@@ -47,6 +48,7 @@ public:
     const Stations& stations() const { return stations_; }
     Shares& shares() { return shares_; }
     const Shares& shares() const { return shares_; }
+    const Lots& lots() const { return lots_; }
     // How angry people are with the company for moving their buildings.
     int anger() const { return anger_; }
 
@@ -79,6 +81,7 @@ public:
     Dict add_facility(Cell station, Facility facility, Cell cell, std::optional<Ends> ends);
     Dict lay_track(Cell start, Cell end, const TrackWish& wish);
     Dict bulldoze(Cell cell, BulldozeFilter only);
+    Dict buy_land(Lot lot);
 
     // What people had to say as the month began, a title and its story.
     const std::vector<std::pair<std::string, std::string>>& news() const { return news_; }
@@ -89,6 +92,7 @@ private:
     void enter_drawn(Api& api);
     void enter_planned(Api& api);
     void enter_takers(Api& api);
+    void enter_land(Api& api);
     void replace(const Annex& shed);
     // Pays for something at a station, or says why it can't be had.
     std::optional<Dict> unpaid(std::optional<double> price, std::string_view line);
@@ -102,6 +106,7 @@ private:
     Game& game_;
     Stations stations_;
     Shares shares_;
+    Lots lots_;
     Room room_;
     std::unique_ptr<Planner> planner_;
     const Grid* planner_grid_ = nullptr;  // the grid it was made for

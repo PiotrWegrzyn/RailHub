@@ -20,9 +20,11 @@ std::string bridge_opened_from(Bridge bridge) {
 }
 
 Works::Works(Game& game)
-    : game_(game), stations_(game.land, game.built), shares_(game.built), room_(game.built, game.land, shares_) {}
+    : game_(game), stations_(game.land, game.built), shares_(game.built), lots_(game.land),
+      room_(game.built, game.land, shares_) {}
 
 void Works::load(const Dict& start) {
+    if (const Value* lots = start.find("lots")) lots_.load(*lots);
     const Value* read = start.find("building");
     if (read == nullptr) return;
     stations_.load(*read);
@@ -35,6 +37,7 @@ void Works::save(Dict& start) const {
     found.set("anger", anger_);
     found.set("shares", shares_.start());
     start.set("building", std::move(found));
+    start.set("lots", lots_.start());
 }
 
 void Works::enter(Api& api) {
@@ -43,6 +46,7 @@ void Works::enter(Api& api) {
     enter_drawn(api);
     enter_planned(api);
     enter_takers(api);
+    enter_land(api);
 }
 
 int Works::era() const { return game_.module<Boards>().era(); }

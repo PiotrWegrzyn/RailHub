@@ -24,6 +24,7 @@ public:
     Point centre(Cell cell) const override {
         return {cell.col + 0.5 + 0.5 * (cell.row & 1), HEX_RADIUS + cell.row * HEX_ROW_STEP};
     }
+    double row_step() const override { return HEX_ROW_STEP; }
 
     Cell cell_at(double x, double y) const override {
         const double px = x - 0.5, py = y - HEX_RADIUS;
@@ -40,6 +41,12 @@ public:
             round_r = -round_q - round_s;
         const int row = static_cast<int>(round_r);
         return {row, static_cast<int>(round_q) + (row - (row & 1)) / 2};
+    }
+
+    int steps_between(Cell one, Cell other) const override {
+        const auto along = [](Cell cell) { return cell.col - (cell.row - (cell.row & 1)) / 2; };
+        const int q = along(other) - along(one), r = other.row - one.row;
+        return std::max({std::abs(q), std::abs(r), std::abs(q + r)});
     }
 
     std::vector<Point> corners(Cell cell) const override {
@@ -79,8 +86,12 @@ public:
     std::string_view kind() const override { return "square"; }
     Point size() const override { return {static_cast<double>(cols_), static_cast<double>(rows_)}; }
     Point centre(Cell cell) const override { return {cell.col + 0.5, cell.row + 0.5}; }
+    double row_step() const override { return 1.0; }
     Cell cell_at(double x, double y) const override {
         return {static_cast<int>(std::floor(y)), static_cast<int>(std::floor(x))};
+    }
+    int steps_between(Cell one, Cell other) const override {
+        return std::abs(other.row - one.row) + std::abs(other.col - one.col);
     }
     std::vector<Point> corners(Cell cell) const override {
         const double x = cell.col, y = cell.row;

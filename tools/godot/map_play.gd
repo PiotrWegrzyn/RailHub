@@ -8,8 +8,9 @@ extends SceneTree
 ##
 ## Steps: take TOOL [name=value …], act NAME [name=value …], point COL,ROW, click, right, wheel N, key NAME, view COL,ROW METRES,
 ## lens [NAME [GOOD]], outline COL,ROW …, select [COL,ROW], visit [COL,ROW], months N, wait SECONDS, ask NAME,
-## shot NAME, time COL,ROW (how long showing what a click would do takes). --density=2 plays as on a screen with
-## twice as many pixels.
+## shot NAME, time COL,ROW (how long showing what a click would do takes), lot N (points at the middle of the Nth lot for
+## sale), buy N (buys it and puts the map up anew), drawn (waits until all that is in the picture stands).
+## --density=2 plays as on a screen with twice as many pixels.
 
 var _game: Node
 var _at := Vector2.ZERO
@@ -28,12 +29,12 @@ func _play() -> void:
 	var tools: Node = _game.parts.building
 	tools.told.connect(func(message: String, ok: bool) -> void: print("TOLD ", "ok  " if ok else "NO  ", message))
 	for heard: String in ["station_glanced", "station_picked", "cell_picked", "land_picked"]:
-		tools.connect(heard, func(cell: Vector2i) -> void: print("PICKED ", heard, " ", cell))
+		tools.connect(heard, func(what: Variant) -> void: print("PICKED ", heard, " ", what))
 	for step: String in _game.flags.steps.split(";"):
 		var words := step.strip_edges().split(" ", false)
 		if words.is_empty():
 			continue
-		await _do(words, tools)
+		await _do(words, _game.parts.building)
 	quit()
 
 
@@ -80,6 +81,28 @@ func _do(words: PackedStringArray, tools: Node) -> void:
 		"view":
 			map.view.jump(Core.place(_cell(words[1])), float(words[2]))
 			await create_timer(1.0).timeout
+		"drawn":
+			var since := Time.get_ticks_msec()
+			await process_frame
+			while not map.drawn() and Time.get_ticks_msec() - since < 20000:
+				await process_frame
+			print("DRAWN in %d ms" % (Time.get_ticks_msec() - since))
+		"lot":
+			var one: Dictionary = map.lots.all[int(words[1])]
+			var place := Vector3(one.middle[0], 0.0, one.middle[1]) * Core.METRES
+			map.view.jump(place, map.view.span)
+			await process_frame
+			_at = map.view.unproject_position(place)
+			var over := InputEventMouseMotion.new()
+			over.position = _at
+			root.push_input(over, true)
+			await create_timer(0.4).timeout
+		"buy":
+			var done := Core.act("buy_land", {"lot": Array(map.lots.all[int(words[1])].lot)})
+			print("DID ", done)
+			if done.ok:
+				_game.start_again({"at": "%d,%d" % [done.middle_cell.x, done.middle_cell.y], "metres": str(map.view.span)})
+				await process_frame
 		"wait": await create_timer(float(words[1])).timeout
 		"time":
 			var took := PackedFloat32Array()

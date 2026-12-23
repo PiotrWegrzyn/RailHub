@@ -8,6 +8,8 @@ const BODIES := 2
 ## Models of which there are pictures, and those pictures for when they are small.
 const MODELS := 1024
 const PICTURES := 2048
+## The same of what stands in streets, too small to show from as far.
+const CROWD := 4096
 const FINE := 4
 const PLANTS := 8
 const DOTS := 16
@@ -19,14 +21,14 @@ const TRACK_BED := 512
 
 ## From how many pixels a metre each shows, and up to how many.
 const FROM := {
-	BODIES: 0.30, PICTURES: 0.30, MODELS: MapPictures.UP_TO, FINE: 9.0, PLANTS: 5.0, TRACK_BED: 1.2, TRACK_BARS: 1.2, TRACK_SOLID: 32.0, TRACK_SMALL: 40.0,
+	BODIES: 0.30, PICTURES: 0.30, CROWD: MapStreets.THINGS_FROM, MODELS: MapPictures.UP_TO, FINE: 9.0, PLANTS: 5.0, TRACK_BED: 1.2, TRACK_BARS: 1.2, TRACK_SOLID: 32.0, TRACK_SMALL: 40.0,
 }
-const TO := {DOTS: 0.30, PICTURES: MapPictures.UP_TO, TRACK_BAND: 1.2, TRACK_BARS: 32.0}
+const TO := {DOTS: 0.30, PICTURES: MapPictures.UP_TO, CROWD: MapPictures.UP_TO, TRACK_BAND: 1.2, TRACK_BARS: 32.0}
 
 
 static func seen_at(dots: float) -> int:
 	var found := ALWAYS
-	for one: int in [BODIES, MODELS, PICTURES, FINE, PLANTS, DOTS, TRACK_BAND, TRACK_BARS, TRACK_SOLID, TRACK_SMALL, TRACK_BED]:
+	for one: int in [BODIES, MODELS, PICTURES, CROWD, FINE, PLANTS, DOTS, TRACK_BAND, TRACK_BARS, TRACK_SOLID, TRACK_SMALL, TRACK_BED]:
 		if dots >= FROM.get(one, 0.0) and dots < TO.get(one, INF):
 			found |= one
 	return found

@@ -112,6 +112,8 @@ func _say(words: String) -> void:
 		to = INF
 	var room := minf(get_viewport().get_visible_rect().size.x - COMPASS, to) - CORNER.x - 2.0 * PADDING
 	var taken := _line.get_theme_font("font").get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, room, _line.get_theme_font_size("font_size"))
+	# wrapped, a label is as high as its words are at the width it had before
+	_line.autowrap_mode = TextServer.AUTOWRAP_OFF if _wide(words) <= room else TextServer.AUTOWRAP_WORD
 	_line.custom_minimum_size.x = ceilf(taken.x) + 1.0
 	_line.text = words
 	_strip.show()

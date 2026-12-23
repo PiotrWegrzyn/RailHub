@@ -71,6 +71,19 @@ HandOuts HandOuts::read(const Value& read) {
             sources_from(read["in_stock"])};
 }
 
+void HandOuts::move(Dict& saved, const Move& move) {
+    for (const char* went : {"to_cells", "to_stations", "from_stations"})
+        saved[went].dict().each([&](Value& lists) {
+            for (const std::size_t end : {0, 1}) move.flats(lists.list()[end]);
+        });
+    move_sources(saved["in_stock"], move);
+}
+
+void move_sources(Value& saved, const Move& move) {
+    for (Value& one : saved.list())
+        for (const std::size_t end : {2, 3}) one.list()[end] = move.flat(static_cast<int>(one[end].integer()));
+}
+
 void StockSources::after_month(std::vector<Source> came, const std::function<double(int, Need)>& held) {
     static const double CRUMB = table("stock_sources", "CRUMB").real();
     came.insert(came.end(), sources_.begin(), sources_.end());

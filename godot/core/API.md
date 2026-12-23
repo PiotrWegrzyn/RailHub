@@ -17,6 +17,10 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 | `game` | | `title`, `date` ("June 1868"), `day`, `month` (0 is January), `year`, `months` since play began, `speed`, `speeds`, `paused`, `waiting` (a new year waits for the player's cards) |
 | `versions` | | `land`, `built` (what is built and how high it is raised), `railway`, `months` (those whose turn is done): numbers that go up when that changes, to ask every frame and draw again only then |
 | `land` | | the whole land once: `name`, `grid` {`kind`, `rows`, `cols`, `km_per_cell`}, `bounds`, `size`, `centres` (x, y of every cell, row by row, in cell units), `corners`, `corner_mates` (for every corner of every cell up to three other cells sharing it, -1 for none), `edge_mates` (for every edge of every cell, from each corner to the next, the cell across it, -1 for none), `edge_normals`, `track_points`, `track_steps` (x, y from a cell's middle), `track_ends`, `layers` {`terrain`, `vegetation`, `temperature`, `height_m`, `relief`, `stream`}, `locked` (or null). `Core.land()` keeps it |
+| `land_offers` | | the land for sale around the map, null in a game with none: `bought` (how many lots so far), `price` (of the next one, whichever it is) and `lots`: [{`lot` [q, r], `offered` (false for one only shown, in a gap of the map), `corners` (x, y of its six corners, clockwise from the upper right one), `middle` [x, y], `middle_cell`}], on the game's map, in cell units |
+| `land_around` | | the land to draw around the map, null where none is for sale: as `land` gives it, but of all the player's map and every lot of `land_offers`; with `top` and `left`, how many rows above the game's map and columns left of it it begins, `centres` in cell units of the game's map (so below 0 there), and `shown`, for each cell 0 for the player's own land, 1 for that of a lot of `land_offers` and 2 where nothing is to be shown. On the player's map its layers are the game's own, elsewhere the place's as nobody lives there |
+| `place_file` | | which file of `data/places` the land for sale comes from, "" for none: whoever opens a game hands it to the core once as the table "places/NAME" (`core.gd`) |
+| act `buy_land` | `lot` | also gives `moved` [rows, cols], how far down and right every cell of the map lies now, and `middle_cell`, the lot's there. The game goes on on a bigger map: every one of the `versions` but `months` goes up with nothing known of what changed, and cells, places in metres and the numbers of trains' looks from before are no longer right |
 | `cell_at` | `x`, `y` in cell units | the cell, or null off the map |
 | `around` | `cell`, `steps` | [{`cell`, `away`}], itself first, nearest first |
 | `ground` | `cell` | `terrain`, `vegetation`, `temperature`, `height_m`, `relief`, `stream`, `locked` |
@@ -28,6 +32,46 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 | `why_not` | `things`, written as `built` gives them | for each, why it can't be built, or null |
 | act `pause` | `paused`, or nothing to switch | |
 | act `speed` | `speed` | leaves the pause as it is |
+
+## The streets of towns
+
+What the map draws between the buildings of towns and villages, as the previous game has it: their roads, what fills the
+empty sixths of their cells, and everything that stands there or goes along the roads. It follows from what is built and
+from the boards, so nothing of it is kept in a save. In C++ `streets/`; its rules are in `data/tables/streets.json`.
+
+| Name | Takes | Gives |
+|---|---|---|
+| `streets` | `rows`, `cols` ([from, to], without `to` itself; all of the map unless given), `viewer` (the way round the map is looked at from, 45 unless given), `ground` (true for no more than the first four) | everything on the cells of that block, as lists of numbers: `cells`, `edges`, `spokes`, `grounds`, `things`, `trees`, `fences`, `fences_on_track`, `planks`, told below. A block of 16 by 16 cells takes under a millisecond |
+| `streets_since` | `version`: one of `versions.built` | the cells of which `streets` may give something else now, or null where that is too long ago or the streets came to another age since: then all of them |
+| `streets_age` | | `age`, 0 to 6, by which who and what is about changes, and `motoring`, whether the streets of towns are asphalt |
+
+Ways are in degrees round from east through south. Side k of a cell faces 60 k degrees, as the k-th of `edge_normals`, and
+runs from the corner at 60 k - 30 to the one at 60 k + 30. Places are in metres on the map.
+
+- `cells`: the row and column of every cell with something to lay on its ground. For each of them six numbers, side 0 first:
+  `edges`, what runs along the side (0 nothing, 1 a dirt track, 2 setts, 3 a street of setts, 4 asphalt, and 8 more where a
+  minor river runs under it); `spokes`, what leaves the corner between side k and side k + 1 away from the cell, numbered
+  alike but without the 8; `grounds`, what the sixth inside side k is laid with (0 the land's own ground, 1 a lawn, 2 paving).
+- `things`: under the name of each model, a kind and its look ("well_0"), three numbers for each that stands there: x, y and
+  the way it faces or goes. All that is laid out in gardens, parks, squares and markets, with the lengths of fence along the
+  roads and between two gardens, which run across the way they face; who and what goes along the roads and waits there; lamps
+  ("lamp_gas_0", "lamp_swan_0", "lamp_arc_0", "lamp_slim_0"), their arms reaching the way they face; and at level crossings
+  what closes the road ("crossing_gates_0", "crossing_booms_0", "crossing_halves_0", and "crossing_cross_0" on a dirt track),
+  facing away from the track, and the hut of who minds it ("hut_gates_0", "hut_booms_0", "hut_halves_0"). A gardener's barrow is
+  "garden_barrow_0", as "barrow_0" is a coster's. What would stand on the bed of track, as the end of a fence beside it, is
+  left out.
+- `trees`: under the name of each kind three numbers for each: x, y and a number from 0 up to 1 to pick its look by, the
+  number times how many looks there are.
+- `fences`: along the sides of buildings, inside the road there, five numbers for each: row, column, side, style (its place in
+  `fences.STYLES` of the table) and gate (0 for none, else 1 and the place of the building's rarity in `rarity.TIERS`).
+  `fences_on_track` has one more for each: 1 where its end at 60 k - 30 lies on the bed of track, 2 where the other does, 3 for both:
+  there it stops short.
+- `planks`: what lies between the rails where a road crosses them, or where track runs along the middle of one, a strip each of six
+  numbers: x and y of its middle, the way the track runs, how far from its middle the outermost track lies, how far along
+  the track the strip reaches either way, and of what it is (1 planks, 2 slabs of concrete, 3 rubber).
+
+A thing belongs to the cell it is laid out for, and what goes along a road or crosses it to the first, by row and then by
+column, of the two cells beside it, so blocks side by side give all of the map once.
 
 ## Money, companies and shares
 
@@ -163,13 +207,11 @@ many cars for one good or for any of up to three.
 
 ## Waiting for how the map grows
 
-The windows for the first three are made and stay shut until the core knows the names.
+The window for the first is made and stays shut until the core knows its name.
 
 | Name | Takes | Gives |
 |---|---|---|
 | `month_changes` ⏳ | | what the last month built and took down near the stations: `date`, `stations` [{`station` (its cell), `name`, `changes` {kind: how many more, below 0 fewer}, `cells`}], or null for nothing |
-| `land_offers` ⏳ | | the land for sale: `bought` (how many lots so far), `price` (of the next one, whichever it is) and `lots` [{`lot`, `cells`, `middle_cell`}] |
-| act `buy_land` ⏳ | `lot` | |
 | `growth` ⏳ | `kind` | for the growth window and lens: the chance of each cell and why (`growth_window.py`) |
 
 A game's saves are the windows' own (`game/windows/saves.gd`): what `save()` writes, with a line about it ahead.

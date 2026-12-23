@@ -37,9 +37,9 @@ func wash(name_: String, colours: Dictionary, edged := [], edge := Color.TRANSPA
 	var image := Image.create_empty(land.cols, 2 * land.rows, false, Image.FORMAT_RGBA8)
 	for colour: Color in colours:
 		for cell: Vector2i in colours[colour]:
-			image.set_pixelv(cell, colour)
+			image.set_pixelv(cell - land.first, colour)
 	for cell: Vector2i in edged:
-		image.set_pixel(cell.x, cell.y + land.rows, edge)
+		image.set_pixelv(cell - land.first + Vector2i(0, land.rows), edge)
 	if layer.image == null or layer.image.get_size() != Vector2(image.get_size()):
 		layer.image = ImageTexture.create_from_image(image)
 		layer.paint.set_shader_parameter("tints", layer.image)

@@ -48,15 +48,16 @@ static func across(pieces: Array, up: float) -> Array:
 	var stood := {}
 	for piece: Dictionary in pieces:
 		for end in 2:
-			if piece.stops[end] == "":
+			var stop: String = piece.stops[end]
+			if stop == "":
 				continue
 			for k in int(piece.width):
-				var path: Array = piece.paths[k]
+				var path := PackedFloat32Array(piece.paths[k])
 				var last := 0 if end == 0 else path.size() - 3
 				var before := 3 if end == 0 else path.size() - 6
 				var at := Vector3(path[last], path[last + 2] + up, path[last + 1])
 				var out := Vector3(path[last] - path[before], 0.0, path[last + 1] - path[before + 1]).normalized()
-				stood.get_or_add(piece.stops[end], []).append(Transform3D(Basis(out, Vector3.UP, out.cross(Vector3.UP)), at))
+				stood.get_or_add(stop, []).append(Transform3D(Basis(out, Vector3.UP, out.cross(Vector3.UP)), at))
 	var found := []
 	for kind: String in stood:
 		var many := MultiMesh.new()
