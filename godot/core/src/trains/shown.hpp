@@ -35,6 +35,12 @@ private:
         const Train* train;
         double x, y, way_x, way_y, half;
     };
+    // What a train was doing as it was last listened to.
+    struct Heard {
+        bool moving;
+        int arrivals;
+        double load;
+    };
     struct Mast {
         double x, y, up, way_x, way_y;
         bool guided;
@@ -44,9 +50,10 @@ private:
     const Body& body(const Train& train);
     int look(const std::string& key, Dict about);
     Value drawn(const Args& args);
-    Value looks_from(int first) const;
+    Value looks_from(int first);
     Value under(const Args& args) const;
     Value ridden();
+    Value sounds();
     const std::vector<Mast>& masts();
     Value clear();
 
@@ -56,6 +63,7 @@ private:
     std::map<std::string, int> known_;
     std::vector<Dict> looks_;
     std::vector<Seen> seen_;
+    std::map<const Train*, Heard> heard_;
     std::vector<Mast> masts_;
     int masts_for_ = -1;
 };
