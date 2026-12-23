@@ -158,6 +158,7 @@ private:
     // A stop of a schedule through a train standing in for it: its stops, behind the engine that
     // sets how many cars and how much weight a stop can take.
     Dict told_stop(Schedule& schedule, const Train& view, std::size_t number, const Engine& fuel, int asking);
+    By<Good, bool> made_near(Cell station);  // what a station has to send on, whether any came yet or not
     std::vector<std::pair<Good, double>> brought_in(const Train& view, std::size_t number) const;
     Value told_route(const std::vector<Stop>& stops, const Engine& engine, const std::vector<Train*>& riders);
 

@@ -335,6 +335,29 @@ std::vector<std::pair<Good, double>> Trains::brought_in(const Train& view, std::
     return found;
 }
 
+By<Good, bool> Trains::made_near(Cell station) {
+    By<Good, bool> found;
+    Trade& trade = this->trade();
+    const int year = boards().year();
+    for (const Near& near : game_.land.grid().within_any(built().station_cells(station), stations().reach(station).collection))
+        for (const Building& one : built().buildings_at(near.cell)) {
+            for (const auto& [good, amount] : trade.kinds().of(one.kind, year).makes) found[good] = true;
+            if (is_port(one.kind))
+                for (const auto& [good, amount] : trade.ports().gives_at(near.cell)) found[good] = true;
+            if (const Recipe* recipe = recipe_of(one.kind)) {
+                found[recipe->makes] = true;
+                for (const auto& [good, amount] : recipe->also) found[good] = true;
+                if (recipe->other) found[recipe->other->makes] = true;
+            }
+        }
+    for (const Good good : all_of<Good>())
+        if (is_traveller(good))
+            found[good] = trade.demand(station).sent(rail::named<Need>(name_of(good))) > 0;
+        else if (is_wired(good))
+            found[good] = false;
+    return found;
+}
+
 Dict Trains::told_stop(Schedule& schedule, const Train& view, std::size_t number, const Engine& fuel, int asking) {
     static const double SHOWN = least("SHOWN_AMOUNT"), WANTED_LEFT = least("WANTED_LEFT");
     const Engine& engine = *view.engine;
@@ -357,10 +380,11 @@ Dict Trains::told_stop(Schedule& schedule, const Train& view, std::size_t number
         double waiting, gathered;
     };
     std::vector<Offer> offers;
-    const auto supplied = store.last_quarter();
+    const Goods supplied = store.last_quarter();
+    const By<Good, bool> made = made_near(stop.cell);
     for (const Good good : all_of<Good>()) {
         const double waiting = store.held(good);
-        if ((supplied[good] > 0 || waiting >= SHOWN) && boards().good_exists(good, boards().year()) && rolling_.can_carry(engine, good))
+        if ((made[good] || supplied[good] > 0 || waiting >= SHOWN) && boards().good_exists(good, boards().year()) && rolling_.can_carry(engine, good))
             offers.push_back({good, waiting, supplied[good]});
     }
     const std::size_t here = offers.size();
