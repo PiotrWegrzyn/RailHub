@@ -4,6 +4,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <utility>
 
 #include "../building/spots.hpp"
@@ -66,23 +67,34 @@ std::vector<End> ends_in(const Game& game, const Market& market, Cell cell, cons
 }  // namespace
 
 void Trade::enter_lenses(Api& api) {
-    api.question("satisfaction", [this](const Args&) -> Value {
-        struct Mood {
-            double wanted = 0.0, got = 0.0;
-            bool starving = false;
-        };
-        std::map<Cell, Mood> cells;
-        for (const Group& group : economy_.market().groups) {
+    // How satisfied everything in a cell is, each kind counting by how much it wants; nothing where none
+    // traded last month.
+    const auto satisfied = [](std::span<const Group> here) -> Value {
+        double wanted = 0.0, got = 0.0;
+        bool starving = false;
+        for (const Group& group : here) {
             if (!group.traded || !group.satisfaction) continue;
-            Mood& mood = cells[group.cell];
-            mood.wanted += group.wanted;
-            mood.got += group.wanted * *group.satisfaction;
-            mood.starving |= *group.satisfaction <= 0;
+            wanted += group.wanted;
+            got += group.wanted * *group.satisfaction;
+            starving |= *group.satisfaction <= 0;
         }
-        return listed(cells, [](const auto& one) {
-            const auto& [cell, mood] = one;
-            return Dict{{"cell", cell}, {"share", mood.got / mood.wanted}, {"starving", mood.starving}};
-        });
+        if (wanted <= 0) return {};
+        const double share = got / wanted;
+        return Dict{{"cell", here.front().cell}, {"share", share}, {"mood", name_of(mood_of(share))}, {"starving", starving}};
+    };
+    api.question("satisfaction", [this, satisfied](const Args& args) -> Value {
+        const Market& market = economy_.market();
+        const std::span<const Group> groups = market.groups;
+        if (args.find("cell")) {
+            const Slice here = market.groups_at(args.cell("cell"));
+            return satisfied(groups.subspan(static_cast<std::size_t>(here.first), static_cast<std::size_t>(here.last - here.first)));
+        }
+        List cells;
+        for (std::size_t first = 0, last = 0; first < groups.size(); first = last) {
+            while (last < groups.size() && groups[last].cell == groups[first].cell) ++last;
+            if (Value one = satisfied(groups.subspan(first, last - first))) cells.push_back(std::move(one));
+        }
+        return cells;
     });
     api.question("towns", [this](const Args&) -> Value {
         return listed(towns_.all(), [](const auto& one) {

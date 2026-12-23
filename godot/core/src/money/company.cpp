@@ -103,13 +103,16 @@ void Company::enter(Api& api) {
         });
     });
     api.question("years", [this](const Args&) -> Value {
+        std::map<int, Year> years = years_;
+        years[game_.clock.year_of(game_.months())] = standing();
         List found;
-        for (const auto& [year, one] : years_) {
+        for (const auto& [year, one] : years) {
             Dict cars;
             if (const auto delivered = delivered_.find(year); delivered != delivered_.end())
                 for (const Good good : all_of<Good>())
                     if (delivered->second[good] != 0) cars.set(name_of(good), delivered->second[good]);
             found.push_back(Dict{{"year", year},
+                                 {"playing", year >= game_.clock.first_year},
                                  {"stations", one.stations},
                                  {"population", one.population},
                                  {"delivered", std::move(cars)}});
@@ -215,7 +218,7 @@ void Company::roll(double) {
 
 void Company::month(const Turn& turn) {
     headlines_.clear();
-    if (turn.new_year()) close_year(turn.year - 1);
+    if (turn.new_year()) years_[turn.year - 1] = standing();
     begin(turn);
     happen(turn);
     for (const auto& [title, text] : game_.module<Works>().news()) news_.push_back({title, text});
@@ -229,12 +232,12 @@ void Company::month(const Turn& turn) {
         for (const std::string& news : game_.module<Boards>().news()) news_.push_back({"A new era", news});
 }
 
-void Company::close_year(int year) {
-    Year& found = years_[year];
-    found.stations = static_cast<int>(game_.built.stations().size());
+Company::Year Company::standing() const {
+    Year found = {static_cast<int>(game_.built.stations().size()), 0};
     for (const Cell cell : game_.built.cells())
         for (const Construction& one : game_.built.at(cell))
             if (const auto* building = std::get_if<Building>(&one)) found.population += people_in(building->kind);
+    return found;
 }
 
 void Company::begin(const Turn& turn) {
