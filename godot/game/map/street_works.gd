@@ -6,8 +6,9 @@ extends RefCounted
 ## Half as long as the wall of a bridge is, how high and how thick, in metres, and how long its stones are.
 const WALL := Vector3(7.4, 0.85, 0.46)
 const STONE := 0.92
-## In the numbers of a street: that a minor river runs under it.
+## In the numbers of a street: that a minor river runs under it, or over it where it is a track, which fords those.
 const OVER_WATER := 8
+const TRACK := 1
 ## How far from the middle of a street its walls stand, by what it is surfaced with.
 const OUT: Array[float] = [0.0, 2.9, 4.6, 6.1, 6.1]
 const PLANKS: Shader = preload("res://game/map/planks.gdshader")
@@ -101,7 +102,7 @@ static func _block(st: SurfaceTool, middle: Vector3, size: Vector3, tone: float)
 static func walls(land: MapLand, i: int, edges: PackedInt32Array, corner: Callable) -> Array[Transform3D]:
 	var found: Array[Transform3D] = []
 	for k in land.sides:
-		if not edges[k] & OVER_WATER:
+		if not edges[k] & OVER_WATER or edges[k] % OVER_WATER == TRACK:
 			continue
 		var a: Vector2 = land.corners[corner.call(k - 1)]
 		var b: Vector2 = land.corners[corner.call(k)]
