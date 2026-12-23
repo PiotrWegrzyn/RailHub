@@ -49,8 +49,6 @@ public:
     double target() const;
     Difficulty difficulty() const { return difficulty_; }
 
-    // Has the player told something; what comes up as a month begins waits for the company's own news.
-    void tell(News news);
     // Counts a car that left cargo at a station other than the one it was loaded at.
     void deliver(Good good, int cars = 1);
 
@@ -76,8 +74,6 @@ private:
     std::optional<bool> met_;
     bool warned_ = false;
     std::vector<News> news_;
-    bool turning_ = false;
-    std::vector<News> told_;  // as a month began
     std::vector<Headline> headlines_;  // of the month begun last
     std::map<int, By<Good, int>> delivered_;
     std::map<int, Year> years_;

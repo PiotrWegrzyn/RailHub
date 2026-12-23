@@ -50,4 +50,17 @@ void Shares::own(Cell cell, BuildingKind kind, int shares) {
     if (added > 0) held_[{kind, cell}] = held + added;
 }
 
+void Shares::sell(Cell cell, BuildingKind kind, int shares) {
+    const auto found = held_.find({kind, cell});
+    if (found == held_.end()) return;
+    found->second -= shares;
+    if (found->second <= 0) held_.erase(found);
+}
+
+std::vector<std::pair<BuildingKind, Cell>> Shares::places() const {
+    std::vector<std::pair<BuildingKind, Cell>> found;
+    for (const auto& [place, shares] : held_) found.push_back(place);
+    return found;
+}
+
 }  // namespace rail

@@ -201,8 +201,6 @@ CompanyValue Company::value() const {
     return found;
 }
 
-void Company::tell(News news) { (turning_ ? told_ : news_).push_back(std::move(news)); }
-
 void Company::deliver(Good good, int cars) { delivered_[game_.module<Boards>().year()][good] += cars; }
 
 void Company::roll(double) {
@@ -219,8 +217,7 @@ void Company::month(const Turn& turn) {
     if (turn.new_year()) close_year(turn.year - 1);
     begin(turn);
     happen(turn);
-    for (News& one : told_) news_.push_back(std::move(one));
-    told_.clear();
+    for (const auto& [title, text] : game_.module<Works>().news()) news_.push_back({title, text});
     for (const Headline& one : headlines_) {
         if (!one.big) continue;
         std::string text = one.story + "\n";
