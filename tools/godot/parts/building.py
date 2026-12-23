@@ -1,6 +1,6 @@
 """The player's stations: names, levels, storage upgrades and the facilities standing in them, how
-angry people are with the company, and the places stations here are named after. A place that no cell
-of the map is nearest to is left out."""
+angry people are with the company, the shares of buildings the player holds, and the places stations
+here are named after. A place that no cell of the map is nearest to is left out."""
 
 import numpy as np
 
@@ -12,8 +12,6 @@ from railroads.places import (
     Places,
 )
 from railroads.saves import SavedGame
-from railroads.sim import tiles as boards
-from railroads.sim.facilities import USES
 from railroads.sim.geo import KM_PER_DEGREE_LAT
 
 
@@ -35,7 +33,11 @@ def part(saved: SavedGame) -> dict[str, object]:
         "numbered": names._numbered,
         "places": [] if names.places is None else places(saved, names.places),
         "anger": game.anger.value,
-        "opened": opened(saved),
+        "shares": [
+            [kind, cell, int(grid[tuple(cell)])]
+            for kind, grid in game.growth.owners._shares.items()
+            for cell in np.argwhere(grid).tolist()
+        ],
     }
 
 
@@ -60,16 +62,3 @@ def places(saved: SavedGame, known: Places) -> list[list[object]]:
         for i in sorted(used)
     ]
 
-
-def opened(saved: SavedGame) -> dict[str, object]:
-    """What the boards let the player build and what the facilities' goods fetch, until the core has
-    the boards itself."""
-    railway = saved.game.railway
-    return {
-        "era": boards.of_year(railway.year).era,
-        "electric": railway.electric_open,
-        "maglev": railway.maglev_open,
-        "quadruple": railway.quadruple_open,
-        "bridges": railway.bridges_open,
-        "prices": {good: railway.market_price(good) for good, _ in USES.values()},
-    }

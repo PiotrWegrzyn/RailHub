@@ -1,41 +1,93 @@
 // What the player lays, builds, moves and clears: track, stations, facilities, land.
 #pragma once
 
+#include <memory>
+
 #include "../game.hpp"
-#include "opened.hpp"
+#include "clearing.hpp"
+#include "room.hpp"
+#include "routes.hpp"
+#include "shares.hpp"
 #include "stations.hpp"
 
 namespace rail {
 
+class Boards;
+
+// What building or clearing something costs, all told, or why it can't be done.
+struct Quote {
+    std::optional<double> price;
+    double site = 0.0;  // how much of it is clearing the cell
+    std::string problem;
+    int moved = 0;     // buildings it moves aside or takes down
+    int angering = 0;  // how many of them are not the player's own, which angers people
+    int cells = 0;     // that track is laid in
+};
+
+// What opens a kind of bridge, in a few words: nothing for one always open.
+std::string bridge_opened_from(Bridge bridge);
+
 class Works final : public Module {
 public:
-    explicit Works(Game& game) : game_(game), stations_(game.land, game.built) {}
+    explicit Works(Game& game);
 
     void load(const Dict& start) override;
     void save(Dict& start) const override;
     void enter(Api& api) override;
     void month(const Turn& turn) override;
+    void station_moved(Cell from, Cell to) override { stations_.moved(from, to); }
+    void station_gone(Cell station) override { stations_.gone(station); }
 
     Stations& stations() { return stations_; }
     const Stations& stations() const { return stations_; }
+    // How angry people are with the company for moving their buildings.
     int anger() const { return anger_; }
-    int era() const { return opened_.era; }
 
     // What the window of a station shows of the station itself: its name, level, reach, storage,
     // facilities and shed, with what more of each costs.
     Dict about(Cell station);
     double upkeep() const;  // of every station, a month
 
+    Quote station_quote(Cell cell) const;
+    Quote platform_quote(Cell cell) const;
+    Quote facility_quote(Cell station, Facility facility, Cell cell) const;
+    Quote track_quote(const Route& route) const;
+    Quote clearing_quote(Cell cell, BulldozeFilter only) const;
+    // With every kind of bridge open now.
+    std::optional<Route> plan(Cell start, Cell end, TrackWish wish);
+
+    // Each says how it went, as an action does.
+    Dict build_station(Cell cell, std::optional<Ends> ends);
+    Dict move_station(Cell from, Cell to, std::optional<Ends> ends);
+    Dict add_platform(Cell station, Cell cell, std::optional<Ends> ends);
+    Dict add_facility(Cell station, Facility facility, Cell cell, std::optional<Ends> ends);
+    Dict lay_track(Cell start, Cell end, const TrackWish& wish);
+    Dict bulldoze(Cell cell, BulldozeFilter only);
+
+    // What people had to say as the month began, a title and its story.
+    const std::vector<std::pair<std::string, std::string>>& news() const { return news_; }
+
 private:
     void enter_stations(Api& api);
+    void enter_building(Api& api);
     void replace(const Annex& shed);
     // Pays for something at a station, or says why it can't be had.
     std::optional<Dict> unpaid(std::optional<double> price, std::string_view line);
+    double facility_costs(Facility facility) const;
+    Quote leaving(double price, double site, const Buildings& buildings) const;
+    // Raises people's anger by the buildings a quote moved; what to tell the player of it.
+    std::string angered(const Quote& quote, std::string_view done = "moved aside");
+    void pay_for_station(double site);
+    int era() const;
 
     Game& game_;
     Stations stations_;
-    Opened opened_;
+    Shares shares_;
+    Room room_;
+    std::unique_ptr<Planner> planner_;
+    const Grid* planner_grid_ = nullptr;  // the grid it was made for
     int anger_ = 0;
+    std::vector<std::pair<std::string, std::string>> news_;
 };
 
 }  // namespace rail
