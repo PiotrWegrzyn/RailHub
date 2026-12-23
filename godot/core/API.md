@@ -67,6 +67,16 @@ station can hold), `met` (true for a need)}. Samples of every ⏳ answer of the 
 | `station` | `station` | the station's window: `name`, `level`, `most_level`, `joined`, `town`, `town_shared_with`, `gives`, `gathers`, `cars`, `storage_adds`, `storage_price`, `upgrade_price`, `move_price`, `platforms_left`, `upkeep`, `facilities`, `shed` (as `station_places`), `trains` [{`id`, `name`}], `hands_to` [{`kind`, `count`, `points`, `each`}], `supply` and `demand` [flow], `traffic` [{`good`, `supply` (flow), `needs` [{`need` (flow), `took`}], and how much went each way as [last month, a month on average over the last three]: `took`, `came`, `unloaded`, `stored`, `at_once`, `handed`, `loaded`}] |
 | `stations` | | every station for the lists and the maps: [{`cell`, `at` (x, y of its middle), `name`, `level`, `cars`, `supply` [flow], `demand` [flow]}] |
 | `marks` | `good` | where a good is wanted and comes from: [{`cell` (a station's), `wanted`, `comes`}] a month |
+| `cell` ⏳ | `cell` | what a cell's window shows: `title`, `land` (one line), `points` [{`name`, `here`, `nearby`}], `buildings` [{`kind`, `count`, `percent`, `mood` ("starving", "unsatisfied" …), `unsatisfied`, `miracle`, `explained` (why it is as satisfied as it is), `got`, `gave`, `bonus` [{`good`, `done`, `wanted`, of `got` also `weight`}], `stock` [{`good`, `amount`}], `work` {`good`, `done`, `wanted`} or null, `makes` [good], `needs` [{`good`, `amount`}], `recipes` [{`inputs`, `outputs`, `boosts`: [{`good`, `amount`, `done`, `wanted`, `instead`, `unsold`, `held`}]}], `formulas` [[{`inputs`, `outputs`: [[amount, good]], `note`, `coming`}]]}], `others` [line], `handed` [{`good`, `to`, `amount`}], what a station there handed out last month}. As `hex_rows.describe` gives it |
+| `goods_map` ⏳ | | every good last month: [{`good`, `made`, `left` (over), `wanted`, `short`}] (`goods_map.goods_totals`) |
+| `good_map` ⏳ | `good` | where: `most_made`, `most_left`, `most_wanted`, `most_short`, each the five first [{`cell`, `kind`, `need` or null, `amount`}], and `tops` {`made`, `left`, `wanted`, `short`}: the most in one cell; for the goods lens also `cells` [cell] with the four figures as flat lists `made`, `left`, `wanted`, `short` |
+| `good_in_cell` ⏳ | `cell`, `good` | `makers` [{`kind`, `made`, `left`}], `buyers` [{`kind`, `need`, `wanted`, `got`}], `nearby` [{`need`, `got`, `nearby`}] (`goods_map.cell_good`) |
+| `port` ⏳ | `cell` | a port's window: `cell`, `kind`, `gives` and `takes` [{`good`, `tier`, `picked`, `amount`, `last` (or null)}], `landed` {good: amount}, `ships` [{`good`, `to_cell`, `held`, `room`}], `most_ships`, `ship_wagons`, `controlled`, `can_pick`, `pick_choices` [{`good`, `tier`}], `ship_choices` [good], `target_cells` |
+| act `pick_port_good` ⏳ | `cell`, `good`, `tier` ("" for none) | what the player's mega port takes besides |
+| act `ship_goods` ⏳ | `cell`, `good`, `to` (a port's cell, or null to stop) | |
+| `satisfaction` ⏳ | | for the satisfaction lens: [{`cell`, `share` (of what its buildings must have, 0 to 2)}] |
+| `towns` ⏳ | | for the towns lens: [{`cells`, `colour` ("#rrggbb"), `passengers` (a month)}] |
+| `wires` ⏳ | | for the wires lens: what `wires_lens.py` colours: [{`cell`, `good` (electricity, faith, entertainment or work), `share`}] |
 
 ## Building and clearing
 
@@ -140,3 +150,16 @@ many cars for one good or for any of up to three.
 | act `rename_train` | `train`, `label` ("" for its own name) | |
 | act `swap_engine` | `trains`, `engine` | as many as the cash allows |
 | act `swap_all_engines` | `engine` | every train of its line with an older one |
+
+## Waiting for how the map grows
+
+Windows for these are made and stay shut, or show samples in pictures, until the core knows the names.
+
+| Name | Takes | Gives |
+|---|---|---|
+| `month_changes` ⏳ | | what the last month built and took down near the stations: `date`, `stations` [{`station` (its cell), `name`, `changes` {kind: how many more, below 0 fewer}, `cells`}], or null for nothing |
+| `land_offers` ⏳ | | the lots for sale: [{`lot`, `cells`, `middle_cell`, `price`}] |
+| act `buy_land` ⏳ | `lot` | |
+| `growth` ⏳ | `kind` | for the growth window and lens: the chance of each cell and why (`growth_window.py`) |
+
+A game's saves are the windows' own (`game/windows/saves.gd`): what `save()` writes, with a line about it ahead.

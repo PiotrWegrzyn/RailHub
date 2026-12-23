@@ -84,7 +84,7 @@ func _engine(ui: Rows, on_sale: bool, cash: float) -> void:
 	page.text(known.story, "", {"wrap": true})
 	_figures(page, known.figures.filter(func(each: Dictionary) -> bool: return each.origin))
 	ui.line()
-	var stands_: String = Answers.ask("would_stand", {"schedule": schedule, "engine": engine}) if on_sale else ""
+	var stands_: String = Answers.ask("would_stand", {"schedule": schedule, "engine": engine}) if on_sale and schedule != "" else ""
 	if stands_ != "":
 		ui.text("%s  Would stand: %s" % [Icons.EXCLAMATION_TRIANGLE, stands_], "loss", {"wrap": true})
 	ui.button("%s  Buy for %s" % [Icons.SHOPPING_CART, Words.dollars(known.price)] if on_sale else "%s  On sale from %s" % [Icons.LOCK, known.opened_by], _buy,
