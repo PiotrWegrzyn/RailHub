@@ -67,8 +67,10 @@ LastMonth last_month(const Market& market, const Group& group) {
             last.bonus.push_back(std::move(flow));
             return;
         }
-        // A part of some needs is only a bonus, as a home's second half of its food.
-        if (const double spare = amount_of(rules.parts, need) * group.count; spare > 0) {
+        // A part of some needs is only a bonus, as a home's second half of its food; so much of it for those that
+        // stood there then.
+        const double then = want->month > 0 ? want->wanted / want->month : 1.0;
+        if (const double spare = amount_of(rules.parts, need) * group.count * then; spare > 0) {
             const double must = std::max(flow.wanted - spare, 0.0);
             const double over = flow.done - must > DUST * flow.wanted ? flow.done - must : 0.0;
             spared.push_back({flow.what, std::min(over, spare), spare});
@@ -109,10 +111,11 @@ std::string explained(const Market& market, const Group& group, const LastMonth&
                                                                : "Of all it could make, " + met + " went to buyers.";
     } else {
         double met = 0.0, weights = 0.0;
-        for (const Flow& flow : last.must) weights += flow.weight;
+        for (const Flow& flow : last.must)
+            if (flow.wanted > EPSILON) weights += flow.weight;
         for (const auto& [need, weight] : group.rules->weights) {
             const Flow* flow = flow_of(last.must, name_of(need));
-            if (flow == nullptr) continue;
+            if (flow == nullptr || flow->wanted <= EPSILON) continue;
             if (need == Need::FOOD && hungers(group.kind) && flow->done <= EPSILON)
                 return "It got no food at all, so it is unsatisfied whatever else it got.";
             const double part = std::min(flow->done / flow->wanted, 1.0), share = weight / weights;
