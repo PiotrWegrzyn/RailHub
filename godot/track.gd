@@ -5,6 +5,9 @@ extends Node3D
 ## It is cut into pieces of `PIECE` metres, so what is off the picture is not drawn. From close by sleepers, rails and
 ## fastenings are solid; from afar sleepers and rails are bars on a plane whose edges are worked out to a part of a
 ## pixel. The rails' bright heads are such ribbons at every distance, so they stay smooth and unbroken.
+##
+## A line's height is the `y` of its curve. Where that lifts it off the ground, on a bridge and the slopes up to it, only
+## sleepers and rails are laid, for what carries them is somebody else's; turnouts lie on level ground.
 
 const GAUGE := 1.435
 const HEAD := 0.072
@@ -34,6 +37,8 @@ const TURNING := 3.5
 const FLANGE := 0.045
 const THROW := 0.105
 const HEEL := 4.6
+## How high a track may lie before its bank ends: what carries it from there on starts a little sooner.
+const LIFTED := 0.02
 ## From how many pixels a metre sleepers and rails are solid, and from how many spikes and joints show.
 const SOLID := 32.0
 const SMALL := 40.0
@@ -50,9 +55,10 @@ var pieces := {}
 var stuff := {}
 
 
-## One track's middle line, a point and a heading every `STEP` metres.
+## One track's middle line, a point, a heading and how high it lies every `STEP` metres.
 class Run:
 	var at := PackedVector2Array()
+	var up := PackedFloat32Array()
 	var way := PackedVector2Array()
 	var bends := PackedByteArray()
 	var open_start := true
@@ -68,6 +74,16 @@ class Run:
 	func heading(s: float) -> Vector2:
 		var i := clampi(int(s / STEP), 0, at.size() - 2)
 		return way[i].lerp(way[i + 1], clampf(s / STEP - i, 0.0, 1.0)).normalized()
+
+	## How high over level ground the track lies.
+	func height(s: float) -> float:
+		var i := clampi(int(s / STEP), 0, up.size() - 2)
+		return lerpf(up[i], up[i + 1], clampf(s / STEP - i, 0.0, 1.0))
+
+	## How many metres it climbs a metre.
+	func climb(s: float) -> float:
+		var i := clampi(int(s / STEP), 0, up.size() - 2)
+		return (up[i + 1] - up[i]) / STEP
 
 	func bent(from: float, to: float) -> bool:
 		for i in range(maxi(int(from / STEP), 0), mini(int(to / STEP) + 1, bends.size())):
@@ -120,7 +136,7 @@ class Turnout:
 
 
 ## A rail to be swept along a line: its head's middle, the way across it, metres along, how much of its full width it
-## has and how much lower than the others it lies.
+## has and how much lower it lies than a rail on level ground.
 class Rail:
 	var at := PackedVector2Array()
 	var across := PackedVector2Array()
@@ -208,11 +224,13 @@ func _show() -> void:
 ## off, no more than a centimetre from the chords the trains follow.
 func _run(line: Curve3D) -> Run:
 	var pts := PackedVector2Array()
+	var ups := PackedFloat32Array()
 	for i in line.point_count:
 		var p := line.get_point_position(i)
 		var q := Vector2(p.x, p.z)
 		if pts.is_empty() or q.distance_to(pts[-1]) > 0.01:
 			pts.append(q)
+			ups.append(p.y)
 	var ways := PackedVector2Array()
 	for i in pts.size():
 		var a := pts[i] - pts[i - 1] if i > 0 else pts[1] - pts[0]
@@ -224,20 +242,24 @@ func _run(line: Curve3D) -> Run:
 		else:
 			ways.append((a + b).normalized())
 	var fine := PackedVector2Array()
+	var fine_ups := PackedFloat32Array()
 	for i in pts.size() - 1:
 		var long := pts[i].distance_to(pts[i + 1])
 		var parts := maxi(int(ceil(long / 0.2)), 1)
 		var straight := ways[i].dot(ways[i + 1]) > 0.9999999
 		for k in parts:
 			var u := float(k) / parts
+			fine_ups.append(lerpf(ups[i], ups[i + 1], u))
 			if straight:
 				fine.append(pts[i].lerp(pts[i + 1], u))
 				continue
 			var v := 1.0 - u
 			fine.append(pts[i] * v * v * (1.0 + 2.0 * u) + pts[i + 1] * u * u * (3.0 - 2.0 * u) + (ways[i] * u * v * v - ways[i + 1] * u * u * v) * long)
 	fine.append(pts[-1])
+	fine_ups.append(ups[-1])
 	var run := Run.new()
 	run.at.append(fine[0])
+	run.up.append(fine_ups[0])
 	var left := STEP
 	for i in fine.size() - 1:
 		var a := fine[i]
@@ -246,20 +268,22 @@ func _run(line: Curve3D) -> Run:
 		while long - done >= left - 1e-6:
 			done += left
 			run.at.append(a.lerp(fine[i + 1], done / long))
+			run.up.append(lerpf(fine_ups[i], fine_ups[i + 1], done / long))
 			left = STEP
 		left -= long - done
 	_head(run)
 	return run
 
 
-## The headings of a run's points and where it bends.
+## The headings of a run's points and where it bends, aside or upwards.
 func _head(run: Run) -> void:
 	run.way.clear()
 	run.bends.clear()
 	for i in run.at.size():
 		run.way.append((run.at[mini(i + 1, run.at.size() - 1)] - run.at[maxi(i - 1, 0)]).normalized())
 	for i in run.at.size():
-		run.bends.append(int(run.way[i].dot(run.way[mini(i + 2, run.at.size() - 1)]) < 0.9999995))
+		var next := mini(i + 2, run.at.size() - 1)
+		run.bends.append(int(run.way[i].dot(run.way[next]) < 0.9999995 or absf(run.climb(i * STEP) - run.climb(next * STEP)) > 0.0005))
 
 
 ## The nearest place on `run` to `p`: how far along it that is.
@@ -305,9 +329,11 @@ func _find_turnouts() -> void:
 				var toe_at := branch.at[n - 1 - k] if backwards else branch.at[k]
 				if backwards:
 					branch.at = branch.at.slice(0, n - k)
+					branch.up = branch.up.slice(0, n - k)
 					branch.open_end = false
 				else:
 					branch.at = branch.at.slice(k)
+					branch.up = branch.up.slice(k)
 					branch.open_start = false
 				_head(branch)
 				var t := Turnout.new()
@@ -340,14 +366,14 @@ func _measure(t: Turnout) -> void:
 		x += 0.05
 
 
-## Every other track within reach of a point, with where on it the point is.
+## Every other track on the ground within reach of a point, with where on it the point is.
 func _around(run: Run, p: Vector2, reach := 9.5) -> Array:
 	var found := {}
 	var key := Vector2i((p / 6.0).floor())
 	for i in range(-2, 3):
 		for j in range(-2, 3):
 			for spot: Vector2i in grid.get(key + Vector2i(i, j), []):
-				if runs[spot.x] == run:
+				if runs[spot.x] == run or runs[spot.x].up[spot.y] > LIFTED:
 					continue
 				var d := runs[spot.x].at[spot.y].distance_to(p)
 				if d < reach and d < found.get(spot.x, [INF])[0]:
@@ -419,17 +445,22 @@ func _into(t: Turnout, run: Run, s: float) -> float:
 
 
 ## The ballast of one run, on its own side of the middle between it and any track beside it. At the blades of a turnout
-## its strip narrows to nothing at once, so it is laid from one of them to the next.
+## its strip narrows to nothing at once, so it is laid from one of them to the next. Off the ground there is none.
 func _bank(run: Run) -> void:
 	var its := _turnouts_of(run)
 	var stops := [-2.9 if run.open_start else 0.0, run.length() + (2.9 if run.open_end else 0.0)]
 	for t in its:
 		if t.main == run:
 			stops.append(t.toe)
+	for i in range(1, run.up.size()):
+		if (run.up[i] > LIFTED) != (run.up[i - 1] > LIFTED):
+			stops.append(i * STEP)
 	stops.sort()
 	for k in stops.size() - 1:
 		var from: float = stops[k]
 		var to: float = stops[k + 1]
+		if run.height((from + to) / 2.0) > LIFTED:
+			continue
 		var active: Array[Turnout] = []
 		for t in its:
 			var x := _into(t, run, (from + to) / 2.0)
@@ -491,7 +522,7 @@ func _bank_piece(run: Run, active: Array[Turnout], cuts: PackedFloat32Array) -> 
 			for other: Array in others:
 				spots.append([_off(other[0], other[1], p), other[0].point(_settle(other[0], other[1], p)) - p])
 			var bank := _bank_at(spots)
-			verts.append(Vector3(p.x, maxf(bank.x, 0.012), p.y))
+			verts.append(Vector3(p.x, maxf(bank.x, 0.012) + run.height(s), p.y))
 			uvs.append(Vector2(bank.y, bank.z))
 	for i in cuts.size():
 		for k in many:
@@ -566,7 +597,7 @@ func _plain_rails(run: Run) -> void:
 				for c in _cuts(run, s, e, 1.0, 16.0, narrow):
 					var across := right(run.heading(c)) * side
 					var w := _nose_width(run, side, c)
-					rail.add(run.point(c) + across * (GAUGE / 2.0 + HEAD * w / 2.0), across, c, w)
+					rail.add(run.point(c) + across * (GAUGE / 2.0 + HEAD * w / 2.0), across, c, w, -run.height(c))
 				rail.jointed = true
 				_piece(run, (s + e) / 2.0).rails.append(rail)
 				s = e
@@ -603,7 +634,7 @@ func _plain_sleepers(run: Run) -> void:
 			for side: float in [-1.0, 1.0]:
 				var way := run.heading(joint)
 				var p := run.point(joint) + right(way) * side * OUT
-				_piece(run, joint).joints.append(Transform3D(_basis(way), Vector3(p.x, TOP - RAIL, p.y)))
+				_piece(run, joint).joints.append(Transform3D(_basis(way, run.climb(joint)), Vector3(p.x, run.height(joint) + TOP - RAIL, p.y)))
 		for k in A_PANEL:
 			var s := joint + gaps[k]
 			count += 1
@@ -659,8 +690,10 @@ func _sleeper(run: Run, its: Array[Turnout], s: float, which: int) -> void:
 	mid += side * (shift + rng.randfn(0.0, 0.022) * loose) + way * rng.randfn(0.0, 0.012) * loose
 	var skew := way.rotated(rng.randfn(0.0, 0.010) * loose)
 	var broad := SLEEPER.y * rng.randf_range(0.90, 1.08)
+	var up := run.height(s) + WOOD
+	var climb := run.climb(s)
 	var piece := _piece(run, s)
-	piece.sleepers.append(Transform3D(_basis(skew) * Basis.from_scale(Vector3(long + rng.randfn(0.0, 0.02) * loose, 1.0, broad)), Vector3(mid.x, WOOD + rng.randfn(0.0, 0.003), mid.y)))
+	piece.sleepers.append(Transform3D(_basis(skew, climb) * Basis.from_scale(Vector3(long + rng.randfn(0.0, 0.02) * loose, 1.0, broad)), Vector3(mid.x, up + rng.randfn(0.0, 0.003), mid.y)))
 	var row := rng.randi_range(0, 7)
 	if row in [2, 6] and rng.randf() < 0.45:
 		row = [0, 1, 3, 4, 5, 7][rng.randi_range(0, 5)]
@@ -675,15 +708,17 @@ func _sleeper(run: Run, its: Array[Turnout], s: float, which: int) -> void:
 			b = seats[k]
 		k += 1
 		var p := run.point(s) + side * ((a + b) / 2.0)
-		piece.plates.append(Transform3D(_basis(way) * Basis.from_scale(Vector3(0.33 + b - a, PLATE, 0.18)), Vector3(p.x, WOOD, p.y)))
+		piece.plates.append(Transform3D(_basis(way, climb) * Basis.from_scale(Vector3(0.33 + b - a, PLATE, 0.18)), Vector3(p.x, up, p.y)))
 		for end: float in [-1.0, 1.0]:
 			var q := run.point(s) + side * ((a if end < 0.0 else b) + end * 0.0625)
-			piece.spikes.append(Transform3D(_basis(way * end), Vector3(q.x, WOOD + PLATE, q.y)))
+			piece.spikes.append(Transform3D(_basis(way * end, climb * end), Vector3(q.x, up + PLATE, q.y)))
 
 
-## A basis whose x points to the right of `way` and z back along it.
-static func _basis(way: Vector2) -> Basis:
-	return Basis(Vector3(-way.y, 0.0, way.x), Vector3.UP, Vector3(-way.x, 0.0, -way.y))
+## A basis whose x points to the right of `way` and z back along it, tilted as the way climbs.
+static func _basis(way: Vector2, climb := 0.0) -> Basis:
+	var side := Vector3(-way.y, 0.0, way.x)
+	var ahead := Vector3(way.x, climb, way.y).normalized()
+	return Basis(side, side.cross(ahead), -ahead)
 
 
 ## The blades, the closing rails up to the frog with their wings, and the check rails across from it.
