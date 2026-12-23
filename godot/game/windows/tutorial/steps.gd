@@ -17,7 +17,21 @@ static var _book: Dictionary = {}
 ## laying (how wide a track, "" without track in hand) and cards: "supply" or "demand" while they pick on
 ## that board, "chosen" once the year has begun, "" before the cards came.
 var seen: Dictionary = {}
+## The places the steps are about, by the names of the book's `cells`, and how far land the player bought has
+## moved every cell of the map since those were written.
+var places: Dictionary = {}
+var moved := Vector2i.ZERO
 var _asked: Dictionary = {}
+
+
+func _init() -> void:
+	move(Vector2i.ZERO)
+
+
+func move(by: Vector2i) -> void:
+	moved += by
+	for name_: String in book().cells:
+		places[name_] = book().cells[name_] + moved
 
 
 static func book() -> Dictionary:
@@ -65,7 +79,7 @@ func _ask(question: String, args := {}) -> Variant:
 
 
 func done(title: String) -> bool:
-	var at: Dictionary = book().cells
+	var at := places
 	match title:
 		"A station": return not near(at.ashford).is_empty()
 		"A second station": return not near(at.brookby).is_empty()
@@ -107,7 +121,7 @@ func done(title: String) -> bool:
 		"Passengers and towns": return seen.lens == "towns"
 		"What it all costs": return seen.reports_open
 		"Shares": return not _ask("shares").owned.is_empty()
-		"More land": return _ask("land_offers").bought > 0
+		"More land": return _land().bought > 0
 		"The goal, and debt": return seen.worth_shown
 	return false
 
@@ -121,7 +135,7 @@ func holds(title: String) -> bool:
 
 ## The cells to click on the map.
 func cells(title: String) -> Array:
-	var at: Dictionary = book().cells
+	var at := places
 	match title:
 		"A station": return [at.ashford]
 		"A second station": return [at.brookby]
@@ -134,13 +148,13 @@ func cells(title: String) -> Array:
 		"A works standing still", "From small to big": return [at.furniture]
 		"Planks from the forest": return [at.sawmills]
 		"Shares": return [at.orchard]
-		"More land": return _ask("land_offers").lots.map(func(lot: Dictionary) -> Vector2i: return lot.middle_cell)
+		"More land": return _land().lots.filter(func(lot: Dictionary) -> bool: return lot.offered).map(func(lot: Dictionary) -> Vector2i: return lot.middle_cell)
 	return []
 
 
 ## The cells to take the view to, if not to those to click.
 func sights(title: String) -> Array:
-	var at: Dictionary = book().cells
+	var at := places
 	match title:
 		"Time": return near(at.ashford).slice(0, 1)
 		"The first delivery", "What will it take?", "Satisfaction", "From hops to beer", "What a chain earns", "A new year", "Passengers and towns":
@@ -155,7 +169,7 @@ func sights(title: String) -> Array:
 
 ## The buttons to click next.
 func spots(title: String) -> Array:
-	var at: Dictionary = book().cells
+	var at := places
 	match title:
 		"A station", "A second station": return ["tool:station"]
 		"Track": return ["tool:track"]
@@ -202,7 +216,7 @@ func spots(title: String) -> Array:
 
 ## The money a step gives as it begins.
 func gift(title: String) -> float:
-	var at: Dictionary = book().cells
+	var at := places
 	match title:
 		"A wider station":
 			var towns := near(at.brookby)
@@ -216,7 +230,7 @@ func gift(title: String) -> float:
 			for each: Dictionary in _ask("shares", {"cell": at.orchard}):
 				if each.kind == "orchard" and _ask("shares").owned.is_empty():
 					return _price(each.lot_price) * book().control_lot / book().lot
-		"More land": return _ask("land_offers").price
+		"More land": return _land().price
 	return 0.0
 
 
@@ -240,6 +254,21 @@ func told(title: String) -> String:
 	return ""
 
 
+## The only cell a station may be built in at a step, or null.
+func only_station(step: Dictionary) -> Variant:
+	return null if step.is_empty() or step.station == null else step.station + moved
+
+
+## The middle of a cell in cell units, of one in the middle of a lot past the map's edge too.
+func middle_of(cell: Vector2i) -> Vector2:
+	var grid: Dictionary = Core.land().grid
+	if not Rect2i(0, 0, int(grid.cols), int(grid.rows)).has_point(cell):
+		for lot: Dictionary in _land().lots:
+			if lot.middle_cell == cell:
+				return lot.middle
+	return Core.centre(cell)
+
+
 # --- stations and track -------------------------------------------------------------------------------
 
 
@@ -254,7 +283,7 @@ func near(cell: Vector2i) -> Array:
 
 ## The player's station at each town, where there is one.
 func both_towns() -> Array:
-	var at: Dictionary = book().cells
+	var at := places
 	return near(at.ashford).slice(0, 1) + near(at.brookby).slice(0, 1)
 
 
@@ -267,12 +296,12 @@ func _joined(stations: Array) -> bool:
 
 
 func _raised() -> bool:
-	return near(book().cells.brookby).any(func(cell: Vector2i) -> bool: return _ask("station_places", {"station": cell}).level > 1)
+	return near(places.brookby).any(func(cell: Vector2i) -> bool: return _ask("station_places", {"station": cell}).level > 1)
 
 
 func _reach_told() -> String:
 	var highest: Dictionary = {}
-	for cell in near(book().cells.brookby):
+	for cell in near(places.brookby):
 		var here: Dictionary = _ask("station_places", {"station": cell})
 		if highest.is_empty() or here.level > highest.level:
 			highest = here
@@ -282,12 +311,12 @@ func _reach_told() -> String:
 ## Where to build the station by a place, and then that and Brookby's, to join them.
 func _branch_cells(place: Vector2i) -> Array:
 	var station := near(place).slice(0, 1)
-	return [place] if station.is_empty() else station + near(book().cells.brookby).slice(0, 1)
+	return [place] if station.is_empty() else station + near(places.brookby).slice(0, 1)
 
 
 ## What a station by a place, its track to Brookby and a train cost at most, if there is no station yet.
 func _price_of_a_branch(place: Vector2i) -> float:
-	var towns := near(book().cells.brookby)
+	var towns := near(places.brookby)
 	if towns.is_empty() or not near(place).is_empty():
 		return 0.0
 	return _price(_ask("station_quote", {"cell": place}).price) + _price(_ask("track_quote", {"from": place, "to": towns[0]}).price) + Engines.of(book().first_engine).price
@@ -308,7 +337,7 @@ func _shared_track() -> Array:
 	for piece: Dictionary in _track():
 		pieces[piece.cell] = pieces.get(piece.cell, 0) + 1
 	var meeting := pieces.keys().filter(func(cell: Vector2i) -> bool: return pieces[cell] > 1)
-	return both_towns() if meeting.is_empty() else meeting + near(book().cells.brookby).slice(0, 1)
+	return both_towns() if meeting.is_empty() else meeting + near(places.brookby).slice(0, 1)
 
 
 ## Whether half the line between the towns, or as much track elsewhere, is double or wider.
@@ -326,7 +355,7 @@ func _doubled() -> bool:
 ## What goods, not passengers or mail, the station at Ashford holds: [[good, how much]], the most first.
 func _gathered() -> Array:
 	var found: Array = []
-	for cell in near(book().cells.ashford):
+	for cell in near(places.ashford):
 		for flow: Dictionary in _ask("station", {"station": cell}).supply:
 			if flow.good not in RIDERS and flow.amount > 0.0:
 				found.append([flow.good, flow.amount])
@@ -359,7 +388,7 @@ func _months(place: Vector2i) -> Array:
 
 ## What trains unloaded at Brookby in the latest month they brought it goods, not only passengers and mail.
 func _delivery() -> Dictionary:
-	for month: Dictionary in _months(book().cells.brookby):
+	for month: Dictionary in _months(places.brookby):
 		for good: String in month.unloaded:
 			if good not in RIDERS and month.unloaded[good] >= 0.5:
 				return month
@@ -391,7 +420,7 @@ func _earned_by(month: Dictionary, good: String) -> float:
 
 ## How much beer the marked brewery handed out last month.
 func _brewed() -> float:
-	for each: Dictionary in _ask("cell", {"cell": book().cells.brewery}).buildings:
+	for each: Dictionary in _ask("cell", {"cell": places.brewery}).buildings:
 		for made: Dictionary in each.get("gave", []):
 			if each.kind == "brewery" and made.good == "beer":
 				return made.done
@@ -406,7 +435,7 @@ func _beer_told() -> String:
 
 func _furniture_waiting() -> float:
 	var waiting := 0.0
-	for cell in near(book().cells.ashford):
+	for cell in near(places.ashford):
 		for flow: Dictionary in _ask("station", {"station": cell}).supply:
 			if flow.good == "furniture":
 				waiting += flow.amount
@@ -414,7 +443,7 @@ func _furniture_waiting() -> float:
 
 
 func _furniture_told() -> String:
-	var month := _best_month(book().cells.ashford, "planks")
+	var month := _best_month(places.ashford, "planks")
 	var waiting := "%s furniture" % Words.number(_furniture_waiting())
 	if month.get("planks", 0.0) == 0.0:
 		return "%s waits at your station." % waiting
@@ -422,7 +451,7 @@ func _furniture_told() -> String:
 
 
 func _chain_told() -> String:
-	var month := _best_month(book().cells.brookby, "furniture")
+	var month := _best_month(places.brookby, "furniture")
 	var pieces: float = month.get("furniture", 0.0)
 	var planks: float = pieces * book().planks_a_piece
 	return "%s furniture earned you %s. The %s planks in it earned %s, and as logs they would have earned %s." % [Words.number(pieces), Words.dollars(_earned_by(month, "furniture")), Words.number(planks), Words.dollars(_worth("planks", planks)), Words.dollars(_worth("logs", planks))]
@@ -449,8 +478,8 @@ static func _stop_at(stops: Array, stations: Array) -> int:
 ## stops elsewhere, as a train from further off may take on fuel in either, then the one the player has
 ## open, or else the first.
 func line() -> Dictionary:
-	var ashford := near(book().cells.ashford)
-	var brookby := near(book().cells.brookby)
+	var ashford := near(places.ashford)
+	var brookby := near(places.brookby)
 	return _best(_schedules().map(func(schedule: Dictionary) -> Dictionary: return _from_to(schedule, ashford, brookby)), func(found: Dictionary) -> Array:
 		var elsewhere: Array = found.schedule.stops.filter(func(stop: Dictionary) -> bool: return stop.cell not in ashford + brookby)
 		return [int(found.out >= 0) + int(found.back >= 0), -elsewhere.size(), int(found.schedule.id == seen.get("schedule", ""))])
@@ -476,11 +505,11 @@ func _line_from(start: Vector2i, end: Vector2i) -> Dictionary:
 
 
 func _coal_line() -> Dictionary:
-	return _line_from(book().cells.coalbrook, book().cells.brookby)
+	return _line_from(places.coalbrook, places.brookby)
 
 
 func _planks_line() -> Dictionary:
-	return _line_from(book().cells.elmwood, book().cells.ashford)
+	return _line_from(places.elmwood, places.ashford)
 
 
 static func _complete(found: Dictionary) -> bool:
@@ -593,16 +622,22 @@ func _full_load() -> bool:
 	var full := 0.0
 	for car: Dictionary in cars:
 		full += car.capacity
-	return _best_month(book().cells.brookby, "coal").get("coal", 0.0) >= maxf(book().full * full, 1.0)
+	return _best_month(places.brookby, "coal").get("coal", 0.0) >= maxf(book().full * full, 1.0)
 
 
 func _full_load_told() -> String:
-	var month := _best_month(book().cells.brookby, "coal")
+	var month := _best_month(places.brookby, "coal")
 	var taken: float = month.at_once.get("coal", 0.0)
 	return "The train brought %s coal and you earned %s.%s" % [Words.number(month.coal), Words.dollars(_worth("coal", taken)), " The rest waits at the station for next month." if month.coal - taken >= 1.0 else ""]
 
 
 # --- the company --------------------------------------------------------------------------------------
+
+
+## The land for sale round the map: how many lots the player `bought`, the `price` of the next and the `lots`.
+func _land() -> Dictionary:
+	var offers: Variant = _ask("land_offers")
+	return {"bought": 0, "price": 0.0, "lots": []} if offers == null else offers
 
 
 func _costs_told() -> String:

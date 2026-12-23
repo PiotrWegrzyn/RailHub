@@ -53,8 +53,11 @@ func _init(about: Dictionary, edge: Material, box_edge: Material) -> void:
 		middle = body.get_aabb().get_center().x
 		fine = TrainModels.mesh(model, "fine")
 	_many(_body, body)
-	_many(_edge, _hull(body.get_aabb()) if model.is_empty() else body)
+	_edge.multimesh = _body.multimesh
+	_edge.custom_aabb = EVERYWHERE
+	_edge.position.y = TrainsOnMap.TOP
 	_edge.material_override = box_edge if model.is_empty() else edge
+	add_child(_edge)
 	_edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if fine != null:
 		_fine = MultiMeshInstance3D.new()
@@ -108,14 +111,24 @@ static func _model(about: Dictionary) -> String:
 	return name if TrainModels.has(name) else ""
 
 
+## A box, each of its vertices carrying which way out of the box its corner is.
 static func _box(about: Dictionary) -> Mesh:
 	var shell := BoxMesh.new()
 	shell.size = Vector3(about.length, HIGH[about.part] - FROM, WIDE)
+	var arrays := shell.get_mesh_arrays()
+	var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var out := PackedFloat32Array()
+	for k in corners.size():
+		out.append_array([signf(corners[k].x), signf(corners[k].y), signf(corners[k].z)])
+		corners[k].y += _half_up(about)
+	arrays[Mesh.ARRAY_VERTEX] = corners
+	arrays[Mesh.ARRAY_CUSTOM0] = out
 	var paint := StandardMaterial3D.new()
 	paint.albedo_color = RIDERS.get(about.get("good", ""), COLOURS[about.part])
 	paint.roughness = 0.85
 	var made := ArrayMesh.new()
-	_add(made, shell, Transform3D(Basis.IDENTITY, Vector3(0.0, _half_up(about), 0.0)), paint)
+	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	made.surface_set_material(0, paint)
 	return made
 
 
@@ -137,24 +150,6 @@ static func _name(about: Dictionary) -> Mesh:
 		var turned := Basis(Vector3.UP, side)
 		_add(made, letters, Transform3D(turned * Basis.from_scale(Vector3(fits, fits, 1.0)),
 				Vector3(0.0, _half_up(about), 0.0) + turned * Vector3(0.0, 0.0, WIDE / 2.0 + PROUD)), ink)
-	return made
-
-
-## A box as big as another, its normals out of its corners, so that the line round it has no gaps.
-static func _hull(box: AABB) -> Mesh:
-	var plain := BoxMesh.new()
-	plain.size = box.size
-	var arrays := plain.get_mesh_arrays()
-	var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var out := PackedVector3Array()
-	for k in corners.size():
-		out.append(corners[k].sign().normalized())
-		corners[k] += box.get_center()
-	arrays[Mesh.ARRAY_VERTEX] = corners
-	arrays[Mesh.ARRAY_NORMAL] = out
-	arrays[Mesh.ARRAY_TANGENT] = null
-	var made := ArrayMesh.new()
-	made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return made
 
 

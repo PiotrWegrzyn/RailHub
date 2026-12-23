@@ -51,6 +51,7 @@ var _cells_only: Variant = null
 
 func _ready() -> void:
 	_frames.stage = stage
+	_pointers.steps = progress.steps
 	_window = TutorialWindow.new()
 	_window.stage = stage
 	_window.progress = progress
@@ -145,7 +146,7 @@ func _seen() -> Dictionary:
 ## As a step begins the tool in hand is put away, so a click too many on Next builds nothing, unless the step
 ## came by itself and wants that very tool, time slows to its usual speed, so months don't pass while the
 ## player reads, the view goes to the step's cells, and unless it goes on in the trains window the windows
-## over the map close and the lens goes off.
+## over the map close and the lens goes off. A game taken up at a step already done stays where it was looked at.
 func _show_step(step: Dictionary) -> void:
 	var first := _step_shown < 0
 	_step_shown = progress.step
@@ -163,7 +164,7 @@ func _show_step(step: Dictionary) -> void:
 	var cells: Array = progress.steps.sights(step.title)
 	if cells.is_empty():
 		cells = progress.steps.cells(step.title)
-	if not cells.is_empty():
+	if not cells.is_empty() and not (first and progress.steps.done(step.title)):
 		_show_cells(cells, CARD if step.opens_card else 0.0, _place(step), not first)
 
 
@@ -221,7 +222,7 @@ func _lock_the_rest() -> void:
 	if Spotlight.working != works:
 		Spotlight.working = works
 		stage.refresh_soon()
-	_station_only = null if asked.is_empty() else asked.station
+	_station_only = progress.steps.only_station(asked)
 	_track_only = null if works == null or asked.is_empty() else progress.steps.cells(asked.title)
 	var building: bool = works != null and works.any(func(name_: String) -> bool: return name_.begins_with("tool:")) or stage.build.tool != ""
 	_cells_only = [] if _track_only != null and building else _track_only
@@ -273,8 +274,8 @@ func _show_cells(cells: Array, card: float, where: TutorialWindow.Place, flies: 
 	var ahead := Vector3(-camera.basis.z.x, 0.0, -camera.basis.z.z).normalized()
 	var seen := Rect2()
 	for number in cells.size():
-		var at := Core.place(cells[number])
-		var there := Vector2(at.dot(across), at.dot(ahead))
+		var at := progress.steps.middle_of(cells[number]) * Core.METRES
+		var there := Vector2(at.dot(Vector2(across.x, across.z)), at.dot(Vector2(ahead.x, ahead.z)))
 		seen = Rect2(there, Vector2.ZERO) if number == 0 else seen.expand(there)
 	var frame := get_viewport().get_visible_rect().size
 	var left := maxf(card, COLUMN if where == TutorialWindow.Place.LEFT else 0.0)

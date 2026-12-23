@@ -19,6 +19,8 @@ const JITTER := 0.15
 const GRAVITY := 2600.0
 ## The most a frame moves the hexes on, so that the slow first frames of a game can't skip their fall.
 const LONGEST_STEP := 0.1
+## How much of the bar is full once the game stands and only has to be drawn.
+const STANDS := 0.7
 
 ## What is being done; with nothing the make-believe work of a new game.
 var doing := ""
@@ -126,6 +128,16 @@ func _make_believe(words: Dictionary) -> String:
 			return words.jokes[int(since / words.joke_seconds)]
 		since -= joking
 	return _work[int(since / words.work_seconds) % _work.size()]
+
+
+## Waits until the map of a game has drawn what shows of it, or is put away.
+static func drawn(of: Node) -> void:
+	var map: Node = of.parts.map
+	var tree := of.get_tree()
+	for frame in 5:
+		await tree.process_frame
+	while is_instance_valid(map) and not map.drawn():
+		await tree.process_frame
 
 
 ## Breaks the screen up over the game it was waiting for.
