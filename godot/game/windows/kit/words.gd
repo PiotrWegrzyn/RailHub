@@ -110,14 +110,15 @@ static func amount_of(good: String, amount: float) -> String:
 ## what is in it.
 static func good_label(good: String) -> String:
 	var told: Dictionary = goods().get(good, {})
+	var lines: Array[String] = []
 	if told.has("one"):
-		return "%s: 1 %s = %s kg" % [good, told.one, number(told.kg)]
+		lines.append("%s: 1 %s = %s kg" % [good, told.one, number(told.kg)])
 	var fits: Array = told.get("fits", [])
 	if fits.size() > 1:
 		var sorted := fits.duplicate()
 		sorted.sort()
-		return "%s: %s" % [good, ", ".join(sorted)]
-	return good
+		lines.append("%s: %s" % [good, ", ".join(sorted)])
+	return good if lines.is_empty() else "\n".join(lines)
 
 
 static func good_colour(good: String) -> Color:
