@@ -32,6 +32,11 @@ public:
     Terrain terrain_at(Cell cell) const { return static_cast<Terrain>(terrain[at(cell)]); }
     // Land the player has not bought, where nothing can be built.
     bool is_locked(Cell cell) const { return !locked.empty() && locked[at(cell)] != 0; }
+    // Where the middle of a cell lies in the world.
+    struct Degrees {
+        double lon, lat;
+    };
+    Degrees lonlat(Cell cell) const;
 
     std::string name;
     Value bounds;  // where the map lies in the world
