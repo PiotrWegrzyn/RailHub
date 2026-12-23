@@ -97,6 +97,8 @@ reach, platforms left, facilities, shed. `Works::about(station)` is the part of 
 | `planned` | `what` ("track", "station", "platform" or "facility") and what its quote takes, `ends` (or none) | how it would stand: `lines` as `track_lines`, `standing` as `standing` and `bridges` as `bridges`, of what would change alone; null where it can't go |
 | `reach` | `cell`, `all` | how far the station there reaches, or one built there would, with `all` among all the others: cells it alone `hands_out` to, `shared` by several, of `others`, those it only `gathers` from, the whole `ring` it gathers in, and the `stations`' own |
 | `wires` | | where wires hang: `lines` a piece of track each, `cell`, `ends`, `electric`, `stops` (whether no track like it goes on from either end) and its `line` (x, y, up … in metres on the map), stations' and engine sheds' own track among them; `gaps` where wires end while plain track goes on: `cell`, `ends`, the `share` of the piece's length and `at` (x, y, up) |
+| `contents` | `cell` | what stands in a cell in a few words each, `built` ["farm x3", "double electric track on a stone bridge"], and how many sixths of it have `room` for more |
+| `takers` | `cell` | who takes what the buildings there make once it goes by itself: `cells` with a building needing any of it within its reach, and `ring`, every cell the furthest-going of it reaches; both empty where nobody does |
 | act `lay_track` | as `track_quote` | |
 | act `build_station` | `cell`, `ends` (or none) | |
 | act `move_station`, `add_platform` | `station`, `cell`, `ends` (or none) | |

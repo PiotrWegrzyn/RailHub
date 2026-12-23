@@ -9,6 +9,7 @@ extends Node3D
 
 const Ghost := preload("ghost.gd")
 const Note := preload("note.gd")
+const Pointed := preload("pointed.gd")
 const Words := preload("res://game/windows/kit/words.gd")
 const Sound := preload("res://game/windows/kit/sound.gd")
 
@@ -55,6 +56,7 @@ var opened: Variant = null:
 var _map: Node
 var _ghost := Ghost.new()
 var _note := Note.new()
+var _pointed := Pointed.new()
 var _over: Variant = null
 var _rested := 0.0
 var _stale := false
@@ -67,6 +69,9 @@ func _ready() -> void:
 	_ghost.map = _map
 	add_child(_ghost)
 	add_child(_note)
+	var under := CanvasLayer.new()
+	under.add_child(_pointed)
+	add_child(under)
 	_map.clicked.connect(_click)
 	_map.view.wheeled.connect(turn)
 
@@ -124,6 +129,9 @@ func _process(delta: float) -> void:
 		_stale = false
 		_preview()
 	_note.stand(_map.pointer() if _over != null else Vector2.INF)
+	_pointed.cell = _map.hovered
+	_pointed.placing = tool in ["station", "move_station"]
+	_pointed.covered = opened != null or _map.selected != null
 
 
 func _is_locked(cell: Vector2i) -> bool:

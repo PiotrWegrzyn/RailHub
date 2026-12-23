@@ -6,6 +6,9 @@ extends Control
 const TAG := Color(0.10, 0.09, 0.08, 0.78)
 const INK := Color(0.96, 0.92, 0.85)
 const SIZE := 14
+const KIND_SIZE := 12
+const ROOM := 8.0
+const KIND_TALL := KIND_SIZE + ROOM
 ## From how many points a metre buildings show their names, and stations theirs.
 const KINDS_FROM := 1.9
 const STATIONS_FROM := 0.12
@@ -41,12 +44,12 @@ func _draw() -> void:
 			for one: Array in buildings.named[cell]:
 				var at := view.unproject_position(one[1])
 				if frame.has_point(at):
-					_tag(one[0], at, SIZE - 2, Color(TAG, 0.55), taken)
+					_tag(one[0], at, KIND_SIZE, Color(TAG, 0.55), taken)
 
 
 func _tag(text: String, foot: Vector2, size_: int, back: Color, taken: Array[Rect2]) -> void:
 	var wide := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
-	var box := Rect2((foot - Vector2(wide / 2.0 + 6.0, size_ + 8.0)).round(), Vector2(roundf(wide) + 12.0, size_ + 8.0))
+	var box := Rect2((foot - Vector2(wide / 2.0 + 6.0, size_ + ROOM)).round(), Vector2(roundf(wide) + 12.0, size_ + ROOM))
 	for other in taken:
 		if other.intersects(box):
 			return
