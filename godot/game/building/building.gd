@@ -319,8 +319,11 @@ func _click(cell: Variant, button: MouseButton) -> void:
 	if button not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		return
 	var lot: Variant = _map.clicked_lot
-	if lot != null and button == MOUSE_BUTTON_LEFT and lot.offered:
-		land_picked.emit({"lot": lot.lot, "price": _map.lots.price})
+	if lot != null and button == MOUSE_BUTTON_LEFT:
+		if lot.offered:
+			land_picked.emit({"lot": lot.lot, "price": _map.lots.price})
+		else:
+			told.emit("This land isn't for sale.", false)
 	if lot != null or cell == null or _is_locked(cell):
 		return
 	var refused: String = refuses.call(tool, cell, button)
