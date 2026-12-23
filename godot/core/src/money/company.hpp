@@ -61,7 +61,7 @@ private:
         int stations = 0, population = 0;
     };
 
-    void close_year(int year);
+    Year standing() const;  // now
     void begin(const Turn& turn);
     void happen(const Turn& turn);
     Value bar() const;

@@ -70,6 +70,7 @@ def economy(growth: Growth) -> dict[str, object]:
             for kind, count in growth.counts.items()
             if kind in held.kinds and count.any()
         },
+        "left_behind": left_behind(growth, wanted_in_all),
         "handed": [
             [need, good, left, reached, amount]
             for (need, good), came in (held.taken_from or {}).items()
@@ -83,6 +84,20 @@ def economy(growth: Growth) -> dict[str, object]:
             "in_stock": [] if went is None else sources(went.in_stock),
         },
     }
+
+
+def left_behind(growth: Growth, in_all: dict[Need, FloatArray]) -> list[list[object]]:
+    """What buildings gone from a cell since the last month's trade got there from those around."""
+    trade, found = growth.last_trade, {}
+    for (kind, need), (_, wanted) in ({} if trade is None else trade.goods_got).items():
+        got = (
+            trade.local.get(need, np.zeros(wanted.size)) * wanted / np.maximum(in_all[need], 1e-12)
+        )
+        gone = (growth.counts[kind].ravel()[trade.cells] == 0) & (got > 0)
+        for at in np.flatnonzero(gone).tolist():
+            there = found.setdefault(divmod(int(trade.cells[at]), growth.grid.cols), {})
+            there[need] = there.get(need, 0.0) + float(got[at])
+    return [[cell, amounts] for cell, amounts in sorted(found.items())]
 
 
 def buildings(

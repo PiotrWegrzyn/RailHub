@@ -38,6 +38,9 @@ Fed fed_by(const KindYear& rules, BuildingKind kind, double count, const Stock& 
 // must get and can make, and nothing to go by counts as all of it.
 double satisfaction_of(const Fed& fed, double gave, double could_make);
 
+// How such a share is told of: "unsatisfied", "short", "content" or "thriving".
+Satisfaction mood_of(double share);
+
 bool hungers(BuildingKind kind);  // homes, to which without any food nothing else counts
 
 double work_made(BuildingKind kind);  // for the homes around, by one building in a month it is satisfied

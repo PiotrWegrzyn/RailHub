@@ -27,7 +27,7 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 | `bridges` | | every bridge from the foot of one slope to the other: [{`cells`, `bridge`, `width`, `flyover`, `high` (metres), `line` (x, y, … in metres on the map), `level`, `level_to` (how far along it lies level), `foot_to`}] |
 | `why_not` | `things`, written as `built` gives them | for each, why it can't be built, or null |
 | act `pause` | `paused`, or nothing to switch | |
-| act `speed` | `speed` | also starts the clock |
+| act `speed` | `speed` | leaves the pause as it is |
 
 ## Money, companies and shares
 
@@ -35,7 +35,7 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 |---|---|---|
 | `money` | | `cash`, `month` and `last_month`: money in (above 0) and out by what it was for |
 | `books` | `months`: 1, 3 or 12 (12 unless given) | every period that long so far, oldest first, the running one last: [{`year`, `index` from 0 in its year, `books`}] |
-| `boards` | | the cards of supply and demand: `year` they stand for, `choosing` (the year the game waits to begin until `confirm_cards`, else null), `era`, `era_since`, `wagons`, `lowest_supply`, `next_era` {`era`, `level`, `text`} or null, and `supply` and `demand`, each {`picks_left`, `can_confirm`, `cards`: [{`tile`, `level`, `picked` (how many times), `can_pick`, `step` and `adds` ("+7% supply"), `price` (times its base now), `before` and `then` (before and after it is picked, `then` null where it can't be), `line`, `goods`, `marks`: [{`level`, `adds`, `perks`: [{`kind`, `text`}]}], on supply `odds` {kind: percent, before the land has its say}, on demand `opens` {`level`, `need`, `text`, `next`} or null and `unlocks` [{`level`, `text`}]}]} |
+| `boards` | | the cards of supply and demand: `year` they stand for, `choosing` (the year the game waits to begin until `confirm_cards`, else null), `era`, `era_since`, `wagons`, `lowest_supply`, `next_era` {`era`, `level`, `text`} or null, and `supply` and `demand`, each {`picks_left`, `can_confirm`, `cards`: [{`tile`, `level`, `picked` (how many times), `can_pick`, `step` and `adds` ("+7% supply"), `price` (times its base now), `before` and `then` (before and after it is picked, `then` null where it can't be), `line`, `goods`, `marks`: [{`level`, `adds`, `perks`: [{`kind`, `text`}]}], on supply `puts_up` (how many buildings the next level puts up) and `odds` {kind: percent, before the land has its say}, on demand `opens` {`level`, `need`, `text`, `next`} or null and `unlocks` [{`level`, `text`}]}]} |
 | `prices` | `year`, or nothing for now | for every good, `price` (what a unit sells for) and `freight` (what carrying one to a building that takes it earns) |
 | `price_history` | | every year so far, oldest first: [{`year`, `era`, `tiles`: {tile: {`supply`, `demand`, `made`, `wanted`, `price`}}}] |
 | `open` | | what can be bought and built now: `engines`, `bridges`, `electric`, `maglev`, `quadruple`, `mixed_cars`, `wagons` (the generation), `era` |
@@ -45,11 +45,12 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 | act `read_news` | | the player has read the first of `goal.news` |
 | `headlines` | | what history brought as this month began: [{`date`, `title`, `story`, `changes`, `big`}] |
 | `worth_history` | | what the company was worth as each month began: [{`year`, `month`, `worth`}] |
-| `years` | | every year so far: [{`year`, `stations`, `population`, `delivered`: {good: cars}}] |
+| `years` | | every year of the map's history, the one under way last as it stands: [{`year`, `playing` (false for those before play), `stations`, `population`, `delivered`: {good: cars}}] |
 | `shares` | | `company`, `lots` (how many are traded at once), `owned`: every kind of building in a cell the player has any of |
 | `shares` | `cell` | the same for each kind of building there, owned or not |
 | act `buy_shares`, `sell_shares` | `cell`, `kind`, `shares` | |
 | act `reserve_goods` | `cell`, `kind`, `on` | their goods wait at the stations for the player's trains alone |
+| act `tutorial_money` | `amount`, below 0 to take it back | what a step of the tutorial gives the player to do it with, in the books as "tutorial" (`Tutorial._begin`) |
 
 ## Goods, buildings and stations
 
@@ -64,9 +65,10 @@ station can hold), `met` (true for a need)}. Samples of every ⏳ answer of the 
 
 | Name | Takes | Gives |
 |---|---|---|
-| `station` | `station` | the station's window: `name`, `level`, `most_level`, `joined`, `town`, `town_shared_with`, `gives`, `gathers`, `cars`, `storage_adds`, `storage_price`, `upgrade_price`, `move_price`, `platforms_left`, `upkeep`, `facilities`, `shed` (as `station_places`), `trains` [{`id`, `name`}], `hands_to` [{`kind`, `count`, `points`, `each`}], `supply` and `demand` [flow], `traffic` [{`good`, `supply` (flow), `needs` [{`need` (flow), `took`}], and how much went each way as [last month, a month on average over the last three]: `took`, `came`, `unloaded`, `stored`, `at_once`, `handed`, `loaded`}] |
+| `station` | `station` | the station's window, or null where none stands: `name`, `level`, `most_level`, `joined`, `town`, `town_shared_with`, `gives`, `gathers`, `cars`, `storage_adds`, `storage_price`, `upgrade_price`, `move_price`, `platforms_left`, `upkeep`, `facilities`, `shed` (as `station_places`), `trains` [{`id`, `name`}], `hands_to` [{`kind`, `count`, `points`, `each`}], `supply` and `demand` [flow], `traffic` [{`good`, `supply` (flow), `needs` [{`need` (flow), `took`}], and how much went each way as [last month, a month on average over the last three]: `took`, `came`, `unloaded`, `stored`, `at_once`, `handed`, `loaded`}] |
 | `stations` | | every station for the lists and the maps: [{`cell`, `at` (x, y of its middle), `name`, `level`, `cars`, `supply` [flow], `demand` [flow]}] |
 | `marks` | `good` | where a good is wanted and comes from: [{`cell` (a station's), `wanted`, `comes`}] a month |
+| `moved` | `station` | what went through it month by month, the one under way first, then the last three, the latest first: [{`unloaded`, `loaded`, `at_once`, `handed`}], each {good: amount}, what the buildings around took added up over their needs. The tutorial sees by it what a train has just brought |
 | `cell` | `cell` | what a cell's window shows: `title`, `land` (one line), `points` [{`name`, `here`, `nearby`}], `buildings` [{`kind`, `count`, `percent` (0 up, past 1 with bonus goods; null before their first month of trade), `mood` ("unsatisfied", "short", "content", "thriving", or "-" where `percent` is null), `unsatisfied`, `miracle`, `explained` (why it is as satisfied as it is), `got`, `gave`, `bonus` [{`good`, `done`, `wanted`, of `got` also `weight`}], `stock` [{`good`, `amount`}], `work` {`good`, `done`, `wanted`} or null, `makes` [good], `needs` [{`good`, `amount`}], `recipes` [{`inputs`, `outputs`, `boosts`: [{`good`, `amount`, `done`, `wanted`, `instead`, `unsold`, `held`}]}], `formulas` [[{`inputs`, `outputs`: [[amount, good]], `note`, `coming`}]]}], `others` [line], `handed` [{`good`, `to`, `amount`}] (where what the buildings here made went last month, the most first)}. What is `got`, `gave`, `done` and so on is last month's, `amount` this year's. As `hex_rows.describe` gives it |
 | `goods_map` | | every good last month: [{`good`, `made`, `left` (over), `wanted`, `short`}] (`goods_map.goods_totals`) |
 | `good_map` | `good` | where: `most_made`, `most_left`, `most_wanted`, `most_short`, each the five first [{`cell`, `kind`, `need` or null, `amount`}], and `tops` {`made`, `left`, `wanted`, `short`}: the most in one cell; for the goods lens also `cells` [cell] with the four figures as flat lists `made`, `left`, `wanted`, `short` |
@@ -74,7 +76,7 @@ station can hold), `met` (true for a need)}. Samples of every ⏳ answer of the 
 | `port` | `cell` | a port's window: `cell`, `kind`, `gives` and `takes` [{`good`, `tier`, `picked`, `amount`, `last` (or null)}], `landed` {good: amount}, `ships` [{`good`, `to_cell`, `held`, `room`}], `most_ships`, `ship_wagons`, `controlled`, `can_pick`, `pick_choices` [{`good`, `tier`}], `ship_choices` [good], `target_cells` |
 | act `pick_port_good` | `cell`, `good`, `tier` ("" for none) | what the player's mega port gives besides; refused, it keeps what it gave |
 | act `ship_goods` | `cell`, `good`, `to` (a port's cell, or null to stop) | |
-| `satisfaction` | | for the satisfaction lens, every cell that traded last month: [{`cell`, `share` (how satisfied its buildings are in all, 0 up and past 1 with bonus goods), `starving` (some of them got and gave nothing)}] |
+| `satisfaction` | nothing or `cell` | for the satisfaction lens, every cell that traded last month: [{`cell`, `share` (how satisfied its buildings are in all, 0 up and past 1 with bonus goods), `mood` (as in `cell`), `starving` (some of them got and gave nothing)}]; of one cell the same alone, or null where nothing traded |
 | `towns` | | for the towns lens: [{`town` (its number, by which it has its colour), `cells`, `passengers` (a month)}] |
 | `supply_lines` | `cell` | the lines between a cell's buildings and the places they traded with last month (`supply_lines.py`), none where nothing stands: [{`brings` (goods came along it, else they went), `goods` (what lies on it, the most first), `goods_at` (how far along it they lie, from 0 at `from`), `from` and `to` {`cell`, `x`, `y` (cell units), `kind` (of the building there, or null at a station)}}] |
 
@@ -95,6 +97,7 @@ reach, platforms left, facilities, shed. `Works::about(station)` is the part of 
 | `platform_quote` | `cell` | the same for a platform |
 | `facility_quote` | `station`, `facility`, `cell` | the same; `facility_price` comes on top of `price` |
 | `bulldoze_quote` | `cell`, `only_track` | a quote |
+| `station_preview` | `cell` | what a station built there would have in its first month, joined to another (`station_trade.preview`): `gathers` and `short` [{`good`, `amount`}] (`good` a need for what is short), the most first, `reached` [{`kind`, `count`, `points` (their name), `each`}], and `counted`, false where a station stands already: then the amounts are what the last month left over and wanting around it. The month is tried on the buildings around and takes less than a millisecond, so it can be asked wherever the pointer goes |
 | `planned` | `what` ("track", "station", "platform" or "facility") and what its quote takes, `ends` (or none) | how it would stand: `lines` as `track_lines`, `standing` as `standing` and `bridges` as `bridges`, of what would change alone; null where it can't go |
 | `reach` | `cell`, `all` | how far the station there reaches, or one built there would, with `all` among all the others: cells it alone `hands_out` to, `shared` by several, of `others`, those it only `gathers` from, the whole `ring` it gathers in, and the `stations`' own |
 | `wires` | | where wires hang: `lines` a piece of track each, `cell`, `ends`, `electric`, `stops` (whether no track like it goes on from either end) and its `line` (x, y, up … in metres on the map), stations' and engine sheds' own track among them; `gaps` where wires end while plain track goes on: `cell`, `ends`, the `share` of the piece's length and `at` (x, y, up) |

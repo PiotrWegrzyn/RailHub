@@ -171,6 +171,11 @@ std::optional<Unlock> next_unlock(GoodsTile tile, int level) {
     return std::nullopt;
 }
 
+int puts_up(GoodsTile tile, int level) {
+    const Value& orders = rule("SUPPLY_ORDERS")[name_of(tile)];
+    return closing(orders, level) ? 0 : whole(orders["each"]);
+}
+
 Value supply_odds(GoodsTile tile, int level) {
     const Value& orders = rule("SUPPLY_ORDERS")[name_of(tile)];
     return closing(orders, level) ? Value(Dict{}) : orders["odds"];
