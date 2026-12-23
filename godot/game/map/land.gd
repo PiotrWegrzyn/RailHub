@@ -64,6 +64,7 @@ var ups: ImageTexture
 var _ups: Image
 var _ups_stale := false
 var _ways := PackedVector2Array()
+var _banks_of_brooks := ShaderMaterial.new()
 var _brook := ShaderMaterial.new()
 var _rough := FastNoiseLite.new()
 var _chunks := {}
@@ -85,13 +86,18 @@ func _init() -> void:
 	var nap: Texture2D = load("res://textures/meadow_nap.png")
 	var rough := MapLook.noise()
 	ground.shader = GROUND
-	_brook.shader = STREAM
-	for one: ShaderMaterial in [ground, _brook]:
+	for one: ShaderMaterial in [_banks_of_brooks, _brook]:
+		one.shader = STREAM
+	for one: ShaderMaterial in [ground, _banks_of_brooks, _brook]:
 		one.set_shader_parameter("meadow_nap", nap)
 		one.set_shader_parameter("rough", rough)
 		one.set_shader_parameter("meadow_turn", -GameView.YAW)
 	ground.set_shader_parameter("sun", MapLook.sun_way())
 	ground.set_shader_parameter("nothing", MapLook.NOTHING)
+	# where several meet the water of all lies over the banks of each
+	_banks_of_brooks.set_shader_parameter("only_banks", true)
+	_banks_of_brooks.render_priority = -5
+	_banks_of_brooks.next_pass = _brook
 	_brook.render_priority = -4
 
 
@@ -148,6 +154,13 @@ func read() -> void:
 		warmth[i] = [-1.0, 0.0, 1.0][heat[i]]
 		var chance := Vector2(centres[i].x * 0.731, centres[i].y * 0.917)
 		peaks[i] = 34.0 + 34.0 * _chance(chance) if rock else 5.0 + 8.5 * _chance(chance)
+	# mountains end where nothing shows any more, rather than being cut there
+	for i in many:
+		if gone[i] == 0:
+			continue
+		for k in range(i * sides, (i + 1) * sides):
+			if beside[k] >= 0:
+				level[beside[k]] = 1
 	bends.resize(many)
 	for i in many:
 		bends[i] = _bend(i, 0)
@@ -157,7 +170,7 @@ func read() -> void:
 		for y in range(0, rows, CHUNK):
 			_dirty[Vector2i(x, y) / CHUNK] = true
 	lots.part(self)
-	for one: ShaderMaterial in [ground, _brook]:
+	for one: ShaderMaterial in [ground, _banks_of_brooks, _brook]:
 		one.set_shader_parameter("lots", Vector3(lots.from.x, lots.from.y, lots.reach))
 		one.set_shader_parameter("lots_whose", lots.told)
 		one.set_shader_parameter("lots_first", lots.first)
@@ -437,7 +450,7 @@ func _show(key: Vector2i, land: ArrayMesh, brooks: ArrayMesh) -> void:
 	if not _chunks.has(key):
 		var pair := [MeshInstance3D.new(), MeshInstance3D.new()]
 		pair[0].material_override = ground
-		pair[1].material_override = _brook
+		pair[1].material_override = _banks_of_brooks
 		for one: MeshInstance3D in pair:
 			one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(one)

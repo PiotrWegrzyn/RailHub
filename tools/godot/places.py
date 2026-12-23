@@ -2,7 +2,7 @@
 version: the place's own land with nobody living on it, and each lot near the start as it comes when bought
 in the start's year, grown by itself from the start of history as railroads.land grows it.
 
-    uv run python tools/godot/places.py SAVE.save godot/data/places/poland-1868.json [--rings 2]
+    uv run python tools/godot/places.py SAVE.save godot/data/places/poland-1868.json [--rings 3]
     uv run python tools/godot/places.py --new poland --year 1850 --seed 7 godot/data/places/poland-1850.json
 
 A start finds the file of its own name (start.py), so write the place first. It holds
@@ -75,7 +75,7 @@ def frozen[K, V](items: Mapping[K, V]) -> MappingProxyType[K, V]:
 ForkingPickler.register(MappingProxyType, lambda held: (frozen, (dict(held),)))
 
 
-def place_of(saved: SavedGame, rings: int = 2) -> dict[str, object]:
+def place_of(saved: SavedGame, rings: int = 3) -> dict[str, object]:
     """What the file of a game's place holds, as told above."""
     lots, settings = saved.game.lots, saved.settings
     if lots is None or settings is None:
@@ -222,7 +222,7 @@ def in_runs(values: npt.NDArray[np.integer]) -> list[int]:
 def main() -> None:
     began = time.time()
     args = argparse.ArgumentParser()
-    args.add_argument("--rings", type=int, default=2)
+    args.add_argument("--rings", type=int, default=3)
     saved, asked = game_asked_for(args)
     place = place_of(saved, asked.rings)
     size = written(asked.out, place)

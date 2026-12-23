@@ -35,7 +35,7 @@ var _laid := {}
 var _dressed := {}
 var _wanted: Array[Array] = []
 var _jobs := MapJobs.new()
-## Patches of cells whose models stand, and those that are to, the nearest last.
+## Patches of cells whose models stand, and whether as things are now; and those to be stood, the nearest last.
 var _stood := {}
 var _near: Array[Vector2i] = []
 var _first_corner := 0
@@ -103,7 +103,7 @@ func stand_in_part(part: Rect2) -> void:
 			_stood.erase(patch)
 	for x in range(lo.x, hi.x + 1):
 		for y in range(lo.y, hi.y + 1):
-			if not _stood.has(Vector2i(x, y)):
+			if not _stood.get(Vector2i(x, y), false):
 				_near.append(Vector2i(x, y))
 	var middle := Vector2(lo + hi) / 2.0
 	_near.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return middle.distance_squared_to(a) > middle.distance_squared_to(b))
@@ -158,20 +158,20 @@ func _kept_free(cell: Vector2i, along: int) -> PackedVector3Array:
 	return found
 
 
-## What stands in some cells changed: their chunks are laid anew when next looked at.
+## What stands in some cells changed: when next looked at it is laid anew, and till then shows as it was.
 func forget(cells: Array) -> void:
 	for cell: Vector2i in cells:
 		_laid.erase(land.chunk_of(cell))
 		_dressed.erase(land.chunk_of(cell))
-		_models.clear(_patch_of(cell))
-		_stood.erase(_patch_of(cell))
+		if _stood.has(_patch_of(cell)):
+			_stood[_patch_of(cell)] = false
 
 
 func forget_all() -> void:
 	_laid.clear()
 	_dressed.clear()
-	_models.clear_all()
-	_stood.clear()
+	for patch: Vector2i in _stood:
+		_stood[patch] = false
 
 
 func done() -> bool:
@@ -288,6 +288,7 @@ func _show_worn(key: Vector2i, places: PackedFloat32Array) -> void:
 
 ## Stands the models of a patch of cells.
 func _stand(patch: Vector2i) -> void:
+	_models.clear(patch)
 	_stood[patch] = true
 	var block := Rect2i(land.first + patch * PATCH, Vector2i.ONE * PATCH).intersection(Rect2i(land.first, Vector2i(land.cols, land.rows)))
 	var things := _standing(_things_in(block).things)

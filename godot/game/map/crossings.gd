@@ -54,6 +54,8 @@ func stand(all: Array, lines: Dictionary, changed := {}) -> void:
 			kept = [cells, _leaving(span, cells, lines)]
 		left[way] = kept
 		span.leaving = kept[1]
+		# read before one is looked at, as that takes a while
+		Models.mesh("bridge_%s" % span.bridge)
 		_wanted[_key(span)] = span
 	_left = left
 	for key: int in spans.keys():
