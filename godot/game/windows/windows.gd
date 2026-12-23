@@ -39,8 +39,7 @@ func _join(tools: Node) -> void:
 	if tools == null or _map == null:
 		return
 	_tools = tools
-	if tools.has_method("give_up"):
-		give_up = tools.give_up
+	give_up = tools.give_up
 	lens_picked.connect(func(wanted: String) -> void: _map.lens(wanted, good_shown, gaps_shown))
 	outlined.connect(_outline)
 	visited.connect(_map.visit)
@@ -54,8 +53,7 @@ func _join(tools: Node) -> void:
 	tools.station_picked.connect(_pick_station.bind("station"), CONNECT_DEFERRED)
 	tools.cell_picked.connect(_pick, CONNECT_DEFERRED)
 	tools.land_picked.connect(_pick_land, CONNECT_DEFERRED)
-	if "refuses" in tools:
-		tools.refuses = func(tool: String, cell: Vector2i, button: MouseButton) -> String: return "" if guide == null else guide.refuses(tool, cell, button)
+	tools.refuses = func(tool: String, cell: Vector2i, button: MouseButton) -> String: return "" if guide == null else guide.refuses(tool, cell, button)
 
 
 ## What the search found stands out from what a month's card tells of.
@@ -74,18 +72,8 @@ func _lead(from: Dictionary) -> void:
 	add_child(guide)
 
 
-## Whether the tutorial keeps a click on a cell from opening anything; it says so.
-func _refused(cell: Vector2i) -> bool:
-	var words: String = "" if guide == null else guide.refuses("", cell, _button)
-	if words != "":
-		tell(words, true)
-	return words != ""
-
-
 ## A right click with the goods lens on is after the good's part in the cell, whatever stands there.
 func _pick_station(station: Vector2i, name_: String) -> void:
-	if _refused(station):
-		return
 	if name_ == "station" and corner.lens == "goods" and _clicked != null:
 		_toggle_place("cell", {"cell": _clicked})
 	else:
@@ -108,8 +96,6 @@ func _toggle_place(name_: String, args: Dictionary) -> void:
 ## A port shows its own window unless the goods lens is on, any other cell its details; a left click keeps
 ## open what is.
 func _pick(cell: Vector2i) -> void:
-	if _refused(cell):
-		return
 	var kinds: Array = Core.ask("built", {"cell": cell}).filter(func(one: Dictionary) -> bool: return one.what == "building")
 	var name_ := "port" if corner.lens != "goods" and kinds.any(func(one: Dictionary) -> bool: return Buildings.kinds()[one.kind].port) else "cell"
 	if _button == MOUSE_BUTTON_RIGHT:

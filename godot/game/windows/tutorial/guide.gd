@@ -244,7 +244,8 @@ func _point_the_way() -> void:
 	_pointers.marked = marked
 
 
-## Why a click on the map does nothing now, or "" where it may go on.
+## Why a click on the map does nothing now, or "" where it may go on; asked with no button for the mouse
+## resting there.
 func refuses(tool: String, cell: Vector2i, button: MouseButton) -> String:
 	if tool != "" and button == MOUSE_BUTTON_RIGHT:
 		return ""
@@ -253,7 +254,7 @@ func refuses(tool: String, cell: Vector2i, button: MouseButton) -> String:
 	if tool == "track" and _track_only != null and cell not in _track_only:
 		return MARKED_ONLY
 	if tool == "station" and _station_only != null and cell != _station_only:
-		if not _pointers.in_sight(_station_only):
+		if button != MOUSE_BUTTON_NONE and not _pointers.in_sight(_station_only):
 			_show_cells([_station_only], 0.0, _window.where, true)
 		return ONLY_THERE
 	return ""

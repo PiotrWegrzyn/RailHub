@@ -397,8 +397,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.pressed or bar == null:
 		return
 	if event.keycode == KEY_ESCAPE and not event.echo:
-		if build.tool != "" and not give_up.is_valid() and _topmost() == null:
-			return
 		escape()
 	elif event.keycode in ENTER and not event.echo and _enter():
 		pass
