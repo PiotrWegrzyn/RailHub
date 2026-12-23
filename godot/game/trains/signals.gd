@@ -5,9 +5,8 @@ extends Node3D
 
 const Trial := preload("res://signals.gd")
 const LIGHT_AT := 3.4
-## From how many pixels a metre masts show, and their small parts.
+## From how many pixels a metre masts show.
 const MASTS_FROM := 0.5
-const FINE_FROM := 9.0
 const ASKS := 0.1
 
 var _version := -1
@@ -24,7 +23,7 @@ var _asked := 0.0
 func look(dots: float) -> void:
 	visible = dots >= MASTS_FROM
 	for node in _fine:
-		node.visible = dots >= FINE_FROM
+		node.visible = dots >= TrainsOnMap.FINE_FROM
 
 
 func _process(delta: float) -> void:
