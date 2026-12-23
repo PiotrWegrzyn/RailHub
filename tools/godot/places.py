@@ -3,7 +3,7 @@ version: the place's own land with nobody living on it, and each lot near the st
 in the start's year, grown by itself from the start of history as railroads.land grows it.
 
     uv run python tools/godot/places.py SAVE.save godot/data/places/poland-1868.json [--rings 3]
-    uv run python tools/godot/places.py --new poland --year 1850 --seed 7 godot/data/places/poland-1850.json
+    uv run python tools/godot/places.py --new poland --year 1850 --seed 7 godot/data/places/new-poland-1850.json
 
 A start finds the file of its own name (start.py), so write the place first. It holds
 - "bounds": where the place's own map lies in the world,
