@@ -13,6 +13,7 @@
 #include "owners.hpp"
 #include "ports.hpp"
 #include "store.hpp"
+#include "towns.hpp"
 
 namespace rail {
 
@@ -40,10 +41,15 @@ public:
     StationStore& store(Cell station);
     StationDemand& demand(Cell station);
 
+    // The town a station belongs to, worked out once a year, 0 for none; passengers and mail don't
+    // travel between two stations of the same one.
+    int town_of(Cell station);
+    bool same_town(Cell station, Cell other) { return town_of(station) != 0 && town_of(station) == town_of(other); }
+
     // How many times its base price a good carried by train earns: on the boards, by what history
     // makes of it and more for cattle; and how many times more at a station with its facilities.
     double price_factor(Good good) const;
-    double facility_pay(Cell station, Good good) const;
+    double facility_pay(Cell station, Good good);
 
     // What each load would earn if a train unloaded it at a station now, one after another.
     std::vector<double> worth_at(Cell station, const std::vector<Load>& cargo);
@@ -60,6 +66,13 @@ public:
     double facility_cost(Cell station, Facility facility);
 
 private:
+    // Pilgrims crowd the town of St Peter's for so many months more, and pay more to get there.
+    struct Pilgrims {
+        int town = 0, months = 0;
+        double pay = 1.0;
+    };
+    void lead_pilgrims(const Turn& turn);
+
     int year() const;
     void enter_shares(Api& api);
 
@@ -68,6 +81,9 @@ private:
     Ports ports_;
     Ledger ledger_;
     Owners owners_;
+    Towns towns_;
+    Pilgrims pilgrims_;
+    std::map<Cell, std::pair<int, int>> towns_of_;  // of each station, and the year it was worked out in
     std::map<Cell, StationStore> stores_;
     std::map<Cell, StationDemand> demands_;
 };

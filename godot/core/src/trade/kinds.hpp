@@ -54,6 +54,28 @@ bool is_port(BuildingKind kind);
 bool is_miracle(BuildingKind kind);  // always makes all it can
 bool makes_goods(BuildingKind kind);  // by the tables, whatever the year; ports by their own
 
+// How a works makes its goods in one year: what a unit takes as the boards and history make it.
+struct Making {
+    struct Line {
+        Good makes{};
+        double most = 0.0;  // one building in a month, `made` times it this year
+        double made = 1.0;
+        Amounts<Need> inputs;
+    };
+    struct Boost {
+        Need need{};
+        double per_unit = 0.0;
+        double more = 0.0;  // of its inputs it lets the works take in, where it does that
+    };
+    Line line;
+    std::optional<Line> other;  // goes first and takes its share of the month
+    std::vector<Boost> roomy;   // let it take in more
+    std::vector<Boost> boosts;  // make more of the same
+    double boost_most = 0.0;
+    std::vector<Swap> swaps;
+    Amounts<Good> also;
+};
+
 // A kind of building in one year.
 struct KindYear {
     Amounts<Good> makes;     // the most in a month
@@ -64,6 +86,9 @@ struct KindYear {
     Amounts<Need> weights;   // how much each it must get counts
     Amounts<Need> parts;     // how much of a need is only a bonus
     std::vector<Swap> swaps;  // of its recipe, open to it
+    std::optional<Making> making;
+    Amounts<Need> stock;     // the most a works keeps of each input it ever takes
+    Amounts<Need> lifts;     // how much more of its goods each boost makes one living off the land make
 };
 
 class Kinds {
@@ -82,6 +107,8 @@ public:
 
 private:
     KindYear worked_out(BuildingKind kind, int year) const;
+    Making making(BuildingKind kind, const Recipe& recipe, const KindYear& rules, int year) const;
+    double stock_of(BuildingKind kind, const Recipe& recipe, Need need, int year) const;
 
     const Boards& boards_;
     bool east_;
