@@ -186,6 +186,7 @@ many cars for one good or for any of up to three.
 | `would_stand` | `schedule`, `engine` | why a train behind it couldn't run the schedule, or "" |
 | `route` | `schedule` or `train` | what the paper map shows: `runs` [[x, y, …] in cell units], `running` [{`at`, `facing`}], `standing` [{`cell`, `trains`}] |
 | act `new_schedule` | | also gives `schedule` |
+| act `settle_schedule` | `schedule` | what a page of it, or of a train of it, does each time it asks: plans anew what the track changed |
 | act `rename_schedule` | `schedule`, `label` ("" for its stations' name) | |
 | act `delete_schedule` | `schedule` | refused while trains run it |
 | act `join_schedule` | `train`, `schedule` | after its round |
@@ -193,7 +194,7 @@ many cars for one good or for any of up to three.
 | act `set_refuelling` | `schedule`, `by_hand` | |
 | act `add_stop` | `schedule`, `cell` | |
 | act `remove_stop` | `schedule`, `stop` | |
-| act `move_stop` | `schedule`, `from`, `to` | |
+| act `move_stop` | `schedule`, `from`, `to`, `dragged` (rather than moved past its neighbour by an arrow) | |
 | act `set_refuel_only` | `schedule`, `stop`, `on` | |
 | act `add_car` | `schedule`, `stop`, `good`, `generation` (0 the newest) | |
 | act `copy_car`, `remove_car` | `schedule`, `stop`, `car` | |
