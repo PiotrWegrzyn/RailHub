@@ -9,7 +9,7 @@ painted by the game's own painter onto a patch of one picture for all of them. S
 kind as a town needs are drawn at once. What is round is smoothed. The frame is Godot's: x is where a thing faces or goes, y is up
 and z to its right.
 
-    uv run python godot/blender/build_things.py OUT [kinds…] [--of=godot/districts.json] [--keep=FOLDER]
+    uv run python godot/blender/build_things.py OUT [kinds…] [--of=godot/districts.json,godot/orchards.json] [--keep=FOLDER]
 
 Only the kinds named are built, or what a layout has of them, or all. What was built before is read back from the folder it was kept
 in: empty that when the game's own models change.
@@ -352,8 +352,8 @@ def main() -> None:
     folder, *kinds = [a for a in sys.argv[1:] if not a.startswith("--")]
     out, every = Path(folder), things()
     if "of" in flags:
-        laid = json.loads(Path(flags["of"]).read_text())
-        names = sorted({thing[0] for district in laid["districts"] for thing in district["things"]})
+        laid = [json.loads(Path(path).read_text())["districts"] for path in flags["of"].split(",")]
+        names = sorted({thing[0] for some in laid for one in some for thing in one["things"]})
     else:
         names = [name for name in every if not kinds or name.rpartition("_")[0] in kinds]
     with ProcessPoolExecutor(4) as pool:

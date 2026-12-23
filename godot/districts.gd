@@ -1,6 +1,7 @@
 extends Node3D
-## The example districts, two for every age a town goes through, laid out by blender/lay_districts.py on a map of their own: grounds in
-## one sheet over the meadow, homes, the game's own things from one model with one material, and trees and hedges on upright sheets.
+## What blender/lay_districts.py lays out: the example districts, two for every age a town goes through, on a map of their own, and the
+## orchards of any map, one of a few to every cell. Grounds lie in one sheet over the meadow; the game's own things come from one model
+## with one material, and trees and hedges stand on upright sheets.
 
 const PARTED := 16.0
 ## How high a pavement lies above its street (district_kit.py).
@@ -16,7 +17,8 @@ var pictured := {}
 func stand(scene: Node3D, path: String) -> void:
 	main = scene
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if not data.has("districts"):
+	var orchards := _orchard_cells()
+	if not data.has("districts") and orchards.is_empty() or not ResourceLoader.exists("res://models/things.glb"):
 		return
 	base = main._yaw_of(main._at(Vector2(1, 0)) - main._at(Vector2.ZERO))
 	pictured = JSON.parse_string(FileAccess.get_file_as_string("res://models/trees.json"))
@@ -27,22 +29,21 @@ func stand(scene: Node3D, path: String) -> void:
 	wear.albedo_texture = load("res://textures/things.webp")
 	wear.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	wear.roughness = 1.0
-	var cover := ShaderMaterial.new()
-	cover.shader = load("res://shaders/cover.gdshader")
-	for name: String in ["soft", "hard"]:
-		cover.set_shader_parameter(name, load("res://textures/districts_%s.png" % name))
-	cover.set_shader_parameter("paving", load("res://textures/paving.webp"))
-	cover.render_priority = -4
-	var raised: ShaderMaterial = cover.duplicate()
-	raised.render_priority = -3
-	var water := ShaderMaterial.new()
-	water.shader = load("res://shaders/pond.gdshader")
-	water.render_priority = -3
 	var leaves := ShaderMaterial.new()
 	leaves.shader = load("res://shaders/tree.gdshader")
 	leaves.set_shader_parameter("picture", load("res://textures/trees.webp"))
 	leaves.set_shader_parameter("sun", main.sun_way())
 	var shades := _parts("trees")
+	if not orchards.is_empty():
+		_orchards(orchards, leaves, shades)
+	if not data.has("districts"):
+		return
+	var cover := _cover(load("res://textures/districts_soft.png"), load("res://textures/districts_hard.png"))
+	var raised: ShaderMaterial = cover.duplicate()
+	raised.render_priority = -3
+	var water := ShaderMaterial.new()
+	water.shader = load("res://shaders/pond.gdshader")
+	water.render_priority = -3
 	for one: Dictionary in data.districts:
 		_ground(one, cover)
 		for ring: Array in one.ponds:
@@ -50,7 +51,53 @@ func stand(scene: Node3D, path: String) -> void:
 		_blocks(one, raised)
 		for home: Array in one.homes:
 			main._stand(home[0], Transform3D(Basis(Vector3.UP, base + PI / 2.0 - deg_to_rad(home[3])), _spot(home[1], home[2], home[4])))
-		_things(one.things)
+		_show(_things(one.things), wear, true)
+		_trees(one, leaves, shades)
+
+
+## What the ground is laid with where two pictures say so.
+func _cover(soft: Texture2D, hard: Texture2D) -> ShaderMaterial:
+	var cover := ShaderMaterial.new()
+	cover.shader = load("res://shaders/cover.gdshader")
+	cover.set_shader_parameter("soft", soft)
+	cover.set_shader_parameter("hard", hard)
+	cover.set_shader_parameter("paving", load("res://textures/paving.webp"))
+	cover.render_priority = -4
+	return cover
+
+
+func _orchard_cells() -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	for c: Vector2i in main.layout:
+		var b: Array = main.layout[c].b
+		if not b.is_empty() and b[0][0] == "orchard" and not main.town_cells.has(c):
+			found.append(c)
+	return found
+
+
+## The rows of every orchard below its farmstead, in one of a few looks, never the same as the cell before it.
+func _orchards(cells: Array[Vector2i], leaves: Material, shades: Dictionary) -> void:
+	var looks: Array = JSON.parse_string(FileAccess.get_file_as_string("res://orchards.json")).districts
+	var nothing := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	var cover := _cover(load("res://textures/orchards.png"), ImageTexture.create_from_image(nothing))
+	var stood := {}
+	for c in cells:
+		var k := posmod(c.x + 2 * c.y, looks.size())
+		var one: Dictionary = looks[k].duplicate(true)
+		var by := Vector2(c) * float(main.cm)
+		if not stood.has(k):
+			var all: Array = one.things
+			var from := int(one.shared[0])
+			var to := int(one.shared[1])
+			stood[k] = [_things(all.slice(0, from) + all.slice(to)), _things(all.slice(from, to))]
+		for mesh: Mesh in stood[k].slice(0, 1 if cells.has(c + Vector2i.LEFT) else 2):
+			_show(mesh, wear, true)
+			(get_child(-1) as Node3D).position = _spot(by.x, by.y) - _spot(0, 0)
+		one.at = [by.x, by.y]
+		for tree: Array in one.trees:
+			tree[1] += by.x
+			tree[2] += by.y
+		_ground(one, cover)
 		_trees(one, leaves, shades)
 
 
@@ -187,7 +234,7 @@ func _edge(at: Vector2, out: Vector2, place: Array) -> Vector3:
 
 
 ## Everything the game's own models are, each in its place. A thing looks along x and has z to its right.
-func _things(list: Array) -> void:
+func _things(list: Array) -> Mesh:
 	var all := SurfaceTool.new()
 	for one: Array in list:
 		if not things.has(one[0]):
@@ -195,7 +242,7 @@ func _things(list: Array) -> void:
 			continue
 		var turn := Basis(Vector3.UP, base - deg_to_rad(one[3])) * Basis.from_scale(Vector3(1, 1, one[5]))
 		all.append_from(things[one[0]], 0, Transform3D(turn, _spot(one[1], one[2], one[4])))
-	_show(all.commit(), wear, true)
+	return all.commit()
 
 
 func _many(mesh: Mesh, places: Array, material: Material, casting := GeometryInstance3D.SHADOW_CASTING_SETTING_ON) -> MultiMeshInstance3D:
