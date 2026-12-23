@@ -87,6 +87,7 @@ void Trade::save(Dict& start) const {
 
 void Trade::enter(Api& api) {
     enter_shares(api);
+    enter_stations(api);
     api.question("note_stations", [this](const Args&) -> Value {
         Dict found;
         for (const Cell station : game_.built.stations()) {
