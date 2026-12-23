@@ -332,6 +332,8 @@ class BuildMenu:
     bulldoze_only: BulldozeFilter = BulldozeFilter.EVERYTHING
     trains: TrainsWindow = field(default_factory=TrainsWindow)
     stations: StationsWindow = field(default_factory=StationsWindow)
+    # The corners of the bar on the screen, as it was last drawn.
+    bar: tuple[Vec2, Vec2] = ((0.0, 0.0), (0.0, 0.0))
 
     def draw(self, top_left: Vec2, bottom_right: Vec2) -> None:
         x = (top_left[0] + bottom_right[0]) / 2
@@ -345,6 +347,8 @@ class BuildMenu:
         imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
         imgui.begin("##build bar", flags=flags)
         imgui.pop_style_color(2)
+        low, size = imgui.get_window_pos(), imgui.get_window_size()
+        self.bar = (low.x, low.y), (low.x + size.x, low.y + size.y)
         kit.draw_wood()
         with kit.wood_buttons():
             self._draw_bar()

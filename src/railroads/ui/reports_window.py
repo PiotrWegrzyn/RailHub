@@ -38,6 +38,7 @@ from railroads.ui.theme import (
     colour_key,
     rgba_u32,
     tip,
+    window_size,
     window_top,
 )
 from railroads.words import dollars, plural
@@ -530,7 +531,7 @@ class ReportsWindow:
         if not self.open:
             return
         imgui.set_next_window_pos((60.0, window_top()), imgui.Cond_.first_use_ever.value)
-        imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.first_use_ever.value)
+        imgui.set_next_window_size(window_size(WINDOW_SIZE), imgui.Cond_.first_use_ever.value)
         expanded, self.open = begin_ornate(f"{fa.ICON_FA_CHART_BAR}  Reports###Reports")
         if expanded and imgui.begin_tab_bar("reports"):
             if imgui.begin_tab_item("Overview")[0]:

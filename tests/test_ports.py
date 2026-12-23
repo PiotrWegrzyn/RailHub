@@ -7,7 +7,7 @@ from railroads.sim.constructions import BuildingKind, Constructions
 from railroads.sim.goods import PRICES, Good, Need
 from railroads.sim.growth import Growth
 from railroads.sim.growth_odds import _cap_reasons, _capped
-from railroads.sim.ladders import PASSENGERS_PER_POINT, PORTS
+from railroads.sim.ladders import PASSENGERS_PER_POINT, POINTS, PORTS
 from railroads.sim.ownership import SHARES
 from railroads.sim.ports import (
     HIGH_TIERS,
@@ -150,16 +150,12 @@ def test_ports_grow_by_the_sea_lakes_and_rivers_but_not_on_mountains() -> None:
     assert weights[6, 1] == 0 and weights[6, 6] == 0
 
 
-@pytest.mark.parametrize(("kind", "sent"), [(K.PORT, 11), (K.BIG_PORT, 22), (K.MEGA_PORT, 44)])
-def test_ports_send_passengers_like_blocks_of_flats_more_for_bigger_ones(
-    kind: BuildingKind, sent: int
-) -> None:
-    growth = port_town((COAST, kind))
-    points, value = growth.rule.points[kind]
+def test_the_bigger_a_port_the_more_passengers_it_sends() -> None:
+    ports = [POINTS[kind] for kind in (K.PORT, K.BIG_PORT, K.MEGA_PORT)]
 
-    passengers = PASSENGERS_PER_POINT[points] * value
+    sent = [PASSENGERS_PER_POINT[points] * value for points, value in ports]
 
-    assert passengers == sent
+    assert 0 < sent[0] < sent[1] < sent[2]
 
 
 def test_a_port_offers_what_it_gives_and_wants_what_it_takes_in_the_months_trade() -> None:

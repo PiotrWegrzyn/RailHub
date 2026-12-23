@@ -147,9 +147,9 @@ class MapInput:
         if imgui.get_io().want_text_input:
             return
         if key_pressed(imgui.Key.m):
-            view.minimap.shown = not view.minimap.shown
+            view.toggle_minimap()
         if key_pressed(imgui.Key.w):
-            view.minimap.world_shown = not view.minimap.world_shown
+            view.toggle_world()
         for key, tool in TOOL_KEYS:
             if key_pressed(key):
                 put_away = view.build.tool == tool or locked(f"tool:{tool.value}")

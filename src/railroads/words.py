@@ -32,6 +32,20 @@ def dollars(amount: float, cents: bool = False) -> str:
     return f"{sign}${abs(amount):,.0f}"
 
 
+# From how much on short_dollars counts in billions, millions and thousands.
+_UNITS = ((999.5e6, 1e9, "B"), (999.5e3, 1e6, "M"), (9_999.5, 1e3, "K"))
+
+
+def short_dollars(amount: float) -> str:
+    """An amount of money in three figures, where all of it would say more than anyone reads:
+    $165K, $3.41M or -$12.4K, whole below ten thousand."""
+    sign, size = "-" if amount < -0.5 else "", abs(amount)
+    for least, unit, letter in _UNITS:
+        if size >= least:
+            return f"{sign}${size / unit:.3g}{letter}"
+    return dollars(amount)
+
+
 def tonnes_text(tonnes: float) -> str:
     """Tonnes to a tenth, so cars that look as if they fit an engine's pull do."""
     return f"{tonnes:,.1f}".removesuffix(".0")

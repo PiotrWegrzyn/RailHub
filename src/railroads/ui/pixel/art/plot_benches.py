@@ -5,16 +5,20 @@ Each stands round its own middle facing along u, v running to its right, at its 
 
 import math
 from dataclasses import replace
+from functools import partial
 
 from railroads.ui.pixel.art.figures import (
     CLASPED,
+    DENIM,
     HANGING,
+    STRAW,
     Man,
     Woman,
     cane,
     child,
     man,
     parasol,
+    phone,
     woman,
 )
 from railroads.ui.pixel.art.garden_folk import pipe
@@ -109,6 +113,130 @@ NURSE = Woman(
 )
 
 
+READING = {"right": (0.34, -0.06, -0.16), "left": (0.34, -0.06, -0.16)}
+# Who sits about in later years: a man and a woman together, a man who reads and a woman by
+# herself.
+SITTERS: dict[str, tuple[Man, Woman, Man, Woman]] = {
+    "1930": (
+        Man(
+            (222, 208, 178),
+            (222, 210, 184),
+            "boater",
+            STRAW,
+            waistcoat=(240, 236, 226),
+            seated=True,
+            right=ON_LAP,
+            left=(0.30, 0.06, -0.40),
+        ),
+        Woman(
+            (196, 74, 66),
+            "straight",
+            hat="cloche",
+            hat_colour=(118, 42, 42),
+            ribbon=(240, 222, 190),
+            hair="black",
+            locks="bob",
+            stockings=(228, 198, 168),
+            seated=True,
+            right=CLASPED,
+            left=ON_LAP,
+        ),
+        Man((86, 96, 122), (84, 92, 114), "fedora", (112, 112, 118), seated=True, **READING),
+        Woman(
+            (92, 138, 142),
+            "flared",
+            hat="beret",
+            hat_colour=(226, 214, 186),
+            hair="fair",
+            locks="bob",
+            stockings=(206, 170, 138),
+            seated=True,
+            right=ON_LAP,
+            left=CLASPED,
+        ),
+    ),
+    "1970": (
+        Man(
+            (176, 96, 62),
+            (92, 100, 124),
+            hair="brown",
+            seated=True,
+            right=ON_LAP,
+            left=(0.30, 0.06, -0.40),
+        ),
+        Woman(
+            (240, 188, 74),
+            "mini",
+            hair="fair",
+            locks="long",
+            seated=True,
+            right=CLASPED,
+            left=ON_LAP,
+        ),
+        Man((96, 116, 100), (88, 82, 78), hair="grey", seated=True, **READING),
+        Woman(
+            DENIM,
+            "slacks",
+            hair="black",
+            locks="big",
+            bodice=(214, 92, 110),
+            seated=True,
+            right=ON_LAP,
+            left=CLASPED,
+        ),
+    ),
+    "today": (
+        Man(
+            (206, 100, 64),
+            (62, 64, 72),
+            hood=(186, 86, 54),
+            hair="black",
+            shoes=(240, 238, 234),
+            seated=True,
+            right=ON_LAP,
+            left=(0.30, 0.06, -0.40),
+        ),
+        Woman(
+            (54, 56, 66),
+            "slacks",
+            hair="fair",
+            locks="tail",
+            bodice=(132, 176, 186),
+            shoes=(242, 240, 236),
+            seated=True,
+            right=CLASPED,
+            left=ON_LAP,
+        ),
+        Man((76, 104, 152), (70, 94, 138), hair="brown", skin=1, seated=True, **READING),
+        Woman(
+            (228, 120, 110),
+            "flared",
+            hair="brown",
+            locks="long",
+            bodice=DENIM,
+            shoes=(242, 240, 236),
+            seated=True,
+            right=(0.34, -0.06, -0.16),
+            left=ON_LAP,
+        ),
+    ),
+}
+
+
+def newspaper(s: Scene) -> None:
+    """A newspaper held open before someone sitting."""
+    page = Paint((238, 234, 222))
+    for side in (-1, 1):
+        corners = [
+            (0.40, 0.0, 0.28),
+            (0.34, side * 0.26, 0.28),
+            (0.34, side * 0.26, 0.66),
+            (0.40, 0.0, 0.66),
+        ]
+        s.face(corners, page.toned(1.0 if side < 0 else 0.92), (1, 0, 0))
+        s.face(corners, page.toned(0.9), (-1, 0, 0))
+
+
 def on_a_bench(s: Scene, look: int = 0) -> None:
     """A bench of the 1850s to 70s: with an old couple, a gentleman and a lady, a nursemaid with
     her charge, a man at his newspaper, or empty."""
@@ -148,16 +276,39 @@ def on_a_bench(s: Scene, look: int = 0) -> None:
     elif kind == 3:
         with s.placed(0.0, 0.1, SEAT):
             man(s, READER)
-            page = Paint((238, 234, 222))
-            for side in (-1, 1):
-                corners = [
-                    (0.40, 0.0, 0.28),
-                    (0.34, side * 0.26, 0.28),
-                    (0.34, side * 0.26, 0.66),
-                    (0.40, 0.0, 0.66),
-                ]
-                s.face(corners, page.toned(1.0 if side < 0 else 0.92), (1, 0, 0))
-                s.face(corners, page.toned(0.9), (-1, 0, 0))
+            newspaper(s)
+
+
+def _of(years: str, s: Scene, look: int = 0) -> None:
+    """A bench of later years: with a couple, a man reading, a woman by herself or two women."""
+    his, hers, reader, other = SITTERS[years]
+    kind = look % 4
+    slatted(s, paint=OAK if kind % 2 else GREEN)
+    if kind == 0:
+        with s.placed(0.0, -0.40, SEAT):
+            man(s, his)
+        with s.placed(0.0, 0.34, SEAT):
+            woman(s, hers)
+    elif kind == 1:
+        with s.placed(0.0, 0.2, SEAT):
+            hands = man(s, reader)
+            if years == "today":
+                with s.placed(0.0, 0.0, -0.86):
+                    phone(s, hands["right"])
+            else:
+                newspaper(s)
+    elif kind == 2:
+        with s.placed(0.0, -0.3, SEAT):
+            woman(s, other)
+    else:
+        for v, who in ((-0.44, other), (0.36, hers)):
+            with s.placed(0.0, v, SEAT):
+                woman(s, who)
+
+
+bench_of_1930 = partial(_of, "1930")
+bench_of_1970 = partial(_of, "1970")
+bench_of_today = partial(_of, "today")
 
 
 def bench(s: Scene, look: int = 0) -> None:
