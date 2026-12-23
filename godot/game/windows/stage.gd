@@ -49,6 +49,9 @@ const WINDOWS := {
 	"gallery": "gallery.gd",
 }
 
+## The windows telling of one place on the map, one of them open at a time.
+const PLACES: Array[String] = ["station", "glance", "port", "cell"]
+
 ## The keys opening windows.
 const KEYS := {KEY_H: "help", KEY_Y: "boards", KEY_G: "reports", KEY_F5: "saves", KEY_T: "trains", KEY_S: "stations", KEY_F: "search"}
 
@@ -189,6 +192,10 @@ func window(name_: String) -> Control:
 ## Opens a window, setting it up with `args`, each a variable of it; one open already is only set up.
 func open(name_: String, args := {}) -> Control:
 	var made := window(name_)
+	if name_ in PLACES:
+		for other in PLACES:
+			if other != name_ and is_open(other):
+				window(other).close()
 	if made == null:
 		made = load("res://game/windows/" + WINDOWS[name_]).new()
 		made.stage = self

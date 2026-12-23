@@ -76,7 +76,6 @@ station can hold), `met` (true for a need)}. Samples of every ⏳ answer of the 
 | act `ship_goods` ⏳ | `cell`, `good`, `to` (a port's cell, or null to stop) | |
 | `satisfaction` ⏳ | | for the satisfaction lens: [{`cell`, `share` (of what its buildings must have, 0 to 2)}] |
 | `towns` ⏳ | | for the towns lens: [{`cells`, `colour` ("#rrggbb"), `passengers` (a month)}] |
-| `wires` ⏳ | | for the wires lens: what `wires_lens.py` colours: [{`cell`, `good` (electricity, faith, entertainment or work), `share`}] |
 
 ## Building and clearing
 
