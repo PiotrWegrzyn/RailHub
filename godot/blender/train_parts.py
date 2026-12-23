@@ -24,6 +24,7 @@ from train_kit import (
     around,
     circle,
     curved,
+    normal,
     rect,
     rounded,
 )
@@ -50,6 +51,20 @@ def side(t: Train, s: int) -> Iterator[None]:
             )
             for points, paint, fine in t.faces[start:]
         ]
+
+
+@contextmanager
+def only_afar(t: Train, ground: Paint, share: float, over: float = 0.0012) -> Iterator[None]:
+    """Bands that show only from afar, in place of a line or a rail too thin to be drawn there: `share` of their paint over
+    that of the `ground` they lie on. Up close the ground's own paint covers them. They have to be wider than a pixel is
+    there, about 7 cm, and `share` is how much of that the thin thing fills."""
+    start = len(t.faces)
+    yield
+    bands = t.faces[start:]
+    t.faces[start:] = [(points, ground.towards(paint, share), False) for points, paint, _ in bands]
+    for points, _, _ in bands:
+        up = normal(points) * over
+        t.faces.append(([p + up for p in points], ground, True))
 
 
 def ribbon_of(line: Sequence[tuple[float, float]], wide: float) -> Outline:
