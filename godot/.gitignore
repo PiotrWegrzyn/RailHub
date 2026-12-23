@@ -4,3 +4,4 @@ models/game_*
 shots/
 bin/
 data/starts/own-*
+data/places/own-*

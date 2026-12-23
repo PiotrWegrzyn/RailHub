@@ -10,6 +10,7 @@
 namespace rail {
 
 void add_table(std::string_view module, std::string_view json);
+bool has_table(std::string_view module);
 const Value& table(std::string_view module, std::string_view constant);
 
 }  // namespace rail

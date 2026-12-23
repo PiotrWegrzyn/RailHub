@@ -1,4 +1,4 @@
-// Ports (railroads.sim.ports): the goods each one gives and takes, the good the owner of a mega port
+// Ports (railroads.sim.ports): the goods each one draws, gives and takes, the good the owner of a mega port
 // picks, and what the player ships between the ports they control.
 #pragma once
 
@@ -42,8 +42,9 @@ class Ports {
 public:
     using Controls = std::function<bool(Cell, BuildingKind)>;  // whether the player does
 
-    Ports(const Constructions& built, const Boards& boards, Controls controls)
-        : built_(built), boards_(boards), controls_(std::move(controls)) {}
+    Ports(const Land& land, const Constructions& built, const Boards& boards, const Kinds& kinds, Controls controls)
+        : land_(land), built_(built), boards_(boards), kinds_(kinds), controls_(std::move(controls)) {}
+    // A port with no month begins one now, and one it knows nothing of, as on land just bought, draws its goods.
     void load(const Value& read);
     Value value() const;
 
@@ -86,9 +87,16 @@ private:
     void follow() const;
     Port* find(Cell cell);
     void sail();
+    void draw_new();
+    // The goods of a port of a size, as if it had merged from ports that drew theirs in this cell; `made` is what
+    // is made near it a month.
+    std::vector<Slot> drawn(BuildingKind kind, Cell cell, const By<Good, double>& made, std::uint32_t salt = 0) const;
+    By<Good, double> made_near(Cell cell) const;
 
+    const Land& land_;
     const Constructions& built_;
     const Boards& boards_;
+    const Kinds& kinds_;
     Controls controls_;
     mutable std::vector<std::pair<Cell, Port>> at_;  // in the order their ships sail
     mutable int version_ = 0;                        // of what is built, as it last looked

@@ -9,6 +9,7 @@ extends RefCounted
 const METRES := 73.0
 const TABLES := "res://data/tables"
 const STARTS := "res://data/starts"
+const PLACES := "res://data/places"
 const FIRST_START := STARTS + "/poland-1868.json"
 
 static var _rail: RefCounted
@@ -22,7 +23,18 @@ static func open(path := FIRST_START) -> String:
 	if text.is_empty():
 		return "Can't read " + path
 	_land = {}
-	return rail.open(text)
+	var wrong: String = rail.open(text)
+	if wrong.is_empty():
+		_bring_place()
+	return wrong
+
+
+## Hands the core the land around the game's map, which is kept apart as it is big.
+static func _bring_place() -> void:
+	var name: String = ask("place_file")
+	var path := PLACES.path_join(name + ".json")
+	if name != "" and FileAccess.file_exists(path):
+		_rail.add_table("places/" + name, FileAccess.get_file_as_string(path))
 
 
 static func save(path: String) -> String:

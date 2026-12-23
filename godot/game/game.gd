@@ -27,6 +27,23 @@ func _ready() -> void:
 	if flags.has("speed"):
 		Core.act("speed", {"speed": int(flags.speed)})
 		Core.act("pause", {"paused": false})
+	_put_up()
+	if flags.has("shot"):
+		_shoot()
+
+
+## Puts everything up anew around the game the core goes on with once its land has grown and every cell of it has
+## moved. `more` are flags as above, such as where to look now.
+func start_again(more: Dictionary) -> void:
+	for part: String in parts:
+		remove_child(parts[part])
+		parts[part].free()
+	parts.clear()
+	flags.merge(more, true)
+	_put_up()
+
+
+func _put_up() -> void:
 	var without: PackedStringArray = flags.get("without", "").split(",")
 	for part in PARTS:
 		if part in without:
@@ -35,8 +52,6 @@ func _ready() -> void:
 		if ResourceLoader.exists(path):
 			parts[part] = (load(path) as PackedScene).instantiate()
 			add_child(parts[part])
-	if flags.has("shot"):
-		_shoot()
 
 
 func _process(delta: float) -> void:

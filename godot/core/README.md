@@ -39,6 +39,7 @@ godot/bin/railcore godot/data/starts/poland-1868.json --months 12 --time --ask g
 | `src/land.*`, `src/constructions.*`, `src/track_rules.*` | the land, everything built on it and the rules for building |
 | `src/words.*` | amounts as the player reads them: `dollars(1500)`, `share_of(0.5)` |
 | `src/clock.*`, `src/game.*` | time, and the parts of the rules a game is made of (`Module`) |
+| `src/regrid.*` | a whole game moved onto a bigger map, when the player buys land |
 | `src/api.*` | questions and actions by name |
 | `src/binding.cpp`, `src/main.cpp` | the way in from Godot and from the command line |
 | `src/money/boards.*`, `src/money/goods.*` | what goods are worth, eras and what is open; `src/money/by.hpp` has an array by good, need or kind |
@@ -70,6 +71,9 @@ list of numbers can be handed over packed: return `Ints` or `Floats`.
 
 What a part keeps of a game it reads from the start in `load` and writes back in `save`, under keys of its
 own; `tools/godot/parts/<key>.py` writes the same key from a Python game. A start and a save are one format.
+When the player buys land, the game goes on from its own save with every cell in it moved; a part that keeps
+points or numbers of cells moves those in `moved`. What lies around a start, and each lot as it comes when
+bought, is in `data/places`, written by `tools/godot/places.py`, as the world doesn't grow here.
 
 ## Checking against the Python game
 
