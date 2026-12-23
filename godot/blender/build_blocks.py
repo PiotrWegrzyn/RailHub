@@ -5,8 +5,9 @@ panels in the 1960s.
 Run: blender -b --factory-startup --python godot/blender/build_blocks.py -- OUT_DIR [names] [--quick]
 
 Same conventions as build_homes.py: the front faces -y, z is up, the origin is the middle of the footprint on the ground. All four sides
-are dressed, so a block may stand turned any way, and all have six storeys as in the game under a flat roof of plum felt, the colour of
-their tier. The game draws them as squares of nine metres; here each takes two plots of a street, as a tenement does.
+are dressed, so a block may stand turned any way, and all lie under a flat roof of plum felt, the colour of their tier. The game draws
+them as squares of nine metres with six storeys; here each takes two plots of a street, as a tenement does, and has as many floors as
+real ones: nine in the two of a street and eleven in the one of panels.
 """
 
 from __future__ import annotations
@@ -440,9 +441,10 @@ class Block(Townhouse):
 
 # The white one of the 1930s
 
-STOREY = 3.1
-GROUND = 3.75
-"""How high the first floor of the two blocks of a street lies over their shops."""
+GROUND, STOREY, UPPER = 3.75, 3.1, 8
+"""How high the first floor of the two blocks of a street lies, how high each floor is and how many lie over the shops."""
+ROOF = GROUND + UPPER * STOREY
+"""How high their flat roofs are: 28.6 metres, well over the ridge of a tenement."""
 
 
 def white_block(
@@ -459,9 +461,9 @@ def white_block(
     rng = random.Random(1936)
     curtains: Curtains = cycle(SHEERS)
     long, deep, out = 7.75, 5.45, 1.2
-    roof = GROUND + 5 * STOREY
+    roof = ROOF
     top = roof + 0.75
-    floors = [GROUND + k * STOREY for k in range(5)]
+    floors = [GROUND + k * STOREY for k in range(UPPER)]
     tint = plaster(3.0, GROUND, 0.035)
 
     def band(x: tuple[float, float], z: float, panes: int) -> Hole:
@@ -659,7 +661,8 @@ def corner_balcony(
 
 def stair_tower(b: Block, deep: float, render: Paint, rng: random.Random) -> None:
     """The tower of the white block's stairs: one tall window of many panes up its front, and a thin slab over its head."""
-    half, proud, foot, top = 1.5, 0.5, GROUND - 0.2, GROUND + 5 * STOREY + 3.0
+    half, proud, foot, top = 1.5, 0.5, GROUND - 0.2, ROOF + 3.0
+    panes = 24 * UPPER // 5
     with b.on_wall(0, deep + proud):
         hole = b.glazing(
             (-0.75, 0.75),
@@ -669,7 +672,7 @@ def stair_tower(b: Block, deep: float, render: Paint, rng: random.Random) -> Non
             rng,
             2,
             0.2,
-            [k / 24 for k in range(1, 24)],
+            [k / panes for k in range(1, panes)],
         )
         wall = [(-half, foot), (half, foot), (half, top), (-half, top)]
         b.panel(wall, render, [hole], 1.4, tint=plaster(7.0, foot, 0.035))
@@ -680,8 +683,7 @@ def stair_tower(b: Block, deep: float, render: Paint, rng: random.Random) -> Non
             b.panel([(a, foot), (c, foot), (c, top), (a, top)], render, (), 1.4)
             porthole(b, near * (deep - 1.1), top - 1.35, render, 0.3)
     with b.on_wall(180, -(deep - 2.6)):
-        roof = GROUND + 5 * STOREY
-        b.panel([(-half, roof), (half, roof), (half, top), (-half, top)], render, (), 1.4)
+        b.panel([(-half, ROOF), (half, ROOF), (half, top), (-half, top)], render, (), 1.4)
     b.box(
         (-half - 0.28, half + 0.28), (-deep - proud - 0.32, -deep + 2.85), (top, top + 0.15), COPING
     )
@@ -781,9 +783,9 @@ def brick_block(
     rng = random.Random(1927)
     curtains: Curtains = cycle((LACE, CRETONNE, None, LINEN, LACE, None, LACE, None, LINEN))
     long, deep = 8.7, 5.5
-    roof = GROUND + 5 * STOREY
+    roof = ROOF
     top = roof + 1.0
-    floors = [GROUND + k * STOREY for k in range(5)]
+    floors = [GROUND + k * STOREY for k in range(UPPER)]
 
     def sash(x: float, z: float, wide: float = 1.05, low: float = 0.78, high: float = 2.45) -> Hole:
         head = (x - wide / 2 - 0.12, x + wide / 2 + 0.12)
@@ -834,7 +836,7 @@ def brick_block(
                 painted_sign(
                     b,
                     -near * 2.5,
-                    (floors[1] + 0.35, floors[4] + 2.5),
+                    (floors[4] + 0.35, floors[7] + 2.5),
                     signs[3 if near > 0 else 4],
                     advert,
                     rng,
@@ -996,7 +998,7 @@ def portal_bay(
     """The middle of the brick block's front, standing out a little: an arched portal of stone, the stairs' tall windows over it and a
     stepped crest above the parapet with a stone in it."""
     half, proud = 1.75, 0.42
-    foot, roof = 0.0, GROUND + 5 * STOREY
+    foot, roof = 0.0, ROOF
     steps = [
         (half, roof + 1.0),
         (half, roof + 1.5),
@@ -1057,7 +1059,7 @@ def portal_bay(
                 words, "right", -0.045, (0.0, sum(sign) / 2), 0.26, stone.shaded(0.3), "roman", 2.5
             )
         holes = []
-        for k in range(5):
+        for k in range(UPPER):
             low = GROUND + 1.65 + k * STOREY
             if low + 2.0 > roof + 0.6:
                 continue
@@ -1116,8 +1118,8 @@ def portal_bay(
 
 # The one of concrete panels of the 1960s
 
-BASEMENT, PANEL = 1.0, 2.95
-"""How high the lowest flats of a block of panels lie over the ground, and how high a panel is."""
+BASEMENT, PANEL, PANELS = 1.0, 2.8, 11
+"""How high the lowest flats of a block of panels lie over the ground, how high a panel is and how many stand on one another."""
 
 
 def panel_block(
@@ -1136,9 +1138,9 @@ def panel_block(
         (LACE, None, LACE, LINEN, None, LACE, CRETONNE, None, LACE, None, LINEN)
     )
     long, deep = 9.0, 5.4
-    roof = BASEMENT + 6 * PANEL
+    roof = BASEMENT + PANELS * PANEL
     top = roof + 0.65
-    floors = [BASEMENT + k * PANEL for k in range(6)]
+    floors = [BASEMENT + k * PANEL for k in range(PANELS)]
 
     def window(x: float, z: float, wide: float, panes: int) -> Hole:
         opening = (x - wide / 2, x + wide / 2), (z + 0.88, z + 2.36)
@@ -1190,12 +1192,12 @@ def panel_block(
             joints(b, marks, floors, top, holes, concrete)
             basement(b, turn, half, marks, colour, rng)
             if flank:
-                spot = near * 3.6, floors[4] + 0.5 * PANEL
+                spot = near * 3.6, floors[-2] + 0.5 * PANEL
                 b.lettering(number, "right", -0.012, spot, 2.35, colour, "block")
                 b.box(
                     (near * 3.6 - 0.8, near * 3.6 + 0.8),
                     (-0.012, 0.0),
-                    (floors[4] - 0.42, floors[4] - 0.12),
+                    (floors[-2] - 0.42, floors[-2] - 0.12),
                     colour,
                 )
     b.flat_roof((long, deep), roof, top, concrete, 11)
@@ -1303,7 +1305,7 @@ def stair_core(
     step with the flats."""
     top = roof + 0.65
     holes: list[Hole] = []
-    for k in range(6):
+    for k in range(PANELS):
         low = BASEMENT + 2.0 + k * PANEL
         field = (-1.05, 1.05), (low, min(low + 2.2, roof - 0.3))
         b.glass_bricks(*field, 0.08)

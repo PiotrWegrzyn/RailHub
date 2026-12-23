@@ -276,7 +276,8 @@ func _edge(at: Vector2, out: Vector2, place: Array) -> Vector3:
 	return _spot(at.x + out.x * place[0], at.y + out.y * place[0], place[1])
 
 
-## Everything the game's own models are, each in its place. A thing looks along x and has z to its right.
+## Everything the game's own models are, each in its place. A thing looks along x and has z to its right. The camera is told of the
+## skyscrapers among them, or it would cut off their tops.
 func _things(list: Array) -> Mesh:
 	var all := SurfaceTool.new()
 	for one: Array in list:
@@ -284,7 +285,11 @@ func _things(list: Array) -> Mesh:
 			push_warning("no model of ", one[0])
 			continue
 		var turn := Basis(Vector3.UP, base - deg_to_rad(one[3])) * Basis.from_scale(Vector3(1, 1, one[5]))
-		all.append_from(things[one[0]], 0, Transform3D(turn, _spot(one[1], one[2], one[4])))
+		var where := Transform3D(turn, _spot(one[1], one[2], one[4]))
+		all.append_from(things[one[0]], 0, where)
+		var box: AABB = where * (things[one[0]] as Mesh).get_aabb()
+		if box.end.y > main.USUAL_HEIGHT:
+			main.towers.append(box)
 	return all.commit()
 
 
