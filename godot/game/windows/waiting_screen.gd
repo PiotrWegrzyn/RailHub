@@ -21,6 +21,8 @@ const GRAVITY := 2600.0
 const LONGEST_STEP := 0.1
 ## How much of the bar is full once the game stands and only has to be drawn.
 const STANDS := 0.7
+## The group it is in while it hides the game, for what goes on by itself to wait for it.
+const HIDES := "hides_the_game"
 
 ## What is being done; with nothing the make-believe work of a new game.
 var doing := ""
@@ -43,6 +45,7 @@ var _tips: Array = []
 
 
 func _ready() -> void:
+	add_to_group(HIDES)
 	layer = 50
 	var words: Dictionary = Told.words().waiting
 	_work = words.work.duplicate()
@@ -53,7 +56,10 @@ func _ready() -> void:
 	_held.theme = Look.theme()
 	_held.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_held.mouse_filter = Control.MOUSE_FILTER_STOP
+	# an arrow held down moves the map only while nothing has the focus
+	_held.focus_mode = Control.FOCUS_ALL
 	add_child(_held)
+	_held.grab_focus()
 	var wall := Board.wood(0.0, 0.0, 0.0)
 	for part in ["rim_width", "edge", "sunk"]:
 		wall.paint(part, 0.0)
@@ -150,6 +156,7 @@ static func drawn(of: Node) -> void:
 func finish() -> void:
 	await RenderingServer.frame_post_draw
 	var picture := ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	remove_from_group(HIDES)
 	_pieces = Pieces.new()
 	_pieces.picture = picture
 	_pieces.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

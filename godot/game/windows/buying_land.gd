@@ -14,6 +14,7 @@ var kept: Dictionary
 
 func _ready() -> void:
 	doing = "Buying land"
+	progress = "Joining the land to the map"
 	share = 0.0
 	super()
 	_buy()
