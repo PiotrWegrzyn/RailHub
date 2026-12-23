@@ -11,7 +11,8 @@ var _text := Label.new()
 
 
 func _ready() -> void:
-	layer = 5
+	# over the windows, whose edges it may reach
+	layer = 12
 	var board := StyleBoxFlat.new()
 	board.bg_color = Color(Palette.WALNUT, 0.94)
 	board.border_color = Palette.BRONZE
