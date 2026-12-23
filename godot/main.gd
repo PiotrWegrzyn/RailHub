@@ -505,8 +505,8 @@ func _ground(lines: Array[Curve3D]) -> ShaderMaterial:
 	return meadow.lay(ground_lo, ground_hi, ground_height, view_yaw, view_pitch, _no_grass(lines), grid, short)
 
 
-## What no grass grows on, for the meadow: the track, the river, and on squares the streets, the stations, the farmyards
-## and the fields. Under track raised higher than the tallest grass the meadow goes on.
+## What no grass grows on, for the meadow: the track, the river, and on squares the streets, the stations, the farmyards,
+## the fields and the ground under the bridge, where it would come out through the piers and walls.
 func _no_grass(lines: Array[Curve3D]) -> Array:
 	var keep := []
 	for line in lines:
@@ -532,6 +532,10 @@ func _no_grass(lines: Array[Curve3D]) -> Array:
 	var box := func(from: Vector2, to: Vector2) -> Array:
 		var middle := _sq_world((from + to) / 2.0)
 		return [Vector2(middle.x, middle.z), (to - from) / 2.0, -PI / 4.0]
+	if _bridged():
+		var under := Vector2(BRIDGE_AT, LAYOUT_ROW + 0.5) * cm
+		var half := Vector2(BRIDGE_LEVEL / 2.0 + BRIDGE_RAMP + 0.3, 5.9)
+		keep.append(box.call(under - half, under + half))
 	var h := slot / 2.0
 	var done := {}
 	for c: Vector2i in town_cells:
