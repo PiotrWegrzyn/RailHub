@@ -51,6 +51,19 @@ static func figures(amount: float) -> String:
 	return text.rstrip("0").rstrip(".") if text.contains(".") else text
 
 
+## An amount short enough for a small chip: whole, to a tenth below one, and in thousands from a thousand.
+static func short_amount(amount: float) -> String:
+	if amount >= 9999.5:
+		return number(amount / 1000.0) + "k"
+	if amount >= 999.5:
+		return number(amount / 1000.0, 1).trim_suffix(".0") + "k"
+	return number(amount, 1).trim_suffix(".0") if amount > 0.0 and amount < 0.95 else number(amount)
+
+
+static func full_cars(held: float, car: float) -> int:
+	return int(held / car + 1e-9) if car > 0.0 else 0
+
+
 static func percent(share: float) -> String:
 	return number(share * 100.0) + "%"
 
