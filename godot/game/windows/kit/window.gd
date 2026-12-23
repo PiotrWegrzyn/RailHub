@@ -38,6 +38,8 @@ var most := 0.0
 ## Whether its page scrolls as one; if not, it lays its page out itself, down to the foot.
 var scrolls := true
 var closes := true
+## Whether Escape closes it too, not only its cross.
+var escapes := true
 ## The names of what is chosen in it that lasts to its next opening in the same game.
 var keeps: Array[String] = []
 ## The upper right corner of a menu.

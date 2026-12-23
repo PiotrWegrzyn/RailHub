@@ -3,6 +3,7 @@
 extends RefCounted
 
 const Palette := preload("kit/palette.gd")
+const Words := preload("kit/words.gd")
 const SHEET := preload("textures/buildings.webp")
 
 static var _kinds: Dictionary = {}
@@ -17,6 +18,11 @@ static func kinds() -> Dictionary:
 
 static func rarity(kind: String) -> Color:
 	return Palette.RARITY[kinds().get(kind, {}).get("rarity", "common")]
+
+
+## What the colour of its name says: "Rare building".
+static func rarity_told(kind: String) -> String:
+	return "%s building" % Words.capital(kinds().get(kind, {}).get("rarity", "common"))
 
 
 static func region(kind: String) -> Rect2:
