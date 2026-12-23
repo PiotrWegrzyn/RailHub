@@ -27,7 +27,7 @@ void Network::renew() {
     nodes_.clear();
     places_.assign(static_cast<std::size_t>(grid().count()), -1);
     if (lengths_.empty())
-        for (const Point& step : grid().track_steps()) lengths_.push_back(hypot_of(step.x, step.y));
+        for (const Point& step : grid().track_steps()) lengths_.push_back(length_of(step.x, step.y));
     const auto add = [&](Cell cell) {
         int& place = places_[static_cast<std::size_t>(grid().flat(cell))];
         if (place >= 0) return;

@@ -19,6 +19,8 @@ signal clicked(at: Vector2, button: MouseButton)
 ## The wheel turned by whole notches while something else than the zoom listens to it (`wheel_held`).
 signal wheeled(notches: int)
 
+## How many pixels off its place the map comes to rest there.
+const NEAR_ENOUGH := 0.2
 ## How many pixels the pointer may stray between a click's two ends.
 const SLOP := 4.0
 
@@ -32,10 +34,13 @@ var wheel_held := false
 var arrows_held := false
 ## The part of the plain the middle of the picture keeps within.
 var bounds := Rect2()
+## Where the pointer is in the window, or INF while it is elsewhere.
+var pointer := Vector2.INF
 var _wheel := 0.0
 var _span_now := span
 var _target_now := target
 var _dragging := false
+var _dragged_with := MOUSE_BUTTON_NONE
 var _down := Vector2.INF
 
 
@@ -106,6 +111,12 @@ func dots() -> float:
 	return get_viewport().get_visible_rect().size.y * density() / size
 
 
+## How many of them are drawn, fewer where the picture is enlarged to the window (quality.gd): by this goes what of the
+## map shows.
+func drawn_dots() -> float:
+	return dots() * get_viewport().scaling_3d_scale
+
+
 func _process(delta: float) -> void:
 	if not arrows_held and get_viewport().gui_get_focus_owner() == null and get_window().has_focus():
 		var pushed := Vector2.ZERO
@@ -118,38 +129,66 @@ func _process(delta: float) -> void:
 		target.x = clampf(target.x, bounds.position.x, bounds.end.x)
 		target.z = clampf(target.z, bounds.position.y, bounds.end.y)
 	var k := 1.0 - exp(-delta * 14.0)
-	if is_equal_approx(_span_now, span) and _target_now.is_equal_approx(target):
+	if _span_now == span and _target_now == target:
 		return
 	_span_now = lerpf(_span_now, span, k)
 	_target_now = _target_now.lerp(target, k)
+	if absf(_span_now - span) < 1e-4 * span and _target_now.distance_to(target) * dots() < NEAR_ENOUGH:
+		_span_now = span
+		_target_now = target
 	_stand()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT:
+		pointer = Vector2.INF
+
+
+## A drag goes on wherever the pointer goes until the button is let go, over the windows too.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		pointer = event.position
+	if not _dragging:
+		return
+	if event is InputEventMouseMotion and _down.distance_to(event.position) > SLOP:
+		target += under(event.position - event.relative) - under(event.position)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and not event.pressed and event.button_index == _dragged_with:
+		_dragging = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var notch := maxf(event.factor, 0.05) if event.factor > 0.0 else 1.0
 		if wheel_held and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			_wheel += notch if event.button_index == MOUSE_BUTTON_WHEEL_UP else -notch
-			var whole := int(_wheel)
-			_wheel -= whole
-			if whole != 0:
-				wheeled.emit(whole)
+			_turn(notch if event.button_index == MOUSE_BUTTON_WHEEL_UP else -notch)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 			_zoom(pow(0.94, notch), event.position)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
 			_zoom(pow(1.0 / 0.94, notch), event.position)
 		elif event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
-			_dragging = event.pressed and event.button_index != MOUSE_BUTTON_RIGHT
 			if event.pressed:
 				_down = event.position
+				if event.button_index != MOUSE_BUTTON_RIGHT:
+					_dragging = true
+					_dragged_with = event.button_index
 			elif _down.distance_to(event.position) <= SLOP:
 				clicked.emit(event.position, event.button_index)
-	elif event is InputEventMouseMotion and _dragging and _down.distance_to(event.position) > SLOP:
-		target += under(event.position - event.relative) - under(event.position)
 	elif event is InputEventMagnifyGesture:
 		_zoom(1.0 / event.factor, event.position)
+	elif event is InputEventPanGesture and wheel_held:
+		_turn(-event.delta.y)
 	elif event is InputEventPanGesture:
 		target += under(event.position + event.delta * 3.0) - under(event.position)
+
+
+## Adds up what the wheel, or fingers on a trackpad, have turned, and tells of every whole notch.
+func _turn(by: float) -> void:
+	_wheel += by
+	var whole := int(_wheel)
+	_wheel -= whole
+	if whole != 0:
+		wheeled.emit(whole)
 
 
 func _zoom(by: float, at: Vector2) -> void:

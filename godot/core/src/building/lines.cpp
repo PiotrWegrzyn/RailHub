@@ -32,6 +32,7 @@ constexpr double OPEN_SHORT = 9.0;
 // inside its cell a bridge's ramp begins to fall and how far it runs out into the next one.
 constexpr double BRIDGE_HIGH = 10.0;
 constexpr double FLYOVER_HIGH = 15.0;
+constexpr double GUIDEWAY_HIGH = 13.4;  // over the ground, or the bridge it goes along
 constexpr double RAMP_IN = 16.7;
 constexpr double RAMP_OUT = 55.3;
 
@@ -218,6 +219,15 @@ Track Lines::through(Cell stop) const {
     return found;
 }
 
+// Whether any track at all comes into a stop, on rails or a guideway.
+bool Lines::comes_in(Cell stop) const {
+    return std::ranges::any_of(built_.station_ends(stop), [&](int point) {
+        const Exit beyond = grid_.track_exit(stop, point);
+        return grid_.contains(beyond.cell) &&
+               std::ranges::any_of(built_.track_at(beyond.cell), [&](const Track& piece) { return piece.ends_at(beyond.point); });
+    });
+}
+
 Lines::Meets Lines::meets(const Track& piece, int point) const {
     const Exit beyond = grid_.track_exit(piece.cell, point);
     if (!grid_.contains(beyond.cell)) return Meets::NOTHING;
@@ -235,6 +245,14 @@ Lines::Meets Lines::meets(const Track& piece, int point) const {
 
 bool Lines::is_open(const Track& piece, int point) const {
     return piece.bed != TrackBed::TUNNEL && meets(piece, point) == Meets::NOTHING;
+}
+
+bool Lines::wired_on(const Track& piece, int point) const {
+    for (const Track& other : tracks_at(piece.cell))
+        if (other.electric && !(other == piece) && other.ends_at(point)) return true;
+    const Exit beyond = grid_.track_exit(piece.cell, point);
+    if (grid_.contains(beyond.cell) && built_.is_stop(beyond.cell)) return meets(piece, point) == Meets::STOP && through(beyond.cell).electric;
+    return std::ranges::any_of(joined(piece.cell, point), &Track::electric);
 }
 
 int Lines::width_beyond(const Track& piece, int point) const {
@@ -256,9 +274,28 @@ std::array<Lines::Sides, 2> Lines::ends_of(const Track& piece) {
             for (const Sides& joins : leaves->joins) found[end].push_back(joins.front());
         } else {
             found[end] = lane_sides(std::min(lanes, width_beyond(piece, point)), lanes);
+            const double shift = aside(piece, point);
+            for (double& side : found[end]) side += shift;
         }
     }
     return found;
+}
+
+// How far to the left of the middle a piece goes on at an end where wider track turns off from it: from the
+// tracks on its own side, as between two tracks its rails would meet none.
+double Lines::aside(const Track& piece, int point) const {
+    if (built_.is_stop(piece.cell)) return 0.0;
+    std::optional<Track> wider;
+    for (const Track& other : tracks_at(piece.cell)) {
+        if (!other.ends_at(point) || other.width <= piece.width) continue;
+        if (!wider || grid_.track_turn(other.ends[0], other.ends[1]) < grid_.track_turn(wider->ends[0], wider->ends[1])) wider = other;
+    }
+    if (!wider) return 0.0;
+    const int lanes = static_cast<int>(piece.width), there = std::min(static_cast<int>(wider->width), width_beyond(piece, point));
+    if (there <= lanes) return 0.0;
+    const double side = cross(half_step(wider->other_end(point)), half_step(piece.other_end(point))) > 0 ? 1.0 : -1.0;
+    const double out = lane_sides(there, there).back() - lane_sides(lanes, lanes).back();
+    return (point == piece.ends[0] ? side : -side) * out;
 }
 
 const std::optional<Lines::Branch>& Lines::branch(const Track& piece, int point) {
@@ -426,13 +463,11 @@ double Lines::rise(const Track& piece, double along, double length) const {
 std::vector<Lanes> Lines::at(Cell cell) {
     std::vector<Track> pieces = tracks_at(cell);
     if (built_.is_stop(cell)) {
+        // Rails lie in a stop no track comes into yet, but not in one only guideways come into.
         const Track own = through(cell);
-        const bool guided = [&] {
-            for (const int point : own.ends)
-                if (!joined(cell, point).empty()) return true;
-            return false;
-        }();
-        pieces = guideways_ && !guided ? std::vector<Track>{} : std::vector<Track>{own};
+        const bool runs_on = std::ranges::any_of(own.ends, [&](int point) { return !joined(cell, point).empty(); });
+        pieces.clear();
+        if (runs_on || (!guideways_ && !comes_in(cell))) pieces.push_back(own);
     }
     std::vector<Lanes> found;
     for (const Track& piece : pieces) {
@@ -453,7 +488,7 @@ std::vector<Lanes> Lines::at(Cell cell) {
             for (std::size_t i = 0; i < path.size(); ++i) {
                 const double up = rise(piece, lengths[i] * CELL_METRES, whole);
                 lanes.lifted = lanes.lifted || up > 0;
-                spots.push_back({path[i].x * CELL_METRES, path[i].y * CELL_METRES, up});
+                spots.push_back({path[i].x * CELL_METRES, path[i].y * CELL_METRES, up + (guideways_ ? GUIDEWAY_HIGH : 0.0)});
             }
             if (lanes.open[0] || lanes.open[1])
                 spots = cut(spots, lanes.open[0] ? OPEN_SHORT : 0.0, whole - (lanes.open[1] ? OPEN_SHORT : 0.0), between,

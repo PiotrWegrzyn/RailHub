@@ -1,13 +1,12 @@
 extends SceneTree
-## Plays the map with a made-up pointer and takes pictures, off the screen. The variable before the command
-## has macOS give the keyboard back at once to whatever the user is typing in:
+## Plays the map with a made-up pointer and takes pictures, off the screen:
 ##
-##   __CFBundleIdentifier=org.godotengine.godot godot --path godot --resolution 1600x900 --position 9000,9000 \
+##   godot --path godot --resolution 1600x900 --position 9000,9000 \
 ##       --script $PWD/tools/godot/map_play.gd -- \
 ##       --start=poland-1868 --at=62,58 --metres=500 --out=DIR \
 ##       "--steps=take track; point 60,58; click; point 66,55; shot plan; click; wait 0.5; shot laid"
 ##
-## Steps: take TOOL [name=value …], point COL,ROW, click, right, wheel N, key NAME, view COL,ROW METRES,
+## Steps: take TOOL [name=value …], act NAME [name=value …], point COL,ROW, click, right, wheel N, key NAME, view COL,ROW METRES,
 ## lens [NAME [GOOD]], outline COL,ROW …, select [COL,ROW], visit [COL,ROW], months N, wait SECONDS, ask NAME,
 ## shot NAME, time COL,ROW (how long showing what a click would do takes). --density=2 plays as on a screen with
 ## twice as many pixels.
@@ -47,6 +46,12 @@ func _do(words: PackedStringArray, tools: Node) -> void:
 				var both := each.split("=", true, 1)
 				with[both[0]] = _read(both[1])
 			tools.take(words[1] if words.size() > 1 else "", with)
+		"act":
+			var given := {}
+			for each in words.slice(2):
+				var both := each.split("=", true, 1)
+				given[both[0]] = _read(both[1])
+			print("DID ", Core.act(words[1], given))
 		"point":
 			_at = map.view.unproject_position(Core.place(_cell(words[1])))
 			var moved := InputEventMouseMotion.new()
@@ -111,4 +116,6 @@ static func _cell(text: String) -> Vector2i:
 static func _read(text: String) -> Variant:
 	if text.contains(","):
 		return _cell(text)
+	if text.is_valid_int():
+		return int(text)
 	return {"true": true, "false": false}.get(text, text.replace("+", " "))

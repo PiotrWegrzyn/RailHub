@@ -5,6 +5,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "../godot/gdextension_interface.h"
@@ -204,6 +205,18 @@ void write_plain(T value, GDExtensionVariantType type, GDExtensionUninitializedV
     godot.variant_from(type)(into, &value);
 }
 
+// A dictionary's key as Godot has it, kept from one answer to the next, as the same few come up again
+// and again.
+GDExtensionConstVariantPtr key_of(const std::string& key) {
+    struct Kept {
+        alignas(8) unsigned char text[24];
+    };
+    static thread_local std::unordered_map<std::string, Kept> known;
+    const auto [found, fresh] = known.try_emplace(key);
+    if (fresh) write_text(key, found->second.text);
+    return found->second.text;
+}
+
 // Makes a value into a Godot one, in memory that holds none yet.
 void write(const Value& value, GDExtensionUninitializedVariantPtr into) {
     switch (value.kind()) {
@@ -230,12 +243,7 @@ void write(const Value& value, GDExtensionUninitializedVariantPtr into) {
         }
         case Value::Kind::DICT: {
             Thing<DICTIONARY> made;
-            for (const auto& [key, one] : value.dict()) {
-                alignas(8) unsigned char name[24];
-                write_text(key, name);
-                write(one, godot.dictionary_at(made.get(), name));
-                godot.variant_destroy(name);
-            }
+            for (const auto& [key, one] : value.dict()) write(one, godot.dictionary_at(made.get(), key_of(key)));
             made.into(into);
             break;
         }

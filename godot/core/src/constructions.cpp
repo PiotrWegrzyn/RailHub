@@ -509,6 +509,11 @@ void Constructions::remove(const Construction& one) {
     note(gone, -1);
 }
 
+void Constructions::touch(Cell cell) {
+    static const std::size_t most = log_length("BUILT_LOG");
+    log(built_log_, ++version_, cell, most);
+}
+
 void Constructions::log(Log& kept, int version, Cell cell, std::size_t most, std::optional<BuildingKind> kind, int count) {
     kept.push_back({version, cell, kind, count});
     if (kept.size() > most) kept.pop_front();

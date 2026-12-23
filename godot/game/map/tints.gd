@@ -5,6 +5,12 @@ extends Node2D
 const TINT: Shader = preload("res://game/map/tint.gdshader")
 
 var land: MapLand
+## How many points of the window up a metre of height shows.
+var rise := 1.0:
+	set(to):
+		rise = to
+		for layer: Dictionary in _layers.values():
+			layer.paint.set_shader_parameter("rise", to)
 var _layers := {}
 var _cells: MultiMesh
 var _beside: ImageTexture
@@ -39,7 +45,7 @@ func wash(name_: String, colours: Dictionary, edged := [], edge := Color.TRANSPA
 		layer.paint.set_shader_parameter("tints", layer.image)
 	else:
 		layer.image.update(image)
-	for told: Array in [["beside", _beside], ["cols", land.cols], ["rows", land.rows], ["sides", land.sides], ["corners", land.corners], ["cell", Core.METRES]]:
+	for told: Array in [["ups", land.ups], ["rise", rise], ["beside", _beside], ["cols", land.cols], ["rows", land.rows], ["sides", land.sides], ["corners", land.corners], ["cell", Core.METRES]]:
 		layer.paint.set_shader_parameter(told[0], told[1])
 	layer.node.multimesh = _cells
 	layer.node.visible = true
@@ -54,8 +60,8 @@ func prepare() -> void:
 	var index := PackedInt32Array()
 	for k in land.sides:
 		verts.append(Vector3(land.corners[k].x, land.corners[k].y, 0.0))
-		if k > 1:
-			index.append_array([0, k - 1, k])
+		index.append_array([k, (k + 1) % land.sides, land.sides])
+	verts.append(Vector3.ZERO)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts

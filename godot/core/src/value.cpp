@@ -9,11 +9,13 @@ namespace rail {
 
 namespace {
 // From how many keys on a dictionary finds them by hash rather than by looking through them.
-constexpr std::size_t HASHED_FROM = 9;
+constexpr std::size_t HASHED_FROM = 32;
 }  // namespace
 
 Dict::Dict(std::initializer_list<Item> items) {
-    for (const Item& item : items) set(item.first, item.second);
+    keys_.reserve(items.size());
+    values_.reserve(items.size());
+    for (const Item& item : items) set(item.key, std::move(item.value));
 }
 
 std::ptrdiff_t Dict::place(std::string_view key) const {

@@ -155,6 +155,8 @@ public:
     Problem site_problem(const Construction& one) const;
     void build(const Construction& one);
     void remove(const Construction& one);
+    // Something of what stands in a cell changed that is not kept here, such as a station's level.
+    void touch(Cell cell);
 
     // Goes up with everything built or removed, and with every change to the railway alone.
     int version() const { return version_; }
