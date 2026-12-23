@@ -1,0 +1,48 @@
+class_name MapNames
+extends Control
+## The names over the map: every station's on a dark tag above it, and close up those of buildings that
+## have no model yet.
+
+const TAG := Color(0.10, 0.09, 0.08, 0.78)
+const INK := Color(0.96, 0.92, 0.85)
+const SIZE := 14
+## From how many pixels a metre buildings show their names, and stations theirs.
+const KINDS_FROM := 1.9
+const STATIONS_FROM := 0.12
+
+var view: GameView
+var stations: MapStations
+var buildings: MapBuildings
+var land: MapLand
+var _font: Font
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var path := "res://fonts/Bitter-Bold.ttf"
+	_font = load(path)
+
+
+func _draw() -> void:
+	var dots := view.dots()
+	var frame := get_viewport_rect().grow(60.0)
+	if dots > KINDS_FROM:
+		for cell: Vector2i in buildings.named:
+			for one: Array in buildings.named[cell]:
+				var at := view.unproject_position(one[1])
+				if frame.has_point(at):
+					_tag(one[0], at, SIZE - 2, Color(TAG, 0.55))
+	if dots > STATIONS_FROM:
+		for cell: Vector2i in stations.places:
+			var one: Dictionary = stations.places[cell]
+			var at := view.unproject_position(one.at + Vector3(0, 26.0, 0))
+			if frame.has_point(at):
+				_tag(one.name, at, SIZE if dots > 0.6 else SIZE - 2, TAG)
+
+
+func _tag(text: String, foot: Vector2, size_: int, back: Color) -> void:
+	var wide := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
+	var box := Rect2((foot - Vector2(wide / 2.0 + 6.0, size_ + 8.0)).round(), Vector2(roundf(wide) + 12.0, size_ + 8.0))
+	draw_rect(box, back)
+	draw_string(_font, box.position + Vector2(6.0, size_ + 2.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, INK)

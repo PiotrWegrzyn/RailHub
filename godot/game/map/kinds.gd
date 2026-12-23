@@ -1,0 +1,80 @@
+class_name MapKinds
+extends RefCounted
+## How each kind of building shows on the map: by the look trial's models where there is one, as a field
+## with a farmstead, or as a plain box in its own colour.
+
+const MODELS := {
+	"house": ["home_house", "home_house_2", "home_house_blue", "home_house_ochre", "home_house_white", "home_house_yellow"],
+	"tenement": ["home_tenement", "home_tenement_2", "home_tenement_brown", "home_tenement_buff", "home_tenement_green", "home_tenement_rose"],
+	"block of flats": ["home_flats", "home_flats_2", "home_flats_3", "home_flats_blue", "home_flats_brown", "home_flats_cream", "home_flats_green", "home_flats_yellow"],
+	"skyscraper": ["home_skyscraper"],
+	"bakery": ["bakery"], "big bakery": ["big_bakery"], "barrel maker": ["barrel_maker"], "church": ["church"], "factory": ["factory"],
+	"fish drying shed": ["fish_dryer"], "potter": ["potter"], "sausage maker": ["sausage_maker"], "sugar refinery": ["sugar_refinery"],
+}
+
+## What grows, on what, how far apart its rows are, how much of the ground it covers and how high it stands,
+## then the farmstead, what stands in rows there close up and how far apart, and trees planted there.
+const FIELDS := {
+	"farm": {"crop": "c9a24a", "soil": "8a6f44", "apart": 0.0, "high": 1.3, "stead": "farmstead_wheat"},
+	"potato farm": {"crop": "5f7f3a", "soil": "6b5238", "apart": 2.4, "covers": 0.55, "stead": "farmstead_potato", "row": "row_potato", "rows": 0.85},
+	"maize field": {"crop": "8fa03c", "soil": "6f5a3a", "apart": 2.6, "covers": 0.7, "stead": "farmstead_maize", "row": "row_maize", "rows": 0.95},
+	"sugar field": {"crop": "4f8a43", "soil": "6b5238", "apart": 2.2, "covers": 0.6, "stead": "farmstead_potato", "row": "row_beet", "rows": 0.7},
+	"hop garden": {"crop": "6b8a3a", "soil": "7a6a42", "apart": 4.8, "covers": 0.4, "stead": "farmstead_hops", "row": "row_hops", "rows": 2.4},
+	"flax field": {"crop": "7f97b8", "soil": "7a8a52", "apart": 0.0, "high": 0.7, "stead": "farmstead_wheat", "row": "", "rows": 0.0},
+	"soy field": {"crop": "7c9a45", "soil": "6f5a3a", "apart": 1.8, "covers": 0.65, "stead": "farmstead_wheat"},
+	"cotton field": {"crop": "d8d4c4", "soil": "6f5a3a", "apart": 2.4, "covers": 0.45, "stead": "farmstead_wheat"},
+	"rice paddy": {"crop": "8db35a", "soil": "5c7f88", "apart": 1.6, "covers": 0.6, "stead": "farmstead_wheat"},
+	"vineyard": {"crop": "4f7a34", "soil": "9a8458", "apart": 4.0, "covers": 0.42, "high": 0.3, "stead": "farmstead_hops"},
+	"tea plantation": {"crop": "3f7a3c", "soil": "7a6440", "apart": 2.6, "covers": 0.75, "high": 0.8, "stead": "farmstead_wheat"},
+	"coffee plantation": {"crop": "35632f", "soil": "7a5638", "apart": 3.4, "covers": 0.6, "high": 0.8, "stead": "farmstead_wheat"},
+	"cocoa plantation": {"crop": "55703a", "soil": "6f5236", "apart": 0.0, "stead": "farmstead_orchard", "trees": ["apple_2", "hazel"]},
+	"rubber plantation": {"crop": "4f6f3a", "soil": "6f5236", "apart": 0.0, "stead": "farmstead_orchard", "trees": ["lime_1", "lime_2"]},
+	"banana plantation": {"crop": "6a8f3c", "soil": "6f5a3a", "apart": 0.0, "stead": "farmstead_orchard", "trees": ["hazel", "apple_3"]},
+	"incense grove": {"crop": "b0a066", "soil": "a08a58", "apart": 0.0, "stead": "farmstead_orchard", "trees": ["shrub", "hazel"]},
+	"date palms": {"crop": "b8a468", "soil": "a08a58", "apart": 0.0, "stead": "farmstead_orchard", "trees": ["poplar", "hazel"]},
+	"orange farm": {"crop": "86a04c", "soil": "7a6440", "apart": 0.0, "stead": "farmstead_orchard", "trees": ["apple_2", "apple_3"]},
+	"orchard": {"crop": "7f9c4a", "soil": "7a6440", "apart": 0.0, "stead": "farmstead_orchard", "trees": ["apple_1", "apple_2", "apple_3", "pear", "plum", "cherry"]},
+	"chicken farm": {"crop": "a89a62", "soil": "8a744a", "apart": 0.0, "stead": "farmstead_chicken"},
+	"cattle ranch": {"crop": "7f9e4c", "soil": "6f8a44", "apart": 0.0, "stead": "barn"},
+	"sheep farm": {"crop": "93a35e", "soil": "7f9350", "apart": 0.0, "stead": "barn"},
+	"pig farm": {"crop": "8a6d4c", "soil": "70563c", "apart": 0.0, "stead": "barn"},
+	"mink farm": {"crop": "8f9a5e", "soil": "7a8450", "apart": 5.0, "covers": 0.5, "stead": "barn"},
+	"silk farm": {"crop": "6f9448", "soil": "7a6440", "apart": 0.0, "stead": "barn", "trees": ["plum", "hazel"]},
+}
+
+## Those with neither model nor field that still stand on the land they work and make no town of a cell.
+const OUTDOORS: Array[String] = [
+	"mine", "iron mine", "copper mine", "gold mine", "silver mine", "diamond mine", "oil well", "salt works", "clay pit", "sand pit",
+	"limestone quarry", "logging camp", "trapper", "beekeeper", "fishery", "military outpost",
+]
+
+## How big a plain box is by how many sixths of a cell a building takes: across, up and deep.
+const BOXES := {1: Vector3(11, 8, 9), 2: Vector3(20, 9, 13), 3: Vector3(42, 11, 17), 6: Vector3(50, 13, 34)}
+## How far from its middle no tree stands.
+const KEEPS_OFF := {1: 11.0, 2: 15.0, 3: 23.0, 6: 46.0}
+
+static var _looks := {}
+
+
+static func colour(kind: String) -> Color:
+	return Color.html(_look(kind).get("colour", "#9a8a78"))
+
+
+## How far a building's dot reaches from afar, in metres.
+static func dot(kind: String) -> float:
+	return float(_look(kind).get("dot", 0.12)) * Core.METRES
+
+
+static func makes_town(kind: String) -> bool:
+	return not FIELDS.has(kind) and kind not in OUTDOORS
+
+
+static func model(kind: String, look: int) -> String:
+	var all: Array = MODELS.get(kind, [])
+	return "" if all.is_empty() else all[look % all.size()]
+
+
+static func _look(kind: String) -> Dictionary:
+	if _looks.is_empty():
+		_looks = JSON.parse_string(FileAccess.get_file_as_string("res://game/map/looks.json"))
+	return _looks.get(kind, {})

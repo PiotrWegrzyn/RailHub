@@ -38,6 +38,7 @@ void Works::save(Dict& start) const {
 void Works::enter(Api& api) {
     enter_stations(api);
     enter_building(api);
+    enter_drawn(api);
 }
 
 int Works::era() const { return game_.module<Boards>().era(); }
