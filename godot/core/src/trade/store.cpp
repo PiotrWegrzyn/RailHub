@@ -108,6 +108,7 @@ StationStore::StationStore(const Value& read)
     : brought(goods_from(read["brought"])),
       stockpile(goods_from(read["stockpile"])),
       reserved(goods_from(read["reserved"])),
+      traded(read.find("traded") != nullptr),
       moving_(moved_from(read["moving"])) {
     for (const auto& [name, parcels] : read["origins"].dict()) origins[named<Good>(name)] = parcels_from(parcels);
     for (const Value& month : read["months_got"].list()) months_got_.push_back(goods_from(month));
@@ -118,13 +119,15 @@ Value StationStore::value() const {
     Dict from;
     for (const Good good : all_goods())
         if (!origins[good].empty()) from.set(name_of(good), as_value(origins[good]));
-    return Dict{{"brought", as_dict(brought)},
-                {"stockpile", as_dict(stockpile)},
-                {"reserved", as_dict(reserved)},
-                {"origins", std::move(from)},
-                {"months_got", listed(months_got_, [](const Goods& month) { return as_dict(month); })},
-                {"moving", value_of(moving_)},
-                {"months_moved", listed(months_moved_, value_of)}};
+    Dict found = {{"brought", as_dict(brought)},
+                  {"stockpile", as_dict(stockpile)},
+                  {"reserved", as_dict(reserved)},
+                  {"origins", std::move(from)},
+                  {"months_got", listed(months_got_, [](const Goods& month) { return as_dict(month); })},
+                  {"moving", value_of(moving_)},
+                  {"months_moved", listed(months_moved_, value_of)}};
+    if (traded) found.set("traded", true);
+    return found;
 }
 
 double StationStore::room(Good good) const { return std::max(0.0, limit(good) - held(good)); }
