@@ -91,6 +91,7 @@ var kept_left := 0.0
 var kept_right := 0.0
 ## Asks the building tools to give up what is begun, or the tool in hand; says whether there was anything.
 var give_up := Callable()
+## The cells the search found and has outlined.
 var outlined_now: Array = []
 ## The windows' scripts being read in behind the map, so that none keeps the player waiting when it is first
 ## opened, and those read already.
@@ -192,9 +193,11 @@ func look_at(cell: Vector2i) -> void:
 
 
 func outline(cells: Array, found := true) -> void:
-	if cells != outlined_now:
+	if not found:
+		outlined.emit(cells, false)
+	elif cells != outlined_now:
 		outlined_now = cells
-		outlined.emit(cells, found)
+		outlined.emit(cells, true)
 
 
 func visit(cell: Variant) -> void:
