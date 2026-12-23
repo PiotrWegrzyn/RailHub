@@ -3,7 +3,7 @@ extends "window_hand.gd"
 ## wanted, gave and told, or where it got stuck:
 ##
 ##   godot --path godot --resolution 2560x1600 --script $PWD/tools/godot/window_teach.gd -- \
-##       --start=tutorial-2 --tutorial=14 --last=20 [--out=DIR]
+##       --start=tutorial-2 --tutorial=14 --last=20 --at=11,21 [--out=DIR]
 ##
 ## The chapters begin at steps 0, 14, 21, 28, 36 and 40, on the starts tutorial-1, -2, -2, -2, -3 and -2.
 ## With --out it takes a picture of every step as it comes (t14.png) and once it is done (t14-done.png).
