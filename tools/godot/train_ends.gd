@@ -7,7 +7,7 @@ extends SceneTree
 const OUT := "res://data/train_ends.json"
 ## What reaches further out higher up, such as a cab's roof over its tender, takes no room of its own.
 const BUFFERS := 1.3
-const KINDS := ["eng_", "tnd_", "unit_"]
+const KINDS := ["eng_", "tnd_", "unit_", "tail_"]
 
 
 func _initialize() -> void:

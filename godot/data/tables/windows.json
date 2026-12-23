@@ -19,6 +19,18 @@
 "hot|grass": "savanna",
 "hot|forest": "jungle"
 },
+"COACHES": [
+"shinkansen",
+"tgv",
+"n700",
+"n700_pink",
+"hst",
+"impuls",
+"budd_rdc",
+"lint",
+"flirt"
+],
+"COACHES_FROM": 5,
 "LIVERIES": {
 "sm42": [
 [
