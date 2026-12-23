@@ -7,6 +7,7 @@ from and what each era brings.
 import json
 import sys
 import tomllib
+from itertools import product
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,11 +26,14 @@ from railroads.sim.facilities import (  # noqa: E402
     SHED_STALLS,
     USES,
 )
+from railroads.sim.ladders import POINTS, Points, gives  # noqa: E402
 from railroads.sim.level_perks import era_brings  # noqa: E402
 from railroads.sim.railway import PLATFORM_REACH, REACH_LEVEL  # noqa: E402
 from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP  # noqa: E402
+from railroads.sim.tilemap import Relief, Temperature, Terrain, Tile, Vegetation  # noqa: E402
 from railroads.sim.tiles import ERAS  # noqa: E402
 from railroads.tutorial.steps import CHAPTERS  # noqa: E402
+from railroads.ui.biomes import biome_of  # noqa: E402
 from railroads.ui.main_menu import (  # noqa: E402
     BANKRUPTCY_NOTE,
     MOST_CASH,
@@ -99,6 +103,24 @@ def facilities() -> list[dict[str, object]]:
     ]
 
 
+def paper() -> dict[str, object]:
+    """What the paper maps need: the biome of every terrain, relief, temperature and vegetation, and
+    how many people live in every kind of building."""
+    kinds = ((Terrain, Relief, Temperature), Vegetation)
+    biomes = [
+        int(biome_of(Tile(terrain, vegetation, temperature, height_m=0, relief=relief)))
+        for terrain, relief, temperature in product(*kinds[0])
+        for vegetation in kinds[1]
+    ]
+    people = {
+        kind.value: value
+        for kind in POINTS
+        for given, value in gives(kind)
+        if given == Points.POPULATION
+    }
+    return {"biomes": biomes, "people": people}
+
+
 def main() -> None:
     told = {
         "version": tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"],
@@ -109,6 +131,7 @@ def main() -> None:
         ],
         "facilities": facilities(),
         "facilities_help": FACILITIES_HELP,
+        "paper": paper(),
         "station": {
             "level_cars": LEVEL_CARS,
             "storage_cars": STORAGE_CARS,

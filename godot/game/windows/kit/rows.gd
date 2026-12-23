@@ -30,6 +30,9 @@ static var stage: Node
 
 const Me := preload("rows.gd")
 
+## The room a scroll bar and the gap before it take.
+const BAR := 18.0
+
 var box: Container
 var at := 0
 var _subs: Array = []
@@ -179,7 +182,7 @@ func space(room := 6.0) -> Control:
 	return next("space", func() -> Control:
 		var gap := Control.new()
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		return gap, {"height": room, "width": room})
+		return gap, {"height": 0.0 if box is HBoxContainer else room, "width": 0.0 if box is VBoxContainer else room})
 
 
 ## Pushes what follows in a row to its end.
@@ -444,6 +447,21 @@ func pick(shown: String, list: Variant, now: Variant, picked: Callable, o := {})
 	return made
 
 
+## A button opening a small card under itself, filled by `fill` (popup.gd). o: typing (the cursor goes into
+## its first field).
+func popup(words: String, fill: Callable, o := {}) -> Button:
+	var made := button(words, Callable(), o)
+	made.set_meta("action", func() -> void: stage.open_popup(made, fill, o.get("typing", false)))
+	return made
+
+
+## A button opening a list under itself, whose entries are as in `pick`.
+func menu(words: String, list: Callable, picked: Callable, o := {}) -> Button:
+	var made := button(words, Callable(), o)
+	made.set_meta("action", func() -> void: stage.open_list(made, list.call(), null, picked))
+	return made
+
+
 ## Tabs on a line; `picked` is called with the number of the one pressed.
 func tabs(names: Array, now: int, picked: Callable) -> void:
 	var line_ := row({"gap": 4})
@@ -525,7 +543,8 @@ static func _inside(holder: Container, kind: String) -> Container:
 	return made
 
 
-## A part of the page scrolling on its own, taking the room left.
+## A part of the page scrolling on its own, taking the room left. o: reserve (the bar's room is kept even
+## while there is none, so what lies in it lines up with what stands over it; Rows.BAR is how much)
 func scroll(o := {}) -> Me:
 	var made: ScrollContainer = next("scroll", func() -> ScrollContainer:
 		var fresh := ScrollContainer.new()
@@ -542,4 +561,5 @@ func scroll(o := {}) -> Me:
 		room.add_child(inside)
 		fresh.add_child(room)
 		return fresh, o)
+	made.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE if o.get("reserve", false) else ScrollContainer.SCROLL_MODE_AUTO
 	return _sub(made.get_child(0).get_child(0))

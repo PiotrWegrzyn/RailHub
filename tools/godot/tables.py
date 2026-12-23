@@ -107,10 +107,14 @@ def main() -> None:
         found = table(info.name)
         if found:
             # A line for each constant, so that a change shows in git as what changed.
-            text = "{\n" + ",\n".join(
-                f"{json.dumps(k)}:{json.dumps(v, ensure_ascii=False, separators=(',', ':'))}"
-                for k, v in found.items()
-            ) + "\n}\n"
+            text = (
+                "{\n"
+                + ",\n".join(
+                    f"{json.dumps(k)}:{json.dumps(v, ensure_ascii=False, separators=(',', ':'))}"
+                    for k, v in found.items()
+                )
+                + "\n}\n"
+            )
             (OUT / f"{info.name}.json").write_text(text)
     sizes = {p.stem: p.stat().st_size for p in OUT.glob("*.json")}
     print(f"{len(sizes)} tables, {sum(sizes.values()) / 1e3:.0f} KB:", sizes)

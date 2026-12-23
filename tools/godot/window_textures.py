@@ -60,7 +60,9 @@ def marble() -> np.ndarray:
     where = np.clip(noise(rng, 1.0, 1.0, 2.2) * 2.4 + 0.45, 0, 1)
     vein = np.exp(-((bend + 0.12 * fine) ** 2) / 0.00006) * where * 0.22
     vein += np.exp(-((bend + 0.12 * fine) ** 2) / 0.004) * where * 0.07
-    base = MARBLE * (1 + 0.012 * cloud + 0.012 * fine + rng.normal(0, 0.004, cloud.shape))[..., None]
+    base = (
+        MARBLE * (1 + 0.012 * cloud + 0.012 * fine + rng.normal(0, 0.004, cloud.shape))[..., None]
+    )
     return base + (VEIN - base) * vein[..., None]
 
 

@@ -39,6 +39,7 @@ def about(asked: Asked, station: Cell) -> dict[str, Any]:
     preview = railway.station_trade.preview(station, *reach, platforms)
     built = railway.facilities_at(station)
     shed = railway.constructions.shed_of(station)
+    titles = railway.titles()
     return {
         "name": railway.name_of(station),
         "level": level,
@@ -60,8 +61,8 @@ def about(asked: Asked, station: Cell) -> dict[str, Any]:
         "platforms_left": railway.platforms_left(station),
         "upkeep": railway.station_upkeep(station),
         "trains": [
-            {"id": number, "name": train.name}
-            for number, train in enumerate(railway.trains)
+            {"id": train.name, "name": titles.get(train.name, train.name)}
+            for train in railway.trains
             if any(stop.cell == station for stop in train.stops)
         ],
         "hands_to": [
