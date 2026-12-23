@@ -385,6 +385,14 @@
    "skyscraper": 48
   }
  },
+ "categories": [
+  "Passengers and mail",
+  "Food and drink",
+  "Building materials",
+  "Fuel and power",
+  "Home goods",
+  "Raw goods and industry"
+ ],
  "station": {
   "level_cars": 5,
   "storage_cars": 2,

@@ -42,6 +42,7 @@ from railroads.ui.main_menu import (
     map_note,
     maps_by_level,
 )
+from railroads.ui.station_stock import CATEGORIES
 from railroads.ui.station_window import FACILITIES_HELP, FACILITY_EFFECTS
 
 OUT = ROOT / "godot" / "game" / "windows" / "data" / "words.json"
@@ -132,6 +133,7 @@ def main() -> None:
         "facilities": facilities(),
         "facilities_help": FACILITIES_HELP,
         "paper": paper(),
+        "categories": CATEGORIES,
         "station": {
             "level_cars": LEVEL_CARS,
             "storage_cars": STORAGE_CARS,
