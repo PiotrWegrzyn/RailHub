@@ -23,7 +23,8 @@ var _wanted := {}
 var _order := []
 ## Whether some track may still be laid ahead.
 var _ahead := false
-var _jobs := MapJobs.new()
+## The look trial's code lays track, which is not all safe to run on two threads at once.
+var _jobs := MapJobs.new(1, "track")
 var _band := ShaderMaterial.new()
 var _bed := ShaderMaterial.new()
 var _stone := StandardMaterial3D.new()

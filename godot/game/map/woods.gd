@@ -15,8 +15,8 @@ const UNOWNED := Color(0.42, 0.42, 0.42)
 
 var land: MapLand
 var cards: Cards
-## By cell: circles no tree may stand in, [middle, how far] in metres, for what is built there and for the streets
-## along it.
+## By cell: circles no tree may stand in, the x and y of the middle of each and how far it reaches, in metres, for
+## what is built there and for the streets along it.
 var kept_free := {}
 var streets := {}
 var _spots := PackedVector2Array()
@@ -47,7 +47,7 @@ func prepare(over: MapLand, pictures: Cards) -> void:
 	for spruce: bool in [false, true]:
 		for n in PATCHES:
 			var trees := []
-			var shades := []
+			var shades: Array[Transform3D] = []
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 100 + n
 			for k in _spots.size():
@@ -57,7 +57,7 @@ func prepare(over: MapLand, pictures: Cards) -> void:
 				var spot := (_spots[k] * (-1.0 if n % 2 else 1.0)).rotated(0.0 if n < 2 else PI)
 				tree.at = Vector3(spot.x, -0.1, spot.y)
 				trees.append(tree)
-				shades.append({"at": tree.at, "wide": cards.kinds[tree.kind].wide * tree.s, "tall": cards.kinds[tree.kind].tall * tree.s})
+				shades.append(shading_at(tree.at, cards.crown(tree.kind, tree.s)))
 			trees.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.x + a.at.z < b.at.x + b.at.z)
 			_patches[[spruce, n]] = Cards.patch(trees, cards)
 			_shades[[spruce, n]] = crown_shade(shades)
@@ -102,23 +102,24 @@ func _tree(spruce: bool, a: float, b: float, c: float) -> Dictionary:
 	return {"kind": BROAD[k], "s": 0.72 + 0.24 * fmod(c * 7.0, 1.0), "tint": Color(tone + warm * 0.5, tone, tone - warm, 0.3)}
 
 
-## Where the sheet that throws a crown's shade stands: turned to the sun, as big as the crown is from there.
-static func shading_at(crown: Dictionary) -> Transform3D:
+## Where the sheet that throws the shade of a crown so wide and high over its foot stands: turned to the sun, as big
+## as the crown is from there.
+static func shading_at(foot: Vector3, crown: Vector2) -> Transform3D:
 	var sun := MapLook.sun_way()
 	var across := sun.cross(Vector3.UP).normalized()
 	var along := across.cross(sun)
-	var half: float = crown.wide * 0.49
-	var high := Vector2(crown.tall * 0.48 * along.y, half * sun.y).length()
-	return Transform3D(Basis(across * half, along * high, sun), crown.at + Vector3.UP * crown.tall * 0.55)
+	var half := crown.x * 0.49
+	var high := Vector2(crown.y * 0.48 * along.y, half * sun.y).length()
+	return Transform3D(Basis(across * half, along * high, sun), foot + Vector3.UP * crown.y * 0.55)
 
 
-## What throws the shade of crowns: a round sheet for each; none for one bare sheet.
-static func crown_shade(crowns: Array) -> ArrayMesh:
+## What throws the shade of crowns: a round sheet for each, where `shading_at` puts it; none for one bare sheet.
+static func crown_shade(crowns: Array[Transform3D]) -> ArrayMesh:
 	const ROUND := 6
 	var verts := PackedVector3Array()
 	var index := PackedInt32Array()
 	for n in maxi(crowns.size(), 1):
-		var where := Transform3D.IDENTITY if crowns.is_empty() else shading_at(crowns[n])
+		var where := Transform3D.IDENTITY if crowns.is_empty() else crowns[n]
 		var first := verts.size()
 		for k in ROUND:
 			var way := Vector2.from_angle(TAU * k / ROUND)
@@ -188,15 +189,15 @@ func _kept_free_in(key: Vector2i) -> Dictionary:
 	for y in range(block.position.y, block.end.y):
 		for x in range(block.position.x, block.end.x):
 			var i := land.index_of(Vector2i(x, y))
-			var near := []
-			near.append_array(kept_free.get(Vector2i(x, y), []))
-			near.append_array(streets.get(Vector2i(x, y), []))
+			var near := PackedVector3Array()
+			near.append_array(kept_free.get(Vector2i(x, y), PackedVector3Array()))
+			near.append_array(streets.get(Vector2i(x, y), PackedVector3Array()))
 			for k in range(i * land.sides, (i + 1) * land.sides):
 				var other := land.beside[k]
 				if other < 0:
 					continue
-				for circle: Array in kept_free.get(land.cell_of(other), []):
-					if circle[0].distance_to(land.centres[i]) < land.reach + circle[1]:
+				for circle: Vector3 in kept_free.get(land.cell_of(other), PackedVector3Array()):
+					if Vector2(circle.x, circle.y).distance_to(land.centres[i]) < land.reach + circle.z:
 						near.append(circle)
 			if not near.is_empty():
 				found[Vector2i(x, y)] = near
@@ -267,9 +268,9 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 			var hilly := land.relief[i] == MapLand.HILLS
 			if most < 0.2:
 				if hilly:
-					_plant_hollows(groups, i, met, circles.get(Vector2i(x, y), []), rng)
+					_plant_hollows(groups, i, met, circles.get(Vector2i(x, y), PackedVector3Array()), rng)
 				continue
-			var free: Array = circles.get(Vector2i(x, y), [])
+			var free: PackedVector3Array = circles.get(Vector2i(x, y), PackedVector3Array())
 			var tone := UNOWNED if land.locked[i] else Color.WHITE
 			var high := land.relief[i] == MapLand.MOUNTAINS
 			var from := -INF if high else 0.0 if land.relief[i] != 0 else 0.18
@@ -298,22 +299,19 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 				# the shore wanders into the land
 				if wood < 0.5 or _wet(i, spot, met) > 0.40:
 					continue
-				var clear := true
-				for circle: Array in free:
-					clear = clear and circle[0].distance_squared_to(p) > circle[1] * circle[1]
-				if land.streams[i] != 0 and spot.length() < 20.0:
-					clear = false
-				if not clear:
+				if _within(p, free) or land.streams[i] != 0 and spot.length() < 20.0:
 					continue
 				spruce = _spruce(p, from)
 				var tree := _tree(spruce, a, b, c)
+				var kind: String = tree.kind
+				var s: float = tree.s
+				var tint: Color = tree.tint
 				if high:
-					tree.s *= 0.75
+					s *= 0.75
 				var at := Vector3(p.x, land.height(i, p) - 0.15, p.y)
-				var place: Array = cards.kinds[tree.kind].place
-				_put(groups, [_sheet, cards.needles if spruce else cards.leaves], cards.stands(tree.kind, tree.s, at), tree.tint * tone, Color(place[0], place[1], place[2], place[3]))
-				var crown := {"at": at, "wide": cards.kinds[tree.kind].wide * tree.s, "tall": cards.kinds[tree.kind].tall * tree.s}
-				_put(groups, [_shade_mesh, _dark], shading_at(crown), Color.WHITE, Color(0, 0, 1, 1))
+				var place: Array = cards.kinds[kind].place
+				_put(groups, [_sheet, cards.needles if spruce else cards.leaves], cards.stands(kind, s, at), tint * tone, Color(place[0], place[1], place[2], place[3]))
+				_put(groups, [_shade_mesh, _dark], shading_at(at, cards.crown(kind, s)), Color.WHITE, Color(0, 0, 1, 1))
 	var made := []
 	for group: Array in groups:
 		made.append([group[0], group[1], groups[group]])
@@ -321,16 +319,14 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 
 
 ## Bushes and a small tree here and there at the foot of a hill, where its ground is lush.
-func _plant_hollows(groups: Dictionary, i: int, met: PackedColorArray, free: Array, rng: RandomNumberGenerator) -> void:
+func _plant_hollows(groups: Dictionary, i: int, met: PackedColorArray, free: PackedVector3Array, rng: RandomNumberGenerator) -> void:
 	for spot in _spots:
 		var a := rng.randf()
 		var b := rng.randf()
 		var p := land.centres[i] + spot
 		if _wild.get_noise_2dv(p * 1.6) + 0.3 * a < 0.38 or land.height(i, p) > 1.2 or (land.streams[i] != 0 and spot.length() < 20.0):
 			continue
-		if _wet(i, spot, met) > 0.40:
-			continue
-		if free.any(func(circle: Array) -> bool: return circle[0].distance_squared_to(p) < circle[1] * circle[1]):
+		if _wet(i, spot, met) > 0.40 or _within(p, free):
 			continue
 		var tone := 0.42 + 0.12 * b
 		var kind := "hazel" if a > 0.8 else "shrub"
@@ -339,7 +335,15 @@ func _plant_hollows(groups: Dictionary, i: int, met: PackedColorArray, free: Arr
 		var at := Vector3(p.x, land.height(i, p) - 0.15, p.y)
 		var shown := Color(tone, tone, tone * 0.9, 0.2) * (UNOWNED if land.locked[i] else Color.WHITE)
 		_put(groups, [_sheet, cards.leaves], cards.stands(kind, s, at), shown, Color(place[0], place[1], place[2], place[3]))
-		_put(groups, [_shade_mesh, _dark], shading_at({"at": at, "wide": cards.kinds[kind].wide * s, "tall": cards.kinds[kind].tall * s}), Color.WHITE, Color(0, 0, 1, 1))
+		_put(groups, [_shade_mesh, _dark], shading_at(at, cards.crown(kind, s)), Color.WHITE, Color(0, 0, 1, 1))
+
+
+## Whether a place on the plain lies in one of some circles, as `kept_free` has them.
+static func _within(at: Vector2, circles: PackedVector3Array) -> bool:
+	for circle in circles:
+		if at.distance_squared_to(Vector2(circle.x, circle.y)) <= circle.z * circle.z:
+			return true
+	return false
 
 
 ## Whether spruces grow at a place rather than broadleaved trees: in stands of their own.

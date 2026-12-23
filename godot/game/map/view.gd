@@ -21,7 +21,7 @@ signal wheeled(notches: int)
 
 ## How many pixels off its place the map comes to rest there.
 const NEAR_ENOUGH := 0.2
-## How many pixels the pointer may stray between a click's two ends.
+## How many pixels the pointer may stray while a button is down for it to be a click.
 const SLOP := 4.0
 
 ## Metres of the picture from its bottom to its top.
@@ -42,6 +42,8 @@ var _target_now := target
 var _dragging := false
 var _dragged_with := MOUSE_BUTTON_NONE
 var _down := Vector2.INF
+## How far from there the pointer has strayed since, at most.
+var _strayed := 0.0
 
 
 func _ready() -> void:
@@ -148,9 +150,10 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouse:
 		pointer = event.position
+		_strayed = maxf(_strayed, _down.distance_to(event.position))
 	if not _dragging:
 		return
-	if event is InputEventMouseMotion and _down.distance_to(event.position) > SLOP:
+	if event is InputEventMouseMotion and _strayed > SLOP:
 		target += under(event.position - event.relative) - under(event.position)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton and not event.pressed and event.button_index == _dragged_with:
@@ -169,10 +172,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
 			if event.pressed:
 				_down = event.position
+				_strayed = 0.0
 				if event.button_index != MOUSE_BUTTON_RIGHT:
 					_dragging = true
 					_dragged_with = event.button_index
-			elif _down.distance_to(event.position) <= SLOP:
+			elif _strayed <= SLOP:
 				clicked.emit(event.position, event.button_index)
 	elif event is InputEventMagnifyGesture:
 		_zoom(1.0 / event.factor, event.position)

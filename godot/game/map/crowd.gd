@@ -90,9 +90,10 @@ static func arranged(things: Dictionary, pictures: Dictionary) -> Dictionary:
 	for name_: String in things:
 		var all: PackedFloat32Array = things[name_]
 		for k in range(0, all.size(), 3):
-			var seen: Variant = pictures.get([name_, roundi(all[k + 2])])
-			if seen != null:
-				rows.append(PackedFloat32Array([all[k] + all[k + 1], all[k], all[k + 1]]) + (seen as PackedFloat32Array))
+			var key := [name_, roundi(all[k + 2])]
+			if pictures.has(key):
+				var seen: PackedFloat32Array = pictures[key]
+				rows.append(PackedFloat32Array([all[k] + all[k + 1], all[k], all[k + 1]]) + seen)
 	rows.sort_custom(func(a: PackedFloat32Array, b: PackedFloat32Array) -> bool: return a[0] < b[0])
 	var found := {}
 	for one in rows:

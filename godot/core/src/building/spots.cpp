@@ -101,7 +101,10 @@ Point clear_of_track(const Constructions& built, const Grid& grid, Cell cell, Po
             const double clearance = TRACK_CLEARANCE + DOUBLE_CLEARANCE * (static_cast<int>(piece.width) - 1);
             for (const int point : piece.ends) {
                 const Point step = grid.track_steps()[static_cast<std::size_t>(point)];
-                const double dx = step.x / 2, dy = step.y / 2, length = std::hypot(dx, dy);
+                // By way of the middle, as the Python game goes: the last bits this loses decide to which side a building
+                // steps that stands exactly between two tracks.
+                const double dx = middle.x + step.x / 2 - middle.x, dy = middle.y + step.y / 2 - middle.y;
+                const double length = std::hypot(dx, dy);
                 const double t =
                     std::clamp(((spot.x - middle.x) * dx + (spot.y - middle.y) * dy) / (length * length), 0.0, 1.0);
                 const Point on = {middle.x + dx * t, middle.y + dy * t};

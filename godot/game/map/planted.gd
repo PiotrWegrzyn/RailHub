@@ -27,20 +27,33 @@ const LOOKS := {
 ## What the multimeshes of them hold, of their pictures and of what throws their shade, from their places: by name
 ## x, y and a number to pick a look by, three each.
 static func plant(trees: Dictionary, cards: Cards) -> Array[PackedFloat32Array]:
-	var stood := []
+	var stood: Array[Tree_] = []
 	for name_: String in trees:
 		var look: Array = LOOKS[name_]
+		var cards_of: Array = look[0]
 		var all: PackedFloat32Array = trees[name_]
 		for k in range(0, all.size(), 3):
-			var pick: float = all[k + 2] * look[0].size() * 0.9999
-			stood.append([all[k] + all[k + 1], Vector3(all[k], -0.05, all[k + 1]), look[0][int(pick)], lerpf(look[1], look[2], fmod(pick * 7.0, 1.0)), fmod(pick * 31.0, 1.0)])
-	stood.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+			var pick := all[k + 2] * cards_of.size() * 0.9999
+			var one := Tree_.new()
+			one.at = Vector3(all[k], -0.05, all[k + 1])
+			one.card = cards_of[int(pick)]
+			one.size = lerpf(look[1], look[2], fmod(pick * 7.0, 1.0))
+			one.chance = fmod(pick * 31.0, 1.0)
+			stood.append(one)
+	stood.sort_custom(func(a: Tree_, b: Tree_) -> bool: return a.at.x + a.at.z < b.at.x + b.at.z)
 	var shown: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array()]
-	for one: Array in stood:
-		var seen: Dictionary = cards.kinds[one[2]]
-		var tone := 0.46 + 0.08 * float(one[4])
-		var warm := (float(one[4]) * 5.0 - floorf(float(one[4]) * 5.0) - 0.5) * 0.06
-		var place: Array = seen.place
-		MapWoods.pack(shown[0], cards.stands(one[2], one[3], one[1]), Color(tone + warm * 0.5, tone, tone - warm, 0.2), Color(place[0], place[1], place[2], place[3]))
-		MapWoods.pack(shown[1], MapWoods.shading_at({"at": one[1], "wide": seen.wide * one[3], "tall": seen.tall * one[3]}), Color.WHITE, Color(0, 0, 1, 1))
+	for one in stood:
+		var tone := 0.46 + 0.08 * one.chance
+		var warm := (fmod(one.chance * 5.0, 1.0) - 0.5) * 0.06
+		var place: Array = cards.kinds[one.card].place
+		MapWoods.pack(shown[0], cards.stands(one.card, one.size, one.at), Color(tone + warm * 0.5, tone, tone - warm, 0.2), Color(place[0], place[1], place[2], place[3]))
+		MapWoods.pack(shown[1], MapWoods.shading_at(one.at, cards.crown(one.card, one.size)), Color.WHITE, Color(0, 0, 1, 1))
 	return shown
+
+
+## One of them: which picture stands for it, how much of its size it has, and a number to tint it by.
+class Tree_:
+	var at: Vector3
+	var card: String
+	var size: float
+	var chance: float

@@ -312,7 +312,7 @@ func _draw_built(cells: Variant, beside_streets := []) -> void:
 	var track: Array = Core.ask("track_lines", asked)
 	for one: Dictionary in track + beams:
 		changed[one.cell] = true
-		here.get_or_add(one.cell, []).append_array(_along(one))
+		here.get_or_add(one.cell, PackedVector3Array()).append_array(_along(one))
 	var standing: Array = Core.ask("standing", asked)
 	_clear_ground(changed, here, standing, beside_streets)
 	for one: Dictionary in track:
@@ -338,7 +338,7 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 		only_under_rock[cell] = here[cell].is_empty()
 	for one: Dictionary in standing:
 		changed[one.cell] = true
-		here.get_or_add(one.cell, [])
+		here.get_or_add(one.cell, PackedVector3Array())
 		only_under_rock.erase(one.cell)
 		var middle := Vector2(one.x, one.y) * Core.METRES
 		if one.what == "building":
@@ -346,12 +346,13 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 				towns[one.cell] = true
 			elif MapKinds.FIELDS.has(one.kind):
 				fields[one.cell] = true
-			here[one.cell].append([middle, MapKinds.KEEPS_OFF[int(one.space)]])
+			here[one.cell].append(Vector3(middle.x, middle.y, MapKinds.KEEPS_OFF[int(one.space)]))
 			if towns.has(one.cell):
-				here[one.cell].append([land.centres[land.index_of(one.cell)], land.reach])
+				var whole := land.centres[land.index_of(one.cell)]
+				here[one.cell].append(Vector3(whole.x, whole.y, land.reach))
 			beside_water.get_or_add(one.cell, []).append_array(buildings.feet(one.kind, middle, int(one.space)))
 		else:
-			here[one.cell].append([middle, 30.0])
+			here[one.cell].append(Vector3(middle.x, middle.y, 30.0))
 	var stale := {}
 	for cell: Vector2i in changed:
 		land.bend_round(land.index_of(cell), beside_water.get(cell, []))
@@ -368,10 +369,10 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 	woods.forget(stale.keys())
 
 
-## Circles along a cell's track that no tree stands in; none for track under a mountain.
-func _along(one: Dictionary) -> Array:
+## Circles along a cell's track that no tree stands in, as the woods keep them; none for track under a mountain.
+func _along(one: Dictionary) -> PackedVector3Array:
 	var middle := Core.centre(one.cell) * Core.METRES
-	var found := []
+	var found := PackedVector3Array()
 	for piece: Dictionary in one.pieces:
 		if piece.bed == "tunnel":
 			continue
@@ -380,7 +381,7 @@ func _along(one: Dictionary) -> Array:
 			for i in range(0, path.size(), 3):
 				var spot := middle + Vector2(path[i], path[i + 1])
 				if spot.distance_to(last) > 6.0:
-					found.append([spot, 6.5])
+					found.append(Vector3(spot.x, spot.y, 6.5))
 					last = spot
 	return found
 
