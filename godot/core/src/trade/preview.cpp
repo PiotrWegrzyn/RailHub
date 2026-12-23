@@ -47,10 +47,10 @@ void Trade::try_month(Cell cell, Goods& gathers, Needs& short_of) {
     ports.begin_month();
     Market trial = economy_.apart(cells, ports);
     for (StationMonth& one : stations) one.post = &trial.post(one.station, places.reach(one.station), game_.built);
+    Needs needed = Economy::needed(trial, *fresh.post, false);
     MonthOfTrade month(trial, boards, stations);
     month.exchange();
     for (const Good good : all_of<Good>()) gathers[good] += fresh.gathered[good] + fresh.owned_brought[good] + fresh.owned_reserved[good];
-    Needs needed = economy_.needed(economy_.post(cell), false);
     for (const int g : fresh.post->groups)
         for (int i = trial.groups[g].wants.first; i < trial.groups[g].wants.last; ++i) needed[trial.wants[i].need] -= trial.wants[i].local;
     for (const Need need : all_of<Need>()) short_of[need] += std::max(needed[need], 0.0);

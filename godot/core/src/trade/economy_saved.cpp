@@ -47,8 +47,9 @@ std::vector<Market::Gone> gone_from(const Value& read, const Grid& grid) {
 
 }  // namespace
 
-Value Economy::value() const {
+Value Economy::value(const Kinds& rules) const {
     refresh(false);
+    const int year = game_.module<Boards>().year();
     std::map<BuildingKind, std::vector<int>> by_kind;
     for (std::size_t g = 0; g < market_.groups.size(); ++g) by_kind[market_.groups[g].kind].push_back(static_cast<int>(g));
     Dict kinds;
@@ -107,8 +108,11 @@ Value Economy::value() const {
                        {"taken", of_needs([](const Group&, const Want& want) { return want.taken; }, true)},
                        {"local", of_needs([](const Group&, const Want& want) { return want.local; }, true)},
                        // What they wanted, and could make, is told only where it is not the same now.
-                       {"wanted_more", of_needs([](const Group& group, const Want& want) {
-                            return group.traded && want.asks ? want.wanted - (want.month + want.more) : 0.0;
+                       {"wanted_more", of_needs([&](const Group& group, const Want& want) {
+                            if (!group.traded || !want.asks) return 0.0;
+                            const double by_rules =
+                                amount_of(rules.of(group.kind, year).needs, want.need) - amount_of(group.rules->needs, want.need);
+                            return want.wanted - (want.month + want.more + group.count * by_rules);
                         }, true)},
                        {"got", of_needs([](const Group&, const Want& want) { return want.got; }, false)},
                        {"could_more", of_goods([](const Group& group, const Make& make) {

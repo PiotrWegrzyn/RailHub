@@ -44,13 +44,16 @@ public:
 
     Ports(const Land& land, const Constructions& built, const Boards& boards, const Kinds& kinds, Controls controls)
         : land_(land), built_(built), boards_(boards), kinds_(kinds), controls_(std::move(controls)) {}
-    // A port with no month begins one now, and one it knows nothing of, as on land just bought, draws its goods.
     void load(const Value& read);
     Value value() const;
 
     std::optional<BuildingKind> kind_at(Cell cell) const;
-    const Port* at(Cell cell) const;
+    const Port* at(Cell cell) const;  // none before it draws its goods
     const std::vector<std::pair<Cell, Port>>& all() const;
+    // Every port with no goods yet, as on land just bought, draws them: as a month begins, to trade from then on,
+    // or already when the player looks at one or at what it gives and takes.
+    void draw_new() const;
+    const Port* looked_at(Cell cell) const;
 
     double amount(const Slot& slot) const;  // it gives or takes in a month this year
     double load_of(Good good) const;        // a ship carries in a month this year
@@ -87,7 +90,6 @@ private:
     void follow() const;
     Port* find(Cell cell);
     void sail();
-    void draw_new();
     // The goods of a port of a size, as if it had merged from ports that drew theirs in this cell; `made` is what
     // is made near it a month.
     std::vector<Slot> drawn(BuildingKind kind, Cell cell, const By<Good, double>& made, std::uint32_t salt = 0) const;
@@ -99,7 +101,8 @@ private:
     const Kinds& kinds_;
     Controls controls_;
     mutable std::vector<std::pair<Cell, Port>> at_;  // in the order their ships sail
-    mutable int version_ = 0;                        // of what is built, as it last looked
+    mutable int version_ = 0;                        // of what is built, as it last looked,
+    mutable int all_drawn_ = -1;                     // and as every port there was had its goods
 };
 
 }  // namespace rail

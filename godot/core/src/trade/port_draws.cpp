@@ -83,16 +83,15 @@ By<Good, double> Ports::made_near(Cell cell) const {
     return found;
 }
 
-void Ports::draw_new() {
+void Ports::draw_new() const {
+    follow();
+    if (all_drawn_ == version_) return;
+    all_drawn_ = version_;
     std::vector<Cell> standing;
     for (const Cell cell : built_.cells())
         if (kind_at(cell) && std::ranges::find(at_, cell, &std::pair<Cell, Port>::first) == at_.end()) standing.push_back(cell);
     std::ranges::sort(standing);
-    for (const Cell cell : standing) {
-        Port port;
-        port.slots = drawn(*kind_at(cell), cell, made_near(cell));
-        at_.emplace_back(cell, std::move(port));
-    }
+    for (const Cell cell : standing) at_.emplace_back(cell, Port()).second.slots = drawn(*kind_at(cell), cell, made_near(cell));
 }
 
 }  // namespace rail

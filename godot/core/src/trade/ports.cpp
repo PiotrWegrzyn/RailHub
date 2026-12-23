@@ -69,7 +69,6 @@ Need need_of(Good good) { return named<Need>(name_of(good)); }
 
 void Ports::load(const Value& read) {
     version_ = built_.version();
-    std::vector<Cell> known;
     for (const Value& one : read.list()) {
         Port port;
         for (const Value& slot : one["slots"].list())
@@ -78,16 +77,10 @@ void Ports::load(const Value& read) {
         for (const auto& [good, to] : one["ships"].dict()) port.ships.emplace_back(named<Good>(good), to.cell());
         port.store = amounts_from<Good>(one["store"]);
         port.landed = amounts_from<Good>(one["landed"]);
-        if (const Value* month = one.find("month")) {
-            port.month = {amounts_from<Good>((*month)["gives"]), amounts_from<Need>((*month)["takes"]),
-                          amounts_from<Need>((*month)["stores"])};
-            known.push_back(one["cell"].cell());
-        }
+        const Value& month = one["month"];
+        port.month = {amounts_from<Good>(month["gives"]), amounts_from<Need>(month["takes"]), amounts_from<Need>(month["stores"])};
         at_.emplace_back(one["cell"].cell(), std::move(port));
     }
-    draw_new();
-    for (auto& [cell, port] : at_)
-        if (std::ranges::find(known, cell) == known.end()) port.month = {gives_at(cell), takes_at(cell), stores_at(cell)};
 }
 
 Value Ports::value() const {
@@ -130,6 +123,11 @@ const Port* Ports::at(Cell cell) const {
     return found == at_.end() ? nullptr : &found->second;
 }
 
+const Port* Ports::looked_at(Cell cell) const {
+    if (at(cell) == nullptr && kind_at(cell)) draw_new();
+    return at(cell);
+}
+
 Port* Ports::find(Cell cell) { return const_cast<Port*>(std::as_const(*this).at(cell)); }
 
 // A port that goes and at once comes up elsewhere was moved aside.
@@ -168,7 +166,7 @@ void Ports::begin_month() {
 
 Amounts<Good> Ports::gives_at(Cell cell) const {
     Amounts<Good> gives;
-    const Port* port = at(cell);
+    const Port* port = looked_at(cell);
     if (port == nullptr) return gives;
     for (const Slot& slot : port->slots)
         if (slot.gives && boards_.good_exists(slot.good, boards_.year())) add(gives, slot.good, amount(slot));
@@ -179,7 +177,7 @@ Amounts<Good> Ports::gives_at(Cell cell) const {
 
 Amounts<Need> Ports::takes_at(Cell cell) const {
     Amounts<Need> takes;
-    const Port* port = at(cell);
+    const Port* port = looked_at(cell);
     if (port == nullptr) return takes;
     for (const Slot& slot : port->slots)
         if (!slot.gives && boards_.good_exists(slot.good, boards_.year())) add(takes, need_of(slot.good), amount(slot));
