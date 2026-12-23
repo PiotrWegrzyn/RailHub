@@ -18,6 +18,7 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import normal, tessellate_polygon
 from train_kit import (
     IRON,
+    REST,
     STEEL,
     WHITE,
     Outline,
@@ -303,15 +304,23 @@ class Hull:
                         break
 
     def lay(
-        self, plane: str, outline: Sequence, paint: Paint, side: int = 0, lift: float = 0.0015
+        self,
+        plane: str,
+        outline: Sequence,
+        paint: Paint,
+        side: int = 0,
+        lift: float = 0.0015,
+        on: Paint | None = None,
     ) -> None:
-        """Lays thin paint over what is within an outline, up close only: seams, small signs, thin lines."""
+        """Lays thin paint over what is within an outline, up close only: seams, small signs, thin lines. `on` keeps it to where the body
+        has that paint, as a glint to its pane."""
         for s in (1, -1) if side == 0 and plane != "top" else (side or 1,):
             inside, _ = self._cut(plane, outline, WAYS[plane] * s)
             with self.t.fine():
-                for points, *_ in inside:
-                    out = normal(points) * lift
-                    self.t.face([p + out for p in points], paint)
+                for points, old, _ in inside:
+                    if on is None or old == on:
+                        out = normal(points) * lift
+                        self.t.face([p + out for p in points], paint)
 
     def seam(
         self,
@@ -349,7 +358,8 @@ class Hull:
             for a, b in ((0.0, 0.1), (0.16, 0.2)):
                 a, b = foot + a * wide, foot + b * wide
                 low, high = min(vs) + 0.05, max(vs) - 0.05
-                self.lay(plane, [(a, low), (b, low), (b + run, high), (a + run, high)], GLINT, side)
+                glint = [(a, low), (b, low), (b + run, high), (a + run, high)]
+                self.lay(plane, glint, GLINT, side, on=glass)
 
     def door(
         self,
@@ -769,6 +779,45 @@ def bogie(
     for a, b in pairwise(sorted(axles)):
         at = x + turn * (a + b) / 2
         t.box((at - (b - a) * 0.22, at + (b - a) * 0.22), (-0.5, 0.5), (0.3, r + 0.2), DARK)
+
+
+MEET = 0.05
+"""How far the middle between two coupled cars lies past what each reaches: the scene leaves a tenth of a metre between them."""
+
+
+def half_bogie(
+    t: Train,
+    x: float,
+    way: int,
+    axle: float,
+    r: float,
+    paint: Paint,
+    top: float = 0.82,
+    dip: float = 0.5,
+    low: float = 0.34,
+    end: float = 0.36,
+    y: float = 1.0,
+    thick: float = 0.11,
+    box: float = 0.13,
+    air: bool = True,
+) -> None:
+    """Half of a bogie two cars share, about the middle between them at x, under the car that lies `way` of it: its one axle `axle` from
+    there, its half of the frame, a coil spring by the axlebox and one of the air springs the car rides on."""
+    whole = truck_frame((-axle, axle), top, dip, low, end)
+    frame = []
+    for (a, b), (c, d) in zip(whole, whole[1:] + whole[:1], strict=True):
+        if a >= MEET:
+            frame.append((a, b))
+        if (a < MEET) != (c < MEET):
+            frame.append((MEET, b + (d - b) * (MEET - a) / (c - a)))
+    coils = [(axle - 0.4, low + 0.08, top - 0.04, 0.1)]
+    bogie(t, x, (axle,), r, frame, paint, y, thick, box, coils=coils, bolster=0.0, flip=way < 0)
+    with t.both_sides():
+        t.box(sorted((x + way * MEET, x + way * 0.62)), (0.3, y), (dip - 0.06, top - 0.03), DARK)
+        if air:
+            at = (x + way * 0.36, y - 0.02, top - 0.03)
+            shape = [(0, 0.2), (0.03, 0.27), (0.11, 0.3), (0.2, 0.27), (0.24, 0.2), (0.24, 0)]
+            t.turned(at, (at[0], at[1], 9), shape, RUBBER, 18, caps=False)
 
 
 BLOMBERG = [
@@ -1372,6 +1421,47 @@ def gangway(
     t.loft(sections, paint)
 
 
+def joint(
+    t: Train,
+    x: float,
+    way: int,
+    half: float,
+    z: tuple[float, float],
+    deep: float = 0.17,
+    folds: int = 3,
+    paint: Paint = BELLOWS,
+) -> None:
+    """The bellows from a body's end at x to where the next car's begin. Over the height of the couplings, where nothing is measured,
+    they reach across the gap that the scene leaves between the two."""
+    gangway(t, x, way, half, z, paint, deep, folds)
+    end = x + way * deep
+    over = sorted((end - way * 0.02, end + way * (MEET + 0.006)))
+    t.box(over, (-half, half), (z[1] - 0.05, z[1]), paint)
+    with t.both_sides():
+        t.box(over, (half - 0.05, half), (1.31, z[1] - 0.03), paint)
+
+
+def about_face(t: Train) -> Train:
+    """Turns a car round, to face the other way."""
+    t.faces = [([Vector((-p.x, -p.y, p.z)) for p in points], *rest) for points, *rest in t.faces]
+    return t
+
+
+def trailing(t: Train) -> Train:
+    """Makes a leading car the last one of its train: the red lamps lit, the white ones out, and turned round to face the other way."""
+    out = []
+    for points, paint, fine in t.faces:
+        if paint.finish == "glass":
+            red, green, _ = paint.rgb
+            if paint.rgb == LENS.rgb:
+                paint = paint._replace(rgb=(226, 34, 28))
+            elif red > 150 and green < 60:
+                paint = paint._replace(rgb=(96, 88, 84))
+        out.append((points, paint, fine))
+    t.faces = out
+    return about_face(t)
+
+
 # Pantographs
 
 
@@ -1542,3 +1632,11 @@ def finish(t: Train, quick: bool = False, more: float = 1.14, dust: float = 0.28
         flatten(t)
         t.drop_hidden(20.0)
     return t
+
+
+def save_all(makes: dict[str, Callable[[], Train]]) -> None:
+    """Builds and saves the models asked for by name after the folder, or all of them."""
+    asked = [name for name in REST[1:] if name in makes]
+    for name, make in makes.items():
+        if not asked or name in asked:
+            make().save(name)
