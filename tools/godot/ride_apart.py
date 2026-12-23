@@ -23,6 +23,7 @@ sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE)]
 from compare import RAILCORE, run
 from mended import mend
 from start import opened
+from true_lengths import mend_drawn
 
 from railroads.sim import trains as sim_trains
 from railroads.sim.railway import Railway
@@ -144,6 +145,7 @@ def main() -> None:
         )
         saved = opened(asked.save)
         mend()
+        mend_drawn()
         railway = saved.game.railway
         towns = {station: railway.town_of(station) for station in railway.stations()}
         railway.town_of = towns.__getitem__
