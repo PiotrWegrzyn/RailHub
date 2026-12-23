@@ -58,6 +58,10 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as folder:
         start, played = Path(folder) / "start.json", Path(folder) / "played.jsonl"
         run(sys.executable, HERE / "start.py", asked.save, start)
+        if asked.no_trains:
+            begun = json.loads(start.read_text())
+            begun["trains"]["trains"] = []
+            start.write_text(json.dumps(begun))
         run(
             *(sys.executable, HERE / "play.py", asked.save, str(asked.months), played),
             *(["--no-trains"] if asked.no_trains else []),
