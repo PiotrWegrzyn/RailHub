@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "../distance.hpp"
 #include "../money/goods.hpp"
 #include "../tables.hpp"
 #include "../trains/stock.hpp"
@@ -126,25 +125,21 @@ const Port* Ports::at(Cell cell) const {
 
 Port* Ports::find(Cell cell) { return const_cast<Port*>(std::as_const(*this).at(cell)); }
 
+// A port that goes and at once comes up elsewhere was moved aside.
 void Ports::follow() const {
     if (version_ == built_.version()) return;
-    const auto changed = built_.changed_since(version_);
+    const auto changes = built_.changes_since(version_);
     version_ = built_.version();
-    const auto stands = [&](Cell cell) { return kind_at(cell).has_value(); };
-    std::vector<Cell> strays;
-    for (const Cell cell : changed ? std::vector(changed->begin(), changed->end()) : built_.cells())
-        if (stands(cell) && std::ranges::find(at_, cell, &std::pair<Cell, Port>::first) == at_.end()) strays.push_back(cell);
-    for (auto& [cell, port] : at_) {
-        if (stands(cell) || strays.empty()) continue;
-        const auto nearest = std::ranges::min_element(
-            strays, {}, [&](Cell stray) { return distance(grid_.centre(cell), grid_.centre(stray)); });
-        for (auto& [other, sending] : at_)
-            for (auto& [good, to] : sending.ships)
-                if (to == cell) to = *nearest;
-        cell = *nearest;
-        strays.erase(nearest);
+    for (std::size_t i = 0; changes && i + 1 < changes->size(); ++i) {
+        const auto &gone = (*changes)[i], &next = (*changes)[i + 1];
+        if (!gone.kind || !is_port(*gone.kind) || gone.count > 0 || next.kind != gone.kind || next.count < 0) continue;
+        for (auto& [cell, port] : at_) {
+            if (cell == gone.cell) cell = next.cell;
+            for (auto& [good, to] : port.ships)
+                if (to == gone.cell) to = next.cell;
+        }
     }
-    std::erase_if(at_, [&](const auto& one) { return !stands(one.first); });
+    std::erase_if(at_, [&](const auto& one) { return !kind_at(one.first); });
 }
 
 double Ports::amount(const Slot& slot) const {

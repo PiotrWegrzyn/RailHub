@@ -67,11 +67,11 @@ def economy(growth: Growth) -> dict[str, object]:
     went = None if trade is None else trade.hand_outs
     return {
         "kinds": {
-            kind: buildings(growth, kind, np.flatnonzero(count), wanted_in_all)
+            kind: buildings(growth, kind, cells, wanted_in_all)
             for kind, count in growth.counts.items()
-            if kind in held.kinds and count.any()
+            if kind in held.kinds
+            and (cells := np.union1d(np.flatnonzero(count), gone_from(growth, kind))).size
         },
-        "left_behind": left_behind(growth, wanted_in_all),
         "handed": [
             [need, good, left, reached, amount]
             for (need, good), came in (held.taken_from or {}).items()
@@ -87,18 +87,19 @@ def economy(growth: Growth) -> dict[str, object]:
     }
 
 
-def left_behind(growth: Growth, in_all: dict[Need, FloatArray]) -> list[list[object]]:
-    """What buildings gone from a cell since the last month's trade got there from those around."""
-    trade, found = growth.last_trade, {}
-    for (kind, need), (_, wanted) in ({} if trade is None else trade.goods_got).items():
-        got = (
-            trade.local.get(need, np.zeros(wanted.size)) * wanted / np.maximum(in_all[need], 1e-12)
-        )
-        gone = (growth.counts[kind].ravel()[trade.cells] == 0) & (got > 0)
-        for at in np.flatnonzero(gone).tolist():
-            there = found.setdefault(divmod(int(trade.cells[at]), growth.grid.cols), {})
-            there[need] = there.get(need, 0.0) + float(got[at])
-    return [[cell, amounts] for cell, amounts in sorted(found.items())]
+def gone_from(growth: Growth, kind: BuildingKind) -> npt.NDArray[np.intp]:
+    """The flat cells a kind is gone from since the last month's trade, pulled down or moved aside: what it
+    got, made and held there stays till the next."""
+    trade, had = growth.last_trade, np.zeros(growth.counts[kind].size, dtype=bool)
+    if trade is not None:
+        for traded in (trade.goods_got, trade.goods_gave):
+            for (one, _), (_, wanted) in traded.items():
+                if one == kind:
+                    had[trade.cells[wanted > 0]] = True
+    for (one, _), stock in growth.economy.stock.items():
+        if one == kind:
+            had |= stock > 0
+    return np.flatnonzero(had & (growth.counts[kind].ravel() == 0))
 
 
 def buildings(
@@ -153,6 +154,7 @@ def buildings(
     return {
         "cells": cells,
         "fresh": cells[~traded],
+        "gone": cells[count == 0],
         "stock": where_any(
             {n: stock[cells] for (one, n), stock in held.stock.items() if one == kind}
         ),

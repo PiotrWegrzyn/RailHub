@@ -367,7 +367,7 @@ void Trade::enter_works(Api& api) {
         const Market& market = economy_.market();
         Dict found;
         for (const Group& group : market.groups) {
-            if (!group.traded) continue;
+            if (!group.traded || group.count == 0) continue;
             Dict one, got, gave, stock;
             for (int i = group.wants.first; i < group.wants.last; ++i) {
                 const Want& want = market.wants[i];
