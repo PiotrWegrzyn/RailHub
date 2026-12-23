@@ -44,8 +44,8 @@ func _join(tools: Node) -> void:
 	tools.tool_put_down.connect(put_down)
 	tools.told.connect(func(message: String, ok: bool) -> void: tell(message, not ok))
 	_map.clicked.connect(func(_cell: Variant, button: MouseButton) -> void: _button = button)
-	tools.station_glanced.connect(func(cell: Vector2i) -> void: _toggle_place("glance", {"station": cell}))
-	tools.station_picked.connect(func(cell: Vector2i) -> void: _toggle_place("station", {"station": cell}))
+	tools.station_glanced.connect(func(cell: Vector2i) -> void: _pick_station("glance", cell))
+	tools.station_picked.connect(func(cell: Vector2i) -> void: _pick_station("station", cell))
 	tools.cell_picked.connect(_pick, CONNECT_DEFERRED)
 	if "refuses" in tools:
 		tools.refuses = func(tool: String, cell: Vector2i, button: MouseButton) -> String: return "" if guide == null else guide.refuses(tool, cell, button)
@@ -57,6 +57,19 @@ func _lead(from: Dictionary) -> void:
 	guide.stage = self
 	guide.progress.take_up(from)
 	add_child(guide)
+
+
+## Whether the tutorial keeps a click on a cell from opening anything; it says so.
+func _refused(cell: Vector2i) -> bool:
+	var words: String = "" if guide == null else guide.refuses("", cell, _button)
+	if words != "":
+		tell(words, true)
+	return words != ""
+
+
+func _pick_station(name_: String, cell: Vector2i) -> void:
+	if not _refused(cell):
+		_toggle_place(name_, {"station": cell})
 
 
 ## Opens the window of a place on the map, or closes it where it shows that place already.
@@ -74,6 +87,8 @@ func _toggle_place(name_: String, args: Dictionary) -> void:
 
 ## A port shows its own window, any other cell its details; a left click keeps open what is.
 func _pick(cell: Vector2i) -> void:
+	if _refused(cell):
+		return
 	var kinds: Array = Core.ask("built", {"cell": cell}).filter(func(one: Dictionary) -> bool: return one.what == "building")
 	var name_ := "port" if kinds.any(func(one: Dictionary) -> bool: return Buildings.kinds()[one.kind].port) else "cell"
 	if _button == MOUSE_BUTTON_RIGHT:

@@ -365,6 +365,15 @@ func mouse() -> Vector2:
 	return _tips.mouse()
 
 
+## The piece on top at a place of the screen, the tips aside; null where the map lies bare.
+func on_top(at: Vector2) -> Control:
+	for number in range(_tips.get_index() - 1, -1, -1):
+		var found := Tips.under(root.get_child(number), at)
+		if found != null:
+			return found
+	return null
+
+
 ## The lens in use; Shift held shows satisfaction.
 func lens() -> String:
 	if Input.is_key_pressed(KEY_SHIFT) and not get_viewport().gui_get_focus_owner() is LineEdit:

@@ -11,23 +11,21 @@ const Frames := preload("frames.gd")
 const Spotlight := preload("../kit/spotlight.gd")
 const Answers := preload("../answers.gd")
 
+const COLUMN := TutorialWindow.WIDE + 2.0 * TutorialWindow.MARGIN
 const LOCKED_CELL := "Locked: this step of the tutorial opens only what it marks."
 const MARKED_ONLY := "Not here: this step wants the track between the marked cells."
 const ONLY_THERE := "Not here: this step wants the station in the marked cell."
 ## How often it looks at the game, in seconds.
 const EVERY := 0.1
-## How much of the picture the cells of a step may take, and how many metres of the map it shows up and down
-## for them at most.
+## How much of the picture the cells of a step may take, how many metres of the map it shows up and down for
+## them at most, and how much of its left side a card a click there opens takes.
 const SHOWN_SHARE := 0.5
 const FURTHEST := 3600.0
+const CARD := 516.0
 ## How long the view flies to a step's cells, in seconds: at the least, more for each cell, at the most.
 const FLIES := 0.6
 const FLIES_A_CELL := 0.06
 const FLIES_MOST := 1.8
-## How far left of the middle the view shows a step's cells, in pixels: right of it where a click there opens
-## a card at the left, left of it where the tutorial stands beside the minimap.
-const BESIDE_CARD := -95.0
-const BESIDE_TUTORIAL := 120.0
 ## How tall the tutorial is at most while a station is to be built.
 const STATION_TALL := 390.0
 
@@ -164,8 +162,7 @@ func _show_step(step: Dictionary) -> void:
 	if cells.is_empty():
 		cells = progress.steps.cells(step.title)
 	if not cells.is_empty():
-		var beside := _place(step) == TutorialWindow.Place.BESIDE
-		_show_cells(cells, BESIDE_TUTORIAL if beside else BESIDE_CARD if step.opens_card else 0.0, not first)
+		_show_cells(cells, CARD if step.opens_card else 0.0, _place(step), not first)
 
 
 ## Clear of the windows open and of what the step is about.
@@ -180,6 +177,19 @@ func _place(step: Dictionary) -> TutorialWindow.Place:
 	return TutorialWindow.Place.BESIDE if step.station != null and low else TutorialWindow.Place.RIGHT
 
 
+## How much of the right side of the map the tutorial takes from where it stands.
+func _covers(where: TutorialWindow.Place) -> float:
+	match where:
+		TutorialWindow.Place.RIGHT: return COLUMN
+		TutorialWindow.Place.BESIDE: return stage.root.size.x - stage.corner.left() + COLUMN
+	return 0.0
+
+
+## Where the tutorial begins at the right of the screen; its edge while it stands at the left.
+func begins() -> float:
+	return _window.rect().position.x if stage.kept_right > 0.0 else stage.root.size.x
+
+
 func _over_map() -> bool:
 	return stage.is_open("trains") or stage.is_open("station") or stage.is_open("stations")
 
@@ -189,10 +199,9 @@ func make_room() -> void:
 	if not on() or _window == null:
 		return
 	_window.where = _place(progress.current())
-	var wide: float = TutorialWindow.WIDE + 2.0 * TutorialWindow.MARGIN
 	var right := _window.where in [TutorialWindow.Place.RIGHT, TutorialWindow.Place.BESIDE]
-	stage.keep_clear(0.0 if right else wide, wide if right else 0.0)
-	_pointers.covered = 0.0 if not right else wide if _window.where == TutorialWindow.Place.RIGHT else stage.root.size.x - stage.corner.left() + wide
+	stage.keep_clear(0.0 if right else COLUMN, COLUMN if right else 0.0)
+	_pointers.covered = _covers(_window.where)
 	stage.guide_behind(_held_up())
 	# a building's card left open would stand before the windows and hide the step
 	var covered: bool = _over_map() or stage.is_open("boards")
@@ -228,6 +237,7 @@ func _point_the_way() -> void:
 		var stations: Array = Answers.ask("station_places").map(func(each: Dictionary) -> Vector2i: return each.cell)
 		for cell: Vector2i in progress.steps.cells(asked.title):
 			marked[cell] = progress.steps.name_of(cell) if cell in stations else asked.place
+		_pointers.named = stations
 	_frames.drags = asked.get("drags", false)
 	_pointers.marked = marked
 
@@ -242,7 +252,7 @@ func refuses(tool: String, cell: Vector2i, button: MouseButton) -> String:
 		return MARKED_ONLY
 	if tool == "station" and _station_only != null and cell != _station_only:
 		if not _pointers.in_sight(_station_only):
-			_show_cells([_station_only], BESIDE_TUTORIAL if _window.where == TutorialWindow.Place.BESIDE else 0.0, true)
+			_show_cells([_station_only], 0.0, _window.where, true)
 		return ONLY_THERE
 	return ""
 
@@ -250,9 +260,9 @@ func refuses(tool: String, cell: Vector2i, button: MouseButton) -> String:
 # --- the view -----------------------------------------------------------------------------------------
 
 
-## Takes the view to the middle of some cells, so many pixels left of the middle of the screen, close enough
-## for them to take half of it at most.
-func _show_cells(cells: Array, aside: float, flies: bool) -> void:
+## Takes the view to some cells, in the middle of what a card at the left, the tutorial and the buttons over
+## the minimap leave free, and close enough for them to take half of the picture at most.
+func _show_cells(cells: Array, card: float, where: TutorialWindow.Place, flies: bool) -> void:
 	var camera: GameView = stage.camera()
 	if camera == null:
 		return
@@ -267,7 +277,9 @@ func _show_cells(cells: Array, aside: float, flies: bool) -> void:
 	var tall := seen.size.y * camera.basis.y.dot(ahead)
 	var span := clampf(maxf(tall, seen.size.x * frame.y / frame.x) / SHOWN_SHARE, stage.VISIT, FURTHEST)
 	var middle := seen.get_center()
-	var to := across * (middle.x + aside * span / frame.y) + ahead * middle.y
+	var left := maxf(card, COLUMN if where == TutorialWindow.Place.LEFT else 0.0)
+	var right := maxf(_covers(where), stage.root.size.x - stage.corner.left())
+	var to := across * (middle.x + (right - left) / 2.0 * span / frame.y) + ahead * middle.y
 	if camera.bounds.has_area():
 		to.x = clampf(to.x, camera.bounds.position.x, camera.bounds.end.x)
 		to.z = clampf(to.z, camera.bounds.position.y, camera.bounds.end.y)
