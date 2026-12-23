@@ -65,8 +65,6 @@ Amounts<Good> amounts_from(const Value& read) {
 
 Need need_of(Good good) { return named<Need>(name_of(good)); }
 
-bool Port::has(Good good) const { return std::ranges::find(slots, good, &Slot::good) != slots.end(); }
-
 void Ports::load(const Value& read) {
     for (const Value& one : read.list()) {
         Port port;
@@ -177,14 +175,18 @@ bool Ports::can_pick(Cell cell) const {
     return kind_at(cell) == BuildingKind::MEGA_PORT && controls_(cell, BuildingKind::MEGA_PORT);
 }
 
-void Ports::pick(Cell cell, std::optional<Tiered> good) {
+Problem Ports::pick(Cell cell, std::optional<Tiered> good) {
     Port* port = find(cell);
-    if (port == nullptr) return;
+    if (port == nullptr || !can_pick(cell)) return "Only a mega port you control gives a good you pick";
+    if (good) {
+        const auto choices = pick_choices();
+        if (std::ranges::find(choices, *good) == choices.end()) return "No port gives " + name_of(good->first) + " now";
+        if (std::ranges::any_of(port->slots, [&](const Slot& slot) { return slot.good == good->first && !slot.picked; }))
+            return "The port trades in " + name_of(good->first) + " already";
+    }
     std::erase_if(port->slots, [](const Slot& slot) { return slot.picked; });
-    if (!good) return;
-    const auto choices = pick_choices();
-    if (std::ranges::find(choices, *good) == choices.end() || port->has(good->first)) return;
-    port->slots.push_back({good->first, good->second, true, true});
+    if (good) port->slots.push_back({good->first, good->second, true, true});
+    return std::nullopt;
 }
 
 std::vector<Cell> Ports::controlled() const {

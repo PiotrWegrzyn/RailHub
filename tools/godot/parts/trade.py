@@ -16,7 +16,7 @@ from railroads.sim.growth import Growth
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.stock_sources import STOCKED_NEEDS, StockSources
 from railroads.sim.trade import Sent
-from railroads.sim.yearly import needs_of
+from railroads.sim.yearly import makes_of, needs_of
 
 
 def part(saved: SavedGame) -> object:
@@ -115,11 +115,20 @@ def buildings(
         local[need] = last(trade.local.get(need, np.zeros(wanted.size)) * share)
         more[need] = np.where(traded, last(wanted) - now(need), 0.0)
         more[need][np.isclose(last(wanted), now(need), rtol=1e-12, atol=0.0)] = 0.0
-    offered, given = {}, {}
-    for (one, good), (gave, _) in ({} if trade is None else trade.goods_gave).items():
+    makes = makes_of(kind, growth.year)
+    by_port = [growth.ports.gives_at(divmod(int(at), growth.grid.cols)) for at in cells]
+    could, offered, given = {}, {}, {}
+    for (one, good), (gave, most) in ({} if trade is None else trade.goods_gave).items():
         if one == kind and traded.any():
+            each = np.array([port.get(good, 0.0) for port in by_port]) + makes.get(good, 0.0)
+            could[good] = np.where(traded, last(most) - count * each, 0.0).astype(np.float32)
+            could[good][np.isclose(last(most), count * each, rtol=1e-12, atol=0.0)] = 0.0
             given[good] = last(gave).astype(np.float32)
             offered[good] = last(gave + trade.goods_left[(one, good)]).astype(np.float32)
+    wanted, satisfied = np.zeros(cells.size), np.zeros(cells.size)
+    if trade is not None and traded.any():
+        wanted = last(trade.needed[kind] + trade.could_make[kind])
+        satisfied = last(trade.share((kind,), empty=0.0))
     taken = {
         need: np.array([came.get(int(cell), 0.0) for cell in cells])
         for (one, need), came in (held.taken or {}).items()
@@ -135,8 +144,11 @@ def buildings(
         "local": where_any(local),
         "wanted_more": where_any(more),
         "got": where_any(got),
+        "could_more": where_any(could),
         "offered": where_any(offered),
         "given": where_any(given),
+        "wanted": wanted.astype(np.float32),
+        "satisfied": satisfied.astype(np.float32),
     }
 
 

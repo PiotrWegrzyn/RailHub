@@ -21,6 +21,11 @@ public:
     int at(Cell cell);  // 0 for none
     // The town sending the most passengers from these cells, 0 for none.
     int most_in(const std::vector<Near>& cells);
+    struct Town {
+        std::vector<Cell> cells;
+        double sends = 0.0;  // passengers a month
+    };
+    std::map<int, Town> all();
 
 private:
     struct Place {

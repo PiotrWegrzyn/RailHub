@@ -40,12 +40,12 @@ private:
     std::vector<std::pair<Key, double>> held_;
 };
 
-using Taken = std::pair<Need, Good>;  // a good taken for a need
+using TakenFor = std::pair<Need, Good>;  // a good taken for a need
 
 // What went through a station in a month.
 struct Moved {
     Tally<Good> unloaded, loaded;  // by trains
-    Tally<Taken> at_once, handed;  // to the buildings around, as a train unloaded it and later
+    Tally<TakenFor> at_once, handed;  // to the buildings around, as a train unloaded it and later
     void add(const Moved& other, double share);
 };
 
@@ -99,6 +99,6 @@ int quarter();                              // how many months are remembered
 Dict as_dict(const Goods& goods);
 Goods goods_from(const Value& read);
 Dict as_dict(const Tally<Good>& tally);
-Dict as_dict(const Tally<Taken>& tally);  // by "need|good"
+Dict as_dict(const Tally<TakenFor>& tally);  // by "need|good"
 
 }  // namespace rail
