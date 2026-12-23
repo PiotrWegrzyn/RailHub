@@ -4,7 +4,6 @@ extends Node3D
 ## of a wood, on hills and around what is built each tree stands on its own, where the wandering edge of
 ## the wood, the ground and the room there let it. A chunk's trees are planted when it is first looked at.
 
-const CHUNK := MapLand.CHUNK
 ## How many places for a tree there are in a cell, and how far a tree keeps from its neighbours.
 const PLACES := 120
 const PATCHES := 5
@@ -16,13 +15,16 @@ const UNOWNED := Color(0.42, 0.42, 0.42)
 
 var land: MapLand
 var cards: Cards
-## By cell: circles no tree may stand in, [middle, how far] in metres.
+## By cell: circles no tree may stand in, [middle, how far] in metres, for what is built there and for the streets
+## along it.
 var kept_free := {}
+var streets := {}
 var _spots := PackedVector2Array()
 var _sheet: ArrayMesh
 var _patches := {}
 var _shades := {}
 var _chunks := {}
+var _planted := {}
 var _asked := {}
 var _wanted: Array[Vector2i] = []
 var _jobs := MapJobs.new()
@@ -101,7 +103,7 @@ func _tree(spruce: bool, a: float, b: float, c: float) -> Dictionary:
 
 
 ## Where the sheet that throws a crown's shade stands: turned to the sun, as big as the crown is from there.
-static func _shading_at(crown: Dictionary) -> Transform3D:
+static func shading_at(crown: Dictionary) -> Transform3D:
 	var sun := MapLook.sun_way()
 	var across := sun.cross(Vector3.UP).normalized()
 	var along := across.cross(sun)
@@ -116,7 +118,7 @@ static func crown_shade(crowns: Array) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var index := PackedInt32Array()
 	for n in maxi(crowns.size(), 1):
-		var where := Transform3D.IDENTITY if crowns.is_empty() else _shading_at(crowns[n])
+		var where := Transform3D.IDENTITY if crowns.is_empty() else shading_at(crowns[n])
 		var first := verts.size()
 		for k in ROUND:
 			var way := Vector2.from_angle(TAU * k / ROUND)
@@ -133,27 +135,16 @@ static func crown_shade(crowns: Array) -> ArrayMesh:
 
 ## Plants the chunks that lie in a part of the map, in metres.
 func look_at_part(part: Rect2) -> void:
-	var cell := land.centres[1].x - land.centres[0].x
-	var down := land.centres[land.cols].y - land.centres[0].y
-	var lo := Vector2i((part.position / Vector2(cell, down) / CHUNK).floor())
-	var hi := Vector2i((part.end / Vector2(cell, down) / CHUNK).floor())
-	@warning_ignore("integer_division")
-	var last := Vector2i((land.cols - 1) / CHUNK, (land.rows - 1) / CHUNK)
 	_wanted.clear()
-	for x in range(maxi(lo.x, 0), mini(hi.x, last.x) + 1):
-		for y in range(maxi(lo.y, 0), mini(hi.y, last.y) + 1):
-			var key := Vector2i(x, y)
-			if not _asked.has(key):
-				_wanted.append(key)
-	# the nearest to the middle of the picture last, to be taken from the end
-	var middle := part.get_center() / Vector2(cell, down) / CHUNK - Vector2.ONE / 2.0
-	_wanted.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return middle.distance_squared_to(a) > middle.distance_squared_to(b))
+	for key in land.chunks_in(part):
+		if not _asked.has(key):
+			_wanted.append(key)
 
 
 ## What stands in some cells changed: their chunks are planted anew when next looked at.
 func forget(cells: Array) -> void:
 	for cell: Vector2i in cells:
-		_asked.erase(cell / CHUNK)
+		_asked.erase(land.chunk_of(cell))
 
 
 func forget_all() -> void:
@@ -164,10 +155,11 @@ func throw_shade(on: bool) -> void:
 	if on == _shading:
 		return
 	_shading = on
-	for key: Vector2i in _chunks:
-		for one: MultiMeshInstance3D in _chunks[key]:
-			if one.has_meta("shade"):
-				one.visible = on
+	for of: Dictionary in [_chunks, _planted]:
+		for key: Vector2i in of:
+			for one: MultiMeshInstance3D in of[key]:
+				if one.has_meta("shade"):
+					one.visible = on
 
 
 func _process(_delta: float) -> void:
@@ -192,18 +184,18 @@ func done() -> bool:
 ## planting it to have as its own.
 func _kept_free_in(key: Vector2i) -> Dictionary:
 	var found := {}
-	for y in range(key.y * CHUNK, mini((key.y + 1) * CHUNK, land.rows)):
-		for x in range(key.x * CHUNK, mini((key.x + 1) * CHUNK, land.cols)):
-			var i := y * land.cols + x
+	var block := land.block_of(key)
+	for y in range(block.position.y, block.end.y):
+		for x in range(block.position.x, block.end.x):
+			var i := land.index_of(Vector2i(x, y))
 			var near := []
-			for circle: Array in kept_free.get(Vector2i(x, y), []):
-				near.append(circle)
+			near.append_array(kept_free.get(Vector2i(x, y), []))
+			near.append_array(streets.get(Vector2i(x, y), []))
 			for k in range(i * land.sides, (i + 1) * land.sides):
 				var other := land.beside[k]
 				if other < 0:
 					continue
-				@warning_ignore("integer_division")
-				for circle: Array in kept_free.get(Vector2i(other % land.cols, other / land.cols), []):
+				for circle: Array in kept_free.get(land.cell_of(other), []):
 					if circle[0].distance_to(land.centres[i]) < land.reach + circle[1]:
 						near.append(circle)
 			if not near.is_empty():
@@ -220,25 +212,37 @@ func _show(key: Vector2i, groups: Array) -> void:
 		old.queue_free()
 	var shown: Array[MultiMeshInstance3D] = []
 	for group: Array in groups:
-		var all := MultiMesh.new()
-		all.transform_format = MultiMesh.TRANSFORM_3D
-		all.use_colors = true
-		all.use_custom_data = true
-		all.mesh = group[0]
-		all.instance_count = group[2].size() / FLOATS
-		all.buffer = group[2]
-		var one := MultiMeshInstance3D.new()
-		one.multimesh = all
-		one.material_override = group[1]
-		if group[1] == _dark:
-			one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-			one.set_meta("shade", true)
-			one.visible = _shading
-		else:
-			one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(one)
-		shown.append(one)
+		shown.append(_stood(group[0], group[1], group[2]))
 	_chunks[key] = shown
+
+
+func _stood(mesh: Mesh, paint: Material, buffer: PackedFloat32Array) -> MultiMeshInstance3D:
+	var all := MultiMesh.new()
+	all.transform_format = MultiMesh.TRANSFORM_3D
+	all.use_colors = true
+	all.use_custom_data = true
+	all.mesh = mesh
+	@warning_ignore("integer_division")
+	all.instance_count = buffer.size() / FLOATS
+	all.buffer = buffer
+	var one := MultiMeshInstance3D.new()
+	one.multimesh = all
+	one.material_override = paint
+	if paint == _dark:
+		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		one.set_meta("shade", true)
+		one.visible = _shading
+	else:
+		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(one)
+	return one
+
+
+## Stands what is planted in the towns of a chunk (planted.gd) in place of what stood there.
+func show_planted(key: Vector2i, planted: Array[PackedFloat32Array]) -> void:
+	for old: Node in _planted.get(key, []):
+		old.queue_free()
+	_planted[key] = [] if planted[0].is_empty() else [_stood(_sheet, cards.leaves, planted[0]), _stood(_shade_mesh, _dark, planted[1])]
 
 
 ## One chunk's trees, on a thread of their own.
@@ -246,10 +250,11 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 	var groups := {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = key.x * 4099 + key.y
-	for y in range(key.y * CHUNK, mini((key.y + 1) * CHUNK, land.rows)):
-		for x in range(key.x * CHUNK, mini((key.x + 1) * CHUNK, land.cols)):
-			var i := y * land.cols + x
-			if land.terrain[i] != 0:
+	var block := land.block_of(key)
+	for y in range(block.position.y, block.end.y):
+		for x in range(block.position.x, block.end.x):
+			var i := land.index_of(Vector2i(x, y))
+			if land.terrain[i] != 0 or land.gone[i] != 0:
 				continue
 			var met := PackedColorArray()
 			var most := land.lands[i].r
@@ -308,7 +313,7 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 				var place: Array = cards.kinds[tree.kind].place
 				_put(groups, [_sheet, cards.needles if spruce else cards.leaves], cards.stands(tree.kind, tree.s, at), tree.tint * tone, Color(place[0], place[1], place[2], place[3]))
 				var crown := {"at": at, "wide": cards.kinds[tree.kind].wide * tree.s, "tall": cards.kinds[tree.kind].tall * tree.s}
-				_put(groups, [_shade_mesh, _dark], _shading_at(crown), Color.WHITE, Color(0, 0, 1, 1))
+				_put(groups, [_shade_mesh, _dark], shading_at(crown), Color.WHITE, Color(0, 0, 1, 1))
 	var made := []
 	for group: Array in groups:
 		made.append([group[0], group[1], groups[group]])
@@ -334,7 +339,7 @@ func _plant_hollows(groups: Dictionary, i: int, met: PackedColorArray, free: Arr
 		var at := Vector3(p.x, land.height(i, p) - 0.15, p.y)
 		var shown := Color(tone, tone, tone * 0.9, 0.2) * (UNOWNED if land.locked[i] else Color.WHITE)
 		_put(groups, [_sheet, cards.leaves], cards.stands(kind, s, at), shown, Color(place[0], place[1], place[2], place[3]))
-		_put(groups, [_shade_mesh, _dark], _shading_at({"at": at, "wide": cards.kinds[kind].wide * s, "tall": cards.kinds[kind].tall * s}), Color.WHITE, Color(0, 0, 1, 1))
+		_put(groups, [_shade_mesh, _dark], shading_at({"at": at, "wide": cards.kinds[kind].wide * s, "tall": cards.kinds[kind].tall * s}), Color.WHITE, Color(0, 0, 1, 1))
 
 
 ## Whether spruces grow at a place rather than broadleaved trees: in stands of their own.
@@ -370,7 +375,12 @@ func _at(i: int, off: Vector2, met: PackedColorArray) -> float:
 func _put(groups: Dictionary, group: Array, where: Transform3D, tint: Color, place: Color) -> void:
 	if not groups.has(group):
 		groups[group] = PackedFloat32Array()
+	pack(groups[group], where, tint, place)
+
+
+## One of a multimesh with colours and data of their own, FLOATS numbers long.
+static func pack(into: PackedFloat32Array, where: Transform3D, tint: Color, place: Color) -> void:
 	var b := where.basis
 	var o := where.origin
-	groups[group].append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z,
+	into.append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z,
 		tint.r, tint.g, tint.b, tint.a, place.r, place.g, place.b, place.a])

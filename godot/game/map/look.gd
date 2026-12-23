@@ -61,7 +61,7 @@ static func sunlight() -> DirectionalLight3D:
 static func noise() -> ImageTexture:
 	const WIDE := 1024
 	var clouds := FastNoiseLite.new()
-	clouds.noise_type = FastNoiseLite.TYPE_VALUE_CUBIC
+	clouds.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	clouds.frequency = 8.0 / WIDE
 	clouds.fractal_octaves = 5
 	clouds.fractal_gain = 0.5

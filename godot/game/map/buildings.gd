@@ -10,6 +10,10 @@ const STEAD_AT := Vector3(-1.0, 0.0, -14.0)
 ## Farmsteads made only of the sides seen when their front runs away to the upper right; the rest face the lower left.
 const SIDEWAYS: Array[String] = ["farmstead_wheat", "farmstead_orchard"]
 const FIELD_SHARE := 0.93
+## The same inside a fence of its own.
+const FENCED_SHARE := 0.8
+## How far from the middle of a street a field beside it ends, in metres.
+const BESIDE_STREET := 7.4
 
 var cards: Cards
 var land: MapLand
@@ -120,9 +124,9 @@ func _box(kind: String, size: Vector3) -> Mesh:
 func _sow(cell: Vector2i, kind: String) -> void:
 	var field: Dictionary = MapKinds.FIELDS[kind]
 	var i := land.index_of(cell)
-	var key: Variant = [kind, i, land.bends[i]] if land.streams[i] != 0 else kind
+	var key: Array = [kind, land.streets[i]] if land.streams[i] == 0 else [kind, land.streets[i], i, land.bends[i]]
 	if not _fields.has(key):
-		_fields[key] = _field(field, land.brooks_of(i))
+		_fields[key] = _field(field, FENCED_SHARE if StreetWorks.fenced(kind) else FIELD_SHARE, land.beside_streets(i, BESIDE_STREET), land.brooks_of(i))
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
 	var made: Dictionary = _fields[key]
 	put(cell, made.ground, where, MapLayers.ALWAYS, false)
@@ -196,12 +200,13 @@ static func _stead_way(field: Dictionary) -> Basis:
 	return Basis(Vector3.UP, PI / 2.0) if field.stead in SIDEWAYS else Basis.IDENTITY
 
 
-## What a field of a kind is made of, up to the banks of the minor rivers through it; every cell with none shows
-## the same.
-func _field(field: Dictionary, brooks: Array[Array]) -> Dictionary:
+## What a field of a kind is made of, up to the streets along its cell and to the banks of the minor rivers through
+## it; every cell with none shows the same.
+func _field(field: Dictionary, share: float, room: PackedVector2Array, brooks: Array[Array]) -> Dictionary:
 	var outline := PackedVector2Array()
 	for corner in land.corners:
-		outline.append(corner * FIELD_SHARE)
+		outline.append(corner * share)
+	outline = Geometry2D.intersect_polygons(outline, room)[0]
 	var far := 200.0
 	var before := PackedVector2Array()
 	for corner in [Vector3(-far, 0, HEADLAND), Vector3(far, 0, HEADLAND), Vector3(far, 0, far), Vector3(-far, 0, far)]:

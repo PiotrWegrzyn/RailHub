@@ -21,8 +21,8 @@ signal told(message: String, ok: bool)
 signal station_glanced(station: Vector2i)
 signal station_picked(station: Vector2i)
 signal cell_picked(cell: Vector2i)
-## A click on land that is not the player's yet.
-signal land_picked(cell: Vector2i)
+## A left click on land for sale: {lot, price}.
+signal land_picked(lot: Dictionary)
 
 ## How long the pointer rests on a cell before the way to it is planned, in seconds.
 const REST := 0.12
@@ -316,11 +316,12 @@ func _click(cell: Variant, button: MouseButton) -> void:
 		_put_down()
 		told.emit("Building cancelled.", true)
 		return
-	if cell == null or button not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+	if button not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		return
-	if _is_locked(cell):
-		if button == MOUSE_BUTTON_LEFT:
-			land_picked.emit(cell)
+	var lot: Variant = _map.clicked_lot
+	if lot != null and button == MOUSE_BUTTON_LEFT and lot.offered:
+		land_picked.emit({"lot": lot.lot, "price": _map.lots.price})
+	if lot != null or cell == null or _is_locked(cell):
 		return
 	var refused: String = refuses.call(tool, cell, button)
 	if refused != "":
