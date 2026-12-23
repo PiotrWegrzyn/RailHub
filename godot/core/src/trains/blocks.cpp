@@ -130,6 +130,7 @@ Blocks::Blocks(const Grid& grid, const Constructions& built, bool guided)
             for (const Track& piece : here)
                 if (piece.width == TrackWidth::QUADRUPLE) site.laned_ways.push_back(link(piece));
         site.laned = site.four || !site.laned_ways.empty();
+        any_laned_ = any_laned_ || site.laned;
     }
     for (const auto& [cell, here] : pieces) {
         if (!made(grid.flat(cell)).laned) continue;

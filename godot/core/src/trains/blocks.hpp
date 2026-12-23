@@ -84,6 +84,9 @@ public:
     // that it meets or parts from; none where there is no such way or no one track does.
     std::optional<int> natural_lane(int cell, const Across& way) const;
     Mark middle(int cell) const;
+    // Whether trains going the same way keep to two tracks somewhere in a cell.
+    bool laned(int cell) const { return site(cell) != nullptr && site(cell)->laned; }
+    bool any_laned() const { return any_laned_; }
 
     // The signals into the blocks these trains hold track in, on double track only the way it is
     // held; every other signal shows clear.
@@ -119,6 +122,7 @@ private:
     std::vector<int> places_;
     std::vector<Site> sites_;
     std::vector<SignalSpot> spots_;
+    bool any_laned_ = false;
 };
 
 }  // namespace rail

@@ -11,12 +11,13 @@
 #include "../sums.hpp"
 #include "../tables.hpp"
 #include "../trade/trade.hpp"
+#include "shown.hpp"
 
 namespace rail {
 
 Trains::Trains(Game& game)
     : game_(game), network_(game.land, game.built), rolling_(game.module<Boards>()), schedules_(*this), calls_(*this),
-      rails_(network_, false), guideways_(network_, true) {}
+      rails_(network_, false), guideways_(network_, true), shown_(std::make_unique<Shown>(*this)) {}
 
 Trains::~Trains() = default;
 
@@ -132,6 +133,7 @@ void Trains::sell(Train& train) {
     Schedule* schedule = train.schedule;
     for (const auto& other : trains_)
         if (other->giving_way == &train) other->giving_way = nullptr;
+    shown_->forget(train);
     std::erase_if(trains_, [&](const auto& one) { return one.get() == &train; });
     number_trains();
     if (schedule != nullptr) schedules_.settle(*schedule, true);

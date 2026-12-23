@@ -440,6 +440,8 @@ std::vector<Lanes> Lines::at(Cell cell) {
         const Path line = centre_line(piece);
         const std::vector<Path> paths = lanes_of(piece, line);
         for (std::size_t end = 0; end < 2; ++end) lanes.open[end] = is_open(piece, piece.ends[end]);
+        for (const int end : {1, 0})
+            if (branch(piece, piece.ends[static_cast<std::size_t>(end)])) lanes.leaves = end;
         const auto between = [](Spot3 a, Spot3 b, double t) {
             return Spot3{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.up + (b.up - a.up) * t};
         };

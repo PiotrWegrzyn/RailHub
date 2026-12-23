@@ -200,6 +200,7 @@ struct Train {
     std::size_t leaving_index() const;
     std::size_t bound_index() const { return static_cast<std::size_t>(heading) % stops.size(); }
     int onward(int index) const;  // the next stop that isn't only for refuelling
+    int before(int index) const;  // and the one before
     void restart();
     void cars_changed(int index);
     std::string number() const;  // the last word of its name

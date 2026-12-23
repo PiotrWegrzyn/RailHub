@@ -24,6 +24,7 @@ const char* const HELP = R"(railcore START.json [what to do, in this order]
                       or @FILE holding it
   --act NAME [ARGS]   does something and prints how it went
   --each FILE         asks and does what each line of it says, as ["ask" or "act", NAME, {ARGS}]
+                       or ["roll", N]
   --names             lists every question and action
   --save FILE         writes the game as a start
   --time              says how long each of the rest took
@@ -91,6 +92,10 @@ int main(int argc, char** argv) try {
             std::istringstream lines(read_file(next()));
             for (std::string line; std::getline(lines, line);) {
                 const rail::Value call = rail::read_json(line);
+                if (call[0].text() == "roll") {
+                    for (auto count = call[1].integer(); count > 0; --count) game->roll(1.0 / frames);
+                    continue;
+                }
                 const std::string& name = call[1].text();
                 const rail::Dict& args = call[2].dict();
                 std::string wrong;

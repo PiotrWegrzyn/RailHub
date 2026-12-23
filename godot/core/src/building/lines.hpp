@@ -28,6 +28,7 @@ struct Lanes {
     std::vector<Path3> paths;
     std::array<bool, 2> open{};  // whether nothing joins it at its ends
     bool lifted = false;         // whether any of it runs above the ground
+    int leaves = -1;             // which of its ends it branches off other track at
 };
 
 // A bridge from the foot of one ramp to the foot of the other, however many cells it takes, in metres
