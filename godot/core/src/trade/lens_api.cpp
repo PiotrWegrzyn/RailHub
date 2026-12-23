@@ -73,7 +73,7 @@ void Trade::enter_lenses(Api& api) {
         double wanted = 0.0, got = 0.0;
         bool starving = false;
         for (const Group& group : here) {
-            if (!group.traded || !group.satisfaction) continue;
+            if (!group.traded || group.count == 0 || !group.satisfaction) continue;
             wanted += group.wanted;
             got += group.wanted * *group.satisfaction;
             starving |= *group.satisfaction <= 0;

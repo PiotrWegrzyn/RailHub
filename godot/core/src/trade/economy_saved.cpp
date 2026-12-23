@@ -26,17 +26,19 @@ void put(Dict& into, const std::string& name, Numbers numbers) {
 }  // namespace
 
 Value Economy::value() const {
+    refresh(false);
     std::map<BuildingKind, std::vector<int>> by_kind;
     for (std::size_t g = 0; g < market_.groups.size(); ++g) by_kind[market_.groups[g].kind].push_back(static_cast<int>(g));
     Dict kinds;
     for (const auto& [kind, groups] : by_kind) {
         std::vector<Need> needs;
         std::vector<Good> goods;
-        Ints cells, fresh;
+        Ints cells, fresh, gone;
         for (const int g : groups) {
             const Group& group = market_.groups[g];
             cells.push_back(game_.land.grid().flat(group.cell));
             if (!group.traded) fresh.push_back(cells.back());
+            if (group.count == 0) gone.push_back(cells.back());
             for (int i = group.wants.first; i < group.wants.last; ++i)
                 if (std::ranges::find(needs, market_.wants[i].need) == needs.end()) needs.push_back(market_.wants[i].need);
             for (int i = group.makes.first; i < group.makes.last; ++i)
@@ -78,6 +80,7 @@ Value Economy::value() const {
         kinds.set(name_of(kind),
                   Dict{{"cells", std::move(cells)},
                        {"fresh", std::move(fresh)},
+                       {"gone", std::move(gone)},
                        {"stock", of_needs([](const Group&, const Want& want) { return want.stock; }, true)},
                        {"taken", of_needs([](const Group&, const Want& want) { return want.taken; }, true)},
                        {"local", of_needs([](const Group&, const Want& want) { return want.local; }, true)},
@@ -95,7 +98,6 @@ Value Economy::value() const {
                        {"satisfied", std::move(satisfied)}});
     }
     return Dict{{"kinds", std::move(kinds)},
-                {"left_behind", listed(market_.left_behind, [](const auto& one) { return List{one.first, as_dict(one.second)}; })},
                 {"handed", listed(handed_, [](const Handed& one) {
                      return List{name_of(one.need), name_of(one.good), one.from, one.to, one.amount};
                  })},
@@ -104,8 +106,12 @@ Value Economy::value() const {
 }
 
 void Economy::load(const Value& read) {
-    market_.lay_out(game_.built, kinds_, ports_, game_.module<Boards>().year(), true);
     const Grid& grid = game_.land.grid();
+    Market::Gone gone;
+    for (const auto& [name, kept] : read["kinds"].dict())
+        for (const int flat : kept["gone"].ints()) gone.emplace_back(grid.cell(flat), named<BuildingKind>(name));
+    std::ranges::sort(gone);
+    market_.lay_out_again(game_.built, kinds_, ports_, game_.module<Boards>().year(), gone);
     for (const auto& [name, kept] : read["kinds"].dict()) {
         const auto kind = named<BuildingKind>(name);
         const Ints cells = kept["cells"].ints(), fresh = kept["fresh"].ints();
@@ -150,8 +156,7 @@ void Economy::load(const Value& read) {
         each_make("offered", &Make::offered);
         each_make("given", &Make::given);
     }
-    for (const Value& one : read["left_behind"].list())
-        market_.left_behind.emplace(one[0].cell(), By<Need, double>(one[1], 0.0, [](const Value& amount) { return amount.real(); }));
+    market_.hold_back_new();
     for (const Value& one : read["handed"].list())
         handed_.push_back({named<Need>(one[0].text()), named<Good>(one[1].text()), static_cast<int>(one[2].integer()),
                            static_cast<int>(one[3].integer()), one[4].real()});
