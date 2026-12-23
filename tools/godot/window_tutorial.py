@@ -79,7 +79,10 @@ def written(path: Path, value: dict[str, object]) -> None:
 def main() -> None:
     names = {start_name(number): number for number in reversed(range(len(CHAPTERS)))}
     for name, number in names.items():
-        written(STARTS / f"{name}.json", start_of(make_tutorial(number)))
+        start = start_of(make_tutorial(number))
+        # Unlike a new game, the tutorial runs from its first step.
+        start["clock"] |= {"paused": False}
+        written(STARTS / f"{name}.json", start)
     written(
         OUT,
         {

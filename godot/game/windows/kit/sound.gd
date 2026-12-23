@@ -21,6 +21,8 @@ const MOST := 8
 
 static var volume := 0.35
 static var muted := false
+## Whether what goes on on the map is heard: not on the one behind the main menu.
+static var on_map := true
 static var _node: Node
 static var _heard: Dictionary = {}
 static var _last: Dictionary = {}
@@ -46,7 +48,7 @@ static func play(sound: String, loudness := 1.0, at: Variant = null) -> void:
 	if now - _last.get(sound, -1.0) < cue[1] or _node.get_child_count() >= MOST:
 		return
 	var screen := _node.get_viewport().get_visible_rect()
-	if at != null and not screen.has_point(at):
+	if at != null and not (on_map and screen.has_point(at)):
 		return
 	if not _heard.has(sound):
 		_heard[sound] = load("res://game/windows/sounds/%s.wav" % sound)

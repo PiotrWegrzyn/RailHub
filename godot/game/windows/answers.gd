@@ -13,6 +13,8 @@ static var samples_only := false
 ## The questions last answered by a sample, for finding what the core still lacks.
 static var from_samples: Dictionary = {}
 static var _read: Dictionary = {}
+## What was last counted of the whole map: question to [what it was counted of, answer].
+static var _counted: Dictionary = {}
 
 
 ## Whether the core answers this question or does this.
@@ -27,6 +29,20 @@ static func ask(question: String, args := {}) -> Variant:
 		return Core.ask(question, args)
 	from_samples[question] = true
 	return sample(question, args)
+
+
+## Another game is on, of which nothing was counted yet.
+static func begin() -> void:
+	_counted.clear()
+
+
+## An answer about the whole map, asked for again only once something is built or a month is over.
+static func counted(question: String, args := {}) -> Variant:
+	var now: Dictionary = ask("versions")
+	var of := [args, now.built, now.railway, now.months]
+	if not _counted.has(question) or _counted[question][0] != of:
+		_counted[question] = [of, ask(question, args)]
+	return _counted[question][1]
 
 
 static func act(what: String, args := {}) -> Dictionary:

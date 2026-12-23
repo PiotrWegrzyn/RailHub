@@ -59,6 +59,7 @@ func _process(delta: float) -> void:
 
 ## Takes a tool in hand, or puts it down with "".
 func take(wanted: String, with := {}) -> void:
+	stage.forget_station()
 	tool = wanted
 	of = with
 	_say()
@@ -178,7 +179,7 @@ func _track(line: Rows, words: Dictionary, open: Dictionary) -> void:
 			return {"text": Words.capital(each.name), "value": each.bridge, "off": not each.open, "tip": words.bridges[each.bridge]}),
 		func(to: Variant) -> void:
 			bridge = to
-			_say(), {"look": "Wood", "tip": words.auto_bridge if bridge == null else words.bridges[bridge], "height": TALL})
+			_say(), {"look": "Wood", "now": bridge, "tip": words.auto_bridge if bridge == null else words.bridges[bridge], "height": TALL})
 
 
 ## A bronze diamond between groups of buttons.

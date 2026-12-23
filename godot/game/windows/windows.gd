@@ -9,7 +9,9 @@ const Palette := preload("kit/palette.gd")
 ## How often the game is asked whether something happened, in seconds.
 const WATCHED_EVERY := 0.2
 
+## The month the clock stands at and the last one done, which waits for the cards of a new year; -1 before any.
 var _months := -1
+var _done := -1
 var _since := 0.0
 var _map: Node
 var _tools: Node
@@ -21,6 +23,9 @@ var _button := MOUSE_BUTTON_LEFT
 func _ready() -> void:
 	get_window().content_scale_factor = DisplayServer.screen_get_scale(get_window().current_screen)
 	super()
+	Answers.begin()
+	# A game saved while the schedule of some trains was being changed had them wait.
+	Answers.act("hold_schedule", {"schedule": ""})
 	furnish()
 	Saves.kept = _keep
 	if Saves.game == "":
@@ -74,7 +79,7 @@ func _lead(from: Dictionary) -> void:
 
 ## A right click with the goods lens on is after the good's part in the cell, whatever stands there.
 func _pick_station(station: Vector2i, name_: String) -> void:
-	if name_ == "station" and corner.lens == "goods" and _clicked != null:
+	if name_ == "station" and _button == MOUSE_BUTTON_RIGHT and corner.lens == "goods" and _clicked != null:
 		_toggle_place("cell", {"cell": _clicked})
 	else:
 		_toggle_place(name_, {"station": station})
@@ -185,18 +190,20 @@ func _watch() -> void:
 			guide.turn_the_year()
 		elif not is_open("boards") and not is_open("leave"):
 			open("boards")
-	if now.months == _months:
+	if now.months != _months:
+		if _months >= 0 and int(now.month) == 0:
+			var saved := Saves.autosave()
+			tell(saved.message, not saved.ok)
+		_months = now.months
+	var over: int = Answers.ask("versions").months
+	if over == _done:
 		return
-	var first := _months < 0
-	_months = now.months
+	var first := _done < 0
+	_done = over
 	if first:
 		return
-	if int(now.month) == 0:
-		var done := Saves.autosave()
-		tell(done.message, not done.ok)
 	for each in Answers.ask("headlines"):
-		if not each.big:
-			notes.add("news", each)
+		notes.add("news", each)
 	if Answers.knows("month_changes"):
 		var changed: Variant = Answers.ask("month_changes")
 		if changed != null:

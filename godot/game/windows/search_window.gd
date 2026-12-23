@@ -18,9 +18,8 @@ var cells: Array = []
 var index := -1
 var _counts: Dictionary = {}
 var _standing: Dictionary = {}
-## What was made and wanted of every good last month, and which month and buildings that was counted of.
+## What was made and wanted of every good last month.
 var _totals: Array = []
-var _totals_of: Array = []
 var _version := -1
 ## Whether it was filled before: its field takes the cursor only as the window opens.
 var _filled := false
@@ -47,9 +46,8 @@ func refresh() -> void:
 	if now.built != _version:
 		_version = now.built
 		_count()
-	if tab == 1 and _totals_of != [now.months, now.built]:
-		_totals_of = [now.months, now.built]
-		_totals = Answers.ask("goods_map")
+	if tab == 1:
+		_totals = Answers.counted("goods_map")
 	super()
 
 
@@ -234,7 +232,7 @@ func _picked(ui: Rows) -> void:
 	ways.radio("All made and wanted", not stage.gaps_shown, _compare.bind(false))
 	ways.push()
 	ways.button("%s  Clear" % Icons.TIMES, _show.bind(""))
-	var shown: Variant = Answers.ask("good_map", {"good": good})
+	var shown: Variant = Answers.counted("good_map", {"good": good})
 	if shown == null:
 		return
 	var sides := ui.row({"gap": 12, "fill": true})
