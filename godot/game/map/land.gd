@@ -65,7 +65,8 @@ var ground := ShaderMaterial.new()
 var ups: ImageTexture
 var _ups: Image
 var _ups_stale := false
-var _ways := PackedVector2Array()
+## The way from the middle of a cell to the middle of each of its sides, in the order of the core's.
+var ways := PackedVector2Array()
 var _banks_of_brooks := ShaderMaterial.new()
 var _brook := ShaderMaterial.new()
 var _rough := FastNoiseLite.new()
@@ -122,9 +123,9 @@ func read() -> void:
 	reach = 0.0
 	for corner in corners:
 		reach = maxf(reach, corner.length())
-	_ways = Core.points("edge_normals")
-	for k in _ways.size():
-		_ways[k] *= Core.METRES / 2.0
+	ways = Core.points("edge_normals")
+	for k in ways.size():
+		ways[k] *= Core.METRES / 2.0
 	mates = PackedInt32Array(land.corner_mates)
 	beside = PackedInt32Array(land.edge_mates)
 	var layers: Dictionary = land.layers
@@ -298,9 +299,9 @@ func beside_streets(i: int, wide: float) -> PackedVector2Array:
 	var left := corners
 	for k in sides:
 		if streets[i] >> k & 1:
-			var way := _ways[k].normalized()
+			var way := ways[k].normalized()
 			var along := way.orthogonal() * 2.0 * reach
-			var edge := way * (_ways[k].length() - wide)
+			var edge := way * (ways[k].length() - wide)
 			var before := PackedVector2Array([edge + along, edge - along, edge - along - way * 3.0 * reach, edge + along - way * 3.0 * reach])
 			left = Geometry2D.intersect_polygons(left, before)[0]
 	return left
@@ -313,10 +314,10 @@ func _beside_streets(i: int, off: Vector2) -> float:
 	var room := INF
 	for k in sides:
 		if streets[i] >> k & 1:
-			var way := _ways[k].normalized()
-			room = minf(room, _ways[k].length() - off.dot(way))
+			var way := ways[k].normalized()
+			room = minf(room, ways[k].length() - off.dot(way))
 		if streets[i] >> (sides + k) & 1:
-			var between := (_ways[k] + _ways[(k + 1) % sides]).normalized() * reach
+			var between := (ways[k] + ways[(k + 1) % sides]).normalized() * reach
 			room = minf(room, off.distance_to(between))
 	return smoothstep(LEVEL_BESIDE.x, LEVEL_BESIDE.y, room)
 
@@ -610,10 +611,10 @@ func _brooks(i: int, bend: Vector2) -> Array[Array]:
 	const OUT := 9.0
 	var outs: Array[Vector2] = []
 	var into_water: Array[bool] = []
-	for k in _ways.size():
+	for k in ways.size():
 		if streams[i] >> k & 1:
-			outs.append(_ways[k])
-			var next := beside[i * sides + _edge_towards(_ways[k])]
+			outs.append(ways[k])
+			var next := beside[i * sides + _edge_towards(ways[k])]
 			into_water.append(next >= 0 and terrain[next] != 0)
 	var found: Array[Array] = []
 	if outs.size() == 2:

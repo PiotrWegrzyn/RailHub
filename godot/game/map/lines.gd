@@ -53,6 +53,33 @@ func _init(guided := false) -> void:
 	_hollow.roughness = 1.0
 
 
+## The middles of the tracks through a cell and through those beside it, on the plain, a spot at least every few metres.
+func near(cell: Vector2i) -> Array[PackedVector2Array]:
+	const EVERY := 3.0
+	var found: Array[PackedVector2Array] = []
+	var i := _land.index_of(cell)
+	var cells: Array[Vector2i] = [cell]
+	for k in range(i * _land.sides, (i + 1) * _land.sides):
+		if _land.beside[k] >= 0:
+			cells.append(_land.cell_of(_land.beside[k]))
+	for one in cells:
+		for piece: Dictionary in lines.get(one, []):
+			if piece.bed == "tunnel":
+				continue
+			var middle := _middle(one)
+			for path: Array in piece.paths:
+				var line := PackedVector2Array()
+				for n in range(0, path.size(), 3):
+					var spot := middle + Vector2(path[n], path[n + 1])
+					if not line.is_empty():
+						var from := line[-1]
+						for step in range(1, ceili(from.distance_to(spot) / EVERY)):
+							line.append(from.move_toward(spot, step * EVERY))
+					line.append(spot)
+				found.append(line)
+	return found
+
+
 ## Takes up whatever another has laid already, and the other way round.
 func share(other: MapLines) -> void:
 	_parts = other._parts

@@ -12,16 +12,31 @@ const SIDEWAYS: Array[String] = ["farmstead_wheat", "farmstead_orchard"]
 const FIELD_SHARE := 0.93
 ## The same inside a fence of its own.
 const FENCED_SHARE := 0.8
-## How far from the middle of a street a field beside it ends, in metres.
+## How far from the middle of a street a field beside it ends, and from that of a track, in metres.
 const BESIDE_STREET := 7.4
+const BESIDE_TRACK := 3.4
+## How far from the middle of its cell towards any side of it a building reaches at most, and how near it comes to the middle
+## of a track, in metres.
+const WITHIN := 29.4
+const OFF_TRACK := 3.2
+## How far off its place a building that doesn't fit there is stood, in what steps and how many ways, and how many metres
+## off are as bad as a metre of it where it should not be.
+const MOVED_UP_TO := 15.0
+const MOVED_BY := 1.5
+const MOVED_WAYS := 16
+const BADLY_STOOD := 4.0
 
 var cards: Cards
 var land: MapLand
+## What track there is, on the ground and on guideways.
+var tracks: Array[MapLines] = []
 ## Everything with no model of its own and where its name goes: {cell: [[name, place above it]]}.
 var named := {}
 ## Every building by its cell: [[kind, where it stands, or its farmstead, how high it is and what it takes up of the plain]].
 var roofs := {}
 var _fields := {}
+## Where those stand that don't fit in their place, from the middle of their cell, by what they take up and that place.
+var _fitted := {}
 var _boxes := {}
 var _dots := {}
 var _far := MultiMeshInstance3D.new()
@@ -66,14 +81,71 @@ func stand(one: Dictionary) -> void:
 		_sow(cell, kind)
 		return
 	var model := MapKinds.model(kind, int(one.look) + cell.x * 3 + cell.y * 5)
+	var size: Vector3 = MapKinds.BOXES[int(one.space)]
+	var body := Models.mesh(model) if Models.has(model) else _box(kind, size)
+	var room := Transform3D(_front(one), Vector3.ZERO) * body.get_aabb()
+	var spot := _fit(cell, Rect2(room.position.x, room.position.z, room.size.x, room.size.z), Vector2(at.x, at.z))
+	at = Vector3(spot.x, 0.0, spot.y)
 	if Models.has(model):
 		_model(cell, kind, model, Transform3D(_front(one), at))
 		return
-	var size: Vector3 = MapKinds.BOXES[int(one.space)]
-	var box := _box(kind, size)
-	put_model(cell, box, Transform3D(_front(one), at))
-	_roof_over(cell, kind, box, Transform3D(_front(one), at))
+	put_model(cell, body, Transform3D(_front(one), at))
+	_roof_over(cell, kind, body, Transform3D(_front(one), at))
 	named.get_or_add(cell, []).append([kind, at + Vector3(0, size.y, 0)])
+
+
+## Where a building that takes up so much of the plain round its place stands: as near to that as it keeps inside the
+## streets along its cell, off track and off what stands there already, or as good as does.
+func _fit(cell: Vector2i, foot: Rect2, place: Vector2) -> Vector2:
+	var here := land.centres[land.index_of(cell)]
+	var lines := _tracks_near(cell)
+	var least := _misfit(cell, here, foot, place, lines) * BADLY_STOOD
+	if least == 0.0:
+		return place
+	var alone := lines.is_empty() and not roofs.has(cell)
+	var key := [foot, (place - here).snappedf(0.1)]
+	if alone and _fitted.has(key):
+		return here + _fitted[key]
+	var best := place
+	for ring in range(1, int(MOVED_UP_TO / MOVED_BY) + 1):
+		if least <= ring * MOVED_BY:
+			break
+		for k in MOVED_WAYS:
+			var spot := place + Vector2.from_angle(TAU * k / MOVED_WAYS) * ring * MOVED_BY
+			var costs := _misfit(cell, here, foot, spot, lines) * BADLY_STOOD + ring * MOVED_BY
+			if costs < least:
+				least = costs
+				best = spot
+	if alone:
+		_fitted[key] = best - here
+	return best
+
+
+## By how many metres in all a building at a place reaches out of its cell, over track and into what stands there.
+func _misfit(cell: Vector2i, here: Vector2, foot: Rect2, place: Vector2, lines: Array[PackedVector2Array]) -> float:
+	var room := Rect2(foot.position + place, foot.size)
+	var half := foot.size / 2.0
+	var middle := room.get_center()
+	var found := 0.0
+	for way in land.ways:
+		var out := way.normalized()
+		found += maxf((middle - here).dot(out) + absf(out.x) * half.x + absf(out.y) * half.y - WITHIN, 0.0)
+	for line in lines:
+		var gap := INF
+		for spot in line:
+			gap = minf(gap, ((spot - middle).abs() - half).max(Vector2.ZERO).length_squared())
+		found += maxf(OFF_TRACK - sqrt(gap), 0.0)
+	for roof: Array in roofs.get(cell, []):
+		var both := room.intersection(roof[3])
+		found += minf(both.size.x, both.size.y)
+	return found
+
+
+func _tracks_near(cell: Vector2i) -> Array[PackedVector2Array]:
+	var found: Array[PackedVector2Array] = []
+	for one in tracks:
+		found.append_array(one.near(cell))
+	return found
 
 
 func _model(cell: Vector2i, kind: String, model: String, where: Transform3D) -> void:
@@ -130,9 +202,10 @@ func _box(kind: String, size: Vector3) -> Mesh:
 func _sow(cell: Vector2i, kind: String) -> void:
 	var field: Dictionary = MapKinds.FIELDS[kind]
 	var i := land.index_of(cell)
-	var key: Array = [kind, land.streets[i]] if land.streams[i] == 0 else [kind, land.streets[i], i, land.bends[i]]
+	var lines := _tracks_near(cell).filter(func(line: PackedVector2Array) -> bool: return Array(line).any(func(spot: Vector2) -> bool: return spot.distance_to(land.centres[i]) < land.reach + BESIDE_TRACK))
+	var key: Array = [kind, land.streets[i]] if land.streams[i] == 0 and lines.is_empty() else [kind, land.streets[i], i, land.bends[i], lines]
 	if not _fields.has(key):
-		_fields[key] = _field(field, FENCED_SHARE if StreetWorks.fenced(kind) else FIELD_SHARE, land.beside_streets(i, BESIDE_STREET), land.brooks_of(i))
+		_fields[key] = _field(field, FENCED_SHARE if StreetWorks.fenced(kind) else FIELD_SHARE, land.beside_streets(i, BESIDE_STREET), _through(i, lines))
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
 	var made: Dictionary = _fields[key]
 	put(cell, made.ground, where, MapLayers.ALWAYS, false)
@@ -143,7 +216,7 @@ func _sow(cell: Vector2i, kind: String) -> void:
 	if made.has("rows"):
 		put(cell, made.rows, where, MapLayers.PLANTS, false)
 	var way := _stead_way(field)
-	var stead := way * _dry_stead(i, field)
+	var stead := way * _clear_stead(i, field, lines)
 	if Models.has(field.stead):
 		_model(cell, kind, field.stead, where * Transform3D(way, stead))
 	if field.stead == "barn":
@@ -175,11 +248,26 @@ static func _yard(field: Dictionary) -> PackedVector2Array:
 	return found
 
 
-## Where along the back of its field a farmstead stands: where the least of its yard is in a minor river, and as near
-## to its own place as that lets it.
-func _dry_stead(i: int, field: Dictionary) -> Vector3:
+## What runs through a field from the middle of its cell, each the outline of a strip of the plain: its minor rivers and
+## the track beside it.
+func _through(i: int, lines: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
+	var found: Array[PackedVector2Array] = []
+	for pair: Array in land.brooks_of(i):
+		var water: PackedVector2Array = pair[0].duplicate()
+		var back: PackedVector2Array = pair[1].duplicate()
+		back.reverse()
+		water.append_array(back)
+		found.append(water)
+	for line in lines:
+		found.append_array(Geometry2D.offset_polyline(Transform2D(0.0, -land.centres[i]) * line, BESIDE_TRACK, Geometry2D.JOIN_MITER))
+	return found
+
+
+## Where along the back of its field a farmstead stands: where the least of its yard is in a minor river or on track, and
+## as near to its own place as that lets it.
+func _clear_stead(i: int, field: Dictionary, lines: Array[PackedVector2Array]) -> Vector3:
 	var best := STEAD_AT
-	if land.streams[i] == 0:
+	if land.streams[i] == 0 and lines.is_empty():
 		return best
 	var way := _stead_way(field)
 	var yard := _yard(field)
@@ -196,6 +284,11 @@ func _dry_stead(i: int, field: Dictionary) -> Vector3:
 				for n in pair[0].size():
 					room = minf(room, at.distance_to((pair[0][n] + pair[1][n]) / 2.0))
 				wet += maxf(1.0 - room / 13.0, 0.0)
+			for line in lines:
+				var room := INF
+				for place in line:
+					room = minf(room, at.distance_to(place - land.centres[i]))
+				wet += 3.0 * maxf(1.0 - room / 10.0, 0.0)
 		if wet < least:
 			least = wet
 			best = STEAD_AT + Vector3(aside, 0.0, 0.0)
@@ -206,9 +299,9 @@ static func _stead_way(field: Dictionary) -> Basis:
 	return Basis(Vector3.UP, PI / 2.0) if field.stead in SIDEWAYS else Basis.IDENTITY
 
 
-## What a field of a kind is made of, up to the streets along its cell and to the banks of the minor rivers through
-## it; every cell with none shows the same.
-func _field(field: Dictionary, share: float, room: PackedVector2Array, brooks: Array[Array]) -> Dictionary:
+## What a field of a kind is made of, up to the streets along its cell and to what runs through it (`_through`); every cell
+## with none of these shows the same.
+func _field(field: Dictionary, share: float, room: PackedVector2Array, through: Array[PackedVector2Array]) -> Dictionary:
 	var outline := PackedVector2Array()
 	for corner in land.corners:
 		outline.append(corner * share)
@@ -220,15 +313,11 @@ func _field(field: Dictionary, share: float, room: PackedVector2Array, brooks: A
 		before.append(Vector2(turned.x, turned.z))
 	outline = Geometry2D.intersect_polygons(outline, before)[0]
 	var lands: Array[PackedVector2Array] = [outline]
-	for pair: Array in brooks:
-		var water: PackedVector2Array = pair[0].duplicate()
-		var back: PackedVector2Array = pair[1].duplicate()
-		back.reverse()
-		water.append_array(back)
-		var dry: Array[PackedVector2Array] = []
+	for strip in through:
+		var clear_: Array[PackedVector2Array] = []
 		for one in lands:
-			dry.append_array(Geometry2D.clip_polygons(one, water))
-		lands = dry
+			clear_.append_array(Geometry2D.clip_polygons(one, strip))
+		lands = clear_
 	var paint := ShaderMaterial.new()
 	paint.shader = FIELD
 	paint.set_shader_parameter("crop", Color.html(field.crop))
