@@ -43,8 +43,9 @@ public:
     // How much of each load they would take, one after another, taking none.
     std::vector<double> would_take(Cell station, const std::vector<Load>& cargo);
 
-    // The buildings of some cells, given in order, apart from all others: to try a month's trade on.
-    Market apart(const std::vector<Cell>& cells);
+    // The buildings of some cells, given in order, apart from all others, with ports as they would trade: to
+    // try a month's trade on.
+    Market apart(const std::vector<Cell>& cells, const Ports& ports);
 
     // What the buildings a station hands goods out to need in a month, only the homes or all of them,
     // and what of it those around them handed out last month.

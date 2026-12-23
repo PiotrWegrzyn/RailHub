@@ -8,10 +8,11 @@ import numpy as np
 import numpy.typing as npt
 
 from railroads.saves import SavedGame
+from railroads.sim.amounts import EPSILON
 from railroads.sim.constructions import PORT_KINDS, BuildingKind
 from railroads.sim.demand import StationDemand
 from railroads.sim.goods import GOODS, Good, Need
-from railroads.sim.grids import FloatArray
+from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.stock_sources import STOCKED_NEEDS, StockSources
@@ -190,7 +191,14 @@ def pilgrims(growth: Growth) -> dict[str, object]:
 
 
 def ports(growth: Growth) -> list[dict[str, object]]:
+    """Every port, with what it gives, takes and has room to store this month, as its trade began."""
     growth.ports.sync()
+    month, cols = growth.ports.current(), growth.grid.cols
+
+    def of_month(amounts: dict[Good | Need, FloatArray], cell: Cell) -> dict[Good | Need, float]:
+        here = month.over(amounts, np.array([cell[0] * cols + cell[1]]))
+        return {name: float(amount[0]) for name, amount in here.items() if amount[0] > EPSILON}
+
     return [
         {
             "cell": cell,
@@ -198,6 +206,11 @@ def ports(growth: Growth) -> list[dict[str, object]]:
             "ships": port.ships,
             "store": port.store,
             "landed": port.landed,
+            "month": {
+                "gives": of_month(month.makes, cell),
+                "takes": of_month(month.takes, cell),
+                "stores": of_month(month.stores, cell),
+            },
         }
         for cell, port in growth.ports.at.items()
     ]
