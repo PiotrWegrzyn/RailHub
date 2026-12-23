@@ -39,6 +39,11 @@ public:
     virtual bool waits(const Turn&) const { return false; }
     // A month begins; every part does its own in the order of modules.cpp.
     virtual void month(const Turn&) {}
+
+    // The player built a station, moved one to another cell or pulled one down, which is so already.
+    virtual void station_built(Cell) {}
+    virtual void station_moved(Cell /*from*/, Cell /*to*/) {}
+    virtual void station_gone(Cell) {}
 };
 
 class Game {
@@ -70,6 +75,12 @@ public:
         by_type_[std::type_index(typeid(M))] = &found;
         modules_.push_back(std::move(module));
         return found;
+    }
+
+    // Tells every part of the rules of something, in the order of modules.cpp.
+    template <class Told>
+    void tell(Told told) const {
+        for (const auto& module : modules_) told(*module);
     }
 
     std::string title;
