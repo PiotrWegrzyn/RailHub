@@ -1,10 +1,12 @@
 #include "towns.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <set>
 
 #include "../sums.hpp"
 #include "../tables.hpp"
+#include "amounts.hpp"
 #include "points.hpp"
 
 namespace rail {
@@ -21,18 +23,19 @@ void Towns::load(const Value& read) {
 }
 
 Value Towns::value() const {
+    follow();
     List cells;
     for (const auto& [cell, place] : places_) cells.push_back(List{cell, place.town});
     return Dict{{"next", next_}, {"cells", std::move(cells)}};
 }
 
-int Towns::at(Cell cell) {
+int Towns::at(Cell cell) const {
     follow();
     const auto found = places_.find(cell);
     return found == places_.end() ? 0 : found->second.town;
 }
 
-int Towns::most_in(const std::vector<Near>& cells) {
+int Towns::most_in(const std::vector<Near>& cells) const {
     follow();
     std::map<int, double> sent;
     for (const Near& near : cells)
@@ -44,7 +47,7 @@ int Towns::most_in(const std::vector<Near>& cells) {
     return most;
 }
 
-std::map<int, Towns::Town> Towns::all() {
+std::map<int, Towns::Town> Towns::all() const {
     follow();
     std::map<int, Town> found;
     for (const auto& [cell, place] : places_) {
@@ -62,30 +65,36 @@ double Towns::sent_from(Cell cell) const {
     });
 }
 
-void Towns::follow() {
+void Towns::follow() const {
     if (version_ == built_.version()) return;
-    std::set<Cell> changed;
-    if (const auto since = built_.changed_since(version_)) {
-        changed = *since;
-    } else {
-        for (const auto& [cell, place] : places_) changed.insert(cell);
-        for (const Cell cell : built_.cells()) changed.insert(cell);
-    }
+    const auto changes = built_.changes_since(version_);
     version_ = built_.version();
-    for (const Cell cell : changed) set(cell, sent_from(cell));
-}
-
-void Towns::set(Cell cell, double sends) {
-    const auto held = places_.find(cell);
-    const double before = held == places_.end() ? 0.0 : held->second.sends;
-    if (sends == before) return;
-    if (sends <= 0) {
-        places_.erase(cell);
+    if (changes) {
+        for (const auto& [version, cell, kind, count] : *changes)
+            if (kind) add(cell, count * passengers_of(*kind));
         return;
     }
-    places_[cell].sends = sends;
-    if (sends < before) return;
+    std::set<Cell> all(built_.cells().begin(), built_.cells().end());
+    for (const auto& [cell, place] : places_) all.insert(cell);
+    std::vector<std::pair<double, Cell>> more;  // than before, what is gone first
+    for (const Cell cell : all) {
+        const auto held = places_.find(cell);
+        more.emplace_back(sent_from(cell) - (held == places_.end() ? 0.0 : held->second.sends), cell);
+    }
+    std::ranges::sort(more);
+    for (const auto& [passengers, cell] : more) add(cell, passengers);
+}
 
+void Towns::add(Cell cell, double passengers) const {
+    if (std::abs(passengers) <= EPSILON) return;
+    Place& place = places_[cell];
+    place.sends += passengers;
+    if (place.sends <= EPSILON) places_.erase(cell);
+    else if (passengers > 0) paint_around(cell);
+}
+
+// Every place next to one that sends passengers takes the town sending the most of them there.
+void Towns::paint_around(Cell cell) const {
     std::vector<Place*> around;
     std::map<int, double> votes;
     for (const Cell near : reached_from(cell)) {
@@ -133,7 +142,7 @@ void Towns::settle() {
     for (const Cell cell : built_.cells())
         if (const double sends = sent_from(cell); sends > 0) busiest.emplace_back(-sends, cell);
     std::ranges::sort(busiest);
-    for (const auto& [sends, cell] : busiest) set(cell, -sends);
+    for (const auto& [sends, cell] : busiest) add(cell, -sends);
 }
 
 }  // namespace rail

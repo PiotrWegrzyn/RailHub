@@ -112,10 +112,16 @@ public:
         By<Good, std::vector<Reached>> far;    // the sellers of each good it gathers from
     };
 
+    // What buildings gone from a cell since the last month's trade got there of each need from those around.
+    std::map<Cell, By<Need, double>> left_behind;
+
     // Lays everything out anew where anything changed, and says whether it did; a new month asks for it
     // where there are ports, as they give and take something else every month.
     bool lay_out(const Constructions& built, const Kinds& kinds, const Ports& ports, int year, bool new_month);
     const Post& post(Cell station, Reach reach, const Constructions& built);
+    // The buildings of some cells, given in order, apart from all others with what they hold and had: to try
+    // a month's trade on.
+    Market apart(const std::vector<Cell>& cells, const Constructions& built, const Kinds& kinds, const Ports& ports) const;
     // Forgets the rules of the year, as the boards turn.
     void forget() { year_ = 0; }
 
@@ -160,6 +166,7 @@ private:
         std::vector<Make> makes;
     };
     const Pattern& pattern(BuildingKind kind, const Kinds& kinds);
+    void add_all(Cell cell, const Constructions& built, const Kinds& kinds, const Ports& ports);
     void add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports);
     // Puts in all a group takes and makes, a port as its ships come and go too.
     void fill(Group& group, const Kinds& kinds, const Ports& ports, std::vector<Want>& taken, std::vector<Make>& made);
@@ -172,7 +179,7 @@ private:
         std::vector<Want> wants;
         std::vector<Make> makes;
     };
-    void keep_from(const Before& before);
+    void keep_from(const auto& before);  // what groups standing still held and had there
 
     const Land& land_;
     int rim_, width_;

@@ -95,6 +95,7 @@ Value Economy::value() const {
                        {"satisfied", std::move(satisfied)}});
     }
     return Dict{{"kinds", std::move(kinds)},
+                {"left_behind", listed(market_.left_behind, [](const auto& one) { return List{one.first, as_dict(one.second)}; })},
                 {"handed", listed(handed_, [](const Handed& one) {
                      return List{name_of(one.need), name_of(one.good), one.from, one.to, one.amount};
                  })},
@@ -149,6 +150,8 @@ void Economy::load(const Value& read) {
         each_make("offered", &Make::offered);
         each_make("given", &Make::given);
     }
+    for (const Value& one : read["left_behind"].list())
+        market_.left_behind.emplace(one[0].cell(), By<Need, double>(one[1], 0.0, [](const Value& amount) { return amount.real(); }));
     for (const Value& one : read["handed"].list())
         handed_.push_back({named<Need>(one[0].text()), named<Good>(one[1].text()), static_cast<int>(one[2].integer()),
                            static_cast<int>(one[3].integer()), one[4].real()});

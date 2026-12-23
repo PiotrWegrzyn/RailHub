@@ -12,14 +12,16 @@ Clock::Clock(const Value& start)
       seconds(start["seconds"].real()),
       seconds_per_month(start["seconds_per_month"].real()),
       speed(static_cast<int>(start["speed"].integer())),
-      first_year(static_cast<int>(start["first_year"].integer())) {}
+      first_year(static_cast<int>(start["first_year"].integer())),
+      paused(start["paused"].truth()) {}
 
 Value Clock::start() const {
     return Dict{{"first_year", first_year},
                 {"months", months},
                 {"seconds", seconds},
                 {"seconds_per_month", seconds_per_month},
-                {"speed", speed}};
+                {"speed", speed},
+                {"paused", paused}};
 }
 
 int Clock::advance(double passed) {
