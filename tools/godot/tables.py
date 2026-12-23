@@ -66,6 +66,10 @@ def shown() -> dict[str, object]:
         for module, names in SHOWN.items()
         for name in names
     } | {
+        "COACHES": coaches(),
+        "COACHES_FROM": importlib.import_module(
+            "railroads.ui.pixel.trains"
+        ).COACH_GENERATIONS.start,
         "LIVERIES": liveries(),
         "TRAIN_COUPLING": COUPLING * MODEL_METRES,
         "TRAIN_PARTS": train_parts(),
@@ -86,9 +90,14 @@ def train_parts() -> dict[str, dict[str, Any]]:
         lengths = []
         for (look, _), half in zip(parts, halves, strict=True):
             kind = look[0].name.lower()
-            model = {"tender": f"tnd_{name}", "unit": f"unit_{name}_{look[-1]}"}.get(
-                kind, f"eng_{name}"
-            )
+            called = {
+                "tender": f"tnd_{name}",
+                "unit": f"unit_{name}_{look[-1]}",
+                "tail": f"tail_{name}",
+            }
+            model = called.get(kind, f"eng_{name}")
+            if kind == "tail" and model not in ends:
+                model = f"eng_{name}"
             length = 2 * half * CELL_METRES
             if model in ends:
                 front, back = ends[model]
@@ -110,6 +119,12 @@ def engine_lengths() -> dict[str, float]:
         metres = sum(lengths) + COUPLING * MODEL_METRES * (len(lengths) - 1)
         found[name] = round(metres / CELL_METRES, 4)
     return found
+
+
+def coaches() -> list[str]:
+    """The looks of engines whose cars for passengers and mail, and dining cars, run in the same look."""
+    drawn = importlib.import_module("railroads.ui.pixel.trains")
+    return ["_".join(filter(None, look)) for look in drawn.COACHES]
 
 
 def liveries() -> dict[str, list[tuple[str, float]]]:
