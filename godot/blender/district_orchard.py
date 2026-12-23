@@ -57,7 +57,7 @@ def _harvest(d: District, look: int) -> None:
     """Pickers at a few trees near the track, the cart waiting on it, and what they have picked standing beside it."""
     x0, y0 = FIRST
     cart = y0 + APART * (1.9 + 0.9 * look)
-    d.put(("farm_cart", "market_cart", "farm_cart")[look], TRACK, cart, 95, 0, worn=False)
+    d.put(("farm_cart", "market_cart", "farm_cart")[look], TRACK, cart, 95, look % 2, worn=False)
     for row, k, ladder in (
         (4, look + 1, True),
         (6, 4 - look, True),

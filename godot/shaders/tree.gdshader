@@ -6,7 +6,9 @@ render_mode blend_premul_alpha, depth_draw_never, specular_disabled, cull_disabl
 
 uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 // How much of the light the pictures' lightest point gives back.
-uniform float light = 1.7;
+uniform float light = 2.0;
+// How much greener leaves are than the pictures, whose own shade has greyed them.
+uniform float fresh = 1.45;
 uniform vec3 sun = vec3(-0.62, 0.80, 0.34);
 
 varying float crown;
@@ -23,7 +25,9 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	// The picture holds the tree's own shade: only what others throw falls on it, so light is told from just outside its crown.
 	LIGHT_VERTEX = VERTEX + (VIEW_MATRIX * vec4(normalize(sun) * crown, 0.0)).xyz;
-	ALBEDO = min(seen.rgb / max(seen.a, 0.004), vec3(1.0)) * light * tint;
+	vec3 colour = min(seen.rgb / max(seen.a, 0.004), vec3(1.0));
+	float grey = dot(colour, vec3(0.2126, 0.7152, 0.0722));
+	ALBEDO = max(mix(vec3(grey), colour, fresh), vec3(0.0)) * light * tint;
 	ALPHA = seen.a;
 	PREMUL_ALPHA_FACTOR = seen.a;
 	ROUGHNESS = 1.0;

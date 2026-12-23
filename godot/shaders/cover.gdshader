@@ -16,6 +16,9 @@ uniform vec3 dry = vec3(0.235, 0.232, 0.075);
 // What a street's setts are darkened by and a square's small ones lightened.
 uniform vec3 carriageway = vec3(0.76, 0.79, 0.77);
 uniform vec3 square = vec3(1.02, 1.05, 0.98);
+// Mown grass is as light as the meadow's own turf, lying one way and the other where the mower went up and down.
+uniform vec3 lawn = vec3(1.66, 1.72, 2.2);
+const float MOWN = 1.6;
 
 // Of the pavings, in the order their pictures lie in: how far each repeats and how ragged its edge is, in metres.
 const float REPEAT[8] = float[](8.4, 8.4, 8.4, 7.2, 6.0, 8.4, 8.4, 6.0);
@@ -91,7 +94,8 @@ void fragment() {
 	}
 	// Water and dirt gather in the gutters.
 	vec3 street = vec3(1.0 - 0.3 * smoothstep(-0.35, 0.25, a.a + 0.3 * (vnoise(spot * 0.7) - 0.5)));
-	pave(all, 5, a.b, pixel, vec3(1.0));
+	float swath = abs(fract(spot.x / (2.0 * MOWN)) * 2.0 - 1.0) - 0.5;
+	pave(all, 5, a.b, pixel, lawn * (1.0 + 0.09 * clamp(swath * 2.0 * MOWN / (0.12 + pixel), -1.0, 1.0)));
 	pave(all, 4, a.g, pixel, vec3(1.0));
 	pave(all, 2, b.b, pixel, square);
 	if (asphalt > 0.5) {

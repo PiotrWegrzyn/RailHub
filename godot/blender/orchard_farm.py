@@ -309,8 +309,14 @@ def _espalier(b: Fruitery, x: float, wide: float, tiers: int, rng: random.Random
 def _in_leaf(
     b: Fruitery, stem: float, ends: tuple[float, float], z: float, y: float, rng: random.Random
 ) -> None:
-    """Leaves along an arm of an espalier: sprigs from afar and single leaves up close."""
+    """Leaves along an arm of an espalier: sprigs from afar and single leaves up close, before the deep green between them."""
     low, high = sorted(ends)
+    spots = cuts(low - 0.05, high + 0.05, 0.13)
+    edges = [(rng.uniform(0.07, 0.15), rng.uniform(0.13, 0.24)) for _ in spots]
+    for (u, a), (v, c) in pairwise(zip(spots, edges, strict=True)):
+        ring = [(u, z - a[0]), (v, z - c[0]), (v, z + c[1]), (u, z + a[1])]
+        shade = PEAR_LEAVES[0].shaded(rng.uniform(0.7, 0.9))
+        b.face([(at, y + 0.05, up) for at, up in ring], shade, (0, -1, 0))
     for long, apart, near in ((0.24, 0.055, False), (0.115, 0.0125, True)):
         for _ in range(round((high - low) / apart)):
             u = rng.uniform(low, high)
