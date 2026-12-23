@@ -38,6 +38,8 @@ const WINDOWS := {
 	"help": "help_window.gd",
 	"search": "search_window.gd",
 	"cell": "hex_details.gd",
+	"shares": "shares_window.gd",
+	"glance": "glance_window.gd",
 	"port": "port_window.gd",
 	"month": "month_window.gd",
 	"goal": "goal_dialog.gd",
