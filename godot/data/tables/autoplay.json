@@ -1,0 +1,8 @@
+{
+"STATIONS_AT_START":5,
+"STATIONS_PER_DECADE":2,
+"DECADE":120,
+"RAISED":[[1900,2],[1950,3]],
+"BUYS_PER_YEAR":3,
+"PLAYER":{"stations_at_start":5,"stations_per_decade":2,"raised":[[1900,2],[1950,3]],"buys_per_year":3}
+}

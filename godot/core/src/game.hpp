@@ -1,0 +1,93 @@
+// One game: the land, what is built on it, the clock, and the parts of the rules that play on them.
+#pragma once
+
+#include <memory>
+#include <string_view>
+#include <typeindex>
+#include <unordered_map>
+#include <vector>
+
+#include "api.hpp"
+#include "clock.hpp"
+#include "constructions.hpp"
+#include "land.hpp"
+
+namespace rail {
+
+// A month that begins: how many have since play began, and its year and place in it.
+struct Turn {
+    int months = 0;
+    int year = 0;
+    int month = 0;  // 0 is January
+    bool new_year() const { return month == 0; }
+};
+
+// A part of the rules with what it keeps of a game, such as the trains or the trade. A start and a
+// save are the same: each part reads its own keys of it and writes them back.
+class Module {
+public:
+    virtual ~Module() = default;
+
+    // Called once all parts are there, in their order.
+    virtual void load(const Dict&) {}
+    virtual void save(Dict&) const {}
+    virtual void enter(Api&) {}
+
+    // Time passing within a month, as trains roll.
+    virtual void roll(double /*months*/) {}
+    // Whether a month has to wait before it begins, as a year does until the player picks its cards.
+    virtual bool waits(const Turn&) const { return false; }
+    // A month begins; every part does its own in the order of modules.cpp.
+    virtual void month(const Turn&) {}
+};
+
+class Game {
+public:
+    explicit Game(const Value& start);
+    ~Game();
+    Game(const Game&) = delete;
+    Game& operator=(const Game&) = delete;
+
+    Value save() const;
+
+    // Lets seconds of play pass at the clock's speed: trains move and months that turn are played.
+    void advance(double seconds);
+    // Plays whole months at once, the trains moving in equal frames through each: for comparing with
+    // the Python game, which tools/godot/play.py plays the same way.
+    void play_months(int months, int frames = 1);
+    // Whether time stands still until the player does something a new month waits for.
+    bool waiting() const { return !due_.empty(); }
+
+    template <class M>
+    M& module() const {
+        const auto found = by_type_.find(std::type_index(typeid(M)));
+        if (found == by_type_.end()) throw Wrong(std::string("No module ") + typeid(M).name());
+        return static_cast<M&>(*found->second);
+    }
+    template <class M>
+    M& add(std::unique_ptr<M> module) {
+        M& found = *module;
+        by_type_[std::type_index(typeid(M))] = &found;
+        modules_.push_back(std::move(module));
+        return found;
+    }
+
+    std::string title;
+    Land land;
+    Constructions built;
+    Clock clock;
+    Api api;
+
+private:
+    void begin_due();
+    void enter();
+
+    std::vector<std::unique_ptr<Module>> modules_;
+    std::unordered_map<std::type_index, Module*> by_type_;
+    std::vector<int> due_;  // months that turned and wait to begin
+};
+
+// Puts every part of the rules into a game, in the order their months are played (modules.cpp).
+void add_modules(Game& game);
+
+}  // namespace rail

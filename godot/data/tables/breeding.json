@@ -1,0 +1,11 @@
+{
+"PITS":["clay pit","sand pit"],
+"FAR_SHARE":0.5,
+"PORTS_DRAW":4.0,
+"DRAWN_BY":{"population":{"population":3.0,"ore":-1.0,"trade":1.0,"industry":1.0,"heavy industry":-8.0,"entertainment":2.0,"corporate":2.0,"worship":1.0,"military":-1.0},"food":{"population":1.0,"food":2.0,"ore":-1.0,"heavy industry":-2.0},"ore":{"ore":1.0,"industry":1.0},"oil":{"oil":1.0,"industry":1.0},"timber":{"ore":2.0,"timber":1.0,"industry":1.0},"trade":{"population":1.0,"trade":1.0,"industry":1.0,"corporate":1.0},"industry":{"population":1.0,"ore":2.0,"industry":1.0,"trade":4.0,"military":1.0},"heavy industry":{"population":-1.0,"heavy industry":2.0,"ore":2.0,"oil":2.0,"industry":1.0,"trade":4.0},"entertainment":{"population":2.0,"heavy industry":-1.0},"corporate":{"population":2.0,"corporate":1.0,"heavy industry":-1.0},"worship":{"population":2.0,"heavy industry":-1.0},"air travel":{"population":2.0},"military":{"population":-1.0,"military":1.0}},
+"FAR":{"population":{"ore":1.0,"heavy industry":1.0,"military":1.0},"heavy industry":{"population":2.0}},
+"AIRCRAFT_DRAW":20.0,
+"ANIMAL_FARMS":["cattle ranch","pig farm","chicken farm","sheep farm"],
+"ANIMALS_DRAW":2.0,
+"ALSO_DRAWN_BY":{"refinery":{"oil":1.0},"butcher":{"cattle ranch":2.0,"pig farm":2.0,"chicken farm":2.0,"sheep farm":2.0},"aircraft factory":{"air travel":20.0},"airport":{"aircraft factory":20.0}}
+}

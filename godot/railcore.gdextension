@@ -1,0 +1,9 @@
+[configuration]
+
+entry_symbol = "railcore_init"
+compatibility_minimum = "4.8"
+reloadable = false
+
+[libraries]
+
+macos = "res://bin/librailcore.dylib"

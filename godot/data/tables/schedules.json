@@ -1,0 +1,6 @@
+{
+"DASH":" – ",
+"MOST_CARS":15,
+"TRIES":3,
+"TRACK_KINDS":{"false|false":"","true|false":"electrified ","false|true":"maglev "}
+}
