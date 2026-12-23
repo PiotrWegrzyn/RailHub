@@ -44,6 +44,7 @@ TAIL = Paint((176, 26, 24), "glass")
 CHROME = Paint((206, 208, 212), "metal")
 BELLOWS = Paint((44, 44, 48), "matte")
 CLAY = Paint((104, 58, 38), "gloss")
+CLEAR = Paint((70, 84, 92), "window")
 
 WAYS = {"side": Vector((0, 1, 0)), "front": Vector((1, 0, 0)), "top": Vector((0, 0, 1))}
 
@@ -361,6 +362,29 @@ class Hull:
                 glint = [(a, low), (b, low), (b + run, high), (a + run, high)]
                 self.lay(plane, glint, GLINT, side, on=glass)
 
+    def glaze(
+        self,
+        outline: Sequence[tuple[float, float]],
+        side: int = 0,
+        plane: str = "side",
+        frame: Paint | None = RUBBER,
+        wide: float = 0.03,
+        deep: float = 0.06,
+        glass: Paint = CLEAR,
+        only: int | None = None,
+    ) -> None:
+        """A window to be seen through: a hole in the skin with a frame round it, its edges `deep` into the body, and a pane just behind
+        the skin. What stands inside is up to `room`."""
+        if frame and sum(frame.rgb) < 240:
+            self.mark(plane, _inset(_anticlockwise(outline), -wide), frame, side, only=only)
+        elif frame:
+            self.lay(plane, around_it(outline, wide), frame, side, 0.006)
+        for s in (1, -1) if side == 0 else (side,):
+            way = WAYS[plane] * s
+            inside, self.faces = self._cut(plane, outline, way, only)
+            self.faces += [([p - way * 0.014 for p in points], glass, k) for points, _, k in inside]
+            self._reveal(plane, outline, inside, way * deep, RUBBER)
+
     def door(
         self,
         x: tuple[float, float],
@@ -503,6 +527,62 @@ class Hull:
 
 
 # Outlines
+
+
+def room(
+    t: Train,
+    plan: Outline,
+    z: tuple[float, float],
+    walls: Paint,
+    floor: Paint,
+    side: Sequence[Outline] = (),
+    front: Sequence[Outline] = (),
+    back: Sequence[Outline] = (),
+) -> None:
+    """What is seen through the windows of a car: walls that face inwards round a plan (x, y), with holes where the windows are, and
+    a floor."""
+    h = Hull(t)
+    loop = _anticlockwise(plan)
+    middle = Vector((sum(x for x, _ in loop) / len(loop), sum(y for _, y in loop) / len(loop), 0))
+    for (x0, y0), (x1, y1) in zip(loop, loop[1:] + loop[:1], strict=True):
+        way = middle - Vector(((x0 + x1) / 2, (y0 + y1) / 2, 0))
+        across = Vector((y0 - y1, x1 - x0, 0))
+        h.cap(
+            [(x0, y0, z[0]), (x1, y1, z[0]), (x1, y1, z[1]), (x0, y0, z[1])],
+            walls,
+            across if across.dot(way) > 0 else -across,
+        )
+    h.cap([(x, y, z[0]) for x, y in loop], floor, (0, 0, 1))
+    for outline in side:
+        h.mark("side", outline, None)
+    for outline in front:
+        h.mark("front", outline, None, -1)
+    for outline in back:
+        h.mark("front", outline, None, 1)
+    h.close()
+
+
+def bench(
+    t: Train,
+    x: float,
+    way: int,
+    y: tuple[float, float],
+    floor: float,
+    paint: Paint,
+    high: float = 1.05,
+) -> None:
+    """A seat across a car whose back stands at x and which looks `way` along it."""
+    a, b = sorted((x, x + way * 0.5))
+    t.box((a, b), y, (floor + 0.3, floor + 0.44), paint, 0.03)
+    c, d = sorted((x - way * 0.03, x + way * 0.07))
+    t.box((c, d), y, (floor + 0.4, floor + high), paint.shaded(0.94), 0.03)
+    t.box((a + 0.08, b - 0.08), (y[0] + 0.05, y[1] - 0.05), (floor, floor + 0.3), DARK)
+
+
+def small_print(t: Train, *words: object, **how: object) -> None:
+    """Lettering too small to be read from afar."""
+    with t.fine():
+        t.lettering(*words, **how)
 
 
 def strip(line: Sequence[tuple[float, float]], wide: float, closed: bool = False) -> list[Outline]:
@@ -962,6 +1042,108 @@ def lamp(
         20,
         caps=False,
     )
+
+
+def big_lamp(
+    t: Train,
+    at: Point,
+    way: Point,
+    r: float,
+    case: Paint,
+    rim: Paint = CHROME,
+    deep: float = 0.2,
+    red: bool = True,
+) -> None:
+    """A headlight in a drum: `at` is the middle of its rim. Up close one sees its catches, the bowl, the bulb and, in a corner of it,
+    the red lamp for the back of a train."""
+    face, out = Vector(at), Vector(way).normalized()
+    up = Vector((0, 0, 1))
+    across = up.cross(out).normalized()
+    t.turned(
+        face,
+        face + out,
+        [(-deep, r * 0.9), (-deep * 0.8, r * 1.08), (-0.02, r * 1.08), (-0.012, r)],
+        case,
+        28,
+        caps=False,
+    )
+    t.turned(
+        face,
+        face + out,
+        [(-0.03, r * 1.02), (0.0, r * 1.02), (0.01, r * 0.96), (0.0, r * 0.84)],
+        rim,
+        28,
+        caps=False,
+    )
+    t.turned(
+        face,
+        face + out,
+        [(0.0, r * 0.85), (-0.05, r * 0.68), (-0.1, r * 0.4), (-0.12, 0.0)],
+        CHROME,
+        24,
+        caps=False,
+    )
+    t.ball(face - out * 0.05 + up * r * 0.12, r * 0.17, LENS, 10)
+    if red:
+        foot = face - out * 0.06 - up * r * 0.42
+        t.turned(
+            foot,
+            foot + out,
+            [(0.0, r * 0.24), (0.05, r * 0.24), (0.065, r * 0.14), (0.07, 0.0)],
+            TAIL,
+            14,
+            caps=False,
+        )
+    with t.fine():
+        for turn in (45, 135, 225, 315):
+            u, v = math.cos(math.radians(turn)) * r * 1.09, math.sin(math.radians(turn)) * r * 1.09
+            spot = face + across * u + up * v
+            t.tube(spot - out * 0.04, spot + out * 0.012, 0.012, IRON, 6)
+
+
+def plate_buffer(
+    t: Train,
+    x: float,
+    y: float,
+    z: float,
+    way: int,
+    paint: Paint = IRON,
+    reach: float = 0.62,
+    half: tuple[float, float] = (0.225, 0.175),
+) -> None:
+    """A buffer with an oblong head, as newer stock has: its foot with four bolts, the sleeve, the plunger and the head."""
+    t.box(sorted((x, x + way * 0.04)), (y - 0.2, y + 0.2), (z - 0.2, z + 0.2), paint, 0.02)
+    t.turned(
+        (x, y, z),
+        (x + way, y, z),
+        [
+            (0.03, 0.17),
+            (0.1, 0.15),
+            (reach * 0.62, 0.14),
+            (reach * 0.62, 0.105),
+            (reach - 0.04, 0.105),
+        ],
+        paint,
+        24,
+        caps=False,
+    )
+    head = rounded(
+        [
+            (y - half[0], z - half[1]),
+            (y + half[0], z - half[1]),
+            (y + half[0], z + half[1]),
+            (y - half[0], z + half[1]),
+        ],
+        0.07,
+        4,
+    )
+    t.sheet("front", head, sorted((x + way * (reach - 0.05), x + way * reach)), paint, bevel=0.012)
+    with t.fine():
+        for u in (-0.16, 0.16):
+            for v in (-0.16, 0.16):
+                t.tube(
+                    (x + way * 0.03, y + u, z + v), (x + way * 0.062, y + u, z + v), 0.02, STEEL, 6
+                )
 
 
 def horn(
