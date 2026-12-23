@@ -8,24 +8,28 @@ const SearchList := preload("search_list.gd")
 
 const LISTED := 5
 
-## The kind outlined and the place reached among them, kept while the window is closed and opened again.
-static var query := ""
-static var goods_query := ""
-
 var tab := 0
+var query := ""
+var goods_query := ""
+## The kind outlined on the map, where each one of it stands and the place among them the view was last taken
+## to, -1 before any.
 var kind := ""
 var cells: Array = []
 var index := -1
 var _counts: Dictionary = {}
 var _standing: Dictionary = {}
+## What was made and wanted of every good last month.
+var _totals: Array = []
 var _version := -1
-var _typed_once := false
+## Whether it was filled before: its field takes the cursor only as the window opens.
+var _filled := false
 
 
 func _init() -> void:
 	stands = Stands.SIDE
 	wanted = Vector2(430, 620)
 	scrolls = false
+	keeps = ["tab", "query", "goods_query"]
 
 
 func head() -> Dictionary:
@@ -33,18 +37,18 @@ func head() -> Dictionary:
 
 
 func close() -> void:
-	stage.outline([])
+	_clear()
 	super()
 
 
 func refresh() -> void:
-	var version: int = Answers.ask("versions").built
-	if version != _version:
-		_version = version
+	var now: Dictionary = Answers.ask("versions")
+	if now.built != _version:
+		_version = now.built
 		_count()
+	if tab == 1:
+		_totals = Answers.counted("goods_map")
 	super()
-	if stage.good_shown != "":
-		stage.corner.refresh()
 
 
 ## Counts what stands, keeping the order of the buildings already found and the place reached among them.
@@ -65,7 +69,13 @@ func _count() -> void:
 		known[cell] = true
 	cells = kept + now.keys().filter(func(cell: Vector2i) -> bool: return not known.has(cell))
 	index = cells.find(current) if current != null and cells.has(current) else mini(index, cells.size() - 1)
+	_mark()
+
+
+## Outlines what was found on the map and marks the one the view was taken to.
+func _mark() -> void:
 	stage.outline(cells)
+	stage.visit(cells[index] if index >= 0 else null)
 
 
 func build(ui: Rows) -> void:
@@ -74,6 +84,7 @@ func build(ui: Rows) -> void:
 		_buildings(ui)
 	else:
 		_goods(ui)
+	_filled = true
 
 
 # --- buildings ------------------------------------------------------------------------------------------
@@ -81,9 +92,9 @@ func build(ui: Rows) -> void:
 
 func _buildings(ui: Rows) -> void:
 	var typed := ui.field(query, func(to: String) -> void: query = to, {"hint": "%s  A building, or a good it trades" % Icons.SEARCH, "entered": _first})
-	if not _typed_once:
-		_typed_once = true
+	if not _filled:
 		typed.grab_focus.call_deferred()
+		typed.select_all.call_deferred()
 	var found := Buildings.matching(query)
 	var here := found.filter(func(each: String) -> bool: return _counts.has(each))
 	var list := ui.scroll({"reserve": true})
@@ -117,7 +128,7 @@ func _choose(picked: String) -> void:
 		for cell in cells:
 			away[cell] = Core.centre(cell).distance_squared_to(middle)
 		cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return away[a] < away[b])
-	stage.outline(cells)
+	_mark()
 	get_viewport().gui_release_focus()
 
 
@@ -127,13 +138,14 @@ func _step(by: int) -> void:
 		return
 	index = posmod((index if index >= 0 else -1 if by > 0 else 0) + by, cells.size())
 	stage.look_at(cells[index])
+	_mark()
 
 
 func _clear() -> void:
 	kind = ""
 	index = -1
 	cells = []
-	stage.outline([])
+	_mark()
 
 
 func _stepper(ui: Rows) -> void:
@@ -142,8 +154,8 @@ func _stepper(ui: Rows) -> void:
 	row.draw(BuildingTile, {"kind": kind, "box": Vector2(78, 60)})
 	var side := row.column({"gap": 6, "stand": "middle"})
 	var top := side.row({"gap": 6})
-	top.text(Words.capital(kind), "bold", {"colour": Buildings.rarity(kind)})
-	top.text("%s outlined on the map" % Words.number(cells.size()), "muted small", {"stand": "middle"})
+	top.text(Words.capital(kind), "bold", {"colour": Buildings.rarity(kind), "tip": Buildings.rarity_told(kind)})
+	top.text("none on the map" if cells.is_empty() else "%s outlined on the map" % Words.number(cells.size()), "muted small", {"stand": "middle"})
 	var steps := side.row({"gap": 6})
 	steps.button(Icons.ARROW_LEFT, _step.bind(-1), {"width": 44, "off": cells.is_empty(), "tip": "The one before (left arrow)"})
 	steps.text("%s of %s" % ["–" if index < 0 else Words.number(index + 1), Words.number(cells.size())], "", {"stand": "middle", "width": 84, "text": "middle"})
@@ -153,7 +165,7 @@ func _stepper(ui: Rows) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.pressed and is_processing() and tab == 0 and kind != "" and event.keycode in [KEY_LEFT, KEY_RIGHT]:
+	if event.pressed and is_processing() and kind != "" and event.keycode in [KEY_LEFT, KEY_RIGHT]:
 		_step(-1 if event.keycode == KEY_LEFT else 1)
 		Rows.acted()
 		get_viewport().set_input_as_handled()
@@ -169,8 +181,7 @@ static func amount(value: float) -> String:
 func _goods(ui: Rows) -> void:
 	ui.field(goods_query, func(to: String) -> void: goods_query = to, {"hint": "%s  A good" % Icons.SEARCH})
 	var words := goods_query.to_lower().split(" ", false)
-	var totals: Array = Answers.ask("goods_map")
-	var found := totals.filter(func(each: Dictionary) -> bool:
+	var found := _totals.filter(func(each: Dictionary) -> bool:
 		return Array(words).all(func(word: String) -> bool: return each.good.contains(word)))
 	var heads := ui.row({"gap": 0})
 	heads.space(8)
@@ -180,7 +191,7 @@ func _goods(ui: Rows) -> void:
 	heads.text("short", "small", {"colour": Palette.BUYERS_INK, "text": "right", "width": SearchList.NUMBER})
 	heads.space(8 + Rows.BAR)
 	var list := ui.scroll({"reserve": true})
-	if totals.is_empty():
+	if _totals.is_empty():
 		list.text("No month of trade yet.", "muted")
 	elif found.is_empty():
 		list.text("No good goes by that name.", "muted")
@@ -192,31 +203,36 @@ func _goods(ui: Rows) -> void:
 				Words.capital(each.good), amount(each.made), amount(each.left), amount(each.wanted), amount(each.short)]})
 	list.draw(SearchList, {"rows": rows, "picked": stage.good_shown, "press": func(good: String) -> void: _show("" if stage.good_shown == good else good)})
 	if stage.good_shown != "":
-		_picked(ui, totals)
+		_picked(ui)
 
 
 ## Tints the map by a good, or by none.
-func _show(good: String, gaps := true) -> void:
+func _show(good: String) -> void:
 	stage.good_shown = good
-	stage.gaps_shown = gaps
 	stage.corner.show_goods(good != "")
 
 
-func _picked(ui: Rows, totals: Array) -> void:
+## Compares what was left over and short of, or all made and wanted, in the lists and on the map if it is tinted.
+func _compare(gaps: bool) -> void:
+	stage.gaps_shown = gaps
+	stage.corner.show_goods(stage.corner.lens == "goods")
+
+
+func _picked(ui: Rows) -> void:
 	var good: String = stage.good_shown
 	ui.line()
 	var top := ui.row({"gap": 8})
 	top.good(good, 26.0)
 	top.text(Words.capital(good), "bold", {"stand": "middle"})
-	for each in totals:
+	for each in _totals:
 		if each.good == good:
 			top.text("made %s, wanted %s a month" % [amount(each.made), amount(each.wanted)], "muted small", {"stand": "middle"})
 	var ways := ui.row({"gap": 10})
-	ways.radio("Gaps", stage.gaps_shown, _show.bind(good, true))
-	ways.radio("All made and wanted", not stage.gaps_shown, _show.bind(good, false))
+	ways.radio("Gaps", stage.gaps_shown, _compare.bind(true))
+	ways.radio("All made and wanted", not stage.gaps_shown, _compare.bind(false))
 	ways.push()
 	ways.button("%s  Clear" % Icons.TIMES, _show.bind(""))
-	var shown: Variant = Answers.ask("good_map", {"good": good})
+	var shown: Variant = Answers.counted("good_map", {"good": good})
 	if shown == null:
 		return
 	var sides := ui.row({"gap": 12, "fill": true})
@@ -229,4 +245,6 @@ func _picked(ui: Rows, totals: Array) -> void:
 			var row := column.row({"gap": 6})
 			row.knob(Icons.CROSSHAIRS, stage.look_at.bind(spot.cell), {"size": 22.0, "tip": "Look at it on the map"})
 			row.text(spot.kind, "small", {"cut": true, "fill": true, "stand": "middle", "tip": "%s%s: %s a month" % [spot.kind, "" if spot.need == null else " (%s)" % spot.need, amount(spot.amount)]})
-			row.text(amount(spot.amount), "muted small", {"stand": "middle"})
+			if spot.need != null:
+				row.good(spot.need, 18.0, {"column": true})
+			row.text(amount(spot.amount), "muted small", {"stand": "middle", "width": 42, "text": "right"})

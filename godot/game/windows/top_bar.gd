@@ -10,6 +10,7 @@ const Icons := preload("kit/icons.gd")
 const Words := preload("kit/words.gd")
 const Board := preload("kit/board.gd")
 const Bit := preload("kit/bit.gd")
+const Spotlight := preload("kit/spotlight.gd")
 const Answers := preload("answers.gd")
 const Told := preload("data/told.gd")
 
@@ -21,6 +22,7 @@ const KEY := Vector2(35, 30)
 const GAP := 8.0
 const FILLED_EVERY := 0.1
 const NOTICE_SECONDS := 4.0
+const NOTICE_WIDE := 420.0
 const END_YEAR := 2050
 
 const BUTTONS := [
@@ -100,10 +102,12 @@ func _ready() -> void:
 	_halves.get_child(0).set_meta("tip", _cash_tip)
 	_halves.get_child(1).set_meta("tip", _worth_tip)
 	_halves.get_child(1).set_meta("spot", "worth")
+	Spotlight.stand("worth", _halves.get_child(1))
 	for half in _halves.get_children():
 		half.set_meta("tip_below", 13.0)
 	_paused = _plate()
 	_notice = _plate()
+	_notice.get_child(0).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	refresh()
 
 
@@ -118,7 +122,7 @@ func _plate() -> PanelContainer:
 	label.mouse_filter = MOUSE_FILTER_IGNORE
 	made.add_child(label)
 	made.hide()
-	add_child(made)
+	stage.plates.add_child(made)
 	return made
 
 
@@ -174,8 +178,12 @@ func run_at(speed: float) -> void:
 ## Goes to the next or the last speed of the row.
 func faster(by: int) -> void:
 	var speeds: Array = told.speeds
-	var at := clampi(speeds.find(told.speed) + by, 0, speeds.size() - 1)
-	Answers.act("speed", {"speed": speeds[at]})
+	set_speed(speeds[clampi(speeds.find(told.speed) + by, 0, speeds.size() - 1)])
+
+
+## Changes how fast time runs, or will once it runs again.
+func set_speed(speed: float) -> void:
+	Answers.act("speed", {"speed": speed})
 	refresh()
 
 
@@ -214,7 +222,7 @@ func _lay() -> void:
 		var button: Array = BUTTONS[number]
 		var named: bool = fit[1] if number == 3 else fit[0]
 		ui.button(_label(button) if named else button[1], stage.toggle.bind(button[0]), {
-			"look": "Wood", "on": stage.is_open(button[0]), "tip": button[3], "name": button[0], "height": 30.0, "width": 0.0 if named else 34.0})
+			"look": "Wood", "on": stage.is_open(button[0]), "tip": button[3], "name": button[0], "lock": button[0] in ["boards", "reports"], "height": 30.0, "width": 0.0 if named else 34.0})
 	ui.done()
 	var wide := _buttons.get_combined_minimum_size().x
 	_buttons.position = Vector2(size.x - RIGHT - wide, (TALL - 30.0) / 2.0)
@@ -263,6 +271,10 @@ func _worth_told(year: bool) -> Dictionary:
 	return {"worth": Words.short_dollars(worth()), "goal": aim, "enough": enough}
 
 
+func points_at_worth() -> bool:
+	return _halves.get_child(1).get_global_rect().has_point(stage.mouse())
+
+
 func worth() -> float:
 	return _sum(told.worth)
 
@@ -274,13 +286,20 @@ static func _sum(books: Dictionary) -> float:
 	return whole
 
 
+## Where the board with the money begins, which what lies along the top of the map keeps clear of.
+func board_left() -> float:
+	return _money.position.x
+
+
 ## How far down the screen windows open: under the plate saying that time stands still.
 func reach() -> float:
 	return _money.position.y + _money.size.y + 34.0
 
 
 func tell(notice: String, failed: bool) -> void:
-	_notice.get_child(0).text = "%s  %s" % [Icons.EXCLAMATION_TRIANGLE if failed else Icons.CHECK, notice]
+	var words := "%s  %s" % [Icons.EXCLAMATION_TRIANGLE if failed else Icons.CHECK, notice]
+	_notice.get_child(0).text = words
+	_notice.get_child(0).custom_minimum_size.x = minf(Bit.wide(words) + 2.0, NOTICE_WIDE)
 	_notice.paint("left_tint", Palette.CHERRY)
 	_notice.paint("left_width", 9999.0 if failed else 0.0)
 	_notice_left = NOTICE_SECONDS
@@ -301,12 +320,15 @@ func _hang() -> void:
 		return
 	_notice.size = _notice.get_combined_minimum_size()
 	var at := Vector2(middle - _notice.size.x / 2.0, top)
-	var right: float = stage.notes.left() if stage.notes != null else size.x
+	var left: float = stage.kept_left + 6.0
+	var right: float = size.x if stage.notes == null else stage.notes.left()
+	if stage.guide != null:
+		right = minf(right, stage.guide.begins())
 	if _paused.visible:
 		at.x = _paused.position.x + _paused.size.x + 6.0
 		if at.x + _notice.size.x > right - 6.0:
 			at = Vector2(middle - _notice.size.x / 2.0, top + _paused.size.y + 6.0)
-	at.x = clampf(at.x, 6.0, maxf(6.0, size.x - 6.0 - _notice.size.x))
+	at.x = clampf(at.x, left, maxf(left, right - 6.0 - _notice.size.x))
 	_notice.position = at.round()
 
 

@@ -3,8 +3,11 @@
 extends "kit/bit.gd"
 
 const Rows := preload("kit/rows.gd")
+const WIDE := 9.0
 
 var _dragged := false
+## Where on the bar the mouse took hold of it.
+var _held := 0.0
 
 
 func _init() -> void:
@@ -13,7 +16,7 @@ func _init() -> void:
 
 
 func room() -> Vector2:
-	return Vector2(9, 8)
+	return Vector2(WIDE, 8)
 
 
 func show_data(given: Variant) -> void:
@@ -30,15 +33,20 @@ func _draw() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_dragged = event.pressed
+		_held = event.position.x
 		queue_redraw()
 		accept_event()
 	elif event is InputEventMouseMotion and _dragged:
-		data.moved.call(get_global_mouse_position().x - get_parent().global_position.x - size.x / 2.0)
-		Rows.acted()
+		data.moved.call((get_parent().get_child(get_index() - 1) as Control).size.x + event.position.x - _held)
+		Rows.stage.refresh_soon(false)
 
 
 ## How wide a list is in this much room: as the player dragged it, or a share of it, but never under its
-## least nor leaving what is chosen under its own.
+## least nor leaving what is chosen under its own; 0 in a window not laid out yet, which is filled anew as
+## soon as it is.
 static func width(room_: float, dragged: float, share: float) -> float:
+	if room_ <= 0.0:
+		Rows.stage.refresh_soon(false)
+		return 0.0
 	var wanted := room_ * share if dragged <= 0.0 else dragged
 	return maxf(minf(wanted, room_ - 640.0), minf(400.0, room_ / 2.0))

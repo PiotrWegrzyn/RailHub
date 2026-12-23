@@ -74,15 +74,27 @@ func _ready() -> void:
 	_tip_line = _line(lines, Look.BODY, Palette.MUTED)
 	_tip_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tip_line.custom_minimum_size.y = 42.0
+	put_version(_held)
 	_say()
 
 
-func _line(into: Container, size: int, colour: Color) -> Label:
+static func _line(into: Control, size: int, colour: Color) -> Label:
 	var label := Label.new()
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", colour)
 	into.add_child(label)
 	return label
+
+
+## The game's version, small in the lower right corner, here and in the main menu.
+static func put_version(on: Control) -> void:
+	var version := _line(on, Look.SMALL, Palette.BONE_DIM)
+	version.text = "v" + Told.words().version
+	version.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	version.position -= Vector2(10, 6)
 
 
 func _process(delta: float) -> void:

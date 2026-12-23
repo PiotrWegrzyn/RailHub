@@ -26,6 +26,7 @@ var cash := 0.0
 func _init() -> void:
 	stands = Stands.WHOLE
 	scrolls = false
+	keeps = ["tab", "reached_open"]
 
 
 func refresh() -> void:
@@ -163,7 +164,7 @@ func _trains(ui: Rows) -> void:
 	if trains.size() > TRAINS_NAMED:
 		names.text("and %d more" % (trains.size() - TRAINS_NAMED), "muted")
 	row.button("%s  Show" % Icons.TRAIN, func() -> void:
-		stage.open("trains", {"calling": station})
+		stage.open("trains", {"calling": station, "only": "", "tab": 0, "maximized": false})
 		close(), {"stand": "top", "tip": "The %s calling here, in the trains window" % Words.count(trains.size(), "train")})
 
 
@@ -243,8 +244,7 @@ func _facility_button(ui: Rows, facility: Dictionary, now: Dictionary) -> void:
 
 func _put_up(facility: Dictionary) -> void:
 	if facility.placed:
-		stage.take("facility", {"station": station, "facility": facility.name})
-		close()
+		stage.take("facility", {"station": station, "facility": facility.name}, "Where does the %s go?" % facility.name)
 	else:
 		_act("put_up_facility", {"facility": facility.name})
 
@@ -263,8 +263,7 @@ func _main_buttons(ui: Rows) -> void:
 	_priced(row, "Storage  +%d cars  %s" % [int(told.storage_adds), Words.dollars(told.storage_price)], told.storage_price,
 		"+%d cars of each good, %d in all" % [told.storage_adds, told.cars + told.storage_adds], _act.bind("add_storage"), {"fill": true})
 	_priced(row, "%s  Move  %s+" % [Icons.ARROWS_ALT, Words.dollars(told.move_price)], told.move_price, "Move it, keeping its trains", func() -> void:
-		stage.take("move_station", {"station": station})
-		close(), {"fill": true})
+		stage.take("move_station", {"station": station}, "Where does the station go?"), {"fill": true})
 	if told.platforms_left > 0:
 		ui.button("%s  Add a platform beside it (%d to add)" % [Icons.PLUS, told.platforms_left], _add_platform, {
 			"fill": true, "tip": "Its own way through lets lines come in from another side;\ntrains cross to it inside the station"})
@@ -289,5 +288,4 @@ func _upgrade() -> void:
 
 
 func _add_platform() -> void:
-	stage.take("platform", {"station": station})
-	close()
+	stage.take("platform", {"station": station}, "Where does the new platform go?")

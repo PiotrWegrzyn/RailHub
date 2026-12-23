@@ -3,30 +3,39 @@
 extends "kit/window.gd"
 
 const Chart := preload("kit/chart.gd")
+const Told := preload("data/told.gd")
 
+## How often it is filled anew by itself, in seconds: all its years take a while to add up.
+const EVERY := 1.0
 const PERIODS := {1: "Monthly", 3: "Quarterly", 12: "Yearly"}
 const TABS := ["Company", "Money", "Trade", "Prices"]
-## How many periods the table of money shows, the one under way last, and the chart of profits at most.
+## How many periods the table of money shows, the one under way last.
 const SHOWN := 5
-const PROFITS := 60
 const PROFIT := Color("C6974F")
 const LOSS := Color("B8503C")
 const LINE := Color("765639")
 
-static var tab := 0
-static var period := 12
-
-## The tile lit on the chart of prices.
+var tab := 0
+## How many months the books are shown over: 1, 3 or 12.
+var period := 12
+## The tile followed on the chart of prices, and the one whose row under it the mouse is on.
 var lit := ""
+var _over := ""
 
 
 func _init() -> void:
 	stands = Stands.SIDE
 	wanted = Vector2(760, 660)
+	keeps = ["tab", "period"]
 
 
 func head() -> Dictionary:
 	return {"title": "Reports", "icon": Icons.CHART_BAR}
+
+
+func refresh() -> void:
+	super()
+	_since = FILLED_EVERY - EVERY
 
 
 func build(ui: Rows) -> void:
@@ -53,27 +62,34 @@ func _company(ui: Rows) -> void:
 	stats.stat(Icons.MONEY_BILL, "Cash", Words.short_dollars(worth.cash), {"colour": Palette.CHERRY if worth.cash < 0.0 else Palette.INK})
 	stats.stat(Icons.BUILDING, "Shares", Words.short_dollars(worth.shares), {"tip": "What its shares of buildings would fetch today"})
 	stats.stat(Icons.ROAD, "Railway", Words.short_dollars(worth.stations + worth.track + worth.trains), {"tip": "Half of what its stations, track and trains would cost today"})
-	ui.section("Company worth", "The %s target: %s on 1 January 2050, the green line" % [goal.difficulty.to_lower(), Words.dollars(goal.target)])
+	var heading := ui.row({"gap": 8})
+	var target := "The %s target: the green line" % goal.difficulty.to_lower()
+	heading.section("Company worth", target)
+	heading.text("target %s on 1 January %d" % [Words.dollars(goal.target), Told.words().new_game.years.end], "muted small", {"tip": target})
 	var points: Array = []
 	for each in Answers.ask("worth_history"):
-		points.append([each.year + (each.month - 1) / 12.0, each.worth])
+		points.append([each.year + each.month / 12.0, each.worth])
 	if points.is_empty():
 		ui.text("Shown from the start of the next month", "muted")
 	else:
-		ui.draw(Chart, {"height": 240.0, "say": "money", "monthly": true, "lines": [{"name": "", "colour": LINE, "points": points}],
+		ui.draw(Chart, {"height": 240.0, "say": "money", "monthly": true, "from": floorf(points[0][0]),
+			"lines": [{"name": "", "colour": LINE, "points": points}],
 			"level": {"value": goal.target, "colour": Palette.OLIVE, "name": "target"}})
 	var choices: Dictionary = Answers.ask("building_choices")
 	ui.section("Anger", "People's anger with your company, raised by every building of theirs it moves aside")
+	var costs := "moving a building aside costs its plain price"
+	if choices.anger > 0:
+		costs = "moving a building aside costs %s times its price%sfalls to %d on 1 January %d" % [Words.figures(choices.dearer), Words.DOT, choices.cools_to, choices.cools_in]
 	var row := ui.row({"gap": 8})
 	row.pad(Icons.FROWN, 26.0)
 	row.text("Anger %d" % choices.anger, "bold", {"stand": "middle"})
-	row.text("moving a building aside costs %s times its price" % Words.figures(choices.dearer) if choices.anger > 0 else "moving a building aside costs its plain price", "muted", {"stand": "middle"})
+	row.text(costs, "muted", {"stand": "middle", "wrap": true})
 
 
 # --- the money ------------------------------------------------------------------------------------------
 
 
-static func _period_name(each: Dictionary) -> String:
+func _period_name(each: Dictionary) -> String:
 	match period:
 		1: return "%s %d" % [Words.MONTHS[each.index].left(3), each.year]
 		3: return "Q%d %d" % [each.index + 1, each.year]
@@ -94,15 +110,11 @@ func _money(ui: Rows) -> void:
 		row.radio(PERIODS[months], period == months, func() -> void: period = months)
 	ui.section("Profit, %s" % PERIODS[period].to_lower())
 	var bars: Array = []
-	for each in periods.slice(maxi(0, periods.size() - PROFITS)):
+	for each in periods:
 		var profit := _sum(each.books)
-		var bar := {"at": each.year + each.index * period / 12.0, "wide": period / 12.0, "name": _period_name(each),
-			"parts": [{"name": "Profit", "colour": PROFIT if profit >= 0.0 else LOSS, "value": profit}]}
-		if periods.size() <= 12:
-			bar.mark = _period_name(each)
-		bars.append(bar)
-	ui.draw(Chart, {"height": 180.0, "say": "money", "monthly": period < 12, "bars": bars,
-		"from": minf(bars[0].at, bars[-1].at + period / 12.0 * (1 - SHOWN)) if not bars.is_empty() else 0.0})
+		bars.append({"at": each.year + each.index * period / 12.0, "wide": period / 12.0, "name": _period_name(each),
+			"parts": [{"name": "", "colour": PROFIT if profit >= 0.0 else LOSS, "value": profit}]})
+	ui.draw(Chart, {"height": 180.0, "say": "money", "monthly": period < 12, "bars": bars})
 	ui.section("Money in and out")
 	_table(ui, periods.slice(maxi(0, periods.size() - SHOWN)))
 
@@ -137,7 +149,8 @@ func _table(ui: Rows, shown: Array) -> void:
 
 
 func _trade(ui: Rows) -> void:
-	var years: Array = Answers.ask("years")
+	var known: Array = Answers.ask("years")
+	var years := known.filter(func(each: Dictionary) -> bool: return each.get("playing", true))
 	ui.section("Cars delivered, by what they carried", "Every good trains delivered, the most cars in all first. Point at a bar to see the good and its cars that year.")
 	var sums := {}
 	var first := -1
@@ -164,11 +177,12 @@ func _trade(ui: Rows) -> void:
 			var entry := key.row({"gap": 4})
 			entry.dot(Words.good_colour(good))
 			entry.good(good, 18.0)
-			entry.text(Words.number(sums[good]), "small", {"tip": "%s: %s" % [Words.capital(good), Words.count(sums[good], "car")]})
+			entry.text(Words.capital(good), "small")
+			entry.text(Words.number(sums[good]), "muted small", {"tip": Words.count(sums[good], "car")})
 	if years.is_empty():
 		return
 	_steps(ui, "Stations owned", "station", years, "stations")
-	_steps(ui, "Population", "people", years, "population")
+	_steps(ui, "Population", "people", known, "population")
 
 
 func _steps(ui: Rows, title: String, say: String, years: Array, what: String) -> void:
@@ -192,7 +206,7 @@ func _prices(ui: Rows) -> void:
 		for each in years:
 			if each.tiles.has(tile):
 				points.append([float(each.year), each.tiles[tile].price])
-		lines.append({"name": Words.capital(tile), "colour": LINE, "points": points, "lit": tile == lit})
+		lines.append({"name": Words.capital(tile), "colour": Palette.INK if tile == _over else LINE, "points": points, "lit": tile in [lit, _over]})
 	ui.draw(Chart, {"height": 250.0, "say": "percent", "quiet": true, "lines": lines})
 	ui.text("Point at a line, or at a tile below, to follow it.", "muted small")
 	var tiles := now.keys()
@@ -205,7 +219,20 @@ func _prices(ui: Rows) -> void:
 	heads.space(2)
 	for tile in tiles:
 		var row := ui.entry(lit == tile, func() -> void: lit = "" if lit == tile else tile)
+		row.box.get_parent().set_meta("tile", tile)
 		row.text(Words.capital(tile), "", {"fill": true})
 		row.text(Words.percent(now[tile].price), "bold", {"text": "right", "width": 100})
 		row.text(str(int(now[tile].supply)), "", {"text": "right", "width": 100})
 		row.text(str(int(now[tile].demand)), "", {"text": "right", "width": 100})
+
+
+## Lights the line of the tile in the table the mouse is on at once.
+func _process(delta: float) -> void:
+	super(delta)
+	var at := get_viewport().gui_get_hovered_control()
+	while at != null and not at.has_meta("tile"):
+		at = at.get_parent() as Control
+	var over: String = "" if at == null else at.get_meta("tile")
+	if over != _over:
+		_over = over
+		refresh()

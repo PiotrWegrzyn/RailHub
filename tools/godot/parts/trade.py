@@ -8,10 +8,11 @@ import numpy as np
 import numpy.typing as npt
 
 from railroads.saves import SavedGame
+from railroads.sim.amounts import EPSILON
 from railroads.sim.constructions import PORT_KINDS, BuildingKind
 from railroads.sim.demand import StationDemand
 from railroads.sim.goods import GOODS, Good, Need
-from railroads.sim.grids import FloatArray
+from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.stock_sources import STOCKED_NEEDS, StockSources
@@ -66,11 +67,11 @@ def economy(growth: Growth) -> dict[str, object]:
     went = None if trade is None else trade.hand_outs
     return {
         "kinds": {
-            kind: buildings(growth, kind, np.flatnonzero(count), wanted_in_all)
+            kind: buildings(growth, kind, cells, wanted_in_all)
             for kind, count in growth.counts.items()
-            if kind in held.kinds and count.any()
+            if kind in held.kinds
+            and (cells := np.union1d(np.flatnonzero(count), gone_from(growth, kind))).size
         },
-        "left_behind": left_behind(growth, wanted_in_all),
         "handed": [
             [need, good, left, reached, amount]
             for (need, good), came in (held.taken_from or {}).items()
@@ -86,18 +87,19 @@ def economy(growth: Growth) -> dict[str, object]:
     }
 
 
-def left_behind(growth: Growth, in_all: dict[Need, FloatArray]) -> list[list[object]]:
-    """What buildings gone from a cell since the last month's trade got there from those around."""
-    trade, found = growth.last_trade, {}
-    for (kind, need), (_, wanted) in ({} if trade is None else trade.goods_got).items():
-        got = (
-            trade.local.get(need, np.zeros(wanted.size)) * wanted / np.maximum(in_all[need], 1e-12)
-        )
-        gone = (growth.counts[kind].ravel()[trade.cells] == 0) & (got > 0)
-        for at in np.flatnonzero(gone).tolist():
-            there = found.setdefault(divmod(int(trade.cells[at]), growth.grid.cols), {})
-            there[need] = there.get(need, 0.0) + float(got[at])
-    return [[cell, amounts] for cell, amounts in sorted(found.items())]
+def gone_from(growth: Growth, kind: BuildingKind) -> npt.NDArray[np.intp]:
+    """The flat cells a kind is gone from since the last month's trade, pulled down or moved aside: what it
+    got, made and held there stays till the next."""
+    trade, had = growth.last_trade, np.zeros(growth.counts[kind].size, dtype=bool)
+    if trade is not None:
+        for traded in (trade.goods_got, trade.goods_gave):
+            for (one, _), (_, wanted) in traded.items():
+                if one == kind:
+                    had[trade.cells[wanted > 0]] = True
+    for (one, _), stock in growth.economy.stock.items():
+        if one == kind:
+            had |= stock > 0
+    return np.flatnonzero(had & (growth.counts[kind].ravel() == 0))
 
 
 def buildings(
@@ -152,6 +154,7 @@ def buildings(
     return {
         "cells": cells,
         "fresh": cells[~traded],
+        "gone": cells[count == 0],
         "stock": where_any(
             {n: stock[cells] for (one, n), stock in held.stock.items() if one == kind}
         ),
@@ -190,7 +193,14 @@ def pilgrims(growth: Growth) -> dict[str, object]:
 
 
 def ports(growth: Growth) -> list[dict[str, object]]:
+    """Every port, with what it gives, takes and has room to store this month, as its trade began."""
     growth.ports.sync()
+    month, cols = growth.ports.current(), growth.grid.cols
+
+    def of_month(amounts: dict[Good | Need, FloatArray], cell: Cell) -> dict[Good | Need, float]:
+        here = month.over(amounts, np.array([cell[0] * cols + cell[1]]))
+        return {name: float(amount[0]) for name, amount in here.items() if amount[0] > EPSILON}
+
     return [
         {
             "cell": cell,
@@ -198,6 +208,11 @@ def ports(growth: Growth) -> list[dict[str, object]]:
             "ships": port.ships,
             "store": port.store,
             "landed": port.landed,
+            "month": {
+                "gives": of_month(month.makes, cell),
+                "takes": of_month(month.takes, cell),
+                "stores": of_month(month.stores, cell),
+            },
         }
         for cell, port in growth.ports.at.items()
     ]

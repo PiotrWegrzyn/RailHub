@@ -164,7 +164,7 @@ static func _made_theme() -> Theme:
 	_button(t, "Round", "Button", _disc(Color("44484E"), Color("212327"), Color("C79C6E"), Color("6E5033")),
 		_disc(Color("5A5F66"), Color("33363B"), Color("EBC596"), Color("A98057")),
 		_disc(Color("E6C297"), Color("C08F5C"), Color("F3D9B5"), Color("765639")),
-		Palette.BONE, Color.WHITE, Color("8D8578"))
+		Palette.BONE, Color.WHITE, Palette.BONE)
 	t.set_color("font_pressed_color", "Round", Palette.GUNMETAL)
 	t.set_color("font_hover_pressed_color", "Round", Palette.GUNMETAL)
 	_button(t, "Pill", "Button", flat(Palette.FACE, 13.0, Palette.HAIRLINE, 1, Vector2(11, 4)),

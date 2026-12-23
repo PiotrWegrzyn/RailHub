@@ -21,9 +21,10 @@ const SHOWN := 0.5
 const FILL_ALPHA := 0.55
 const LEAST_FILL := 5.0
 const STOCK := Color(Palette.GUNMETAL_LIGHT, 0.45)
-const REST := 1.2
-const UNFOLD := 0.18
+const REST := 2.0
+const UNFOLD := 0.2
 const QUARTER := 3
+const TIP_GAP := 8.0
 
 var _rested := 0.0
 var _unfolded := 0.0
@@ -189,14 +190,18 @@ func _draw_tag() -> void:
 	write(Vector2(1.5, -3), text, Palette.BONE, 11)
 
 
-## The category whose small icon the mouse is on, or what the numbers are.
+## The category whose small icon the mouse is on, or what the numbers are. It stands under the card, so that
+## the card and those beside it show whole.
 func tip_at(where: Vector2) -> Variant:
+	set_meta("tip_below", TIP_GAP)
 	var flow: Dictionary = data.flow
 	var at := where - Vector2((_widths().x - ICON) / 2.0, _head() + 6.0)
 	if at.x > ICON and at.x < ICON * 1.4 and at.y >= 0.0 and at.y < ICON:
 		var need := Goods.at_place(flow.good, ICON, at)
 		if need != flow.good:
-			return Words.good_label(need)
+			var fits: Array = Words.goods()[need].fits.duplicate()
+			fits.sort()
+			return "%s\n%s" % [Words.capital(need), ", ".join(fits)]
 	return told(flow, _head() > 0.0)
 
 

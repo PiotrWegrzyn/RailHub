@@ -6,7 +6,7 @@ extends "flow_card.gd"
 
 const ROOM := 12.0
 const TILE := 46.0
-const HOLD := 78.0
+const HOLD := 98.0
 const NEED_GAP := 3.0
 const DROP := 38.0
 const TRAIN := 26.0
@@ -107,7 +107,7 @@ func _draw_stock(flow: Dictionary, rect: Rect2) -> void:
 	write_right(Vector2(right, rect.position.y + INSET + 6.0), Words.short_amount(flow.room), Palette.BRONZE_DARK, SIDE)
 	var line := rect.end.y - INSET - 7.0
 	Goods.draw_wagon(self, Vector2(right - 14.0, line - 4.0), 14.0)
-	write_right(Vector2(right - 17.0, line), str(Words.full_cars(flow.amount, flow.car)), Palette.MUTED, SIDE)
+	write_right(Vector2(right - 17.0, line), str(Words.full_cars(flow.amount, flow.car)), Color(Palette.INK, 0.7), SIDE)
 
 
 func _draw_trains(way: Dictionary, under: Vector2, needs_middle: float) -> void:

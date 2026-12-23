@@ -7,6 +7,7 @@
 ## off it that way.
 ##
 ## data: {id, stops, runs, running, standing, stations, adding, add, good, marks} (tools/godot/asked/trains.py)
+## and views, which keeps how the map was left by its id, for the next time it shows
 extends Control
 
 const Paper := preload("paper/paper.gd")
@@ -30,6 +31,7 @@ const ZOOM_INSET := 12.0
 const ZOOM_GAP := 5.0
 const GLIDE := 0.25
 const REST := 0.15
+const TIP_AFTER := 0.3
 const PICK_REACH := 12.0
 const DRAG_START := 3.0
 ## How much room the map leaves round the stops when it frames them, for their names, but no more than
@@ -82,6 +84,8 @@ var _labels: Dictionary = {}
 var _laid_for: Variant = null
 var _laid_in: Array = []
 var _hovered: Variant = null
+## Since when, in seconds, the mouse has been on the station it is on.
+var _hovered_since := 0.0
 
 
 func _init() -> void:
@@ -94,6 +98,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_paper = Paper.new()
 	_paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_paper.hide()
 	add_child(_paper)
 	_over = Over.new()
 	_over.map = self
@@ -150,7 +155,8 @@ func _process(delta: float) -> void:
 ## Works out everything the map shows and where.
 func _lay() -> void:
 	_buttons.position = Vector2(size.x - ZOOM_INSET - ZOOM, ZOOM_INSET)
-	if data.is_empty() or size.x < 40.0 or size.y < 40.0:
+	# taller than the screen it is only while the words over it are not laid out yet
+	if data.is_empty() or size.x < 40.0 or size.y < 40.0 or size.y > get_viewport_rect().size.y:
 		return
 	var of := [data.runs, Ways.version()]
 	if of != _ways_of:
@@ -163,6 +169,7 @@ func _lay() -> void:
 		_spots[station.cell] = _frame.to_screen(Vector2(station.at[0], station.at[1]))
 	_lay_names()
 	_paper.show_view(_frame, _ways)
+	_paper.show()
 	_over.queue_redraw()
 
 
@@ -180,19 +187,22 @@ func numbers() -> Dictionary:
 
 
 func _keep_framed() -> void:
+	var views: Dictionary = data.get("views", {})
 	if _framed != data.id:
 		_framed = data.id
 		_gliding = []
-		var view := _view()
+		var view: Array = views.get(data.id, _view() + [data.stops])
 		zoom = view[0]
 		focus = view[1]
-	elif _framed_stops != data.stops:
+		_framed_stops = view[2]
+	if _framed_stops != data.stops:
 		var frame := Frame.of(size, _map(), zoom, focus)
 		for station in data.stations:
 			if station.cell in data.stops and not frame.holds(frame.to_screen(Vector2(station.at[0], station.at[1]))):
 				_glide_to(_view())
 				break
 	_framed_stops = data.stops.duplicate()
+	views[data.id] = [zoom, focus, _framed_stops] if _gliding.is_empty() else [_gliding[2], _gliding[3], _framed_stops]
 
 
 ## How close the map comes and where it is centred to show all of where the schedule runs, or every
@@ -229,6 +239,14 @@ func _zoom_at(at: Vector2, steps: float) -> void:
 	focus = Frame.of(size, _map(), zoom, under - at / scale_ + size / scale_ / 2.0).centre()
 
 
+## Zooms as the wheel or two fingers on a trackpad turn it; the names find their places once it rests.
+func _turn(at: Vector2, steps: float) -> void:
+	_zoom_at(at, steps)
+	_rested = 0.0
+	accept_event()
+	_lay()
+
+
 func _zoom_on_stops(steps: float) -> void:
 	var middle: Variant = null
 	for station in data.stations:
@@ -245,10 +263,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			var factor: float = event.factor if event.factor > 0.0 else 1.0
-			_zoom_at(event.position, factor if event.button_index == MOUSE_BUTTON_WHEEL_UP else -factor)
-			_rested = 0.0
-			accept_event()
-			_lay()
+			_turn(event.position, factor if event.button_index == MOUSE_BUTTON_WHEEL_UP else -factor)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			accept_event()
 			if event.pressed:
@@ -272,16 +287,17 @@ func _gui_input(event: InputEvent) -> void:
 			_lay()
 		_hover(_station_at(event.position))
 	elif event is InputEventMagnifyGesture:
-		_zoom_at(event.position, log(event.factor) / log(ZOOM_STEP))
-		_rested = 0.0
-		_lay()
+		_turn(event.position, log(event.factor) / log(ZOOM_STEP))
+	elif event is InputEventPanGesture:
+		_turn(event.position, -event.delta.y)
 
 
 func _hover(station: Variant) -> void:
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_add(station) else Control.CURSOR_ARROW
 	if station == _hovered:
 		return
 	_hovered = station
-	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can_add(station) else Control.CURSOR_ARROW
+	_hovered_since = Time.get_ticks_msec() / 1000.0
 	_over.queue_redraw()
 
 
@@ -301,13 +317,14 @@ func can_add(station: Variant) -> bool:
 	return station != null and data.adding and (data.stops.is_empty() or data.stops[-1] != station)
 
 
-## A station's name, supply and demand, on the cards its own window shows them on.
+## A station's name, supply and demand, on the cards its own window shows them on, once the mouse has
+## rested on it. The map may have moved under a still mouse, so what it is on is found anew.
 func tip_at(where: Vector2) -> Variant:
-	var cell: Variant = _station_at(where)
-	if cell == null or _dragged:
+	_hover(_station_at(where))
+	if _hovered == null or _dragged or Time.get_ticks_msec() / 1000.0 - _hovered_since < TIP_AFTER:
 		return ""
 	for station in data.stations:
-		if station.cell == cell:
+		if station.cell == _hovered:
 			return _tell.bind(station)
 	return ""
 

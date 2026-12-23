@@ -47,6 +47,9 @@ func show_data(given: Variant) -> void:
 		data = given
 		return
 	set_meta("looks", looks)
+	# the good under the mouse may go with the car a click took off
+	if data != null and data.has("pointed") and not given.has("pointed"):
+		data.pointed.call("")
 	data = given
 	update_minimum_size()
 	queue_redraw()

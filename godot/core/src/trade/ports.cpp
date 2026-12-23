@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "../distance.hpp"
 #include "../money/goods.hpp"
 #include "../tables.hpp"
 #include "../trains/stock.hpp"
@@ -50,15 +49,17 @@ void set(Amounts<Key>& amounts, Key key, double amount) {
     amounts.emplace_back(key, amount);
 }
 
-Dict as_dict(const Amounts<Good>& amounts) {
+template <class Key>
+Dict as_dict(const Amounts<Key>& amounts) {
     Dict found;
-    for (const auto& [good, amount] : amounts) found.set(name_of(good), amount);
+    for (const auto& [one, amount] : amounts) found.set(name_of(one), amount);
     return found;
 }
 
-Amounts<Good> amounts_from(const Value& read) {
-    Amounts<Good> found;
-    for (const auto& [name, amount] : read.dict()) found.emplace_back(named<Good>(name), amount.real());
+template <class Key>
+Amounts<Key> amounts_from(const Value& read) {
+    Amounts<Key> found;
+    for (const auto& [name, amount] : read.dict()) found.emplace_back(named<Key>(name), amount.real());
     return found;
 }
 
@@ -74,8 +75,10 @@ void Ports::load(const Value& read) {
             port.slots.push_back({named<Good>(slot["good"].text()), named<Tier>(slot["tier"].text()),
                                   slot["gives"].truth(), slot["picked"].truth()});
         for (const auto& [good, to] : one["ships"].dict()) port.ships.emplace_back(named<Good>(good), to.cell());
-        port.store = amounts_from(one["store"]);
-        port.landed = amounts_from(one["landed"]);
+        port.store = amounts_from<Good>(one["store"]);
+        port.landed = amounts_from<Good>(one["landed"]);
+        const Value& month = one["month"];
+        port.month = {amounts_from<Good>(month["gives"]), amounts_from<Need>(month["takes"]), amounts_from<Need>(month["stores"])};
         at_.emplace_back(one["cell"].cell(), std::move(port));
     }
 }
@@ -95,7 +98,10 @@ Value Ports::value() const {
                                      })},
                     {"ships", std::move(ships)},
                     {"store", as_dict(port.store)},
-                    {"landed", as_dict(port.landed)}};
+                    {"landed", as_dict(port.landed)},
+                    {"month", Dict{{"gives", as_dict(port.month.gives)},
+                                   {"takes", as_dict(port.month.takes)},
+                                   {"stores", as_dict(port.month.stores)}}}};
     });
 }
 
@@ -119,25 +125,21 @@ const Port* Ports::at(Cell cell) const {
 
 Port* Ports::find(Cell cell) { return const_cast<Port*>(std::as_const(*this).at(cell)); }
 
+// A port that goes and at once comes up elsewhere was moved aside.
 void Ports::follow() const {
     if (version_ == built_.version()) return;
-    const auto changed = built_.changed_since(version_);
+    const auto changes = built_.changes_since(version_);
     version_ = built_.version();
-    const auto stands = [&](Cell cell) { return kind_at(cell).has_value(); };
-    std::vector<Cell> strays;
-    for (const Cell cell : changed ? std::vector(changed->begin(), changed->end()) : built_.cells())
-        if (stands(cell) && std::ranges::find(at_, cell, &std::pair<Cell, Port>::first) == at_.end()) strays.push_back(cell);
-    for (auto& [cell, port] : at_) {
-        if (stands(cell) || strays.empty()) continue;
-        const auto nearest = std::ranges::min_element(
-            strays, {}, [&](Cell stray) { return distance(grid_.centre(cell), grid_.centre(stray)); });
-        for (auto& [other, sending] : at_)
-            for (auto& [good, to] : sending.ships)
-                if (to == cell) to = *nearest;
-        cell = *nearest;
-        strays.erase(nearest);
+    for (std::size_t i = 0; changes && i + 1 < changes->size(); ++i) {
+        const auto &gone = (*changes)[i], &next = (*changes)[i + 1];
+        if (!gone.kind || !is_port(*gone.kind) || gone.count > 0 || next.kind != gone.kind || next.count < 0) continue;
+        for (auto& [cell, port] : at_) {
+            if (cell == gone.cell) cell = next.cell;
+            for (auto& [good, to] : port.ships)
+                if (to == gone.cell) to = next.cell;
+        }
     }
-    std::erase_if(at_, [&](const auto& one) { return !stands(one.first); });
+    std::erase_if(at_, [&](const auto& one) { return !kind_at(one.first); });
 }
 
 double Ports::amount(const Slot& slot) const {
@@ -150,6 +152,11 @@ double Ports::amount(const Slot& slot) const {
 double Ports::load_of(Good good) const {
     static const double WAGONS = table("ports", "SHIP_WAGONS").real();
     return WAGONS * car_size(good, boards_.wagons());
+}
+
+void Ports::begin_month() {
+    follow();
+    for (auto& [cell, port] : at_) port.month = {gives_at(cell), takes_at(cell), stores_at(cell)};
 }
 
 Amounts<Good> Ports::gives_at(Cell cell) const {
@@ -177,7 +184,8 @@ Amounts<Need> Ports::stores_at(Cell cell) const {
     const Port* port = at(cell);
     if (port == nullptr) return stores;
     for (const auto& [good, to] : port->ships)
-        add(stores, need_of(good), store_months() * load_of(good) - amount_of(port->store, good));
+        if (const double room = store_months() * load_of(good) - amount_of(port->store, good); room > EPSILON)
+            add(stores, need_of(good), room);
     return stores;
 }
 

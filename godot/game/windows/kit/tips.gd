@@ -18,6 +18,8 @@ var pretended := Vector2(-1, -1)
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# A card with no room beside the mouse lies under it, and what stands on the card must not tell of itself.
+	mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_card = PanelContainer.new()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -30,20 +32,20 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var under := get_viewport().gui_get_hovered_control() if pretended.x < 0.0 else _under(get_parent(), pretended)
-	while under != null and not under.has_meta("tip") and not under.has_method("tip_at"):
-		under = under.get_parent() as Control
-	if under == null or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and pretended.x < 0.0:
+	var on := get_viewport().gui_get_hovered_control() if pretended.x < 0.0 else under(get_parent(), pretended)
+	while on != null and not on.has_meta("tip") and not on.has_method("tip_at"):
+		on = on.get_parent() as Control
+	if on == null or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and pretended.x < 0.0:
 		_card.hide()
 		_on = null
 		return
-	if under != _on:
+	if on != _on:
 		_since = 0.0 if not _card.visible else DELAY
-		_on = under
+		_on = on
 	_since += delta
 	if _since < DELAY and pretended.x < 0.0:
 		return
-	var tip: Variant = under.get_meta("tip") if under.has_meta("tip") else under.tip_at(_mouse() - under.global_position)
+	var tip: Variant = on.get_meta("tip") if on.has_meta("tip") else on.tip_at(mouse() - on.global_position)
 	if tip is String and tip == "" or tip == null:
 		_card.hide()
 		return
@@ -60,26 +62,30 @@ func _process(delta: float) -> void:
 	_card.show()
 	_card.reset_size()
 	var room := size - _card.size - Vector2(6, 6)
-	var at := _mouse() + Vector2(14, 18)
-	if under.has_meta("tip_below"):
-		var rect := under.get_global_rect()
-		at = Vector2(rect.position.x, rect.end.y + float(under.get_meta("tip_below")))
+	var at := mouse() + Vector2(14, 18)
+	var over := mouse().y - 10.0
+	if on.has_meta("tip_below"):
+		var rect := on.get_global_rect()
+		var gap: float = on.get_meta("tip_below")
+		at = Vector2(rect.position.x, rect.end.y + gap)
+		over = rect.position.y - gap
 	if at.y > room.y:
-		at.y = _mouse().y - _card.size.y - 10.0
+		at.y = over - _card.size.y
 	_card.position = Vector2(clampf(at.x, 6.0, maxf(room.x, 6.0)), clampf(at.y, 6.0, maxf(room.y, 6.0)))
 
 
-func _mouse() -> Vector2:
+func mouse() -> Vector2:
 	return get_global_mouse_position() if pretended.x < 0.0 else pretended
 
 
-static func _under(from: Control, at: Vector2) -> Control:
+## The piece on top of all others at a place of the screen, of those that answer the mouse.
+static func under(from: Control, at: Vector2) -> Control:
 	for number in range(from.get_child_count() - 1, -1, -1):
 		var child := from.get_child(number) as Control
 		if child != null and child.is_visible_in_tree():
-			var deeper := _under(child, at)
+			var deeper := under(child, at)
 			if deeper != null:
 				return deeper
-	if from.mouse_filter != Control.MOUSE_FILTER_IGNORE and from.get_global_rect().has_point(at) and not from.clip_contents:
+	if from.get_mouse_filter_with_override() != Control.MOUSE_FILTER_IGNORE and from.get_global_rect().has_point(at) and not from.clip_contents:
 		return from
 	return null

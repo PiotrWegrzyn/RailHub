@@ -9,6 +9,8 @@ extends Node3D
 ## --without=windows,trains leaves parts out.
 
 const PARTS: Array[String] = ["map", "building", "trains", "windows"]
+## The most a frame lets pass, so that after a stall the game goes on from where it stood.
+const MOST_SECONDS_A_FRAME := 0.25
 
 var parts := {}
 var flags := {}
@@ -40,7 +42,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	Core.advance(delta)
+	Core.advance(minf(delta, MOST_SECONDS_A_FRAME))
 
 
 func _start_path() -> String:

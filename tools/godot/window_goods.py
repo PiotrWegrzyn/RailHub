@@ -41,7 +41,11 @@ def of(cargo: Good | Need) -> dict[str, object]:
 
 
 def main() -> None:
-    told = {each.value: of(each) for each in (*Need, *Good)}
+    told = {need.value: of(need) for need in Need}
+    for good in Good:
+        # A good and a need of one name share an entry, which tells what meets the need too.
+        need = told.get(good.value, {})
+        told[good.value] = need | of(good) | {"fits": need.get("fits", [])}
     OUT.write_text(json.dumps(told, separators=(",", ":"), ensure_ascii=False) + "\n")
     print(f"{len(told)} goods and needs")
 

@@ -3,29 +3,36 @@ extends "stage.gd"
 
 const Saves := preload("saves.gd")
 const Buildings := preload("buildings.gd")
+const Guide := preload("tutorial/guide.gd")
+const Palette := preload("kit/palette.gd")
 
 ## How often the game is asked whether something happened, in seconds.
 const WATCHED_EVERY := 0.2
-## The line round the cell whose window is open.
-const SELECTED := Color(1.0, 0.85, 0.2)
 
+## The month the clock stands at and the last one done, which waits for the cards of a new year; -1 before any.
 var _months := -1
+var _done := -1
 var _since := 0.0
-var _save_due := false
 var _map: Node
 var _tools: Node
+## What was clicked on the map last, and by which button.
+var _clicked: Variant = null
 var _button := MOUSE_BUTTON_LEFT
-var _selected: Variant = null
 
 
 func _ready() -> void:
 	get_window().content_scale_factor = DisplayServer.screen_get_scale(get_window().current_screen)
 	super()
+	Answers.begin()
+	# A game saved while the schedule of some trains was being changed had them wait.
+	Answers.act("hold_schedule", {"schedule": ""})
 	furnish()
 	Saves.kept = _keep
 	if Saves.game == "":
 		Saves.begin_game()
 	_take_up(_flags().get("kept", {}))
+	if _flags().has("tutorial"):
+		_lead({"step": _flags().tutorial, "start": _flags().tutorial})
 	var parts: Variant = get_parent().get("parts")
 	if parts is Dictionary:
 		_map = parts.get("map")
@@ -37,13 +44,45 @@ func _join(tools: Node) -> void:
 	if tools == null or _map == null:
 		return
 	_tools = tools
+	give_up = tools.give_up
+	lens_picked.connect(func(wanted: String) -> void: _map.lens(wanted, good_shown, gaps_shown))
+	outlined.connect(_outline)
+	visited.connect(_map.visit)
 	tool_taken.connect(tools.take)
 	tools.tool_put_down.connect(put_down)
 	tools.told.connect(func(message: String, ok: bool) -> void: tell(message, not ok))
-	_map.clicked.connect(func(_cell: Variant, button: MouseButton) -> void: _button = button)
-	tools.station_glanced.connect(func(cell: Vector2i) -> void: _toggle_place("glance", {"station": cell}))
-	tools.station_picked.connect(func(cell: Vector2i) -> void: _toggle_place("station", {"station": cell}))
+	_map.clicked.connect(func(cell: Variant, button: MouseButton) -> void:
+		_clicked = cell
+		_button = button)
+	tools.station_glanced.connect(_pick_station.bind("glance"), CONNECT_DEFERRED)
+	tools.station_picked.connect(_pick_station.bind("station"), CONNECT_DEFERRED)
 	tools.cell_picked.connect(_pick, CONNECT_DEFERRED)
+	tools.land_picked.connect(_pick_land, CONNECT_DEFERRED)
+	tools.refuses = func(tool: String, cell: Vector2i, button: MouseButton) -> String: return "" if guide == null else guide.refuses(tool, cell, button)
+
+
+## What the search found stands out from what a month's card tells of, and either stays while the other goes.
+func _outline(cells: Array, found: bool) -> void:
+	if found:
+		_map.outline(cells)
+	else:
+		_map.marks.each("month", cells, Palette.BRONZE_LIGHT)
+
+
+## Has the tutorial lead the player, from a step on or as far as a save says it had got.
+func _lead(from: Dictionary) -> void:
+	guide = Guide.new()
+	guide.stage = self
+	guide.progress.take_up(from)
+	add_child(guide)
+
+
+## A right click with the goods lens on is after the good's part in the cell, whatever stands there.
+func _pick_station(station: Vector2i, name_: String) -> void:
+	if name_ == "station" and _button == MOUSE_BUTTON_RIGHT and corner.lens == "goods" and _clicked != null:
+		_toggle_place("cell", {"cell": _clicked})
+	else:
+		_toggle_place(name_, {"station": station})
 
 
 ## Opens the window of a place on the map, or closes it where it shows that place already.
@@ -59,17 +98,29 @@ func _toggle_place(name_: String, args: Dictionary) -> void:
 	refresh_soon()
 
 
-## A port shows its own window, any other cell its details; a left click keeps open what is.
+## A port shows its own window unless the goods lens is on, any other cell its details; a left click keeps
+## open what is.
 func _pick(cell: Vector2i) -> void:
 	var kinds: Array = Core.ask("built", {"cell": cell}).filter(func(one: Dictionary) -> bool: return one.what == "building")
-	var name_ := "port" if kinds.any(func(one: Dictionary) -> bool: return Buildings.kinds()[one.kind].port) else "cell"
+	var name_ := "port" if corner.lens != "goods" and kinds.any(func(one: Dictionary) -> bool: return Buildings.kinds()[one.kind].port) else "cell"
 	if _button == MOUSE_BUTTON_RIGHT:
 		_toggle_place(name_, {"cell": cell})
 	else:
 		open(name_, {"cell": cell})
 
 
-## Shows on the map which place the windows tell of: a station's reach and the line round a cell.
+## Asks whether to buy the land clicked past the map's edge, once some is for sale.
+func _pick_land(cell: Vector2i) -> void:
+	if not Answers.knows("land_offers"):
+		return
+	var offers: Dictionary = Answers.ask("land_offers")
+	for each in offers.lots:
+		if cell in each.cells:
+			open("land", {"lot": each.lot, "price": offers.price})
+
+
+## Shows on the map which place the windows tell of: a station's reach, or a cell with where its goods go. What
+## the map says of the cell under the mouse makes way for windows over it.
 func _mark_shown() -> void:
 	if _tools == null:
 		return
@@ -83,9 +134,12 @@ func _mark_shown() -> void:
 			cell = there.cell
 	if station != _tools.opened:
 		_tools.opened = station
-	if cell != _selected:
-		_selected = cell
-		_map.marks.cells("selected", [] if cell == null else [cell], SELECTED, 0.0, 2.0)
+	_map.select(cell)
+	# The boards and the search step through what they show with the arrow keys.
+	_map.view.arrows_held = is_open("boards") or is_open("search") and not outlined_now.is_empty()
+	_tools.quiet = any_stands([KitWindow.Stands.WHOLE])
+	_tools.side_taken = any_stands([KitWindow.Stands.SIDE, KitWindow.Stands.MIDDLE])
+	_tools.strip_ends = bar.board_left()
 
 
 func _flags() -> Dictionary:
@@ -96,18 +150,22 @@ func _flags() -> Dictionary:
 ## its edge.
 func _keep() -> Dictionary:
 	var found := {"notes": JSON.from_native(notes.notes)}
-	var camera := _camera()
-	if camera != null:
-		found.view = [camera.target.x, camera.target.z, camera.span]
+	var view := camera()
+	if view != null:
+		found.view = [view.target.x, view.target.z, view.span]
+	if guide != null:
+		found.tutorial = guide.progress.kept()
 	return found
 
 
 func _take_up(kept: Dictionary) -> void:
-	var camera := _camera()
-	if camera != null and kept.has("view"):
-		camera.jump(Vector3(kept.view[0], 0.0, kept.view[1]), kept.view[2])
+	var view := camera()
+	if view != null and kept.has("view"):
+		view.jump(Vector3(kept.view[0], 0.0, kept.view[1]), kept.view[2])
 	if kept.has("notes"):
 		notes.take_up(JSON.to_native(kept.notes))
+	if kept.has("tutorial"):
+		_lead(kept.tutorial)
 
 
 func _process(delta: float) -> void:
@@ -119,29 +177,32 @@ func _process(delta: float) -> void:
 		_watch()
 
 
-## Opens what the game waits for the player to see, puts up cards of what the month brought and keeps the
-## game as each year begins, once its cards are picked.
+## Opens what the game waits for the player to see, keeps the game as each year begins, before its cards are
+## picked, and puts up cards of what the month brought.
 func _watch() -> void:
 	var now: Dictionary = Answers.ask("game")
 	var news: Array = Answers.ask("bar").goal.news
 	if not news.is_empty() and not is_open("goal"):
 		open("goal", {"news": news[0]})
-	elif news.is_empty() and now.waiting and Answers.ask("boards").choosing != null and not is_open("boards") and not is_open("leave"):
-		open("boards")
-	if _save_due and not now.waiting:
-		_save_due = false
-		var done := Saves.autosave()
-		tell(done.message, not done.ok)
-	if now.months == _months:
+	elif news.is_empty() and now.waiting and Answers.ask("boards").choosing != null:
+		if guide != null and not guide.asks_for_cards():
+			guide.turn_the_year()
+		elif not is_open("boards") and not is_open("leave"):
+			open("boards")
+	if now.months != _months:
+		if _months >= 0 and int(now.month) == 0:
+			var saved := Saves.autosave()
+			tell(saved.message, not saved.ok)
+		_months = now.months
+	var over: int = Answers.ask("versions").months
+	if over == _done:
 		return
-	var first := _months < 0
-	_months = now.months
+	var first := _done < 0
+	_done = over
 	if first:
 		return
-	_save_due = _save_due or int(now.month) == 0
 	for each in Answers.ask("headlines"):
-		if not each.big:
-			notes.add("news", each)
+		notes.add("news", each)
 	if Answers.knows("month_changes"):
 		var changed: Variant = Answers.ask("month_changes")
 		if changed != null:
