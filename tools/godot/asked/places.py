@@ -1,20 +1,27 @@
-"""What stands on the map: a cell's details, where a good is made and wanted, the ports, and what a month
-built near the stations."""
+"""What stands on the map: a cell's details, where a good is made and wanted, the ports, what the
+lenses and the lines from a building to those it trades with show, and what a month built near the
+stations."""
 
+from collections import Counter
 from typing import Any
 
 import numpy as np
 
 from asked.base import Asked, cell, key
 from railroads.sim.clock import MONTH_NAMES
-from railroads.sim.constructions import Building
-from railroads.sim.events import EVENTS
-from railroads.sim.goods import MIRACLES
+from railroads.sim.constructions import PORT_KINDS, Building, BuildingKind
+from railroads.sim.events import EVENTS, make_factor, rise_of
+from railroads.sim.goods import MAKES, MIRACLES, RECIPES, Good, Need
 from railroads.sim.goods_map import cell_good, good_map, goods_totals
 from railroads.sim.happenings import changes_of
+from railroads.sim.ladders import gives
+from railroads.sim.points import Points
 from railroads.sim.ports import SHIP_WAGONS, SHIPS, STORE_MONTHS
 from railroads.sim.trade import Satisfaction
-from railroads.ui.hex_rows import Flow, Part, describe
+from railroads.ui.building_spots import cell_spots
+from railroads.ui.hex_rows import BuildingRow, Flow, Part, RecipeRow, describe, one_cell
+from railroads.ui.map_overlays import cell_moods
+from railroads.ui.supply_lines import supply_lines
 
 LISTED = 5
 
@@ -23,26 +30,86 @@ def flow(told: Flow) -> dict[str, Any]:
     return {"good": told.good.value, "done": told.done, "wanted": told.wanted}
 
 
-def part(told: Part) -> dict[str, Any]:
+def part(
+    asked: Asked, kind: BuildingKind, flat: int, told: Part, stands_for: Need | None
+) -> dict[str, Any]:
+    """An input or output of a recipe with this year's amount and all the works hold of it, not
+    the first year's and only what its recipes name (BUGS.md)."""
+    growth = asked.game.growth
+    if isinstance(told.good, Good):
+        times, held = make_factor(told.good, growth.year), 0.0
+    else:
+        times = rise_of(kind, stands_for or told.good, growth.year)
+        stock = growth.economy.stock.get((kind, told.good))
+        held = 0.0 if stock is None else float(stock[flat])
     return {
         "good": told.good.value,
-        "amount": told.amount,
+        "amount": told.amount * times,
         "done": None if told.flow is None else told.flow.done,
         "wanted": None if told.flow is None else told.flow.wanted,
         "instead": told.instead,
         "unsold": told.unsold,
-        "held": told.held,
+        "held": held,
     }
+
+
+def recipe(asked: Asked, kind: BuildingKind, flat: int, told: RecipeRow) -> dict[str, Any]:
+    inputs, named = [], None
+    for one in told.inputs:
+        named = named if one.instead else one.good
+        inputs.append(part(asked, kind, flat, one, named))
+    return {
+        "inputs": inputs,
+        "outputs": [part(asked, kind, flat, one, None) for one in told.outputs],
+        "boosts": [part(asked, kind, flat, one, None) for one in told.boosts],
+    }
+
+
+def explained(asked: Asked, flat: int, row: BuildingRow) -> str:
+    """How satisfied a building is in words, telling of a port or works with two recipes what
+    the satisfaction counts, all it must get beside all it could make (BUGS.md)."""
+    trade, kind = asked.game.growth.last_trade, row.kind
+    if (
+        trade is None
+        or not row.explained
+        or kind in MIRACLES
+        or kind not in {*RECIPES, *MAKES, *PORT_KINDS}
+    ):
+        return row.explained
+    alone = one_cell(trade, int(np.searchsorted(trade.cells, flat)), kind)
+    must, could = float(alone.needed[kind][0]), float(alone.could_make[kind][0])
+    if must + could <= 0:
+        return "It neither needs nor makes anything now."
+    if must <= 0:
+        return row.explained
+    met = (float(alone.got[kind][0]) + float(alone.gave[kind][0])) / (must + could)
+    _, _, rest = row.explained.partition(" went to buyers.")
+    return f"Of all it must get and could make, {met:.0%} came and went.{rest}"
+
+
+def points(asked: Asked, at: tuple[int, int]) -> list[dict[str, Any]]:
+    """Every kind of points in a cell and round it: all its buildings give, not only the first
+    kind each gives (BUGS.md)."""
+    growth = asked.game.growth
+    here: Counter[Points] = Counter()
+    for building in growth.constructions.buildings_at(at):
+        for kind, value in gives(building.kind, growth.rule.points):
+            here[kind] += value
+    around = {kind: int(growth.nearby(kind)[at]) for kind in Points}
+    return [
+        {"name": k.value, "here": here[k], "nearby": near} for k, near in around.items() if near
+    ]
 
 
 def described(asked: Asked, at: tuple[int, int]) -> dict[str, Any]:
     growth = asked.game.growth
     told = describe(growth, at)
+    flat = growth.grid.cols * at[0] + at[1]
     return {
         "cell": cell(at),
         "title": told.title,
         "land": told.land,
-        "points": [{"name": n, "here": h, "nearby": near} for n, h, near in told.points],
+        "points": points(asked, at),
         "buildings": [
             {
                 "kind": row.name,
@@ -51,7 +118,7 @@ def described(asked: Asked, at: tuple[int, int]) -> dict[str, Any]:
                 "mood": row.satisfaction,
                 "unsatisfied": row.satisfaction == Satisfaction.UNSATISFIED.name.lower(),
                 "miracle": row.kind in MIRACLES,
-                "explained": row.explained,
+                "explained": explained(asked, flat, row),
                 "got": [
                     flow(f) | {"weight": row.weights.get(f.good)}  # type: ignore[call-overload]
                     for f in row.got
@@ -62,14 +129,7 @@ def described(asked: Asked, at: tuple[int, int]) -> dict[str, Any]:
                 "work": None if row.work is None else flow(row.work),
                 "makes": [good.value for good, _ in row.makes],
                 "needs": [{"good": need.value, "amount": amount} for need, amount in row.needs],
-                "recipes": [
-                    {
-                        "inputs": [part(p) for p in recipe.inputs],
-                        "outputs": [part(p) for p in recipe.outputs],
-                        "boosts": [part(p) for p in recipe.boosts],
-                    }
-                    for recipe in row.recipes
-                ],
+                "recipes": [recipe(asked, row.kind, flat, one) for one in row.recipes],
                 "formulas": [
                     [
                         {
@@ -94,7 +154,10 @@ def shown_cells(asked: Asked) -> list[tuple[int, int]]:
     """A cell of every kind of building, the one with most kinds beside it, and the ports."""
     growth, best = asked.game.growth, {}
     standing = growth.constructions
-    for at in np.argwhere(sum(growth.count(kind) for kind in growth.rule.points) > 0).tolist():
+    built = np.argwhere(sum(growth.count(kind) for kind in growth.rule.points) > 0).tolist()
+    if asked.every_cell:
+        return [tuple(at) for at in built]
+    for at in built:
         kinds = {b.kind for b in standing.buildings_at(tuple(at)) if isinstance(b, Building)}
         for kind in kinds:
             if kind not in best or len(kinds) > best[kind][0]:
@@ -153,6 +216,15 @@ def one_good(asked: Asked) -> dict[str, Any]:
                 "short": float(shown.short.max(initial=0.0)),
             },
         }
+        if asked.every_cell:
+            here = np.flatnonzero((shown.made > 0) | (shown.wanted > 0))
+            answers[good.value] |= {
+                "cells": [cell(divmod(int(at), grid.cols)) for at in here],
+                "made": shown.made[here].tolist(),
+                "left": shown.left[here].tolist(),
+                "wanted": shown.wanted[here].tolist(),
+                "short": shown.short[here].tolist(),
+            }
     return answers
 
 
@@ -230,6 +302,64 @@ def ports(asked: Asked) -> dict[str, Any]:
     return answers
 
 
+def satisfaction(asked: Asked) -> dict[str, Any]:
+    growth = asked.game.growth
+    each = zip(*(found.tolist() for found in cell_moods(growth.last_trade)), strict=True)
+    return {
+        "": [
+            {"cell": cell(divmod(at, growth.grid.cols)), "share": share, "starving": starving}
+            for at, share, starving in each
+        ]
+    }
+
+
+def towns(asked: Asked) -> dict[str, Any]:
+    town, sending = asked.game.growth.towns.town, asked.game.growth.sending()
+    town_cells: dict[int, list[tuple[int, int]]] = {}
+    for row, col in np.argwhere((town > 0) & (sending > 0)).tolist():
+        town_cells.setdefault(int(town[row, col]), []).append((row, col))
+    return {
+        "": [
+            {
+                "town": number,
+                "cells": [cell(at) for at in cells],
+                "passengers": sum(float(sending[at]) for at in cells),
+            }
+            for number, cells in sorted(town_cells.items())
+        ]
+    }
+
+
+def lines(asked: Asked) -> dict[str, Any]:
+    growth, answers = asked.game.growth, {}
+    for at in shown_cells(asked):
+        ends_at = {}
+
+        def ends(place: Any, ends_at: Any = ends_at) -> Any:
+            """Where buildings stand on the map; how high their roofs are is the drawing's own."""
+            x, y, kinds, *_ = cell_spots(growth.constructions, place)
+            found = [(kind, (*spot, 0.0)) for *spot, kind in zip(x, y, kinds, strict=True)]
+            found = found or [(None, (*map(float, growth.grid.center(*place)), 0.0))]
+            ends_at.update({spot: (place, kind) for kind, spot in found})
+            return found
+
+        def end(spot: Any, ends_at: Any = ends_at) -> dict[str, Any]:
+            place, kind = ends_at[spot]
+            return {"cell": cell(place), "x": spot[0], "y": spot[1], "kind": kind}
+
+        answers[key(at)] = [
+            {
+                "brings": line.brings,
+                "goods": [good.value for good in line.goods],
+                "goods_at": line.goods_at,
+                "from": end(line.start),
+                "to": end(line.end),
+            }
+            for line in supply_lines(growth, at, ends)
+        ]
+    return answers
+
+
 def month_changes(asked: Asked) -> dict[str, Any]:
     """Told last, as finding it out plays the game on until a month builds something."""
     game, clock = asked.game, asked.clock
@@ -278,6 +408,9 @@ QUESTIONS = {
     "good_map": one_good,
     "good_in_cell": good_in_cell,
     "port": ports,
+    "satisfaction": satisfaction,
+    "towns": towns,
+    "supply_lines": lines,
     "headlines": headlines,
     "month_changes": month_changes,
 }

@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "../tables.hpp"
+#include "../words.hpp"
 
 namespace rail {
 
@@ -44,11 +45,6 @@ double amount_in(const std::vector<std::pair<E, double>>& amounts, const E& one)
 std::string signed_percent(double factor) {
     char text[32];
     std::snprintf(text, sizeof text, "%+.0f%%", (factor - 1) * 100);
-    return text;
-}
-
-std::string capital(std::string text) {
-    text[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[0])));
     return text;
 }
 

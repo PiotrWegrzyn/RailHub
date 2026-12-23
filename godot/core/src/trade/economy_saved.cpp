@@ -64,25 +64,35 @@ Value Economy::value() const {
                 Floats rounded;
                 for (const int g : groups) {
                     const Make* make = market_.make_of(market_.groups[g], good);
-                    rounded.push_back(make == nullptr ? 0.0f : static_cast<float>(of(*make)));
+                    rounded.push_back(make == nullptr ? 0.0f : static_cast<float>(of(market_.groups[g], *make)));
                 }
                 put(found, name_of(good), std::move(rounded));
             }
             return found;
         };
+        Floats wanted, satisfied;
+        for (const int g : groups) {
+            wanted.push_back(static_cast<float>(market_.groups[g].wanted));
+            satisfied.push_back(static_cast<float>(market_.groups[g].satisfaction.value_or(0.0)));
+        }
         kinds.set(name_of(kind),
                   Dict{{"cells", std::move(cells)},
                        {"fresh", std::move(fresh)},
                        {"stock", of_needs([](const Group&, const Want& want) { return want.stock; }, true)},
                        {"taken", of_needs([](const Group&, const Want& want) { return want.taken; }, true)},
                        {"local", of_needs([](const Group&, const Want& want) { return want.local; }, true)},
-                       // Told only where it is not what they want now.
+                       // What they wanted, and could make, is told only where it is not the same now.
                        {"wanted_more", of_needs([](const Group& group, const Want& want) {
                             return group.traded && want.asks ? want.wanted - (want.month + want.more) : 0.0;
                         }, true)},
                        {"got", of_needs([](const Group&, const Want& want) { return want.got; }, false)},
-                       {"offered", of_goods([](const Make& make) { return make.offered; })},
-                       {"given", of_goods([](const Make& make) { return make.given; })}});
+                       {"could_more", of_goods([](const Group& group, const Make& make) {
+                            return group.traded ? make.could - make.most : 0.0;
+                        })},
+                       {"offered", of_goods([](const Group&, const Make& make) { return make.offered; })},
+                       {"given", of_goods([](const Group&, const Make& make) { return make.given; })},
+                       {"wanted", std::move(wanted)},
+                       {"satisfied", std::move(satisfied)}});
     }
     return Dict{{"kinds", std::move(kinds)},
                 {"handed", listed(handed_, [](const Handed& one) {
@@ -104,9 +114,16 @@ void Economy::load(const Value& read) {
             if (groups.back() == nullptr) throw Wrong("No " + name + " in cell " + std::to_string(flat));
             groups.back()->traded = std::ranges::find(fresh, flat) == fresh.end();
         }
-        for (const Group* group : groups)
-            for (int i = group->wants.first; group->traded && i < group->wants.last; ++i)
+        const Floats wanted = kept["wanted"].floats(), satisfied = kept["satisfied"].floats();
+        for (std::size_t at = 0; at < groups.size(); ++at) {
+            Group& group = *groups[at];
+            if (!group.traded) continue;
+            group.wanted = wanted[at];
+            if (group.wanted > 0) group.satisfaction = satisfied[at];
+            for (int i = group.wants.first; i < group.wants.last; ++i)
                 if (market_.wants[i].asks) market_.wants[i].wanted = market_.wants[i].month + market_.wants[i].more;
+            for (int i = group.makes.first; i < group.makes.last; ++i) market_.makes[i].could = market_.makes[i].most;
+        }
         const auto each_want = [&](const char* what, const auto& set) {
             for (const auto& [need, amounts] : kept[what].dict())
                 for (std::size_t at = 0; at < groups.size(); ++at)
@@ -125,13 +142,12 @@ void Economy::load(const Value& read) {
             for (const auto& [good, amounts] : kept[what].dict()) {
                 const Floats held = amounts.floats();
                 for (std::size_t at = 0; at < groups.size(); ++at)
-                    if (Make* make = market_.make_of(*groups[at], named<Good>(good))) make->*of = held[at];
+                    if (Make* make = market_.make_of(*groups[at], named<Good>(good))) make->*of += held[at];
             }
         };
+        each_make("could_more", &Make::could);
         each_make("offered", &Make::offered);
         each_make("given", &Make::given);
-        for (Group* group : groups)
-            if (group->traded) market_.weigh(*group);
     }
     for (const Value& one : read["handed"].list())
         handed_.push_back({named<Need>(one[0].text()), named<Good>(one[1].text()), static_cast<int>(one[2].integer()),

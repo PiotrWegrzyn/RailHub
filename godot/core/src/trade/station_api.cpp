@@ -93,7 +93,7 @@ struct Went {
     Value value() const { return List{last, usual}; }
 };
 
-double of_good(const Tally<Taken>& taken, Good good) {
+double of_good(const Tally<TakenFor>& taken, Good good) {
     return sum_of(taken, [&](const auto& one) { return one.first.second == good ? one.second : 0.0; });
 }
 
@@ -127,7 +127,7 @@ List Trade::traffic(Cell station) {
     for (const Good good : all_of<Good>()) {
         std::vector<std::pair<Need, Went>> met;
         for (const Need need : all_of<Need>()) {
-            const Taken taken = {need, good};
+            const TakenFor taken = {need, good};
             const Went went = {last.handed.of(taken) + last.at_once.of(taken), usual.handed.of(taken) + usual.at_once.of(taken)};
             if (went.usual != 0.0) met.emplace_back(need, went);
         }

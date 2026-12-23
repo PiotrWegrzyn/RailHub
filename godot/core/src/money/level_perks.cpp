@@ -26,11 +26,6 @@ std::string joined(const std::vector<std::string>& parts, std::string_view betwe
     return found;
 }
 
-std::string capital(std::string text) {
-    if (!text.empty()) text[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[0])));
-    return text;
-}
-
 struct Buyer {
     int level;
     std::string kind, need;
@@ -59,8 +54,7 @@ std::string kinds_in_words(const std::vector<std::string>& names) {
         plain.insert(name);
     }
     std::vector<std::string> many;
-    for (const std::string& name : plain)
-        many.push_back(name.ends_with("y") ? name.substr(0, name.size() - 1) + "ies" : name + "s");
+    for (const std::string& name : plain) many.push_back(several(name));
     if (many.size() <= 2) return joined(many, " and ");
     return many[0] + ", " + many[1] + " and " + std::to_string(many.size() - 2) + " more";
 }

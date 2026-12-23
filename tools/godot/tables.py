@@ -46,11 +46,13 @@ WORKED_OUT = {
 }
 
 
-# What the windows count as too little to show, which the answers for them leave out.
+# What the windows count as too little to show, which the answers for them leave out, and what they
+# call the land.
 SHOWN = {
     "station_stock": ("SHOWN_AMOUNT",),
     "route_map": ("LEAST_MADE", "LEAST_WANTED"),
     "trains_window": ("WANTED_LEFT",),
+    "biomes": ("WATER_BIOMES", "LAND_BIOMES"),
 }
 
 
@@ -59,7 +61,11 @@ def shown() -> dict[str, object]:
         name: plain(getattr(importlib.import_module(f"railroads.ui.{module}"), name))
         for module, names in SHOWN.items()
         for name in names
-    } | {"LIVERIES": liveries(), "TRAIN_COUPLING": COUPLING * MODEL_METRES, "TRAIN_PARTS": train_parts()}
+    } | {
+        "LIVERIES": liveries(),
+        "TRAIN_COUPLING": COUPLING * MODEL_METRES,
+        "TRAIN_PARTS": train_parts(),
+    }
 
 
 def train_parts() -> dict[str, object]:
@@ -160,10 +166,14 @@ def main() -> None:
         found = table(importlib.import_module(name), name.rpartition(".")[2])
         if found:
             # A line for each constant, so that a change shows in git as what changed.
-            text = "{\n" + ",\n".join(
-                f"{json.dumps(k)}:{json.dumps(v, ensure_ascii=False, separators=(',', ':'))}"
-                for k, v in found.items()
-            ) + "\n}\n"
+            text = (
+                "{\n"
+                + ",\n".join(
+                    f"{json.dumps(k)}:{json.dumps(v, ensure_ascii=False, separators=(',', ':'))}"
+                    for k, v in found.items()
+                )
+                + "\n}\n"
+            )
             (OUT / f"{name.rpartition('.')[2]}.json").write_text(text)
     (OUT / "windows.json").write_text(json.dumps(shown(), indent=0) + "\n")
     sizes = {p.stem: p.stat().st_size for p in OUT.glob("*.json")}
