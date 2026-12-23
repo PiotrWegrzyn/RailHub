@@ -111,7 +111,7 @@ func _measure() -> void:
 
 
 func _marks() -> Array:
-	var step := _step(_high - _low, MOST_MARKS, data.get("whole", false))
+	var step := _step(_high - _low, MOST_MARKS, data.get("whole", data.say == "money"))
 	var found: Array = []
 	for number in range(ceili(_low / step - 1e-6), floori(_high / step + 1e-6) + 1):
 		found.append(number * step)

@@ -222,14 +222,20 @@ func take(tool: String, args: Dictionary, asks: String) -> void:
 	tell(asks)
 
 
+## Another tool was taken than the one from a station's window, which stays shut then.
+func forget_station() -> void:
+	_back_to = null
+
+
 ## The building tools put down what was in hand.
 func put_down() -> void:
 	build.dropped()
 	_come_back.call_deferred()
 
 
+## A station moved meanwhile is no longer there: the map picks it at its new place.
 func _come_back() -> void:
-	if _back_to != null and not is_open("station"):
+	if _back_to != null and not is_open("station") and Answers.ask("station", {"station": _back_to}) != null:
 		open("station", {"station": _back_to})
 	_back_to = null
 
@@ -262,7 +268,8 @@ func open(name_: String, args := {}) -> Control:
 			made.set(each, args[each])
 		_open[name_] = made
 		made.closed.connect(_closed.bind(name_))
-		var over_dialog: bool = made.stands == KitWindow.Stands.DIALOG or _topmost() is KitWindow
+		var top := _topmost() as KitWindow
+		var over_dialog: bool = made.stands == KitWindow.Stands.DIALOG or top != null and top.stands == KitWindow.Stands.DIALOG
 		var on: Control = _over if made.stands == KitWindow.Stands.MENU else _dialogs if over_dialog else _windows
 		on.add_child(made)
 		if guide != null:
@@ -331,7 +338,7 @@ func escape() -> void:
 	var top := _topmost()
 	if top is ListMenu or top is Popup_:
 		top.queue_free()
-	elif top != null:
+	elif top != null and (top.closes or top.stands == KitWindow.Stands.DIALOG):
 		if top.closes and top.escapes:
 			top.close()
 	elif give_up.is_valid() and give_up.call():

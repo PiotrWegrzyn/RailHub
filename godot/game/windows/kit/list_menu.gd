@@ -8,6 +8,7 @@ const Palette := preload("palette.gd")
 const Icons := preload("icons.gd")
 const CargoCounts := preload("../cargo_counts.gd")
 const TALLEST := 360.0
+const GAP := 3.0
 
 var under: Rect2
 var list: Array
@@ -44,14 +45,15 @@ func _ready() -> void:
 			line.text(entry.trailing, "muted")
 	ui.done()
 	card.size.x = maxf(under.size.x, card.get_combined_minimum_size().x)
-	var tall := minf(box.get_combined_minimum_size().y, TALLEST)
+	var below := size.y - under.end.y - 2.0 * GAP
+	var over := under.position.y - 2.0 * GAP
+	var whole := minf(box.get_combined_minimum_size().y, TALLEST)
+	var upwards := whole + 10.0 > below and over > below
+	var tall := minf(whole, maxf(below, over) - 10.0)
 	scroll.custom_minimum_size.y = tall
 	card.reset_size()
 	card.size = Vector2(maxf(under.size.x, box.get_combined_minimum_size().x + 24.0), tall + 10.0)
-	var below := under.end.y + 3.0
-	if below + card.size.y > size.y - 6.0 and under.position.y > size.y / 2.0:
-		below = under.position.y - card.size.y - 3.0
-	card.position = Vector2(clampf(under.position.x, 6.0, size.x - card.size.x - 6.0), below)
+	card.position = Vector2(clampf(under.position.x, 6.0, size.x - card.size.x - 6.0), under.position.y - card.size.y - GAP if upwards else under.end.y + GAP)
 
 
 func _pick(value: Variant) -> void:

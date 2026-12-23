@@ -48,6 +48,7 @@ static func _goods(ui: Rows, title: String, help_: String, flows: Array, none: S
 		return
 	var line := ui.flow({"gap": 10})
 	for flow in flows:
-		var one := line.row({"gap": 3, "tip": FlowCard.told(flow)})
-		one.good(flow.good, 24.0)
+		var tip := {"tip": FlowCard.told(flow)}
+		var one := line.row({"gap": 3}.merged(tip))
+		one.good(flow.good, 24.0, tip)
 		one.text(Words.number(flow.amount), "", {"stand": "middle"})

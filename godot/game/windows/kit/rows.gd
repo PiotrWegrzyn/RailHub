@@ -146,19 +146,32 @@ func text(words: String, style := "", o := {}) -> Label:
 		# made anew it would be a letter wide for a frame, and as tall as that makes it
 		label.size.x = maxf(box.size.x, FIRST_WIDE)
 		label.get_line_count()
-	if o.has("colour"):
-		label.add_theme_color_override("font_color", o.colour)
-	if o.has("size"):
-		label.add_theme_font_size_override("font_size", o.size)
+	_colour(label, style, o)
 	var side := HORIZONTAL_ALIGNMENT_RIGHT if o.get("text", "") == "right" else HORIZONTAL_ALIGNMENT_CENTER if o.get("text", "") == "middle" else HORIZONTAL_ALIGNMENT_LEFT
 	if label.horizontal_alignment != side:
 		label.horizontal_alignment = side
 	return label
 
 
-static func _make_text(style: String, o: Dictionary) -> Label:
-	var label := Label.new()
-	label.mouse_filter = Control.MOUSE_FILTER_PASS
+## Gives words the colour and the size asked for, or those of their style back.
+static func _colour(label: Label, style: String, o: Dictionary) -> void:
+	if o.has("colour"):
+		label.add_theme_color_override("font_color", o.colour)
+		label.set_meta("coloured", true)
+	elif label.has_meta("coloured"):
+		label.remove_meta("coloured")
+		label.remove_theme_color_override("font_color")
+		_style(label, style)
+	if o.has("size"):
+		label.add_theme_font_size_override("font_size", o.size)
+		label.set_meta("sized", true)
+	elif label.has_meta("sized"):
+		label.remove_meta("sized")
+		label.remove_theme_font_size_override("font_size")
+		_style(label, style)
+
+
+static func _style(label: Label, style: String) -> void:
 	for word in style.split(" ", false):
 		match word:
 			"bold": label.add_theme_font_override("font", Look.bold())
@@ -167,6 +180,12 @@ static func _make_text(style: String, o: Dictionary) -> Label:
 			"big": label.add_theme_font_size_override("font_size", Look.HEAD)
 			"dim": label.add_theme_color_override("font_color", Palette.BONE_DIM)
 			_: label.add_theme_color_override("font_color", Palette.INKS[word])
+
+
+static func _make_text(style: String, o: Dictionary) -> Label:
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style(label, style)
 	if o.get("wrap", false):
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -475,7 +494,7 @@ func popup(words: String, fill: Callable, o := {}) -> Button:
 ## A button opening a list under itself, whose entries are as in `pick`.
 func menu(words: String, list: Callable, picked: Callable, o := {}) -> Button:
 	var made := button(words, Callable(), o)
-	made.set_meta("action", func() -> void: stage.open_list(made, list.call(), null, picked))
+	made.set_meta("action", func() -> void: stage.open_list(made, list.call(), o.get("now", NAN), picked))
 	return made
 
 
