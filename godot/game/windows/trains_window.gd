@@ -143,12 +143,17 @@ func build(ui: Rows) -> void:
 		_list(halves.column({"fill": false, "width": wide, "down": true}))
 		halves.draw(Split, {"moved": func(to: float) -> void: _shared = to})
 		room -= wide
+	_train(pane(halves), room)
+
+
+## The side telling of one train or schedule: it scrolls in a window too low for it, and where all of it fits
+## it takes the whole width, without cutting off the shadows of its buttons.
+static func pane(halves: Rows) -> Rows:
 	var side := halves.scroll()
-	var pane: ScrollContainer = side.box.get_parent().get_parent()
-	# where all of it fits it takes the whole width, and the shadows of its buttons are not cut off
-	pane.clip_contents = pane.get_v_scroll_bar().visible
-	side.box.get_parent().add_theme_constant_override("margin_right", 10 if pane.clip_contents else 0)
-	_train(side, room)
+	var scroll: ScrollContainer = side.box.get_parent().get_parent()
+	scroll.clip_contents = scroll.get_v_scroll_bar().visible
+	side.box.get_parent().add_theme_constant_override("margin_right", 10 if scroll.clip_contents else 0)
+	return side
 
 
 ## Has a list made anew stand where the player had scrolled it, once it is laid out.
@@ -351,7 +356,7 @@ func _train(ui: Rows, room: float) -> void:
 	buttons.button("%s  %s" % [Icons.FAST_FORWARD, "First in line" if told.first else "Go first"], func() -> void: stage.act("go_first", {"train": told.id}), {"off": not told.running or told.first, "tip": FIRST_TIP})
 	var upgrades: Dictionary = _of(train).get("upgrades", {})
 	buttons.menu("%s  Upgrade" % Icons.ARROW_UP, _upgrades.bind(upgrades), _upgrade.bind(told.id), {"off": upgrades.is_empty(),
-		"tip": "No newer engine of its line is on sale" if upgrades.is_empty() else "Swap its engine for a newer one, keeping its stops and cars; the old engine goes towards the price at %s what it cost" % Told.words().get("trains", {}).get("resale", "part of")})
+		"tip": "No newer engine of its line is on sale" if upgrades.is_empty() else "Swap its engine for a newer one, keeping its stops and cars; the old engine goes towards the price at %s what it cost" % Told.words().trains.resale})
 	buttons.button("%s  Sell" % Icons.TRASH, func() -> void:
 		stage.act("sell_trains", {"trains": [told.id]})
 		train = "", {"look": "Danger", "tip": "Sell it for %s" % Words.dollars(told.resale)})
