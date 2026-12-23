@@ -105,6 +105,7 @@ private:
     std::optional<double> cell_cost(Cell cell) const;
     bool takes(Cell cell) const { return built_.is_stop(cell) || cell_cost(cell); }
     std::vector<int> joins(Cell cell) const;
+    void share_stations(std::vector<int>& from, std::vector<int>& into) const;
     std::optional<int> join(int entry, const std::vector<int>& joins) const;
     bool came_along(std::uint32_t key) const;
     std::optional<int> run_on(int entry) const;
