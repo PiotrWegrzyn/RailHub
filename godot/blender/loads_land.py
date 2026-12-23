@@ -289,10 +289,10 @@ def bananas(t: Train, bed: Bed, rng: random.Random) -> None:
 
     mound(t, bed, level, straw.shaded(0.9), 0.14, 0.03, 3.0, 0.3, 0.1)
     strands(t, bed, level, 620, rng, straw, (0.14, 0.36), 0.012)
-    for i, j, x, y in bed.spots(0.74, 1.0, 2):
+    for i, j, x, y in bed.spots(0.65, 1.0, 2):
         turn, out = rng.uniform(-0.16, 0.16), 1 if j else -1
         axis = Vector((math.sin(turn), -out, rng.uniform(-0.04, 0.04)))
-        at = Vector((x + rng.uniform(-0.03, 0.03), y, bed.z + 0.12 + rng.uniform(-0.01, 0.02)))
+        at = Vector((x + rng.uniform(-0.02, 0.02), y, bed.z + 0.13 + rng.uniform(-0.01, 0.02)))
         ripe = yellows[(i * 2 + j + i // 3) % 4].varied(rng, 0.05)
         banana_stem(t, at, axis, ripe, rng)
 
@@ -314,17 +314,17 @@ def banana_stem(t: Train, at: Vector, axis: Vector, ripe: Paint, rng: random.Ran
         """What lies between the fruit, from the butt of the stem to its end."""
         rings = [tube(-0.39, 0.03, over)]
         for p, big in hands:
-            rings += [tube(p + a, r * big + more, over) for a, r in ((0.03, 0.095), (0.13, 0.172))]
+            rings += [tube(p + a, r * big + more, over) for a, r in ((0.03, 0.1), (0.13, 0.182))]
         return [*rings, tube(hands[-1][0] + 0.16, 0.04, over)]
 
     skin(t, shell(0.0), lambda k, i: ripe.shaded(0.98 if k % 2 else 0.86), closed=False)
     with t.fine():
         skin(t, shell(0.004), matte(120, 102, 54), closed=False)
         for k, (p, big) in enumerate(hands):
-            for n in range(9):
-                a = math.radians(-97 + 23 * (n + 0.5 * (k % 2)) + rng.uniform(-4, 4))
+            for n in range(8):
+                a = math.radians(-97 + 26 * (n + 0.5 * (k % 2)) + rng.uniform(-4, 4))
                 tone = ripe.varied(rng, 0.09)
-                long, r = 0.3 * big * rng.uniform(0.94, 1.04), 0.0285 * rng.uniform(0.94, 1.06)
+                long, r = 0.325 * big * rng.uniform(0.94, 1.04), 0.0325 * rng.uniform(0.94, 1.06)
                 foot = at + way * p + around(a) * 0.055
                 paints = [green.towards(tone, 0.3), tone, tone, tip]
                 banana(t, foot, around(a), way, long, r, paints, 100 + 5 * k)
