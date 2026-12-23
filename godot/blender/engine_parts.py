@@ -162,10 +162,8 @@ class Motion:
         fluted: bool = True,
         y: float | None = None,
         whole: bool = False,
-        plain: Sequence[float] = (),
     ) -> None:
-        """The coupling rods along both sides, one from axle to axle, or one along all of them if it is `whole`. The eyes
-        of the `plain` axles are smaller."""
+        """The coupling rods along both sides, one from axle to axle, or one along all of them if it is `whole`."""
         y = self.out if y is None else y
         for s in (-1, 1):
             pins = [pin_of(x, self.r, self.throw, self.turn(s)) for x in self.axles]
@@ -356,7 +354,6 @@ class Motion:
         tall: float = 0.5,
         phase: float = 90.0,
         drop: float = 0.42,
-        reach: float | None = None,
         paint: Paint | None = None,
         shaft: tuple[float, float] | None = None,
         bracket: Paint | None = None,
