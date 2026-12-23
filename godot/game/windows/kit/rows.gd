@@ -536,6 +536,27 @@ func entry(on: bool, action: Callable, o := {}) -> Me:
 	return _sub(_inside(hit, "row"))
 
 
+## Whether the next line of a long list that scrolls, every line as tall as the first, is far out of view.
+## It is left as it was then, and filled once the list is scrolled near it.
+func out_of_view() -> bool:
+	if at == 0:
+		return false
+	var view: ScrollContainer = box.get_parent().get_parent()
+	if not view.has_meta("long"):
+		view.set_meta("long", true)
+		view.get_v_scroll_bar().value_changed.connect(func(_to: float) -> void: stage.refresh_soon())
+	var first: float = box.get_child(0).size.y
+	var seen: float = view.size.y if view.size.y > 0.0 else view.get_viewport_rect().size.y
+	var top := at * (maxf(first, 1.0) + box.get_theme_constant("separation")) - view.scroll_vertical
+	if top > -seen and top < 2.0 * seen:
+		return false
+	if at < box.get_child_count():
+		at += 1
+	else:
+		_clickable("entry", Callable(), {"fill": true, "height": first})
+	return true
+
+
 func _clickable(kind: String, action: Callable, o: Dictionary) -> Control:
 	var hit: Clickable = next(kind, func() -> Control: return Clickable.new(), o)
 	hit.action = (func() -> void:

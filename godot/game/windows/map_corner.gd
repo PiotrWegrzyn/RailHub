@@ -18,7 +18,7 @@ const GAP := 8.0
 const PAD := 5.0
 const ICON := 40.0
 const KEYS := {KEY_M: "map", KEY_W: "world"}
-## How often what a lens tells of the map is counted anew, in seconds.
+## How often what a lens tells of the map is looked at anew, in seconds.
 const COUNTED_EVERY := 0.5
 
 var stage: Node
@@ -34,6 +34,9 @@ var _legend: PanelContainer
 ## The lens explained now and for how long.
 var _explained := ""
 var _since := 0.0
+## What was counted for the lens, and the question and the state of the game it was counted of.
+var _counted: Variant = null
+var _counted_of: Array = []
 
 
 func _ready() -> void:
@@ -135,6 +138,16 @@ func refresh() -> void:
 	_lay(bar)
 
 
+## An answer of the core about the whole map, asked for again only once something is built or a month is over.
+func _count(question: String, args := {}) -> Variant:
+	var now: Dictionary = Answers.ask("versions")
+	var of := [question, args, now.built, now.railway, now.months]
+	if of != _counted_of:
+		_counted_of = of
+		_counted = Answers.ask(question, args)
+	return _counted
+
+
 func _explain(lenses: Dictionary) -> void:
 	_explained = stage.lens()
 	_since = 0.0
@@ -155,14 +168,14 @@ func _explain(lenses: Dictionary) -> void:
 	if told.has("legend"):
 		ui.draw(Legend, {"entries": told.legend, "most": 270.0})
 	if _explained == "wires":
-		var gaps: int = Answers.ask("wires").gaps.size()
+		var gaps: int = _count("wires").gaps.size()
 		if gaps:
 			ui.text("Wires stop in %s place%s" % [Words.number(gaps), "s" if gaps > 1 else ""], "dim small")
 	ui.done()
 
 
 func _explain_goods() -> void:
-	var shown: Variant = Answers.ask("good_map", {"good": stage.good_shown})
+	var shown: Variant = _count("good_map", {"good": stage.good_shown})
 	_legend.visible = shown != null
 	if shown == null:
 		return

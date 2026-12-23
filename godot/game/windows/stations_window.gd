@@ -61,6 +61,8 @@ func build(ui: Rows) -> void:
 	var lines := ui.scroll({"reserve": true})
 	lines.box.add_theme_constant_override("separation", 1)
 	for row in shown:
+		if lines.out_of_view():
+			continue
 		var station: Dictionary = row.station
 		var line := lines.entry(false, func() -> void: stage.open("station", {"station": station.cell}))
 		line.draw(StationRow, row)

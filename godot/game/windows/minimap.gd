@@ -14,7 +14,6 @@ const LONGEST := 300.0
 const ZOOMS := [1.0, 2.0, 4.0, 8.0]
 const REACH := [2.0, 2.4, 2.8, 3.2]
 const FINE := 0.7
-const FILLED_EVERY := 0.5
 ## At most so many marks for what the search found, evenly picked among them all.
 const MOST_FOUND := 3000
 
@@ -25,7 +24,7 @@ var _held := false
 var _paper: Paper
 var _over: Over
 var _frame: Frame
-var _since := INF
+var _built := -1
 var _stations: PackedVector2Array = []
 ## How much of a step closer the fingers on a trackpad have made so far.
 var _pushed := 0.0
@@ -60,10 +59,10 @@ static func map_size() -> Vector2:
 	return Vector2(size_[0], size_[1])
 
 
-func _process(delta: float) -> void:
-	_since += delta
-	if _since > FILLED_EVERY:
-		_since = 0.0
+func _process(_delta: float) -> void:
+	var version: int = Core.ask("versions").built
+	if version != _built:
+		_built = version
 		_stations = PackedVector2Array()
 		for built in Core.ask("built"):
 			if built.what == "station":

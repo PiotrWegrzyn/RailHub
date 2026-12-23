@@ -14,7 +14,7 @@ func _init() -> void:
 
 
 func place(screen: Vector2, box: Vector2) -> Vector2:
-	return Vector2(maxf(screen.x - BESIDE - box.x, 8.0), 78.0)
+	return Vector2(maxf(screen.x - BESIDE - box.x, 8.0), stage.under_bar())
 
 
 func refresh() -> void:
