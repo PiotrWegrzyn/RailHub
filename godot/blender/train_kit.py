@@ -1108,6 +1108,8 @@ class Train:
         dress: Callable[[], None] | None = None,
         ferrule: float = 0.0,
         axle: bool = True,
+        thick: float = 0.065,
+        flare: float = 0.0,
     ) -> dict[int, tuple[float, float]]:
         """A pair of wheels on their axle, standing on the rails at x.
 
@@ -1118,13 +1120,14 @@ class Train:
         takes across from it and how deep. No `web` leaves the crank's arm out. `dress` draws what else a wheel has,
         such as rings on its hub, once for both: x from the axle towards the pin, y out from the wheel's back and z a
         quarter turn on. With a `ferrule` the spokes are round iron bars, each let into the rim through a collar of
-        that radius. No `axle` leaves its place to `crank_axle`. Gives back where the pins are, {-1: (x, z) on the
-        right, 1: on the left}, for `rod` and `strap_rod`.
+        that radius. No `axle` leaves its place to `crank_axle`. The tyre is `thick` metres through, and cast spokes
+        spread by `flare` metres where they run into the rim and the boss. Gives back where the pins are, {-1: (x, z)
+        on the right, 1: on the left}, for `rod` and `strap_rod`.
         """
         pins = {}
         for s in (-1, 1):
             back, out = Vector((x, s * y, r)), Vector((x, s * (y + 1), r))
-            inner = r - 0.065
+            inner = r - thick
             tread = [
                 (0.02, inner),
                 (0.0, inner),
@@ -1169,6 +1172,7 @@ class Train:
                     turn + skew,
                     paint,
                     ferrule,
+                    flare,
                 )
             else:
                 self.turned(
@@ -1262,6 +1266,7 @@ class Train:
         turn: float,
         paint: Paint,
         ferrule: float,
+        flare: float = 0.0,
     ) -> None:
         oval = [(math.cos(a), math.sin(a)) for a in (math.tau * i / 8 for i in range(8))]
         for k in range(n):
@@ -1277,7 +1282,12 @@ class Train:
                 self.turned(middle, middle + along, bar, paint, 10, caps=False)
                 continue
             rings = []
-            for reach, wide, deep in ((low, size[0], 0.075), (high, size[1], 0.05)):
+            stages = [(low, size[0], 0.075), (high, size[1], 0.05)]
+            if flare:
+                near, far = low + 0.9 * flare, high - 0.9 * flare
+                stages = [(low, size[0] + flare, 0.08), (near, size[0], 0.075)]
+                stages += [(far, size[1], 0.055), (high, size[1] + flare, 0.06)]
+            for reach, wide, deep in stages:
                 foot = Vector((x, y, r)) + along * reach
                 rings.append(
                     [foot + across * c * wide / 2 + Vector((0, d * deep / 2, 0)) for c, d in oval]
