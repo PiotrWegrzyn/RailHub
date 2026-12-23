@@ -21,6 +21,8 @@ enum Stands { WHOLE, MIDDLE, SIDE, DIALOG, MENU, FREE }
 const TILE := 42.0
 const FILLED_EVERY := 0.15
 const TIME := 0.14
+## The room left inside what scrolls for the shadows of its buttons, which it would cut off.
+const SHADOW := 5.0
 
 ## Where it stands: over the whole screen under the bar, in its middle, at its left side, in the middle
 ## over the dimmed map, hanging under a button, or where `place` puts it.
@@ -83,7 +85,8 @@ func _ready() -> void:
 	_head.custom_minimum_size.y = TILE
 	whole.add_child(_head)
 	_page = Board.page()
-	_page.margins(page_room.x, page_room.y, page_room.x if not scrolls else page_room.x - 6.0, page_room.y)
+	var clear := SHADOW if scrolls else 0.0
+	_page.margins(page_room.x - clear, page_room.y - clear, page_room.x - clear, page_room.y - clear)
 	_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_page.mouse_filter = Control.MOUSE_FILTER_PASS
 	whole.add_child(_page)
@@ -99,7 +102,8 @@ func _ready() -> void:
 		_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var room := MarginContainer.new()
-		room.add_theme_constant_override("margin_right", 6)
+		for side in ["left", "right", "top", "bottom"]:
+			room.add_theme_constant_override("margin_" + side, int(SHADOW))
 		room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		room.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		room.mouse_filter = Control.MOUSE_FILTER_PASS

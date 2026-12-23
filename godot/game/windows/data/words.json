@@ -1,0 +1,252 @@
+{
+ "version": "0.8.2",
+ "new_game": {
+  "maps": [
+   {
+    "level": "Balanced",
+    "maps": [
+     {
+      "title": "Poland",
+      "key": "poland",
+      "note": "Balanced. About 28,000 km² to start, in seven hexagonal lots. Lesser Poland: Kraków, Katowice and Tarnów, from the uplands to the Beskids and the Tatras."
+     },
+     {
+      "title": "France: Paris and the Loire",
+      "key": "france",
+      "note": "Balanced. About 28,000 km² to start, in seven hexagonal lots. Paris and its basin, east to Reims and south to the Loire at Orléans and Tours."
+     },
+     {
+      "title": "Great Britain",
+      "key": "britain",
+      "note": "Balanced. About 28,000 km² to start, in seven hexagonal lots. Northern England and southern Scotland: Manchester, Leeds, Glasgow and Edinburgh."
+     },
+     {
+      "title": "Italy: Bologna and Florence",
+      "key": "italy",
+      "note": "Balanced. About 28,000 km² to start, in seven hexagonal lots. Bologna on the Po plain, across the Apennines to Florence and the Adriatic at Rimini."
+     },
+     {
+      "title": "US Northeast",
+      "key": "us_northeast",
+      "note": "Balanced. About 28,000 km² to start, in seven hexagonal lots. New York and Philadelphia, with New Jersey between them and the Hudson valley to the north."
+     },
+     {
+      "title": "Colorado Rockies",
+      "key": "colorado",
+      "note": "Balanced. About 28,000 km² to start, in seven hexagonal lots. Denver and Colorado Springs, where the Great Plains run up against the Front Range."
+     },
+     {
+      "title": "China: the Yangtze delta",
+      "key": "east_china",
+      "note": "Balanced. About 28,000 km² to start, in seven hexagonal lots. Nanjing, Suzhou and Hangzhou around Lake Tai on the delta, with hills to the south."
+     },
+     {
+      "title": "Southeast Australia",
+      "key": "southeast_australia",
+      "note": "Balanced. About 28,000 km² to start, in seven hexagonal lots. Canberra and the Snowy Mountains on the Great Dividing Range, down to the coast."
+     }
+    ]
+   },
+   {
+    "level": "Hard",
+    "maps": [
+     {
+      "title": "Germany",
+      "key": "germany",
+      "note": "Hard. About 28,000 km² to start, in seven hexagonal lots. Central Germany: Frankfurt, Hanover, Leipzig and Magdeburg, with the Harz between them."
+     },
+     {
+      "title": "Moscow",
+      "key": "moscow",
+      "note": "Hard. About 28,000 km² to start, in seven hexagonal lots. Moscow and the flat, forested land around it, with the upper Volga at Tver."
+     },
+     {
+      "title": "Constantinople",
+      "key": "constantinople",
+      "note": "Hard. About 28,000 km² to start, in seven hexagonal lots. The Bosporus and the Sea of Marmara, between Europe and Asia, with Bursa to the south."
+     },
+     {
+      "title": "The Alps",
+      "key": "alps",
+      "note": "Hard. About 28,000 km² to start, in seven hexagonal lots. From Zürich over the high Alps to Lake Como, Bergamo and Trento: a few passes through."
+     },
+     {
+      "title": "California",
+      "key": "california",
+      "note": "Hard. About 28,000 km² to start, in seven hexagonal lots. San Jose at the foot of the Bay, across the Central Valley to the Sierra Nevada."
+     },
+     {
+      "title": "Japan: Osaka to Nagoya",
+      "key": "japan",
+      "note": "Hard. About 28,000 km² to start, in seven hexagonal lots. Osaka, Kobe and Kyoto by Lake Biwa, east to Nagoya, with the Kii mountains to the south."
+     }
+    ]
+   },
+   {
+    "level": "Extreme",
+    "maps": [
+     {
+      "title": "Norwegian fjords",
+      "key": "norway",
+      "note": "Extreme. About 28,000 km² to start, in seven hexagonal lots. The Sognefjord cutting deep into the mountains, with small villages along the water."
+     },
+     {
+      "title": "Central Chile",
+      "key": "chile",
+      "note": "Extreme. About 28,000 km² to start, in seven hexagonal lots. Santiago and Valparaíso, between the Pacific and the Andes."
+     }
+    ]
+   },
+   {
+    "level": "Test",
+    "maps": [
+     {
+      "title": "Every land (test map)",
+      "key": "lands",
+      "note": "A test map. About 28,000 km² to start, in seven hexagonal lots. A made-up map for testing: ice, tundra, taiga, steppe, farmland, woods, desert, savanna and jungle side by side, each with plains, hills, mountains, a lake, a bay and rivers."
+     }
+    ]
+   }
+  ],
+  "random_map": "A random place in the world",
+  "difficulties": [
+   {
+    "name": "Easy",
+    "cash": 150000.0,
+    "target": 50000000.0,
+    "figures": [
+     {
+      "label": "Goods pay",
+      "value": "25% more",
+      "what": "What every good pays at a station against a normal game, for the whole game."
+     },
+     {
+      "label": "Start cash",
+      "value": "$150,000",
+      "what": "The cash your company starts with."
+     },
+     {
+      "label": "Goal for 2050",
+      "value": "$50,000,000",
+      "what": "What your company must be worth on 1 January 2050: its cash less debt, its shares and half of what its stations, track and trains would cost today."
+     }
+    ]
+   },
+   {
+    "name": "Normal",
+    "cash": 100000.0,
+    "target": 100000000.0,
+    "figures": [
+     {
+      "label": "Goods pay",
+      "value": "normal prices",
+      "what": "What every good pays at a station against a normal game, for the whole game."
+     },
+     {
+      "label": "Start cash",
+      "value": "$100,000",
+      "what": "The cash your company starts with."
+     },
+     {
+      "label": "Goal for 2050",
+      "value": "$100,000,000",
+      "what": "What your company must be worth on 1 January 2050: its cash less debt, its shares and half of what its stations, track and trains would cost today."
+     }
+    ]
+   },
+   {
+    "name": "Hard",
+    "cash": 80000.0,
+    "target": 150000000.0,
+    "figures": [
+     {
+      "label": "Goods pay",
+      "value": "25% less",
+      "what": "What every good pays at a station against a normal game, for the whole game."
+     },
+     {
+      "label": "Start cash",
+      "value": "$80,000",
+      "what": "The cash your company starts with."
+     },
+     {
+      "label": "Goal for 2050",
+      "value": "$150,000,000",
+      "what": "What your company must be worth on 1 January 2050: its cash less debt, its shares and half of what its stations, track and trains would cost today."
+     }
+    ]
+   }
+  ],
+  "bankruptcy": "Cash below nothing for 6 months in a row ends the game.",
+  "years": {
+   "history": 850,
+   "earliest": 1804,
+   "start": 1850,
+   "end": 2050
+  },
+  "seeds": 1000000,
+  "most_cash": 10000000
+ },
+ "chapters": [
+  {
+   "title": "Basics",
+   "about": "Stations, track, a train and its first delivery",
+   "minutes": 7
+  },
+  {
+   "title": "Goods",
+   "about": "Who gets what, how far a station reaches and a first chain",
+   "minutes": 4
+  },
+  {
+   "title": "Trains",
+   "about": "A second line, signals, double track and full loads",
+   "minutes": 6
+  },
+  {
+   "title": "Works",
+   "about": "What works need, and a chain from the forest to furniture",
+   "minutes": 6
+  },
+  {
+   "title": "Supply and demand",
+   "about": "What goods are worth, and the cards you pick every year",
+   "minutes": 3
+  },
+  {
+   "title": "The company",
+   "about": "Costs, shares, land and the goal",
+   "minutes": 5
+  }
+ ],
+ "eras": [
+  {
+   "level": 1,
+   "brings": "Wagons of generation 1 and new tiles: coal, stone, wood, farming, animals, food and drink, basic goods, passengers, mail and press, luxuries. From now on buildings make wheat, apples, bananas, dates, oranges, sugar, honey, fish, cans, bread, logs, planks, wood chips, coal, gold, diamonds, silver, salt, wool, cotton, grapes, coffee, wax, incense, furs, silk, cocoa, furniture, clothes, barrels, wine, goods, clay, limestone, sand, potatoes, rice, soybeans, maize, soy sauce, tofu, miso, tea, dried fish, cattle, pigs, chickens, eggs, sheep, flax, hops, bricks, glass, beer, vodka, sake, leather, shoes, paper, newspapers, refined sugar, porcelain, meat, milk, dairy products, pots, stove tiles, castings, sausages, luxury goods, juice, cola, faith, entertainment, passengers, mail."
+  },
+  {
+   "level": 9,
+   "brings": "Wagons of generation 2 and new tiles: oil and fuel, steel and metals. From now on buildings make iron ore, oil, steel, fuel, gas, guns."
+  },
+  {
+   "level": 14,
+   "brings": "Wagons of generation 3 and new tiles: machines and tools, chemicals and building. From now on buildings make fertiliser, tools, chemicals, machinery, cement, electricity. New buildings: power plant."
+  },
+  {
+   "level": 18,
+   "brings": "Wagons of generation 4 and new tiles: copper and rubber, vehicles. From now on buildings make copper, rubber, cars."
+  },
+  {
+   "level": 22,
+   "brings": "Wagons of generation 5. From now on buildings make tanks. New buildings: diesel power plant."
+  },
+  {
+   "level": 25,
+   "brings": "Wagons of generation 6 and new tiles: modern goods. From now on buildings make electronics, plastics, appliances. New buildings: gas power plant."
+  },
+  {
+   "level": 27,
+   "brings": "Wagons of generation 7. From now on buildings make planes."
+  }
+ ]
+}

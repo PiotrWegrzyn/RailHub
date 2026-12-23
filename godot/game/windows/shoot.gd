@@ -73,8 +73,11 @@ func _shoot(shot: String) -> void:
 						args[more[0].substr(4)] = str_to_var(more[1])
 				shown = stage.open(each[1], args)
 			"scene":
-				shown = load(each[1]).new()
+				shown = load("res://game/" + each[1]).new()
 				shown.set("stage", stage)
+				for more in told:
+					if more[0].begins_with("set."):
+						shown.set(more[0].substr(4), str_to_var(more[1]))
 				stage.root.add_child(shown)
 				stage.root.move_child(shown, 2)
 			"press":
