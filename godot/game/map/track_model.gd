@@ -76,6 +76,20 @@ func _find_turnouts() -> void:
 	turnouts = turnouts.filter(func(t: Turnout) -> bool: return t.frog > 0.0 and t.frog_on < t.branch.length() - 1.5)
 
 
+## The look trial's turnouts lie on the plain; here their blades and frog rise with the track they are in.
+func _turnout(t: Turnout) -> void:
+	var piece := _piece(t.main, t.toe + t.to * 6.0)
+	var rails := piece.rails.size()
+	var plates := piece.plates.size()
+	super(t)
+	for rail: Rail in piece.rails.slice(rails):
+		for i in rail.at.size():
+			rail.low[i] -= t.main.height(_nearest(t.main, rail.at[i]))
+	for i in range(plates, piece.plates.size()):
+		var at := piece.plates[i].origin
+		piece.plates[i].origin.y += t.main.height(_nearest(t.main, Vector2(at.x, at.z)))
+
+
 func _curve(flat: Array, open: Array) -> Curve3D:
 	var spots := PackedVector3Array()
 	for i in range(0, flat.size(), 3):

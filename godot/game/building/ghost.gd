@@ -25,7 +25,7 @@ func show_plan(plan: Dictionary) -> void:
 		_lines.lay(one)
 	for one: Dictionary in plan.standing:
 		_stations.stand(one)
-	_crossings.stand(plan.bridges)
+	_crossings.stand(plan.bridges, _lines.lines)
 	_look()
 
 
@@ -33,7 +33,7 @@ func clear() -> void:
 	for cell: Vector2i in _lines.cells():
 		_lines.forget(cell)
 	_stations.clear_all()
-	_crossings.stand([])
+	_crossings.stand([], {})
 
 
 func _look() -> void:
