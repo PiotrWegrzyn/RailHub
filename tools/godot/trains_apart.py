@@ -15,10 +15,10 @@ from pathlib import Path
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE)]
 
-from compare import RAILCORE, parted, run  # noqa: E402
-from notes.trains import note  # noqa: E402
-from plain import plain  # noqa: E402
-from start import opened  # noqa: E402
+from compare import RAILCORE, parted, run
+from notes.trains import note
+from plain import plain
+from start import opened
 
 SHOWN = 25
 
@@ -60,7 +60,9 @@ def main() -> None:
                 core.kill()
                 sys.exit(1)
     count = len(railway.trains)
-    print(f"{count} trains the same for {asked.looks * asked.every} frames; Python took {spent:.1f} s")
+    print(
+        f"{count} trains the same for {asked.looks * asked.every} frames; Python took {spent:.1f} s"
+    )
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@
 #include "../trade/trade.hpp"
 #include "../words.hpp"
 #include "looks.hpp"
+#include "shown.hpp"
 #include "trains.hpp"
 
 namespace rail {
@@ -75,6 +76,7 @@ const Value* flow_of(const List& flows, const std::string& name) {
 void Trains::enter(Api& api) {
     enter_questions(api);
     enter_actions(api);
+    shown_->enter(api);
 }
 
 Train& Trains::train_in(const Args& args) {

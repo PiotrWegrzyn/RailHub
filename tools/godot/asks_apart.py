@@ -15,10 +15,10 @@ from typing import Any
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE)]
 
-from asked import QUESTIONS, Asked  # noqa: E402
-from compare import RAILCORE, parted, run  # noqa: E402
-from plain import plain  # noqa: E402
-from start import opened  # noqa: E402
+from asked import QUESTIONS, Asked
+from compare import RAILCORE, parted, run
+from plain import plain
+from start import opened
 
 CELLS = ("cell", "calls_cells")
 SHOWN = 6
@@ -66,7 +66,9 @@ def main() -> None:
         start, each = Path(folder) / "start.json", Path(folder) / "each.jsonl"
         run(sys.executable, HERE / "start.py", asked.save, start)
         each.write_text("".join(json.dumps(["ask", *call]) + "\n" for call in calls))
-        told = subprocess.run([RAILCORE, start, "--each", each], stdout=subprocess.PIPE, text=True).stdout
+        told = subprocess.run(
+            [RAILCORE, start, "--each", each], check=True, stdout=subprocess.PIPE, text=True
+        ).stdout
     kinds: Counter[str] = Counter()
     for (question, given), one, line in zip(calls, ours, told.splitlines(), strict=True):
         for at, mine, other in parted(one, json.loads(line)):

@@ -18,15 +18,15 @@ from typing import Any
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE)]
 
-from compare import RAILCORE, parted, run  # noqa: E402
-from notes import schedules as noted_schedules  # noqa: E402
-from notes import trains as noted_trains  # noqa: E402
-from plain import plain  # noqa: E402
-from start import opened  # noqa: E402
+from compare import RAILCORE, parted, run
+from notes import schedules as noted_schedules
+from notes import trains as noted_trains
+from plain import plain
+from start import opened
 
-from railroads.sim.goods import Good, Mix, without_good  # noqa: E402
-from railroads.sim.schedules import MOST_CARS  # noqa: E402
-from railroads.sim.trains import Stop, Train  # noqa: E402
+from railroads.sim.goods import Good, Mix, without_good
+from railroads.sim.schedules import MOST_CARS
+from railroads.sim.trains import Stop, Train
 
 SHOWN = 25
 FRAMES = 300
@@ -299,6 +299,7 @@ def main() -> None:
         each.write_text("".join(json.dumps(line) + "\n" for line in lines))
         told = subprocess.run(
             [RAILCORE, start, "--frames", str(FRAMES), "--each", each],
+            check=True,
             stdout=subprocess.PIPE,
             text=True,
         ).stdout.splitlines()
@@ -309,7 +310,9 @@ def main() -> None:
             found = list(parted(ours[number * 2 + late], theirs))
             if found:
                 when = "at once" if late == 0 else f"{asked.rolls} frames later"
-                print(f"act {number + 1}, {name} {given}: {answer}; {when} they part in {len(found)}")
+                print(
+                    f"act {number + 1}, {name} {given}: {answer}; {when} they part in {len(found)}"
+                )
                 for at, one, other in found[:SHOWN]:
                     print(f"    {at}: {one} in Python, {other} in the core")
                 sys.exit(1)

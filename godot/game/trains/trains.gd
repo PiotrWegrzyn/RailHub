@@ -1,0 +1,128 @@
+class_name TrainsOnMap
+extends Node3D
+## The trains running on the map, every engine, tender and car as its look-trial model or, where there is
+## none yet, as a plain box of its length with its name, and the signals beside the track. The core says
+## each frame where everything stands ("trains_drawn"); nothing here moves a train.
+
+const TOP := preload("res://track.gd").TOP
+const Trial := preload("res://trains.gd")
+## How far past the picture trains are asked for, in metres.
+const AHEAD := 80.0
+## From how many pixels a metre small parts and smoke show, and trains throw a shade.
+const FINE_FROM := 9.0
+const SMOKE_FROM := 1.0
+const SHADE_FROM := 1.1
+## How high over the plain a train is pointed at, in metres, and how many pixels beside it still count.
+const POINTED_UP := 2.0
+const SLACK := 4.0
+
+var signals := SignalsOnMap.new()
+var _looks: Array[TrainLook] = []
+var _middles := PackedFloat32Array()
+var _shown := []
+var _smoke := MultiMesh.new()
+var _puffs := MultiMeshInstance3D.new()
+
+
+func _ready() -> void:
+	add_child(signals)
+	_smoke.transform_format = MultiMesh.TRANSFORM_3D
+	_smoke.use_colors = true
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.0, 2.0)
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/smoke.gdshader")
+	quad.material = mat
+	_smoke.mesh = quad
+	_puffs.multimesh = _smoke
+	_puffs.custom_aabb = TrainLook.EVERYWHERE
+	_puffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_puffs)
+
+
+## The train under a point of the window, by its id, or null.
+func train_at(pixel: Vector2) -> Variant:
+	var camera := get_viewport().get_camera_3d()
+	var at := _over(camera, pixel, POINTED_UP)
+	return Core.ask("train_at", {"x": at.x, "y": at.z, "slack": SLACK / _dots(camera)})
+
+
+func _process(_delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var dots := _dots(camera)
+	var seen := _seen(camera)
+	var drawn: Variant = Core.ask("trains_drawn", {
+		"x": seen.position.x, "y": seen.position.y, "width": seen.size.x, "height": seen.size.y, "middles": _middles,
+	})
+	if drawn == null:
+		return
+	if drawn.known > _looks.size():
+		for about: Dictionary in Core.ask("train_looks", {"from": _looks.size()}):
+			var look := TrainLook.new(about)
+			_looks.append(look)
+			_middles.append(look.middle)
+			add_child(look)
+	var now := {}
+	for i in drawn.looks.size():
+		var look := _looks[drawn.looks[i]]
+		look.stand(drawn.at[i], dots >= FINE_FROM, dots >= SHADE_FROM)
+		now[look] = true
+	for look: TrainLook in _shown:
+		if not now.has(look):
+			look.visible = false
+	_shown = now.keys()
+	_puff(drawn, dots)
+	signals.look(dots)
+
+
+## Lays each engine's smoke back over the way it runs, a puff for every so many metres it has gone.
+func _puff(drawn: Dictionary, dots: float) -> void:
+	_puffs.visible = dots >= SMOKE_FROM
+	if not _puffs.visible:
+		return
+	var buffer := PackedFloat32Array()
+	for i in drawn.engines.size():
+		var chimney: Variant = _looks[drawn.engines[i]].chimney
+		if chimney == null:
+			continue
+		var f: PackedFloat32Array = drawn.fronts.slice(7 * i, 7 * i + 7)
+		var along := Vector3(f[3], f[4], f[5])
+		var mouth: Vector3 = Vector3(f[0], f[1] + TOP + chimney.y, f[2]) + along * chimney.x
+		var phase := fposmod(f[6] / Trial.PUFF_EVERY, 1.0)
+		for k in Trial.PUFFS:
+			var age := (k + phase) / Trial.PUFFS
+			var at: Vector3 = mouth - along * age * Trial.DRIFT + Vector3.UP * age * Trial.RISE
+			var size := lerpf(Trial.PUFF.x, Trial.PUFF.y, age)
+			buffer.append_array([
+				size, 0.0, 0.0, at.x, 0.0, size, 0.0, at.y, 0.0, 0.0, size, at.z,
+				age, float((k * 7 + i * 3) % 11) / 11.0, 0.0, 0.75 * (1.0 - age),
+			])
+	var count := buffer.size() / 16
+	if _smoke.instance_count < count:
+		_smoke.instance_count = count + 40
+	_smoke.visible_instance_count = count
+	buffer.resize(_smoke.instance_count * 16)
+	if not buffer.is_empty():
+		_smoke.buffer = buffer
+
+
+static func _dots(camera: Camera3D) -> float:
+	return camera.get_viewport().get_visible_rect().size.y / camera.size
+
+
+static func _over(camera: Camera3D, pixel: Vector2, up: float) -> Vector3:
+	var from := camera.project_ray_origin(pixel)
+	var way := camera.project_ray_normal(pixel)
+	return from - way * ((from.y - up) / way.y)
+
+
+static func _seen(camera: Camera3D) -> Rect2:
+	var size := camera.get_viewport().get_visible_rect().size
+	var found := Rect2()
+	for i in 4:
+		var at := _over(camera, Vector2(size.x * (i % 2), size.y * (i / 2)), 0.0)
+		var spot := Vector2(at.x, at.z)
+		found = Rect2(spot, Vector2.ZERO) if i == 0 else found.expand(spot)
+	return found.grow(AHEAD)

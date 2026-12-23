@@ -20,7 +20,9 @@ def train_of(train: Train, at: object) -> dict[str, object]:
         "at": at,
         "along": train.along,
         "cleared": train.cleared,
-        "claims": [[cell, start, end, soft, lane] for cell, _, _, start, end, soft, lane in train.claims],
+        "claims": [
+            [cell, start, end, soft, lane] for cell, _, _, start, end, soft, lane in train.claims
+        ],
         "length": train.length,
         "waiting": train.waiting,
         "asked": train.asked,
