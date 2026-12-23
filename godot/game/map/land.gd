@@ -16,6 +16,8 @@ const ROCK_CUTS := 7
 ## How far from the middle of a street its level ground reaches, and from where on a hill beside it has its whole
 ## height, in metres.
 const LEVEL_BESIDE := Vector2(7.6, 21.0)
+## How much bigger than it is the ground of a cell is laid, so that no gap shows between it and the next.
+const LAPPED := 1.0006
 const STREAM_WIDE := 4.0
 const STREAM_BANK := 7.5
 
@@ -467,6 +469,9 @@ func _lay(key: Vector2i) -> Array:
 	var index := PackedInt32Array()
 	var brook := Banks.new()
 	var measured := PackedFloat32Array()
+	var rim := PackedVector2Array()
+	for corner in corners:
+		rim.append(corner * LAPPED)
 	for y in range(key.y * CHUNK, mini((key.y + 1) * CHUNK, rows)):
 		for x in range(key.x * CHUNK, mini((key.x + 1) * CHUNK, cols)):
 			var i := y * cols + x
@@ -488,7 +493,7 @@ func _lay(key: Vector2i) -> Array:
 				verts.append(Vector3(here.x, 0, here.y))
 				colours.append(own)
 				for k in sides:
-					verts.append(Vector3(here.x + corners[k].x, 0, here.y + corners[k].y))
+					verts.append(Vector3(here.x + rim[k].x, 0, here.y + rim[k].y))
 					colours.append(met[k])
 					index.append_array([from, from + 1 + k, from + 1 + (k + 1) % sides])
 				for k in sides + 1:
@@ -499,8 +504,8 @@ func _lay(key: Vector2i) -> Array:
 				var rocky := relief[i] == MOUNTAINS
 				var hill := PackedFloat32Array() if rocky else _shape_of_hill(i)
 				for k in sides:
-					var a := corners[k]
-					var b := corners[(k + 1) % sides]
+					var a := rim[k]
+					var b := rim[(k + 1) % sides]
 					var from := verts.size()
 					var foot_a := 0.0
 					var foot_b := 0.0

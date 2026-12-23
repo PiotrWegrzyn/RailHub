@@ -19,7 +19,7 @@ var cards: Cards
 var land: MapLand
 ## Everything with no model of its own and where its name goes: {cell: [[name, place above it]]}.
 var named := {}
-## Every building by its cell: [[kind, where it stands, or its farmstead, and how high it is]].
+## Every building by its cell: [[kind, where it stands, or its farmstead, how high it is and what it takes up of the plain]].
 var roofs := {}
 var _fields := {}
 var _boxes := {}
@@ -70,15 +70,21 @@ func stand(one: Dictionary) -> void:
 		_model(cell, kind, model, Transform3D(_front(one), at))
 		return
 	var size: Vector3 = MapKinds.BOXES[int(one.space)]
-	put_model(cell, _box(kind, size), Transform3D(_front(one), at))
-	roofs.get_or_add(cell, []).append([kind, at, size.y])
+	var box := _box(kind, size)
+	put_model(cell, box, Transform3D(_front(one), at))
+	_roof_over(cell, kind, box, Transform3D(_front(one), at))
 	named.get_or_add(cell, []).append([kind, at + Vector3(0, size.y, 0)])
 
 
 func _model(cell: Vector2i, kind: String, model: String, where: Transform3D) -> void:
 	var body := Models.mesh(model)
 	put_model(cell, body, where, Models.mesh(model, "fine"))
-	roofs.get_or_add(cell, []).append([kind, where.origin, body.get_aabb().end.y])
+	_roof_over(cell, kind, body, where)
+
+
+func _roof_over(cell: Vector2i, kind: String, body: Mesh, where: Transform3D) -> void:
+	var room := where * body.get_aabb()
+	roofs.get_or_add(cell, []).append([kind, where.origin, room.end.y, Rect2(room.position.x, room.position.z, room.size.x, room.size.z)])
 
 
 ## Where in a cell a building of a kind stands, the nearest to a place on the plain, up so much of its height;
