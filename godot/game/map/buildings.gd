@@ -12,9 +12,11 @@ const SIDEWAYS: Array[String] = ["farmstead_wheat", "farmstead_orchard"]
 const FIELD_SHARE := 0.93
 ## The same inside a fence of its own.
 const FENCED_SHARE := 0.8
-## How far from the middle of a street a field beside it ends, and from that of a track, in metres.
+## How far from the middle of a street a field beside it ends, from that of a track and from the side of its cell past which
+## there is water, in metres.
 const BESIDE_STREET := 7.4
 const BESIDE_TRACK := 3.4
+const BESIDE_WATER := 9.5
 ## How far from the middle of its cell towards any side of it a building reaches at most, and how near it comes to the middle
 ## of a track, in metres.
 const WITHIN := 29.4
@@ -203,9 +205,11 @@ func _sow(cell: Vector2i, kind: String) -> void:
 	var field: Dictionary = MapKinds.FIELDS[kind]
 	var i := land.index_of(cell)
 	var lines := _tracks_near(cell).filter(func(line: PackedVector2Array) -> bool: return Array(line).any(func(spot: Vector2) -> bool: return spot.distance_to(land.centres[i]) < land.reach + BESIDE_TRACK))
-	var key: Array = [kind, land.streets[i]] if land.streams[i] == 0 and lines.is_empty() else [kind, land.streets[i], i, land.bends[i], lines]
+	var key: Array = [kind, land.streets[i], land.wet_sides(i)]
+	if land.streams[i] != 0 or not lines.is_empty():
+		key.append_array([i, land.bends[i], lines])
 	if not _fields.has(key):
-		_fields[key] = _field(field, FENCED_SHARE if StreetWorks.fenced(kind) else FIELD_SHARE, land.beside_streets(i, BESIDE_STREET), _through(i, lines))
+		_fields[key] = _field(field, FENCED_SHARE if StreetWorks.fenced(kind) else FIELD_SHARE, land.beside_streets(i, BESIDE_STREET, BESIDE_WATER), _through(i, lines))
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
 	var made: Dictionary = _fields[key]
 	put(cell, made.ground, where, MapLayers.ALWAYS, false)
@@ -296,8 +300,8 @@ static func _stead_way(field: Dictionary) -> Basis:
 	return Basis(Vector3.UP, PI / 2.0) if field.stead in SIDEWAYS else Basis.IDENTITY
 
 
-## What a field of a kind is made of, up to the streets along its cell and to what runs through it (`_through`); every cell
-## with none of these shows the same.
+## What a field of a kind is made of, up to the streets and the water along its cell and to what runs through it (`_through`);
+## every cell with none of these shows the same.
 func _field(field: Dictionary, share: float, room: PackedVector2Array, through: Array[PackedVector2Array]) -> Dictionary:
 	var outline := PackedVector2Array()
 	for corner in land.corners:
