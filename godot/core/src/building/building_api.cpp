@@ -1,8 +1,11 @@
 // Building by name: what each thing would cost where the player points, and doing it.
+#include <algorithm>
+
 #include "../money/boards.hpp"
 #include "../money/money.hpp"
 #include "../money/prices.hpp"
 #include "../tables.hpp"
+#include "../words.hpp"
 #include "building.hpp"
 #include "sites.hpp"
 
@@ -30,6 +33,15 @@ Value as_ends(Ends ends) { return List{ends[0], ends[1]}; }
 
 BulldozeFilter only_of(const Args& args) {
     return args.truth("only_track") ? BulldozeFilter::TRACKS : BulldozeFilter::EVERYTHING;
+}
+
+std::string words_for(const Construction& one, const Constructions& built) {
+    if (const auto* building = std::get_if<Building>(&one)) return name_of(building->kind);
+    if (const auto* annex = std::get_if<Annex>(&one)) return name_of(annex->facility);
+    const auto* track = std::get_if<Track>(&one);
+    if (track == nullptr) return "station";
+    return name_of(track->width) + (track->maglev ? " maglev" : track->electric ? " electric" : "") + " track" +
+           (track->bed == TrackBed::GROUND ? "" : " on a " + bed_name(track->bed, track->bridge, built.is_flyover(*track)));
 }
 
 }  // namespace
@@ -114,6 +126,20 @@ void Works::enter_building(Api& api) {
                   quote.price && game_.module<Money>().can_afford(*quote.price + facility_costs(facility)));
         found.set("ends", as_ends(station_way(game_.built, game_.land.grid(), cell)));
         return found;
+    });
+    api.question("contents", [this](const Args& args) -> Value {
+        const Cell cell = args.cell("cell");
+        std::vector<std::pair<std::string, int>> counts;
+        for (const Construction& one : game_.built.at(cell)) {
+            const std::string name = words_for(one, game_.built);
+            const auto found = std::ranges::find(counts, name, &std::pair<std::string, int>::first);
+            if (found == counts.end())
+                counts.emplace_back(name, 1);
+            else
+                ++found->second;
+        }
+        return Dict{{"built", listed(counts, [](const auto& one) { return times_over(one.first, one.second); })},
+                    {"room", game_.built.space_left(cell)}};
     });
     api.question("bulldoze_quote",
                  [this, told](const Args& args) -> Value { return told(clearing_quote(args.cell("cell"), only_of(args))); });

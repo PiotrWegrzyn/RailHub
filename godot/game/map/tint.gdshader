@@ -1,61 +1,78 @@
-shader_type spatial;
-render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shadows_disabled;
+shader_type canvas_item;
+render_mode unshaded;
 
-/// A wash over the cells of the map, one instance to a cell in their order: cells coloured alike run
-/// together, and towards where they end the wash glows and a thin line runs along the border.
-/// UV: x how far out from the cell's middle, y which corner the vertex is, -1 for the middle; UV2.x: the
-/// corner its triangle begins at.
+/// A wash over the cells of the map, one instance to a cell in their order. It is thin, so that what
+/// stands there shows, and only towards a cell of another colour does it grow stronger, into a line along
+/// their edge: cells coloured alike run together. A cell can have an edge of its own colour.
 
-uniform sampler2D tints : filter_nearest, source_color;
-/// The cells meeting at each corner of each cell, three to a corner, one under the other; -1 for none.
-uniform sampler2D mates : filter_nearest;
+/// The colour of every cell, and in as many rows again below those of their edges.
+uniform sampler2D tints : filter_nearest;
+/// The cell across each edge of every cell, the edges of a row of cells one under the other; -1 for none.
+uniform sampler2D beside : filter_nearest;
 uniform int cols;
+uniform int rows;
 uniform int sides;
-uniform float density = 1.0;
+/// Round a cell from its middle, and how wide it is, in metres.
+uniform vec2 corners[8];
+uniform float cell;
 
-varying flat vec4 own;
-varying flat float borders;
-varying float glow;
-varying float out_from;
+/// How strong the wash is, in shares of the colour's own: from close by and from afar, where a cell is so
+/// many pixels wide; and at most by an edge, over how much of a cell in from it.
+const float NEAR = 0.42;
+const float FAR = 0.75;
+const vec2 FAR_CELLS = vec2(40.0, 220.0);
+const float GLOW = 1.1;
+const float GLOW_REACH = 0.3;
+/// How dense the line is, how much paler than the wash, how many pixels wide and in shares of a cell, and
+/// how many times as wide round a cell with an edge of its own.
+const float LINE = 0.9;
+const float LINE_PALER = 0.3;
+const float LINE_PIXELS = 2.5;
+const vec2 LINE_WIDTHS = vec2(0.008, 0.06);
+const float EDGED = 1.6;
 
-vec4 tint_of(int cell) {
-	return cell < 0 ? vec4(0.0) : texelFetch(tints, ivec2(cell % cols, cell / cols), 0);
-}
+varying flat vec4 tint;
+varying flat vec4 edge;
+varying flat float apart[8];
+varying vec2 at;
 
-int mate(int cell, int corner, int k) {
-	return int(round(texelFetch(mates, ivec2(cell % cols, (cell / cols) * sides * 3 + corner * 3 + k), 0).r));
+vec4 colour_of(int one, int below) {
+	return one < 0 ? vec4(0.0) : texelFetch(tints, ivec2(one % cols, one / cols + below), 0);
 }
 
 void vertex() {
-	own = tint_of(INSTANCE_ID);
-	out_from = UV.x;
-	glow = 0.0;
-	borders = 1.0;
-	if (own.a == 0.0) {
-		VERTEX = vec3(0.0);
-	} else {
-		int first = int(round(UV2.x));
-		int corner = int(round(UV.y));
-		if (corner >= 0) {
-			for (int k = 0; k < 3; k++) {
-				int beside = mate(INSTANCE_ID, corner, k);
-				glow = max(glow, beside < 0 || tint_of(beside) == own ? 0.0 : 1.0);
-			}
-		}
-		for (int k = 0; k < 3; k++) {
-			int across = mate(INSTANCE_ID, first, k);
-			for (int n = 0; n < 3; n++) {
-				if (across >= 0 && across == mate(INSTANCE_ID, (first + 1) % sides, n)) {
-					borders = tint_of(across) == own ? 0.0 : 1.0;
-				}
-			}
-		}
+	tint = colour_of(INSTANCE_ID, 0);
+	edge = colour_of(INSTANCE_ID, rows);
+	at = VERTEX;
+	for (int k = 0; k < sides; k++) {
+		int other = int(round(texelFetch(beside, ivec2(INSTANCE_ID % cols, (INSTANCE_ID / cols) * sides + k), 0).r));
+		vec4 its = colour_of(other, 0);
+		apart[k] = edge != colour_of(other, rows) ? 1.0 : clamp(distance(tint.rgb * sign(tint.a), its.rgb * sign(its.a)) * 4.0, 0.0, 1.0);
+	}
+	if (tint.a == 0.0) {
+		VERTEX = vec2(0.0);
 	}
 }
 
 void fragment() {
-	float from_edge = (1.0 - out_from) / max(fwidth(out_from), 1e-5) / density;
-	float line = borders * (1.0 - smoothstep(0.7, 1.7, from_edge));
-	ALBEDO = own.rgb;
-	ALPHA = clamp(own.a * (0.6 + 0.7 * glow * out_from * out_from) + line * 0.55, 0.0, 1.0);
+	vec2 right = dFdx(at) / cell;
+	vec2 down = dFdy(at) / cell;
+	float pixel = length(right);
+	float wide = (edge.a > 0.0 ? EDGED : 1.0) * clamp(LINE_PIXELS * pixel, LINE_WIDTHS.x, LINE_WIDTHS.y) / pixel;
+	float glow = 0.0;
+	float line = 0.0;
+	for (int k = 0; k < sides; k++) {
+		vec2 along = corners[(k + 1) % sides] - corners[k];
+		vec2 inward = normalize(vec2(-along.y, along.x));
+		inward *= -sign(dot(corners[k], inward));
+		float gap = max(dot(at - corners[k], inward) / cell, 0.0);
+		float near = max(1.0 - gap / GLOW_REACH, 0.0);
+		glow = max(glow, apart[k] * near * near);
+		float pixels = gap / length(vec2(dot(right, inward), dot(down, inward)));
+		line = max(line, apart[k] * (1.0 - smoothstep(wide - 0.5, wide + 0.5, pixels)));
+	}
+	line *= LINE;
+	vec3 bound = edge.a > 0.0 ? edge.rgb : mix(tint.rgb, vec3(1.0), LINE_PALER);
+	float wash = tint.a * max(mix(FAR, NEAR, smoothstep(FAR_CELLS.x, FAR_CELLS.y, 1.0 / pixel)), glow * GLOW);
+	COLOR = vec4(mix(mix(tint.rgb, edge.rgb, glow * edge.a), bound, line), mix(wash, 1.0, line));
 }

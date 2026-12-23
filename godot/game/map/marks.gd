@@ -1,5 +1,5 @@
 class_name MapMarks
-extends Node3D
+extends Node2D
 ## Marks over the map: washes over cells with a line round them, outlines of single cells, and lines
 ## between places. Each goes by a name; marking a name anew takes its old mark away.
 
@@ -17,7 +17,6 @@ var _shown := {}
 
 func _init() -> void:
 	_paint.shader = MARK
-	_paint.render_priority = 10
 
 
 func clear(name_: String) -> void:
@@ -44,11 +43,11 @@ func _mark(drawn: Drawn, inside: Dictionary, colour: Color, wash: float, line: f
 		if wash > 0.0:
 			var first := drawn.verts.size()
 			for corner in land.corners:
-				drawn.add(here + corner, Vector3.ZERO, Vector2.ZERO, faint)
+				drawn.add(here + corner, Vector2.ZERO, Vector2.ZERO, faint)
 			for k in range(1, land.sides - 1):
 				drawn.index.append_array([first, first + k, first + k + 1])
 		for k in land.sides:
-			if not _shared(i, k, inside):
+			if not inside.has(land.beside[i * land.sides + k]):
 				drawn.line(here + land.corners[k], here + land.corners[(k + 1) % land.sides], line, colour)
 
 
@@ -61,13 +60,12 @@ func each(name_: String, all: Array, colour: Color, line := 1.6) -> void:
 	for k in land.sides:
 		drawn.line(land.corners[k], land.corners[(k + 1) % land.sides], line, colour)
 	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.transform_format = MultiMesh.TRANSFORM_2D
 	many.mesh = drawn.mesh()
 	many.instance_count = all.size()
 	for i in all.size():
-		var at := land.centres[land.index_of(all[i])]
-		many.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(at.x, 0, at.y)))
-	var one := MultiMeshInstance3D.new()
+		many.set_instance_transform_2d(i, Transform2D(0.0, land.centres[land.index_of(all[i])]))
+	var one := MultiMeshInstance2D.new()
 	one.multimesh = many
 	_put(name_, one)
 
@@ -82,54 +80,49 @@ func ways(name_: String, all: Array, colour: Color, wide := 2.0) -> void:
 	_show(name_, drawn)
 
 
-## Whether another marked cell lies across the edge after corner `k` of a cell.
-func _shared(i: int, k: int, inside: Dictionary) -> bool:
-	var next := (k + 1) % land.sides
-	for m in 3:
-		var other := land.mates[(i * land.sides + k) * 3 + m]
-		if other < 0 or not inside.has(other):
-			continue
-		for n in 3:
-			if land.mates[(i * land.sides + next) * 3 + n] == other:
-				return true
-	return false
-
-
 func _show(name_: String, drawn: Drawn) -> void:
 	if drawn.verts.is_empty():
 		return
-	var one := MeshInstance3D.new()
+	var one := MeshInstance2D.new()
 	one.mesh = drawn.mesh()
 	_put(name_, one)
 
 
-func _put(name_: String, one: GeometryInstance3D) -> void:
-	one.material_override = _paint
-	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+func _put(name_: String, one: Node2D) -> void:
+	one.material = _paint
 	add_child(one)
 	_shown[name_] = one
 
 
 class Drawn:
 	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
+	var ways := PackedFloat32Array()
 	var uvs := PackedVector2Array()
 	var colours := PackedColorArray()
 	var index := PackedInt32Array()
 
-	func add(at: Vector2, way: Vector3, uv: Vector2, colour: Color) -> void:
-		verts.append(Vector3(at.x, 0.5, at.y))
-		normals.append(way)
+	func add(at: Vector2, way: Vector2, uv: Vector2, colour: Color) -> void:
+		verts.append(Vector3(at.x, at.y, 0.0))
+		ways.append_array([way.x, way.y])
 		uvs.append(uv)
 		colours.append(colour)
 
 	func line(from: Vector2, to: Vector2, wide: float, colour: Color) -> void:
-		var aside := (to - from).normalized().orthogonal()
+		var way := (to - from).normalized()
 		var first := verts.size()
 		for end: Vector2 in [from, to]:
 			for side: float in [-1.0, 1.0]:
-				add(end, Vector3(aside.x, 0, aside.y) * side, Vector2(side, wide), colour)
+				add(end, way, Vector2(side, wide), colour)
 		index.append_array([first, first + 1, first + 2, first + 1, first + 3, first + 2])
 
 	func mesh() -> ArrayMesh:
-		return MapLand._mesh(verts, normals, uvs, index, colours)
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = verts
+		arrays[Mesh.ARRAY_CUSTOM0] = ways
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_COLOR] = colours
+		arrays[Mesh.ARRAY_INDEX] = index
+		var made := ArrayMesh.new()
+		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		return made

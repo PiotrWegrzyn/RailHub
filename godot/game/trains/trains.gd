@@ -9,8 +9,9 @@ const Trial := preload("res://trains.gd")
 const Sound := preload("res://game/windows/kit/sound.gd")
 ## How far past the picture trains are asked for, in metres.
 const AHEAD := 80.0
-## From how many pixels a metre small parts and smoke show, and trains throw a shade.
-const FINE_FROM := 9.0
+## From how many pixels a metre small parts, of semaphores too, and smoke show, and trains throw a shade.
+## Seen from further off than the first, which is the look trial's, small parts break into dots.
+const FINE_FROM := 24.0
 const SMOKE_FROM := 1.0
 const SHADE_FROM := 1.1
 ## How high over the plain a train is pointed at, in metres, and how many pixels beside it still count.

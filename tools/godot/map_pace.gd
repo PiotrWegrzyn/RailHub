@@ -1,7 +1,8 @@
 extends SceneTree
-## How long a frame of the map takes at each zoom while it is dragged across, in milliseconds.
+## How long a frame of the map takes at each zoom while it is dragged across, in milliseconds. The variable
+## before the command has macOS give the keyboard back at once to whatever the user is typing in:
 ##
-##   godot --path godot --disable-vsync --resolution 1600x900 --position 9000,9000 \
+##   __CFBundleIdentifier=org.godotengine.godot godot --path godot --disable-vsync --resolution 1600x900 --position 9000,9000 \
 ##       --script ../tools/godot/map_pace.gd -- --start=own-1903 --at=124,140 [--spans=9000,4000] [--density=2]
 ##
 ## On a Retina MacBook the whole screen is --resolution 3024x1890 --density=2.
