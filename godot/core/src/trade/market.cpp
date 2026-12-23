@@ -108,14 +108,19 @@ bool Market::lay_out(const Constructions& built, const Kinds& kinds, const Ports
     return true;
 }
 
-void Market::lay_out_again(const Constructions& built, const Kinds& kinds, const Ports& ports, int year, const Gone& gone) {
+void Market::lay_out_again(const Constructions& built, const Kinds& kinds, const Ports& ports, int year,
+                           const std::vector<Gone>& gone) {
     version_ = built.version();
     year_ = year;
     Rows before;
-    for (const auto& [cell, kind] : gone) {
+    for (const Gone& one : gone) {
         Group& group = before.groups.emplace_back();
-        group.kind = kind;
-        group.cell = cell;
+        group.kind = one.kind;
+        group.cell = one.cell;
+        group.wants = {size_of(before.wants), size_of(before.wants) + size_of(one.needs)};
+        group.makes = {size_of(before.makes), size_of(before.makes) + size_of(one.goods)};
+        for (const Need need : one.needs) before.wants.emplace_back().need = need;
+        for (const Good good : one.goods) before.makes.emplace_back().good = good;
     }
     lay_out_after(before, built, kinds, ports, true);
 }
@@ -207,7 +212,7 @@ void Market::add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, co
     fill(group, kinds, ports, wants, makes);
     if (gone != nullptr) {  // a port took and gave what no other of its kind does
         for (int i = gone->wants.first; i < gone->wants.last; ++i)
-            found_or_added(wants, static_cast<std::size_t>(group.wants.first), before.wants[i].need, &Want::need).asks |= before.wants[i].asks;
+            found_or_added(wants, static_cast<std::size_t>(group.wants.first), before.wants[i].need, &Want::need).asks |= is_port(kind);
         for (int i = gone->makes.first; i < gone->makes.last; ++i)
             found_or_added(makes, static_cast<std::size_t>(group.makes.first), before.makes[i].good, &Make::good);
         group.wants.last = size_of(wants);
