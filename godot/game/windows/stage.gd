@@ -49,7 +49,6 @@ const WINDOWS := {
 	"month": "month_window.gd",
 	"goal": "goal_dialog.gd",
 	"land": "land_dialog.gd",
-	"gallery": "gallery.gd",
 }
 
 ## The windows telling of one place on the map, one of them open at a time.

@@ -79,9 +79,7 @@ func _company(ui: Rows) -> void:
 	ui.section("Anger", "People's anger with your company, raised by every building of theirs it moves aside")
 	var costs := "moving a building aside costs its plain price"
 	if choices.anger > 0:
-		costs = "moving a building aside costs %s times its price" % Words.figures(choices.dearer)
-		if choices.has("cools_to"):
-			costs += "%sfalls to %d on 1 January %d" % [Words.DOT, choices.cools_to, choices.cools_in]
+		costs = "moving a building aside costs %s times its price%sfalls to %d on 1 January %d" % [Words.figures(choices.dearer), Words.DOT, choices.cools_to, choices.cools_in]
 	var row := ui.row({"gap": 8})
 	row.pad(Icons.FROWN, 26.0)
 	row.text("Anger %d" % choices.anger, "bold", {"stand": "middle"})
