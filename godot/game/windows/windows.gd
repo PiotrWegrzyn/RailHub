@@ -154,10 +154,10 @@ func _flags() -> Dictionary:
 	return get_parent().get("flags") if get_parent().get("flags") is Dictionary else {}
 
 
-## What a save keeps besides the game itself: where the map is looked at, from how close, and the cards at
-## its edge.
+## What a save keeps besides the game itself: whether time stood still, where the map is looked at, from how
+## close, and the cards at its edge.
 func _keep() -> Dictionary:
-	var found := {"notes": JSON.from_native(notes.notes)}
+	var found := {"notes": JSON.from_native(notes.notes), "paused": Core.ask("game").paused}
 	var view := camera()
 	if view != null:
 		found.view = [view.target.x, view.target.z, view.span]

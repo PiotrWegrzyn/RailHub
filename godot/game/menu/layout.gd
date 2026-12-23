@@ -14,6 +14,8 @@ func _ready() -> void:
 	for part in ["map", "trains"]:
 		parts[part] = (load("res://game/%s/%s.tscn" % [part, part]) as PackedScene).instantiate()
 		add_child(parts[part])
+	for compass: Control in parts.map.find_children("*", "MapCompass", true, false):
+		compass.hide()
 
 
 func _process(delta: float) -> void:

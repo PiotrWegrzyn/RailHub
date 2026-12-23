@@ -362,8 +362,8 @@ func open_popup(field: Control, fill: Callable, typing := false) -> void:
 		made.start_typing()
 
 
-## A press beside the field typed in ends the typing, as Escape does before all else it does; a press on a
-## window brings it before the others.
+## A press beside the field typed in ends the typing, and so does Escape, which does nothing else then; a
+## press on a window brings it before the others.
 func _input(event: InputEvent) -> void:
 	var field := get_viewport().gui_get_focus_owner() as LineEdit
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
@@ -372,6 +372,7 @@ func _input(event: InputEvent) -> void:
 		_bring_forward(event.position)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and field != null:
 		field.release_focus()
+		get_viewport().set_input_as_handled()
 
 
 func _bring_forward(at: Vector2) -> void:
