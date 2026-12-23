@@ -41,8 +41,8 @@ func _play() -> void:
 	var tried := 0
 	var watched := 0.0
 	var over := false
-	while stage.guide != null and stage.guide.progress.step <= last:
-		if not is_instance_valid(_game.parts.windows) or _game.parts.windows != stage:
+	while not is_instance_valid(stage) or stage.guide != null and stage.guide.progress.step <= last:
+		if not is_instance_valid(stage) or _game.parts.windows != stage:
 			await _put_up_anew()
 			continue
 		var progress: Progress = stage.guide.progress
