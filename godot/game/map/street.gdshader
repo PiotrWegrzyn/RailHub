@@ -200,7 +200,8 @@ void fragment() {
 	}
 	if (from_street < CARRIAGE + WALK + 0.8) {
 		vec3 worn = vec3(1.0 - 0.3 * smoothstep(-0.35, 0.25, 0.3 - abs(from_street - CARRIAGE + 0.5) + 0.3 * (bumps(spot * 0.7) - 0.5)));
-		bool tarred = max(max(max(runs.x, runs.y), runs.z) & 7, int(max(leaves.x, leaves.y))) == ASPHALT;
+		ivec3 kinds = runs.xyz & ivec3(OVER_WATER - 1);
+		bool tarred = max(max(kinds.x, max(kinds.y, kinds.z)), int(max(leaves.x, leaves.y))) == ASPHALT;
 		pave(all, FLAGS, CARRIAGE + WALK - from_street, pixel, vec3(1.0));
 		if (tarred) {
 			pave(all, TAR, CARRIAGE - from_street, pixel, worn * mix(1.0, 0.86, smoothstep(0.55, 0.75, bumps(spot * 0.21 + 9.0))));

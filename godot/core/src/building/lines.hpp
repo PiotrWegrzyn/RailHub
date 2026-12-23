@@ -69,6 +69,7 @@ private:
     bool comes_in(Cell stop) const;
     std::vector<Track> joined(Cell cell, int point) const;
     bool is_open(const Track& piece, int point) const;
+    double short_by(const Track& piece, int point) const;
     Meets meets(const Track& piece, int point) const;
     int width_beyond(const Track& piece, int point) const;
     std::array<Sides, 2> ends_of(const Track& piece);
