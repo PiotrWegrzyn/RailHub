@@ -108,14 +108,19 @@ bool Market::lay_out(const Constructions& built, const Kinds& kinds, const Ports
     return true;
 }
 
-void Market::lay_out_again(const Constructions& built, const Kinds& kinds, const Ports& ports, int year, const Gone& gone) {
+void Market::lay_out_again(const Constructions& built, const Kinds& kinds, const Ports& ports, int year,
+                           const std::vector<Gone>& gone) {
     version_ = built.version();
     year_ = year;
     Rows before;
-    for (const auto& [cell, kind] : gone) {
+    for (const Gone& one : gone) {
         Group& group = before.groups.emplace_back();
-        group.kind = kind;
-        group.cell = cell;
+        group.kind = one.kind;
+        group.cell = one.cell;
+        group.wants = {size_of(before.wants), size_of(before.wants) + size_of(one.needs)};
+        group.makes = {size_of(before.makes), size_of(before.makes) + size_of(one.goods)};
+        for (const Need need : one.needs) before.wants.emplace_back().need = need;
+        for (const Good good : one.goods) before.makes.emplace_back().good = good;
     }
     lay_out_after(before, built, kinds, ports, true);
 }
@@ -144,14 +149,12 @@ void Market::lay_out_after(const Rows& before, const Constructions& built, const
     wants.reserve(before.wants.size());
     makes.reserve(before.makes.size());
     const Grid& grid = land_.grid();
-    const std::span<const Group> were = before.groups;
-    std::size_t first = 0;
+    Slice were;
     for (int flat = 0; flat < grid.count(); ++flat) {
         const Cell cell = grid.cell(flat);
-        std::size_t last = first;
-        while (last < were.size() && were[last].cell == cell) ++last;
-        add_all(cell, built, kinds, ports, keep_gone ? were.subspan(first, last - first) : std::span<const Group>());
-        first = last;
+        while (were.last < size_of(before.groups) && before.groups[were.last].cell == cell) ++were.last;
+        add_all(cell, built, kinds, ports, before, keep_gone ? were : Slice());
+        were.first = were.last;
     }
     keep_from(before);
     hold_back_new();
@@ -178,7 +181,7 @@ Market Market::apart(const std::vector<Cell>& cells, const Constructions& built,
     return found;
 }
 
-void Market::add_all(Cell cell, const Constructions& built, const Kinds& kinds, const Ports& ports, std::span<const Group> were) {
+void Market::add_all(Cell cell, const Constructions& built, const Kinds& kinds, const Ports& ports, const Rows& before, Slice were) {
     std::vector<std::pair<BuildingKind, int>> here;
     for (const Construction& one : built.at(cell)) {
         const auto* building = std::get_if<Building>(&one);
@@ -187,16 +190,18 @@ void Market::add_all(Cell cell, const Constructions& built, const Kinds& kinds, 
         if (same != here.end()) ++same->second;
         else here.emplace_back(building->kind, 1);
     }
-    for (const Group& was : were)
-        if (std::ranges::find(here, was.kind, &std::pair<BuildingKind, int>::first) == here.end()) {
+    std::map<BuildingKind, const Group*> gone;
+    for (int g = were.first; g < were.last; ++g)
+        if (const Group& was = before.groups[g]; std::ranges::find(here, was.kind, &std::pair<BuildingKind, int>::first) == here.end()) {
             here.emplace_back(was.kind, 0);
+            gone[was.kind] = &was;
             any_gone_ = true;
         }
     std::ranges::sort(here, {}, [](const auto& one) { return order_of(one.first); });
-    for (const auto& [kind, count] : here) add(kind, cell, count, kinds, ports);
+    for (const auto& [kind, count] : here) add(kind, cell, count, kinds, ports, before, count == 0 ? gone[kind] : nullptr);
 }
 
-void Market::add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports) {
+void Market::add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports, const Rows& before, const Group* gone) {
     const int at = size_of(groups);
     Group& group = groups.emplace_back();
     group.kind = kind;
@@ -205,6 +210,14 @@ void Market::add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, co
     group.count = count;
     group.rules = &kinds.of(kind, year_);
     fill(group, kinds, ports, wants, makes);
+    if (gone != nullptr) {  // a port took and gave what no other of its kind does
+        for (int i = gone->wants.first; i < gone->wants.last; ++i)
+            found_or_added(wants, static_cast<std::size_t>(group.wants.first), before.wants[i].need, &Want::need).asks |= is_port(kind);
+        for (int i = gone->makes.first; i < gone->makes.last; ++i)
+            found_or_added(makes, static_cast<std::size_t>(group.makes.first), before.makes[i].good, &Make::good);
+        group.wants.last = size_of(wants);
+        group.makes.last = size_of(makes);
+    }
     for (int i = group.wants.first; i < group.wants.last; ++i) wants[i].group = at;
     for (int i = group.makes.first; i < group.makes.last; ++i) makes[i].group = at;
     if (first_on_[group.spot] < 0) first_on_[group.spot] = at;
