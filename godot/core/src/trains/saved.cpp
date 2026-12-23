@@ -164,7 +164,9 @@ void Trains::load(const Dict& start) {
         schedule->rides_version = whole_of(one["rides_version"]);
         schedules_.kept(std::move(schedule));
     }
-    schedules_.held = schedules_.named(read["held"].text());
+    // A way none runs: a train's claims for one it has left are dropped as it next moves, though it may
+    // have none now.
+    const auto gone = std::make_shared<const Way>(std::vector<Point>(), std::vector<double>());
     for (const Value& one : read["trains"].list()) {
         auto made = std::make_unique<Train>();
         Train& train = *made;
@@ -196,7 +198,7 @@ void Trains::load(const Dict& start) {
             held.soft = claim[5].truth();
             train.claims.push_back(held);
         }
-        if (one["claims_for_path"].truth()) train.claims_for = train.path;
+        train.claims_for = one["claims_for_path"].truth() ? train.path : gone;
         train.cleared = one["cleared"].real();
         train.asked = whole_of(one["asked"]);
         train.lane = whole_of(one["lane"]);
@@ -232,7 +234,6 @@ void Trains::save(Dict& start) const {
                    {"queue", queue_},
                    {"bought", bought_},
                    {"schedules_made", schedules_.made()},
-                   {"held", schedules_.held != nullptr ? schedules_.held->name : ""},
                    {"schedules", listed(schedules_.all(), [&](const auto& one) { return as_value(*one, schedules_); })},
                    {"trains", listed(trains_, [&](const auto& one) {
                         return as_value(*one, network_.grid(), built().railway_version());

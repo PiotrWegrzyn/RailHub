@@ -15,7 +15,6 @@ def part(saved: SavedGame) -> dict[str, object]:
         "queue": railway.queue,
         "bought": railway._bought,
         "schedules_made": schedules._made,
-        "held": schedules.held,
         "schedules": [
             schedule_of(one) | {"planned": one.planned_for == schedules._planned_key(one)}
             for one in schedules.all

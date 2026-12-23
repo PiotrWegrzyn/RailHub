@@ -31,6 +31,8 @@ var quiet := false
 var _looks: Array[TrainLook] = []
 var _middles := PackedFloat32Array()
 var _shown := []
+var _edge := ShaderMaterial.new()
+var _box_edge := ShaderMaterial.new()
 var _smoke := MultiMesh.new()
 var _puffs := MultiMeshInstance3D.new()
 
@@ -41,6 +43,8 @@ func _ready() -> void:
 	if flags != null:
 		followed = flags.get("follow", "")
 		quiet = flags.has("quiet")
+	for paint: ShaderMaterial in [_edge, _box_edge]:
+		paint.shader = preload("res://game/trains/edge.gdshader")
 	_smoke.transform_format = MultiMesh.TRANSFORM_3D
 	_smoke.use_colors = true
 	var quad := QuadMesh.new()
@@ -81,7 +85,7 @@ func _process(_delta: float) -> void:
 		return
 	if drawn.known > _looks.size():
 		_make_looks()
-	TrainLook.edge(dots)
+	_draw_edges(dots)
 	var now := {}
 	for i in drawn.looks.size():
 		var look := _looks[drawn.looks[i]]
@@ -99,11 +103,17 @@ func _process(_delta: float) -> void:
 
 func _make_looks() -> void:
 	for about: Dictionary in Core.ask("train_looks", {"from": _looks.size()}):
-		var look := TrainLook.new(about)
+		var look := TrainLook.new(about, _edge, _box_edge)
 		look.visible = false
 		_looks.append(look)
 		_middles.append(look.middle)
 		add_child(look)
+
+
+## Makes the line round trains a pixel wide where a metre is so many; a box's normals point out of its corners.
+func _draw_edges(dots: float) -> void:
+	_edge.set_shader_parameter("wide", 1.0 / dots)
+	_box_edge.set_shader_parameter("wide", sqrt(3.0) / dots)
 
 
 ## Lays each engine's smoke back over the way it runs, a puff for every so many metres it has gone.
