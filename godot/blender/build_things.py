@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
+from estate_things import ESTATE_THINGS
 from PIL import Image
 
 from railroads.ui.pixel.art import garden_fences, lit_scene, market_things
@@ -209,6 +210,7 @@ def market_hall(s: Scene, look: int) -> None:
 MENDED: dict[str, Callable[..., None]] = {
     "park_things.bandstand": bandstand,
     "market_things.market_hall": market_hall,
+    **{kind: build for kind, (build, _, _) in ESTATE_THINGS.items()},
 }
 
 
@@ -259,7 +261,8 @@ def meshed(
             ring = ring[::-1]
         fan = cut(ring, way)
         sides = [(ring[fan], way)]
-        if not faces.sided[k]:
+        # The game's lofts turn a flat ring, such as a basin's rim, down as often as up.
+        if not faces.sided[k] or way[2] < -0.9999:
             sides.append((ring[fan][::-1], -way))
         plain = kind == Stuff.PLAIN or faces.flags[k] & CLEAR
         for points, out in sides:
@@ -397,7 +400,8 @@ class Thing(NamedTuple):
 
 
 def things() -> dict[str, Thing]:
-    """All there is: everything on plots but what lies flat, all who pass, the lamps along the streets and the skyscrapers."""
+    """All there is: everything on plots but what lies flat, all who pass, what an estate has of its own, the lamps along the streets and
+    the skyscrapers."""
     found = {}
     for kind, one in PLOT_THINGS.items():
         if not one.flat:
@@ -406,6 +410,8 @@ def things() -> dict[str, Thing]:
             }
     for kind, one in PASSERS.items():
         found |= {f"{kind}_{look}": Thing(one.build, look) for look in range(one.looks)}
+    for kind, (_, looks, size) in ESTATE_THINGS.items():
+        found |= {f"{kind}_{look}": Thing(kind, look, size) for look in range(looks)}
     lamps = {"gas": "street_lamps.gas_lamp", **LIGHTS}
     found |= {f"lamp_{kind}_0": Thing(build, None) for kind, build in lamps.items()}
     return found | {f"{kind}_0": Thing(build, None, px=TOWER_PX) for kind, build in TOWERS.items()}

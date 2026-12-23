@@ -1,4 +1,5 @@
-"""Lays out the example districts of the Godot trial: two kinds for every age a town goes through, from a village to a big city.
+"""Lays out the example districts of the Godot trial: two kinds for every age a town goes through, from a village to a city of
+blocks of flats.
 
 They are laid as the game lays its own (`railroads.ui.pixel.plot_layouts`): a road along every edge of a cell, homes along it and
 gardens, a green, a market, a park or a square in what is left. All stand on a map of their own, `districts.json`, on both sides of
@@ -22,10 +23,12 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import district_kit
 from district_cities import city_avenue, city_square, town_garden, town_square
+from district_flats import city_flats, estate
 from district_kit import CELL, HARD, SOFT, District
 from district_orchard import SORTS, orchard
 from district_towns import small_town_market, small_town_park
 from district_villages import village_along_a_lane, village_round_a_green
+from estate_things import ESTATE_THINGS
 
 from railroads.ui.pixel.art.plot_things import PLOT_THINGS
 from railroads.ui.pixel.art.street_life import LIGHTS, PASSERS
@@ -35,9 +38,16 @@ STAGES = (
     (small_town_market, small_town_park),
     (town_square, town_garden),
     (city_square, city_avenue),
+    (city_flats, estate),
 )
 """The two kinds of every age, from a village on."""
-PLACES = (((18, 8), (19, 4)), ((15, 8), (16, 4)), ((12, 8), (10, 4)), ((7, 8), (7, 4)))
+PLACES = (
+    ((18, 8), (19, 4)),
+    ((15, 8), (16, 4)),
+    ((12, 8), (10, 4)),
+    ((7, 8), (7, 4)),
+    ((4, 8), (4, 4)),
+)
 """Where each stands, below and above the line the trial's trains run along (`main.gd`): the bigger a town, the bigger its station."""
 FIELDS = {
     "farm": ((20, 8), (21, 9), (18, 10), (21, 4), (20, 2), (22, 5)),
@@ -51,6 +61,7 @@ def table() -> dict[str, int]:
     """How many looks each kind of thing has."""
     looks = {kind: thing.looks for kind, thing in PLOT_THINGS.items()}
     looks |= {kind: one.looks for kind, one in PASSERS.items() if kind not in looks}
+    looks |= {kind: many for kind, (_, many, _) in ESTATE_THINGS.items()}
     return looks | {f"lamp_{kind}": 1 for kind in ("gas", *LIGHTS)}
 
 

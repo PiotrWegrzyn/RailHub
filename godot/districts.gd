@@ -43,7 +43,7 @@ func stand(scene: Node3D, path: String) -> void:
 	raised.render_priority = -3
 	var water := ShaderMaterial.new()
 	water.shader = load("res://shaders/pond.gdshader")
-	water.render_priority = -3
+	water.render_priority = -2
 	for one: Dictionary in data.districts:
 		_ground(one, cover)
 		for ring: Array in one.ponds:
@@ -168,7 +168,7 @@ func _pond(ring: Array, water: Material) -> void:
 				st.set_color(Color(corner[1][1], 0.5 + 0.5 * (q - middle).dot(Vector2(1, -1)) / reach, 0))
 				st.set_uv2(q)
 				st.set_normal(Vector3.UP)
-				st.add_vertex(_spot(q.x, q.y, 0.05))
+				st.add_vertex(_spot(q.x, q.y, 0.05 + float(ring[0][2])))
 	_show(st.commit(), water)
 
 
