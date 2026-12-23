@@ -11,6 +11,7 @@ uniform sampler2D meadow_colours : source_color, filter_linear, repeat_disable;
 uniform sampler2D meadow_state : filter_linear, repeat_disable;
 uniform sampler2D meadow_nap : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D meadow_tufts : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D meadow_stalks : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D meadow_blooms : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec2 meadow_lo = vec2(0.0);
 uniform vec2 meadow_size = vec2(1.0);
@@ -69,6 +70,21 @@ float grid_lines(vec2 p) {
 	return left * left;
 }
 
+/// Lays what grows on a patch over the ground, of whose colour `land` it is, where its own number is less than how much of it
+/// grows there. `dot_size` is how many metres a pixel is wide.
+void overgrow(vec4 tuft, float many, vec3 land, float dot_size, inout vec3 c, inout vec2 light) {
+	if (tuft.a < 0.002) {
+		return;
+	}
+	float cover = tuft.a * smoothstep(0.0, 0.14, many - tuft.b / tuft.a) * meadow_far;
+	// they lie one over another by how common they are, not by which stands behind, so a little too much of their shade shows; and
+	// from further off their tips and their feet run together, so they are drawn apart
+	float lit = 0.07 + 0.95 * tuft.r / tuft.a * MOST;
+	lit = max(mix(lit, 1.45 * lit - 0.18, smoothstep(0.05, 0.20, dot_size)), 0.05);
+	light = mix(light, vec2(lit), cover);
+	c = mix(c, mix(land * DEEP * blade_tint(vec2(lit)), STRAW, tuft.g / tuft.a), cover);
+}
+
 Turf turf(vec2 p) {
 	vec2 on = (p - meadow_lo) / meadow_size;
 	vec4 land = texture(meadow_colours, on);
@@ -86,28 +102,18 @@ Turf turf(vec2 p) {
 	vec3 c = land.rgb * blade_tint(light);
 	if (meadow_far > 0.0) {
 		vec2 patch = q / PATCH;
-		vec4 tuft = texture(meadow_tufts, patch, -0.4);
-		// how many metres a pixel is wide
 		float dot_size = length(vec2(dFdx(q.x), dFdy(q.x)));
-		if (tuft.a > 0.002) {
-			float own = tuft.b / tuft.a;
-			float there = smoothstep(0.0, 0.14, (own > 0.5 ? state.g : state.r) - fract(own * 2.0)) * meadow_far;
-			float cover = tuft.a * there;
-			// seen from afar, the shade among the tufts is less than black, and from further off their tips and their feet run
-			// together, so they are drawn apart
-			float lit = tuft.r / tuft.a * MOST;
-			lit = max(mix(0.18 + 0.95 * lit, 1.45 * lit - 0.18, smoothstep(0.05, 0.20, dot_size)), 0.05);
-			light = mix(light, vec2(lit), cover);
-			c = mix(c, mix(land.rgb * DEEP * blade_tint(vec2(lit)), STRAW, tuft.g / tuft.a), cover);
-		}
+		overgrow(texture(meadow_tufts, patch, -0.4), state.r, land.rgb, dot_size, c, light);
+		overgrow(texture(meadow_stalks, patch, -0.4), state.g, land.rgb, dot_size, c, light);
 		vec4 bloom = texture(meadow_blooms, patch, -0.7);
 		if (bloom.a > 0.002) {
 			float own = bloom.g / bloom.a;
 			float there = smoothstep(0.0, 0.14, state.b - own) * meadow_far;
 			// each posy still shows when it is a dot, but whole meadows do not turn the colour of their flowers from further off
-			float cover = min(bloom.a * mix(2.4, 1.1, smoothstep(0.28, 0.75, dot_size)), 1.0) * there;
+			float afar = smoothstep(0.036, 0.09, dot_size);
+			float cover = min(bloom.a * mix(1.5, mix(2.4, 1.1, smoothstep(0.28, 0.75, dot_size)), afar), 1.0) * there;
 			c = mix(c, bloom_colour(state.a + 0.1 * (own - 0.5)), cover);
-			light = mix(light, bloom.r / bloom.a * 1.8 * LIT * BLOOMING, cover);
+			light = mix(light, bloom.r / bloom.a * 1.8 * mix(1.0, LIT, afar) * BLOOMING, cover);
 		}
 	}
 	if (grid_on) {
