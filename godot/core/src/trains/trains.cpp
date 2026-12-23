@@ -5,6 +5,7 @@
 
 #include "../building/building.hpp"
 #include "../money/boards.hpp"
+#include "../money/company.hpp"
 #include "../money/money.hpp"
 #include "../money/prices.hpp"
 #include "../sums.hpp"
@@ -21,6 +22,7 @@ Trains::~Trains() = default;
 
 Boards& Trains::boards() const { return game_.module<Boards>(); }
 Money& Trains::money() const { return game_.module<Money>(); }
+Company& Trains::company() const { return game_.module<Company>(); }
 Stations& Trains::stations() const { return game_.module<Works>().stations(); }
 Trade& Trains::trade() const { return game_.module<Trade>(); }
 
@@ -63,12 +65,10 @@ double Trains::crew_wages() const {
     return crew * crew_wage(boards().era());
 }
 
-void Trains::delivered(Good good) { ++delivered_[boards().year()][good]; }
-
-// Until the towns are in the core, stations keep the towns the start gave them.
-bool Trains::same_town(Cell one, Cell other) const {
-    const auto town = towns_.find(one), there = towns_.find(other);
-    return town != towns_.end() && there != towns_.end() && town->second != 0 && town->second == there->second;
+double Trains::prices() const {
+    double found = 0.0;
+    for (const auto& train : trains_) found += train->engine->price;
+    return found;
 }
 
 Train* Trains::named(std::string_view name) const {

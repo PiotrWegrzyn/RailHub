@@ -6,6 +6,7 @@
 #include <tuple>
 
 #include "../building/building.hpp"
+#include "../money/company.hpp"
 #include "../money/money.hpp"
 #include "../sums.hpp"
 #include "../tables.hpp"
@@ -53,14 +54,14 @@ void Calls::arrive(Train& train, const Stop& stop) {
                                          Trains::fare_factor(engine, car.good) * trade.facility_pay(stop.cell, car.good),
                                      name_of(car.good));
                 car.empty(load);
-                trains_.delivered(car.good);
+                trains_.company().deliver(car.good);
                 continue;
             }
             const double unloaded = std::min(load, store.room(car.good));
             if (unloaded <= 0) continue;
             store.put(stop.cell, car.good, car.empty(unloaded));
             store.moved().unloaded.add(car.good, unloaded);
-            trains_.delivered(car.good);
+            trains_.company().deliver(car.good);
             trade.hand_out_now(stop.cell, car.good, unloaded);
         }
     }
@@ -106,7 +107,7 @@ std::optional<Cell> Calls::next_cell(const Train& train, const Stop& stop) const
 bool Calls::boards(const Train& train, const Stop& stop, Good good) const {
     if (!is_traveller(good)) return true;
     const auto onward = next_cell(train, stop);
-    return !onward || !trains_.same_town(stop.cell, *onward);
+    return !onward || !trains_.trade().same_town(stop.cell, *onward);
 }
 
 bool Calls::waits_for_any(const Train& train, const Stop& stop) const {

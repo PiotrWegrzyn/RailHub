@@ -3,8 +3,7 @@
 // asked for their way first going first; at a stop it unloads, loads and sets off again.
 #pragma once
 
-#include <array>
-#include <map>
+#include <set>
 #include <memory>
 #include <optional>
 #include <string>
@@ -12,7 +11,6 @@
 #include <vector>
 
 #include "../game.hpp"
-#include "../money/by.hpp"
 #include "../trade/store.hpp"
 #include "calls.hpp"
 #include "network.hpp"
@@ -24,6 +22,7 @@
 namespace rail {
 
 class Boards;
+class Company;
 class Money;
 class Stations;
 class Trade;
@@ -49,8 +48,7 @@ public:
     // How much more of each good the trains waiting to load at a station can take on.
     Tally<Good> room_at(Cell station);
     double crew_wages() const;  // a month
-    // How many cars of each good trains unloaded each year.
-    const std::map<int, By<Good, int>>& delivered() const { return delivered_; }
+    double prices() const;      // of all the engines, new
 
     // ---- the trains
 
@@ -93,7 +91,6 @@ public:
     double way_months(const Engine& engine, Cell here, Cell there);
     // The cell of a station a train coming from one stop and going on to another pulls into.
     Cell arrival_platform(Cell before, Cell station, Cell after, const Engine& engine);
-    bool same_town(Cell one, Cell other) const;
 
     // Where a train is, so far behind its front, and which way it faces; nothing where it is off the
     // map or still inside the stop it left.
@@ -108,10 +105,10 @@ public:
     const Constructions& built() const { return game_.built; }
     Boards& boards() const;
     Money& money() const;
+    Company& company() const;
     Stations& stations() const;
     Trade& trade() const;
 
-    void delivered(Good good);
     int next_in_queue() { return ++queue_; }
 
 private:
@@ -153,8 +150,6 @@ private:
     int asks_ = 0;    // how many times a train has had to queue for the way on
     int queue_ = 0;   // the last place given in the queues of trains waiting to load
     int bought_ = 0;
-    std::map<int, By<Good, int>> delivered_;
-    std::map<Cell, int> towns_;
 };
 
 }  // namespace rail
