@@ -8,19 +8,11 @@
 
 namespace rail {
 
-namespace {
-
 std::optional<Ends> ends_of(const Args& args) {
     const Value* given = args.find("ends");
     if (given == nullptr) return std::nullopt;
     const int one = static_cast<int>((*given)[0].integer()), other = static_cast<int>((*given)[1].integer());
     return Ends{std::min(one, other), std::max(one, other)};
-}
-
-Value as_ends(Ends ends) { return List{ends[0], ends[1]}; }
-
-BulldozeFilter only_of(const Args& args) {
-    return args.truth("only_track") ? BulldozeFilter::TRACKS : BulldozeFilter::EVERYTHING;
 }
 
 TrackWish wish_of(const Args& args) {
@@ -32,6 +24,14 @@ TrackWish wish_of(const Args& args) {
     return wish;
 }
 
+namespace {
+
+Value as_ends(Ends ends) { return List{ends[0], ends[1]}; }
+
+BulldozeFilter only_of(const Args& args) {
+    return args.truth("only_track") ? BulldozeFilter::TRACKS : BulldozeFilter::EVERYTHING;
+}
+
 }  // namespace
 
 void Works::enter_building(Api& api) {
@@ -41,6 +41,9 @@ void Works::enter_building(Api& api) {
                     {"problem", quote.problem},
                     {"moved", quote.moved},
                     {"angering", quote.angering},
+                    {"leaving", listed(quote.leaving, [](const Building& one) {
+                         return Dict{{"cell", one.cell}, {"kind", name_of(one.kind)}};
+                     })},
                     {"affordable", quote.price && game_.module<Money>().can_afford(*quote.price)}};
     };
 
@@ -64,6 +67,7 @@ void Works::enter_building(Api& api) {
                                                        {"maglev", kind.maglev},      {"over_track", kind.over_track}};
                                        })},
                     {"anger", anger_},
+                    {"anger_each", table("anger", "ANGER_PER_BUILDING")},
                     {"dearer", surcharge(anger_)}};
     });
     api.question("track_quote", [this, told](const Args& args) -> Value {

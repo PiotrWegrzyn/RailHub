@@ -1,0 +1,395 @@
+class_name MapLand
+extends Node3D
+## The land of the map in chunks of cells, each one mesh: plains, hills each with a round top of its own,
+## mountains of bare rock, water, and minor rivers as bands over it. Land something is built on lies level.
+## How the lands run into each other is worked out where cells meet at their corners, so nothing here
+## knows how many of them a cell has.
+
+const CHUNK := 16
+const GROUND: Shader = preload("res://game/map/ground.gdshader")
+const STREAM: Shader = preload("res://game/map/stream.gdshader")
+## How finely the ground of a hill and of a mountain is cut, from the middle of a cell to its edge.
+const HILL_CUTS := 5
+const ROCK_CUTS := 7
+const STREAM_WIDE := 4.0
+const STREAM_BANK := 7.5
+
+const DRY_LAND := 0
+const WOODED := 2
+const HILLS := 1
+const MOUNTAINS := 2
+
+var cols := 0
+var rows := 0
+var many := 0
+var sides := 0
+## The middle of every cell, and its corners from there, in metres.
+var centres := PackedVector2Array()
+var corners := PackedVector2Array()
+var mates := PackedInt32Array()
+var terrain := PackedInt32Array()
+var relief := PackedInt32Array()
+var wooded := PackedByteArray()
+## How much wood, dry land, rock and water there is in a cell.
+var lands := PackedColorArray()
+var streams := PackedInt32Array()
+var warmth := PackedFloat32Array()
+var locked := PackedByteArray()
+var level := PackedByteArray()
+var town := PackedByteArray()
+var peaks := PackedFloat32Array()
+var ground := ShaderMaterial.new()
+var _ways := PackedVector2Array()
+var _brook := ShaderMaterial.new()
+var _rough := FastNoiseLite.new()
+var _chunks := {}
+## Chunks to lay anew, those in hand now and the rest in their order, the nearest to `looked_at` last.
+var _dirty := {}
+var _laying := {}
+var _next := []
+## The place in the middle of the picture, in metres.
+var looked_at := Vector2.ZERO
+var _jobs := MapJobs.new()
+
+
+func _init() -> void:
+	_rough.seed = 7
+	_rough.frequency = 1.0 / 55.0
+	_rough.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_rough.fractal_octaves = 3
+	var nap: Texture2D = load("res://textures/meadow_nap.png")
+	var rough := MapLook.noise()
+	ground.shader = GROUND
+	_brook.shader = STREAM
+	for one: ShaderMaterial in [ground, _brook]:
+		one.set_shader_parameter("meadow_nap", nap)
+		one.set_shader_parameter("rough", rough)
+		one.set_shader_parameter("meadow_turn", -GameView.YAW)
+	_brook.render_priority = -4
+
+
+## Reads the whole land anew; every chunk is laid again.
+func read() -> void:
+	var land := Core.land()
+	cols = land.grid.cols
+	rows = land.grid.rows
+	many = cols * rows
+	var flat := PackedFloat32Array(land.centres)
+	centres.resize(many)
+	for i in many:
+		centres[i] = Vector2(flat[2 * i], flat[2 * i + 1]) * Core.METRES
+	corners = Core.points("corners")
+	for k in corners.size():
+		corners[k] *= Core.METRES
+	sides = corners.size()
+	_ways = Core.points("edge_normals")
+	for k in _ways.size():
+		_ways[k] *= Core.METRES / 2.0
+	mates = PackedInt32Array(land.corner_mates)
+	var layers: Dictionary = land.layers
+	terrain = PackedInt32Array(layers.terrain)
+	relief = PackedInt32Array(layers.relief)
+	streams = PackedInt32Array(layers.stream)
+	var plants := PackedInt32Array(layers.vegetation)
+	var heat := PackedInt32Array(layers.temperature)
+	locked.resize(many)
+	locked.fill(0)
+	if land.locked != null:
+		for i in many:
+			locked[i] = land.locked[i]
+	for array: PackedByteArray in [level, town, wooded]:
+		array.resize(many)
+	level.fill(0)
+	town.fill(0)
+	lands.resize(many)
+	warmth.resize(many)
+	peaks.resize(many)
+	for i in many:
+		var wet := terrain[i] != 0
+		var rock := not wet and relief[i] == MOUNTAINS
+		var wood := not wet and not rock and plants[i] == WOODED
+		wooded[i] = int(wood)
+		lands[i] = Color(float(wood), float(not wet and plants[i] == DRY_LAND), float(rock), float(wet))
+		warmth[i] = [-1.0, 0.0, 1.0][heat[i]]
+		var chance := Vector2(centres[i].x * 0.731, centres[i].y * 0.917)
+		peaks[i] = 34.0 + 34.0 * _chance(chance) if rock else 7.5 + 6.5 * _chance(chance)
+	for x in range(0, cols, CHUNK):
+		for y in range(0, rows, CHUNK):
+			_dirty[Vector2i(x, y) / CHUNK] = true
+
+
+static func _chance(p: Vector2) -> float:
+	return absf(fmod(sin(p.x * 12.9898 + p.y * 78.233) * 43758.5453, 1.0))
+
+
+## The part of the plain the map takes, in metres.
+func bounds() -> Rect2:
+	return Rect2(centres[0], centres[many - 1] - centres[0])
+
+
+func index_of(cell: Vector2i) -> int:
+	return cell.y * cols + cell.x
+
+
+## Tells which cells have something built on them, so that they lie level, which are of a town, and which
+## have their wood cleared. Gives whether that changed.
+func build_on(cell: Vector2i, stands: bool, in_town: bool, cleared: bool) -> bool:
+	var i := index_of(cell)
+	var wood := float(wooded[i] != 0 and not cleared)
+	if level[i] == int(stands) and town[i] == int(in_town) and lands[i].r == wood:
+		return false
+	level[i] = int(stands)
+	town[i] = int(in_town)
+	lands[i].r = wood
+	_dirty[cell / CHUNK] = true
+	for k in range(i * sides * 3, (i + 1) * sides * 3):
+		if mates[k] >= 0:
+			@warning_ignore("integer_division")
+			_dirty[Vector2i(mates[k] % cols, mates[k] / cols) / CHUNK] = true
+	return true
+
+
+## Whether the ground rises there; a minor river runs through a level valley between the hills.
+func _rises(i: int) -> bool:
+	return level[i] == 0 and terrain[i] == 0 and (relief[i] == MOUNTAINS or (relief[i] == HILLS and streams[i] == 0))
+
+
+## How high the ground stands over the plain at a place, in metres, in a cell known to hold it.
+func height(i: int, p: Vector2) -> float:
+	if not _rises(i):
+		return 0.0
+	if relief[i] == HILLS:
+		return _hill(i, p - centres[i])
+	var off := p - centres[i]
+	for k in sides:
+		var a := corners[k]
+		var b := corners[(k + 1) % sides]
+		var det := a.cross(b)
+		var u := off.cross(b) / det
+		var v := a.cross(off) / det
+		if u >= -1e-4 and v >= -1e-4:
+			var foot_a := _corner_height(i, k)
+			var foot_b := _corner_height(i, (k + 1) % sides)
+			return _craggy(p, peaks[i] * (1.0 - u - v) + foot_a * u + foot_b * v)
+	return 0.0
+
+
+func _hill(i: int, off: Vector2) -> float:
+	var top := peaks[i]
+	var aside := Vector2(_chance(centres[i]) - 0.5, _chance(centres[i].orthogonal()) - 0.5) * 9.0
+	var far := (off - aside).length() / 31.0
+	return 0.0 if far >= 1.0 else top * (1.0 - far * far * (3.0 - 2.0 * far))
+
+
+func _craggy(p: Vector2, up: float) -> float:
+	return maxf(0.0, up + (_rough.get_noise_2dv(p) - 0.1) * minf(up, 24.0) * 0.75)
+
+
+## Mountains stand as high at a corner as those that meet there, and come down to nothing beside other land.
+func _corner_height(i: int, k: int) -> float:
+	var sum := peaks[i]
+	var met := 1
+	for m in range((i * sides + k) * 3, (i * sides + k) * 3 + 3):
+		var other := mates[m]
+		if other < 0:
+			continue
+		if relief[other] != MOUNTAINS or level[other] != 0 or terrain[other] != 0:
+			return 0.0
+		sum += peaks[other]
+		met += 1
+	return 0.72 * sum / met
+
+
+## How much of each land there is at a corner of a cell.
+func corner_lands(i: int, k: int) -> Color:
+	var sum := lands[i]
+	var met := 1.0
+	for m in range((i * sides + k) * 3, (i * sides + k) * 3 + 3):
+		if mates[m] >= 0:
+			sum += lands[mates[m]]
+			met += 1.0
+	return sum / met
+
+
+## How much of what meets at a corner of a cell is a town.
+func _corner_town(i: int, k: int) -> float:
+	var sum := float(town[i])
+	var met := 1.0
+	for m in range((i * sides + k) * 3, (i * sides + k) * 3 + 3):
+		if mates[m] >= 0:
+			sum += town[mates[m]]
+			met += 1.0
+	return sum / met
+
+
+func _process(_delta: float) -> void:
+	if not _dirty.is_empty():
+		_next = _dirty.keys()
+		var middle := looked_at / (centres[many - 1] / Vector2(cols, rows)) / CHUNK - Vector2.ONE / 2.0
+		_next.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return middle.distance_squared_to(a) > middle.distance_squared_to(b))
+	while not _next.is_empty() and _jobs.room() > 0 and not _laying.has(_next[-1]):
+		var key: Vector2i = _next.pop_back()
+		_dirty.erase(key)
+		_laying[key] = true
+		_jobs.start(_lay.bind(key))
+	for one: Array in _jobs.taken():
+		_laying.erase(one[0])
+		_show(one[0], one[1], one[2])
+
+
+func _exit_tree() -> void:
+	_jobs.finish()
+
+
+func _show(key: Vector2i, land: ArrayMesh, brooks: ArrayMesh) -> void:
+	if not _chunks.has(key):
+		var pair := [MeshInstance3D.new(), MeshInstance3D.new()]
+		pair[0].material_override = ground
+		pair[1].material_override = _brook
+		for one: MeshInstance3D in pair:
+			one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(one)
+		_chunks[key] = pair
+	_chunks[key][0].mesh = land
+	_chunks[key][1].mesh = brooks
+
+
+## One chunk's ground, on a thread of its own.
+func _lay(key: Vector2i) -> Array:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colours := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var heats := PackedVector2Array()
+	var index := PackedInt32Array()
+	var brook := [PackedVector3Array(), PackedVector2Array(), PackedInt32Array()]
+	for y in range(key.y * CHUNK, mini((key.y + 1) * CHUNK, rows)):
+		for x in range(key.x * CHUNK, mini((key.x + 1) * CHUNK, cols)):
+			var i := y * cols + x
+			var own := lands[i]
+			var here := centres[i]
+			var shade := float(locked[i])
+			var trodden := float(town[i])
+			var cuts := 1
+			if _rises(i):
+				cuts = HILL_CUTS if relief[i] == HILLS else ROCK_CUTS
+			var met := PackedColorArray()
+			for k in sides:
+				met.append(corner_lands(i, k))
+			if cuts == 1:
+				var first := verts.size()
+				verts.append(Vector3(here.x, 0, here.y))
+				colours.append(own)
+				for k in sides:
+					verts.append(Vector3(here.x + corners[k].x, 0, here.y + corners[k].y))
+					colours.append(met[k])
+					index.append_array([first, first + 1 + k, first + 1 + (k + 1) % sides])
+				for k in sides + 1:
+					normals.append(Vector3.UP)
+					uvs.append(Vector2(trodden if k == 0 else _corner_town(i, k - 1), shade))
+					heats.append(Vector2(warmth[i], 0))
+			else:
+				for k in sides:
+					var a := corners[k]
+					var b := corners[(k + 1) % sides]
+					var first := verts.size()
+					var foot_a := 0.0
+					var foot_b := 0.0
+					var rocky := relief[i] == MOUNTAINS
+					if rocky:
+						foot_a = _corner_height(i, k)
+						foot_b = _corner_height(i, (k + 1) % sides)
+					var heights := PackedFloat32Array()
+					for m in cuts + 1:
+						for n in cuts + 1 - m:
+							var u := float(m) / cuts
+							var v := float(n) / cuts
+							var off := a * u + b * v
+							var p := here + off
+							var up := 0.0
+							if rocky:
+								up = _craggy(p, peaks[i] * (1.0 - u - v) + foot_a * u + foot_b * v)
+							else:
+								up = _hill(i, off)
+							heights.append(up)
+							verts.append(Vector3(p.x, up, p.y))
+							colours.append(own * (1.0 - u - v) + met[k] * u + met[(k + 1) % sides] * v)
+							uvs.append(Vector2(0, shade))
+							heats.append(Vector2(warmth[i], 0))
+							var e := 1.5
+							var dx := 0.0
+							var dz := 0.0
+							if rocky:
+								# the slope of the plane between the middle and two corners, and of the crags on it
+								var det := a.cross(b)
+								var rise_a := foot_a - peaks[i]
+								var rise_b := foot_b - peaks[i]
+								dx = (rise_a * b.y - rise_b * a.y) / det + (_rough.get_noise_2d(p.x + e, p.y) - _rough.get_noise_2d(p.x - e, p.y)) / (2.0 * e) * minf(up, 24.0) * 0.75
+								dz = (rise_b * a.x - rise_a * b.x) / det + (_rough.get_noise_2d(p.x, p.y + e) - _rough.get_noise_2d(p.x, p.y - e)) / (2.0 * e) * minf(up, 24.0) * 0.75
+							else:
+								dx = (_hill(i, off + Vector2(e, 0)) - _hill(i, off - Vector2(e, 0))) / (2.0 * e)
+								dz = (_hill(i, off + Vector2(0, e)) - _hill(i, off - Vector2(0, e))) / (2.0 * e)
+							normals.append(Vector3(-dx, 1.0, -dz).normalized())
+					var row := first
+					for m in cuts:
+						var long := cuts + 1 - m
+						for n in long - 1:
+							index.append_array([row + n, row + long + n, row + n + 1])
+							if n < long - 2:
+								index.append_array([row + n + 1, row + long + n, row + long + n + 1])
+						row += long
+			if streams[i] != 0 and terrain[i] == 0:
+				_run_brook(i, brook)
+	var land := _mesh(verts, normals, uvs, index, colours, heats)
+	var brooks: ArrayMesh = null
+	if not brook[0].is_empty():
+		var up := PackedVector3Array()
+		up.resize(brook[0].size())
+		up.fill(Vector3.UP)
+		brooks = _mesh(brook[0], up, brook[1], brook[2])
+	return [key, land, brooks]
+
+
+## A minor river through a cell: from one edge it crosses to the next in one bend, or up to its spring.
+func _run_brook(i: int, brook: Array) -> void:
+	var outs: Array[Vector2] = []
+	for k in _ways.size():
+		if streams[i] >> k & 1:
+			outs.append(_ways[k])
+	var bend := Vector2(_chance(centres[i]) - 0.5, _chance(centres[i] + Vector2(3, 5)) - 0.5) * 16.0
+	if outs.size() == 2:
+		_band(i, outs[0], outs[0] * 0.45 + bend, outs[1] * 0.45 + bend, outs[1], brook)
+		return
+	for out in outs:
+		_band(i, out, out * 0.5 + bend, bend * 0.5, Vector2.ZERO, brook)
+
+
+func _band(i: int, a: Vector2, b: Vector2, c: Vector2, d: Vector2, brook: Array) -> void:
+	const STEPS := 12
+	for n in STEPS + 1:
+		var t := float(n) / STEPS
+		var at := centres[i] + a.bezier_interpolate(b, c, d, t)
+		var way := a.bezier_derivative(b, c, d, clampf(t, 0.02, 0.98)).normalized().orthogonal()
+		var first: int = brook[0].size()
+		for side: float in [-1.0, 1.0]:
+			var p := at + way * side * STREAM_BANK
+			brook[0].append(Vector3(p.x, 0.05, p.y))
+			brook[1].append(Vector2(side * STREAM_BANK, STREAM_WIDE))
+		if n < STEPS:
+			brook[2].append_array([first, first + 1, first + 2, first + 1, first + 3, first + 2])
+
+
+static func _mesh(verts: PackedVector3Array, normals: PackedVector3Array, uvs: PackedVector2Array, index: PackedInt32Array, colours := PackedColorArray(), more := PackedVector2Array()) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = index
+	if not colours.is_empty():
+		arrays[Mesh.ARRAY_COLOR] = colours
+	if not more.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV2] = more
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh

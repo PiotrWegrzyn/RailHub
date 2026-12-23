@@ -4,10 +4,12 @@
 // first the one its station has no more room for.
 #pragma once
 
+#include <array>
 #include <optional>
 #include <utility>
 #include <vector>
 
+#include "../money/by.hpp"
 #include "../trade/store.hpp"
 #include "train.hpp"
 
@@ -44,35 +46,62 @@ public:
     };
     std::vector<std::pair<std::size_t, std::vector<Gathered>>> gathering(Train& train);
 
+    // Which of its cars a train standing at a stop waits to fill, and which stay behind there; those of
+    // a train that waits for none are all left out.
+    void look_over(const Train& train, const Stop& stop, std::vector<char>& waited, std::vector<char>& left) const;
+
     // Where the cars taken on at a stop are bound: the next that isn't only for refuelling.
     std::optional<Cell> next_cell(const Train& train, const Stop& stop) const;
     bool boards(const Train& train, const Stop& stop, Good good) const;
 
 private:
+    // Some of the goods of a car of several.
+    struct Few {
+        std::array<Good, 4> goods{};
+        std::size_t count = 0;
+        void push_back(Good good) { goods.at(count++) = good; }
+        bool empty() const { return count == 0; }
+        const Good* begin() const { return goods.data(); }
+        const Good* end() const { return goods.data() + count; }
+    };
     // A car still choosing what to take, with those of its goods the engine can pull it full of.
     struct Room {
         std::size_t car;
-        std::vector<Good> goods;
+        Few goods;
     };
     using Rooms = std::vector<Room>;
 
     std::vector<char> waited_for(const Train& train, const Stop& stop) const;  // by car
     Rooms rooms(const Train& train, const Stop& stop) const;
-    static const std::vector<Good>* fitting(const Rooms& rooms, std::size_t car);
+    static const Few* fitting(const Rooms& rooms, std::size_t car);
     static double pulled(const Train& train, const Rooms& rooms);
     static double room(double tonnes, const Car& car, double most);
     double size(const Train& train, const Car& car, Good good) const;
-    double ahead(const Train& train, const Stop& stop, Good good);
-    double takes(const Train& train, const Stop& stop, Good good);
+    // A train waiting to load at a stop, with what it has room for; its cars don't change while another
+    // one loads.
+    struct Waiting {
+        const Train* train;
+        Rooms rooms;
+        double tonnes;
+    };
+    void look_ahead(const Train& train, const Stop& stop);  // from now on, for `ahead`
+    void find_waiting();
+    double ahead(Good good);
+    double takes(const Waiting& waiting, const Stop& stop, Good good) const;
     double held(const Stop& stop, Good good);
-    double spare(const Train& train, const Stop& stop, Good good);
-    bool pick_load(Train& train, const Stop& stop, Car& car, bool full, const std::vector<Good>& goods);
+    double spare(const Stop& stop, Good good);
+    bool pick_load(Train& train, const Stop& stop, Car& car, bool full, const Few& goods);
     // The wanted cars, each the fullest car of its cargo and generation or else a new one, and those
     // left over.
     std::pair<std::vector<Car>, std::vector<Car>> match_cars(std::vector<Car> cars, const std::vector<Asked>& wanted,
                                                              const Engine& engine) const;
 
     Trains& trains_;
+    const Train* looking_ = nullptr;
+    Cell looking_at_;
+    bool found_waiting_ = false;
+    std::vector<Waiting> ahead_;  // those waiting since before the train looked at last
+    By<Good, double> ahead_of_;   // what they can take of each good, once asked for
 };
 
 }  // namespace rail

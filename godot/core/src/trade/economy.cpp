@@ -62,7 +62,7 @@ void Economy::trade(std::vector<StationMonth>& stations) {
     for (StationMonth& one : stations) one.post = &post(one.station);
     MonthOfTrade month(market_, game_.module<Boards>(), stations);
     for (const Handed& one : handed_) {
-        const Span here = market_.groups_at(game_.land.grid().cell(one.to));
+        const Slice here = market_.groups_at(game_.land.grid().cell(one.to));
         bool stocks = false;
         for (int g = here.first; g < here.last; ++g)
             if (const Want* want = market_.want_of(market_.groups[g], one.need)) stocks |= want->stocked;
@@ -74,7 +74,7 @@ void Economy::trade(std::vector<StationMonth>& stations) {
     went_ = std::move(month.went);
     went_.in_stock = sources_.all();
     sources_.after_month(std::move(month.came), [&](int cell, Need need) {
-        const Span here = market_.groups_at(game_.land.grid().cell(cell));
+        const Slice here = market_.groups_at(game_.land.grid().cell(cell));
         double held = 0.0;
         for (int g = here.first; g < here.last; ++g)
             if (const Want* want = market_.want_of(market_.groups[g], need)) held += want->stock;
@@ -87,7 +87,7 @@ void Economy::look_round(const Market::Post& post, Need need, const std::vector<
     const std::vector<Market::Reached>& reached = post.near[need];
     for (std::size_t at = 0; at < reached.size(); ++at) {
         Near& near = near_.emplace_back(Near{reached[at].place, reached[at].away});
-        const Span here = market_.buyers[need][near.buyer].takers;
+        const Slice here = market_.buyers[need][near.buyer].takers;
         double left = 1.0;
         if (had != nullptr) {
             double all = 0.0;

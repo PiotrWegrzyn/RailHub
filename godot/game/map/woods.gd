@@ -1,0 +1,286 @@
+class_name MapWoods
+extends Node3D
+## The trees of the map on upright sheets. Open wood stands in ready patches, one to a cell; at the edges
+## of a wood, on hills and around what is built each tree stands on its own, where the wandering edge of
+## the wood, the ground and the room there let it. A chunk's trees are planted when it is first looked at.
+
+const CHUNK := MapLand.CHUNK
+## How many places for a tree there are in a cell, and how far a tree keeps from its neighbours.
+const PLACES := 120
+const PATCHES := 5
+const BROAD: Array[String] = ["oak", "lime_1", "maple", "birch", "chestnut", "lime_tall", "lime_2", "hazel"]
+const COMMON: Array[int] = [5, 6, 5, 4, 2, 3, 6, 3]
+const FLOATS := 20
+
+var land: MapLand
+var cards: Cards
+## By cell: circles no tree may stand in, [middle, how far] in metres.
+var kept_free := {}
+var _spots := PackedVector2Array()
+var _sheet: ArrayMesh
+var _patches := {}
+var _shades := {}
+var _chunks := {}
+var _asked := {}
+var _wanted: Array[Vector2i] = []
+var _jobs := MapJobs.new()
+var _wild := FastNoiseLite.new()
+var _shade_mesh: ArrayMesh
+var _dark := StandardMaterial3D.new()
+var _shading := true
+
+
+func prepare(over: MapLand, pictures: Cards) -> void:
+	land = over
+	cards = pictures
+	_wild.seed = 11
+	_wild.frequency = 1.0 / 60.0
+	_wild.fractal_octaves = 3
+	_dark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_sheet = Cards.sheet()
+	_shade_mesh = crown_shade([{"at": Vector3.ZERO, "wide": 1.0, "tall": 1.0}])
+	_spots = _scattered()
+	for spruce: bool in [false, true]:
+		for n in PATCHES:
+			var trees := []
+			var shades := []
+			var rng := RandomNumberGenerator.new()
+			rng.seed = 100 + n
+			for k in _spots.size():
+				if rng.randf() < 0.06:
+					continue
+				var tree := _tree(spruce, rng.randf(), rng.randf(), rng.randf())
+				var spot := (_spots[k] * (-1.0 if n % 2 else 1.0)).rotated(0.0 if n < 2 else PI)
+				tree.at = Vector3(spot.x, -0.1, spot.y)
+				trees.append(tree)
+				shades.append({"at": tree.at, "wide": cards.kinds[tree.kind].wide * tree.s, "tall": cards.kinds[tree.kind].tall * tree.s})
+			trees.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.x + a.at.z < b.at.x + b.at.z)
+			_patches[[spruce, n]] = Cards.patch(trees, cards)
+			_shades[[spruce, n]] = crown_shade(shades)
+
+
+## Places for trees all over a cell, none too near another.
+func _scattered() -> PackedVector2Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	var found := PackedVector2Array()
+	var reach := 0.0
+	for corner in land.corners:
+		reach = maxf(reach, corner.length())
+	var apart := 6.2
+	var misses := 0
+	while found.size() < PLACES:
+		var spot := Vector2(rng.randf_range(-reach, reach), rng.randf_range(-reach, reach))
+		var near := not Geometry2D.is_point_in_polygon(spot, land.corners)
+		for other in found:
+			near = near or other.distance_squared_to(spot) < apart * apart
+		if near:
+			misses += 1
+			if misses > 400:
+				misses = 0
+				apart *= 0.97
+			continue
+		found.append(spot)
+	return found
+
+
+func _tree(spruce: bool, a: float, b: float, c: float) -> Dictionary:
+	var tone := 0.44 + 0.11 * b
+	if spruce:
+		return {"kind": Cards.SPRUCES[int(a * 1.999)], "s": 0.85 + 0.45 * c, "tint": Color(tone * 0.86, tone * 0.86, tone * 0.52, 0.2)}
+	var sum := 0
+	for one in COMMON:
+		sum += one
+	var pick := a * sum
+	var k := 0
+	while pick >= COMMON[k]:
+		pick -= COMMON[k]
+		k += 1
+	var warm := (c - 0.5) * 0.08
+	return {"kind": BROAD[k], "s": 0.72 + 0.24 * fmod(c * 7.0, 1.0), "tint": Color(tone + warm * 0.5, tone, tone - warm, 0.3)}
+
+
+## What throws the shade of crowns: a rough round body for each.
+static func crown_shade(crowns: Array) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var index := PackedInt32Array()
+	for crown: Dictionary in crowns:
+		var first := verts.size()
+		var half: float = crown.wide * 0.46
+		verts.append(crown.at + Vector3(0, crown.tall, 0))
+		for k in 5:
+			var way := Vector2.from_angle(TAU * k / 5.0) * half
+			verts.append(crown.at + Vector3(way.x, crown.tall * 0.52, way.y))
+		verts.append(crown.at + Vector3(0, crown.tall * 0.1, 0))
+		for k in 5:
+			index.append_array([first, first + 1 + k, first + 1 + (k + 1) % 5, first + 6, first + 1 + (k + 1) % 5, first + 1 + k])
+	var up := PackedVector3Array()
+	up.resize(verts.size())
+	up.fill(Vector3.UP)
+	var uvs := PackedVector2Array()
+	uvs.resize(verts.size())
+	return MapLand._mesh(verts, up, uvs, index)
+
+
+## Plants the chunks that lie in a part of the map, in metres.
+func look_at_part(part: Rect2) -> void:
+	var cell := land.centres[1].x - land.centres[0].x
+	var down := land.centres[land.cols].y - land.centres[0].y
+	var lo := Vector2i((part.position / Vector2(cell, down) / CHUNK).floor())
+	var hi := Vector2i((part.end / Vector2(cell, down) / CHUNK).floor())
+	@warning_ignore("integer_division")
+	var last := Vector2i((land.cols - 1) / CHUNK, (land.rows - 1) / CHUNK)
+	_wanted.clear()
+	for x in range(maxi(lo.x, 0), mini(hi.x, last.x) + 1):
+		for y in range(maxi(lo.y, 0), mini(hi.y, last.y) + 1):
+			var key := Vector2i(x, y)
+			if not _asked.has(key):
+				_wanted.append(key)
+	# the nearest to the middle of the picture last, to be taken from the end
+	var middle := part.get_center() / Vector2(cell, down) / CHUNK - Vector2.ONE / 2.0
+	_wanted.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return middle.distance_squared_to(a) > middle.distance_squared_to(b))
+
+
+## What stands in some cells changed: their chunks are planted anew when next looked at.
+func forget(cells: Array) -> void:
+	for cell: Vector2i in cells:
+		_asked.erase(cell / CHUNK)
+
+
+func forget_all() -> void:
+	_asked.clear()
+
+
+func throw_shade(on: bool) -> void:
+	if on == _shading:
+		return
+	_shading = on
+	for key: Vector2i in _chunks:
+		for one: MultiMeshInstance3D in _chunks[key]:
+			if one.has_meta("shade"):
+				one.visible = on
+
+
+func _process(_delta: float) -> void:
+	while not _wanted.is_empty() and _jobs.room() > 0:
+		var key: Vector2i = _wanted.pop_back()
+		_asked[key] = true
+		_jobs.start(_plant.bind(key))
+	for one: Array in _jobs.taken(6):
+		_show(one[0], one[1])
+
+
+func _exit_tree() -> void:
+	_jobs.finish()
+
+
+func _show(key: Vector2i, groups: Array) -> void:
+	for old: Node in _chunks.get(key, []):
+		old.queue_free()
+	var shown: Array[MultiMeshInstance3D] = []
+	for group: Array in groups:
+		var all := MultiMesh.new()
+		all.transform_format = MultiMesh.TRANSFORM_3D
+		all.use_colors = true
+		all.use_custom_data = true
+		all.mesh = group[0]
+		all.instance_count = group[2].size() / FLOATS
+		all.buffer = group[2]
+		var one := MultiMeshInstance3D.new()
+		one.multimesh = all
+		one.material_override = group[1]
+		if group[1] == _dark:
+			one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+			one.set_meta("shade", true)
+			one.visible = _shading
+		else:
+			one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(one)
+		shown.append(one)
+	_chunks[key] = shown
+
+
+## One chunk's trees, on a thread of their own.
+func _plant(key: Vector2i) -> Array:
+	var groups := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = key.x * 4099 + key.y
+	for y in range(key.y * CHUNK, mini((key.y + 1) * CHUNK, land.rows)):
+		for x in range(key.x * CHUNK, mini((key.x + 1) * CHUNK, land.cols)):
+			var i := y * land.cols + x
+			if land.terrain[i] != 0:
+				continue
+			var met := PackedColorArray()
+			var most := land.lands[i].r
+			var least := land.lands[i].r
+			for k in land.sides:
+				met.append(land.corner_lands(i, k))
+				most = maxf(most, met[k].r)
+				least = minf(least, met[k].r)
+			if most < 0.2:
+				continue
+			var here := land.centres[i]
+			var free: Array = kept_free.get(Vector2i(x, y), [])
+			var high := land.relief[i] == MapLand.MOUNTAINS
+			var spruce := high or _wild.get_noise_2dv(here * 0.35) > (0.0 if land.relief[i] != 0 else 0.18)
+			if least > 0.99 and free.is_empty() and land.relief[i] == 0 and land.streams[i] == 0:
+				var n := int(MapLand._chance(here) * PATCHES * 0.999)
+				var where := Transform3D(Basis.IDENTITY, Vector3(here.x, 0, here.y))
+				_put(groups, [_patches[[spruce, n]], cards.needles if spruce else cards.leaves], where, Color.WHITE, Color(0, 0, 1, 1))
+				_put(groups, [_shades[[spruce, n]], _dark], where, Color.WHITE, Color(0, 0, 1, 1))
+				continue
+			for k in _spots.size():
+				var a := rng.randf()
+				var b := rng.randf()
+				var c := rng.randf()
+				var spot := _spots[k]
+				var p := here + spot
+				var wood := _at(i, spot, met) + 0.55 * _wild.get_noise_2dv(p) + 0.12 * (a - 0.5)
+				if high:
+					wood = 0.62 - land.height(i, p) / 34.0 + 0.8 * _wild.get_noise_2dv(p) if met[0].r + met[2].r > 0.0 else 0.0
+				elif land.relief[i] == MapLand.HILLS and land.level[i] == 0:
+					# hills are bare on top, and trees stand in the hollows between them
+					wood -= 0.5 * smoothstep(5.0, 11.0, land.height(i, p))
+				if wood < 0.5:
+					continue
+				var clear := true
+				for circle: Array in free:
+					clear = clear and circle[0].distance_squared_to(p) > circle[1] * circle[1]
+				if land.streams[i] != 0 and spot.length() < 20.0:
+					clear = false
+				if not clear:
+					continue
+				var tree := _tree(spruce, a, b, c)
+				if high:
+					tree.s *= 0.75
+				var at := Vector3(p.x, land.height(i, p) - 0.15, p.y)
+				var place: Array = cards.kinds[tree.kind].place
+				_put(groups, [_sheet, cards.needles if spruce else cards.leaves], cards.stands(tree.kind, tree.s, at), tree.tint, Color(place[0], place[1], place[2], place[3]))
+				var crown := Basis.from_scale(Vector3(cards.kinds[tree.kind].wide, cards.kinds[tree.kind].tall, cards.kinds[tree.kind].wide) * tree.s)
+				_put(groups, [_shade_mesh, _dark], Transform3D(crown, at), Color.WHITE, Color(0, 0, 1, 1))
+	var made := []
+	for group: Array in groups:
+		made.append([group[0], group[1], groups[group]])
+	return [key, made]
+
+
+## How much wood there is at a spot of a cell, between its middle and its corners.
+func _at(i: int, off: Vector2, met: PackedColorArray) -> float:
+	for k in land.sides:
+		var a := land.corners[k]
+		var b := land.corners[(k + 1) % land.sides]
+		var det := a.cross(b)
+		var u := off.cross(b) / det
+		var v := a.cross(off) / det
+		if u >= -1e-4 and v >= -1e-4:
+			return land.lands[i].r * (1.0 - u - v) + met[k].r * u + met[(k + 1) % land.sides].r * v
+	return land.lands[i].r
+
+
+func _put(groups: Dictionary, group: Array, where: Transform3D, tint: Color, place: Color) -> void:
+	if not groups.has(group):
+		groups[group] = PackedFloat32Array()
+	var b := where.basis
+	var o := where.origin
+	groups[group].append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y, b.x.z, b.y.z, b.z.z, o.z,
+		tint.r, tint.g, tint.b, tint.a, place.r, place.g, place.b, place.a])
