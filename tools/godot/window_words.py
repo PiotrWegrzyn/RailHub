@@ -17,6 +17,7 @@ from window_map_words import build, lenses
 
 from railroads.newgame import EARLIEST_START_YEAR
 from railroads.settings import MapChoice
+from railroads.sim.calls import NEARLY_FULL
 from railroads.sim.clock import END_YEAR, HISTORY_START, START_YEAR
 from railroads.sim.company import PRICE_FACTORS, START_CASHES, TARGETS, Difficulty
 from railroads.sim.facilities import (
@@ -29,6 +30,7 @@ from railroads.sim.facilities import (
     USES,
 )
 from railroads.sim.finance import TRAIN_RESALE
+from railroads.sim.goods import MIX_MOST
 from railroads.sim.ladders import POINTS, Points, gives
 from railroads.sim.level_perks import era_brings
 from railroads.sim.railway import MAX_LEVEL, PLATFORM_REACH, REACH_LEVEL
@@ -165,7 +167,11 @@ def main() -> None:
             "shed_levels": SHED_LEVELS,
             "shed_stalls": SHED_STALLS,
         },
-        "trains": {"resale": share_of(TRAIN_RESALE)},
+        "trains": {
+            "resale": share_of(TRAIN_RESALE),
+            "mix_most": MIX_MOST,
+            "nearly_full": f"{NEARLY_FULL:.0%}",
+        },
         "waiting": {
             "jokes": RANDOM_JOKES,
             "work": WORK,

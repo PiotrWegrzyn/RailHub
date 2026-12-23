@@ -31,6 +31,8 @@ static var stage: Node
 
 const Me := preload("rows.gd")
 
+## How wide words that wrap are at least taken to be before they are laid out.
+const FIRST_WIDE := 200.0
 ## The room a scroll bar and the gap before it take.
 const BAR := 18.0
 
@@ -140,6 +142,10 @@ func text(words: String, style := "", o := {}) -> Label:
 	var label: Label = next(kind, _make_text.bind(style, o), o)
 	if label.text != words:
 		label.text = words
+	if o.get("wrap", false) and label.size.x <= 1.0:
+		# made anew it would be a letter wide for a frame, and as tall as that makes it
+		label.size.x = maxf(box.size.x, FIRST_WIDE)
+		label.get_line_count()
 	if o.has("colour"):
 		label.add_theme_color_override("font_color", o.colour)
 	if o.has("size"):

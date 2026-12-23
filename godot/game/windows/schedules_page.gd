@@ -20,6 +20,7 @@ const FlowCard := preload("flow_card.gd")
 const OfferCard := preload("offer_card.gd")
 const RouteMap := preload("route_map.gd")
 const Split := preload("split.gd")
+const Told := preload("data/told.gd")
 
 const LIST_SHARE := 0.34
 const GAP := 6
@@ -29,9 +30,8 @@ const LABEL := 124.0
 const ROWS_SHOWN := 5
 const SMALL := 25.0
 const WANTED := Color("5F9A3C")
-## The most goods a car of several carries, and those only a coach of their own does.
-const MIX_MOST := 3
-const NEARLY_FULL := "70%"
+## The least height of its stops and map: in a window too low for that all of the schedule scrolls.
+const LEAST_STOPS := 240.0
 const ROUNDS_TIP := "What its trains' last whole rounds earned together: their cargo's worth where it was unloaded, less their fuel and car trips"
 
 var window: Node
@@ -101,7 +101,7 @@ func build(ui: Rows) -> void:
 	var halves := ui.row({"gap": GAP, "down": true, "fill": true})
 	_list(halves.column({"fill": false, "width": wide, "down": true}), all)
 	halves.draw(Split, {"moved": func(to: float) -> void: _dragged = to})
-	var side := halves.column({"down": true})
+	var side: Rows = window.pane(halves)
 	if chosen == "":
 		window.hint(side, "Press New schedule, give it two stations joined by track and cars to carry, then buy a train for it. More trains can run the same schedule.")
 	else:
@@ -176,13 +176,9 @@ func _schedule(ui: Rows, told: Dictionary, room: float) -> void:
 	_tell_if_cut(title)
 	_refuelling(ui, told)
 	if told.problem != "":
-		var problem: Label = ui.text("%s  %s" % [Icons.EXCLAMATION_TRIANGLE, told.problem], "loss", {"wrap": true})
-		# made anew it is a letter wide, and as tall as that makes it, which would push all under it off the page
-		if problem.size.x < LABEL:
-			problem.size.x = room
-			problem.get_line_count()
+		ui.text("%s  %s" % [Icons.EXCLAMATION_TRIANGLE, told.problem], "loss", {"wrap": true})
 	_trains(ui, trains)
-	var halves := ui.row({"gap": 12, "down": true, "fill": true})
+	var halves := ui.row({"gap": 12, "down": true, "fill": true, "height": LEAST_STOPS})
 	var stops := halves.column({"down": true, "weight": 0.58})
 	var order := stops.row({"gap": 5})
 	order.text("Goods by", "muted", {"stand": "middle"})
@@ -384,7 +380,7 @@ func _cars(ui: Rows, told: Dictionary, number: int) -> void:
 		var goods: Array = car.goods
 		var tip := ""
 		if goods.size() > 1:
-			tip = "G%d car of %s: takes whichever pays best at the next stop. With its lock shut it waits for enough of one to fill it, and of several takes first one the station is full of, then one it is %s full of, then the best paid - click a good to take it off\nWeighs up to %s t full" % [car.generation, " or ".join(goods), NEARLY_FULL, Words.tonnes(car.tonnes)]
+			tip = "G%d car of %s: takes whichever pays best at the next stop. With its lock shut it waits for enough of one to fill it, and of several takes first one the station is full of, then one it is %s full of, then the best paid - click a good to take it off\nWeighs up to %s t full" % [car.generation, " or ".join(goods), Told.words().trains.nearly_full, Words.tonnes(car.tonnes)]
 		else:
 			tip = "G%d %s car of %s - click to remove\nWeighs %s t full" % [car.generation, goods[0], Words.amount_of(goods[0], car.capacity), Words.tonnes(car.tonnes)]
 		var chip := {"goods": goods, "caption": Words.tonnes(car.tonnes) + " t", "copies": true, "lock": car.waits, "pointed": window.point,
@@ -429,7 +425,7 @@ func _car_takes(dragged: Variant, number: int, _index: int, goods: Array) -> boo
 		return false
 	if dragged.has("car"):
 		return dragged.of == number
-	return dragged.has("good") and dragged.mixes and goods.size() < MIX_MOST and dragged.good not in goods and goods[0] not in ["passengers", "mail"]
+	return dragged.has("good") and dragged.mixes and goods.size() < Told.words().trains.mix_most and dragged.good not in goods and goods[0] not in ["passengers", "mail"]
 
 
 func _car_got(dragged: Dictionary, after: bool, number: int, index: int) -> void:

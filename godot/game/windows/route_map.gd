@@ -98,6 +98,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_paper = Paper.new()
 	_paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_paper.hide()
 	add_child(_paper)
 	_over = Over.new()
 	_over.map = self
@@ -168,6 +169,7 @@ func _lay() -> void:
 		_spots[station.cell] = _frame.to_screen(Vector2(station.at[0], station.at[1]))
 	_lay_names()
 	_paper.show_view(_frame, _ways)
+	_paper.show()
 	_over.queue_redraw()
 
 

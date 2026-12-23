@@ -63,11 +63,14 @@ func _process(delta: float) -> void:
 	_card.reset_size()
 	var room := size - _card.size - Vector2(6, 6)
 	var at := mouse() + Vector2(14, 18)
+	var over := mouse().y - 10.0
 	if on.has_meta("tip_below"):
 		var rect := on.get_global_rect()
-		at = Vector2(rect.position.x, rect.end.y + float(on.get_meta("tip_below")))
+		var gap: float = on.get_meta("tip_below")
+		at = Vector2(rect.position.x, rect.end.y + gap)
+		over = rect.position.y - gap
 	if at.y > room.y:
-		at.y = mouse().y - _card.size.y - 10.0
+		at.y = over - _card.size.y
 	_card.position = Vector2(clampf(at.x, 6.0, maxf(room.x, 6.0)), clampf(at.y, 6.0, maxf(room.y, 6.0)))
 
 
