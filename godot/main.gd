@@ -112,6 +112,8 @@ const BRIDGE_AT := 5.575
 const BRIDGE_RAMP := 72.0
 const BRIDGE_LEVEL := 39.6
 const BRIDGE_HIGH := 10.0
+## How high over the line the top of its deck lies.
+const BRIDGE_DECK := 0.17
 ## Which bridge stands there, `--bridge=NAME`, and how far from its middle the track lies on ballast again: past the walls
 ## of an open deck.
 const BRIDGE_FILL := {"stone": 0.0, "concrete": 0.0, "steel": 72.0, "wood": 76.0}
@@ -1685,8 +1687,12 @@ func _layout_lines() -> Array[Curve3D]:
 	return lines
 
 
+## Whether the main line goes on over the river: only on a map with water where the bridge stands, and once its model is there.
 func _bridged() -> bool:
-	return squares and not layout.is_empty() and not "rail" in off and _model_mesh("bridge_" + bridge) != null
+	var under: Dictionary = layout.get(Vector2i(int(BRIDGE_AT), LAYOUT_ROW), {})
+	if not squares or "rail" in off or int(under.get("terrain", 0)) == 0:
+		return false
+	return _model_mesh("bridge_" + bridge) != null
 
 
 ## How high the bridge carries the main line at a place, in metres along it, on the game's own slope: bent at the foot of
@@ -1715,8 +1721,8 @@ func _bridged_line(y: float) -> Curve3D:
 	return curve
 
 
-## Stands the bridge under the raised line, and strews the track's own ballast between its parapets or walls. The strips end
-## where the bank on the ground does.
+## Stands the bridge under the raised line, and strews the track's own ballast between its parapets or walls. At the foot of a
+## ramp the stones lie just under the end of the bank on the ground, shaped like it, and over the next metres they fill the deck.
 func _build_bridge(track: Node3D) -> void:
 	var mid := Vector2(BRIDGE_AT, LAYOUT_ROW + 0.5) * cm
 	_stand("bridge_" + bridge, Transform3D(ybasis(_yaw_of(_sq_world(Vector2(10, 0)) - _sq_world(Vector2.ZERO)), Vector3.ONE), _sq_world(mid)))
@@ -1728,18 +1734,20 @@ func _build_bridge(track: Node3D) -> void:
 	var half := BRIDGE_LEVEL / 2.0 + BRIDGE_RAMP
 	var many := across.size()
 	var rows := 0
-	for run: Array in [[-half, -BRIDGE_FILL[bridge]], [BRIDGE_FILL[bridge], half]]:
+	var aside := 0.5 * TRACKS_APART
+	for run: Array in [[-half + 0.3, -BRIDGE_FILL[bridge]], [BRIDGE_FILL[bridge], half - 0.3]]:
 		var steps := ceili((run[1] - run[0]) / 0.5)
 		var from := rows
 		for i in steps + 1:
 			var x := lerpf(run[0], run[1], i / float(steps))
 			var up := _bridge_rise(mid.x + x)
-			if up < track.LIFTED * 0.9:
-				continue
+			var on := smoothstep(track.LIFTED, 6.0 * track.LIFTED, up)
 			for y: float in across:
-				var side: float = absf(absf(y) - 0.5 * TRACKS_APART)
-				st.set_uv(Vector2(side, 1.0))
-				st.add_vertex(_sq_world(mid + Vector2(x, y)) + Vector3.UP * (up + track.BED - 0.1 * smoothstep(1.5, 2.3, side) * float(absf(y) > 2.5)))
+				var bank: Vector3 = track._bank_at([[absf(y + aside), Vector2(y + aside, 0)], [absf(y - aside), Vector2(y - aside, 0)]])
+				var foot := maxf(bank.x - 0.012, BRIDGE_DECK + 0.008)
+				var deck: float = track.BED - 0.1 * smoothstep(1.5, 2.3, bank.y) * float(absf(y) > aside)
+				st.set_uv(Vector2(bank.y, 1.0))
+				st.add_vertex(_sq_world(mid + Vector2(x, y)) + Vector3.UP * (up + lerpf(foot, deck, on)))
 			rows += 1
 		for i in range(from, rows - 1):
 			for k in many - 1:
