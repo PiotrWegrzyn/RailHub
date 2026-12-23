@@ -120,7 +120,7 @@ public:
     By<Need, std::vector<Buyer>> buyers;
     By<Good, std::vector<int>> makers;
     By<Good, std::vector<Seller>> sellers;
-    By<BuildingKind, std::vector<int>> works;  // groups working by a recipe
+    By<BuildingKind, std::vector<int>> of_kind;  // the groups of each, cell by cell
 
     Group* find(BuildingKind kind, Cell cell);
     const Group* find(BuildingKind kind, Cell cell) const { return const_cast<Market*>(this)->find(kind, cell); }
@@ -150,8 +150,12 @@ private:
     };
     const Pattern& pattern(BuildingKind kind, const Kinds& kinds);
     void add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports);
-    void add_port(Group& group, const Ports& ports);
+    // Puts in all a group takes and makes, a port as its ships come and go too.
+    void fill(Group& group, const Kinds& kinds, const Ports& ports, std::vector<Want>& taken, std::vector<Make>& made);
     void list(Group& group);
+    // Counts what the ports give and take this month where they stand; whether that did, as it does
+    // unless one gives or takes another good than before.
+    bool turn_ports(const Kinds& kinds, const Ports& ports);
     struct Before {
         std::vector<Group> groups;
         std::vector<Want> wants;

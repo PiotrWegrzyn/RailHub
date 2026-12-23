@@ -196,17 +196,20 @@ void Trade::settle_ports() {
 
 void Trade::keep_books() {
     const Market& market = economy_.market();
-    std::map<Ledger::Place, Ledger::Month> month;
-    for (const Group& group : market.groups) {
-        Ledger::Month& one = month[{group.kind, group.cell}];
-        one.satisfaction = group.satisfaction;
-        for (int i = group.makes.first; i < group.makes.last; ++i) {
-            const Make& make = market.makes[i];
-            one.taken.output += make.given * price_of(make.good);
-            one.taken.sold += make.sent * price_of(make.good);
-            one.taken.freight += make.sent * freight_of(make.good);
+    std::vector<std::pair<Ledger::Place, Ledger::Month>> month;
+    month.reserve(market.groups.size());
+    for (const BuildingKind kind : all_of<BuildingKind>())
+        for (const int at : market.of_kind[kind]) {
+            const Group& group = market.groups[at];
+            auto& [place, one] = month.emplace_back(Ledger::Place(kind, group.cell), Ledger::Month());
+            one.satisfaction = group.satisfaction;
+            for (int i = group.makes.first; i < group.makes.last; ++i) {
+                const Make& make = market.makes[i];
+                one.taken.output += make.given * price_of(make.good);
+                one.taken.sold += make.sent * price_of(make.good);
+                one.taken.freight += make.sent * freight_of(make.good);
+            }
         }
-    }
     ledger_.record(month, std::max(0, game_.months() - 1));
 }
 
