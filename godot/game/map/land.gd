@@ -76,6 +76,7 @@ func _init() -> void:
 		one.set_shader_parameter("meadow_nap", nap)
 		one.set_shader_parameter("rough", rough)
 		one.set_shader_parameter("meadow_turn", -GameView.YAW)
+	ground.set_shader_parameter("sun", MapLook.sun_way())
 	_brook.render_priority = -4
 
 
@@ -127,7 +128,7 @@ func read() -> void:
 		lands[i] = Color(float(wood), float(not wet and plants[i] == DRY_LAND), float(rock), float(wet))
 		warmth[i] = [-1.0, 0.0, 1.0][heat[i]]
 		var chance := Vector2(centres[i].x * 0.731, centres[i].y * 0.917)
-		peaks[i] = 34.0 + 34.0 * _chance(chance) if rock else 7.5 + 6.5 * _chance(chance)
+		peaks[i] = 34.0 + 34.0 * _chance(chance) if rock else 5.0 + 8.5 * _chance(chance)
 	_ups = Image.create_empty(cols * (sides + 1), rows, false, Image.FORMAT_RF)
 	ups = ImageTexture.create_from_image(_ups)
 	for x in range(0, cols, CHUNK):
@@ -197,10 +198,12 @@ func up_at(i: int, corner: int) -> float:
 
 
 func _hill(i: int, off: Vector2) -> float:
-	var top := peaks[i]
-	var aside := Vector2(_chance(centres[i]) - 0.5, _chance(centres[i].orthogonal()) - 0.5) * 9.0
-	var far := (off - aside).length() / 31.0
-	return 0.0 if far >= 1.0 else top * (1.0 - far * far * (3.0 - 2.0 * far))
+	var one := _chance(centres[i])
+	var other := _chance(centres[i].orthogonal())
+	# some long and some round, none reaching past its cell
+	var along := (off - Vector2(one - 0.5, other - 0.5) * 8.0).rotated(TAU * one)
+	var far := Vector2(along.x / 33.0, along.y / lerpf(20.0, 33.0, other)).length()
+	return 0.0 if far >= 1.0 else peaks[i] * (1.0 - far * far) * (1.0 - far * far)
 
 
 func _craggy(p: Vector2, up: float) -> float:

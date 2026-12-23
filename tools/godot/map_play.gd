@@ -7,7 +7,7 @@ extends SceneTree
 ##       --start=poland-1868 --at=62,58 --metres=500 --out=DIR \
 ##       "--steps=take track; point 60,58; click; point 66,55; shot plan; click; wait 0.5; shot laid"
 ##
-## Steps: take TOOL [name=value …], point COL,ROW, click, right, wheel N, key NAME, view COL,ROW METRES,
+## Steps: take TOOL [name=value …], act NAME [name=value …], point COL,ROW, click, right, wheel N, key NAME, view COL,ROW METRES,
 ## lens [NAME [GOOD]], outline COL,ROW …, select [COL,ROW], visit [COL,ROW], months N, wait SECONDS, ask NAME,
 ## shot NAME, time COL,ROW (how long showing what a click would do takes). --density=2 plays as on a screen with
 ## twice as many pixels.
@@ -47,6 +47,12 @@ func _do(words: PackedStringArray, tools: Node) -> void:
 				var both := each.split("=", true, 1)
 				with[both[0]] = _read(both[1])
 			tools.take(words[1] if words.size() > 1 else "", with)
+		"act":
+			var given := {}
+			for each in words.slice(2):
+				var both := each.split("=", true, 1)
+				given[both[0]] = _read(both[1])
+			print("DID ", Core.act(words[1], given))
 		"point":
 			_at = map.view.unproject_position(Core.place(_cell(words[1])))
 			var moved := InputEventMouseMotion.new()
