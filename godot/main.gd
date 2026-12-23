@@ -106,7 +106,22 @@ const BUFFERS := 1.3
 var ends := {}
 ## Where on the main line, in cells, one train stands alone to be looked at: open meadow on both sides.
 const TRAIN_VIEW := 10.35
+## The bridge that carries the main line over the river: its middle in cells along the line, and in metres how long each of
+## its ramps is, how long it is between them and how high it carries the track. `blender/bridges.py` has the same numbers.
+const BRIDGE_AT := 5.575
+const BRIDGE_RAMP := 72.0
+const BRIDGE_LEVEL := 39.6
+const BRIDGE_HIGH := 10.0
+## How high over the line the top of its deck lies.
+const BRIDGE_DECK := 0.17
+## Which bridge stands there, `--bridge=NAME`, and how far from its middle the track lies on ballast again: past the walls
+## of an open deck.
+const BRIDGE_FILL := {"stone": 0.0, "concrete": 0.0, "steel": 72.0, "wood": 76.0}
+var bridge := "stone"
 var meshes := {}
+var meadow := preload("res://meadow.gd").new()
+## Where track is raised, but not so high that a bush could stand under it.
+var low_bridges: PackedVector2Array = []
 var sq_cells := MAP_CELLS
 var sq_centre := MAP_CENTRE
 var ground_lo := Vector2(-320.0, -420.0)
@@ -154,6 +169,8 @@ func _ready() -> void:
 			train_size = float(arg.substr(7))
 		elif arg.begins_with("--time="):
 			train_time = float(arg.substr(7))
+		elif arg.begins_with("--bridge="):
+			bridge = arg.substr(9)
 		elif arg == "--bench":
 			bench = true
 		elif arg.begins_with("--off="):
@@ -210,7 +227,7 @@ func _ready() -> void:
 	_mark_flat()
 	if not layout.is_empty():
 		_water()
-	var ground := _ground()
+	_ground(lines)
 	if "roads" in off:
 		pass
 	elif squares and not layout.is_empty():
@@ -221,7 +238,10 @@ func _ready() -> void:
 		_roads()
 	var track := preload("res://track.gd").new()
 	add_child(track)
-	track.lay(lines, sun_way(), ground)
+	track.lay(lines, sun_way())
+	if _bridged():
+		_build_bridge(track)
+	meadow.clothe(track.stuff.ballast)
 	if squares and not layout.is_empty():
 		_layout_sq_town()
 		_layout_farms()
@@ -239,6 +259,7 @@ func _ready() -> void:
 				moving.start(self, track, stops, cm)
 				moving.run_for(maxf(train_time, 0.0))
 				moving.running = shot == "" or bench or OS.has_feature("movie")
+			_stand_signals(track, lines)
 	elif squares:
 		_fine_town()
 		_place("station_1850", station_at + Basis(Vector3.UP, station_yaw) * Vector3(0, 0, -7.6), station_yaw)
@@ -256,8 +277,8 @@ func _ready() -> void:
 	if not "trees" in off:
 		await _wood()
 		_bushes()
-	if not "tufts" in off:
-		_tufts()
+	if "tufts" in off:
+		meadow.cards_on = false
 	if "treeshadow" in off:
 		for n in get_children():
 			if n is MultiMeshInstance3D:
@@ -474,44 +495,82 @@ func _mark_flat() -> void:
 				flat_mask[key] = maxf(flat_mask.get(key, 0.0), f)
 
 
-func _ground() -> ShaderMaterial:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var step := 2.5
-	var x0 := ground_lo.x
-	var z0 := ground_lo.y
-	var nx := int((ground_hi.x - ground_lo.x) / step)
-	var nz := int((ground_hi.y - ground_lo.y) / step)
-	for j in nz + 1:
-		for i in nx + 1:
-			var x := x0 + i * step
-			var z := z0 + j * step
-			st.set_uv(Vector2(x, z))
-			st.add_vertex(Vector3(x, ground_height(x, z), z))
-	for j in nz:
-		for i in nx:
-			var a := j * (nx + 1) + i
-			st.add_index(a)
-			st.add_index(a + 1)
-			st.add_index(a + nx + 1)
-			st.add_index(a + 1)
-			st.add_index(a + nx + 2)
-			st.add_index(a + nx + 1)
-	st.generate_normals()
-	var mesh := st.commit()
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/ground.gdshader")
-	if squares and not "grid" in off:
-		mat.set_shader_parameter("grid_on", true)
-		mat.set_shader_parameter("grid_centre", Vector2(sq_centre.x, sq_centre.z))
-		mat.set_shader_parameter("half_extent", sq_cells * cm / 2.0)
-		mat.set_shader_parameter("small_size", slot)
-		mat.set_shader_parameter("big_size", cm)
-	mi.material_override = mat
-	add_child(mi)
-	return mat
+func _ground(lines: Array[Curve3D]) -> ShaderMaterial:
+	var grid := {}
+	if squares:
+		grid = {"grid_on": not "grid" in off, "grid_centre": Vector2(sq_centre.x, sq_centre.z), "half_extent": sq_cells * cm / 2.0, "small_size": slot, "big_size": cm}
+	var short: Array = town_cells.duplicate() if squares and not layout.is_empty() else []
+	for c: Vector2i in layout:
+		if squares and not layout[c].b.is_empty() and layout[c].b[0][0] in ["orchard", "district"]:
+			short.append(c)
+	add_child(meadow)
+	meadow.sun = sun_way()
+	return meadow.lay(ground_lo, ground_hi, ground_height, view_yaw, view_pitch, _no_grass(lines), grid, short)
+
+
+## What no grass grows on, for the meadow: the track, the river, and on squares the streets, the stations, the farmyards,
+## the fields and the ground under the bridge, where it would come out through the piers and walls.
+func _no_grass(lines: Array[Curve3D]) -> Array:
+	var keep := []
+	for line in lines:
+		var low := PackedVector2Array()
+		for p in line.get_baked_points():
+			if p.y < 1.8:
+				low.append(Vector2(p.x, p.z))
+				continue
+			if p.y < 6.0:
+				low_bridges.append(Vector2(p.x, p.z))
+			if low.size() > 1:
+				keep.append([low, 2.3])
+			low = PackedVector2Array()
+		if low.size() > 1:
+			keep.append([low, 2.3])
+	if river != null:
+		var middle := PackedVector2Array()
+		for p in river.get_baked_points():
+			middle.append(Vector2(p.x, p.z))
+		keep.append([middle, 13.2])
+	if not squares or layout.is_empty():
+		return keep
+	var box := func(from: Vector2, to: Vector2) -> Array:
+		var middle := _sq_world((from + to) / 2.0)
+		return [Vector2(middle.x, middle.z), (to - from) / 2.0, -PI / 4.0]
+	if _bridged():
+		var under := Vector2(BRIDGE_AT, LAYOUT_ROW + 0.5) * cm
+		var half := Vector2(BRIDGE_LEVEL / 2.0 + BRIDGE_RAMP + 0.3, 5.9)
+		keep.append(box.call(under - half, under + half))
+	var h := slot / 2.0
+	var done := {}
+	for c: Vector2i in town_cells:
+		for e: Array in [[c, Vector2i(1, 0)], [c + Vector2i(0, 1), Vector2i(1, 0)], [c, Vector2i(0, 1)], [c + Vector2i(1, 0), Vector2i(0, 1)]]:
+			if done.has(e):
+				continue
+			done[e] = true
+			var along := Vector2(e[1])
+			var side := Vector2(along.y, along.x) * h
+			var a := Vector2(e[0]) * cm + Vector2(h, h)
+			var b := a + along * cm
+			var wet_a := _to_shore(a, b)
+			var wet_b := _to_shore(b, a)
+			var from := a + along * (wet_a if wet_a > 0.0 else -h)
+			var to := b - along * (wet_b if wet_b > 0.0 else -h)
+			if along.dot(to - from) > 0.0:
+				keep.append(box.call(from - side, to + side))
+	for c: Vector2i in layout:
+		if town_cells.has(c) or layout[c].b.is_empty():
+			continue
+		if layout[c].b[0][0] == "district":
+			keep.append(box.call(Vector2(c) * cm, Vector2(c) * cm + Vector2(cm + slot, cm + slot)))
+			continue
+		var yard := Vector2(c) * cm + Vector2(0.0, slot)
+		keep.append(box.call(yard + Vector2(3.0, 1.0), yard + Vector2(cm - 3.0, 17.0)))
+		if layout[c].b[0][0] != "chicken_farm":
+			keep.append(box.call(yard + Vector2(2.0, 18.5), Vector2(c) * cm + Vector2(cm - 2.0, cm - 2.0)))
+	for stop: Array in stops:
+		var room := _stop_box(stop)
+		var middle: Vector3 = stop[1] + Basis(Vector3.UP, stop[2]) * (room.get_center() + Vector3(0, 0, -7.6))
+		keep.append([Vector2(middle.x, middle.z), Vector2(room.size.x, room.size.z) / 2.0, -stop[2]])
+	return keep
 
 
 func _strip(st: SurfaceTool, a: Vector3, b: Vector3, width: float, lift: float, uv_scale := 1.0) -> void:
@@ -525,6 +584,28 @@ func _strip(st: SurfaceTool, a: Vector3, b: Vector3, width: float, lift: float, 
 		st.set_normal(Vector3.UP)
 		st.set_uv(uvs[k] * uv_scale)
 		st.add_vertex(Vector3(v.x, lift, v.z))
+
+
+## A band along a line, whole on both sides of its bends: its edge at every point lies square to the way from the point
+## before to the one after. The points are 4 m apart: nearer ones would turn faster than the inner edge goes on.
+func _ribbon(line: Curve3D, width: float, lift: float) -> ArrayMesh:
+	var long := line.get_baked_length()
+	var steps := maxi(roundi(long / 4.0), 1)
+	var edges: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+	for k in steps + 1:
+		var s := long * k / steps
+		var along := line.sample_baked(minf(s + 4.0, long)) - line.sample_baked(maxf(s - 4.0, 0.0))
+		var side := along.cross(Vector3.UP).normalized() * width / 2.0
+		var p := line.sample_baked(s)
+		edges[0].append(Vector3(p.x - side.x, lift, p.z - side.z))
+		edges[1].append(Vector3(p.x + side.x, lift, p.z + side.z))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in steps:
+		for v: Vector3 in [edges[0][k], edges[1][k + 1], edges[1][k], edges[0][k], edges[0][k + 1], edges[1][k + 1]]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(v)
+	return st.commit()
 
 
 func _roads() -> void:
@@ -988,51 +1069,18 @@ func _impostor(mesh: Mesh) -> Dictionary:
 
 
 func _bushes() -> void:
-	var mesh := _model_mesh("broadleaf_2")
-	var ts: Array[Transform3D] = []
-	for cluster in 70:
-		var c := Vector3(rng.randf_range(ground_lo.x + 120, ground_hi.x - 120), 0, rng.randf_range(ground_lo.y + 270, ground_hi.y - 170))
-		for i in rng.randi_range(2, 6):
-			var p := c + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-5, 5))
-			if _near_track(p, 6.0) or _in_town(p, 3.0):
-				continue
-			p.y = ground_height(p.x, p.z) - 0.1
-			var s := rng.randf_range(0.22, 0.34)
-			ts.append(Transform3D(ybasis(rng.randf() * TAU, Vector3(s * 1.3, s, s * 1.3)), p))
-	_multimesh(mesh, ts)
-
-
-func _tufts() -> void:
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = 0.09
-	cone.height = 0.2
-	cone.radial_segments = 5
-	cone.rings = 1
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 1.0
-	cone.material = mat
-	var ts: Array[Transform3D] = []
-	var cs: Array[Color] = []
-	var grass := [Color(0.27, 0.36, 0.13), Color(0.33, 0.42, 0.16), Color(0.40, 0.44, 0.20), Color(0.24, 0.31, 0.12)]
-	var bloom := [Color(0.95, 0.94, 0.88), Color(0.95, 0.82, 0.25), Color(0.66, 0.48, 0.80), Color(0.85, 0.25, 0.2)]
-	for i in 90000:
-		var p := Vector3(rng.randf_range(120, 520), 0, rng.randf_range(120, 330))
-		if not layout.is_empty():
-			p = town_centre + Vector3(rng.randf_range(-220, 220), 0, rng.randf_range(-130, 130))
-		if _in_town(p, -6.0):
-			continue
-		if track_cells.has(Vector2i(int(floor(p.x / 2.0)), int(floor(p.z / 2.0)))):
-			continue
-		p.y = ground_height(p.x, p.z) + 0.08
-		var flower := rng.randf() < 0.012
-		var s := rng.randf_range(0.7, 1.6)
-		ts.append(Transform3D(ybasis(rng.randf() * TAU, Vector3(s, s * rng.randf_range(0.8, 1.8), s)), p))
-		cs.append(bloom[rng.randi() % 4] if flower else grass[rng.randi() % 4])
-	_multimesh(cone, ts, cs)
-	var tufts: MultiMeshInstance3D = get_child(get_child_count() - 1)
-	tufts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	meadow.plant(func(p: Vector2) -> bool:
+		if _in_town(Vector3(p.x, 0, p.y), 3.0):
+			return true
+		for k in range(0, low_bridges.size(), 8):
+			if low_bridges[k].distance_to(p) < 5.0:
+				return true
+		for off_by: Vector2 in [Vector2.ZERO, Vector2(5, 0), Vector2(-5, 0), Vector2(0, 6), Vector2(0, -4)]:
+			var q := p + off_by
+			var edge := wood_noise.get_noise_2d(q.x, q.y) * 70.0
+			if forest.has(cell_at(Vector3(q.x + edge * 0.5, 0, q.y + edge * 0.35))):
+				return true
+		return false)
 
 
 func _train() -> void:
@@ -1127,11 +1175,9 @@ func _camera() -> void:
 				n.environment.glow_enabled = false
 				n.environment.adjustment_enabled = false
 	if "ground" in off:
-		for n in get_children():
-			if n is MeshInstance3D and n.material_override is ShaderMaterial and (n.material_override as ShaderMaterial).shader.resource_path.ends_with("ground.gdshader"):
-				var plain := StandardMaterial3D.new()
-				plain.albedo_color = Color(0.35, 0.45, 0.2)
-				n.material_override = plain
+		var plain := Shader.new()
+		plain.code = "shader_type spatial; void fragment() { ALBEDO = vec3(0.1, 0.17, 0.03); }"
+		meadow.ground.shader = plain
 
 
 func _window() -> void:
@@ -1376,7 +1422,8 @@ func _yaw_of(dir: Vector3) -> float:
 
 
 ## A polyline in metres, moved aside by `offset` and rounded at every bend, on the squares' turned
-## map or straight on the hex map's ground.
+## map or straight on the hex map's ground. Two bends too near each other for both to be as wide as
+## `CURVE` share the way between them.
 func _round_line(corners: Array, offset: float, on_squares: bool) -> Curve3D:
 	var pts: Array[Vector2] = []
 	pts.assign(corners)
@@ -1390,17 +1437,26 @@ func _round_line(corners: Array, offset: float, on_squares: bool) -> Curve3D:
 			var n := (n_in + n_out).normalized()
 			moved.append(pts[k] + n * offset / maxf(n.dot(n_in), 0.3))
 		pts = moved
-	var radius := CURVE
+	var turns := PackedFloat32Array([0.0])
+	for k in range(1, pts.size() - 1):
+		turns.append(wrapf((pts[k + 1] - pts[k]).angle() - (pts[k] - pts[k - 1]).angle(), -PI, PI))
+	turns.append(0.0)
+	var share := PackedFloat32Array()
+	share.resize(pts.size())
+	share.fill(1.0)
+	for k in pts.size() - 1:
+		var need := CURVE * (tan(absf(turns[k]) / 2.0) + tan(absf(turns[k + 1]) / 2.0))
+		var room := pts[k].distance_to(pts[k + 1])
+		if need > room:
+			share[k] = minf(share[k], room / need)
+			share[k + 1] = minf(share[k + 1], room / need)
 	var out: Array[Vector2] = [pts[0]]
 	for k in range(1, pts.size() - 1):
-		var a := pts[k - 1]
 		var p := pts[k]
-		var b := pts[k + 1]
-		var ain := (p - a).angle()
-		var aout := (b - p).angle()
-		var turn := wrapf(aout - ain, -PI, PI)
+		var ain := (p - pts[k - 1]).angle()
+		var turn := turns[k]
 		var side := 1.0 if turn > 0.0 else -1.0
-		var r := radius - side * offset
+		var r := CURVE * share[k] - side * offset
 		var tangent := r * tan(absf(turn) / 2.0)
 		var start := p - Vector2.from_angle(ain) * tangent
 		var centre := start + Vector2(-sin(ain), cos(ain)) * side * r
@@ -1657,7 +1713,7 @@ func _layout_lines() -> Array[Curve3D]:
 		var y := (LAYOUT_ROW + 0.5) * cm
 		for k in 2:
 			var yk := y + (k - 0.5) * TRACKS_APART
-			lines.append(_round_line([Vector2(6.15 * cm, yk), Vector2((map_cols + 3) * cm, yk)], 0.0, true))
+			lines.append(_bridged_line(yk) if _bridged() else _round_line([Vector2(6.15 * cm, yk), Vector2((map_cols + 3) * cm, yk)], 0.0, true))
 		var y1 := y - 0.5 * TRACKS_APART
 		var x1 := 11.5 * cm + (y - y1)
 		lines.append(_round_line([Vector2(10.3 * cm, y1), Vector2(x1, y1), Vector2(x1 + 9.0 * cm, y1 - 9.0 * cm)], 0.0, true))
@@ -1671,6 +1727,81 @@ func _layout_lines() -> Array[Curve3D]:
 	var bend := Vector2(CELL * 11.5 + 0.5 * TRACKS_APART * 0.5 / 0.866, z1)
 	lines.append(_round_line([Vector2(CELL * 10.4, z1), bend, bend + up * 640.0], 0.0, false))
 	return lines
+
+
+## Whether the main line goes on over the river: only on a map with water where the bridge stands, and once its model is there.
+func _bridged() -> bool:
+	var under: Dictionary = layout.get(Vector2i(int(BRIDGE_AT), LAYOUT_ROW), {})
+	if not squares or "rail" in off or int(under.get("terrain", 0)) == 0:
+		return false
+	return _model_mesh("bridge_" + bridge) != null
+
+
+## How high the bridge carries the main line at a place, in metres along it, on the game's own slope: bent at the foot of
+## each ramp and at its head, and straight between.
+func _bridge_rise(x: float) -> float:
+	var e := 1.0 / 6.0
+	var steep := 1.0 / (1.0 - e)
+	var u := clampf((BRIDGE_LEVEL / 2.0 + BRIDGE_RAMP - absf(x - BRIDGE_AT * cm)) / BRIDGE_RAMP, 0.0, 1.0)
+	if u < e:
+		return BRIDGE_HIGH * steep * u * u / (2.0 * e)
+	if u > 1.0 - e:
+		return BRIDGE_HIGH * (1.0 - steep * (1.0 - u) * (1.0 - u) / (2.0 * e))
+	return BRIDGE_HIGH * steep * (u - e / 2.0)
+
+
+## A track of the main line from the far side of the river, over the bridge and on to the map's edge.
+func _bridged_line(y: float) -> Curve3D:
+	var curve := Curve3D.new()
+	curve.add_point(_sq_world(Vector2(1.1 * cm, y)))
+	var half := BRIDGE_LEVEL / 2.0 + BRIDGE_RAMP
+	for k in 121:
+		var x := BRIDGE_AT * cm + half * (k / 60.0 - 1.0)
+		curve.add_point(_sq_world(Vector2(x, y)) + Vector3.UP * _bridge_rise(x))
+	curve.add_point(_sq_world(Vector2((map_cols + 3) * cm, y)))
+	curve.bake_interval = 0.5
+	return curve
+
+
+## Stands the bridge under the raised line, and strews the track's own ballast between its parapets or walls. At the foot of a
+## ramp the stones lie just under the end of the bank on the ground, shaped like it, and over the next metres they fill the deck.
+func _build_bridge(track: Node3D) -> void:
+	var mid := Vector2(BRIDGE_AT, LAYOUT_ROW + 0.5) * cm
+	_stand("bridge_" + bridge, Transform3D(ybasis(_yaw_of(_sq_world(Vector2(10, 0)) - _sq_world(Vector2.ZERO)), Vector3.ONE), _sq_world(mid)))
+	var across := [-4.76, -4.4, -4.15, -3.6, -3.25, -2.9, -2.5, -2.1, -1.75, -1.4, -0.85, 0.0]
+	for k in range(across.size() - 2, -1, -1):
+		across.append(-across[k])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := BRIDGE_LEVEL / 2.0 + BRIDGE_RAMP
+	var many := across.size()
+	var rows := 0
+	var aside := 0.5 * TRACKS_APART
+	for run: Array in [[-half + 0.3, -BRIDGE_FILL[bridge]], [BRIDGE_FILL[bridge], half - 0.3]]:
+		var steps := ceili((run[1] - run[0]) / 0.5)
+		var from := rows
+		for i in steps + 1:
+			var x := lerpf(run[0], run[1], i / float(steps))
+			var up := _bridge_rise(mid.x + x)
+			var on := smoothstep(track.LIFTED, 6.0 * track.LIFTED, up)
+			for y: float in across:
+				var bank: Vector3 = track._bank_at([[absf(y + aside), Vector2(y + aside, 0)], [absf(y - aside), Vector2(y - aside, 0)]])
+				var foot := maxf(bank.x - 0.012, BRIDGE_DECK + 0.008)
+				var deck: float = track.BED - 0.1 * smoothstep(1.5, 2.3, bank.y) * float(absf(y) > aside)
+				st.set_uv(Vector2(bank.y, 1.0))
+				st.add_vertex(_sq_world(mid + Vector2(x, y)) + Vector3.UP * (up + lerpf(foot, deck, on)))
+			rows += 1
+		for i in range(from, rows - 1):
+			for k in many - 1:
+				var a := i * many + k
+				for v: int in [a, a + many, a + many + 1, a, a + many + 1, a + 1]:
+					st.add_index(v)
+	st.generate_normals()
+	var strip := MeshInstance3D.new()
+	strip.mesh = st.commit()
+	strip.material_override = track.stuff.ballast
+	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(strip)
 
 
 ## The cells track runs through for more than a few metres: what stood there moves aside.
@@ -1879,15 +2010,8 @@ func _water() -> void:
 				if dd < 16.0:
 					water_mask[key] = true
 				flat_mask[key] = maxf(flat_mask.get(key, 0.0), clampf(1.0 - (dd - 14.0) / 10.0, 0.0, 1.0))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bank := SurfaceTool.new()
-	bank.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for k in range(baked.size() - 1):
-		_strip(st, baked[k], baked[k + 1] + (baked[k + 1] - baked[k]).normalized() * 0.4, 22.0, 0.1)
-		_strip(bank, baked[k], baked[k + 1] + (baked[k + 1] - baked[k]).normalized() * 0.4, 27.0, 0.05)
 	var water := MeshInstance3D.new()
-	water.mesh = st.commit()
+	water.mesh = _ribbon(river, 22.0, 0.1)
 	var wmat := StandardMaterial3D.new()
 	wmat.albedo_color = Color(0.25, 0.36, 0.40)
 	wmat.roughness = 0.15
@@ -1897,7 +2021,7 @@ func _water() -> void:
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 	var banks := MeshInstance3D.new()
-	banks.mesh = bank.commit()
+	banks.mesh = _ribbon(river, 27.0, 0.05)
 	var bmat := StandardMaterial3D.new()
 	bmat.albedo_color = Color(0.36, 0.33, 0.22)
 	bmat.roughness = 1.0
@@ -2238,6 +2362,8 @@ func _layout_stops(lines: Array[Curve3D]) -> Array:
 		var p := branch.sample_baked(at)
 		var q := branch.sample_baked(at + 2.0)
 		out.append(["station_l1", p, _yaw_of(q - p)])
+	if _model_mesh("station_l1") != null and _bridged():
+		out.append(["station_l1", _sq_world(Vector2(2.0 * cm, y)), east])
 	if out.is_empty():
 		out.append(["station_1850", _sq_world(Vector2(7.6 * cm, y)), east])
 	for stop: Array in out:
@@ -2292,9 +2418,8 @@ func _layout_trains(lines: Array[Curve3D]) -> void:
 	layout_tracks = lines
 	var near := lines[0]
 	var far := lines[1]
-	var start := 6.15 * cm
 	var at := func(x_cells: float) -> float:
-		return x_cells * cm - start
+		return near.get_closest_offset(_sq_world(Vector2(x_cells, LAYOUT_ROW + 0.5) * cm))
 	if not train_names.is_empty():
 		var long := 0.0
 		for name: String in train_names:
@@ -2311,14 +2436,35 @@ func _layout_trains(lines: Array[Curve3D]) -> void:
 	_consist(near, at.call(15.6) + 14.0, ["eng_met_a", riders, riders])
 	_consist(near, at.call(17.8) + 11.0, ["eng_planet", "tnd_planet", riders, "car_mail_2"])
 	_consist(far, at.call(10.6), ["eng_dx_goods", "tnd_dx_goods", "car_iron_2", "car_iron_2", "car_bricks_2", "car_bricks_2", "car_milk_2", "car_beer_2", "car_goods_2", "car_goods_2"], false)
+	_consist(far, at.call(11.6), ["eng_empire", "tnd_empire", "car_logs_2", "car_logs_2", "car_planks_2", "car_planks_2"], false)
 	_consist(far, at.call(14.0), ["eng_coppernob", "tnd_coppernob", "car_coal_2", "car_coal_2", "car_coal_2", "car_coal_2_empty", "car_coal_2_empty"], false)
-	_consist(far, at.call(17.0), ["eng_consolidation", "tnd_consolidation", "car_logs_2", "car_logs_2", "car_planks_2", "car_planks_2", "car_wheat_2", "car_wheat_2", "car_cattle_2", "car_cattle_2"], false)
+	_consist(far, at.call(17.0), ["eng_consolidation", "tnd_consolidation", "car_coal_2", "car_coal_2", "car_coal_2", "car_coal_2", "car_wheat_2", "car_wheat_2", "car_cattle_2", "car_cattle_2"], false)
 	if lines.size() > 2:
 		var branch := lines[2]
 		var stop := branch.get_baked_length() * 0.72
 		_consist(branch, stop + 14.0, ["eng_general", "tnd_general", riders, riders])
 		if _model_mesh("eng_general_jupiter") != null:
 			_consist(branch, stop - 34.0, ["eng_general_jupiter", "tnd_general_jupiter", riders, riders])
+
+
+## The semaphores of the line. In a picture without a time its trains stand where they were put, so a set of running ones
+## is made only to tell where they would wait.
+func _stand_signals(track: Node3D, lines: Array[Curve3D]) -> void:
+	if not train_names.is_empty() or _model_mesh("semaphore") == null or _model_mesh("semaphore_arm") == null:
+		return
+	var trains := moving
+	if trains == null:
+		moving = Trains.new()
+		add_child(moving)
+		_layout_trains(lines)
+		moving.start(self, track, stops, cm)
+		moving.running = false
+	var signals := preload("res://signals.gd").new()
+	add_child(signals)
+	signals.stand(self, moving, stops)
+	if trains == null:
+		moving.free()
+		moving = null
 
 
 ## How far a vehicle's buffers or couplings reach ahead of its origin, and behind it.

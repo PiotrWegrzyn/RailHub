@@ -238,7 +238,7 @@ def truck(t: Train) -> None:
 
     for x in TRUCK:
         t.wheels(
-            x, TRUCK_R, OLIVE, 9, GEAR, GEAR, (0.07, 0.05), 0.125, sides=48, dress=hub, skew=10
+            x, TRUCK_R, OLIVE, 9, GEAR, GEAR, (0.07, 0.05), 0.125, sides=40, dress=hub, skew=10
         )
     plate = [(2.52, 0.62), (4.21, 0.62), (4.21, 0.52)]
     for x in TRUCK:
@@ -292,7 +292,7 @@ def drivers(t: Train) -> list[dict[int, tuple[float, float]]]:
             THROW,
             CRANK,
             pin=0.14 if x == DRIVERS[0] else 0.07,
-            sides=72,
+            sides=64,
             skew=9,
             dress=hub,
         )
@@ -390,7 +390,7 @@ def cylinders(t: Train) -> None:
         t.turned((0, y, 0), axis, lagged, OLIVE, 56, caps=False)
         for a, b in ((back, back + 0.036), (front - 0.036, front)):
             rim = [(a, r + 0.004), (a, r + 0.022), (b, r + 0.022), (b, r + 0.004)]
-            t.turned((0, y, 0), axis, rim, DULL, 56, closed=True)
+            t.turned((0, y, 0), axis, rim, DULL, 48, closed=True)
         cover = [
             (front, r + 0.018),
             (front + 0.02, r + 0.018),
@@ -400,7 +400,7 @@ def cylinders(t: Train) -> None:
             (front + 0.028, 0.12),
             (front + 0.03, 0.0),
         ]
-        t.turned((0, y, 0), axis, cover, BRIGHT, 56)
+        t.turned((0, y, 0), axis, cover, BRIGHT, 48)
         for k in range(14):
             a = math.tau * (k + 0.5) / 14
             spot = (front + 0.024, y + 0.285 * math.sin(a), 0.285 * math.cos(a))
@@ -585,7 +585,7 @@ def tallow(t: Train, y: float, r: float) -> None:
             for a in (math.pi * k / 10 for k in range(11))
         ]
         top = [(r + 0.2, 0.018), (r + 0.218, 0.018), (r + 0.222, 0.0)]
-        t.turned((u, y, 0), (u, y, 1), [*stem, *ball, *top], BRASS, 18, caps=False)
+        t.turned((u, y, 0), (u, y, 1), [*stem, *ball, *top], BRASS, 14, caps=False)
         t.bar([(u, y - 0.012, r + 0.087), (u, y + 0.06, r + 0.087)], 0.012, 0.007, BRASS)
 
 
@@ -815,7 +815,7 @@ def condensing(t: Train) -> None:
             (down, PIPE_Y, TANK_Z[1]),
         ]
         line = [*curved(run, 5), *curved(bend, 4)]
-        t.pipe(line, 0.084, black, 24, 0)
+        t.pipe(line, 0.084, black, 18, 0)
         joint(t, (down + 0.3, PIPE_Y, PIPE_Z), (9, PIPE_Y, PIPE_Z), 0.118, black, 6, 0.05)
         t.turned(
             (down, PIPE_Y, TANK_Z[1]),
@@ -872,7 +872,7 @@ def boiler(t: Train) -> None:
         (9, 0, z),
         [(0, r), (1.6, r), (3.3, r), (SMOKEBOX[0] - CAB + 0.02, r)],
         OLIVE,
-        72,
+        60,
         caps=False,
     )
     for x in (-1.2, -0.144, 0.834, 2.112, 2.952):
@@ -882,7 +882,7 @@ def boiler(t: Train) -> None:
             (9, 0, z),
             [(0, r), (0.003, r + 0.005), (wide - 0.003, r + 0.005), (wide, r)],
             OLIVE.shaded(0.62),
-            72,
+            60,
             caps=False,
         )
         with t.fine():
@@ -896,7 +896,7 @@ def boiler(t: Train) -> None:
                     (9, 0, z),
                     [(a, r + 0.0065), (b, r + 0.0065)],
                     paint,
-                    72,
+                    60,
                     caps=False,
                 )
     with t.fine():
@@ -1099,7 +1099,7 @@ def shaft(t: Train) -> None:
                 ],
                 5,
             )
-            t.pipe(arm, 0.0165, BRIGHT, 12, 0)
+            t.pipe(arm, 0.0165, BRIGHT, 9, 0)
             t.turned(
                 (x - 0.036, 0.825, 1.9),
                 (x - 0.036, 9, 1.9),
@@ -1200,7 +1200,7 @@ def chimney(t: Train) -> None:
         (3.6, 0.174),
         (3.45, 0.17),
     ]
-    t.turned((x, 0, 0), (x, 0, 1), cap, POLISHED_COPPER, 56, caps=False)
+    t.turned((x, 0, 0), (x, 0, 1), cap, POLISHED_COPPER, 48, caps=False)
     t.turned((x, 0, 0), (x, 0, 1), [(3.45, 0.17), (3.15, 0.165), (3.15, 0.0)], SOOT, 32, caps=False)
     with t.fine():
         wrapped(t, "23", x, 0.1965, 3.3, 0.17)
@@ -1259,7 +1259,7 @@ def dome(t: Train) -> None:
     """The great polished dome."""
     x = 1.452
     skirt = [(0.0, 0.485), (0.012, 0.477), (0.035, 0.442), (0.065, 0.407), (0.102, 0.386)]
-    t.seated(x, BOILER, skirt, DOME, 0.102, 64, caps=False)
+    t.seated(x, BOILER, skirt, DOME, 0.102, 56, caps=False)
     bell = [
         (2.718, 0.386),
         (2.75, 0.372),
@@ -1277,7 +1277,7 @@ def dome(t: Train) -> None:
         (3.437, 0.061),
         (3.44, 0.0),
     ]
-    t.turned((x, 0, 0), (x, 0, 1), bell, DOME, 64, caps=False)
+    t.turned((x, 0, 0), (x, 0, 1), bell, DOME, 56, caps=False)
     with t.fine():
         t.turned(
             (x, 0, 3.438),
@@ -1324,7 +1324,7 @@ def safety_valves(t: Train) -> None:
             (3.036, 0.066),
             (2.98, 0.062),
         ]
-        t.turned((x, 0, 0), (x, 0, 1), pillar, BRASS, 28, caps=False)
+        t.turned((x, 0, 0), (x, 0, 1), pillar, BRASS, 24, caps=False)
         t.turned(
             (x, 0, 2.985),
             (x, 0, 9),
@@ -1419,7 +1419,7 @@ def clacks(t: Train) -> None:
             at + Vector((-0.23, -0.1, -0.79)),
             end,
         ]
-        t.pipe(curved(feed, 6), 0.031, COPPER, 14, 0)
+        t.pipe(curved(feed, 5), 0.031, COPPER, 12, 0)
         t.turned(at - Vector((0, 0, 0.16)), at, [(0, 0.05), (0.03, 0.05)], BRASS, 6)
 
 
@@ -2434,7 +2434,7 @@ def buffer(t: Train, x: float, y: float, z: float, way: int) -> None:
         (0.312, 0.112),
         (0.312, 0.06),
     ]
-    t.turned(foot, ahead, case, RED, 28, caps=False)
+    t.turned(foot, ahead, case, RED, 24, caps=False)
     t.turned(foot, ahead, [(0.31, 0.058), (0.46, 0.058)], BRIGHT, 20, caps=False)
     head = [
         (0.44, 0.066),
@@ -2445,7 +2445,7 @@ def buffer(t: Train, x: float, y: float, z: float, way: int) -> None:
         (0.512, 0.15),
         (0.52, 0.0),
     ]
-    t.turned(foot, ahead, head, GEAR.shaded(1.15), 36)
+    t.turned(foot, ahead, head, GEAR.shaded(1.15), 32)
 
 
 def hook(t: Train, x: float, way: int) -> None:
