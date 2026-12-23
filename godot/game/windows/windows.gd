@@ -48,6 +48,10 @@ func _fit() -> void:
 	fit(get_window())
 
 
+func _exit_tree() -> void:
+	Saves.finish()
+
+
 ## Joins the windows to the tools building on the map.
 func _join(tools: Node) -> void:
 	if tools == null or _map == null:
@@ -207,9 +211,11 @@ func _watch() -> void:
 			open("boards")
 	if now.months != _months:
 		if _months >= 0 and int(now.month) == 0:
-			var saved := Saves.autosave()
-			tell(saved.message, not saved.ok)
+			Saves.autosave()
 		_months = now.months
+	var saved := Saves.autosaved()
+	if not saved.is_empty():
+		tell(saved.message, not saved.ok)
 	var over: int = Answers.ask("versions").months
 	if over == _done:
 		return
