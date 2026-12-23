@@ -10,6 +10,7 @@ const Words := preload("kit/words.gd")
 const Palette := preload("kit/palette.gd")
 const Bit := preload("kit/bit.gd")
 const Legend := preload("kit/legend.gd")
+const Spotlight := preload("kit/spotlight.gd")
 const Answers := preload("answers.gd")
 const Told := preload("data/told.gd")
 
@@ -58,6 +59,7 @@ func _process(delta: float) -> void:
 
 ## Takes a tool in hand, or puts it down with "".
 func take(wanted: String, with := {}) -> void:
+	stage.forget_station()
 	tool = wanted
 	of = with
 	_say()
@@ -71,6 +73,7 @@ func dropped() -> void:
 
 
 func _say() -> void:
+	_drop_shut(Answers.ask("building_choices"))
 	var args := of.duplicate()
 	match tool:
 		"track": args.merge({"width": width, "electric": electric, "maglev": maglev, "bridge": bridge}, true)
@@ -86,7 +89,7 @@ func _toggle(wanted: String) -> void:
 func press(key: int) -> bool:
 	if not KEYS.has(key):
 		return false
-	_toggle(KEYS[key])
+	take("" if tool == KEYS[key] or Spotlight.locked("tool:" + KEYS[key]) else KEYS[key])
 	return true
 
 
@@ -110,7 +113,8 @@ func rect() -> Rect2:
 func _fill(ui: Rows) -> void:
 	var words: Dictionary = Told.words().build
 	var open: Dictionary = Answers.ask("building_choices")
-	_drop_shut(open)
+	if _drop_shut(open) and tool == "track":
+		_say.call_deferred()
 	if words.hints.has(tool):
 		var hint := ui.row({"gap": 7, "align": "middle"})
 		hint.text(words.hints.tracks_only if tool == "bulldoze" and clearing == TRACKS_ONLY else words.hints[tool], "bone")
@@ -134,17 +138,19 @@ func _fill(ui: Rows) -> void:
 
 
 static func _look(tip: String, on: bool, name_ := "") -> Dictionary:
-	return {"look": "Wood", "tip": tip, "on": on, "name": name_, "height": TALL}
+	return {"look": "Wood", "tip": tip, "on": on, "name": name_, "lock": name_ != "" and not name_.begins_with("width:"), "height": TALL}
 
 
-## Nothing stays chosen that can't be built now.
-func _drop_shut(open: Dictionary) -> void:
+## Nothing stays chosen that can't be built now; says whether anything had to go.
+func _drop_shut(open: Dictionary) -> bool:
+	var before := [width, electric, maglev, bridge]
+	maglev = maglev and open.maglev
+	electric = electric and open.electric and not maglev
 	if width == "quadruple" and (maglev or not open.quadruple):
 		width = "double"
-	electric = electric and open.electric and not maglev
-	maglev = maglev and open.maglev
 	if bridge != null and not open.bridges.any(func(each: Dictionary) -> bool: return each.bridge == bridge and each.open):
 		bridge = null
+	return before != [width, electric, maglev, bridge]
 
 
 func _track(line: Rows, words: Dictionary, open: Dictionary) -> void:
@@ -173,7 +179,7 @@ func _track(line: Rows, words: Dictionary, open: Dictionary) -> void:
 			return {"text": Words.capital(each.name), "value": each.bridge, "off": not each.open, "tip": words.bridges[each.bridge]}),
 		func(to: Variant) -> void:
 			bridge = to
-			_say(), {"look": "Wood", "tip": words.auto_bridge if bridge == null else words.bridges[bridge], "height": TALL})
+			_say(), {"look": "Wood", "now": bridge, "tip": words.auto_bridge if bridge == null else words.bridges[bridge], "height": TALL})
 
 
 ## A bronze diamond between groups of buttons.

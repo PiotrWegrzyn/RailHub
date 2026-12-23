@@ -166,21 +166,32 @@ class Meter extends Bit:
 		var text: String = data.get("text", "")
 		var end: String = data.get("end", "")
 		var middle := low + tall / 2.0
-		var small := Look.SMALL
+		var filled := _drawn(reach, tall)
+		var ends := size.x - 8.0 - wide(end, Look.SMALL)
 		if text != "":
-			var room_ := wide(text, small)
-			if reach >= room_ + 14.0:
-				write(Vector2(8, middle), text, Palette.BONE, small)
-			else:
-				write(Vector2(maxf(reach + 6.0, 8.0), middle), text, Palette.INK, small)
+			var room_ := wide(text, Look.SMALL)
+			var past_fill := filled + 6.0
+			_words(Vector2(past_fill if reach < room_ + 14.0 and past_fill >= 8.0 and past_fill + room_ < ends - 4.0 else 8.0, middle), text, filled, Palette.BONE, Palette.INK)
 		if end != "":
-			write_right(Vector2(size.x - 8, middle), end, Palette.BONE if reach > size.x - 10 else Palette.MUTED, small)
+			_words(Vector2(ends, middle), end, filled, Palette.BONE_DIM, Palette.MUTED)
+
+	## Words over the end of the fill, each letter in the colour that shows on what lies under it.
+	func _words(at: Vector2, text: String, filled: float, over: Color, past: Color) -> void:
+		if at.x >= filled or at.x + wide(text, Look.SMALL) <= filled:
+			write(at, text, past if at.x >= filled else over, Look.SMALL)
+			return
+		for number in text.length():
+			var from := at.x + wide(text.left(number), Look.SMALL)
+			write(Vector2(from, at.y), text[number], over if from + wide(text[number], Look.SMALL) / 2.0 < filled else past, Look.SMALL)
+
+	## How far the fill is drawn: a short one as a whole dot.
+	func _drawn(reach: float, tall: float) -> float:
+		return maxf(reach, minf(tall, size.x)) if reach > 2.0 else reach
 
 	func _fill(low: float, tall: float, reach: float, colour: Color) -> void:
 		if reach < 1.0:
 			return
-		var filled := Look.flat(colour, tall / 2.0)
-		draw_style_box(filled, Rect2(0, low, maxf(reach, minf(tall, size.x)) if reach > 2.0 else reach, tall))
+		draw_style_box(Look.flat(colour, tall / 2.0), Rect2(0, low, _drawn(reach, tall), tall))
 		if reach > tall:
 			draw_line(Vector2(tall / 2.0, low + 1.6), Vector2(reach - tall / 2.0, low + 1.6), Color(1, 1, 1, 0.13), 1.6)
 

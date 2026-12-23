@@ -13,6 +13,8 @@ const WaitingScreen := preload("../windows/waiting_screen.gd")
 const Saves := preload("../windows/saves.gd")
 const Buildings := preload("../windows/buildings.gd")
 const Stage := preload("../windows/stage.gd")
+const Told := preload("../windows/data/told.gd")
+const Progress := preload("../windows/tutorial/progress.gd")
 
 const GAME := "res://game/game.tscn"
 const PICTURE := "res://game/menu/layout.webp"
@@ -23,6 +25,8 @@ const STANDS := 0.7
 
 var game: Node
 var menu: Control
+## What was last chosen for a new game, which the menu opens with again.
+var _chosen := {}
 var _held: CanvasLayer
 var _layout: Node3D
 var _picture: TextureRect
@@ -37,7 +41,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--game="):
 			Saves.begin_game()
-			_begin("Setting up a new game", Core.STARTS.path_join(arg.trim_prefix("--game=") + ".json"), {})
+			_begin("", Core.STARTS.path_join(arg.trim_prefix("--game=") + ".json"), {})
 			return
 	open_menu()
 
@@ -52,11 +56,14 @@ func open_menu(wrong := "") -> void:
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	menu = MainMenu.new()
+	for each: String in _chosen:
+		menu.set(each, _chosen[each])
 	menu.stage = _held
 	menu.ready_games = ReadyGames.found()
 	menu.error = wrong
 	menu.start_wanted.connect(_start, CONNECT_DEFERRED)
 	menu.load_wanted.connect(_load, CONNECT_DEFERRED)
+	menu.tutorial_wanted.connect(_teach, CONNECT_DEFERRED)
 	menu.quit_wanted.connect(func() -> void: get_tree().quit())
 	for number in 2:
 		_held.root.add_child([_picture, menu][number])
@@ -81,7 +88,17 @@ func _start(settings: Dictionary) -> void:
 	for each: Dictionary in menu.ready_games:
 		if each.map == settings.map and each.year == settings.start_year:
 			Saves.begin_game()
-			_begin("Setting up a new game", ReadyGames.with_settings(each.path, settings), {})
+			_begin("Setting up a new game" if settings.show_map_growing else "", ReadyGames.with_settings(each.path, settings), {},
+				settings.map == Told.words().new_game.random_map)
+
+
+## The tutorial from the first step of a chapter on, over the start made for it.
+func _teach(chapter: int) -> void:
+	var book: Dictionary = Progress.Steps.book()
+	var opening: Array = book.opening
+	Saves.begin_game()
+	_begin("Setting up the tutorial", Core.STARTS.path_join(book.chapters[chapter].start + ".json"),
+		{"tutorial": Progress.first_of(chapter), "at": "%d,%d" % [opening[0], opening[1]]})
 
 
 func _load(name_: String) -> void:
@@ -89,12 +106,14 @@ func _load(name_: String) -> void:
 
 
 ## Opens a start or a save behind the waiting screen, in place of what is on now; one that can't be opened
-## leaves that as it was, with what is wrong said there.
-func _begin(doing: String, path: String, more: Dictionary) -> void:
+## leaves that as it was, with what is wrong said there. The screen says what it is `doing` or, given
+## nothing, the make-believe work of a new game.
+func _begin(doing: String, path: String, more: Dictionary, random_place := false) -> void:
 	if _waiting != null:
 		return
 	_waiting = WaitingScreen.new()
 	_waiting.doing = doing
+	_waiting.random_place = random_place
 	_waiting.share = 0.0
 	add_child(_waiting)
 	for each in [game, _layout]:
@@ -105,14 +124,17 @@ func _begin(doing: String, path: String, more: Dictionary) -> void:
 	if wrong == "":
 		wrong = Core.open(path)
 		if wrong != "" and more.has("save"):
-			wrong = "'%s' is damaged: it can't be read." % more.save
+			wrong = "'%s' is damaged and can't be loaded." % more.save
 	if wrong != "":
 		_give_up(wrong)
 		return
+	# No time passes behind the screen.
+	var stood: bool = Core.ask("game").paused
+	Core.act("pause", {"paused": true})
 	if more.has("save"):
 		Saves.game = Saves.about(more.save).game
 		more.kept = Saves.about(more.save).kept
-	else:
+	elif not more.has("at"):
 		more.at = _biggest_town()
 	_put_away()
 	await _read(GAME)
@@ -129,6 +151,7 @@ func _begin(doing: String, path: String, more: Dictionary) -> void:
 	await _frames(2)
 	_waiting.finish()
 	_waiting = null
+	Core.act("pause", {"paused": stood})
 
 
 ## The cell with the most people within two cells of it, and of those the one with the most on it.
@@ -164,7 +187,7 @@ func _give_up(wrong: String) -> void:
 		if each != null:
 			each.process_mode = Node.PROCESS_MODE_INHERIT
 	if game != null:
-		game.parts.windows.tell(wrong, true)
+		game.parts.windows.open("saves", {"message": wrong, "failed": true})
 	else:
 		menu.error = wrong
 		menu.refresh()
@@ -172,6 +195,9 @@ func _give_up(wrong: String) -> void:
 
 func _put_away() -> void:
 	_put_away_times += 1
+	if menu != null:
+		for each: String in MainMenu.KEEPS:
+			_chosen[each] = menu.get(each)
 	for each in [game, _layout, _held]:
 		if each != null:
 			remove_child(each)
