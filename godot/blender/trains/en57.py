@@ -735,6 +735,6 @@ save_all(
     {
         "eng_en57": lambda: finish(driving_car("1075ra", True), "quick" in REST),
         "unit_en57_0": lambda: finish(motor_car(), "quick" in REST),
-        "tail_en57": lambda: finish(trailing(driving_car("1075rb")), "quick" in REST),
+        "tail_en57": lambda: finish(trailing(driving_car("1075rb"), True), "quick" in REST),
     }
 )
