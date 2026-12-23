@@ -30,6 +30,7 @@ from goods_kit import (
     lathe,
     mound,
     packed,
+    ridge,
     rocks,
     sack,
     scattered,
@@ -55,7 +56,7 @@ def flax(t: Train, bed: Bed, rng: random.Random) -> None:
     def flower(t: Train, foot: Vector, way: Vector, rng: random.Random) -> None:
         _, first, second = frame(way)
         tone = rng.choice(blues).varied(rng, 0.1)
-        at, r = foot + way * rng.uniform(0.015, 0.075), rng.uniform(0.036, 0.05)
+        at, r = foot + way * rng.uniform(0.015, 0.075), rng.uniform(0.046, 0.064)
         side = first * 0.006
         t.face([foot - way * 0.03 - side, foot - way * 0.03 + side, at], stalk, second)
         for a in spun(5):
@@ -81,12 +82,12 @@ def flax(t: Train, bed: Bed, rng: random.Random) -> None:
             0.325,
             rng.uniform(0.98, 1.12),
             stalk,
-            matte(122, 142, 208),
+            matte(146, 172, 250),
             matte(186, 140, 78),
             rng,
             flower,
             104,
-            matte(86, 102, 134),
+            matte(74, 92, 118),
         )
 
 
@@ -192,7 +193,7 @@ def oranges(t: Train, bed: Bed, rng: random.Random) -> None:
     """Open crates of oranges in two rows, and half as many again on top of them."""
     fruits = [
         matte(*c).as_("paint")
-        for c in ((238, 134, 28), (244, 152, 44), (226, 116, 24), (240, 140, 34))
+        for c in ((207, 129, 60), (212, 140, 66), (194, 116, 52), (208, 134, 62))
     ]
     under(t, bed, CRATE.shaded(0.4), 0.2)
     high = 0.29
@@ -235,7 +236,7 @@ def in_rows(
 ) -> None:
     """Round fruit packed in rows in a box, each row in the gaps of the last."""
     with t.tinted(patches(0.1, 0.2, x[0])):
-        t.box(x, y, (z - 0.1, z - 0.02), paints[0].shaded(0.83))
+        t.box(x, y, (z - 0.1, z - 0.02), paints[0].shaded(0.93))
     n, m = int((x[1] - x[0]) / (1.95 * r)), int((y[1] - y[0]) / (1.75 * r))
     with t.fine():
         for j in range(m):
@@ -271,100 +272,115 @@ def in_rows(
 
 
 def bananas(t: Train, bed: Bed, rng: random.Random) -> None:
-    """Hands of bananas laid in rows over one another, yellow with green stalks and dark tips."""
-    yellows = [matte(*c) for c in ((228, 168, 8), (236, 180, 12), (218, 154, 8), (206, 170, 22))]
-    top = top_of(bed, 0.34, -0.03, 2.6, 4.0, 0.03)
-    low = lambda x, y: top(x, y) - 0.02
-    mound(t, bed, low, matte(248, 190, 44), 0.17, 0.02, 3.0, 0.4, 0.1, matte(108, 80, 16))
-    rows = 19
-    for i in range(rows):
-        way, many = 0.0 if i % 4 < 2 else math.pi, 8 + i % 2
-        for k in range(many):
-            x = bed.x + (bed.half - 0.17) * (2 * (i + 0.5) / rows - 1) + rng.uniform(-0.02, 0.02)
-            y = 0.232 * (k - (many - 1) / 2) + rng.uniform(-0.015, 0.015)
-            at = Vector((x, y, top(x, y) + 0.02 * (i % 2)))
-            hand(t, at, way + rng.uniform(-0.45, 0.45), slope(top, x, y), yellows, rng)
+    """Hands of bananas in rows on straw and two smaller tiers on top of them, yellow with green stalks and dark tips."""
+    yellows = [matte(*c) for c in ((212, 180, 66), (218, 178, 60), (208, 170, 58), (206, 178, 70))]
+
+    def straw(x: float, y: float) -> float:
+        """It lies higher in the middle, up to the hands of the top tier."""
+        inside = min((bed.half * 0.56 - abs(x - bed.x)) / 0.2, (0.52 - abs(y)) / 0.16)
+        level = bed.z - 0.07 + 0.19 * max(0.0, min(1.0, inside))
+        return level + 0.03 * noise.noise(Vector((x * 3, y * 3, 4.0)))
+
+    mound(t, bed, straw, matte(150, 124, 62), 0.18, 0.02, 3.0, 0.3, 0.1)
+    tiers = ((1.0, 6, -0.05), (0.78, 4, 0.075), (0.58, 2, 0.2))
+    for tier, (share, many, up) in enumerate(tiers):
+        long = bed.half * share - 0.2
+        rows = round(2 * long / 0.262)
+        inner = tiers[tier + 1] if tier + 1 < len(tiers) else (0.0, 0, 0.0)
+        for i in range(rows + 1):
+            for k in range(many):
+                x = long * (2 * i / rows - 1)
+                y = 0.358 * (k - (many - 1) / 2)
+                if abs(x) < bed.half * inner[0] - 0.45 and abs(y) < 0.179 * inner[1] - 0.15:
+                    continue
+                over = math.copysign(1.0, y) if tier == 1 and k in (0, many - 1) else 0.0
+                y += 0.01 * over + (0.02 if tier == 2 else 0.0) * math.copysign(1.0, y)
+                at = Vector((bed.x + x, y + rng.uniform(-0.012, 0.012), bed.z + up))
+                turn = math.pi * (tier % 2) + rng.uniform(-0.17, 0.17)
+                hand(t, at, turn, Vector((0, 0.42 * over, 1)).normalized(), yellows, rng)
 
 
 def hand(
     t: Train, at: Vector, turn: float, out: Vector, paints: Sequence[Paint], rng: random.Random
 ) -> None:
-    """A hand of bananas: five crescents side by side from one stalk and four more lying on them."""
+    """A hand of bananas lying on its face: six fingers side by side arched up from one stalk, more tips under theirs."""
     level = out.rotation_difference(Vector((0, 0, 1))).inverted()
-    ripe, bend = rng.choice(paints), rng.choice((-1, 1))
+    ripe, big = rng.choice(paints), rng.uniform(1.36, 1.5)
     c, s = math.cos(turn), math.sin(turn)
-    stalk, tip = matte(134, 146, 56), matte(78, 56, 34)
-    n, big = 5, rng.uniform(1.24, 1.42)
-    up = level @ Vector((0, 0, 1))
+    stalk, tip = matte(140, 142, 66), matte(72, 54, 34)
+    n, up = 6, level @ Vector((0, 0, 1))
+    curve = ((-0.125, 0.066, 0.5), (-0.07, 0.1, 0.9), (0.03, 0.098, 1.0), (0.1, 0.04, 0.72))
 
-    def place(p: Vector) -> Vector:
-        p = p * big
-        return at + level @ Vector((p.x * c - p.y * s, p.x * s + p.y * c, p.z))
+    def place(x: float, y: float, z: float) -> Vector:
+        x, y = x * big, y * big
+        return at + level @ Vector((x * c - y * s, x * s + y * c, z * big))
 
-    def middle(k: float, u: float) -> tuple[Vector, Vector]:
-        """A spot along a finger, and the way across it."""
-        apart = (k - (n - 1) / 2) * 0.047 * (0.42 + 0.58 * min(1.0, 2.2 * u))
-        a, r = 1.32 * u, 0.2 + apart
-        p = Vector(
-            (
-                r * math.sin(a) - 0.1,
-                bend * (0.2 - r * math.cos(a) + 0.03 - 0.053 * a),
-                0.02 * math.sin(math.pi * u),
-            )
-        )
-        return p, Vector((math.sin(a), -bend * math.cos(a), 0))
+    def across(k: float, x: float) -> float:
+        """The fingers lie closer together at their stalk than at their tips."""
+        return (k - (n - 1) / 2) * 0.0405 * (0.86 + 0.95 * (x + 0.12))
 
-    steps = ((0.0, 0.45), (0.22, 0.8), (0.62, 1.0), (0.98, 0.5))
-    tones = [ripe.varied(rng, 0.09) for _ in range(n)]
-
-    def finger(k: float, lift: float, tone: Paint, r: float) -> None:
-        rows = []
-        for u, w in steps:
-            p, across = middle(k, u)
-            rows.append(
-                [
-                    place(
-                        p
-                        + across * r * w * math.cos(b)
-                        + Vector((0, 0, lift + r * w * math.sin(b)))
-                    )
-                    for b in (0.0, 1.05, 2.09, math.pi)
-                ]
-            )
-        for j, (here, there) in enumerate(pairwise(rows)):
-            for i in range(3):
-                t.face(
-                    [here[i], here[i + 1], there[i + 1], there[i]],
-                    stalk.towards(tone, 0.45) if j == 0 else tone.shaded((0.84, 1.08, 0.88)[i]),
-                    up,
-                )
-        point = place(middle(k, 1.05)[0] + Vector((0, 0, lift + 0.4 * r)))
-        for i in range(3):
-            t.face([rows[-1][i], rows[-1][i + 1], point], tip, up)
-
+    tones = [ripe.varied(rng, 0.08) for _ in range(n)]
     with t.soft():
-        ridges = []
-        for u, w in steps:
-            row = []
-            for k in range(2 * n + 1):
-                p, _ = middle((k - 1) / 2, u)
-                row.append(place(p + Vector((0, 0, 0.016 * w if k % 2 else -0.012))))
-            ridges.append(row)
-        for j, (a, b) in enumerate(pairwise(ridges)):
-            for k in range(2 * n):
+        for k in range(n):
+            for j, ((x0, z0, w0), (x1, z1, w1)) in enumerate(pairwise(curve)):
+                y0, y1 = across(k, x0), across(k, x1)
                 t.face(
-                    [a[k], b[k], b[k + 1], a[k + 1]],
-                    stalk if j == 0 else tones[k // 2].shaded(1.04 if k % 2 else 0.8),
+                    [
+                        place(x0, y0 - 0.02 * w0, z0),
+                        place(x1, y1 - 0.02 * w1, z1),
+                        place(x1, y1 + 0.02 * w1, z1),
+                        place(x0, y0 + 0.02 * w0, z0),
+                    ],
+                    stalk.towards(tones[k], 0.55)
+                    if j == 0
+                    else tones[k].shaded((0.92, 0.94, 0.8)[j]),
                     up,
                 )
         with t.fine():
-            for k in (0, n - 1):
-                finger(k, 0.0, tones[k], 0.0235)
+            for k in range(n):
+                finger(
+                    t, place, lambda x, k=k: across(k, x), curve, 0.0215, tones[k], stalk, tip, up
+                )
             for k in range(n - 1):
-                finger(k + 0.5, 0.026, ripe.varied(rng, 0.09), 0.0225)
+                low = ((0.05, 0.05, 1.0), (0.118, 0.012, 0.75))
+                tone = tones[k].shaded(0.9)
+                finger(t, place, lambda x, k=k: across(k + 0.5, x), low, 0.02, tone, tone, tip, up)
     with t.fine():
-        crown = [place(middle(k, -0.02)[0] + Vector((0, 0, 0.018))) for k in (-0.35, 2.0, 4.35)]
-        t.pipe(crown, 0.03, stalk.shaded(0.86), 6, 0)
+        crown = [place(-0.128, across(k, -0.128), 0.068) for k in (0.4, n / 2 - 0.5, n - 1.4)]
+        t.pipe(crown, 0.024, stalk.shaded(0.8), 6, 0)
+
+
+def finger(
+    t: Train,
+    place: Callable[[float, float, float], Vector],
+    across: Callable[[float], float],
+    curve: Sequence[tuple[float, float, float]],
+    r: float,
+    paint: Paint,
+    foot: Paint,
+    tip: Paint,
+    up: Vector,
+) -> None:
+    """One banana of a hand along its curve, with the three flat sides that show and a dark tip."""
+    rows = [
+        [
+            place(x, across(x) + r * w * math.cos(b), z + r * w * math.sin(b))
+            for b in (0.0, 1.05, 2.09, math.pi)
+        ]
+        for x, z, w in curve
+    ]
+    for j, (here, there) in enumerate(pairwise(rows)):
+        for i in range(3):
+            tone = foot.towards(paint, 0.4) if j == 0 else paint
+            t.face(
+                [here[i], here[i + 1], there[i + 1], there[i]],
+                tone.shaded((0.82, 1.08, 0.88)[i]),
+                up,
+            )
+    x, z = curve[-1][:2]
+    point = place(x + 0.02, across(x + 0.02), z - 0.012)
+    for i in range(3):
+        t.face([rows[-1][i], rows[-1][i + 1], point], tip, up)
 
 
 def grapes(t: Train, bed: Bed, rng: random.Random) -> None:
@@ -540,7 +556,7 @@ def potatoes(t: Train, bed: Bed, rng: random.Random) -> None:
     middle = bed.part(0.15, 0.85)
     top = top_of(middle, 0.36, -0.06, 2.4, 6.0, 0.05)
     low = lambda x, y: top(x, y) - 0.03
-    mound(t, middle, low, earth[1].shaded(0.9), 0.13, 0.05, 2.0, 0.42, 0.1, earth[1].shaded(0.7))
+    mound(t, middle, low, earth[0].shaded(0.87), 0.13, 0.05, 2.0, 0.42, 0.1, earth[1].shaded(0.7))
     with t.fine():
         for x, y in scattered(middle, 0.108, rng, 0.7):
             r = rng.uniform(0.045, 0.066)
@@ -605,11 +621,11 @@ def potato(t: Train, at: Vector, r: float, paint: Paint, rng: random.Random) -> 
 
 def maize(t: Train, bed: Bed, rng: random.Random) -> None:
     """Cobs of maize heaped, yellow with their green husks here and there."""
-    gold = [matte(*c) for c in ((240, 188, 48), (228, 168, 36), (248, 206, 74), (236, 178, 60))]
+    gold = [matte(*c) for c in ((206, 173, 64), (196, 160, 54), (216, 187, 88), (201, 165, 68))]
     husks = [LEAF, matte(142, 170, 84), matte(204, 196, 130)]
     top = top_of(bed, 0.5, -0.06, 2.4, 9.0, 0.05)
     low = lambda x, y: top(x, y) - 0.03
-    mound(t, bed, low, gold[1].shaded(0.74), 0.15, 0.05, 2.0, 0.42, 0.12, gold[1].shaded(0.6))
+    mound(t, bed, low, gold[1].shaded(0.84), 0.15, 0.05, 2.0, 0.36, 0.12, gold[1].shaded(0.72))
     with t.fine():
         for x, y in scattered(bed, 0.1, rng, 1.0):
             deep(
@@ -660,7 +676,7 @@ def cob(
     grains: bool,
 ) -> None:
     """A cob, its grains in rows, with or without the leaves it grew in."""
-    long, r = rng.uniform(0.2, 0.25), rng.uniform(0.028, 0.034)
+    long, r = rng.uniform(0.21, 0.27), rng.uniform(0.033, 0.04)
     _, first, second = frame(way)
     rings = []
     sides = 6 if grains else 5
@@ -685,7 +701,7 @@ def cob(
             tone.shaded(0.7),
             tone.shaded(0.8),
         )
-    if rng.random() < 0.3:
+    if rng.random() < 0.2:
         leaf = rng.choice(husks).varied(rng, 0.14)
         foot = at - way * 0.5 * long
         for a in (0.2, 1.7, 3.1, 4.6)[: rng.choice((2, 3))]:
@@ -861,7 +877,7 @@ def salt(t: Train, bed: Bed, rng: random.Random) -> None:
     white = [
         matte(*c) for c in ((236, 239, 243), (222, 227, 235), (244, 246, 248), (206, 214, 226))
     ]
-    top = top_of(bed, 0.62, -0.06, 2.0, 5.0, 0.05)
+    top = ridge(bed, 0.84, -0.06, 5.0, 0.07)
     heap = bed.part(0.3, 1.0)
     mound(t, heap, lambda x, y: top(x, y), white[0].shaded(0.95), 0.1, 0.045, 1.0, 0.09, 0.09)
     with t.fine():
@@ -879,7 +895,7 @@ def salt(t: Train, bed: Bed, rng: random.Random) -> None:
             )
     first = bed.part(0.0, 0.38)
     x0, x1 = first.span
-    sheet_over(t, (x0 + 0.05, x1), lambda x, y: top(x, min(bed.wide * 0.96, max(-bed.wide * 0.96, y))) + 0.05, bed.wide * 0.95, 0.12, matte(104, 114, 128),
+    sheet_over(t, (x0 + 0.05, x1), lambda x, y: top(x, min(bed.wide * 0.96, max(-bed.wide * 0.96, y))) + 0.05, bed.wide * 0.95, 0.12, matte(78, 86, 98),
                rng, 2, ends=(True, False))  # fmt: skip
     shovel(t, (1.05, 0.12, top(1.05, 0.12) + 0.1), (0.38, -0.12))
 
@@ -889,11 +905,11 @@ def sand(t: Train, bed: Bed, rng: random.Random) -> None:
     tones = [
         matte(*c) for c in ((236, 214, 148), (226, 202, 134), (244, 224, 162), (206, 180, 116))
     ]
-    top = top_of(bed, 0.6, -0.07, 2.0, 7.0, 0.05)
+    top = ridge(bed, 0.86, -0.07, 7.0, 0.07)
 
     def poured(x: float, y: float) -> float:
-        dug = math.exp(-(((x - 1.55) / 0.36) ** 2) - ((y + 0.35) / 0.42) ** 2)
-        return top(x, y) - 0.17 * dug + 0.012 * math.sin(9 * x + 5 * math.sin(3 * y)) * (1 - dug)
+        dug = min(1.0, 1.5 * math.exp(-(((x - 1.3) / 0.46) ** 2) - ((y + 0.42) / 0.4) ** 2))
+        return top(x, y) - 0.32 * dug + 0.014 * math.sin(9 * x + 5 * math.sin(3 * y)) * (1 - dug)
 
     mound(t, bed, poured, tones[0], 0.085, 0.012, 1.0, 0.1, 0.3)
     with t.fine():
@@ -915,7 +931,7 @@ def sand(t: Train, bed: Bed, rng: random.Random) -> None:
                 matte(168, 150, 118).varied(rng, 0.2),
                 rng,
             )
-    shovel(t, (0.62, 0.1, poured(0.62, 0.1) + 0.1), (0.36, 0.14))
+    shovel(t, (0.95, -0.1, poured(0.95, -0.1) + 0.1), (0.36, 0.14))
 
 
 def clay(t: Train, bed: Bed, rng: random.Random) -> None:

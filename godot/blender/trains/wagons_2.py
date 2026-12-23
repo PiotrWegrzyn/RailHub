@@ -24,6 +24,7 @@ from wagon_kit import (
     Fence,
     cage,
     chassis,
+    deepen,
     flat_deck,
     flatten,
     number,
@@ -154,16 +155,18 @@ def wagon(good: str, full: bool) -> Train:
     elif good in PENS:
         bed = pen(t, paint, PENS[good], full, seed)
         number(t, str(told), -1.16, 1.159, 0.13, ink)
-        if full:
-            above = PENS[good].above
-            LIVE[good](t, bed, rng, *([above] if above else []))
     else:
         mineral = good in MINERALS
         bed = open_body(t, paint, mineral, full, seed)
         tall = 0.26 if mineral else 0.225
         number(t, str(told), -2.235, FLOOR + 0.088 + tall / 2, tall, ink, 0.56)
-    if full and good not in PENS:
+    faces = deepen(t, 1.35, 0.88)
+    if full and good in PENS:
+        above = PENS[good].above
+        LIVE[good](t, bed, rng, *([above] if above else []))
+    elif full:
         LOADS[good](t, bed, rng)
+    deepen(t, since=faces)
     t.grime(0.3, 1.0)
     return t
 

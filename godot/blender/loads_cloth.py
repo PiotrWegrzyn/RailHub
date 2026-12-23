@@ -27,7 +27,6 @@ from goods_kit import (
     frame,
     lathe,
     line_on,
-    mound,
     nail,
     pyramid,
     sack,
@@ -58,7 +57,7 @@ def disc(at: Vector, way: Vector, r: float, n: int, start: float = 0.0) -> list[
 def wool(t: Train, bed: Bed, rng: random.Random) -> None:
     """Fleeces, each rolled up with its locks outwards and tied with a twist of its own wool."""
     creams = [
-        matte(*c) for c in ((228, 212, 176), (210, 192, 154), (236, 222, 190), (198, 178, 142))
+        matte(*c) for c in ((238, 229, 206), (226, 214, 188), (244, 237, 220), (216, 202, 174))
     ]
     under(t, bed, creams[1].shaded(0.42), 0.2)
     for level, (start, end, rows, wide) in enumerate(((0.0, 1.0, 3, 1.0), (0.07, 0.93, 2, 0.7))):
@@ -100,15 +99,26 @@ def fleece(t: Train, at: Sequence[float], r: float, paint: Paint, rng: random.Ra
         skin(t, rings, paint.shaded(tone), top=paint.shaded(tone))
 
     with t.soft():
-        shell(11, 4, -0.034, 1.0)
+        shell(11, 4, -0.034, 1.13)
         with t.fine():
-            shell(13, 5, -0.012, 0.8)
-            locks, low = 72, math.sin(math.radians(-22))
+            shell(13, 5, -0.012, 0.92)
+            locks, low = 48, math.sin(math.radians(-22))
             for k in range(locks):
                 up = low + (1 - low) * (k + rng.uniform(0.2, 0.8)) / locks
                 a, flat = 2.39996 * k + rng.uniform(-0.12, 0.12), math.sqrt(1 - up * up)
                 way = Vector((flat * math.cos(a), flat * math.sin(a), up))
-                lock(t, spot(way, -0.014), way, rng.uniform(0.066, 0.082), paint, rng)
+                lock(t, spot(way, -0.016), way, rng.uniform(0.078, 0.1), paint, rng)
+    with t.fine():
+        for k in range(130):
+            up = low + (1 - low) * (k + rng.random()) / 130
+            a, flat = 2.39996 * k + rng.uniform(-0.3, 0.3), math.sqrt(1 - up * up)
+            curl(
+                t,
+                spot(Vector((flat * math.cos(a), flat * math.sin(a), up)), 0.024),
+                foot,
+                paint,
+                rng,
+            )
     with t.fine():
         lean = rng.uniform(-0.3, 0.3)
         across = Vector((math.cos(turn), math.sin(turn), 0))
@@ -122,12 +132,32 @@ def fleece(t: Train, at: Sequence[float], r: float, paint: Paint, rng: random.Ra
         twisted(t, band, 0.026, paint.shaded(0.8), 0.14)
 
 
+def curl(t: Train, root: Vector, middle: Vector, paint: Paint, rng: random.Random) -> None:
+    """A wisp of wool that has come loose of a fleece about its `middle`."""
+    out, first, second = frame(root - middle)
+    a = rng.uniform(0, math.tau)
+    along, aside = (
+        first * math.cos(a) + second * math.sin(a),
+        second * math.cos(a) - first * math.sin(a),
+    )
+    wide, bend = rng.uniform(0.007, 0.012), rng.choice((-1, 1)) * rng.uniform(0.012, 0.03)
+    bow = root + along * rng.uniform(0.035, 0.055) + aside * bend + out * 0.016
+    tip = root + along * rng.uniform(0.06, 0.1) - aside * bend + out * rng.uniform(-0.01, 0.014)
+    tone = paint.shaded(rng.choice((0.8, 0.87, 0.95, 1.08)))
+    t.face(
+        [root - aside * wide, root + aside * wide, bow + aside * wide, bow - aside * wide],
+        tone,
+        out,
+    )
+    t.face([bow - aside * wide, bow + aside * wide, tip], tone, out)
+
+
 def lock(t: Train, at: Vector, out: Vector, r: float, paint: Paint, rng: random.Random) -> None:
     """A lock of wool curled up on its fleece."""
     _, first, second = frame(out)
     aside = first * rng.uniform(-0.2, 0.2) + second * rng.uniform(-0.2, 0.2)
-    tip = at + (out * 0.62 + aside) * r
-    tone, turn = paint.varied(rng, 0.05), rng.uniform(0, 6)
+    tip = at + (out * 0.46 + aside) * r
+    tone, turn = paint.varied(rng, 0.03), rng.uniform(0, 6)
     ring = [at + (first * math.cos(a) + second * math.sin(a)) * r for a in spun(6, turn)]
     for p, q in pairwise([*ring, ring[0]]):
         t.face([p, q, tip], tone, (p + q) / 2 - at + out * 0.4 * r)
@@ -156,18 +186,18 @@ def cotton(t: Train, bed: Bed, rng: random.Random) -> None:
             ends=jute.varied(rng, 0.06),
         )
         side = 1 if j else -1
+        cloth = jute.varied(rng, 0.08)
+        for s in (-1, 1):
+            rim = []
+            for k in range(17):
+                c, d = math.cos(math.tau * k / 16), math.sin(math.tau * k / 16)
+                full = (abs(c) ** 5 + abs(d) ** 5) ** -0.2
+                rim.append((0.462 * c * full, 0.282 * d * full, 0.09 + 0.05 * rng.random()))
+            for (v0, w0, u0), (v1, w1, u1) in pairwise(rim):
+                near, far = x + s * 0.602, z + 0.275
+                t.face([(near, y + v0, far + w0), (near, y + v1, far + w1), (near - s * u1, y + v1 * 1.002, far + w1 * 1.002),
+                        (near - s * u0, y + v0 * 1.002, far + w0 * 1.002)], cloth, (0, v0 + v1, w0 + w1))  # fmt: skip
         with t.fine():
-            cloth = jute.varied(rng, 0.08)
-            for s in (-1, 1):
-                rim = []
-                for k in range(17):
-                    c, d = math.cos(math.tau * k / 16), math.sin(math.tau * k / 16)
-                    full = (abs(c) ** 5 + abs(d) ** 5) ** -0.2
-                    rim.append((0.462 * c * full, 0.282 * d * full, 0.09 + 0.05 * rng.random()))
-                for (v0, w0, u0), (v1, w1, u1) in pairwise(rim):
-                    near, far = x + s * 0.602, z + 0.275
-                    t.face([(near, y + v0, far + w0), (near, y + v1, far + w1), (near - s * u1, y + v1 * 1.002, far + w1 * 1.002),
-                            (near - s * u0, y + v0 * 1.002, far + w0 * 1.002)], cloth, (0, v0 + v1, w0 + w1))  # fmt: skip
             if not covered or level:
                 for _ in range(26):
                     u = rng.uniform(-0.48, 0.48)
@@ -195,18 +225,18 @@ def cotton(t: Train, bed: Bed, rng: random.Random) -> None:
                         )
         if (i + level) % 2 == 0:
             word = rng.choice(("GEORGIA", "TEXAS", "MOBILE", "ALABAMA"))
+            y1 = y + side * 0.4585
+            t.face(
+                [
+                    (x - 0.108, y1, z + 0.13),
+                    (x + 0.108, y1, z + 0.13),
+                    (x + 0.108, y1, z + 0.42),
+                    (x - 0.108, y1, z + 0.42),
+                ],
+                jute,
+                (0, side, 0),
+            )
             with t.fine():
-                y1 = y + side * 0.4585
-                t.face(
-                    [
-                        (x - 0.108, y1, z + 0.13),
-                        (x + 0.108, y1, z + 0.13),
-                        (x + 0.108, y1, z + 0.42),
-                        (x - 0.108, y1, z + 0.42),
-                    ],
-                    jute,
-                    (0, side, 0),
-                )
                 t.lettering(
                     word,
                     "left" if side > 0 else "right",
@@ -325,48 +355,64 @@ SPREAD = ((-0.5, 0.035), (-0.45, 0.085), (-0.385, 0.1), (-0.33, 0.075), (-0.275,
 """How wide a pelt lies spread out, from its nose to its tail, all four legs out."""
 
 
+ROBES = (
+    (172, 98, 50),
+    (112, 104, 98),
+    (196, 142, 92),
+    (92, 64, 46),
+    (160, 86, 42),
+    (138, 128, 118),
+    (190, 134, 84),
+    (84, 60, 46),
+)
+"""Fox, wolf, lynx and beaver furs, as they lie side by side."""
+
+
 def furs(t: Train, bed: Bed, rng: random.Random) -> None:
-    """Pelts of fox, beaver, wolf and marten thrown over one another, brushes hanging over the sides."""
-    top = top_of(bed.up(-0.04), 0.4, 0.0, 2.6, 4.0, 0.03)
-    ground = matte(84, 58, 42)
-    with t.soft():
-        mound(t, bed, top, ground, 0.2, 0.03, 7.0, 0.2, 0.2)
-    with t.fine():
-        for _ in range(700):
-            x, y = bed.x + bed.half * rng.uniform(-0.98, 0.98), bed.wide * rng.uniform(-0.98, 0.98)
-            a = math.copysign(math.pi / 2, y) + rng.uniform(-0.6, 0.6)
-            way, aside = (
-                Vector((math.cos(a), math.sin(a), 0)) * 0.055,
-                Vector((-math.sin(a), math.cos(a), 0)) * 0.006,
-            )
-            p = Vector((x, y, top(x, y) + 0.012))
-            t.face(
-                [p - aside, p + aside, p + way + Vector((0, 0, 0.012))],
-                ground.shaded(rng.choice((0.7, 0.86, 1.2, 1.36))),
-                (0, 0, 1),
-            )
-    spots = []
-    for j, many in ((0, 6), (3, 6), (1, 5), (2, 5)):
-        for i in range(many):
-            x = bed.x - bed.half + 2 * bed.half * (i + 0.5) / many
-            spots.append((x + rng.uniform(-0.05, 0.05), (-0.74, -0.27, 0.27, 0.74)[j], i, j))
-    for n, (x, y, i, j) in enumerate(spots):
+    """Thick furs laid across the wagon side by side, and pelts thrown over them with their brushes hanging out."""
+    top = top_of(bed.up(-0.03), 0.34, 0.0, 2.6, 4.0, 0.03)
+    step = 2 * bed.half / len(ROBES)
+    for i, rgb in enumerate(ROBES):
+        x = bed.x - bed.half + step * (i + 0.5)
+        robe(t, bed, top, x, step * 0.6, matte(*rgb), rng, 0.012 + 0.03 * (i % 2))
+    for n, (i, y) in enumerate(((0.62, -0.62), (2.6, -0.6), (3.55, 0.6), (4.5, -0.64), (6.4, -0.6), (1.5, 0.62), (7.3, 0.6))):  # fmt: skip
         out = 1 if y > 0 else -1
-        turn = out * math.pi / 2 + rng.uniform(-0.3, 0.3)
-        hair = PELTS[(i * 2 + j * 3) % 6]
-        pelt(
-            t,
-            bed,
-            top,
-            x,
-            y - out * 0.1,
-            turn,
-            rng.uniform(1.22, 1.36),
-            rng.uniform(1.14, 1.26),
-            matte(*hair),
-            rng,
-            0.014 + 0.0022 * n,
-        )
+        x = bed.x - bed.half + step * (i + 0.5)
+        turn = out * math.pi / 2 + rng.uniform(-0.25, 0.25)
+        fur = matte(*PELTS[(5, 0, 2, 4, 3, 0, 2)[n]])
+        pelt(t, bed, lambda x, y: top(x, y) + 0.1, x, y - out * 0.1, turn, rng.uniform(1.0, 1.12), rng.uniform(0.92, 1.05), fur, rng, 0.012)  # fmt: skip
+
+
+def robe(t: Train, bed: Bed, top: Callable[[float, float], float], x: float, half: float, fur: Paint, rng: random.Random, lift: float) -> None:  # fmt: skip
+    """A big fur spread from side to side, puffed up in its middle, darker down the back and shaggy at its edges."""
+    seed = rng.uniform(0, 50)
+
+    def spot(u: float, v: float, up: float = 0.0) -> Vector:
+        ragged = 1 + 0.16 * noise.noise(Vector((v * 3.4, math.copysign(2.0, u) + seed, seed)))
+        far = min(bed.x + bed.half - 0.01, max(bed.x - bed.half + 0.01, x + half * u * ragged))
+        y = bed.wide * v
+        puff = 0.1 * max(0.0, 1 - u * u) ** 0.6 * (1 - 0.4 * v**4)
+        return Vector((far, y, top(far, y) + lift + puff + up))
+
+    tone = lambda u: 0.7 + 0.42 * min(1.0, abs(u) * 1.2) ** 1.5
+    hair = lambda p: tone((p.x - x) / half) * (1 + 0.16 * noise.noise(p * 6))
+    us, vs = (-1.0, -0.82, -0.5, -0.17, 0.17, 0.5, 0.82, 1.0), [k / 7 for k in range(-7, 8)]
+    with t.soft(), t.tinted(hair):
+        for u0, u1 in pairwise(us):
+            for v0, v1 in pairwise(vs):
+                corners = [spot(u0, v0), spot(u1, v0), spot(u1, v1), spot(u0, v1)]
+                t.face(corners, fur, (0, 0, 1))
+    with t.fine():
+        for k in range(560):
+            u = rng.choice((-1, 1)) * rng.uniform(0.86, 1.0) if k % 4 == 0 else rng.uniform(-1, 1)
+            v = rng.uniform(-1, 1)
+            root, turn = spot(u, v, -0.004), rng.uniform(-0.5, 0.5) + 1.3 * u * abs(u)
+            way = Vector((math.sin(turn), math.copysign(math.cos(turn), v), 0))
+            thin = Vector((-way.y, way.x, 0)) * rng.uniform(0.007, 0.011)
+            tip = root + way * rng.uniform(0.06, 0.1)
+            tip.z = root.z + rng.uniform(-0.01, 0.022)
+            shade = rng.choice((0.72, 0.86, 1.0, 1.16, 1.3))
+            t.face([root - thin, root + thin, tip], fur.shaded(tone(u) * shade), (0, 0, 1))
 
 
 def pelt(t: Train, bed: Bed, top: Callable[[float, float], float], x: float, y: float, turn: float, long: float, wide: float, fur: Paint, rng: random.Random,
@@ -813,7 +859,7 @@ def folded(
 
 def shoes(t: Train, bed: Bed, rng: random.Random) -> None:
     """Boxes of shoes with their lids on, and pairs of boots stood along the top of them."""
-    papers = [matte(*c) for c in ((204, 178, 130), (184, 146, 98), (196, 140, 112))]
+    papers = [matte(*c) for c in ((230, 210, 170), (210, 180, 134), (218, 176, 154))]
     hides = [
         Paint(c, "gloss") for c in ((142, 82, 48), (104, 62, 42), (176, 110, 62), (52, 42, 40))
     ]
