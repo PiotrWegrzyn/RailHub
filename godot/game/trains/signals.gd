@@ -23,7 +23,7 @@ var _asked := 0.0
 func look(dots: float) -> void:
 	visible = dots >= MASTS_FROM
 	for node in _fine:
-		node.visible = dots >= TrainsOnMap.FINE_FROM
+		node.visible = dots >= TrainLook.FINE_FROM
 
 
 func _process(delta: float) -> void:
