@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from engine_parts import (
     ROD,
     Motion,
+    arched_name,
     axlebox,
     backhead,
     brakes,
@@ -35,6 +36,8 @@ STEEL = Paint((166, 172, 178), "metal")
 TREAD = Paint((150, 146, 142), "iron")
 FORGED = Paint((86, 84, 84), "iron")
 FLOOR = Paint((112, 86, 60), "matte")
+JET = Paint((26, 26, 30))
+BRASS = Paint((232, 188, 92))
 
 R, THROW, ANGLE = 1.016, 0.33, -99.6
 AXLES = (-2.695, -0.461, 1.775)
@@ -108,9 +111,13 @@ def engine() -> Train:
         t,
         skip={"_chassis", "_cylinders"},
         where=wanted,
-        made={"_gresley_gear", "_gresley_footplate"},
+        made={"_gresley_gear", "_gresley_footplate", "_arched_plate"},
     )
     old.draw(t, only={"_chassis"}, made={"_girder", "_dark_fill"})
+    for name in ("left", "right"):
+        arched_name(
+            t, "FLYING SCOTSMAN", name, (-0.461, 0.851), 1.615, 1.25, 0.125, 26.0, JET, BRASS
+        )
     _running(t)
     t.wheels(-5.618, 0.557, GREEN, 10, TREAD, TREAD, spoke=(0.055, 0.04), boss=0.12, sides=48)
     smokebox_door(t, 4.932, 3.019, 0.74, SMOKE, STEEL, straps=(0.45, -0.45), front=0.9, deep=0.11)
