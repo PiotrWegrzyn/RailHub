@@ -66,7 +66,7 @@ func build(ui: Rows) -> void:
 		line.draw(StationRow, row)
 		line.knob(Icons.CROSSHAIRS, func() -> void:
 			close()
-			stage.looked_at.emit(station.cell), {"tip": "Look at this station"})
+			stage.look_at(station.cell), {"tip": "Look at this station"})
 
 
 func _filters(ui: Rows, count: int) -> void:

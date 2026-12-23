@@ -1,6 +1,6 @@
 """Makes the textures the windows in Godot are built of: fluted walnut and faintly veined cream
 marble, both running on without a seam, two pixels to a point of the screen,
-and the icons the icon font lacks.
+the icons the icon font lacks and the world printed on paper.
 
     uv run python tools/godot/window_textures.py"""
 
@@ -13,7 +13,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
+from railroads.mapgen.world import WorldLand
 from railroads.ui.glyphs import Glyph, glyph_pixels
+from railroads.ui.minimap import WORLD_NORTH, WORLD_SOUTH, WORLD_WIDTH, paper_world
 
 OUT = ROOT / "godot" / "game" / "windows" / "textures"
 ICONS = OUT.parent / "icons"
@@ -21,6 +23,8 @@ WALNUT = np.array([0x4E, 0x33, 0x24]) / 255
 MARBLE = np.array([0xF0, 0xE8, 0xDC]) / 255
 VEIN = np.array([0xC9, 0xB9, 0xA2]) / 255
 SIDE = 1152
+# How many pixels a point of the world map on the screen takes, for the sharpest screens.
+SHARP = 3
 FLUTE = 12
 
 
@@ -66,11 +70,31 @@ def marble() -> np.ndarray:
     return base + (VEIN - base) * vein[..., None]
 
 
+def world() -> Image.Image:
+    """The world map, cut to the latitudes it shows."""
+    pixels = Image.fromarray(
+        paper_world(WorldLand.load(ROOT / "src" / "railroads" / "maps" / "world-land.npz"))
+    )
+    tall = pixels.height
+    cut = pixels.crop(
+        (
+            0,
+            round((90 - WORLD_NORTH) / 180 * tall),
+            pixels.width,
+            round((90 - WORLD_SOUTH) / 180 * tall),
+        )
+    )
+    wide = round(WORLD_WIDTH * SHARP)
+    size = (wide, round(wide * (WORLD_NORTH - WORLD_SOUTH) / 360))
+    return cut.convert("RGB").resize(size, Image.Resampling.LANCZOS)
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for name, made in (("walnut", walnut()), ("marble", marble())):
         pixels = np.uint8(np.clip(made, 0, 1) * 255 + 0.5)
         Image.fromarray(pixels).save(OUT / f"{name}.webp", quality=92, method=6)
+    world().save(OUT / "world.webp", quality=90, method=6)
     for glyph in Glyph:
         pixels = glyph_pixels(glyph, 128)
         Image.fromarray(pixels).save(ICONS / f"{glyph.value}.png", optimize=True)
