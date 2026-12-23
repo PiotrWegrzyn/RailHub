@@ -49,6 +49,8 @@ public:
         : built_(built), grid_(land.grid()), guideways_(guideways) {}
 
     std::vector<Lanes> at(Cell cell);
+    // The middle of a piece, all its tracks together, in metres on the map.
+    Path3 middle(const Track& piece);
     std::vector<Span> spans();
 
 private:

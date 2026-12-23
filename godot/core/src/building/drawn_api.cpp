@@ -6,6 +6,7 @@
 #include "building.hpp"
 #include "lines.hpp"
 #include "spots.hpp"
+#include "wires.hpp"
 
 namespace rail {
 
@@ -89,6 +90,28 @@ Value stop_of(const Constructions& built, const Land& land, const Stations& stat
     return one;
 }
 
+// The ends of a line and the points it turns at: those along a straight stretch are left out.
+Floats turning(const Path3& path) {
+    constexpr double LEAST = 0.01;
+    Floats found;
+    const auto keep = [&](const Spot3& at) {
+        for (const double part : {at.x, at.y, at.up}) found.push_back(static_cast<float>(part));
+    };
+    Spot3 last{};
+    for (std::size_t i = 0; i < path.size(); ++i) {
+        if (i > 0 && i + 1 < path.size()) {
+            const Spot3 a = last, b = path[i], c = path[i + 1];
+            const double turn = std::atan2(c.y - b.y, c.x - b.x) - std::atan2(b.y - a.y, b.x - a.x);
+            const double climb = (c.up - b.up) / std::hypot(c.x - b.x, c.y - b.y) -
+                                 (b.up - a.up) / std::hypot(b.x - a.x, b.y - a.y);
+            if (std::abs(std::remainder(turn, 2 * M_PI)) < LEAST && std::abs(climb) < LEAST) continue;
+        }
+        keep(path[i]);
+        last = path[i];
+    }
+    return found;
+}
+
 Value as_value(const Span& span) {
     Floats line;
     for (const Point& one : span.line)
@@ -143,6 +166,26 @@ void Works::enter_drawn(Api& api) {
     });
     api.question("bridges", [this](const Args&) -> Value {
         return listed(Lines(game_.built, game_.land).spans(), [](const Span& span) { return as_value(span); });
+    });
+    api.question("wires", [this](const Args&) -> Value {
+        const Wires wires = wires_of(game_.built, game_.land);
+        const auto spot = [](const Spot3& at) {
+            return Floats{static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.up)};
+        };
+        return Dict{{"lines", listed(wires.lines,
+                                     [](const Wires::Line& one) {
+                                         return Dict{{"cell", one.piece.cell},
+                                                     {"ends", List{one.piece.ends[0], one.piece.ends[1]}},
+                                                     {"electric", one.piece.electric},
+                                                     {"stops", List{one.stops[0], one.stops[1]}},
+                                                     {"line", turning(one.middle)}};
+                                     })},
+                    {"gaps", listed(wires.gaps, [&](const Wires::Gap& one) {
+                         return Dict{{"cell", one.piece.cell},
+                                     {"ends", List{one.piece.ends[0], one.piece.ends[1]}},
+                                     {"share", one.share},
+                                     {"at", spot(one.at)}};
+                     })}};
     });
 }
 

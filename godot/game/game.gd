@@ -14,6 +14,7 @@ var flags := {}
 
 
 func _ready() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	for arg in OS.get_cmdline_user_args():
 		var both := arg.trim_prefix("--").split("=", true, 1)
 		flags[both[0]] = both[1] if both.size() > 1 else ""
