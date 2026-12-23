@@ -45,6 +45,7 @@ func _ready() -> void:
 		quiet = flags.has("quiet")
 	for paint: ShaderMaterial in [_edge, _box_edge]:
 		paint.shader = preload("res://game/trains/edge.gdshader")
+	_box_edge.set_shader_parameter("cornered", true)
 	_smoke.transform_format = MultiMesh.TRANSFORM_3D
 	_smoke.use_colors = true
 	var quad := QuadMesh.new()
@@ -110,10 +111,10 @@ func _make_looks() -> void:
 		add_child(look)
 
 
-## Makes the line round trains a pixel wide where a metre is so many; a box's normals point out of its corners.
+## Makes the line round trains a pixel wide where a metre is so many.
 func _draw_edges(dots: float) -> void:
-	_edge.set_shader_parameter("wide", 1.0 / dots)
-	_box_edge.set_shader_parameter("wide", sqrt(3.0) / dots)
+	for paint: ShaderMaterial in [_edge, _box_edge]:
+		paint.set_shader_parameter("wide", 1.0 / dots)
 
 
 ## Lays each engine's smoke back over the way it runs, a puff for every so many metres it has gone.
