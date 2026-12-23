@@ -670,6 +670,18 @@ def helper(name, f):
 def gather(m, n, before, here):
     """Ends a method: finds the parts drawn on a model of their own that ended up on this one and those that stand on it once
     more turned half round, and keeps what is left of its faces from `n` on as laid by hand."""
+    where = {}
+    for i in range(n, len(m.faces)):
+        where.setdefault(_spot(m.faces[i], 1.0), []).append(i)
+    for p in prims[before:]:
+        if p["k"] == "text" and p["model"] is m and not any(p["off"]):
+            # Some drawings keep only one side's words, and what follows moves up into their place.
+            at = [i for x in p["own"] for i in where.get(_spot(x, 1.0), ())]
+            if at:
+                p["i"] = (min(at), max(at) + 1)
+            else:
+                p["gone"] = 1
+    prims[before:] = [p for p in prims[before:] if "gone" not in p]
     inside = set()
     for p in prims[before:]:
         if p["model"] is m:
@@ -687,12 +699,12 @@ def gather(m, n, before, here):
             else:
                 p["gone"] = 1
     for p in prims[before:]:
-        if "gone" not in p and "both" not in p:
+        if "gone" not in p:
             spots = [_spot(x, -1.0) for x in p["own"]]
-            if spots and all(q in left for q in spots):
+            if "both" in p or spots and all(q in left for q in spots):
                 p["both"] = 1
-                for q in dict.fromkeys(spots):
-                    left.pop(q)
+                for q in spots:
+                    left.pop(q, None)
     prims[before:] = [p for p in prims[before:] if "gone" not in p]
     runs = []
     for i in sorted(i for some in left.values() for i in some):

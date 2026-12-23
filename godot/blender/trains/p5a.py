@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from engine_parts import brakes, jumper, knuckle, sand_pipe
 from old_drawing import Old
-from train_kit import REST, Paint, Train, around
+from train_kit import REST, Paint, Train, around, rect
 from train_parts import nut
 
 DARK = Paint((52, 52, 52), "iron")
@@ -26,6 +26,7 @@ DRIVERS = (-3.05, 0.0, 3.05)
 R, SMALL = 0.914, 0.457
 TRUCKS = (-7.5, -5.49, 5.49, 7.5)
 GOLD = Paint((244, 200, 92))
+SKIN = Paint((97, 111, 111))
 SPREAD = (-4.234, -3.398, -2.57, -1.8, -1.073, -0.094, 0.569, 1.174, 1.8, 2.426, 3.01, 3.607)
 """Where the letters of the railroad's name stand along her side as one reads it."""
 
@@ -37,6 +38,16 @@ def _name(t: Train) -> None:
             t.lettering(letter, name, y, (way * x * LONG, 1.459), 0.29, GOLD, "slab", bold=0.015)
         for x in (-5.278, 5.134):
             t.lettering("4744", name, y, (way * x * LONG, 1.459), 0.27, GOLD, "slab", bold=0.01)
+
+
+def _door(t: Train, way: int) -> None:
+    """The door in the nose, closed, and her number on the keystone on it."""
+    x = way * 6.861 * LONG
+    side = "front" if way > 0 else "back"
+    t.sheet("front", rect(-0.3, 0.3, 1.66, 3.63), (x - way * 0.02, x), SKIN)
+    t.lettering(
+        "4744", side, way * (6.873 * LONG + 0.002), (0.0, 2.725), 0.085, GOLD, "slab", bold=0.01
+    )
 
 
 def _wheels(t: Train) -> None:
@@ -62,6 +73,8 @@ def engine() -> Train:
     glass = lambda rgb, look: look.as_("glass") if rgb in GLASSES else look
     Old("eng_p5a", (LONG, WIDE, TALL)).draw(t, skip={"_running_gear", "_name"}, paint=glass)
     _name(t)
+    for way in (1, -1):
+        _door(t, way)
     Old("eng_p5a", (LONG, 1.08, R / 0.662)).draw(t, only={"_driving_box", "_spring"})
     Old("eng_p5a", (LONG, 1.08, SMALL / 0.377)).draw(t, only={"_cast_frame"})
     _wheels(t)
