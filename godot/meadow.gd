@@ -64,6 +64,8 @@ func lay(from: Vector2, to: Vector2, height: Callable, yaw: float, down: float, 
 		yards[c] = true
 	ground.shader = load("res://shaders/ground.gdshader")
 	tuft.shader = load("res://shaders/tuft.gdshader")
+	# before the trees and all else that stands on sheets, whose crowns it must not show through
+	tuft.render_priority = -1
 	worn = {
 		"meadow_lo": lo, "meadow_size": size, "meadow_turn": -yaw,
 		"meadow_nap": load("res://textures/meadow_nap.png"),
