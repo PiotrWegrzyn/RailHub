@@ -237,6 +237,7 @@ void Boards::load(const Dict& start) {
     for (const auto& [era, year] : (*read)["era_years"].dict()) era_years_[std::stoi(era)] = whole(year);
     for (const Board board : all_of<Board>()) picks(board) = names_in<GoodsTile>((*read)["picks"][name_of(board)]);
     for (const auto& [year, one] : (*read)["years"].dict()) {
+        asked_ = {};
         YearBoards& boards = years_[std::stoi(year)];
         boards.era = whole(one["era"]);
         boards.markup = markup_;
@@ -290,11 +291,13 @@ void Boards::month(const Turn& turn) {
 }
 
 const YearBoards& Boards::of_year(int year) const {
+    if (asked_.second != nullptr && asked_.first == year) return *asked_.second;
     static const YearBoards BASE;
     static const int FIRST_YEAR = whole(rule("FIRST_YEAR"));
     if (year < FIRST_YEAR || years_.empty()) return BASE;
     const auto found = years_.find(year);
-    return found != years_.end() ? found->second : years_.rbegin()->second;
+    asked_ = {year, found != years_.end() ? &found->second : &years_.rbegin()->second};
+    return *asked_.second;
 }
 
 int Boards::era_year(int era) const {
@@ -449,6 +452,7 @@ void Boards::turn(int year) {
         }
         news_.push_back(era_news(era_));
     }
+    asked_ = {};
     YearBoards& boards = years_[year];
     boards = {};
     boards.supply = supply_;
