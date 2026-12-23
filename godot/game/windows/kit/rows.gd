@@ -23,6 +23,7 @@ const Bit := preload("bit.gd")
 const Board := preload("board.gd")
 const Clickable := preload("clickable.gd")
 const Sound := preload("sound.gd")
+const Spotlight := preload("spotlight.gd")
 
 ## What holds the windows (../stage.gd): it opens lists under fields and fills the windows anew once
 ## the player did something.
@@ -30,6 +31,8 @@ static var stage: Node
 
 const Me := preload("rows.gd")
 
+## How wide words that wrap are at least taken to be before they are laid out.
+const FIRST_WIDE := 200.0
 ## The room a scroll bar and the gap before it take.
 const BAR := 18.0
 
@@ -121,8 +124,9 @@ static func _dress(piece: Control, o: Dictionary) -> void:
 	var weight: float = o.get("weight", 1.0)
 	if piece.size_flags_stretch_ratio != weight:
 		piece.size_flags_stretch_ratio = weight
-	if o.has("name"):
+	if o.get("name", "") != "":
 		piece.set_meta("spot", o.name)
+		Spotlight.stand(o.name, piece)
 
 
 func _sub(container: Container) -> Me:
@@ -138,19 +142,36 @@ func text(words: String, style := "", o := {}) -> Label:
 	var label: Label = next(kind, _make_text.bind(style, o), o)
 	if label.text != words:
 		label.text = words
-	if o.has("colour"):
-		label.add_theme_color_override("font_color", o.colour)
-	if o.has("size"):
-		label.add_theme_font_size_override("font_size", o.size)
+	if o.get("wrap", false) and label.size.x <= 1.0:
+		# made anew it would be a letter wide for a frame, and as tall as that makes it
+		label.size.x = maxf(box.size.x, FIRST_WIDE)
+		label.get_line_count()
+	_colour(label, style, o)
 	var side := HORIZONTAL_ALIGNMENT_RIGHT if o.get("text", "") == "right" else HORIZONTAL_ALIGNMENT_CENTER if o.get("text", "") == "middle" else HORIZONTAL_ALIGNMENT_LEFT
 	if label.horizontal_alignment != side:
 		label.horizontal_alignment = side
 	return label
 
 
-static func _make_text(style: String, o: Dictionary) -> Label:
-	var label := Label.new()
-	label.mouse_filter = Control.MOUSE_FILTER_PASS
+## Gives words the colour and the size asked for, or those of their style back.
+static func _colour(label: Label, style: String, o: Dictionary) -> void:
+	if o.has("colour"):
+		label.add_theme_color_override("font_color", o.colour)
+		label.set_meta("coloured", true)
+	elif label.has_meta("coloured"):
+		label.remove_meta("coloured")
+		label.remove_theme_color_override("font_color")
+		_style(label, style)
+	if o.has("size"):
+		label.add_theme_font_size_override("font_size", o.size)
+		label.set_meta("sized", true)
+	elif label.has_meta("sized"):
+		label.remove_meta("sized")
+		label.remove_theme_font_size_override("font_size")
+		_style(label, style)
+
+
+static func _style(label: Label, style: String) -> void:
 	for word in style.split(" ", false):
 		match word:
 			"bold": label.add_theme_font_override("font", Look.bold())
@@ -159,6 +180,12 @@ static func _make_text(style: String, o: Dictionary) -> Label:
 			"big": label.add_theme_font_size_override("font_size", Look.HEAD)
 			"dim": label.add_theme_color_override("font_color", Palette.BONE_DIM)
 			_: label.add_theme_color_override("font_color", Palette.INKS[word])
+
+
+static func _make_text(style: String, o: Dictionary) -> Label:
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_style(label, style)
 	if o.get("wrap", false):
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -255,9 +282,12 @@ func chip(words: String, o := {}) -> Label:
 
 
 ## A button. o: look (Main, Danger, Wood, Pill, Row, Tab, Key), on (shown pressed), left (its words stand
-## at its left), icon (a picture before its words).
+## at its left), icon (a picture before its words), name (the tutorial's for it), lock (a step of the
+## tutorial may lock it, though not while it is on).
 func button(words: String, action: Callable, o := {}) -> Button:
 	var look: String = o.get("look", "")
+	if o.get("lock", false) and not o.get("on", false) and Spotlight.locked(o.name):
+		o = o.merged({"off": true, "tip": Spotlight.LOCKED}, true)
 	var made: Button = next("button " + look, func() -> Button:
 		var fresh := Button.new()
 		if look != "":
@@ -405,12 +435,14 @@ func slider(value: float, low: float, high: float, changed: Callable, o := {}) -
 	return made
 
 
-## A field to type in; `typed` is called with every change and `entered` with Enter. o: hint.
+## A field to type in; `typed` is called with every change and `entered` with Enter. A value that changed
+## otherwise than by typing shows even while the player is in it. o: hint.
 func field(value: String, typed: Callable, o := {}) -> LineEdit:
 	var made: LineEdit = next("field", func() -> LineEdit:
 		var fresh := LineEdit.new()
 		fresh.context_menu_enabled = false
 		fresh.text_changed.connect(func(to: String) -> void:
+			fresh.set_meta("typing", true)
 			var action: Callable = fresh.get_meta("typed")
 			action.call(to)
 			acted())
@@ -424,8 +456,12 @@ func field(value: String, typed: Callable, o := {}) -> LineEdit:
 	made.set_meta("typed", typed)
 	made.set_meta("entered", o.get("entered", Callable()))
 	made.placeholder_text = o.get("hint", "")
-	if made.text != value and not made.has_focus():
+	var given: bool = value != made.get_meta("value", value) and not made.get_meta("typing", false)
+	made.set_meta("value", value)
+	made.set_meta("typing", false)
+	if made.text != value and (given or not made.has_focus()):
 		made.text = value
+		made.caret_column = value.length()
 	return made
 
 
@@ -458,7 +494,7 @@ func popup(words: String, fill: Callable, o := {}) -> Button:
 ## A button opening a list under itself, whose entries are as in `pick`.
 func menu(words: String, list: Callable, picked: Callable, o := {}) -> Button:
 	var made := button(words, Callable(), o)
-	made.set_meta("action", func() -> void: stage.open_list(made, list.call(), null, picked))
+	made.set_meta("action", func() -> void: stage.open_list(made, list.call(), o.get("now", NAN), picked))
 	return made
 
 
@@ -466,7 +502,7 @@ func menu(words: String, list: Callable, picked: Callable, o := {}) -> Button:
 func tabs(names: Array, now: int, picked: Callable) -> void:
 	var line_ := row({"gap": 4})
 	for number in names.size():
-		line_.button(names[number], picked.bind(number), {"look": "Tab", "on": number == now})
+		line_.button(names[number], picked.bind(number), {"look": "Tab", "on": number == now, "name": "tab:" + names[number]})
 	line_.push()
 
 
@@ -523,6 +559,27 @@ func entry(on: bool, action: Callable, o := {}) -> Me:
 	hit.chosen = on
 	hit.twice = o.get("twice", Callable())
 	return _sub(_inside(hit, "row"))
+
+
+## Whether the next line of a long list that scrolls, every line as tall as the first, is far out of view.
+## It is left as it was then, and filled once the list is scrolled near it.
+func out_of_view() -> bool:
+	if at == 0:
+		return false
+	var view: ScrollContainer = box.get_parent().get_parent()
+	if not view.has_meta("long"):
+		view.set_meta("long", true)
+		view.get_v_scroll_bar().value_changed.connect(func(_to: float) -> void: stage.refresh_soon(false))
+	var first: float = box.get_child(0).size.y
+	var seen: float = view.size.y if view.size.y > 0.0 else view.get_viewport_rect().size.y
+	var top := at * (maxf(first, 1.0) + box.get_theme_constant("separation")) - view.scroll_vertical
+	if top > -seen and top < 2.0 * seen:
+		return false
+	if at < box.get_child_count():
+		at += 1
+	else:
+		_clickable("entry", Callable(), {"fill": true, "height": first})
+	return true
 
 
 func _clickable(kind: String, action: Callable, o: Dictionary) -> Control:

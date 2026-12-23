@@ -5,6 +5,7 @@ extends "kit/window.gd"
 
 const TileCard := preload("tile_card.gd")
 const Told := preload("data/told.gd")
+const Spotlight := preload("kit/spotlight.gd")
 
 const BOARDS := ["supply", "demand"]
 const TITLES := {"supply": "Production", "demand": "Consumption"}
@@ -22,6 +23,7 @@ var _choosing := false
 func _init() -> void:
 	stands = Stands.WHOLE
 	scrolls = false
+	keeps = ["board"]
 
 
 func head() -> Dictionary:
@@ -39,10 +41,6 @@ func refresh() -> void:
 		board = "supply"
 	closes = not choosing
 	super()
-
-
-func step_back() -> bool:
-	return _choosing
 
 
 func build(ui: Rows) -> void:
@@ -67,9 +65,7 @@ func foot(ui: Rows) -> void:
 	var line := ui.row({"gap": 10})
 	if board == "demand":
 		line.button("%s  Production" % Icons.ARROW_LEFT, func() -> void: board = "supply", {"tip": "Back to the supply cards, to pick others"})
-	line.text("The game waits until you pick%sno tile more than %d levels above the lowest on its board" % [Words.DOT, Told.words().most_apart], "muted small", {"stand": "middle"})
-	line.push()
-	line.text("The picks go up on 1 January %d" % _told.choosing, "muted", {"stand": "middle"})
+	line.text("Paused until you pick%spicks go up on 1 January %d%sno tile more than %d levels above the lowest on its board" % [Words.DOT, _told.choosing, Words.DOT, Told.words().most_apart], "muted small", {"stand": "middle", "wrap": true})
 	line.button("Confirm", _confirm, {"look": "Main", "off": not _told[board].can_confirm, "name": "confirm_cards", "width": 170,
 		"tip": "" if _told[board].can_confirm else "Pick your cards first"})
 
@@ -78,11 +74,13 @@ func _confirm() -> void:
 	if board == "supply":
 		board = "demand"
 	elif stage.act("confirm_cards").get("ok", false):
+		board = "supply"
 		close()
 
 
+## Its keys work while no dialog or other window lies over it.
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.pressed or event.echo or not is_processing():
+	if not event.pressed or event.echo or not is_processing() or not is_ancestor_of(stage.on_top(rect().get_center())):
 		return
 	if _choosing and event.keycode in [KEY_ENTER, KEY_KP_ENTER] and _told[board].can_confirm:
 		_confirm()
@@ -156,6 +154,8 @@ class Field extends Control:
 				var card: Control = side.get_child(i)
 				card.position = Vector2(left + (i % columns) * (wide + GAP), top + (i / columns) * (tall + GAP))
 				card.size = Vector2(wide, tall)
+				card.set_meta("spot", "card:%s:%s" % [name_, cards[i].tile])
+				Spotlight.stand(card.get_meta("spot"), card)
 				card.show_data({"card": cards[i], "board": name_, "picking": data.choosing and data.board == name_, "pressed": data.pressed})
 
 	## How many cards a row holds and how wide each is, for them to be as large as they can.

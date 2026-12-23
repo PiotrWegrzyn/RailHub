@@ -14,6 +14,7 @@ const Answers := preload("../windows/answers.gd")
 const Told := preload("../windows/data/told.gd")
 const SaveList := preload("../windows/save_list.gd")
 const SoundControls := preload("../windows/sound_controls.gd")
+const WaitingScreen := preload("../windows/waiting_screen.gd")
 
 ## A new game was chosen: {map, seed, start_year, cash, stand_in_years, difficulty, show_map_growing}
 signal start_wanted(settings: Dictionary)
@@ -27,14 +28,16 @@ const TALL := 42.0
 const SPACE := 0.4
 const FILLED_EVERY := 0.15
 const CASH_STEP := 10000.0
+## What is chosen for a new game, which lasts while the program runs (menu.gd).
+const KEEPS: Array[String] = ["map", "seed_", "start_year", "difficulty", "cash", "stand_in_years", "show_map_growing", "unfolded"]
 
 var stage: Node
 var page := "main"
 var map := "Poland"
-var seed_ := randi_range(0, 999999)
-var start_year := 1850
+var seed_ := 0
+var start_year := 0
 var difficulty := "Normal"
-var cash := 100000.0
+var cash := 0.0
 var stand_in_years := 0
 var show_map_growing := false
 var unfolded: Dictionary = {}
@@ -55,12 +58,17 @@ var _tall := 0.0
 var _hung := 0.0
 
 
+func _init() -> void:
+	start_year = int(Told.words().new_game.years.start)
+	choose_difficulty(difficulty)
+	_pick_seed()
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	if theme == null:
 		theme = Look.theme()
-	choose_difficulty(difficulty)
 	_wood = Board.wood(16.0, 12.0, 0.65)
 	_wood.mouse_filter = MOUSE_FILTER_STOP
 	add_child(_wood)
@@ -95,16 +103,7 @@ func _ready() -> void:
 	_foot = VBoxContainer.new()
 	_foot.add_theme_constant_override("separation", 7)
 	under.add_child(_foot)
-	var version := Label.new()
-	version.text = "v" + Told.words().version
-	version.add_theme_color_override("font_color", Palette.BONE_DIM)
-	version.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
-	version.add_theme_font_size_override("font_size", Look.SMALL)
-	version.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
-	version.grow_horizontal = GROW_DIRECTION_BEGIN
-	version.grow_vertical = GROW_DIRECTION_BEGIN
-	version.position -= Vector2(10, 6)
-	add_child(version)
+	WaitingScreen.put_version(self)
 	refresh()
 	_lay(1.0)
 
@@ -160,16 +159,17 @@ func go_to(to: String) -> void:
 	refresh()
 
 
-## Closes the page open, back to the first.
-func escape() -> void:
-	if page != "main":
+## Escape ends the typing in a field, else closes the list open under one, else goes back to the first page.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE):
+		return
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		get_viewport().gui_release_focus()
+	elif stage != null and stage._topmost() != null:
+		stage.escape()
+	elif page != "main":
 		go_to("main")
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	if event.pressed and event.keycode == KEY_ESCAPE and is_visible_in_tree() and page != "main":
-		escape()
-		get_viewport().set_input_as_handled()
+	get_viewport().set_input_as_handled()
 
 
 func _button(ui: Rows, words: String, icon: String, action: Callable, o := {}) -> void:
@@ -201,6 +201,10 @@ func _build_tutorial(ui: Rows, foot: Rows) -> void:
 func choose_difficulty(name_: String) -> void:
 	difficulty = name_
 	cash = _difficulty().cash
+
+
+func _pick_seed() -> void:
+	seed_ = randi_range(0, int(Told.words().new_game.seeds) - 1)
 
 
 func _difficulty() -> Dictionary:
@@ -296,7 +300,7 @@ func _build_advanced(ui: Rows, told: Dictionary) -> void:
 	ui.text("Seed")
 	var row := ui.row()
 	_number(row, seed_, 0, told.seeds - 1, func(to: int) -> void: seed_ = to)
-	row.button(Icons.RANDOM, func() -> void: seed_ = randi_range(0, int(told.seeds) - 1), {"tip": "A new random seed", "width": 40.0})
+	row.button(Icons.RANDOM, _pick_seed, {"tip": "A new random seed", "width": 40.0})
 	ui.text("The same seed and map grow the same towns.", "muted")
 	ui.space(2)
 	row = ui.row()
@@ -318,7 +322,7 @@ func _build_cheats(ui: Rows, told: Dictionary) -> void:
 	if not ready_games.is_empty():
 		return
 	row = ui.row()
-	row.text("Years a stand-in player runs the railway first", "", {"fill": true})
+	row.text("A stand-in player runs the railway first for (years)", "", {"fill": true})
 	row.text(str(stand_in_years), "bold")
 	ui.slider(stand_in_years, 0, int(told.years.end) - start_year, func(to: float) -> void: stand_in_years = int(to))
 
@@ -334,10 +338,10 @@ func _build_load(ui: Rows, foot: Rows) -> void:
 		selected = to
 		if twice and SaveList.loadable(told.saves, to):
 			load_wanted.emit(to), {"height": 320.0})
-	SaveList.files(ui, told.saves, selected, func(words: String, came: String) -> void:
-		note = words
-		if came != "":
-			selected = came)
+	SaveList.files(ui, told.saves, selected, func(done: Dictionary) -> void:
+		if done.message != "":
+			note = done.message
+		selected = done.get("name", selected))
 	if note != "":
 		ui.text(note, "muted", {"wrap": true})
 	ui.text("Saves are kept in %s" % told.folder, "muted small", {"wrap": true})

@@ -44,7 +44,7 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 | `bar` | | what the bar along the top shows: `date`, `day`, `month_name`, `year`, `era`, `era_since`, `lowest_supply`, `paused`, `speed`, `speeds`, `cash`, `month`, `last_month`, `worth` {`cash`, `shares`, `stations`, `track`, `trains`}, `goal` {`difficulty`, `target`, `met`, `reached`, `bankrupt`, `months_left`, `news`: [{`title`, `text`, `bad`, `ends_game`}]}, `title`. Time stands still while there is unread news |
 | act `read_news` | | the player has read the first of `goal.news` |
 | `headlines` | | what history brought as this month began: [{`date`, `title`, `story`, `changes`, `big`}] |
-| `worth_history` | | what the company was worth as each month began: [{`year`, `month`, `worth`}] |
+| `worth_history` | | what the company was worth as each month began: [{`year`, `month` (0 is January), `worth`}] |
 | `years` | | every year of the map's history, the one under way last as it stands: [{`year`, `playing` (false for those before play), `stations`, `population`, `delivered`: {good: cars}}] |
 | `shares` | | `company`, `lots` (how many are traded at once), `owned`: every kind of building in a cell the player has any of |
 | `shares` | `cell` | the same for each kind of building there, owned or not |
@@ -60,8 +60,7 @@ says what one building makes of given goods and how satisfied it is.
 
 A `flow` is {`good`, `amount` (held now, or still wanted), `most` (what the buildings around could make or want in a
 month), `car` (what a car carries), `average` (a month's, over the last three), `last` (last month's), `room` (what the
-station can hold), `met` (true for a need)}. Samples of every ⏳ answer of the windows, from real games of 1868 and
-1968, are in `game/windows/samples/early` and `late`; `tools/godot/asked/` reads them from the Python game.
+station can hold), `met` (true for a need)}. `tools/godot/asked/` reads the same answers from the Python game.
 
 | Name | Takes | Gives |
 |---|---|---|
@@ -164,12 +163,12 @@ many cars for one good or for any of up to three.
 
 ## Waiting for how the map grows
 
-Windows for these are made and stay shut, or show samples in pictures, until the core knows the names.
+The windows for the first three are made and stay shut until the core knows the names.
 
 | Name | Takes | Gives |
 |---|---|---|
 | `month_changes` ⏳ | | what the last month built and took down near the stations: `date`, `stations` [{`station` (its cell), `name`, `changes` {kind: how many more, below 0 fewer}, `cells`}], or null for nothing |
-| `land_offers` ⏳ | | the lots for sale: [{`lot`, `cells`, `middle_cell`, `price`}] |
+| `land_offers` ⏳ | | the land for sale: `bought` (how many lots so far), `price` (of the next one, whichever it is) and `lots` [{`lot`, `cells`, `middle_cell`}] |
 | act `buy_land` ⏳ | `lot` | |
 | `growth` ⏳ | `kind` | for the growth window and lens: the chance of each cell and why (`growth_window.py`) |
 

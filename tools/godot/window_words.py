@@ -17,6 +17,7 @@ from window_map_words import build, lenses
 
 from railroads.newgame import EARLIEST_START_YEAR
 from railroads.settings import MapChoice
+from railroads.sim.calls import NEARLY_FULL
 from railroads.sim.clock import END_YEAR, HISTORY_START, START_YEAR
 from railroads.sim.company import PRICE_FACTORS, START_CASHES, TARGETS, Difficulty
 from railroads.sim.facilities import (
@@ -28,9 +29,11 @@ from railroads.sim.facilities import (
     SHED_STALLS,
     USES,
 )
+from railroads.sim.finance import TRAIN_RESALE
+from railroads.sim.goods import MIX_MOST
 from railroads.sim.ladders import POINTS, Points, gives
 from railroads.sim.level_perks import era_brings
-from railroads.sim.railway import PLATFORM_REACH, REACH_LEVEL
+from railroads.sim.railway import MAX_LEVEL, PLATFORM_REACH, REACH_LEVEL
 from railroads.sim.rarity import RARITY
 from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP
 from railroads.sim.tilemap import Relief, Temperature, Terrain, Tile, Vegetation
@@ -55,6 +58,7 @@ from railroads.ui.waiting_screen import (
     WORK,
     WORK_SECONDS,
 )
+from railroads.words import share_of
 
 OUT = ROOT / "godot" / "game" / "windows" / "data" / "words.json"
 
@@ -147,10 +151,13 @@ def main() -> None:
         "paper": paper(),
         "categories": CATEGORIES,
         "build": build(),
-        "rarity": {kind.value: rarity.value for kind, rarity in RARITY.items()},
+        "rarity": {
+            kind.value: RARITY[kind].value for kind in sorted(RARITY, key=lambda one: one.value)
+        },
         "most_apart": MOST_APART,
         "lenses": lenses(),
         "station": {
+            "most_level": MAX_LEVEL,
             "level_cars": LEVEL_CARS,
             "storage_cars": STORAGE_CARS,
             "storage_step": STORAGE_STEP,
@@ -159,6 +166,11 @@ def main() -> None:
             "facility_reach": REACH,
             "shed_levels": SHED_LEVELS,
             "shed_stalls": SHED_STALLS,
+        },
+        "trains": {
+            "resale": share_of(TRAIN_RESALE),
+            "mix_most": MIX_MOST,
+            "nearly_full": f"{NEARLY_FULL:.0%}",
         },
         "waiting": {
             "jokes": RANDOM_JOKES,
