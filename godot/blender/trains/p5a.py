@@ -25,6 +25,18 @@ LONG, WIDE, TALL = 1.24, 1.14, 1.05
 DRIVERS = (-3.05, 0.0, 3.05)
 R, SMALL = 0.914, 0.457
 TRUCKS = (-7.5, -5.49, 5.49, 7.5)
+GOLD = Paint((244, 200, 92))
+SPREAD = (-4.234, -3.398, -2.57, -1.8, -1.073, -0.094, 0.569, 1.174, 1.8, 2.426, 3.01, 3.607)
+"""Where the letters of the railroad's name stand along her side as one reads it."""
+
+
+def _name(t: Train) -> None:
+    for name, way in (("right", 1), ("left", -1)):
+        y = -way * (1.405 * WIDE + 0.002)
+        for letter, x in zip("PENNSYLVANIA", SPREAD, strict=True):
+            t.lettering(letter, name, y, (way * x * LONG, 1.459), 0.24, GOLD, "slab")
+        for x in (-5.278, 5.134):
+            t.lettering("4744", name, y, (way * x * LONG, 1.459), 0.22, GOLD, "slab")
 
 
 def _wheels(t: Train) -> None:
@@ -48,7 +60,8 @@ def engine() -> Train:
     """No. 4744, her rear pantograph up."""
     t = Train()
     glass = lambda rgb, look: look.as_("glass") if rgb in GLASSES else look
-    Old("eng_p5a", (LONG, WIDE, TALL)).draw(t, skip={"_running_gear"}, paint=glass)
+    Old("eng_p5a", (LONG, WIDE, TALL)).draw(t, skip={"_running_gear", "_name"}, paint=glass)
+    _name(t)
     Old("eng_p5a", (LONG, 1.08, R / 0.662)).draw(t, only={"_driving_box", "_spring"})
     Old("eng_p5a", (LONG, 1.08, SMALL / 0.377)).draw(t, only={"_cast_frame"})
     _wheels(t)

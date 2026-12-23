@@ -10,12 +10,17 @@ import sys
 from itertools import pairwise
 from pathlib import Path
 
+from mathutils import Vector
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from old_drawing import Old
 from train_kit import REST, Paint, Train
 
 CLOTH = Paint((240, 238, 228), "matte")
 INK = Paint((38, 58, 140))
+IRON = Paint((150, 146, 142), "iron")
+
+AXLES, R = (-0.62, 1.229), 0.634
 
 
 def _pennant(t: Train) -> None:
@@ -46,9 +51,34 @@ def _pennant(t: Train) -> None:
         )
 
 
+def _wheels(t: Train, old: Old) -> None:
+    """Her four wheels on their wire spokes, moved in over the rails from where the old drawing had them, with flanges."""
+
+    def inwards(p: Vector) -> tuple[float, float, float]:
+        return (p.x, p.y - math.copysign(0.065, p.y) if abs(p.y) > 0.4 else p.y, p.z)
+
+    with t.bent(inwards):
+        old.draw(t, only={"_wheels"})
+    line = [
+        (0.0, R - 0.05),
+        (0.0, R + 0.012),
+        (0.008, R + 0.028),
+        (0.022, R + 0.028),
+        (0.034, R + 0.004),
+    ]
+    for x in AXLES:
+        for s in (-1, 1):
+            t.turned((x, s * 0.68, R), (x, s * 9, R), line, IRON, 60, caps=False)
+
+
 def engine() -> Train:
     t, old = Train(), Old("eng_novelty")
-    old.draw(t, where=lambda low, high: not (low.y > 0.93 and low.z > 2.5 and high.x < 2.1))
+    _wheels(t, old)
+    old.draw(
+        t,
+        skip={"_wheels"},
+        where=lambda low, high: not (low.y > 0.93 and low.z > 2.5 and high.x < 2.1),
+    )
     _pennant(t)
     t.grime(0.18, 0.8)
     t.drop_hidden(20.0)
