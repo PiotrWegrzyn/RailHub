@@ -11,6 +11,8 @@ const PATCHES := 5
 const BROAD: Array[String] = ["oak", "lime_1", "maple", "birch", "chestnut", "lime_tall", "lime_2", "hazel"]
 const COMMON: Array[int] = [5, 6, 5, 4, 2, 3, 6, 3]
 const FLOATS := 20
+## How dark trees stand on land that is not the player's yet.
+const UNOWNED := Color(0.42, 0.42, 0.42)
 
 var land: MapLand
 var cards: Cards
@@ -64,9 +66,7 @@ func _scattered() -> PackedVector2Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
 	var found := PackedVector2Array()
-	var reach := 0.0
-	for corner in land.corners:
-		reach = maxf(reach, corner.length())
+	var reach := land.reach
 	var apart := 6.2
 	var misses := 0
 	while found.size() < PLACES:
@@ -174,13 +174,41 @@ func _process(_delta: float) -> void:
 	while not _wanted.is_empty() and _jobs.room() > 0:
 		var key: Vector2i = _wanted.pop_back()
 		_asked[key] = true
-		_jobs.start(_plant.bind(key))
+		_jobs.start(_plant.bind(key, _kept_free_in(key)))
 	var began := Time.get_ticks_usec()
 	while Time.get_ticks_usec() - began < 4000:
 		var made := _jobs.taken(1)
 		if made.is_empty():
 			break
 		_show(made[0][0], made[0][1])
+
+
+## Whether every tree of the part last looked at stands.
+func done() -> bool:
+	return _wanted.is_empty() and not _jobs.busy()
+
+
+## The circles kept free that reach into each cell of a chunk, those of the cells around it too, for the thread
+## planting it to have as its own.
+func _kept_free_in(key: Vector2i) -> Dictionary:
+	var found := {}
+	for y in range(key.y * CHUNK, mini((key.y + 1) * CHUNK, land.rows)):
+		for x in range(key.x * CHUNK, mini((key.x + 1) * CHUNK, land.cols)):
+			var i := y * land.cols + x
+			var near := []
+			for circle: Array in kept_free.get(Vector2i(x, y), []):
+				near.append(circle)
+			for k in range(i * land.sides, (i + 1) * land.sides):
+				var other := land.beside[k]
+				if other < 0:
+					continue
+				@warning_ignore("integer_division")
+				for circle: Array in kept_free.get(Vector2i(other % land.cols, other / land.cols), []):
+					if circle[0].distance_to(land.centres[i]) < land.reach + circle[1]:
+						near.append(circle)
+			if not near.is_empty():
+				found[Vector2i(x, y)] = near
+	return found
 
 
 func _exit_tree() -> void:
@@ -214,7 +242,7 @@ func _show(key: Vector2i, groups: Array) -> void:
 
 
 ## One chunk's trees, on a thread of their own.
-func _plant(key: Vector2i) -> Array:
+func _plant(key: Vector2i, circles: Dictionary) -> Array:
 	var groups := {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = key.x * 4099 + key.y
@@ -233,7 +261,8 @@ func _plant(key: Vector2i) -> Array:
 			if most < 0.2:
 				continue
 			var here := land.centres[i]
-			var free: Array = kept_free.get(Vector2i(x, y), [])
+			var free: Array = circles.get(Vector2i(x, y), [])
+			var tone := UNOWNED if land.locked[i] else Color.WHITE
 			var high := land.relief[i] == MapLand.MOUNTAINS
 			var from := -INF if high else 0.0 if land.relief[i] != 0 else 0.18
 			var spruce := _spruce(here, from)
@@ -243,7 +272,7 @@ func _plant(key: Vector2i) -> Array:
 			if alike and least > 0.99 and free.is_empty() and land.relief[i] == 0 and land.streams[i] == 0:
 				var n := int(MapLand._chance(here) * PATCHES * 0.999)
 				var where := Transform3D(Basis.IDENTITY, Vector3(here.x, 0, here.y))
-				_put(groups, [_patches[[spruce, n]], cards.needles if spruce else cards.leaves], where, Color.WHITE, Color(0, 0, 1, 1))
+				_put(groups, [_patches[[spruce, n]], cards.needles if spruce else cards.leaves], where, tone, Color(0, 0, 1, 1))
 				_put(groups, [_shades[[spruce, n]], _dark], where, Color.WHITE, Color(0, 0, 1, 1))
 				continue
 			for k in _spots.size():
@@ -273,7 +302,7 @@ func _plant(key: Vector2i) -> Array:
 					tree.s *= 0.75
 				var at := Vector3(p.x, land.height(i, p) - 0.15, p.y)
 				var place: Array = cards.kinds[tree.kind].place
-				_put(groups, [_sheet, cards.needles if spruce else cards.leaves], cards.stands(tree.kind, tree.s, at), tree.tint, Color(place[0], place[1], place[2], place[3]))
+				_put(groups, [_sheet, cards.needles if spruce else cards.leaves], cards.stands(tree.kind, tree.s, at), tree.tint * tone, Color(place[0], place[1], place[2], place[3]))
 				var crown := {"at": at, "wide": cards.kinds[tree.kind].wide * tree.s, "tall": cards.kinds[tree.kind].tall * tree.s}
 				_put(groups, [_shade_mesh, _dark], _shading_at(crown), Color.WHITE, Color(0, 0, 1, 1))
 	var made := []

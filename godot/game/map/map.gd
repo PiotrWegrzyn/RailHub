@@ -14,6 +14,8 @@ const SHADE_FROM := 1.1
 const TREES_FROM := 0.22
 const FLAT_TO := 0.6
 const SHADOWS_FROM := 0.7
+## How far apart the heights are at which the slope of a mountain is looked for under the pointer, in metres.
+const LOOKED_EVERY := 3.0
 const HOVERED := Color(1.0, 1.0, 1.0, 0.9)
 const FOUND := Color(0.3, 0.95, 1.0, 1.0)
 const SELECTED := Color(1.0, 0.85, 0.2, 1.0)
@@ -37,7 +39,7 @@ var lenses := MapLenses.new()
 var supply := MapSupply.new()
 var owned := MapOwned.new()
 var visited := MapVisited.new()
-## The cell under the pointer, or null.
+## The cell under the pointer, or null; none on land that is not the player's yet.
 var hovered: Variant = null
 ## The cell the player looks at, or null.
 var selected: Variant = null
@@ -157,9 +159,30 @@ func _mark_selected() -> void:
 	marks.cells("ring_of_takers", told.ring, HAND_OUT, 0.0, 1.75)
 
 
-## The cell under a point of the window, or null off the map.
+## The cell whose ground shows at a point of the window, the slope of a mountain too; null off the map.
 func cell_at(pixel: Vector2) -> Variant:
-	return Core.cell_under(view.under(pixel))
+	var foot := view.under(pixel)
+	var way := view.project_ray_normal(pixel)
+	var toward := Vector3(way.x, 0.0, way.z) / way.y
+	var up := MapLand.HIGHEST
+	while up > 0.0:
+		var at := foot + toward * up
+		var cell: Variant = Core.cell_under(at)
+		if cell != null and land.height(land.index_of(cell), Vector2(at.x, at.z)) >= up:
+			return cell
+		up -= LOOKED_EVERY
+	return Core.cell_under(foot)
+
+
+## Whether all that is in the picture stands.
+func drawn() -> bool:
+	if not _ready_now or _built_seen < 0:
+		return false
+	var seen := view.seen()
+	for part: MapThings in [lines, guideways, crossings]:
+		if not part.done(seen):
+			return false
+	return land.done(seen) and woods.done() and buildings.pictures.done() and stations.pictures.done()
 
 
 func _process(_delta: float) -> void:
@@ -203,6 +226,8 @@ func _point() -> void:
 	var over: Variant = null
 	if get_viewport().get_visible_rect().has_point(_mouse) and get_viewport().gui_get_hovered_control() == null:
 		over = cell_at(_mouse)
+	if over != null and land.locked[land.index_of(over)]:
+		over = null
 	if over == hovered:
 		return
 	hovered = over
@@ -299,6 +324,9 @@ func _look() -> void:
 	for part: Node in [marks, lenses]:
 		part.density = view.density()
 	_plain.transform = view.onto_window()
+	marks.rise = view.rise()
+	tints.rise = view.rise()
+	buildings.from_afar = dots < MapLayers.TO[MapLayers.DOTS]
 	supply.look()
 	owned.queue_redraw()
 	var seen := MapLayers.seen_at(dots)

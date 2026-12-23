@@ -20,7 +20,7 @@ const FIELDS := {
 	"maize field": {"crop": "8fa03c", "soil": "6f5a3a", "apart": 2.6, "covers": 0.7, "stead": "farmstead_maize", "row": "row_maize", "rows": 0.95},
 	"sugar field": {"crop": "4f8a43", "soil": "6b5238", "apart": 2.2, "covers": 0.6, "stead": "farmstead_potato", "row": "row_beet", "rows": 0.7},
 	"hop garden": {"crop": "6b8a3a", "soil": "7a6a42", "apart": 4.8, "covers": 0.4, "stead": "farmstead_hops", "row": "row_hops", "rows": 2.4},
-	"flax field": {"crop": "7f97b8", "soil": "7a8a52", "apart": 0.0, "high": 0.7, "stead": "farmstead_wheat", "row": "", "rows": 0.0},
+	"flax field": {"crop": "7f97b8", "soil": "7a8a52", "apart": 0.0, "high": 0.08, "stead": "farmstead_wheat", "row": "row_flax", "rows": 0.8},
 	"soy field": {"crop": "7c9a45", "soil": "6f5a3a", "apart": 1.8, "covers": 0.65, "stead": "farmstead_wheat"},
 	"cotton field": {"crop": "d8d4c4", "soil": "6f5a3a", "apart": 2.4, "covers": 0.45, "stead": "farmstead_wheat"},
 	"rice paddy": {"crop": "8db35a", "soil": "5c7f88", "apart": 1.6, "covers": 0.6, "stead": "farmstead_wheat"},
