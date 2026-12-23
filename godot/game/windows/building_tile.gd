@@ -18,14 +18,18 @@ func tip_at(_where: Vector2) -> String:
 
 
 func _draw() -> void:
-	var solid: float = 0.45 if data.get("gone", false) else 1.0
-	var colour := Buildings.rarity(data.kind)
-	var whole := Rect2(Vector2(2, 2), data.box - Vector2(4, 4))
-	draw_style_box(Look.flat(Color(colour, 0.2 * solid), 7.0), whole.grow(2.0))
-	draw_style_box(Look.plate(Color("EADFCF"), Color("D9CAB4"), Color(colour, solid), Color(colour.darkened(0.12), solid), 6.0, 2.0, 0.0), whole)
-	if not Buildings.kinds().has(data.kind):
+	paint(self, data.kind, Rect2(Vector2.ZERO, data.box), data.get("gone", false))
+
+
+static func paint(on: Control, kind: String, box_: Rect2, gone := false) -> void:
+	var solid := 0.45 if gone else 1.0
+	var colour := Buildings.rarity(kind)
+	var whole := box_.grow(-2.0)
+	on.draw_style_box(Look.flat(Color(colour, 0.2 * solid), 7.0), whole.grow(2.0))
+	on.draw_style_box(Look.plate(Color("EADFCF"), Color("D9CAB4"), Color(colour, solid), Color(colour.darkened(0.12), solid), 6.0, 2.0, 0.0), whole)
+	if not Buildings.kinds().has(kind):
 		return
-	var from := Buildings.region(data.kind)
+	var from := Buildings.region(kind)
 	var share := minf((whole.size.x - 10.0) / from.size.x, (whole.size.y - 8.0) / from.size.y)
 	var shown := from.size * share
-	draw_texture_rect_region(Buildings.SHEET, Rect2(Vector2(whole.get_center().x - shown.x / 2.0, whole.end.y - 4.0 - shown.y), shown), from, Color(1, 1, 1, solid))
+	on.draw_texture_rect_region(Buildings.SHEET, Rect2(Vector2(whole.get_center().x - shown.x / 2.0, whole.end.y - 4.0 - shown.y), shown), from, Color(1, 1, 1, solid))

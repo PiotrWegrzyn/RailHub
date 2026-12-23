@@ -125,10 +125,20 @@ func _shoot(shot: String) -> void:
 				stage.notes._press(stage.notes.notes[int(each[1])])
 			"wait":
 				await _frames(int(each[1]))
+			"type":
+				await _frames(3)
+				var fields: Array = stage.root.find_children("*", "LineEdit", true, false)
+				fields[-1].text = each[1].replace("_", " ")
+				fields[-1].text_changed.emit(fields[-1].text)
 	for each in told:
 		if each[0].begins_with("call."):
 			await _frames(3)
 			shown.callv(each[0].substr(5), [] if each[1] == "" else [str_to_var(each[1].replace("_", " "))])
+		elif each[0] == "scroll":
+			stage.refresh_soon()
+			await _frames(6)
+			var bars: Array = stage.root.find_children("*", "ScrollContainer", true, false).filter(func(bar: ScrollContainer) -> bool: return bar.is_visible_in_tree() and bar.get_v_scroll_bar().visible)
+			bars[-1].scroll_vertical = int(each[1])
 	for pass_ in 3:
 		await _frames(3)
 		if shown != null and is_instance_valid(shown) and shown.has_method("refresh"):
