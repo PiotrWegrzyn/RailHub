@@ -14,6 +14,9 @@ constexpr double BOGIES = 0.7;
 constexpr std::size_t STRETCHES_AHEAD = 4;
 constexpr double SPARE = 7.0;
 constexpr double INTO_STOP = 73.0;
+// How far before and after the place two tracks miss each other at a train runs over from one to the
+// other, for each metre they lie apart there.
+constexpr double CROSSOVER = 4.0;
 // How far back past the middle of its stop a part coming out of it reaches at most: short of a buffer
 // stop on the far side.
 constexpr double BACK_IN_STOP = 17.0;
@@ -23,6 +26,76 @@ double apart(const Riding::Place& a, const Riding::Place& b) { return std::hypot
 
 Riding::Place between(const Riding::Place& a, const Riding::Place& b, double t) {
     return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.up + (b.up - a.up) * t, t < 0.5 ? a.under : b.under};
+}
+
+// How far along a path each of its points lies.
+std::vector<double> lengths_of(const Path3& path) {
+    std::vector<double> found = {0.0};
+    for (std::size_t i = 1; i < path.size(); ++i)
+        found.push_back(found.back() + std::hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+    return found;
+}
+
+// The place a share of the way along a path.
+Point part_way(const Path3& path, const std::vector<double>& lengths, double share) {
+    const double along = share * lengths.back();
+    std::size_t k = 1;
+    while (k + 1 < path.size() && lengths[k] < along) ++k;
+    const double gap = lengths[k] - lengths[k - 1], t = gap > 0 ? std::clamp((along - lengths[k - 1]) / gap, 0.0, 1.0) : 1.0;
+    return {path[k - 1].x + (path[k].x - path[k - 1].x) * t, path[k - 1].y + (path[k].y - path[k - 1].y) * t};
+}
+
+double run(const std::vector<Riding::Row>& rows) {
+    double found = 0.0;
+    for (std::size_t i = 1; i < rows.size(); ++i) found += apart(rows[i - 1].at, rows[i].at);
+    return found;
+}
+
+// Bends the ends of two lines towards each other until they meet, in an easy S.
+void join(std::vector<Riding::Row>& before, std::vector<Riding::Row>& after) {
+    const Point gap = {after.front().at.x - before.back().at.x, after.front().at.y - before.back().at.y};
+    const double aside = std::hypot(gap.x, gap.y);
+    if (aside < 0.02) return;
+    const auto bend = [&](std::vector<Riding::Row>& rows, bool at_end) {
+        const double reach = std::min(run(rows), aside * CROSSOVER), by = at_end ? 1.0 : -1.0;
+        double off = 0.0;
+        Riding::Place last = at_end ? rows.back().at : rows.front().at;
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            Riding::Place& at = rows[at_end ? rows.size() - 1 - i : i].at;
+            off += apart(last, at);
+            last = at;
+            if (off >= reach) break;
+            const double t = (1 - off / reach) / 2, share = by * t * t * (3 - 2 * t);
+            at.x += gap.x * share;
+            at.y += gap.y * share;
+        }
+    };
+    bend(before, true);
+    bend(after, false);
+}
+
+// The way a line runs at its start, or where it ends.
+Point way_of(const std::vector<Riding::Row>& rows, std::size_t begin, bool at_end) {
+    const Riding::Place& from = at_end ? rows.back().at : rows[begin].at;
+    for (std::size_t i = 1; begin + i < rows.size(); ++i) {
+        const Riding::Place& to = rows[at_end ? rows.size() - 1 - i : begin + i].at;
+        const double far = apart(from, to), by = at_end ? -1.0 : 1.0;
+        if (far > 1e-3) return {by * (to.x - from.x) / far, by * (to.y - from.y) / far};
+    }
+    return {};
+}
+
+Riding::Place moved(Riding::Place at, Point way, double by) {
+    at.x += way.x * by;
+    at.y += way.y * by;
+    return at;
+}
+
+// Whether a way turns back where one of its stretches begins.
+bool turns(const Way& way, std::size_t index) {
+    if (index == 0) return false;
+    const Point a = way.points[index - 1], b = way.points[index], c = way.points[index + 1];
+    return (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) < 0;
 }
 
 // Whether a train's way is set on past where it stands: one that has set off from a stop comes out of it.
@@ -75,17 +148,26 @@ Riding::Stretch Riding::stretch(const Way& way, std::size_t index) {
     const Point middle = grid_.centre(found.cell);
     const auto off = [middle](Point p) { return Point{p.x - middle.x, p.y - middle.y}; };
     const Point from = off(a), to = off(b);
-    found.inward = std::hypot(to.x, to.y) < std::hypot(from.x, from.y);
-    const int point = point_at(found.inward ? from : to);
+    const double far = std::hypot(from.x, from.y), near = std::hypot(to.x, to.y);
+    // A way worked out anew from the edge of a cell leaves its middle out.
+    const bool whole = std::min(far, near) > 0.25, inward = near < far;
+    const int in = whole || inward ? point_at(from) : -1, out = whole || !inward ? point_at(to) : -1;
+    const auto set = [&](const Lanes& piece) {
+        found.piece = &piece;
+        found.in = in < 0 ? -1 : piece.piece.ends[0] == in ? 0 : 1;
+        found.out = out < 0 ? -1 : piece.piece.ends[0] == out ? 0 : 1;
+    };
     const std::vector<Lanes>& here = laid(found.cell);
     if (built_.is_stop(found.cell)) {
-        if (!here.empty() && here.front().piece.ends_at(point)) found.piece = &here.front();
-    } else if (found.inward ? index + 2 < way.points.size() : index > 0) {
-        const int other = point_at(off(way.points[found.inward ? index + 2 : index - 1]));
-        for (const Lanes& one : here)
-            if (one.piece.ends_at(point) && one.piece.other_end(point) == other) found.piece = &one;
+        if (!here.empty() && (in < 0 || here.front().piece.ends_at(in)) && (out < 0 || here.front().piece.ends_at(out)))
+            set(here.front());
+        return found;
     }
-    found.at_first = found.piece != nullptr && found.piece->piece.ends[0] == point;
+    int one = in, other = out;
+    if (in < 0 && index > 0) one = point_at(off(way.points[index - 1]));
+    if (out < 0 && index + 2 < way.points.size()) other = point_at(off(way.points[index + 2]));
+    for (const Lanes& piece : here)
+        if (one >= 0 && other >= 0 && piece.piece.ends_at(one) && piece.piece.other_end(one) == other) set(piece);
     return found;
 }
 
@@ -119,27 +201,38 @@ int Riding::lane_at(const Way& way, std::size_t index, const Lanings& lanes) con
     return lanes.rest;
 }
 
+// The stretch before or after one's piece, over one end of that; nothing where the way does not cross it.
+std::optional<std::size_t> Riding::across(const Way& way, std::size_t index, const Stretch& stretch, int end) {
+    const std::size_t count = way.points.size() - 1;
+    if ((end == 0) == stretch.forward()) {
+        if (stretch.in < 0) {
+            if (index == 0) return std::nullopt;
+            const Stretch half = this->stretch(way, --index);
+            if (half.piece != stretch.piece || half.in != end) return std::nullopt;
+        }
+        return index == 0 ? std::nullopt : std::optional(index - 1);
+    }
+    if (stretch.out < 0) {
+        if (index + 1 >= count) return std::nullopt;
+        const Stretch half = this->stretch(way, ++index);
+        if (half.piece != stretch.piece || half.out != end) return std::nullopt;
+    }
+    return index + 1 >= count ? std::nullopt : std::optional(index + 1);
+}
+
 // How far to the right of its way a train rides on the track it meets a stretch's piece from, or goes on
 // to, across one end of that piece; with `plain` only where the track there does not branch off other,
 // nor is quadruple unless `wide`.
 std::optional<double> Riding::met_side(const Way& way, std::size_t index, const Stretch& stretch, int end,
                                        const Lanings& lanes, bool plain, bool wide) {
-    const std::size_t count = way.points.size() - 1;
-    bool inward = stretch.inward;
-    if (stretch.at_first != (end == 0)) {
-        if (inward ? index + 1 >= count : index == 0) return std::nullopt;
-        index = inward ? index + 1 : index - 1;
-        const Stretch other = this->stretch(way, index);
-        if (other.piece != stretch.piece) return std::nullopt;
-        inward = other.inward;
-    }
-    if (inward ? index == 0 : index + 1 >= count) return std::nullopt;
-    const std::size_t beyond = inward ? index - 1 : index + 1;
-    const Stretch other = this->stretch(way, beyond);
-    if (other.piece == nullptr) return std::nullopt;
+    const auto beyond = across(way, index, stretch, end);
+    if (!beyond) return std::nullopt;
+    const Stretch other = this->stretch(way, *beyond);
+    const int its = (end == 0) == stretch.forward() ? other.out : other.in;
+    if (other.piece == nullptr || its < 0) return std::nullopt;
     if (plain && ((other.piece->piece.width == TrackWidth::QUADRUPLE && !wide) || other.piece->leaves >= 0)) return std::nullopt;
-    const int track = track_of(*other.piece, other.forward(), lane_at(way, beyond, lanes));
-    return side(*other.piece, track, other.at_first ? 0 : 1, other.forward());
+    const int track = track_of(*other.piece, other.forward(), lane_at(way, *beyond, lanes));
+    return side(*other.piece, track, its, other.forward());
 }
 
 // Which of the tracks of a stretch's piece a train rides at the piece's first end and at its second: one
@@ -155,12 +248,13 @@ std::pair<int, int> Riding::tracks(const Way& way, std::size_t index, const Stre
         std::vector<int> forks = {mine};
         for (std::size_t k = static_cast<std::size_t>(piece.piece.width); k < piece.paths.size(); ++k)
             if (std::hypot(far(k).x - own.x, far(k).y - own.y) < 0.05) forks.push_back(static_cast<int>(k));
-        if (forks.size() < 2) return {mine, mine};
-        const auto met = met_side(way, index, stretch, piece.leaves, lanes, false, false);
-        if (!met) return {mine, mine};
-        const auto off = [&](int fork) { return std::abs(side(piece, fork, piece.leaves, forward) - *met); };
-        const int best = *std::min_element(forks.begin(), forks.end(), [&](int a, int b) { return off(a) < off(b); });
-        return {best, best};
+        if (forks.size() > 1) {
+            const auto met = met_side(way, index, stretch, piece.leaves, lanes, false, false);
+            if (!met) return {mine, mine};
+            const auto off = [&](int fork) { return std::abs(side(piece, fork, piece.leaves, forward) - *met); };
+            const int best = *std::min_element(forks.begin(), forks.end(), [&](int a, int b) { return off(a) < off(b); });
+            return {best, best};
+        }
     }
     if (piece.piece.width != TrackWidth::QUADRUPLE) return {mine, mine};
     std::array<int, 2> found{};
@@ -193,15 +287,15 @@ void Riding::ride(const Way& way, std::size_t index, const Lanings& lanes, doubl
     const Path3& two = piece.paths[static_cast<std::size_t>(second)];
     const bool under = piece.piece.bed == TrackBed::TUNNEL;
     const Point middle = grid_.centre(stretch.cell);
-    std::vector<double> lengths = {0.0};
-    for (std::size_t i = 1; i < one.size(); ++i)
-        lengths.push_back(lengths.back() + std::hypot(one[i].x - one[i - 1].x, one[i].y - one[i - 1].y));
+    const std::vector<double> lengths = lengths_of(one), others = first != second ? lengths_of(two) : std::vector<double>{};
     const double whole = lengths.back() > 0 ? lengths.back() : 1.0;
     const auto place = [&](std::size_t i) {
         Place at{one[i].x, one[i].y, one[i].up, under};
-        if (first != second && two.size() == one.size()) {
+        if (first != second) {
             const double t = lengths[i] / whole;
-            at = {at.x + (two[i].x - at.x) * t, at.y + (two[i].y - at.y) * t, at.up, under};
+            const Point beside = part_way(two, others, t);
+            at.x += (beside.x - at.x) * t;
+            at.y += (beside.y - at.y) * t;
         }
         at.x += middle.x * CELL_METRES;
         at.y += middle.y * CELL_METRES;
@@ -212,22 +306,20 @@ void Riding::ride(const Way& way, std::size_t index, const Lanings& lanes, doubl
         return std::hypot(way_on.x, way_on.y);
     };
     const double half = step(0) / (step(0) + step(1));
+    const bool whole_piece = stretch.in >= 0 && stretch.out >= 0, at_first = stretch.in == 0 || stretch.out == 0;
+    const double from = whole_piece || at_first ? 0.0 : half, to = whole_piece || !at_first ? 1.0 : half;
     std::vector<Row> found;
     const auto add = [&](double share, const Place& at) {
-        const double to_middle = stretch.at_first ? share / half : (1 - share) / (1 - half);
-        found.push_back({start + (stretch.inward ? to_middle : 1 - to_middle) * (stop - start), 0.0, at});
+        const double t = (share - from) / (to - from);
+        found.push_back({start + (stretch.forward() ? t : 1 - t) * (stop - start), 0.0, at});
     };
     std::size_t k = 1;
     while (k + 1 < one.size() && lengths[k] / whole < half) ++k;
-    const double from = lengths[k - 1] / whole, to = lengths[k] / whole;
-    const Place mid = between(place(k - 1), place(k), to > from ? std::clamp((half - from) / (to - from), 0.0, 1.0) : 0.0);
-    if (stretch.at_first) {
-        for (std::size_t i = 0; i < k; ++i) add(lengths[i] / whole, place(i));
-        add(half, mid);
-    } else {
-        add(half, mid);
-        for (std::size_t i = k; i < one.size(); ++i) add(lengths[i] / whole, place(i));
-    }
+    const double before = lengths[k - 1] / whole, after = lengths[k] / whole;
+    const Place mid = between(place(k - 1), place(k), after > before ? std::clamp((half - before) / (after - before), 0.0, 1.0) : 0.0);
+    if (from > 0) add(half, mid);
+    for (std::size_t i = from > 0 ? k : 0; i < (to < 1 ? k : one.size()); ++i) add(lengths[i] / whole, place(i));
+    if (to < 1) add(half, mid);
     if (!stretch.forward()) std::reverse(found.begin(), found.end());
     rows.insert(rows.end(), found.begin(), found.end());
 }
@@ -276,48 +368,56 @@ Riding::Lanings Riding::lanes_of(const Train& train, const Blocks& blocks, Line&
 }
 
 void Riding::lay(const Train& train, Line& line) {
+    struct Part {
+        std::vector<Row> rows;
+        bool turns = false;
+    };
     const Way& way = *train.path;
     const std::size_t front = way.stretch(train.along);
     const std::size_t last = std::min(front + STRETCHES_AHEAD, way.points.size() - 2);
-    const auto run = [](const std::vector<Row>& rows) {
-        double found = 0.0;
-        for (std::size_t i = 1; i < rows.size(); ++i) found += apart(rows[i - 1].at, rows[i].at);
-        return found;
-    };
-    std::vector<std::vector<Row>> parts;  // the furthest behind last
+    std::vector<Part> parts;  // the furthest behind last
     double left = line.length * CELL_METRES + SPARE;
-    std::size_t first = front;
-    while (left > 0 && first > 0) {
-        ride(way, --first, line.lanes, 0.0, parts.emplace_back());
-        left -= run(parts.back());
+    for (std::size_t k = last + 1; k-- > 0 && (k >= front || left > 0);) {
+        ride(way, k, line.lanes, 0.0, parts.emplace_back(Part{{}, turns(way, k)}).rows);
+        if (k < front) left -= run(parts.back().rows);
     }
     line.to_start = left > 0;
     line.came = line.to_start ? came_by(train) : nullptr;
     if (line.came)
         for (std::size_t k = line.came->points.size() - 1; left > 0 && k-- > 0;) {
-            ride(*line.came, k, line.lanes, line.came->length(), parts.emplace_back());
-            left -= run(parts.back());
+            ride(*line.came, k, line.lanes, line.came->length(), parts.emplace_back(Part{{}, turns(*line.came, k)}).rows);
+            left -= run(parts.back().rows);
         }
-    line.rows.clear();
-    for (auto part = parts.rbegin(); part != parts.rend(); ++part) line.rows.insert(line.rows.end(), part->begin(), part->end());
-    for (std::size_t k = front; k <= last; ++k) ride(way, k, line.lanes, 0.0, line.rows);
-    line.out_of = -FAR;
+    std::reverse(parts.begin(), parts.end());
+    for (std::size_t i = 1; i < parts.size(); ++i)
+        if (!parts[i].turns) join(parts[i - 1].rows, parts[i].rows);
+
+    std::vector<Row>& rows = line.rows;
+    rows.clear();
+    line.legs = {{}};
+    // Where a way starts or turns back its track runs on straight for what of a part is past there.
     if (left > 0) {
-        const Row start = line.rows.front();
-        Point on;
-        for (const Row& row : line.rows)
-            if (const double far = apart(start.at, row.at); far > 1e-3) {
-                on = {(row.at.x - start.at.x) / far, (row.at.y - start.at.y) / far};
-                break;
-            }
-        Place back = start.at;
-        back.x -= on.x * INTO_STOP;
-        back.y -= on.y * INTO_STOP;
-        line.rows.insert(line.rows.begin(), {start.into - 1.0, 0.0, back});
-        line.out_of = INTO_STOP;
+        const Row& start = parts.front().rows.front();
+        rows.push_back({start.into - 1.0, -INTO_STOP, moved(start.at, way_of(parts.front().rows, 0, false), -INTO_STOP)});
+        line.legs.back().from = 0.0;
     }
-    for (std::size_t i = 1; i < line.rows.size(); ++i)
-        line.rows[i].along = line.rows[i - 1].along + apart(line.rows[i - 1].at, line.rows[i].at);
+    double along = 0.0;
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        const std::vector<Row>& part = parts[i].rows;
+        const bool turned = i > 0 && parts[i].turns;
+        if (turned) {
+            const Row end = rows.back();
+            rows.push_back({end.into, along + INTO_STOP, moved(end.at, way_of(rows, line.legs.back().begin, true), INTO_STOP)});
+            line.legs.back().end = rows.size();
+            line.legs.push_back({rows.size(), 0, along});
+            rows.push_back({end.into, along - INTO_STOP, moved(part.front().at, way_of(part, 0, false), -INTO_STOP)});
+        }
+        for (std::size_t k = 0; k < part.size(); ++k) {
+            if (k > 0 || (i > 0 && !turned)) along += apart(rows.back().at, part[k].at);
+            rows.push_back({part[k].into, along, part[k].at});
+        }
+    }
+    line.legs.back().end = rows.size();
     line.from = front > 0 ? way.ends()[front] : -FAR;
     line.to = last + 2 >= way.points.size() ? FAR : way.ends()[last + 1];
 }
@@ -344,16 +444,20 @@ void Riding::stand(const Train& train, const Blocks& blocks, const std::vector<s
     const double share = gap > 0 ? std::clamp((train.along - rows[k - 1].into) / gap, 0.0, 1.0) : 1.0;
     const double front = rows[k - 1].along + (rows[k].along - rows[k - 1].along) * share;
     // Places are asked for from the front back, but for those of two parts side by side.
+    std::size_t leg = line.legs.size() - 1;
     const auto at = [&](double along) {
-        while (k > 1 && rows[k - 1].along > along) --k;
-        while (k + 1 < rows.size() && rows[k].along < along) ++k;
+        const Leg& on = line.legs[leg];
+        k = std::clamp(k, on.begin + 1, on.end - 1);
+        while (k > on.begin + 1 && rows[k - 1].along > along) --k;
+        while (k + 1 < on.end && rows[k].along < along) ++k;
         const double long_ = rows[k].along - rows[k - 1].along;
         return between(rows[k - 1].at, rows[k].at, long_ > 0 ? std::clamp((along - rows[k - 1].along) / long_, 0.0, 1.0) : 1.0);
     };
     for (const auto& [behind, half] : parts) {
         const double middle = front - behind;
+        while (leg > 0 && middle < line.legs[leg].from) --leg;
         Stand one{at(middle + BOGIES * half), at(middle - BOGIES * half)};
-        one.out = middle >= line.out_of + std::max(half - BACK_IN_STOP, 0.0) - 1e-6;
+        one.out = middle >= line.legs[leg].from + std::max(half - BACK_IN_STOP, 0.0) - 1e-6;
         found.push_back(one);
     }
 }
