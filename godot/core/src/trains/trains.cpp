@@ -103,9 +103,9 @@ std::vector<const Engine*> Trains::newest_engines() const {
     return found;
 }
 
-std::vector<const Engine*> Trains::upgrades(const Train& train) const {
+std::vector<const Engine*> Trains::upgrades(const Engine& engine) const {
     std::vector<const Engine*> found = newest_engines();
-    std::erase_if(found, [&](const Engine* one) { return one->line() != train.engine->line() || one->opens_at <= train.engine->opens_at; });
+    std::erase_if(found, [&](const Engine* one) { return one->line() != engine.line() || one->opens_at <= engine.opens_at; });
     return found;
 }
 
@@ -140,7 +140,7 @@ void Trains::sell(Train& train) {
 }
 
 bool Trains::swap_engine(Train& train, const Engine& engine) {
-    const std::vector<const Engine*> open = upgrades(train);
+    const std::vector<const Engine*> open = upgrades(*train.engine);
     if (std::find(open.begin(), open.end(), &engine) == open.end() || !money().pay(swap_price(train, engine), "trains")) return false;
     train.engine = &engine;
     Schedule* schedule = train.schedule;

@@ -15,9 +15,10 @@ namespace rail {
 namespace {
 
 // How far a signal stands to the right of the outermost track, before the edge its block begins at, and
-// both on a bridge, from the track's middle, and past the mouth of a tunnel, in metres.
+// both on the bracket it stands on off the side of a bridge or a guideway, from the track's middle, and
+// past the mouth of a tunnel, in metres.
 constexpr double ASIDE = 3.9, BEFORE = 9.5;
-constexpr double BRIDGE_ASIDE = 3.7, BRIDGE_BEFORE = 2.7;
+constexpr double BRIDGE_ASIDE = 3.7, GUIDEWAY_ASIDE = 2.46, BRIDGE_BEFORE = 2.7;
 constexpr double PAST_PORTAL = 2.1;
 // Signals nearer each other than this, for trains going the same way, are one.
 constexpr double SHARED = 3.0;
@@ -134,12 +135,18 @@ const Shown::Body& Shown::body(const Train& train) {
     return body;
 }
 
-// For each look the parts of trains out on the track that show in a part of the map, each as the twelve
-// numbers of a multimesh's transform; `middles` says how far ahead of its own origin a look's model has
-// its middle. And of each engine under steam how it stands and how far it has run, for its smoke.
+// For each look the parts of trains out on the track that show in a part of the map, which the camera may
+// see turned, each as the twelve numbers of a multimesh's transform; `middles` says how far ahead of its own
+// origin a look's model has its middle. And of each engine under steam how it stands and how far it has run,
+// for its smoke.
 Value Shown::drawn(const Args& args) {
     const double left = args.real("x"), top = args.real("y");
     const double right = left + args.real("width"), bottom = top + args.real("height");
+    const double turned = args.real("turned", 0.0), cosine = std::cos(turned), sine = std::sin(turned);
+    const auto shows = [&](double x, double y, double room) {
+        const double along = x * cosine + y * sine, across = y * cosine - x * sine;
+        return along >= left - room && along <= right + room && across >= top - room && across <= bottom + room;
+    };
     const Value* middles = args.find("middles");
     const Floats ahead_by = middles != nullptr ? middles->floats() : Floats{};
     const Constructions& built = trains_.built();
@@ -152,9 +159,7 @@ Value Shown::drawn(const Args& args) {
         if (!train->path || train->shed == Shed::INSIDE) continue;
         const auto front = trains_.spot(*train);
         if (!front) continue;
-        const double reach = (train->length() + 2) * CELL_METRES;
-        const double fx = front->at.x * CELL_METRES, fy = front->at.y * CELL_METRES;
-        if (fx < left - reach || fx > right + reach || fy < top - reach || fy > bottom + reach) continue;
+        if (!shows(front->at.x * CELL_METRES, front->at.y * CELL_METRES, (train->length() + 2) * CELL_METRES)) continue;
         const Body& made = body(*train);
         places.resize(looks_.size());
         const bool guided = train->engine->maglev();
@@ -163,7 +168,7 @@ Value Shown::drawn(const Args& args) {
             const Riding::Place &a = stands[k].ahead, &b = stands[k].behind;
             const double x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, up = (a.up + b.up) / 2, half = made.parts[k].half;
             if (!stands[k].out || (a.under && b.under)) continue;
-            if (x < left - half || x > right + half || y < top - half || y > bottom + half) continue;
+            if (!shows(x, y, half)) continue;
             if (train->shed != Shed::NONE &&
                 built.shed_at(trains_.network().grid().cell_at(x / CELL_METRES, y / CELL_METRES)) != nullptr)
                 continue;
@@ -274,7 +279,7 @@ const std::vector<Shown::Mast>& Shown::masts() {
             if (here && next && here->under && next->under) continue;
             const double right = next ? next->right : here ? here->right : 0.0;
             const double up = std::max(here ? here->up : 0.0, next ? next->up : 0.0);
-            const double aside = up > 0 ? right + BRIDGE_ASIDE : right + ASIDE;
+            const double aside = right + (guided ? GUIDEWAY_ASIDE : up > 0 ? BRIDGE_ASIDE : ASIDE);
             const double back = here && here->under ? -PAST_PORTAL : up > 0 ? BRIDGE_BEFORE : BEFORE;
             const double x = at.x * CELL_METRES - way.x * back - way.y * aside;
             const double y = at.y * CELL_METRES - way.y * back + way.x * aside;

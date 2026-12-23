@@ -37,7 +37,7 @@ struct Wrong : std::runtime_error {
 
 class Dict {
 public:
-    using Item = std::pair<std::string, Value>;
+    struct Item;
     class Iterator;
 
     Dict() = default;
@@ -143,6 +143,12 @@ private:
 };
 
 Value read_json(std::string_view text);
+
+// What a dictionary is made from: its value is moved out of the list it is written in.
+struct Dict::Item {
+    std::string_view key;
+    mutable Value value;
+};
 
 class Dict::Iterator {
 public:

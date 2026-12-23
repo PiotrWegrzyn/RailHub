@@ -19,10 +19,10 @@ Shed shed_from(const std::string& name) {
 Value as_value(Point point) { return List{point.x, point.y}; }
 Point point_from(const Value& read) { return {read[0].real(), read[1].real()}; }
 
-Value as_value(const WayPtr& way) {
+Value as_value(const WayPtr& way, bool ridden = false) {
     if (!way) return {};
     return Dict{{"points", listed(way->points, [](Point one) { return as_value(one); })},
-                {"speeds", listed(way->speeds, [](double one) { return one; })}};
+                {"speeds", ridden ? List() : listed(way->speeds, [](double one) { return one; })}};
 }
 
 WayPtr way_from(const Value& read) {
@@ -82,7 +82,7 @@ Value as_value(const Train& train, const Grid& grid, int version) {
         {"queued", train.queued},
         {"loaded_at", or_null(train.loaded_at)},
         {"path", as_value(train.path)},
-        {"came_by", as_value(train.came_by)},
+        {"came_by", as_value(train.came_by, true)},
         {"along", train.along},
         {"status", train.status},
         {"pace", train.pace},
