@@ -85,9 +85,16 @@ func photograph(scene: Node) -> void:
 ## How a sheet stands with a tree's foot at `at`, `s` times as big as its picture says.
 func stands(kind: String, s: float, at: Vector3) -> Transform3D:
 	var seen: Dictionary = kinds[kind]
+	var from := Vector3(seen.left, seen.low, seen.before)
 	var turn := Basis(Vector3.UP, GameView.YAW)
-	var frame := turn * Basis(Vector3.RIGHT * (seen.right - seen.left) * s, Vector3.UP * (seen.high - seen.low) * s, Vector3.BACK)
-	return Transform3D(frame, at + turn * Vector3(seen.left, seen.low, seen.before) * s)
+	var frame := turn * Basis(Vector3.RIGHT * (float(seen.right) - from.x) * s, Vector3.UP * (float(seen.high) - from.y) * s, Vector3.BACK)
+	return Transform3D(frame, at + turn * from * s)
+
+
+## How wide and how high a tree's crown is, `s` times as big as its picture says.
+func crown(kind: String, s: float) -> Vector2:
+	var seen: Dictionary = kinds[kind]
+	return Vector2(seen.wide, seen.tall) * s
 
 
 static func sheet() -> ArrayMesh:

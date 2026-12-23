@@ -4,6 +4,8 @@ extends "res://track.gd"
 
 const GROUND_OF_ITS_OWN := "res://shaders/meadow.gdshaderinc"
 const GROUND_HERE := "res://game/map/turf.gdshaderinc"
+## In the shader of its ballast: where the stones are laid over the ground.
+const LAID := "ALBEDO = mix(below, c, lies);"
 ## How far past a cell's edge track is laid to meet the next cell's, whose first point may lie as far in.
 const OVER := 0.25
 const WIRE_UP := 5.6
@@ -44,20 +46,25 @@ func parts() -> Array:
 ## Lays a cell's track as "track_lines" gives it.
 func lay_cell(pieces_there: Array) -> void:
 	var lines: Array[Curve3D] = []
-	var ends_open := []
+	var starts_open: Array[bool] = []
+	var ends_open: Array[bool] = []
 	for piece: Dictionary in pieces_there:
-		if piece.bed == "tunnel":
+		var bed: String = piece.bed
+		if bed == "tunnel":
 			continue
-		for k in piece.paths.size():
+		var paths: Array = piece.paths
+		var width: int = piece.width
+		for k in paths.size():
 			if piece.electric:
 				_wired[lines.size()] = piece.wired_on
-			lines.append(_curve(piece.paths[k], piece.open))
-			ends_open.append(piece.open if k < piece.width else [false, false])
+			lines.append(_curve(paths[k], piece.open[0], piece.open[1]))
+			starts_open.append(k < width and piece.open[0])
+			ends_open.append(k < width and piece.open[1])
 	rng.seed = 1850
 	for k in lines.size():
 		var run := _run(lines[k])
-		run.open_start = ends_open[k][0]
-		run.open_end = ends_open[k][1]
+		run.open_start = starts_open[k]
+		run.open_end = ends_open[k]
 		runs.append(run)
 	_find_turnouts()
 	for r in runs.size():
@@ -95,7 +102,7 @@ func _bank(run: Run) -> void:
 		return
 	const LOWER := 0.03
 	const FINELY := 1.5
-	const ACROSS := [-2.95, -2.5, -2.22, -1.8, -1.25, 0.0, 1.25, 1.8, 2.22, 2.5, 2.95]
+	const ACROSS: Array[float] = [-2.95, -2.5, -2.22, -1.8, -1.25, 0.0, 1.25, 1.8, 2.22, 2.5, 2.95]
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -108,11 +115,12 @@ func _bank(run: Run) -> void:
 		var side := right(run.heading(s))
 		var others := _around(run, mid)
 		for k in across:
-			var x: float = ACROSS[k]
+			var x := ACROSS[k]
 			var p := mid + side * x
 			var spots := [[absf(x), -side * x]]
 			for other: Array in others:
-				spots.append([_off(other[0], other[1], p), other[0].point(_settle(other[0], other[1], p)) - p])
+				var by: Run = other[0]
+				spots.append([_off(by, other[1], p), by.point(_settle(by, other[1], p)) - p])
 			var bank := _bank_at(spots)
 			verts.append(Vector3(mid.x + side.x * x, maxf(bank.x - LOWER, 0.008) + run.height(s), mid.y + side.y * x))
 			normals.append(Vector3.UP)
@@ -142,13 +150,13 @@ func _turnout(t: Turnout) -> void:
 		piece.plates[i].origin.y += t.main.height(_nearest(t.main, Vector2(at.x, at.z)))
 
 
-func _curve(flat: Array, open: Array) -> Curve3D:
+func _curve(flat: Array, open_start: bool, open_end: bool) -> Curve3D:
 	var spots := PackedVector3Array()
 	for i in range(0, flat.size(), 3):
 		spots.append(Vector3(flat[i], flat[i + 2], flat[i + 1]))
-	if not open[0]:
+	if not open_start:
 		spots[0] += (spots[0] - spots[1]).normalized() * OVER
-	if not open[1]:
+	if not open_end:
 		spots[-1] += (spots[-1] - spots[-2]).normalized() * OVER
 	var line := Curve3D.new()
 	for spot in spots:
@@ -189,9 +197,12 @@ func _dress() -> void:
 	stuff.ballast.set_shader_parameter("meadow_nap", load("res://textures/meadow_nap.png"))
 	stuff.ballast.set_shader_parameter("meadow_turn", -GameView.YAW)
 	stuff.ballast_in_wood = stuff.ballast.duplicate()
-	stuff.ballast_in_wood.set_shader_parameter("beneath", Vector2(1.0, 0.0))
+	stuff.ballast_in_wood.set_shader_parameter("beneath", 1.0)
+	# on a street or a square the last of its stones lie on whatever that is paved with
+	var strewn := Shader.new()
+	strewn.code = stony.code.replace(LAID, "if (lies < 0.5 && bare < 0.55) { discard; }\n\t" + LAID)
 	stuff.ballast_in_town = stuff.ballast.duplicate()
-	stuff.ballast_in_town.set_shader_parameter("beneath", Vector2(0.0, 1.0))
+	stuff.ballast_in_town.shader = strewn
 	var iron := StandardMaterial3D.new()
 	iron.albedo_color = Color(0.16, 0.17, 0.17)
 	iron.roughness = 0.9
@@ -206,16 +217,17 @@ func _wire() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k: int in _wired:
 		var run := runs[k]
-		var on: Array = _wired[k]
-		var from := 0.0 if on[0] else BESIDE_STOP if run.open_start else ANCHOR_IN
-		var to := run.length() - (0.0 if on[1] else BESIDE_STOP if run.open_end else ANCHOR_IN)
+		var on_before: bool = _wired[k][0]
+		var on_after: bool = _wired[k][1]
+		var from := 0.0 if on_before else BESIDE_STOP if run.open_start else ANCHOR_IN
+		var to := run.length() - (0.0 if on_after else BESIDE_STOP if run.open_end else ANCHOR_IN)
 		var steps := maxi(1, int((to - from) / 6.0))
 		for step in steps:
 			_beam_to(st, _over(run, lerpf(from, to, step / float(steps))), _over(run, lerpf(from, to, (step + 1) / float(steps))), 0.05)
 		var masts := [[(from + to) / 2.0, 0.0, false]]
-		if not on[0]:
+		if not on_before:
 			masts.append([from, -1.0, run.open_start])
-		if not on[1]:
+		if not on_after:
 			masts.append([to, 1.0, run.open_end])
 		for mast: Array in masts:
 			_mast(st, run, mast[0], mast[1], mast[2])

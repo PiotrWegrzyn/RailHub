@@ -49,6 +49,9 @@ public:
     const Value* find(std::string_view key) const;
     bool has(std::string_view key) const { return place(key) >= 0; }
     void set(std::string_view key, Value value);
+    // Calls change(value) for each of its values, which may change them.
+    template <class Change>
+    void each(Change change);
 
     std::size_t size() const { return keys_.size(); }
     bool empty() const { return keys_.empty(); }
@@ -164,6 +167,11 @@ private:
     const Dict* dict_;
     std::size_t at_;
 };
+
+template <class Change>
+void Dict::each(Change change) {
+    for (Value& one : values_) change(one);
+}
 
 inline Dict::Iterator Dict::begin() const { return {*this, 0}; }
 inline Dict::Iterator Dict::end() const { return {*this, size()}; }

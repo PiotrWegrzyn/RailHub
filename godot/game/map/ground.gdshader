@@ -3,8 +3,8 @@ render_mode specular_disabled;
 
 /// The land of the map. Every corner of every cell knows how much of each land meets there; the noise
 /// here makes their edges wander, so that no wood or shore follows the cells.
-/// COLOR: how much wood, dry land, rock and water there is. UV: how trodden the ground of a town is, and
-/// whether the land is not the player's yet. UV2: how hot, less than nothing for how cold.
+/// COLOR: how much wood, dry land, rock and water there is. UV.y: whether the land is not the player's yet.
+/// UV2: how hot, less than nothing for how cold.
 
 #include "res://game/map/turf.gdshaderinc"
 
@@ -50,13 +50,11 @@ void fragment() {
 	land = mix(land, mix(mix(STRAWY, SANDY, hot), MOSSY, cold), dry);
 	float wood = woodiness(COLOR.r, wide, fine);
 	land = mix(land, mix(litter(p), CROWNS * (0.55 + 1.1 * bumps(p / 7.0)), woods_flat), wood);
-	float trodden = troddenness(UV.x, wide, fine);
-	land = mix(land, earth(p), trodden);
 	float rocky = smoothstep(0.40, 0.60, COLOR.b + 0.35 * wide + 0.10 * fine);
 	float hilly = smoothstep(0.0, 2.0, world.y) * (1.0 - rocky);
 	float bare = hilly * (1.0 - wood) * smoothstep(3.0, 11.0, world.y + 6.0 * wide);
 	land = mix(land, BARE * (0.9 + 0.2 * bumps(p / 5.0)), 0.7 * bare);
-	Turf here = grown(p, land, mix(lush, 0.1, max(max(max(dry, wood), trodden), bare)));
+	Turf here = grown(p, land, mix(lush, 0.1, max(max(dry, wood), bare)));
 	here.colour *= 1.0 + SIDES * hilly * (dot(normalize(lies), sun) - sun.y);
 
 	if (rocky > 0.0) {

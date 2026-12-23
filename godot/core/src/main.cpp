@@ -11,6 +11,7 @@
 #include <memory>
 #include <sstream>
 
+#include "building/building.hpp"
 #include "game.hpp"
 #include "tables.hpp"
 
@@ -29,7 +30,8 @@ const char* const HELP = R"(railcore START.json [what to do, in this order]
   --names             lists every question and action
   --save FILE         writes the game as a start
   --time              says how long each of the rest took
-  --tables DIR        where the tables are, before START.json (data/tables beside bin/)
+  --tables DIR        where the tables are, before START.json (data/tables beside bin/); the land
+                      round the start is in places/ beside it
 )";
 
 std::string read_file(const std::filesystem::path& path) {
@@ -61,7 +63,10 @@ int main(int argc, char** argv) try {
     }
     for (const auto& one : std::filesystem::directory_iterator(tables))
         if (one.path().extension() == ".json") rail::add_table(one.path().stem().string(), read_file(one.path()));
-    const auto game = std::make_unique<rail::Game>(rail::read_json(read_file(argv[at])));
+    auto game = std::make_unique<rail::Game>(rail::read_json(read_file(argv[at])));
+    if (const std::string& place = game->module<rail::Works>().lots().place(); !place.empty())
+        if (const auto file = tables / ".." / "places" / (place + ".json"); std::filesystem::exists(file))
+            rail::add_table("places/" + place, read_file(file));
     bool timed = false;
     int frames = 300;
     int problems = 0;
@@ -88,6 +93,7 @@ int main(int argc, char** argv) try {
             const rail::Dict args = read_args(argc, argv, at);
             const rail::Value answer =
                 what == "--ask" ? game->api.ask(name, args, trouble) : game->api.act(name, args, trouble);
+            rail::gone_on(game);
             std::cout << answer.json() << '\n';
         } else if (what == "--each") {
             std::istringstream lines(read_file(next()));
@@ -102,6 +108,7 @@ int main(int argc, char** argv) try {
                 std::string wrong;
                 const rail::Value answer = call[0].text() == "ask" ? game->api.ask(name, args, wrong)
                                                                    : game->api.act(name, args, wrong);
+                rail::gone_on(game);
                 std::cout << answer.json() << '\n';
                 if (!wrong.empty()) trouble += name + ": " + wrong + "\n";
             }

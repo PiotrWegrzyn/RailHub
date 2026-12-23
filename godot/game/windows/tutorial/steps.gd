@@ -265,7 +265,7 @@ func middle_of(cell: Vector2i) -> Vector2:
 	if not Rect2i(0, 0, int(grid.cols), int(grid.rows)).has_point(cell):
 		for lot: Dictionary in _land().lots:
 			if lot.middle_cell == cell:
-				return lot.middle
+				return Vector2(lot.middle[0], lot.middle[1])
 	return Core.centre(cell)
 
 

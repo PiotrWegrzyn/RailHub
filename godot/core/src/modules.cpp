@@ -4,6 +4,7 @@
 #include "money/boards.hpp"
 #include "money/company.hpp"
 #include "money/money.hpp"
+#include "streets/streets.hpp"
 #include "trade/trade.hpp"
 #include "trains/trains.hpp"
 
@@ -15,6 +16,7 @@ void add_modules(Game& game) {
     game.add(std::make_unique<Trade>(game));
     game.add(std::make_unique<Works>(game));
     game.add(std::make_unique<Trains>(game));
+    game.add(std::make_unique<Streets>(game));
     game.add(std::make_unique<Company>(game));
 }
 

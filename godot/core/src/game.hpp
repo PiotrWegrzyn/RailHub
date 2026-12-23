@@ -10,6 +10,7 @@
 #include "clock.hpp"
 #include "constructions.hpp"
 #include "land.hpp"
+#include "regrid.hpp"
 
 namespace rail {
 
@@ -48,11 +49,18 @@ public:
     virtual void station_raised(Cell) {}
     virtual void station_moved(Cell /*from*/, Cell /*to*/) {}
     virtual void station_gone(Cell) {}
+
+    // The game goes on on a bigger map. The cells in what this part saved have moved there already; what else
+    // it keeps by its place on the map, such as points and cells by their number, it moves itself.
+    virtual void moved(Dict& /*saved*/, const Move&) const {}
 };
 
 class Game {
 public:
     explicit Game(const Value& start);
+    // Goes on from another one, whose map has changed as a whole: whoever remembers a version of it looks at
+    // everything anew.
+    Game(const Value& start, const Game& before);
     ~Game();
     Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;
@@ -99,8 +107,12 @@ public:
     Constructions built;
     Clock clock;
     Api api;
+    // The game an action has this one go on as, on a map that has grown: whoever holds this one puts it in
+    // its place once the action is over (gone_on).
+    std::unique_ptr<Game> next;
 
 private:
+    Game(const Value& start, const Game* before);
     void begin_due(bool asking = true);
     void enter();
 
@@ -119,5 +131,8 @@ private:
 
 // Puts every part of the rules into a game, in the order their months are played (modules.cpp).
 void add_modules(Game& game);
+
+// After an action: puts the game this one goes on as in its place, where there is one.
+void gone_on(std::unique_ptr<Game>& game);
 
 }  // namespace rail

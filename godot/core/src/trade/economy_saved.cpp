@@ -105,6 +105,16 @@ Value Economy::value() const {
                 {"went", went_.value()}};
 }
 
+void Economy::move(Dict& saved, const Move& move) {
+    saved["kinds"].dict().each([&](Value& kept) {
+        for (const char* cells : {"cells", "fresh", "gone"}) move.flats(kept.dict()[cells]);
+    });
+    for (Value& one : saved["handed"].list())
+        for (const std::size_t end : {2, 3}) one.list()[end] = move.flat(static_cast<int>(one[end].integer()));
+    move_sources(saved["sources"], move);
+    HandOuts::move(saved["went"].dict(), move);
+}
+
 void Economy::load(const Value& read) {
     const Grid& grid = game_.land.grid();
     Market::Gone gone;

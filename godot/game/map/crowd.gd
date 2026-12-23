@@ -1,0 +1,126 @@
+class_name MapCrowd
+extends Node3D
+## Small things by the thousand as they look from afar: one mesh of pictures for every chunk of the map, a picture
+## for each thing turned each way, taken as they first come up.
+
+const CROWD: Shader = preload("res://game/map/crowd.gdshader")
+const FLOATS := 16
+## How far over the ground the pictures lie, in metres: over the shade of buildings in theirs.
+const UP := 0.16
+
+## Tells that pictures some chunk had to do without are there now.
+signal taken
+
+## Where each picture is, by the name of its thing and the way it is turned: never changed once given to a thread.
+var known := {}
+var _paints: Array[ShaderMaterial] = []
+var _untaken: Array[Array] = []
+var _asked := {}
+var _taking := false
+var _quad: ArrayMesh
+var _shown := {}
+
+
+func _init() -> void:
+	var verts := PackedVector3Array()
+	var index := PackedInt32Array()
+	for y: float in [1.0, 0.0, -1.0]:
+		verts.append_array([Vector3(0, y, 0), Vector3(1, y, 0)])
+	index.append_array([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4])
+	var up := PackedVector3Array()
+	up.resize(verts.size())
+	up.fill(Vector3.UP)
+	var uvs := PackedVector2Array()
+	uvs.resize(verts.size())
+	_quad = MapLand._mesh(verts, up, uvs, index)
+
+
+func done() -> bool:
+	return _untaken.is_empty() and not _taking
+
+
+## Has a picture taken of a thing turned some way, in whole degrees; it is known once `taken` tells so.
+func want(name_: String, turn: int) -> void:
+	var key := [name_, turn]
+	if _asked.has(key):
+		return
+	_asked[key] = true
+	_untaken.append([StreetModels.mesh(name_), basis_of(turn), StreetModels.paint(name_), key])
+
+
+## A model looks along x and has z to its right.
+static func basis_of(turn: float) -> Basis:
+	return Basis(Vector3.UP, -deg_to_rad(turn))
+
+
+func _process(_delta: float) -> void:
+	if not _taking and not _untaken.is_empty():
+		_take()
+
+
+func _take() -> void:
+	_taking = true
+	var keys := _untaken
+	_untaken = []
+	var all: MapStudio.Taken = await MapStudio.photograph(self, keys)
+	_untaken.append_array(all.left)
+	var view := MapLook.view_basis()
+	var paint := ShaderMaterial.new()
+	paint.shader = CROWD
+	for told: Array in [["sheet", all.sheet], ["light", 1.0 / MapStudio.EXPOSED], ["across", view.x], ["nearer", -MapStudio.away()], ["shows", Vector2(cos(GameView.PITCH), sin(GameView.PITCH))]]:
+		paint.set_shader_parameter(told[0], told[1])
+	var more := known.duplicate()
+	for key: Array in all.spots:
+		var seen: Rect2 = all.frames[key]
+		var size := seen.size * MapStudio.DOTS
+		var corner: Vector2 = all.spots[key] - Vector2(-seen.position.x, seen.end.y) * MapStudio.DOTS
+		var whole := Vector2(all.whole)
+		more[key[3]] = PackedFloat32Array([_paints.size(), -seen.position.x, seen.end.x, seen.end.y, -seen.position.y,
+			corner.x / whole.x, corner.y / whole.y, size.x / whole.x, size.y / whole.y])
+	known = more
+	_paints.append(paint)
+	_taking = false
+	taken.emit()
+
+
+## The pictures of a chunk's things, those further off first, sheet by sheet: {sheet: what its multimesh holds}. With
+## what `pictures` were known, on any thread. `things`: by name x, y and the way each is turned, three each.
+static func arranged(things: Dictionary, pictures: Dictionary) -> Dictionary:
+	var rows: Array[PackedFloat32Array] = []
+	for name_: String in things:
+		var all: PackedFloat32Array = things[name_]
+		for k in range(0, all.size(), 3):
+			var key := [name_, roundi(all[k + 2])]
+			if pictures.has(key):
+				var seen: PackedFloat32Array = pictures[key]
+				rows.append(PackedFloat32Array([all[k] + all[k + 1], all[k], all[k + 1]]) + seen)
+	rows.sort_custom(func(a: PackedFloat32Array, b: PackedFloat32Array) -> bool: return a[0] < b[0])
+	var found := {}
+	for one in rows:
+		var into: PackedFloat32Array = found.get(int(one[3]), PackedFloat32Array())
+		into.append_array([one[4], one[7], 0.0, one[1], one[5], 0.0, 0.0, UP, one[6], 0.0, 0.0, one[2], one[8], one[9], one[10], one[11]])
+		found[int(one[3])] = into
+	return found
+
+
+## Shows what `arranged` made of a chunk in place of what was shown of it.
+func show_chunk(chunk: Vector2i, sheets: Dictionary, room: AABB) -> void:
+	for old: Node in _shown.get(chunk, []):
+		old.queue_free()
+	var now := []
+	for sheet: int in sheets:
+		var one := MultiMeshInstance3D.new()
+		one.multimesh = MultiMesh.new()
+		one.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		one.multimesh.use_custom_data = true
+		one.multimesh.mesh = _quad
+		@warning_ignore("integer_division")
+		one.multimesh.instance_count = sheets[sheet].size() / FLOATS
+		one.multimesh.buffer = sheets[sheet]
+		one.material_override = _paints[sheet]
+		one.custom_aabb = room
+		one.layers = MapLayers.CROWD
+		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(one)
+		now.append(one)
+	_shown[chunk] = now

@@ -26,6 +26,8 @@ const FILL := {"stone": 0.0, "concrete": 0.0, "steel": 72.0, "wood": 76.0}
 var spans := {}
 var _wanted := {}
 var _asked := {}
+## By the line of each bridge, the cells it lies in and the ways of the tracks that leave it there (`_leaving`).
+var _left := {}
 ## Bridges gone that stand on until those taking their place are built.
 var _until := {}
 ## The parts of each bridge built lately and where they stand; what is planned and what stands share them.
@@ -39,12 +41,21 @@ func share(other: MapCrossings) -> void:
 
 
 ## Puts up every bridge the core's "bridges" lists and takes away those gone.
-## `lines` is what track runs through each cell, as MapLines holds it.
-func stand(all: Array, lines: Dictionary) -> void:
+## `lines` is what track runs through each cell, as MapLines holds it, and `changed` the cells where that may be
+## another than the last time, none for all of them.
+func stand(all: Array, lines: Dictionary, changed := {}) -> void:
 	_wanted.clear()
+	var left := {}
 	for span: Dictionary in all:
-		span.leaving = _leaving(span, lines)
+		var way := hash([span.line, span.width])
+		var kept: Array = _left.get(way, [])
+		if changed.is_empty() or kept.is_empty() or kept[0].any(func(cell: Vector2i) -> bool: return changed.has(cell)):
+			var cells := _cells_of(span)
+			kept = [cells, _leaving(span, cells, lines)]
+		left[way] = kept
+		span.leaving = kept[1]
 		_wanted[_key(span)] = span
+	_left = left
 	for key: int in spans.keys():
 		if _wanted.has(key):
 			continue
@@ -88,15 +99,20 @@ func look_at_part(part: Rect2) -> void:
 		if _asked.has(key) or _by_cell.has(key) or not part.grow(200.0).has_point(Vector2(span.line[0], span.line[1])):
 			continue
 		_asked[key] = true
-		Models.mesh("bridge_%s" % span.bridge)
-		_jobs.start(_build.bind(key, span))
+		var name_ := "bridge_%s" % span.bridge
+		_jobs.start(_build.bind(key, span, Models.mesh(name_), Models.mesh(name_, "fine")))
 
 
-## The ways of the tracks that leave a bridge's own to its side, in metres on the map.
-static func _leaving(span: Dictionary, lines: Dictionary) -> Array:
+static func _line_of(span: Dictionary) -> PackedVector2Array:
 	var own := PackedVector2Array()
 	for i in range(0, span.line.size(), 2):
 		own.append(Vector2(span.line[i], span.line[i + 1]))
+	return own
+
+
+## The cells a bridge lies in, and those a little past its feet.
+static func _cells_of(span: Dictionary) -> Array:
+	var own := _line_of(span)
 	var cells := {}
 	for spot in own:
 		cells[Core.cell_under(Vector3(spot.x, 0, spot.y))] = true
@@ -105,6 +121,12 @@ static func _leaving(span: Dictionary, lines: Dictionary) -> Array:
 			var beyond: Vector2 = foot[0] + (foot[0] - foot[1]).normalized() * on
 			cells[Core.cell_under(Vector3(beyond.x, 0, beyond.y))] = true
 	cells.erase(null)
+	return cells.keys()
+
+
+## The ways of the tracks that leave a bridge's own to its side, in metres on the map.
+static func _leaving(span: Dictionary, cells: Array, lines: Dictionary) -> Array:
+	var own := _line_of(span)
 	var found := []
 	for cell: Vector2i in cells:
 		var middle := Core.centre(cell) * Core.METRES
@@ -168,15 +190,14 @@ func _exit_tree() -> void:
 	super()
 
 
-func _build(key: int, span: Dictionary) -> Array:
+## `body` is the model it is made of and `fine` what of it is seen only from close by, if anything.
+func _build(key: int, span: Dictionary, body: Mesh, fine: Mesh) -> Array:
 	var way := Way.new(span)
-	var name := "bridge_%s" % span.bridge
 	var paint := _paint(way, span.leaving, 2.5 * int(span.width) + 5.0)
 	var parts := []
-	for part: Array in [["", MapLayers.BODIES, true], ["fine", MapLayers.FINE, false]]:
-		var mesh := Models.mesh(name, part[0])
-		if mesh != null:
-			parts.append([_repeated(mesh, way, int(span.width)), part[1], part[2], paint, way.box(int(span.width))])
+	for part: Array in [[body, MapLayers.BODIES, true], [fine, MapLayers.FINE, false]]:
+		if part[0]:
+			parts.append([_repeated(part[0], way, int(span.width)), part[1], part[2], paint, way.box(int(span.width))])
 	parts.append([_ballast(way, FILL.get(span.bridge, 0.0), int(span.width)), MapLayers.TRACK_BED, false, TrackModel.shared.get("ballast")])
 	for leaving: PackedVector3Array in span.leaving:
 		parts.append_array(_carried(leaving, way, span))
@@ -189,8 +210,8 @@ func _carried(leaving: PackedVector3Array, way: Way, span: Dictionary) -> Array:
 	paint.albedo_color = WALLS[span.bridge]
 	paint.roughness = 1.0
 	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var walls := [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedInt32Array()]
-	var top := [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedInt32Array()]
+	var walls := Faces.new()
+	var top := Faces.new()
 	var own := PackedVector2Array()
 	for spot in way.spots:
 		own.append(spot + Vector2(way.start.x, way.start.z))
@@ -198,44 +219,54 @@ func _carried(leaving: PackedVector3Array, way: Way, span: Dictionary) -> Array:
 	for i in leaving.size() - 1:
 		if leaving[i].y < 0.1 and leaving[i + 1].y < 0.1:
 			continue
-		var ends := [leaving[i], leaving[i + 1]]
-		var sides := []
+		var ends: Array[Vector3] = [leaving[i], leaving[i + 1]]
+		var sides: Array[Vector3] = []
 		for k in 2:
 			var a := leaving[maxi(i + k - 1, 0)]
 			var b := leaving[mini(i + k + 1, leaving.size() - 1)]
 			sides.append(Vector3(a.z - b.z, 0, b.x - a.x).normalized())
 		for side: float in [-1.0, 1.0]:
-			var feet: Array = [ends[0] + sides[0] * side * WALL, ends[1] + sides[1] * side * WALL]
+			var feet: Array[Vector3] = [ends[0] + sides[0] * side * WALL, ends[1] + sides[1] * side * WALL]
 			if _beside(own, Vector2(feet[0].x, feet[0].z)) < edge or _beside(own, Vector2(feet[1].x, feet[1].z)) < edge:
 				continue
-			_four(walls, [feet[0], feet[1], Vector3(feet[1].x, -0.5, feet[1].z), Vector3(feet[0].x, -0.5, feet[0].z)], sides[0] * side, way.start, [0.0, 0.0, 0.0, 0.0])
+			walls.four([feet[0], feet[1], Vector3(feet[1].x, -0.5, feet[1].z), Vector3(feet[0].x, -0.5, feet[0].z)], sides[0] * side, way.start, [0.0, 0.0, 0.0, 0.0])
 		const STONES: Array[float] = [-WALL, -1.9, -1.44, 1.44, 1.9, WALL]
 		for n in STONES.size() - 1:
-			var spots := []
-			var offs := []
-			for corner: Array in [[0, n], [1, n], [1, n + 1], [0, n + 1]]:
-				var off := STONES[corner[1]]
+			var spots: Array[Vector3] = []
+			var offs: Array[float] = []
+			for corner: Vector2i in [Vector2i(0, n), Vector2i(1, n), Vector2i(1, n + 1), Vector2i(0, n + 1)]:
+				var off := STONES[corner.y]
 				var bank := TrackModel.BED * (1.0 - smoothstep(1.44, 2.16, absf(off)))
-				spots.append(ends[corner[0]] + sides[corner[0]] * off + Vector3.UP * maxf(bank, 0.02))
+				spots.append(ends[corner.x] + sides[corner.x] * off + Vector3.UP * maxf(bank, 0.02))
 				offs.append(absf(off))
 			if spots.all(func(spot: Vector3) -> bool: return _beside(own, Vector2(spot.x, spot.z)) < edge):
 				continue
-			_four(top, spots, Vector3.UP, way.start, offs)
+			top.four(spots, Vector3.UP, way.start, offs)
 	var made := []
-	if not walls[0].is_empty():
-		made.append([MapLand._mesh(walls[0], walls[1], walls[2], walls[3]), MapLayers.BODIES, true, paint])
-	if not top[0].is_empty():
-		made.append([MapLand._mesh(top[0], top[1], top[2], top[3]), MapLayers.TRACK_BED, false, TrackModel.shared.get("ballast")])
+	if not walls.verts.is_empty():
+		made.append([walls.mesh(), MapLayers.BODIES, true, paint])
+	if not top.verts.is_empty():
+		made.append([top.mesh(), MapLayers.TRACK_BED, false, TrackModel.shared.get("ballast")])
 	return made
 
 
-static func _four(into: Array, spots: Array, normal: Vector3, from: Vector3, offs: Array) -> void:
-	var first: int = into[0].size()
-	for k in 4:
-		into[0].append(spots[k] - from)
-		into[1].append(normal)
-		into[2].append(Vector2(offs[k], 1.0))
-	into[3].append_array([first, first + 1, first + 2, first, first + 2, first + 3])
+## Flat faces of four corners each, going into one mesh.
+class Faces:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var index := PackedInt32Array()
+
+	func four(spots: Array[Vector3], normal: Vector3, from: Vector3, offs: Array[float]) -> void:
+		var first := verts.size()
+		for k in 4:
+			verts.append(spots[k] - from)
+			normals.append(normal)
+			uvs.append(Vector2(offs[k], 1.0))
+		index.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
+
+	func mesh() -> ArrayMesh:
+		return MapLand._mesh(verts, normals, uvs, index)
 
 
 ## The way a bridge runs: how far along it each part of its model comes, and where that is.
@@ -255,12 +286,13 @@ class Way:
 		level_to = span.level_to
 		foot_to = span.foot_to
 		high = span.high
-		narrow = 0.62 if span.width == 1 else 1.0
+		narrow = 0.62 if int(span.width) == 1 else 1.0
 		times = maxi(1, roundi((level_to - level) / (2.0 * HALF)))
-		start = Vector3(span.line[0], 0, span.line[1])
+		var line: PackedFloat32Array = span.line
+		start = Vector3(line[0], 0, line[1])
 		var far := 0.0
-		for i in range(0, span.line.size(), 2):
-			var spot := Vector2(span.line[i] - start.x, span.line[i + 1] - start.z)
+		for i in range(0, line.size(), 2):
+			var spot := Vector2(line[i] - start.x, line[i + 1] - start.z)
 			if not spots.is_empty():
 				far += spots[-1].distance_to(spot)
 			spots.append(spot)
@@ -288,7 +320,7 @@ class Way:
 		return HALF + SLOPE * (s - level_to) / (foot_to - level_to) if s > level_to else 0.0
 
 	## Where that is, and which way it runs there.
-	func at(s: float) -> Array:
+	func at(s: float) -> Array[Vector2]:
 		var i := clampi(gone.bsearch(s) - 1, 0, spots.size() - 2)
 		var way := (spots[i + 1] - spots[i]).normalized()
 		var before := way if i == 0 else (spots[i] - spots[i - 1]).normalized()
@@ -384,17 +416,17 @@ func _ballast(way: Way, from: float, width: int) -> ArrayMesh:
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var index := PackedInt32Array()
-	for run: Array in _strewn(way, from):
-		if run[1] - run[0] < 1.0:
+	for run in _strewn(way, from):
+		if run.y - run.x < 1.0:
 			continue
-		var steps := ceili((run[1] - run[0]) / 1.5)
+		var steps := ceili((run.y - run.x) / 1.5)
 		var first := verts.size()
 		for i in steps + 1:
-			var s := lerpf(run[0], run[1], i / float(steps))
-			var spot: Array = way.at(s)
+			var s := lerpf(run.x, run.y, i / float(steps))
+			var spot := way.at(s)
 			var side := Vector2(-spot[1].y, spot[1].x)
 			for y in across:
-				var at: Vector2 = spot[0] + side * y
+				var at := spot[0] + side * y
 				var off := INF
 				for k in width:
 					off = minf(off, absf(y - (k - (width - 1) / 2.0) * 5.0))
@@ -412,7 +444,8 @@ func _ballast(way: Way, from: float, width: int) -> ArrayMesh:
 	return MapLand._mesh(verts, normals, uvs, index)
 
 
-static func _strewn(way: Way, from: float) -> Array:
+## From where to where along a bridge its stones lie.
+static func _strewn(way: Way, from: float) -> Array[Vector2]:
 	if from < HALF:
-		return [[0.3, way.foot_to - 0.3]]
-	return [[0.3, way.along(-from, 0)], [way.along(from, way.times - 1), way.foot_to - 0.3]]
+		return [Vector2(0.3, way.foot_to - 0.3)]
+	return [Vector2(0.3, way.along(-from, 0)), Vector2(way.along(from, way.times - 1), way.foot_to - 0.3)]

@@ -26,6 +26,7 @@ public:
 
     void load(const Value& read);
     Value value() const;
+    static void move(Dict& saved, const Move& move);  // what value() gave onto a bigger map
     void forget() { market_.forget(); }  // the rules of the year, as the boards turn
 
     // Everything on the map that trades, as it stands now, and what a station reaches of it.
