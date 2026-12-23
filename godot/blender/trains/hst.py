@@ -1,4 +1,5 @@
-"""A power car of British Rail's InterCity 125 of 1976, the Class 43, 17.79 m long. After the old game's `PowerCar`: dark grey over a white
+"""British Rail's InterCity 125 of 1976: a power car, the Class 43 of 17.79 m (`eng_hst`), Mark 3 coaches of 23 m (`unit_hst_0`, seven or
+eight in each train) and a power car again (`tail_hst`). After the old game's `PowerCar` and a photograph of coach 42087: dark grey over a white
 line over yellow, a yellow nose round the dark windscreen.
 """
 
@@ -23,10 +24,12 @@ from diesel_parts import (
     lamp,
     louvre,
     roof_box,
+    save_all,
     section,
     steps,
     tank,
     through,
+    trailing,
     truck_frame,
     wiper,
 )  # fmt: skip
@@ -209,12 +212,83 @@ def roof(t: Train) -> None:
         t.box((2.86, 2.94), (y - 0.04, y + 0.04), (3.76, 3.9), IRON)
 
 
-def engine() -> Train:
+def power_car() -> Train:
     t = Train()
     shell(t)
     under(t)
     roof(t)
-    return finish(t, "quick" in REST)
+    return t
 
 
-engine().save("eng_hst")
+RED = Paint((190, 34, 44))
+
+
+def coach() -> Train:
+    t = Train()
+    h = Hull(t)
+    end = 11.27
+    half = section(HALF, 0.98, 3.12, 3.82, 2.7, hip=1.31, low=1.4, lean=0.03, n=12)
+    h.body([-end + 2 * end * k / 12 for k in range(13)], half, GREY, ends=(True, True))
+    h.layer(0.98, 1.24, SKIRT)
+    h.layer(1.24, 1.86, PALE)
+    h.layer(1.86, 1.93, WHITE)
+    h.layer(1.93, 2.0, RED)
+    for k in range(8):
+        middle = -8.0 + 2.12 * k
+        h.window(rect(middle - 0.76, middle + 0.76, 2.1, 2.78, 0.1, 4), wide=0.035)
+    h.window(
+        rect(8.42, 8.86, 2.14, 2.74, 0.08, 3), wide=0.03, glass=Paint((150, 158, 162), "glass")
+    )
+    for s in (-1, 1):
+        a, b = sorted((s * 10.0, s * 10.68))
+        h.door((a, b), (1.02, 3.0), out=HALF)
+        h.window(rect(a + 0.12, b - 0.12, 2.08, 2.78, 0.07, 3), wide=0.03)
+        h.mark("front", rect(-0.5, 0.5, 1.2, 3.2), BELLOWS, s, 0.08)
+        h.mark("side", rect(*sorted((s * (end - 0.14), s * (end + 0.1))), 0.9, 4.0), SKIRT)
+    for k in range(9):
+        y = -0.8 + 0.2 * k
+        h.seam("top", [(-11.0, y), (11.0, y)], wide=0.022, paint=GREY.shaded(0.72))
+    for face in ("left", "right"):
+        h.letter("42087", face, (-9.4, 1.55), 0.13, SKIRT, "gill", 0.5)
+        h.letter("2", face, (9.55, 2.4), 0.2, WHITE, "gill", 0.12)
+    h.close()
+    t.box((-end + 0.05, end - 0.05), (-1.15, 1.15), (0.78, 1.02), DARK)
+    ring = [(1.2, 0.98), (1.24, 0.6), (1.1, 0.34), (-1.1, 0.34), (-1.24, 0.6), (-1.2, 0.98)]
+    t.loft([[(x, y, z) for y, z in ring] for x in (-5.9, 5.9)], SKIRT.shaded(1.15))
+    with t.both_sides(), t.fine():
+        for k in range(8):
+            x = -5.2 + 1.48 * k
+            t.box((x, x + 0.018), (1.2, 1.246), (0.42, 0.96), DARK)
+        for x in (-4.4, -1.4, 3.1):
+            t.box((x, x + 0.5), (1.22, 1.25), (0.6, 0.72), IRON)
+    side = truck_frame((-1.3, 1.3), 0.86, 0.52, 0.34, 0.52)
+    for x in (8.0, -8.0):
+        bogie(
+            t,
+            x,
+            (-1.3, 1.3),
+            0.457,
+            side,
+            GEAR.shaded(1.3),
+            y=1.0,
+            thick=0.13,
+            box=0.15,
+            coils=[(u, 0.4, 0.78, 0.13) for u in (-0.3, 0.3)],
+            plates=[[(-0.8, 0.86), (0.8, 0.86), (0.62, 0.66), (-0.62, 0.66)]],
+        )
+    for s in (-1, 1):
+        gangway(t, s * end, s, 0.5, (1.1, 3.3), BELLOWS, 0.23, 4)
+        for y in (-1, 1):
+            steps(t, s * 10.34, y * 1.33, (0.45, 0.72), GEAR, 0.6, 0.18, 1.0)
+            with t.fine():
+                grab(t, s * 9.9, y * HALF, (1.3, 2.3), CHROME)
+    return t
+
+
+save_all(
+    {
+        "eng_hst": lambda: finish(power_car(), "quick" in REST),
+        "unit_hst_0": lambda: finish(coach(), "quick" in REST),
+        "tail_hst": lambda: finish(trailing(power_car()), "quick" in REST),
+    }
+)
