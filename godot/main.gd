@@ -75,9 +75,15 @@ var town_cells: Array = TOWN
 var town_centre := Vector3.ZERO
 var layout_path := ""
 var stops: Array = []
+var layout_tracks: Array[Curve3D] = []
 ## `--train=eng_general,tnd_general,car_us_coach` stands one train of these models alone on the open line
 ## for `--shot=train`, `--size=METRES` tall in the picture; `--flip` turns it round to show its other side.
 var train_names := PackedStringArray()
+## The trains run in the open window (trains.gd). `--time=SECONDS` takes a picture so long after they set off, and with
+## `--bench` or `--write-movie` they run on from there; a picture without it has them standing at the stations.
+const Trains := preload("res://trains.gd")
+var train_time := -1.0
+var moving: Trains = null
 var train_flipped := false
 var train_size := 16.0
 var train_at := Vector3.ZERO
@@ -146,6 +152,8 @@ func _ready() -> void:
 			train_flipped = true
 		elif arg.begins_with("--size="):
 			train_size = float(arg.substr(7))
+		elif arg.begins_with("--time="):
+			train_time = float(arg.substr(7))
 		elif arg == "--bench":
 			bench = true
 		elif arg.begins_with("--off="):
@@ -175,6 +183,7 @@ func _ready() -> void:
 		var cut := _cut_cells(lines)
 		if squares:
 			stops = _layout_stops(lines)
+			lines.append_array(Trains.crossovers(lines, stops, _stop_box))
 			for stop: Array in stops:
 				for c: Vector2i in _stop_cells(stop):
 					cut[c] = true
@@ -219,7 +228,14 @@ func _ready() -> void:
 		for stop: Array in stops:
 			_place(stop[0], stop[1] + Basis(Vector3.UP, stop[2]) * Vector3(0, 0, -7.6), stop[2])
 		if not lines.is_empty():
+			if train_names.is_empty() and (shot == "" or train_time >= 0.0):
+				moving = Trains.new()
+				add_child(moving)
 			_layout_trains(lines)
+			if moving != null:
+				moving.start(self, track, stops, cm)
+				moving.run_for(maxf(train_time, 0.0))
+				moving.running = shot == "" or bench or OS.has_feature("movie")
 	elif squares:
 		_fine_town()
 		_place("station_1850", station_at + Basis(Vector3.UP, station_yaw) * Vector3(0, 0, -7.6), station_yaw)
@@ -2262,6 +2278,7 @@ func _stop_cells(stop: Array) -> Array:
 ## The trains of the first years on the line: expresses and locals standing at the stations or running
 ## between them, goods trains out on the main line and the American train on the branch.
 func _layout_trains(lines: Array[Curve3D]) -> void:
+	layout_tracks = lines
 	var near := lines[0]
 	var far := lines[1]
 	var start := 6.15 * cm
@@ -2309,6 +2326,9 @@ func _ends(name: String) -> Vector2:
 ## A train standing on a track, its head `head` metres along the line, each vehicle set back by its own ends.
 ## Running forwards it faces the way the line runs.
 func _consist(path: Curve3D, head: float, names: Array, forward := true) -> void:
+	if moving != null:
+		moving.add(names, layout_tracks.find(path), head)
+		return
 	var total := path.get_baked_length()
 	var d := head
 	for name: String in names:
