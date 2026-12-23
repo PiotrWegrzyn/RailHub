@@ -27,6 +27,7 @@ var woods := MapWoods.new()
 var cards := Cards.new()
 var buildings := MapBuildings.new()
 var lines := MapLines.new()
+var guideways := MapLines.new(true)
 var crossings := MapCrossings.new()
 var stations := MapStations.new()
 var marks := MapMarks.new()
@@ -44,6 +45,7 @@ var selected: Variant = null
 var _plain := Node2D.new()
 var _sun := MapLook.sunlight()
 var _air := MapLook.environment()
+var _months_seen := -1
 var _land_seen := -1
 var _built_seen := -1
 var _ready_now := false
@@ -59,7 +61,7 @@ func _ready() -> void:
 	view = GameView.new()
 	add_child(view)
 	buildings.cards = cards
-	for part: MapThings in [buildings, lines, crossings, stations]:
+	for part: MapThings in [buildings, lines, guideways, crossings, stations]:
 		add_child(part)
 	for part: MapThings in [buildings, stations]:
 		part.take_pictures()
@@ -98,10 +100,9 @@ func _ready() -> void:
 func _open() -> void:
 	var flags: Dictionary = get_parent().get("flags") if get_parent().get("flags") != null else {}
 	var at := Vector2i(50, 50)
-	for one: Dictionary in Core.ask("standing"):
-		if one.what == "station":
-			at = one.cell
-			break
+	var places: Array = Core.ask("station_places")
+	if not places.is_empty():
+		at = places[0].cell
 	if flags.has("at"):
 		var both: PackedStringArray = flags.at.split(",")
 		at = Vector2i(int(both[0]), int(both[1]))
@@ -141,10 +142,10 @@ func select(cell: Variant) -> void:
 		return
 	selected = cell
 	supply.cell = cell
-	_show_takers()
+	_mark_selected()
 
 
-func _show_takers() -> void:
+func _mark_selected() -> void:
 	marks.cells("selected", [] if selected == null else [selected], SELECTED, 0.0, 1.5)
 	var told := {"cells": [], "ring": []}
 	if selected != null:
@@ -176,8 +177,10 @@ func _process(_delta: float) -> void:
 		_draw_built(null if _built_seen < 0 else Core.ask("built_since", {"version": _built_seen}))
 		_built_seen = now.built
 		_look()
-		if selected != null:
-			_show_takers()
+		_months_seen = -1
+	if now.months != _months_seen:
+		_months_seen = now.months
+		_mark_selected()
 	_point()
 
 
@@ -218,13 +221,16 @@ func _draw_built(cells: Variant) -> void:
 				changed[near.cell] = true
 		asked = {"cells": changed.keys()}
 	else:
-		for part: MapThings in [buildings, lines, stations]:
+		for part: MapThings in [buildings, lines, guideways, stations]:
 			for cell: Vector2i in part.cells():
 				changed[cell] = true
 	for cell: Vector2i in changed:
 		buildings.forget(cell)
 		lines.forget(cell)
+		guideways.forget(cell)
 		stations.forget(cell)
+	for one: Dictionary in Core.ask("track_lines", asked.merged({"guideways": true})):
+		guideways.lay(one)
 	var here := {}
 	for one: Dictionary in Core.ask("track_lines", asked):
 		lines.lay(one)
@@ -318,3 +324,4 @@ func _look() -> void:
 		crossings.look_at_part(seen_part)
 	if dots > MapLayers.FROM[MapLayers.TRACK_BED]:
 		lines.look_at_part(seen_part)
+		guideways.look_at_part(seen_part)

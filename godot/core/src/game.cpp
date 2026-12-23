@@ -123,7 +123,7 @@ void Game::enter() {
         return Dict{{"land", land.version},
                     {"built", built.version()},
                     {"railway", built.railway_version()},
-                    {"months", clock.months}};
+                    {"months", clock.months - static_cast<int>(due_.size())}};
     });
     // The whole land for drawing it. Centres are x and y of every cell in cell units, row by row;
     // corners, edge normals, track points and the steps to the cells beyond them are from a cell's
