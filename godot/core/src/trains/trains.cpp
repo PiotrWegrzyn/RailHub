@@ -144,7 +144,17 @@ bool Trains::swap_engine(Train& train, const Engine& engine) {
     if (std::find(open.begin(), open.end(), &engine) == open.end() || !money().pay(swap_price(train, engine), "trains")) return false;
     train.engine = &engine;
     Schedule* schedule = train.schedule;
-    if (schedule == nullptr) return true;
+    if (schedule == nullptr || schedule->stops.empty()) {
+        const auto most = static_cast<std::size_t>(engine.cars);
+        for (Stop& stop : train.stops) {
+            if (stop.cars.size() > most) stop.cars.resize(most);
+            if (stop.cars.empty() || stop.refuel_only) continue;
+            const Asked last = stop.cars.back();
+            while (rolling_.add_car(engine, stop, last)) {
+            }
+        }
+        return true;
+    }
     schedules_.grow(*schedule, train);
     schedules_.settle(*schedule, true);
     if (schedules_.due(train) == nullptr) schedules_.refit(train, *schedule);

@@ -355,9 +355,10 @@ By<Good, bool> Trains::made_near(Cell station) {
                 if (recipe->other) found[recipe->other->makes] = true;
             }
         }
+    const auto sent = trade.economy().travellers(trade.economy().post(station), false);
     for (const Good good : all_of<Good>())
         if (is_traveller(good))
-            found[good] = trade.demand(station).sent(rail::named<Need>(name_of(good))) > 0;
+            found[good] = std::ranges::any_of(sent, [&](const auto& one) { return one.first == good && one.second > 0; });
         else if (is_wired(good))
             found[good] = false;
     return found;

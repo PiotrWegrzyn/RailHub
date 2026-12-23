@@ -65,6 +65,8 @@ void Trains::enter_actions(Api& api) {
         schedules_.held = name.empty() ? nullptr : &schedule_in(args);
         return done();
     });
+    // Its page is open: what changed about the track since shows there at once.
+    api.action("settle_schedule", [=, this](const Args& args) -> Value { return settled(schedule_in(args)); });
     api.action("set_refuelling", [this](const Args& args) -> Value {
         schedules_.set_manual(schedule_in(args), args.truth("by_hand"));
         return done();
@@ -88,8 +90,11 @@ void Trains::enter_actions(Api& api) {
     api.action("move_stop", [=, this](const Args& args) -> Value {
         Schedule& schedule = schedule_in(args);
         const std::size_t from = place_in(args, "from", schedule.stops.size()), to = place_in(args, "to", schedule.stops.size());
+        // The arrows swap two neighbours; a stop dragged there stands among all the others.
+        const bool dragged = args.truth("dragged", false);
+        const std::size_t first = dragged ? 0 : std::min(from, to), last = dragged ? schedule.stops.size() - 1 : std::max(from, to);
         bool automatic = false;
-        for (std::size_t k = std::min(from, to); k <= std::max(from, to); ++k) automatic |= schedule.stops[k].automatic;
+        for (std::size_t k = first; k <= last; ++k) automatic |= schedule.stops[k].automatic;
         by_hand(schedule, automatic);
         carry(schedule.stops, from, to);
         return settled(schedule);
