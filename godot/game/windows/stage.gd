@@ -20,8 +20,8 @@ signal tool_taken(tool: String, args: Dictionary)
 ## The player wants the map tinted by a lens: "satisfaction", "towns", "goods" (`good_shown`), "wires" or ""
 ## for none.
 signal lens_picked(lens: String)
-## Cells to outline on the map: what a search found or a month changed; none to clear them.
-signal outlined(cells: Array)
+## Cells to outline on the map, what a search `found` or a month changed; none to clear them.
+signal outlined(cells: Array, found: bool)
 ## The one of those the player has the view taken to, or null.
 signal visited(cell: Variant)
 ## The player leaves for the main menu.
@@ -181,10 +181,10 @@ func look_at(cell: Vector2i) -> void:
 		view.span = minf(view.span, VISIT)
 
 
-func outline(cells: Array) -> void:
+func outline(cells: Array, found := true) -> void:
 	if cells != outlined_now:
 		outlined_now = cells
-		outlined.emit(cells)
+		outlined.emit(cells, found)
 
 
 func visit(cell: Variant) -> void:

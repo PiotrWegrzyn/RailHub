@@ -4,11 +4,10 @@ extends "stage.gd"
 const Saves := preload("saves.gd")
 const Buildings := preload("buildings.gd")
 const Guide := preload("tutorial/guide.gd")
+const Palette := preload("kit/palette.gd")
 
 ## How often the game is asked whether something happened, in seconds.
 const WATCHED_EVERY := 0.2
-## The line round the cell whose window is open.
-const SELECTED := Color(1.0, 0.85, 0.2)
 
 var _months := -1
 var _since := 0.0
@@ -17,7 +16,6 @@ var _tools: Node
 ## What was clicked on the map last, and by which button.
 var _clicked: Variant = null
 var _button := MOUSE_BUTTON_LEFT
-var _selected: Variant = null
 
 
 func _ready() -> void:
@@ -44,9 +42,8 @@ func _join(tools: Node) -> void:
 	if tools.has_method("give_up"):
 		give_up = tools.give_up
 	lens_picked.connect(func(wanted: String) -> void: _map.lens(wanted, good_shown, gaps_shown))
-	outlined.connect(func(cells: Array) -> void: _map.outline(cells))
-	if _map.has_method("visit"):
-		visited.connect(_map.visit)
+	outlined.connect(_outline)
+	visited.connect(_map.visit)
 	tool_taken.connect(tools.take)
 	tools.tool_put_down.connect(put_down)
 	tools.told.connect(func(message: String, ok: bool) -> void: tell(message, not ok))
@@ -59,6 +56,14 @@ func _join(tools: Node) -> void:
 	tools.land_picked.connect(_pick_land, CONNECT_DEFERRED)
 	if "refuses" in tools:
 		tools.refuses = func(tool: String, cell: Vector2i, button: MouseButton) -> String: return "" if guide == null else guide.refuses(tool, cell, button)
+
+
+## What the search found stands out from what a month's card tells of.
+func _outline(cells: Array, found: bool) -> void:
+	if found:
+		_map.outline(cells)
+	else:
+		_map.outline(cells, Palette.BRONZE_LIGHT)
 
 
 ## Has the tutorial lead the player, from a step on or as far as a save says it had got.
@@ -123,7 +128,8 @@ func _pick_land(cell: Vector2i) -> void:
 			open("land", {"lot": each.lot, "price": offers.price})
 
 
-## Shows on the map which place the windows tell of: a station's reach and the line round a cell.
+## Shows on the map which place the windows tell of: a station's reach, or a cell with where its goods go. What
+## the map says of the cell under the mouse makes way for windows over it.
 func _mark_shown() -> void:
 	if _tools == null:
 		return
@@ -137,9 +143,10 @@ func _mark_shown() -> void:
 			cell = there.cell
 	if station != _tools.opened:
 		_tools.opened = station
-	if cell != _selected:
-		_selected = cell
-		_map.marks.cells("selected", [] if cell == null else [cell], SELECTED, 0.0, 2.0)
+	_map.select(cell)
+	if "quiet" in _tools:
+		_tools.quiet = is_open("trains") or is_open("boards")
+		_tools.strip_ends = bar.board_left()
 
 
 func _flags() -> Dictionary:
