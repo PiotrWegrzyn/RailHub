@@ -2388,18 +2388,20 @@ func _consist(path: Curve3D, head: float, names: Array, forward := true) -> void
 
 
 ## The farms on squares: a farmstead after its crop along the top of the cell, below a street if the
-## town is above, then the field in rows of plants 10 m long, a grass headland round it. A third of
-## the wheat is reaped, stubble with stooks on it; an orchard stands in rows of fruit trees and the
-## hens have their run in the yard.
+## town is above, then the field, a grass headland round it: wheat on sheets drawn ahead, the other
+## crops in rows of plants 10 m long. In two fields of wheat out of three the harvest has begun, with
+## stooks on the stubble; an orchard stands in rows of fruit trees and the hens have their run in the
+## yard.
 func _sq_farmsteads() -> void:
 	var base: float = _yaw_of(_at(Vector2(1, 0)) - _at(Vector2.ZERO))
 	var steads := {"farm": "farmstead_wheat", "maize_field": "farmstead_maize", "potato_farm": "farmstead_potato", "hop_garden": "farmstead_hops", "orchard": "farmstead_orchard", "chicken_farm": "farmstead_chicken"}
-	var crops := {"farm": ["row_wheat", 0.8], "maize_field": ["row_maize", 0.9], "potato_farm": ["row_potato", 0.85], "hop_garden": ["row_hops", 2.4], "sugar": ["row_beet", 0.65], "flax_field": ["row_flax", 0.5]}
+	var crops := {"maize_field": ["row_maize", 0.9], "potato_farm": ["row_potato", 0.85], "hop_garden": ["row_hops", 2.4], "sugar": ["row_beet", 0.65], "flax_field": ["row_flax", 0.5]}
 	var rows := {}
 	var trees: Array[Transform3D] = []
-	var stooks: Array[Transform3D] = []
+	var wheat := {"field_wheat": [], "field_wheat_cut": []}
+	var sheaves := {"load": [], "held": [], "harvest": []}
+	var yards: Array[Transform3D] = []
 	var soils: Array[Transform3D] = []
-	var stubbles: Array[Transform3D] = []
 	var band := 17.0
 	for c: Vector2i in layout:
 		var d: Dictionary = layout[c]
@@ -2410,7 +2412,10 @@ func _sq_farmsteads() -> void:
 		var top := c0.y + slot
 		var stead: String = steads.get(kind, "farmstead_wheat")
 		if _model_mesh(stead) != null:
-			_place(stead, _at(Vector2(c0.x + cm / 2.0, top + band / 2.0)), base)
+			var middle := _at(Vector2(c0.x + cm / 2.0, top + band / 2.0))
+			_place(stead, middle, base)
+			if kind == "farm":
+				yards.append(Transform3D(Basis(Vector3.UP, base), middle))
 		var lo := Vector2(c0.x + 2.0, top + band + 1.5)
 		var hi := Vector2(c0.x + cm - 2.0, c0.y + cm - 2.0)
 		if kind == "orchard":
@@ -2422,48 +2427,83 @@ func _sq_farmsteads() -> void:
 					x += 6.5
 				y += 6.5
 			continue
+		if kind == "farm":
+			var cut := hash(c) % 3 != 0
+			wheat["field_wheat_cut" if cut else "field_wheat"].append(Transform3D(Basis(Vector3.UP, base), _at(lo)))
+			if cut:
+				_sq_harvest(lo, base, sheaves)
+			continue
 		if not crops.has(kind) or _model_mesh(crops[kind][0]) == null:
 			continue
 		var row: String = crops[kind][0]
 		var spacing: float = crops[kind][1]
 		if not rows.has(row):
 			rows[row] = []
-		var reaped := hi.y - (hi.y - lo.y) / 3.0 if kind == "farm" else hi.y
-		soils.append(Transform3D(Basis(Vector3.UP, base) * Basis.from_scale(Vector3(hi.x - lo.x, 0.1, reaped - lo.y)), _at(Vector2((lo.x + hi.x) / 2.0, (lo.y + reaped) / 2.0)) + Vector3.UP * 0.04))
+		soils.append(Transform3D(Basis(Vector3.UP, base) * Basis.from_scale(Vector3(hi.x - lo.x, 0.1, hi.y - lo.y)), _at((lo + hi) / 2.0) + Vector3.UP * 0.04))
 		var pieces := ceili((hi.x - lo.x) / 10.0)
 		var piece := (hi.x - lo.x) / pieces
 		var y := lo.y + spacing / 2.0
-		while y < reaped - spacing / 2.0:
+		while y < hi.y - spacing / 2.0:
 			for k in pieces:
 				var turn := Basis(Vector3.UP, base + (PI if rng.randf() < 0.5 else 0.0)) * Basis.from_scale(Vector3(piece / 10.0, 1.0, 1.0))
 				rows[row].append(Transform3D(turn, _at(Vector2(lo.x + (k + 0.5) * piece, y)) + Vector3.UP * 0.05))
 			y += spacing
-		if reaped < hi.y:
-			stubbles.append(Transform3D(Basis(Vector3.UP, base) * Basis.from_scale(Vector3(hi.x - lo.x, 0.1, hi.y - reaped)), _at(Vector2((lo.x + hi.x) / 2.0, (reaped + hi.y) / 2.0)) + Vector3.UP * 0.04))
-			var sy := reaped + 3.0
-			while sy < hi.y - 2.0:
-				var sx := lo.x + 4.0
-				while sx < hi.x - 3.0:
-					stooks.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), _at(Vector2(sx + rng.randf_range(-0.6, 0.6), sy + rng.randf_range(-0.6, 0.6)))))
-					sx += 6.0
-				sy += 5.0
 	var soil_mat := StandardMaterial3D.new()
 	soil_mat.albedo_color = Color(0.36, 0.28, 0.2)
 	soil_mat.roughness = 1.0
 	var soil := BoxMesh.new()
 	soil.material = soil_mat
 	_multimesh(soil, soils)
-	var stubble_mat := StandardMaterial3D.new()
-	stubble_mat.albedo_color = Color(0.66, 0.57, 0.36)
-	stubble_mat.roughness = 1.0
-	var stubble := BoxMesh.new()
-	stubble.material = stubble_mat
-	_multimesh(stubble, stubbles)
+	for name: String in wheat:
+		_sheets(name, "top", wheat[name], "field_top", "wheat_top")
+		_sheets(name, "stubble", wheat[name], "patch", "stubble", -3)
+		_sheets(name, "rim", wheat[name], "field_rim", "wheat_rim", -2)
+	_sheets("farmstead_wheat", "yard", yards, "patch", "earth", -3, {"in_alpha": true})
+	sheaves["load"] = yards
+	for part: String in sheaves:
+		_sheets("sheaves", part, sheaves[part], "field_rim", "sheaves", -1, {"level": 9.0 if part in ["load", "held"] else 0.3})
 	for row: String in rows:
 		var list: Array[Transform3D] = []
 		list.assign(rows[row])
 		_multimesh(_model_mesh(row), list)
 	var tree := "fruit_tree" if _model_mesh("fruit_tree") != null else "broadleaf_3"
 	_multimesh(_model_mesh(tree), trees)
-	if _model_mesh("stook") != null:
-		_multimesh(_model_mesh("stook"), stooks)
+
+
+## The harvest in a wheat field: the reapers at the foot of the standing wheat with what they have just mown, and the sheaves set
+## up in stooks to dry in three rows along the stubble. The sheaves go into `sheaves`, places by their look.
+func _sq_harvest(corner: Vector2, base: float, sheaves: Dictionary) -> void:
+	var turn := Basis(Vector3.UP, base)
+	var at := _at(corner + Vector2(rng.randf_range(16.0, 50.0), 25.5))
+	_place("reapers", at, base)
+	for part: String in ["held", "harvest"]:
+		sheaves[part].append(Transform3D(turn, at))
+	for row in 3:
+		for k in 11:
+			var spot := corner + Vector2(4.0 + 6.0 * k + 2.0 * (row % 2), 30.8 + 4.5 * row)
+			spot += Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.5, 0.5))
+			var look := "stook%d" % rng.randi_range(0, 5)
+			if not sheaves.has(look):
+				sheaves[look] = []
+			sheaves[look].append(Transform3D(turn, _at(spot)))
+
+
+## A part of a model that holds a picture drawn ahead by wheat_field.py, laid at every one of some places. Its shader lights it as
+## the picture was lit; it throws no shadow. It is laid without the coarser versions an imported mesh comes with: those join sheets
+## that lie level but show different places of their picture.
+func _sheets(name: String, part: String, places: Array, shader: String, picture: String, first := 0, more := {}) -> void:
+	var mesh := _model_mesh(name, part)
+	if mesh == null or places.is_empty():
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://shaders/%s.gdshader" % shader)
+	mat.set_shader_parameter("picture", load("res://textures/%s.webp" % picture))
+	for key: String in more:
+		mat.set_shader_parameter(key, more[key])
+	mat.render_priority = first
+	var whole := SurfaceTool.new()
+	whole.append_from(mesh, 0, Transform3D.IDENTITY)
+	_multimesh(whole.commit(), places)
+	var laid: MultiMeshInstance3D = get_child(-1)
+	laid.material_override = mat
+	laid.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
