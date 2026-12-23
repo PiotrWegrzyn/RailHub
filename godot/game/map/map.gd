@@ -293,6 +293,7 @@ func _run_streets() -> Array:
 func _draw_built(cells: Variant, beside_streets := []) -> void:
 	var asked := {}
 	var changed := {}
+	var bridges: Array = Core.ask("bridges")
 	if cells != null:
 		for cell: Vector2i in cells:
 			# how track runs depends on what it runs into, a cell on
@@ -301,6 +302,11 @@ func _draw_built(cells: Variant, beside_streets := []) -> void:
 		for cell: Vector2i in beside_streets:
 			if lines.lines.has(cell) or buildings.roofs.has(cell):
 				changed[cell] = true
+		# and how high a bridge lies on all of it
+		for span: Array in crossings.spans.values() + bridges.map(func(one: Dictionary) -> Array: return one.cells):
+			if span.any(func(cell: Vector2i) -> bool: return changed.has(cell)):
+				for cell: Vector2i in span:
+					changed[cell] = true
 		asked = {"cells": changed.keys()}
 	else:
 		for part: MapThings in [buildings, lines, guideways, stations]:
@@ -328,7 +334,7 @@ func _draw_built(cells: Variant, beside_streets := []) -> void:
 			buildings.stand(one)
 		else:
 			stations.stand(one)
-	crossings.stand(Core.ask("bridges"), lines.lines, {} if cells == null else changed)
+	crossings.stand(bridges, lines.lines, {} if cells == null else changed)
 	names.queue_redraw()
 
 

@@ -9,6 +9,8 @@ render_mode cull_disabled;
 const float HALF = 19.8;
 const float SLOPE = 72.0;
 const float HIGH = 10.0;
+/// How much of the pier under the end of the level part stands past that.
+const float PIER = 2.5;
 const float BENT = 1.0 / 6.0;
 const float STEEP = 1.0 / (1.0 - BENT);
 
@@ -41,12 +43,17 @@ float rise(float x) {
 	return HIGH * (u > 1.0 - BENT ? 1.0 - STEEP * (1.0 - u) * (1.0 - u) / (2.0 * BENT) : STEEP * (u - BENT / 2.0));
 }
 
+/// Whether nothing joins the bridge at the end a part of the model lies towards, so that it ends there with its last pier.
+bool ends_at(float x) {
+	return (x < 0.0 ? level : foot_to - level_to) < 1.0;
+}
+
 float along(float x, float turn) {
 	if (x < -HALF && turn < 0.5) {
-		return level * (1.0 + (x + HALF) / SLOPE);
+		return ends_at(x) ? level + x + HALF : level * (1.0 + (x + HALF) / SLOPE);
 	}
 	if (x > HALF && turn > turns - 1.5) {
-		return level_to + (foot_to - level_to) * (x - HALF) / SLOPE;
+		return level_to + (x - HALF) * (ends_at(x) ? 1.0 : (foot_to - level_to) / SLOPE);
 	}
 	return level + (level_to - level) * (turn + (x + HALF) / (2.0 * HALF)) / turns;
 }
@@ -56,6 +63,9 @@ void vertex() {
 	float x = VERTEX.x;
 	bool sloped = abs(x) > HALF;
 	gone = sloped && (high == 0.0 || (turn > 0.5 && x < 0.0) || (turn < turns - 1.5 && x > 0.0)) ? abs(x) - HALF : 0.0;
+	if (sloped && gone == 0.0 && ends_at(x)) {
+		gone = max(abs(x) - HALF - PIER, 0.0);
+	}
 	float s = along(x, turn);
 	float steps = float(textureSize(way, 0).x - 1);
 	float step_at = clamp(s / way_long, 0.0, 1.0) * steps;
