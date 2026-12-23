@@ -1,5 +1,5 @@
 """Alstom's Coradia LINT 41 of 1999 as Arriva runs it in Jutland: two cars on three bogies, 41.81 m. `eng_lint` leads and `tail_lint`
-follows it; `car_lint` is a middle car for longer trains. After photographs of AR 2048 and 1025 at Tonder: turquoise, paler under the
+follows it; `unit_lint_0` is a middle car for longer trains. After photographs of AR 2048 and 1025 at Tonder: turquoise, paler under the
 roof, a thin yellow line, and the windscreen in a broad cream frame.
 """
 
@@ -307,7 +307,7 @@ def middle_car() -> Train:
 save_all(
     {
         "eng_lint": lambda: finish(end_car(), "quick" in REST),
-        "car_lint": lambda: finish(middle_car(), "quick" in REST),
+        "unit_lint_0": lambda: finish(middle_car(), "quick" in REST),
         "tail_lint": lambda: finish(trailing(end_car()), "quick" in REST),
     }
 )
