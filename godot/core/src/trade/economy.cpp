@@ -66,6 +66,16 @@ void Economy::trade(std::vector<StationMonth>& stations) {
     refresh(true);
     for (StationMonth& one : stations) one.post = &post(one.station);
     MonthOfTrade month(market_, game_.module<Boards>(), stations);
+    // Good by good for each need, in the order each was first handed out: of what works stock up on, the first
+    // to come is used up last.
+    std::vector<std::pair<Need, Good>> order;
+    const auto turn_of = [&](const Handed& one) {
+        const auto found = std::ranges::find(order, std::pair(one.need, one.good));
+        if (found == order.end()) order.emplace_back(one.need, one.good);
+        return found - order.begin();
+    };
+    for (const Handed& one : handed_) turn_of(one);
+    std::ranges::stable_sort(handed_, {}, turn_of);
     for (const Handed& one : handed_) {
         const Slice here = market_.groups_at(game_.land.grid().cell(one.to));
         bool stocks = false;
