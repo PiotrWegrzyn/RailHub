@@ -2007,6 +2007,60 @@ func _water() -> void:
 				flat_mask[key] = maxf(flat_mask.get(key, 0.0), clampf(1.0 - (dd - 20.0) / 10.0, 0.0, 1.0))
 
 
+## How much of a stretch from its middle `half` metres each way along `way` lies clear of the river and its banks: from where to
+## where, or nothing.
+func _dry_part(middle: Vector3, way: Vector3, half: float) -> Vector2:
+	var from := INF
+	var to := -INF
+	for k in ceili(2.0 * half / 0.5) + 1:
+		var u := minf(-half + 0.5 * k, half)
+		var p := middle + way * u
+		p.y = 0.0
+		if river.get_closest_point(p).distance_to(p) > River.FIELD:
+			from = minf(from, u)
+			to = maxf(to, u)
+	return Vector2(from, to)
+
+
+func _by_river(at: Vector3, reach: float) -> bool:
+	at.y = 0.0
+	return river != null and river.get_closest_point(at).distance_to(at) < River.FIELD + reach
+
+
+## The pieces of a crop's rows up to the river's bank: one that would run into it moves back along its row, in among the plants
+## of the next.
+func _dry_rows(pieces: Array) -> Array:
+	var out := []
+	for piece: Transform3D in pieces:
+		var half := 5.0 * piece.basis.x.length()
+		if _by_river(piece.origin, half):
+			var way := piece.basis.x.normalized()
+			var dry := _dry_part(piece.origin, way, half)
+			if dry.y - dry.x < 1.0:
+				continue
+			piece.origin += way * (dry.y - half if dry.x <= -half else dry.x + half)
+		out.append(piece)
+	return out
+
+
+## The soil of the fields, cut into strips where it would run into the river.
+func _dry_soils(fields: Array[Transform3D]) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for field in fields:
+		var wide := field.basis.x
+		var deep := field.basis.z
+		if not _by_river(field.origin, (wide + deep).length() / 2.0):
+			out.append(field)
+			continue
+		var many := ceili(deep.length() / 0.25)
+		for k in many:
+			var middle := field.origin + deep * ((k + 0.5) / many - 0.5)
+			var dry := _dry_part(middle, wide.normalized(), wide.length() / 2.0)
+			if dry.y > dry.x:
+				out.append(Transform3D(Basis(wide.normalized() * (dry.y - dry.x), field.basis.y, deep / many), middle + wide.normalized() * (dry.x + dry.y) / 2.0))
+	return out
+
+
 ## A farm on squares: its farmstead along the cell's top two slots, the rest ploughed and sown in rows
 ## of its crop, or planted with fruit trees for an orchard.
 func _sq_farm(c: Vector2i, kind: String, crop: Array, rows: Array[Transform3D], cols: Array[Color], trees: Array[Transform3D], soils: Array[Transform3D]) -> void:
@@ -2549,57 +2603,3 @@ func _sq_farmsteads() -> void:
 	_multimesh(_model_mesh(tree), trees)
 	if _model_mesh("stook") != null:
 		_multimesh(_model_mesh("stook"), stooks)
-
-
-## How much of a stretch from its middle `half` metres each way along `way` lies clear of the river and its banks: from where to
-## where, or nothing.
-func _dry_part(middle: Vector3, way: Vector3, half: float) -> Vector2:
-	var from := INF
-	var to := -INF
-	for k in ceili(2.0 * half / 0.5) + 1:
-		var u := minf(-half + 0.5 * k, half)
-		var p := middle + way * u
-		p.y = 0.0
-		if river.get_closest_point(p).distance_to(p) > River.FIELD:
-			from = minf(from, u)
-			to = maxf(to, u)
-	return Vector2(from, to)
-
-
-func _by_river(at: Vector3, reach: float) -> bool:
-	at.y = 0.0
-	return river != null and river.get_closest_point(at).distance_to(at) < River.FIELD + reach
-
-
-## The pieces of a crop's rows up to the river's bank: one that would run into it moves back along its row, in among the plants
-## of the next.
-func _dry_rows(pieces: Array) -> Array:
-	var out := []
-	for piece: Transform3D in pieces:
-		var half := 5.0 * piece.basis.x.length()
-		if _by_river(piece.origin, half):
-			var way := piece.basis.x.normalized()
-			var dry := _dry_part(piece.origin, way, half)
-			if dry.y - dry.x < 1.0:
-				continue
-			piece.origin += way * (dry.y - half if dry.x <= -half else dry.x + half)
-		out.append(piece)
-	return out
-
-
-## The soil of the fields, cut into strips where it would run into the river.
-func _dry_soils(fields: Array[Transform3D]) -> Array[Transform3D]:
-	var out: Array[Transform3D] = []
-	for field in fields:
-		var wide := field.basis.x
-		var deep := field.basis.z
-		if not _by_river(field.origin, (wide + deep).length() / 2.0):
-			out.append(field)
-			continue
-		var many := ceili(deep.length() / 0.25)
-		for k in many:
-			var middle := field.origin + deep * ((k + 0.5) / many - 0.5)
-			var dry := _dry_part(middle, wide.normalized(), wide.length() / 2.0)
-			if dry.y > dry.x:
-				out.append(Transform3D(Basis(wide.normalized() * (dry.y - dry.x), field.basis.y, deep / many), middle + wide.normalized() * (dry.x + dry.y) / 2.0))
-	return out
