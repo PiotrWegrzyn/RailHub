@@ -3,8 +3,7 @@
 
 #include <memory>
 #include <string_view>
-#include <typeindex>
-#include <unordered_map>
+#include <typeinfo>
 #include <vector>
 
 #include "api.hpp"
@@ -72,14 +71,16 @@ public:
 
     template <class M>
     M& module() const {
-        const auto found = by_type_.find(std::type_index(typeid(M)));
-        if (found == by_type_.end()) throw Wrong(std::string("No module ") + typeid(M).name());
-        return static_cast<M&>(*found->second);
+        const std::size_t kind = kind_of<M>();
+        if (kind >= by_kind_.size() || by_kind_[kind] == nullptr) throw Wrong(std::string("No module ") + typeid(M).name());
+        return static_cast<M&>(*by_kind_[kind]);
     }
     template <class M>
     M& add(std::unique_ptr<M> module) {
         M& found = *module;
-        by_type_[std::type_index(typeid(M))] = &found;
+        const std::size_t kind = kind_of<M>();
+        if (kind >= by_kind_.size()) by_kind_.resize(kind + 1);
+        by_kind_[kind] = &found;
         modules_.push_back(std::move(module));
         return found;
     }
@@ -100,8 +101,16 @@ private:
     void begin_due(bool asking = true);
     void enter();
 
+    // A number of its own for every kind of module there is.
+    static std::size_t next_kind();
+    template <class M>
+    static std::size_t kind_of() {
+        static const std::size_t kind = next_kind();
+        return kind;
+    }
+
     std::vector<std::unique_ptr<Module>> modules_;
-    std::unordered_map<std::type_index, Module*> by_type_;
+    std::vector<Module*> by_kind_;
     std::vector<int> due_;  // months that turned and wait to begin
 };
 

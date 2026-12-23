@@ -217,7 +217,7 @@ void Trains::enter_actions(Api& api) {
         const Engine& engine = engine_named(args.text("engine"));
         std::vector<Train*> found;
         for (const auto& train : trains_) {
-            const std::vector<const Engine*> open = upgrades(*train);
+            const std::vector<const Engine*> open = upgrades(*train->engine);
             if (std::ranges::find(open, &engine) != open.end()) found.push_back(train.get());
         }
         return swapped(found, engine);

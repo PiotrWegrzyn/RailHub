@@ -59,8 +59,10 @@ struct Way {
     // The stretch, by the point it starts at, that holds the place this far along.
     std::size_t stretch(double along) const;
 
-    // The cells outside stations it crosses (signals.cpp works them out).
+    // The cells outside stations it crosses, and the state of the track they were worked out for
+    // (signals.cpp): a station may be built on it while a train runs along.
     mutable std::shared_ptr<const std::vector<Pass>> crossings;
+    mutable int crossings_for = -1;
 
 private:
     std::vector<double> ends_;

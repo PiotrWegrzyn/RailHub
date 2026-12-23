@@ -7,13 +7,10 @@ extends Node3D
 const TOP := preload("res://track.gd").TOP
 const Trial := preload("res://trains.gd")
 const Sound := preload("res://game/windows/kit/sound.gd")
-## How far past the picture trains are asked for, in metres.
-const AHEAD := 80.0
-## From how many pixels a metre small parts, of semaphores too, and smoke show, and trains throw a shade.
-## Seen from further off than the first, which is the look trial's, small parts break into dots.
-const FINE_FROM := 24.0
+## How far past the picture trains are asked for, in metres, for their shades and smoke to reach into it.
+const AHEAD := 20.0
+## From how many pixels a metre smoke shows.
 const SMOKE_FROM := 1.0
-const SHADE_FROM := 1.1
 ## How high over the plain a train is pointed at, in metres, and how many pixels beside it still count.
 const POINTED_UP := 2.0
 const SLACK := 4.0
@@ -71,16 +68,18 @@ func _process(_delta: float) -> void:
 	var dots := _dots(camera)
 	var seen := _seen(camera)
 	var drawn: Variant = Core.ask("trains_drawn", {
-		"x": seen.position.x, "y": seen.position.y, "width": seen.size.x, "height": seen.size.y, "middles": _middles,
+		"x": seen.position.x, "y": seen.position.y, "width": seen.size.x, "height": seen.size.y,
+		"turned": _turned(camera), "middles": _middles,
 	})
 	if drawn == null:
 		return
 	if drawn.known > _looks.size():
 		_make_looks()
+	TrainLook.edge(dots)
 	var now := {}
 	for i in drawn.looks.size():
 		var look := _looks[drawn.looks[i]]
-		look.stand(drawn.at[i], dots >= FINE_FROM, dots >= SHADE_FROM)
+		look.stand(drawn.at[i], dots)
 		now[look] = true
 	for look: TrainLook in _shown:
 		if not now.has(look):
@@ -149,11 +148,18 @@ static func _over(camera: Camera3D, pixel: Vector2, up: float) -> Vector3:
 	return from - way * ((from.y - up) / way.y)
 
 
+## How far the picture's right side is turned from the east.
+static func _turned(camera: Camera3D) -> float:
+	return atan2(camera.global_basis.x.z, camera.global_basis.x.x)
+
+
+## What of the ground is in the picture, along its right side and down it.
 static func _seen(camera: Camera3D) -> Rect2:
 	var size := camera.get_viewport().get_visible_rect().size
+	var turned := _turned(camera)
 	var found := Rect2()
 	for i in 4:
 		var at := _over(camera, Vector2(size.x * (i % 2), size.y * (i / 2)), 0.0)
-		var spot := Vector2(at.x, at.z)
+		var spot := Vector2(at.x, at.z).rotated(-turned)
 		found = Rect2(spot, Vector2.ZERO) if i == 0 else found.expand(spot)
 	return found.grow(AHEAD)
