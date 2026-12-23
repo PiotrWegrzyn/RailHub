@@ -5,6 +5,7 @@
 
 #include "../sums.hpp"
 #include "../tables.hpp"
+#include "../trade/trade.hpp"
 #include "../words.hpp"
 #include "goods.hpp"
 #include "level_perks.hpp"
@@ -492,6 +493,7 @@ Value Boards::cards(Board board) const {
     const auto at = static_cast<std::size_t>(board);
     const int last_mark = highest_of(planned) + MARKS_AHEAD[at];
     const int first_mark = std::max(era_start(board), last_mark - MARKS_MOST[at] + 1);
+    const By<BuildingKind, bool> orderable = game_.module<Trade>().orderable();
     List cards;
     for (const GoodsTile tile : all_tiles()) {
         if (levels(board)[tile] == 0) continue;
@@ -541,7 +543,7 @@ Value Boards::cards(Board board) const {
                      }));
         } else {
             card.set("puts_up", puts_up(tile, level + 1));
-            card.set("odds", supply_odds(tile, level + 1));
+            card.set("odds", supply_odds(tile, level + 1, orderable));
         }
         cards.push_back(std::move(card));
     }

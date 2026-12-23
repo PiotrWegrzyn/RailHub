@@ -36,9 +36,9 @@ std::vector<int> unlock_levels(GoodsTile tile);
 std::string opened_at(GoodsTile tile, int level);
 std::optional<Unlock> next_unlock(GoodsTile tile, int level);  // none within the next two levels
 
-// How many buildings a supply level puts up, and of which kinds with the odds set for each, before the land
-// has its say.
+// How many buildings a supply level puts up, and of which kinds with the odds set for each, none for those
+// that can't be ordered now.
 int puts_up(GoodsTile tile, int level);
-Value supply_odds(GoodsTile tile, int level);
+Dict supply_odds(GoodsTile tile, int level, const By<BuildingKind, bool>& orderable);
 
 }  // namespace rail
