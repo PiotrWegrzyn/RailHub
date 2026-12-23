@@ -2475,7 +2475,7 @@ func _run_trains(track: Node3D, lines: Array[Curve3D]) -> void:
 	moving = null
 	semaphores = null
 	for key: String in meshes.keys():
-		if key.get_slice("_", 0) in ["eng", "tnd", "unit"]:
+		if key.get_slice("_", 0) in ["eng", "tnd", "unit", "tail"]:
 			meshes.erase(key)
 	if train_names.is_empty() and (shot == "" or train_time >= 0.0 or train_set != TrainSets.TODAY):
 		moving = Trains.new()

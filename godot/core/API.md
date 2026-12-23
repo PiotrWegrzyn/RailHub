@@ -28,7 +28,7 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 | `built_since` | `version` | the cells changed since then, or null when that is too long ago: look at all again |
 | `standing` | nothing or `cells` | what the map draws of everything built but track: [{`what`: "building", `cell`, `kind`, `x`, `y` (its middle, in cell units), `facing` (radians, out from the cell's middle), `space`, `lies` ("lying", "standing" or ""), `look` (a number to pick a look by)} or "station" {`station` (its main cell), `level`, `name`} or "annex" {`station`, `facility`, `level`, `sand_tower` (beside an engine shed)}; a stop also `runs` (the angle of its track) and `outermost` (metres from its middle to its outermost track)] |
 | `track_lines` | nothing or `cells`, `guideways` | which way every track runs, as trains ride it: [{`cell`, `shape` (cells with the same one look alike), `pieces` [{`ends`, `width` (1, 2 or 4), `bed`, `electric`, `wired_on` (past which ends wires go on), `open` (which ends nothing joins), `stops` (what stands across the rails at each: "sleepers", "rails", "guideway" or "" for nothing), `lifted`, `over` (how many tracks on rails lie under a guideway), `paths` [[x, y, up, …] in metres from the cell's middle, the piece's own tracks first, from right to left of the way from its first end to its second, then what branches off]}]}] |
-| `bridges` | | every bridge from the foot of one slope to the other: [{`cells`, `bridge`, `width`, `flyover`, `high` (metres), `line` (x, y, … in metres on the map), `level`, `level_to` (how far along it lies level), `foot_to`}] |
+| `bridges` | | every bridge from the foot of one slope to the other: [{`cells`, `bridge`, `width`, `flyover` (whether any of it goes over other track), `high` (metres), `line` (x, y, … in metres on the map), `level`, `level_to` (how far along it lies level), `foot_to`}] |
 | `why_not` | `things`, written as `built` gives them | for each, why it can't be built, or null |
 | act `pause` | `paused`, or nothing to switch | |
 | act `speed` | `speed` | leaves the pause as it is |
@@ -176,16 +176,17 @@ many cars for one good or for any of up to three.
 | `schedules` | | [{`id`, `title`, `problem`, `trains`, `stops`, `carries`, `last_rounds` (or null)}] |
 | `schedule` | `schedule`, `generation` (of the cars to be added, 0 the newest) | `id`, `title`, `label`, `problem`, `by_hand` (refuelling), `tank`, `engine` (its weakest), `trains` [id], `most_cars`, `places`, `generation` (the newest), `stops`: [{`cell`, `name`, `onward`, `before`, `refuel_only`, `auto`, `warning`, `cars` [{`goods`, `generation`, `capacity`, `tonnes`, `waits`}], `tonnes`, `taken` [{`engine`, `cars`}], `last_ride` (or null), `supplies` [flow], `offers` [{`flow`, `waiting`, `gathered`, `by_train`, `goes_back`, `wanted`, `monthly_want`, `pay`, `tonnes`, `mixes`}], `wants` [{`flow`, `left`}]}] |
 | `engines` | | `on_sale` [engine], `newest` [{`kind`, `engines`}] (the two newest of each line), `wagon_era` |
-| `trains_drawn` | `x`, `y`, `width`, `height`, `turned`, `middles` | what of the trains out on the track shows in a part of the map, all in metres, its sides turned by so many radians from east and south, as the camera sees it: `looks`, the numbers of the looks seen, and `at`, for each the transforms of its engines or cars, twelve floats each as a MultiMesh takes them, on the rails; `middles` says for each look how far ahead of its origin its model has its middle. `known`: how many looks there are so far. `engines` and `fronts` for the smoke: each engine's look, then where it stands, its way and how far it has run, seven floats each |
-| `train_looks` | `from` | the looks from that number on, of all the trains there are: [{`part` ("engine", "tender", "unit", "tail" or "car"), `length`, and of a car `good`, `generation`, `full`, `maglev`, else `engine`, `look` ("general_jupiter"), `title`, `index`, `chimney` [along, up] or null}] |
+| `trains_drawn` | `x`, `y`, `width`, `height`, `turned`, `middles`, `turned_round` | what of the trains out on the track shows in a part of the map, all in metres, its sides turned by so many radians from east and south, as the camera sees it: `looks`, the numbers of the looks seen, and `at`, for each the transforms of its engines or cars, twelve floats each as a MultiMesh takes them, on the rails; `middles` says for each look how far ahead of its origin its model has its middle, `turned_round` whether that of a unit's last car is built facing back. `known`: how many looks there are so far. `engines` and `fronts` for the smoke: each engine's look, then where it stands, its way and how far it has run, seven floats each |
+| `train_looks` | `from` | the looks from that number on, of all the trains there are: [{`part` ("engine", "tender", "unit", "tail" or "car"), `length`, and of a car `good`, `generation`, `full`, and if it runs in its engine's look `engine`, `look` and `place` ("first", "middle" or "last"), else `engine`, `look` ("general_jupiter"), `title`, `index`, `chimney` [along, up] or null}] |
 | `train_at` | `x`, `y`, `slack` | the id of the train shown there, in metres, or null; `TrainsOnMap.train_at(pixel)` asks it for a point of the window |
 | `train_place` | `train` | where its front is, [x, y] in metres, or null while it stands in a station; `--follow=ID` keeps the camera on it |
 | `train_sounds` | | what was heard of the trains since it was last asked: [{`sound` ("whistle" of one setting off or "clink" of one paid), `x`, `y` (in metres)}] |
-| `signals` | | the signals beside the track: `masts`, five floats each: x, y and height of the foot in metres and the way trains passing it run, and `guided`, whether each stands at a guideway; the same until `versions.railway` changes |
-| `signals_clear` | | whether each of them shows clear, 0 or 1 |
+| `signals` | `version` (-1 for all) | the signals beside the track that stand otherwise than when `versions.railway` was that: `count`, how many numbers there are, `changed`, the numbers of these, `masts`, five floats each: x, y and height of the foot in metres and the way trains passing it run, and `guided`, 1 at a guideway, 0 beside rails and -1 for one gone, whose number is free. A signal keeps its number while it stands |
+| `signals_clear` | | whether each number shows clear, 0 or 1 |
 | `would_stand` | `schedule`, `engine` | why a train behind it couldn't run the schedule, or "" |
 | `route` | `schedule` or `train` | what the paper map shows: `runs` [[x, y, …] in cell units], `running` [{`at`, `facing`}], `standing` [{`cell`, `trains`}] |
 | act `new_schedule` | | also gives `schedule` |
+| act `settle_schedule` | `schedule` | what a page of it, or of a train of it, does each time it asks: plans anew what the track changed |
 | act `rename_schedule` | `schedule`, `label` ("" for its stations' name) | |
 | act `delete_schedule` | `schedule` | refused while trains run it |
 | act `join_schedule` | `train`, `schedule` | after its round |
@@ -193,7 +194,7 @@ many cars for one good or for any of up to three.
 | act `set_refuelling` | `schedule`, `by_hand` | |
 | act `add_stop` | `schedule`, `cell` | |
 | act `remove_stop` | `schedule`, `stop` | |
-| act `move_stop` | `schedule`, `from`, `to` | |
+| act `move_stop` | `schedule`, `from`, `to`, `dragged` (rather than moved past its neighbour by an arrow) | |
 | act `set_refuel_only` | `schedule`, `stop`, `on` | |
 | act `add_car` | `schedule`, `stop`, `good`, `generation` (0 the newest) | |
 | act `copy_car`, `remove_car` | `schedule`, `stop`, `car` | |
