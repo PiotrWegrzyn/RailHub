@@ -1,6 +1,7 @@
 """Writes every number and list the Python game's rules are made of into godot/data/tables/, a file
 for each module of railroads.sim and for railroads.places: its constants in capitals, and its enums in their order. The enums
-also go into godot/core/src/names.gen.hpp, for the core to name goods, kinds and needs by.
+also go into godot/core/src/names.gen.hpp, for the core to name goods, kinds and needs by. What the streets of
+towns go by is a file of its own (street_tables.py).
 
     uv run python tools/godot/tables.py
 
@@ -18,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(Path(__file__).parent)]
 
+import street_tables  # noqa: E402
 from plain import NotPlain, plain  # noqa: E402
 
 import railroads.places  # noqa: E402
@@ -176,6 +178,7 @@ def main() -> None:
             )
             (OUT / f"{name.rpartition('.')[2]}.json").write_text(text)
     (OUT / "windows.json").write_text(json.dumps(shown(), indent=0) + "\n")
+    (OUT / "streets.json").write_text(street_tables.text())
     sizes = {p.stem: p.stat().st_size for p in OUT.glob("*.json")}
     print(f"{len(sizes)} tables, {sum(sizes.values()) / 1e3:.0f} KB:", sizes)
 
