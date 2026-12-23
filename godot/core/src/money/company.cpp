@@ -198,6 +198,7 @@ CompanyValue Company::value() const {
     found.shares = game_.module<Trade>().owners().worth();
     found.stations = sum_of(built.stations(), [&](Cell one) { return station_cost(one); }) * SHARE;
     found.track = track_cost_ * SHARE;
+    found.trains = game_.module<Trains>().prices() * SHARE;
     return found;
 }
 
