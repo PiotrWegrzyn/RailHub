@@ -214,6 +214,8 @@ Steps<std::optional<Route>> Planner::plan_one(Cell start, Cell end) {
         each_bit(ways_out_, [&](int point) { joined.push_back(point); });
     else
         joined = joins(start);
+    std::vector<int> last = to_station ? std::vector<int>() : joins(end);
+    share_stations(joined, last);
     std::vector<Seed> free;
     for (const int point : joined) free.push_back({point, false});
     if (free.empty()) free.push_back({ANYWHERE, false});
@@ -221,7 +223,6 @@ Steps<std::optional<Route>> Planner::plan_one(Cell start, Cell end) {
     for (const int point : built_.track_points_at(start))
         if (std::find(joined.begin(), joined.end(), point) == joined.end()) seeds.push_back({point, true});
 
-    const std::vector<int> last = to_station ? std::vector<int>() : joins(end);
     auto first = search(seeds, last);
     while (first.step()) co_yield 0;
     std::optional<Route> found = first.finish();
@@ -391,6 +392,30 @@ std::vector<int> Planner::joins(Cell cell) const {
     return found;
 }
 
+// A station both ends of a way could join is left to one of them, unless they come to it from opposite sides: one the
+// way starts or ends at to that end, and one beside both to the end where the start joins something else too, or
+// else to the start.
+void Planner::share_stations(std::vector<int>& from, std::vector<int>& into) const {
+    const Grid& grid = land_.grid();
+    if (built_.is_stop(start_)) {
+        std::erase_if(into, [&](int point) { return grid.track_exit(end_, point).cell == start_; });
+        return;
+    }
+    if (built_.is_stop(end_)) {
+        std::erase_if(from, [&](int point) { return grid.track_exit(start_, point).cell == end_; });
+        return;
+    }
+    for (const int out : std::vector<int>(into)) {
+        const Exit there = grid.track_exit(end_, out);
+        const auto beside = std::ranges::find_if(from, [&](int point) { return grid.track_exit(start_, point).cell == there.cell; });
+        if (!built_.is_stop(there.cell) || beside == from.end() || grid.track_exit(start_, *beside).point == grid.opposite(there.point)) continue;
+        if (from.size() > 1)
+            from.erase(beside);
+        else
+            std::erase(into, out);
+    }
+}
+
 // The point the last piece leads out by to join laid track: along track already there if it can, else
 // turning as little as it can.
 std::optional<int> Planner::join(int entry, const std::vector<int>& joins) const {
@@ -475,10 +500,12 @@ Route Planner::route(std::uint32_t key, std::optional<int> join) const {
         found.pieces.push_back(next);
     }
     if (found.pieces.empty()) return found;
-    for (const Route::Piece* end : {&found.pieces.front(), &found.pieces.back()})
-        for (const int point : end->track.ends)
-            if (const auto way = turned_way(built_, grid, end->track.cell, point))
-                found.turns[grid.track_exit(end->track.cell, point).cell] = *way;
+    std::array<const Route::Piece*, 2> tips = {&found.pieces.front(), &found.pieces.back()};
+    if (built_.is_stop(end_)) std::swap(tips[0], tips[1]);
+    for (const Route::Piece* tip : tips)
+        for (const int point : tip->track.ends)
+            if (const auto way = turned_way(built_, grid, tip->track.cell, point))
+                found.turns.try_emplace(grid.track_exit(tip->track.cell, point).cell, *way);
     return found;
 }
 
