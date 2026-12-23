@@ -28,6 +28,8 @@ var span := 900.0
 var target := Vector3.ZERO
 ## Whether the wheel turns what the player holds rather than zooms.
 var wheel_held := false
+## Whether the arrow keys lead from one place found to the next rather than move the map.
+var arrows_held := false
 ## The part of the plain the middle of the picture keeps within.
 var bounds := Rect2()
 var _wheel := 0.0
@@ -58,6 +60,20 @@ func under(pixel: Vector2) -> Vector3:
 	var from := project_ray_origin(pixel)
 	var way := project_ray_normal(pixel)
 	return from - way * (from.y / way.y)
+
+
+## From metres on the plain, x east and y south, to points of the window.
+func onto_window() -> Transform2D:
+	const FAR := 1000.0
+	var here := unproject_position(_target_now)
+	var x := (unproject_position(_target_now + Vector3(FAR, 0, 0)) - here) / FAR
+	var y := (unproject_position(_target_now + Vector3(0, 0, FAR)) - here) / FAR
+	return Transform2D(x, y, here - x * _target_now.x - y * _target_now.z)
+
+
+## How many points of the window up a metre of height shows.
+func rise() -> float:
+	return dots() / density() * cos(PITCH)
 
 
 func _stand() -> void:
@@ -91,7 +107,7 @@ func dots() -> float:
 
 
 func _process(delta: float) -> void:
-	if get_viewport().gui_get_focus_owner() == null and get_window().has_focus():
+	if not arrows_held and get_viewport().gui_get_focus_owner() == null and get_window().has_focus():
 		var pushed := Vector2.ZERO
 		for key: Key in ARROWS:
 			if Input.is_key_pressed(key):

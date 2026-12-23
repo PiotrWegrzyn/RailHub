@@ -30,6 +30,22 @@ Ints corner_mates(const Grid& grid) {
     return found;
 }
 
+// For every edge of every cell, from each corner to the next, the cell across it, -1 for none.
+Ints edge_mates(const Grid& grid) {
+    Ints found;
+    for (int i = 0; i < grid.count(); ++i) {
+        const Point middle = grid.centre(grid.cell(i));
+        const std::vector<Point> corners = grid.corners(grid.cell(i));
+        for (std::size_t k = 0; k < corners.size(); ++k) {
+            const Point& a = corners[k];
+            const Point& b = corners[(k + 1) % corners.size()];
+            const Cell across = grid.cell_at(a.x + b.x - middle.x, a.y + b.y - middle.y);
+            found.push_back(grid.contains(across) ? grid.flat(across) : -1);
+        }
+    }
+    return found;
+}
+
 }  // namespace
 
 Game::Game(const Value& start)
@@ -134,6 +150,7 @@ void Game::enter() {
         found.set("centres", std::move(centres));
         found.set("corners", flat(grid.corners(any), grid.centre(any)));
         found.set("corner_mates", corner_mates(grid));
+        found.set("edge_mates", edge_mates(grid));
         found.set("edge_normals", flat(grid.edge_normals(), {}));
         found.set("track_points", flat(grid.track_points(), {}));
         found.set("track_steps", flat(grid.track_steps(), {}));

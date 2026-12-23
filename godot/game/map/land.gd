@@ -27,6 +27,8 @@ var sides := 0
 var centres := PackedVector2Array()
 var corners := PackedVector2Array()
 var mates := PackedInt32Array()
+## The cell across each edge of every cell, from each corner to the next; -1 for none.
+var beside := PackedInt32Array()
 var terrain := PackedInt32Array()
 var relief := PackedInt32Array()
 var wooded := PackedByteArray()
@@ -86,6 +88,7 @@ func read() -> void:
 	for k in _ways.size():
 		_ways[k] *= Core.METRES / 2.0
 	mates = PackedInt32Array(land.corner_mates)
+	beside = PackedInt32Array(land.edge_mates)
 	var layers: Dictionary = land.layers
 	terrain = PackedInt32Array(layers.terrain)
 	relief = PackedInt32Array(layers.relief)

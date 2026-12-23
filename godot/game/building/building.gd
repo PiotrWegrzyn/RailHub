@@ -9,6 +9,7 @@ extends Node3D
 
 const Ghost := preload("ghost.gd")
 const Note := preload("note.gd")
+const Pointed := preload("pointed.gd")
 const Words := preload("res://game/windows/kit/words.gd")
 const Sound := preload("res://game/windows/kit/sound.gd")
 
@@ -32,10 +33,10 @@ const PLACING := ["station", "move_station", "platform"]
 const SELECTED := Color(1.0, 0.85, 0.2, 0.95)
 const PLANNED := Color(1.0, 0.95, 0.82, 0.75)
 const LEAVING := Color(0.86, 0.28, 0.2, 0.95)
-const HANDS_OUT := Color(0.98, 0.78, 0.36, 0.34)
-const OTHERS := Color(0.92, 0.6, 0.65, 0.27)
-const SHARED := Color(0.86, 0.9, 0.86, 0.32)
-const GATHERS := Color(0.24, 0.5, 1.0, 0.24)
+const HANDS_OUT := Color(0.98, 0.78, 0.36, 0.6)
+const OTHERS := Color(0.92, 0.6, 0.65, 0.5)
+const SHARED := Color(0.82, 0.86, 0.82, 0.6)
+const GATHERS := Color(0.24, 0.5, 1.0, 0.46)
 const RING := Color(0.56, 0.74, 1.0, 0.95)
 const STATIONS := Color(0.98, 0.95, 0.88, 1.0)
 
@@ -55,6 +56,7 @@ var opened: Variant = null:
 var _map: Node
 var _ghost := Ghost.new()
 var _note := Note.new()
+var _pointed := Pointed.new()
 var _over: Variant = null
 var _rested := 0.0
 var _stale := false
@@ -67,6 +69,7 @@ func _ready() -> void:
 	_ghost.map = _map
 	add_child(_ghost)
 	add_child(_note)
+	add_child(_pointed)
 	_map.clicked.connect(_click)
 	_map.view.wheeled.connect(turn)
 
@@ -77,7 +80,6 @@ func take(wanted: String, with := {}) -> void:
 		_stop()
 	tool = wanted
 	args = with
-	_map.view.wheel_held = placing()
 	_stale = true
 
 
@@ -124,6 +126,10 @@ func _process(delta: float) -> void:
 		_stale = false
 		_preview()
 	_note.stand(_map.pointer() if _over != null else Vector2.INF)
+	_map.view.wheel_held = placing() and _over != null
+	_pointed.cell = _map.hovered
+	_pointed.placing = tool in ["station", "move_station"]
+	_pointed.covered = opened != null or _map.selected != null
 
 
 func _is_locked(cell: Vector2i) -> bool:
@@ -257,14 +263,11 @@ func _show_reach() -> void:
 	_reach_of = wanted
 	if wanted == null:
 		_map.tints.clear("reach")
-		for mark: String in ["ring", "stations"]:
-			_map.marks.clear(mark)
+		_map.marks.clear("ring")
 		return
 	var reach: Dictionary = Core.ask("reach", {"cell": focus, "all": placed})
-	# the stations' own cells stay clear, so that what stands there shows
-	_map.tints.wash("reach", {HANDS_OUT: reach.hands_out, SHARED: reach.shared, OTHERS: reach.others, GATHERS: reach.gathers, Color(0, 0, 0, 0): reach.stations})
+	_map.tints.wash("reach", {HANDS_OUT: reach.hands_out, SHARED: reach.shared, OTHERS: reach.others, GATHERS: reach.gathers}, reach.stations, STATIONS)
 	_map.marks.cells("ring", reach.ring, RING, 0.0, 1.5)
-	_map.marks.each("stations", reach.stations, STATIONS, 1.0)
 
 
 ## The station a cell belongs to, by its platforms and, unless left out, its facilities too.
