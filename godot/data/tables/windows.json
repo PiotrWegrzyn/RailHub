@@ -23,7 +23,6 @@
 "shinkansen",
 "tgv",
 "n700",
-"n700_pink",
 "hst",
 "impuls",
 "budd_rdc",
@@ -395,7 +394,7 @@
 ],
 [
 "unit",
-13.133
+20.024
 ],
 [
 "tail",
@@ -425,11 +424,11 @@
 "parts": [
 [
 "engine",
-20.635
+20.378
 ],
 [
 "tail",
-20.635
+20.378
 ]
 ],
 "chimney": null
@@ -438,11 +437,11 @@
 "parts": [
 [
 "engine",
-20.21
+20.514
 ],
 [
 "tail",
-20.21
+20.514
 ]
 ],
 "chimney": null
@@ -451,11 +450,11 @@
 "parts": [
 [
 "engine",
-21.65
+21.054
 ],
 [
 "tail",
-21.65
+21.054
 ]
 ],
 "chimney": null

@@ -1,4 +1,5 @@
-"""An end section of the Transrapid 08 of Shanghai's line to Pudong Airport of 2004, 26.4 m long and 3.7 wide. After the old game's
+"""The Transrapid 08 of Shanghai's line to Pudong Airport of 2004, 3.7 m wide: an end section (`eng_transrapid`, 26.6 m), middle ones
+(`unit_transrapid_0`, 24.8 m) and an end section again (`tail_transrapid`). It hangs 0.82 m down round its guideway. After the old game's
 `Transrapid`: white over dark skirts that hang down round the guideway's edges, a navy screen, a blue and an orange stripe, SMT.
 """
 
@@ -15,9 +16,11 @@ from diesel_parts import (
     Hull,
     finish,
     gangway,
+    save_all,
     section,
     strip,
     through,
+    trailing,
 )  # fmt: skip
 from train_kit import REST, Paint, Train, circle, rect, rounded
 
@@ -81,10 +84,8 @@ def shell(t: Train) -> None:
     h.mark("side", strip(run, 0.25), BLUE)
     h.mark("side", strip([(u, v - 0.29) for u, v in run], 0.13), ORANGE)
     h.mark("side", rect(-2.7, -0.5, 0.88, 1.5), WHITE)
-    for s in (-1, 1):
-        h.mark(
-            "front", [(s * 0.62, 0.36), (s * 1.2, 0.36), (s * 1.2, 0.6), (s * 0.62, 0.56)], BLUE, 1
-        )
+    flap = rounded([(-0.9, 0.16), (0.9, 0.16), (1.04, 0.86), (-1.04, 0.86)], 0.06, 3)
+    h.mark("front", flap, WHITE, 1)
     screen = rounded(
         [(-1.2, 0.92), (1.2, 0.92), (1.12, 2.2), (0.86, 3.06), (-0.86, 3.06), (-1.12, 2.2)], 0.12, 4
     )
@@ -94,14 +95,8 @@ def shell(t: Train) -> None:
         h.window(rounded(pane, 0.08, 3), 1, "front", frame=None, sink=0.012)
         h.mark("front", circle(s * 0.95, 0.72, 0.09, 14), CHROME, 1)
         h.mark("front", circle(s * 0.95, 0.72, 0.07, 14), Paint((250, 244, 218), "glass"), 1)
-    h.seam(
-        "front",
-        rounded([(-0.9, 0.16), (0.9, 0.16), (1.04, 0.86), (-1.04, 0.86)], 0.06, 3),
-        1,
-        0.016,
-        closed=True,
-    )
-    h.letter("SMT", "front", (0, 0.52), 0.22, BLUE, "block", 0.66)
+    h.seam("front", flap, 1, 0.016, closed=True)
+    h.letter("SMT", "front", (0, 0.5), 0.26, BLUE, "block", 0.8, 0.006, wrap=True)
     steps = 12
     for k in range(steps):
         a = -11.6 + 18.0 * k / steps
@@ -134,17 +129,65 @@ def shell(t: Train) -> None:
 def under(t: Train) -> None:
     t.box((BACK + 0.1, 11.4), (-1.3, 1.3), (-0.06, 0.2), DARK)
     with t.both_sides():
-        for k in range(8):
+        for k in range(7):
             a = -12.6 + 3.02 * k
             t.box((a, a + 2.8), (1.36, 1.66), (LOW + 0.04, LOW + 0.34), GEAR.shaded(1.4), 0.03)
     gangway(t, BACK, -1, 1.5, (0.2, 3.3), BELLOWS, 0.3, 4)
 
 
-def engine() -> Train:
+def end_section() -> Train:
     t = Train()
     shell(t)
     under(t)
-    return finish(t, "quick" in REST)
+    return t
 
 
-engine().save("eng_transrapid")
+def middle_section() -> Train:
+    t = Train()
+    h = Hull(t)
+    end = 12.08
+    half = section(HALF, LOW, 2.5, 3.66, 2.25, hip=1.72, low=0.1, n=14)
+    h.body([-end + 2 * end * k / 12 for k in range(13)], half, WHITE, ends=(True, True))
+    h.layer(LOW, 0.14, SKIRT)
+    h.mark("side", rounded([(-9.86, 1.72), (9.86, 1.72), (9.86, 2.8), (-9.86, 2.8)], 0.12, 4), BAND)
+    for k in range(8):
+        a = -9.62 + 2.44 * k
+        h.mark("side", rect(a, a + 2.1, 1.79, 2.73, 0.08, 3), PANE, 0, 0.01)
+    for s in (-1, 1):
+        x = s * 10.9
+        h.window([(x + 0.2 * c, 1.98 + 0.62 * d) for c, d in circle(0, 0, 1, 20)], wide=0.05)
+        h.seam("side", rect(x - 0.46, x + 0.46, 0.2, 3.0, 0.1, 3), wide=0.018, closed=True)
+        h.mark("front", rect(-0.8, 0.8, 0.3, 3.0), BELLOWS, s, 0.1)
+    h.mark("side", rect(-end - 0.1, end + 0.1, 1.145, 1.395), BLUE)
+    h.mark("side", rect(-end - 0.1, end + 0.1, 0.915, 1.045), ORANGE)
+    h.mark("side", rect(-1.1, 1.1, 0.88, 1.5), WHITE)
+    for k in range(10):
+        a = -11.0 + 2.2 * k
+        h.mark(
+            "top", rect(a, a + 2.201, -0.62, 0.62), PEACH.towards(SKY, min(1.0, abs(k - 4.5) / 4.5))
+        )
+    for face in ("left", "right"):
+        h.letter("SMT", face, (0.0, 1.2), 0.5, BLUE, "block", 1.55, 0.004, False)
+    for k in range(17):
+        x = -11.36 + 1.42 * k
+        h.seam("side", [(x, LOW), (x, 0.12)], wide=0.022, paint=DARK)
+    for x in (-6.1, 0.0, 6.1):
+        h.seam("top", [(x, -1.6), (x, 1.6)], wide=0.012, paint=WHITE.shaded(0.6))
+    h.close()
+    t.box((-end + 0.1, end - 0.1), (-1.3, 1.3), (-0.06, 0.2), DARK)
+    with t.both_sides():
+        for k in range(8):
+            a = -11.9 + 3.02 * k
+            t.box((a, a + 2.66), (1.36, 1.66), (LOW + 0.04, LOW + 0.34), GEAR.shaded(1.4), 0.03)
+    for s in (-1, 1):
+        gangway(t, s * end, s, 1.5, (0.2, 3.3), BELLOWS, 0.3, 4)
+    return t
+
+
+save_all(
+    {
+        "eng_transrapid": lambda: finish(end_section(), "quick" in REST),
+        "unit_transrapid_0": lambda: finish(middle_section(), "quick" in REST),
+        "tail_transrapid": lambda: finish(trailing(end_section()), "quick" in REST),
+    }
+)

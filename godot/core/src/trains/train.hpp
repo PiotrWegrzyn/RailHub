@@ -109,6 +109,11 @@ struct Stop {
     bool same_cars(const Stop& other) const;  // but for which are waited for
 };
 
+// Whether a car runs in the look of the engine ahead of it, as those of high-speed trains do.
+bool in_its_look(const Engine& engine, const Car& car);
+// How long a car is behind an engine, in cells: one in the engine's look as long as its model.
+double length_behind(const Engine& engine, const Car& car, bool first, bool last);
+
 struct Schedule {
     std::string name;
     std::vector<Stop> stops;
