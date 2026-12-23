@@ -457,7 +457,7 @@ def _park(d: District) -> None:
     d.put("picnic", 56.6, 127.6, 200)
     d.put("croquet", 61.6, 104.4, 100)
     d.put("statue", 42.6, 87.0, LOWER_RIGHT, worn=False)
-    d.put("sundial", 27.4, 104.0)
+    d.put("sundial", 18.2, 103.4)
     d.put("balloon_seller", 37.6, 123.4, 160)
     d.put("strolling_pair", 26.0, 116.4, 120)
     d.crowd(

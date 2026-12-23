@@ -21,7 +21,7 @@ LEFT, TOP, NEAR, RIGHT = (0, 0), (1, 0), (0, 1), (1, 1)
 TOWNSFOLK = "gentleman gentleman lady lady lady couple couple mother_and_child boy girl"
 STREETFOLK = "gentleman gentleman lady lady couple workman mother_and_child boy girl constable"
 OF_1900 = "stroller stroller belle belle belle edwardian edwardian nursemaid newsboy postman"
-OF_1930 = "flapper flapper dandy dandy edwardian sailor_suit citizen"
+OF_1930 = "flapper flapper dandy dandy housewife sailor_suit citizen"
 
 
 def corners(block: tuple[int, int]) -> tuple[Spot, Spot]:

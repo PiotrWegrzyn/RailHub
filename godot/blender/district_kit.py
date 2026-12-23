@@ -289,7 +289,7 @@ class District:
         self, front: float, line: float, start: float, *models: str | float, walk: float = 0.0
     ) -> list[Spot]:
         """Homes side by side with their doors on a line, from `start` on; a number leaves so many metres free between two. Before them
-        may run a walk of flagstones."""
+        may run a walk of flagstones, from under their walls on."""
         spots, first = [], start
         for model in models:
             if isinstance(model, float):
@@ -303,7 +303,7 @@ class District:
             start += 2 * aside
         if walk:
             out = 1 if front in (LOWER_RIGHT, UPPER_RIGHT) else -1
-            low, high = sorted((line - 0.4 * out, line + walk * out))
+            low, high = sorted((line - 2.0 * out, line + walk * out))
             if front in (LOWER_RIGHT, UPPER_LEFT):
                 self.ground.box("flags", (first - 0.4, low), (start + 0.4, high))
             else:
