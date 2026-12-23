@@ -2325,8 +2325,9 @@ func _layout_trains(lines: Array[Curve3D]) -> void:
 	_consist(near, at.call(15.6) + 14.0, ["eng_met_a", riders, riders])
 	_consist(near, at.call(17.8) + 11.0, ["eng_planet", "tnd_planet", riders, "car_mail_2"])
 	_consist(far, at.call(10.6), ["eng_dx_goods", "tnd_dx_goods", "car_iron_2", "car_iron_2", "car_bricks_2", "car_bricks_2", "car_milk_2", "car_beer_2", "car_goods_2", "car_goods_2"], false)
+	_consist(far, at.call(11.6), ["eng_empire", "tnd_empire", "car_logs_2", "car_logs_2", "car_planks_2", "car_planks_2"], false)
 	_consist(far, at.call(14.0), ["eng_coppernob", "tnd_coppernob", "car_coal_2", "car_coal_2", "car_coal_2", "car_coal_2_empty", "car_coal_2_empty"], false)
-	_consist(far, at.call(17.0), ["eng_consolidation", "tnd_consolidation", "car_logs_2", "car_logs_2", "car_planks_2", "car_planks_2", "car_wheat_2", "car_wheat_2", "car_cattle_2", "car_cattle_2"], false)
+	_consist(far, at.call(17.0), ["eng_consolidation", "tnd_consolidation", "car_coal_2", "car_coal_2", "car_coal_2", "car_coal_2", "car_wheat_2", "car_wheat_2", "car_cattle_2", "car_cattle_2"], false)
 	if lines.size() > 2:
 		var branch := lines[2]
 		var stop := branch.get_baked_length() * 0.72
