@@ -540,6 +540,7 @@ Value Boards::cards(Board board) const {
                          return Dict{{"level", each}, {"text", opened_at(tile, each)}};
                      }));
         } else {
+            card.set("puts_up", puts_up(tile, level + 1));
             card.set("odds", supply_odds(tile, level + 1));
         }
         cards.push_back(std::move(card));

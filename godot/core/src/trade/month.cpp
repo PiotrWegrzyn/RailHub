@@ -106,6 +106,7 @@ void MonthOfTrade::exchange() {
 
 // What lives off the land, and ports, offer all they make at once.
 void MonthOfTrade::begin() {
+    market_.left_behind.clear();
     for (const Good good : all_of<Good>())
         for (Market::Seller& seller : market_.sellers[good]) seller.offered = seller.sold = 0.0;
     for (const Group& group : market_.groups) {

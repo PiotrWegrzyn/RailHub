@@ -6,7 +6,6 @@
 #include <map>
 #include <optional>
 #include <string>
-#include <type_traits>
 
 #include "../money/goods.hpp"
 #include "trade.hpp"
@@ -26,6 +25,12 @@ struct Amount {
     void count(const Want& want) {
         wanted += want.wanted;
         lacking += want.lacked();
+    }
+    void count(const Amount& more) {
+        made += more.made;
+        left += more.left;
+        wanted += more.wanted;
+        lacking += more.lacking;
     }
 };
 
@@ -52,16 +57,16 @@ List first_of(std::vector<Spot> spots) {
 bool met_by(Need need, Good good) { return std::ranges::find(fits(need), good) != fits(need).end(); }
 
 // Calls told(group, make) for everything made of a good last month, and told(group, want) for everything
-// wanted that it would meet.
+// wanted for a need.
 template <class Told>
 void go_through(const Market& market, Good good, Told told) {
     for (const int i : market.makers[good])
         if (const Group& group = market.groups[market.makes[i].group]; group.traded) told(group, market.makes[i]);
-    for (const Need need : all_of<Need>()) {
-        if (!met_by(need, good)) continue;
-        for (const int i : market.takers[need])
-            if (const Group& group = market.groups[market.wants[i].group]; group.traded && market.wants[i].asks) told(group, market.wants[i]);
-    }
+}
+template <class Told>
+void go_through(const Market& market, Need need, Told told) {
+    for (const int i : market.takers[need])
+        if (const Group& group = market.groups[market.wants[i].group]; group.traded && market.wants[i].asks) told(group, market.wants[i]);
 }
 
 }  // namespace
@@ -69,9 +74,18 @@ void go_through(const Market& market, Good good, Told told) {
 void Trade::enter_goods(Api& api) {
     api.question("goods_map", [this](const Args&) -> Value {
         const Market& market = economy_.market();
+        By<Need, std::optional<Amount>> needs;
         std::map<std::string, Amount> found;
-        for (const Good good : all_of<Good>())
-            go_through(market, good, [&](const Group&, const auto& one) { found[name_of(good)].count(one); });
+        for (const Need need : all_of<Need>())
+            go_through(market, need, [&](const Group&, const Want& want) {
+                if (!needs[need]) needs[need].emplace();
+                needs[need]->count(want);
+            });
+        for (const Good good : all_of<Good>()) {
+            go_through(market, good, [&](const Group&, const Make& make) { found[name_of(good)].count(make); });
+            for (const Need need : all_of<Need>())
+                if (needs[need] && met_by(need, good)) found[name_of(good)].count(*needs[need]);
+        }
         return listed(found, [](const auto& one) {
             const auto& [name, all] = one;
             return Dict{{"good", name}, {"made", all.made}, {"left", all.left}, {"wanted", all.wanted}, {"short", all.lacking}};
@@ -82,18 +96,18 @@ void Trade::enter_goods(Api& api) {
         const auto good = named<Good>(args.text("good"));
         std::vector<Spot> made, left, wanted, lacking;
         std::map<Cell, Amount> cells;
-        go_through(market, good, [&]<class One>(const Group& group, const One& one) {
-            cells[group.cell].count(one);
-            Amount here;
-            here.count(one);
-            if constexpr (std::is_same_v<One, Make>) {
-                made.push_back({&group, here.made, std::nullopt});
-                left.push_back({&group, here.left, std::nullopt});
-            } else {
-                wanted.push_back({&group, here.wanted, one.need});
-                lacking.push_back({&group, here.lacking, one.need});
-            }
+        go_through(market, good, [&](const Group& group, const Make& make) {
+            cells[group.cell].count(make);
+            made.push_back({&group, make.offered, std::nullopt});
+            left.push_back({&group, make.left(), std::nullopt});
         });
+        for (const Need need : all_of<Need>())
+            if (met_by(need, good))
+                go_through(market, need, [&](const Group& group, const Want& want) {
+                    cells[group.cell].count(want);
+                    wanted.push_back({&group, want.wanted, need});
+                    lacking.push_back({&group, want.lacked(), need});
+                });
         std::erase_if(cells, [](const auto& one) { return one.second.made <= 0 && one.second.wanted <= 0; });
         Dict tops, all = {{"most_made", first_of(std::move(made))},
                           {"most_left", first_of(std::move(left))},

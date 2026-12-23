@@ -18,14 +18,14 @@ public:
     void load(const Value& read);
     Value value() const;
 
-    int at(Cell cell);  // 0 for none
+    int at(Cell cell) const;  // 0 for none
     // The town sending the most passengers from these cells, 0 for none.
-    int most_in(const std::vector<Near>& cells);
+    int most_in(const std::vector<Near>& cells) const;
     struct Town {
         std::vector<Cell> cells;
         double sends = 0.0;  // passengers a month
     };
-    std::map<int, Town> all();
+    std::map<int, Town> all() const;
 
 private:
     struct Place {
@@ -33,16 +33,18 @@ private:
         double sends = 0.0;  // passengers a month
     };
     double sent_from(Cell cell) const;
-    void follow();  // counts what went up and came down since it last did
-    void set(Cell cell, double sends);
+    void follow() const;  // counts what went up and came down since it last did
+    // Buildings sending so many passengers go up in a cell, or come down with fewer than none.
+    void add(Cell cell, double passengers) const;
+    void paint_around(Cell cell) const;
     void settle();
     std::vector<Cell> reached_from(Cell cell) const;
 
     const Land& land_;
     const Constructions& built_;
-    std::map<Cell, Place> places_;
-    int next_ = 1;
-    int version_ = -1;
+    mutable std::map<Cell, Place> places_;
+    mutable int next_ = 1;
+    mutable int version_ = -1;
 };
 
 }  // namespace rail

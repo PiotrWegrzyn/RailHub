@@ -79,6 +79,13 @@ void Money::enter(Api& api) {
             found.push_back(Dict{{"year", one.year}, {"index", one.index}, {"books", one.books.dict()}});
         return found;
     });
+    // What a step of the tutorial gives the player to do it with, or below nothing takes back.
+    api.action("tutorial_money", [this](const Args& args) -> Value {
+        const double amount = args.real("amount");
+        if (amount >= 0) earn(amount, "tutorial");
+        else spend(-amount, "tutorial");
+        return done();
+    });
 }
 
 bool Money::can_afford(double price) const { return price <= cash + EPSILON; }
