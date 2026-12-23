@@ -1,0 +1,194 @@
+extends CanvasLayer
+## What is under the pointer, in the map's top left: on a strip of wood what land it is and what stands there,
+## and on a card below it how the buildings of the cell do, or what a station holds once the pointer has
+## rested on it.
+
+const Board := preload("res://game/windows/kit/board.gd")
+const Look := preload("res://game/windows/kit/look.gd")
+const Palette := preload("res://game/windows/kit/palette.gd")
+const Rows := preload("res://game/windows/kit/rows.gd")
+const Words := preload("res://game/windows/kit/words.gd")
+const Buildings := preload("res://game/windows/buildings.gd")
+
+const CORNER := Vector2(10.0, 54.0)
+const GAP := 5.0
+const ICON := 16.0
+const PREVIEW_WIDE := 390.0
+## How long the pointer rests on a station before the card tells of it, and how often a card is filled anew, in
+## seconds.
+const STATION_AFTER := 1.0
+const FILLED_EVERY := 0.5
+const RIDERS := ["passengers", "mail"]
+const MOODS := ["thriving", "content", "short", "unsatisfied"]
+## As the map marks where a station gathers and where it hands out.
+const SUPPLY := Color(0.56, 0.74, 1.0, 0.95)
+const DEMAND := Color(0.98, 0.78, 0.36)
+
+## The cell under the pointer, or null.
+var cell: Variant = null:
+	set(to):
+		if to != cell:
+			cell = to
+			_rested = 0.0
+			_since = FILLED_EVERY
+## What a station built there would do in its first month is told rather than what stands there.
+var placing := false:
+	set(to):
+		if to != placing:
+			placing = to
+			_since = FILLED_EVERY
+## A window telling of a place stands where the card would.
+var covered := false
+var _shares := {}
+var _shares_seen := {}
+var _strip: PanelContainer
+var _line := Label.new()
+var _card := PanelContainer.new()
+var _box := VBoxContainer.new()
+var _rested := 0.0
+var _since := FILLED_EVERY
+
+
+func _ready() -> void:
+	# over the names on the map and under the windows
+	layer = 2
+	_strip = Board.wood(6.0, 0.0, 0.4)
+	_strip.margins(10, 6, 10, 6)
+	_line.add_theme_color_override("font_color", Palette.BONE)
+	_strip.add_child(_line)
+	_card.add_theme_stylebox_override("panel", Look.plate(Color("FDFAF5"), Color("F6F0E6"), Color("B98D5F"), Color("8F6A45"), 8.0, 1.4, 0.5, Vector2(12, 8)))
+	_card.add_child(_box)
+	for one: Control in [_strip, _card]:
+		one.theme = Look.theme()
+		one.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		one.position = CORNER
+		one.hide()
+		add_child(one)
+
+
+func _process(delta: float) -> void:
+	if cell == null:
+		_strip.hide()
+		_card.hide()
+		return
+	_rested += delta
+	_since += delta
+	if _since < FILLED_EVERY:
+		return
+	_since = 0.0
+	_line.text = Words.DOT.join(_said())
+	_strip.show()
+	_strip.reset_size()
+	_card.position.y = CORNER.y + _strip.size.y + GAP
+	var ui := Rows.of(_box)
+	_card.visible = not covered and _fill(ui)
+	ui.done()
+	_card.reset_size()
+
+
+func _said() -> Array:
+	var ground: Dictionary = Core.ask("ground", {"cell": cell})
+	var land: String = Core.ask("cell", {"cell": cell}).title
+	land += " hills" if ground.relief == "hills" else ""
+	land += ", minor river" if ground.stream else ""
+	var said := [land]
+	var here: Dictionary = Core.ask("contents", {"cell": cell})
+	if not here.built.is_empty():
+		said.append_array([", ".join(here.built), "room for %d" % here.room if here.room else "full"])
+	var share: Variant = _share()
+	if share != null:
+		said.append(MOODS[MapLenses.mood(share)])
+	return said
+
+
+## How much of all they want the buildings of the cell get, or null where none wants anything.
+func _share() -> Variant:
+	var now: Dictionary = Core.ask("versions")
+	var seen := {"built": now.built, "months": now.months}
+	if seen != _shares_seen:
+		_shares_seen = seen
+		_shares.clear()
+		for one: Dictionary in Core.ask("satisfaction"):
+			_shares[one.cell] = one.share
+	return _shares.get(cell)
+
+
+func _fill(ui: Rows) -> bool:
+	if placing:
+		return _fill_preview(ui)
+	for one: Dictionary in Core.ask("built", {"cell": cell}):
+		if one.what == "station":
+			return _rested >= STATION_AFTER and _fill_station(ui, cell if one.main == null else one.main)
+	return _fill_buildings(ui, Core.ask("cell", {"cell": cell}).buildings)
+
+
+func _fill_buildings(ui: Rows, rows: Array) -> bool:
+	for row: Dictionary in rows:
+		var line := ui.row({"gap": 8})
+		line.text(row.kind + ("" if row.count == 1 else " x%d" % row.count), "bold", {"colour": Buildings.rarity(row.kind)})
+		if row.miracle:
+			line.text("MIRACLE: always 100%!", "gain")
+		elif row.percent != null:
+			line.text("%s %s" % [row.mood, Words.percent(row.percent)], "", {"colour": Palette.MOODS[row.mood]})
+		_goods(line, "makes", row.makes + ([row.work.good] if row.work != null else []))
+		_goods(line, "needs", _names(row.needs))
+		_goods(line, "bonus", _names(row.bonus))
+	return not rows.is_empty()
+
+
+static func _names(flows: Array) -> Array:
+	return flows.map(func(flow: Dictionary) -> String: return flow.good)
+
+
+static func _goods(line: Rows, words: String, goods: Array) -> void:
+	if goods.is_empty():
+		return
+	var part := line.row({"gap": 2})
+	part.text(words + " ", "muted")
+	for good: String in goods:
+		part.good(good, ICON)
+
+
+func _fill_station(ui: Rows, station: Vector2i) -> bool:
+	var told: Dictionary = Core.ask("station", {"station": station})
+	ui.text(told.name, "bold")
+	ui.line()
+	var held: Array = told.supply.filter(func(flow: Dictionary) -> bool: return flow.good not in RIDERS)
+	var waiting: Array = told.supply.filter(func(flow: Dictionary) -> bool: return flow.good in RIDERS)
+	_amounts(ui, "Its stockpile: up to %d cars of each good" % told.cars, held, "empty")
+	_amounts(ui, "Waiting: up to %d coaches of passengers and as many vans of mail" % told.cars, waiting, "nobody")
+	_amounts(ui, "What the buildings around are still short of", told.demand, "nothing")
+	return true
+
+
+func _fill_preview(ui: Rows) -> bool:
+	if not Core.has("station_preview"):
+		return false
+	var told: Dictionary = Core.ask("station_preview", {"cell": cell})
+	ui.text("Its first month, joined to another station", "muted", {"width": PREVIEW_WIDE})
+	_amounts(ui, "Supply", told.gathers, "nothing left over around", SUPPLY)
+	_amounts(ui, "Demand", told.short, "nothing wanted", DEMAND)
+	ui.section("Hands goods out to")
+	for row: Dictionary in told.reached:
+		var total: int = row.count * row.each
+		ui.text("%s: %d %s %s" % [row.kind + ("" if row.count == 1 else " x%d" % row.count), total, row.points, Words.plural("point", total)])
+	if told.reached.is_empty():
+		ui.text("no buildings", "muted")
+	return true
+
+
+static func _amounts(ui: Rows, title: String, flows: Array, none: String, mark := Color.TRANSPARENT) -> void:
+	var head := ui.row({"gap": 6})
+	if mark != Color.TRANSPARENT:
+		head.dot(mark, 12.0, {"stand": "middle"})
+	head.section(title, "", {"fill": true})
+	var shown := flows.filter(func(flow: Dictionary) -> bool: return flow.amount >= 0.5)
+	if shown.is_empty():
+		ui.text(none, "muted")
+		return
+	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.amount > b.amount)
+	var line := ui.flow({"gap": 8, "width": PREVIEW_WIDE})
+	for flow: Dictionary in shown:
+		var one := line.row({"gap": 3})
+		one.good(flow.good, 20.0)
+		one.text(Words.number(flow.amount), "", {"stand": "middle"})

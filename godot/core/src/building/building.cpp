@@ -40,6 +40,7 @@ void Works::enter(Api& api) {
     enter_building(api);
     enter_drawn(api);
     enter_planned(api);
+    enter_takers(api);
 }
 
 int Works::era() const { return game_.module<Boards>().era(); }

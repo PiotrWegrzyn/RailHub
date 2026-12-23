@@ -15,6 +15,8 @@ var cards: Cards
 var land: MapLand
 ## Everything with no model of its own and where its name goes: {cell: [[name, place above it]]}.
 var named := {}
+## Every building by its cell: [[kind, where it stands, or its farmstead, and how high it is]].
+var roofs := {}
 var _fields := {}
 var _boxes := {}
 var _dots := {}
@@ -42,6 +44,7 @@ func _ready() -> void:
 func forget(cell: Vector2i) -> void:
 	clear(cell)
 	named.erase(cell)
+	roofs.erase(cell)
 	if _dots.erase(cell):
 		_far_stale = true
 
@@ -58,15 +61,31 @@ func stand(one: Dictionary) -> void:
 		return
 	var model := MapKinds.model(kind, int(one.look) + cell.x * 3 + cell.y * 5)
 	if Models.has(model):
-		_model(cell, model, Transform3D(_front(one), at))
+		_model(cell, kind, model, Transform3D(_front(one), at))
 		return
 	var size: Vector3 = MapKinds.BOXES[int(one.space)]
 	put_model(cell, _box(kind, size), Transform3D(_front(one), at))
+	roofs.get_or_add(cell, []).append([kind, at, size.y])
 	named.get_or_add(cell, []).append([kind, at + Vector3(0, size.y, 0)])
 
 
-func _model(cell: Vector2i, model: String, where: Transform3D) -> void:
-	put_model(cell, Models.mesh(model), where, Models.mesh(model, "fine"))
+func _model(cell: Vector2i, kind: String, model: String, where: Transform3D) -> void:
+	var body := Models.mesh(model)
+	put_model(cell, body, where, Models.mesh(model, "fine"))
+	roofs.get_or_add(cell, []).append([kind, where.origin, body.get_aabb().end.y])
+
+
+## Where in a cell a building of a kind stands, the nearest to a place on the plain, up so much of its height;
+## the place itself where none does.
+func roof(cell: Vector2i, kind: Variant, near: Vector3, up := 1.0) -> Vector3:
+	var found := near
+	var least := INF
+	for one: Array in roofs.get(cell, []):
+		var away := near.distance_squared_to(one[1])
+		if one[0] == kind and away < least:
+			least = away
+			found = one[1] + Vector3.UP * one[2] * up
+	return found
 
 
 ## A long building lies across the way from the middle of its cell to it, its front never away from the viewer.
@@ -111,7 +130,7 @@ func _sow(cell: Vector2i, kind: String) -> void:
 		put(cell, made.rows, where, MapLayers.PLANTS, false)
 	if Models.has(field.stead):
 		var way := _stead_way(field)
-		_model(cell, field.stead, where * Transform3D(way, way * STEAD_AT))
+		_model(cell, kind, field.stead, where * Transform3D(way, way * STEAD_AT))
 	if field.stead == "barn":
 		named.get_or_add(cell, []).append([kind, where.origin + STEAD_AT + Vector3(0, 14, 0)])
 

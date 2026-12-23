@@ -16,6 +16,10 @@ const FLAT_TO := 0.6
 const SHADOWS_FROM := 0.7
 const HOVERED := Color(1.0, 1.0, 1.0, 0.9)
 const FOUND := Color(0.3, 0.95, 1.0, 1.0)
+const SELECTED := Color(1.0, 0.85, 0.2, 1.0)
+## Who takes what the selected cell makes, and how far it goes by itself.
+const TAKERS := Color(0.8, 1.0, 0.72, 0.5)
+const HAND_OUT := Color(1.0, 0.85, 0.3, 0.95)
 
 var view: GameView
 var land := MapLand.new()
@@ -29,8 +33,15 @@ var marks := MapMarks.new()
 var names := MapNames.new()
 var tints := MapTints.new()
 var lenses := MapLenses.new()
+var supply := MapSupply.new()
+var owned := MapOwned.new()
+var visited := MapVisited.new()
 ## The cell under the pointer, or null.
 var hovered: Variant = null
+## The cell the player looks at, or null.
+var selected: Variant = null
+## Over the picture, in metres on the plain.
+var _plain := Node2D.new()
 var _sun := MapLook.sunlight()
 var _air := MapLook.environment()
 var _land_seen := -1
@@ -59,17 +70,27 @@ func _ready() -> void:
 	lenses.tints = tints
 	add_child(land)
 	add_child(woods)
-	add_child(tints)
 	add_child(lenses)
-	add_child(marks)
 	var over := CanvasLayer.new()
 	add_child(over)
-	names.view = view
+	over.add_child(_plain)
+	_plain.add_child(tints)
+	_plain.add_child(marks)
+	for part: Node in [supply, owned]:
+		part.view = view
+		part.buildings = buildings
+		over.add_child(part)
+	var compass := MapCompass.new()
+	for part: Node in [visited, compass, names]:
+		part.view = view
+	over.add_child(compass)
 	names.stations = stations
 	names.buildings = buildings
 	names.land = land
 	over.add_child(names)
+	over.add_child(visited)
 	view.moved.connect(_look)
+	get_viewport().size_changed.connect(_look)
 	view.clicked.connect(func(at: Vector2, button: MouseButton) -> void: clicked.emit(cell_at(at), button))
 	_open()
 
@@ -104,6 +125,35 @@ func lens(wanted: String, good := "", gaps := true) -> void:
 ## Draws a line round each of these cells, until the next time; none takes them away.
 func outline(cells: Array, colour := FOUND) -> void:
 	marks.each("outlined", cells, colour)
+	view.arrows_held = colour == FOUND and not cells.is_empty()
+
+
+## Points out one of the cells outlined, the one the player was taken to; none for null.
+func visit(cell: Variant) -> void:
+	marks.cells("visited", [] if cell == null else [cell], HOVERED, 0.0, 1.5)
+	visited.cell = cell
+
+
+## Marks the cell the player looks at, or none for null: who around takes what its buildings make and how far
+## that goes by itself, and the lines to the places they traded with last month.
+func select(cell: Variant) -> void:
+	if cell == selected:
+		return
+	selected = cell
+	supply.cell = cell
+	_show_takers()
+
+
+func _show_takers() -> void:
+	marks.cells("selected", [] if selected == null else [selected], SELECTED, 0.0, 1.5)
+	var told := {"cells": [], "ring": []}
+	if selected != null:
+		told = Core.ask("takers", {"cell": selected})
+	if told.cells.is_empty():
+		tints.clear("takers")
+	else:
+		tints.wash("takers", {TAKERS: told.cells})
+	marks.cells("ring_of_takers", told.ring, HAND_OUT, 0.0, 1.75)
 
 
 ## The cell under a point of the window, or null off the map.
@@ -126,6 +176,8 @@ func _process(_delta: float) -> void:
 		_draw_built(null if _built_seen < 0 else Core.ask("built_since", {"version": _built_seen}))
 		_built_seen = now.built
 		_look()
+		if selected != null:
+			_show_takers()
 	_point()
 
 
@@ -238,8 +290,11 @@ func _along(one: Dictionary) -> Array:
 func _look() -> void:
 	var dots := view.dots()
 	var trees := dots > TREES_FROM
-	for part: Node3D in [marks, tints, lenses]:
+	for part: Node in [marks, lenses]:
 		part.density = view.density()
+	_plain.transform = view.onto_window()
+	supply.look()
+	owned.queue_redraw()
 	var seen := MapLayers.seen_at(dots)
 	view.cull_mask = seen
 	_sun.shadow_caster_mask = seen
