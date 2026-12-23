@@ -56,15 +56,23 @@ void Trade::try_month(Cell cell, Goods& gathers, Needs& short_of) {
     for (const Need need : all_of<Need>()) short_of[need] += std::max(needed[need], 0.0);
 }
 
-// Where a station stands already: what the last month left over around it, and left wanting.
-void Trade::left_around(Cell cell, Goods& gathers, Needs& short_of) {
+// Where a station stands already: what it gathered last month, or before its first what the last one left over
+// around it, and what that left wanting.
+void Trade::last_month_at(Cell cell, Goods& gathers, Needs& short_of) {
     const Market& market = economy_.market();
     const Reach reach = economy_.post(cell).reach;
+    const int number = game_.land.grid().flat(cell);
+    bool gathered = false;
+    for (const Sent& one : economy_.went().to_stations) {
+        if (one.to != number) continue;
+        gathers[*one.good] += one.amount;
+        gathered = true;
+    }
     for (const Near& near : game_.land.grid().within_any(game_.built.station_cells(cell), reach.collection)) {
         const Slice here = market.groups_at(near.cell);
         for (int g = here.first; g < here.last; ++g) {
             const Group& group = market.groups[g];
-            for (int i = group.makes.first; i < group.makes.last; ++i)
+            for (int i = group.makes.first; !gathered && i < group.makes.last; ++i)
                 if (!is_wired(market.makes[i].good)) gathers[market.makes[i].good] += market.makes[i].left();
             if (near.away > reach.delivery) continue;
             for (int i = group.wants.first; i < group.wants.last; ++i)
@@ -101,7 +109,7 @@ void Trade::enter_preview(Api& api) {
         const bool fresh = game_.built.station_at(cell) == nullptr;
         if (std::ranges::any_of(economy_.market().groups, &Group::traded)) {
             if (fresh) try_month(cell, gathers, short_of);
-            else left_around(cell, gathers, short_of);
+            else last_month_at(cell, gathers, short_of);
         }
         for (const auto& [good, amount] : economy_.travellers(economy_.post(cell), false)) {
             gathers[good] += amount;

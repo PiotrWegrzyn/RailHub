@@ -81,6 +81,12 @@ void Trains::roll(double months) {
     });
     for (Train* train : queue) {
         Signals& own = signals(train->engine->maglev());
+        if (months <= 0 && train->path && train->shed != Shed::INSIDE) {
+            // While the game is paused a train under way keeps its pace, and only takes up what was done to its track.
+            keep_on_track(*train, own);
+            if (train->stranded) train->status = no_way_status(*train->engine);
+            continue;
+        }
         const WayPtr path = train->path;
         const double along = train->along;
         run(*train, months, own);
@@ -92,6 +98,7 @@ void Trains::roll(double months) {
             train->gave_way_to.clear();
         }
     }
+    if (months <= 0) return;
     for (Signals* own : {&rails_, &guideways_})
         for (Train* train : own->untie()) train->status = gave_way_status(*train);
 }
