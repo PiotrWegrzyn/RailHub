@@ -171,7 +171,7 @@ def cotton(t: Train, bed: Bed, rng: random.Random) -> None:
         bed.up(-0.16), 1.27, 0.99, 2, 0.56, (0.13, 0.87)
     ):
         a, b = (x - 0.605, x + 0.605), (y - 0.455, y + 0.455)
-        paint = white.shaded(rng.uniform(0.95, 1.01))
+        paint, ends = white.shaded(rng.uniform(0.95, 1.01)), jute.varied(rng, 0.07)
         bale(
             t,
             a,
@@ -183,20 +183,28 @@ def cotton(t: Train, bed: Bed, rng: random.Random) -> None:
             iron,
             0.036,
             iron=True,
-            ends=jute.varied(rng, 0.06),
+            ends=ends,
         )
         side = 1 if j else -1
-        cloth = jute.varied(rng, 0.08)
         for s in (-1, 1):
             rim = []
             for k in range(17):
                 c, d = math.cos(math.tau * k / 16), math.sin(math.tau * k / 16)
                 full = (abs(c) ** 5 + abs(d) ** 5) ** -0.2
-                rim.append((0.462 * c * full, 0.282 * d * full, 0.09 + 0.05 * rng.random()))
+                rim.append((0.472 * c * full, 0.291 * d * full, rng.uniform(0.035, 0.09)))
             for (v0, w0, u0), (v1, w1, u1) in pairwise(rim):
-                near, far = x + s * 0.602, z + 0.275
-                t.face([(near, y + v0, far + w0), (near, y + v1, far + w1), (near - s * u1, y + v1 * 1.002, far + w1 * 1.002),
-                        (near - s * u0, y + v0 * 1.002, far + w0 * 1.002)], cloth, (0, v0 + v1, w0 + w1))  # fmt: skip
+                near, up = x + s * 0.557, z + 0.275
+                with t.faint(white, 0.45):
+                    t.face(
+                        [
+                            (near, y + v0, up + w0),
+                            (near, y + v1, up + w1),
+                            (near - s * u1, y + v1, up + w1),
+                            (near - s * u0, y + v0, up + w0),
+                        ],
+                        ends,
+                        (0, v0 + v1, w0 + w1),
+                    )
         with t.fine():
             if not covered or level:
                 for _ in range(26):
