@@ -2,12 +2,13 @@
 and writes down what happened month by month: a line of JSON for each month, for the core's own months
 to be compared with.
 
-    uv run python tools/godot/play.py SAVE.save MONTHS OUT.jsonl [--frames 300]
+    uv run python tools/godot/play.py SAVE.save MONTHS OUT.jsonl [--frames 300] [--no-trains]
 
 No building comes up, merges, starves or gives way, no news happens and no forest changes. Trains run
 in `--frames` equal steps a month: the core compared with it has to be given the same ones
 (railcore --frames). Every file in tools/godot/notes/ writes one key of each line, named after it,
-from its `note(saved)`: a session adds what it compares as a file of its own there."""
+from its `note(saved)`: a session adds what it compares as a file of its own there. With
+`--no-trains` every train is gone from the start; tools/godot/compare.py plays both and compares."""
 
 import argparse
 import importlib
@@ -47,7 +48,6 @@ def month(saved: SavedGame) -> None:
     if begun == 0:
         game._cool(growth.year)
     railway.tile_news.clear()
-    saved.clock.months += 1
 
 
 def notes() -> dict[str, Callable[[SavedGame], object]]:
@@ -61,15 +61,23 @@ def main() -> None:
     args.add_argument("months", type=int)
     args.add_argument("out", type=Path)
     args.add_argument("--frames", type=int, default=300)
+    args.add_argument("--no-trains", action="store_true")
     asked = args.parse_args()
     saved = opened(asked.save)
+    if asked.no_trains:
+        saved.game.railway.trains.clear()
     saved.clock.seconds = 0.0
     writers = notes()
     began = time.time()
+    # A save made while the player picked the cards of a new year: its month has turned already.
+    for _ in saved.waiting:
+        month(saved)
+    saved.waiting = ()
     with asked.out.open("w") as out:
         for _ in range(asked.months):
             for _ in range(asked.frames):
                 saved.game.time_passed(1 / asked.frames)
+            saved.clock.months += 1
             month(saved)
             line = {"date": saved.clock.date} | {k: note(saved) for k, note in writers.items()}
             out.write(json.dumps(plain(line), ensure_ascii=False) + "\n")
