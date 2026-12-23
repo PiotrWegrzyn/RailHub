@@ -1,8 +1,36 @@
 #include "game.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <unordered_map>
 
 namespace rail {
+
+namespace {
+
+// For every corner of every cell, up to three other cells that share it, -1 where there are fewer.
+Ints corner_mates(const Grid& grid) {
+    constexpr std::size_t MATES = 3;
+    std::unordered_map<std::uint64_t, std::vector<std::int32_t>> meeting;
+    std::vector<std::uint64_t> keys;
+    for (int i = 0; i < grid.count(); ++i)
+        for (const Point& corner : grid.corners(grid.cell(i))) {
+            const auto x = static_cast<std::uint64_t>(std::llround(corner.x * 1000) + 100000);
+            const auto y = static_cast<std::uint64_t>(std::llround(corner.y * 100) + 100000);
+            keys.push_back(x << 32 | y);
+            meeting[keys.back()].push_back(i);
+        }
+    const std::size_t sides = keys.size() / static_cast<std::size_t>(std::max(1, grid.count()));
+    Ints found(keys.size() * MATES, -1);
+    for (std::size_t at = 0; at < keys.size(); ++at) {
+        std::size_t mate = 0;
+        for (const std::int32_t cell : meeting[keys[at]])
+            if (cell != static_cast<std::int32_t>(at / sides) && mate < MATES) found[at * MATES + mate++] = cell;
+    }
+    return found;
+}
+
+}  // namespace
 
 Game::Game(const Value& start)
     : title(start["title"].text()), land(start["land"]), built(land, start["built"]), clock(start["clock"]) {
@@ -105,6 +133,7 @@ void Game::enter() {
         found.set("size", List{grid.size().x, grid.size().y});
         found.set("centres", std::move(centres));
         found.set("corners", flat(grid.corners(any), grid.centre(any)));
+        found.set("corner_mates", corner_mates(grid));
         found.set("edge_normals", flat(grid.edge_normals(), {}));
         found.set("track_points", flat(grid.track_points(), {}));
         found.set("track_steps", flat(grid.track_steps(), {}));
