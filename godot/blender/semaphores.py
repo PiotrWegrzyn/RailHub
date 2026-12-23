@@ -351,15 +351,12 @@ def spectacles(b: Masonry) -> None:
             b.turned((u, y, v), (u, way * 9, v), rim, CHROME, 20, caps=False)
             disc = [(0.012, GLASS), (0.03, 0.2), (0.035, 0.0)]
             b.turned((u, y, v), (u, way * 9, v), disc, glass, 16, caps=False)
-    (u, v), (s, t) = spot(GREEN_AT, GLASSES + 0.3), spot(RED_AT, GLASSES + 0.3)
-    middle = spot((RED_AT + GREEN_AT) / 2, GLASSES + 0.12)
-    b.bar(
-        [(u * 0.9 + 0.1, y, v * 0.86), (middle[0], y, middle[1]), (s * 0.86, y, t * 0.9)],
-        0.05,
-        0.08,
-        IRON,
-        (0, 0, 1),
-    )
+    middle = Vector(spot((RED_AT + GREEN_AT) / 2, GLASSES + 0.12))
+    ends = []
+    for turn in (GREEN_AT, RED_AT):
+        glass = Vector(spot(turn))
+        ends.append(glass + (middle - glass).normalized() * 0.41)
+    b.bar([(u, y, v) for u, v in (ends[0], middle, ends[1])], 0.05, 0.08, IRON, (0, 0, 1))
 
 
 BUILDS = {"semaphore": semaphore, "semaphore_arm": semaphore_arm}
