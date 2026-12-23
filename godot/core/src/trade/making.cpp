@@ -94,14 +94,6 @@ double lift_of(const KindYear& rules, Need boost, double got, double count) {
 
 Fed fed_by(const KindYear& rules, BuildingKind kind, double count, const Stock& received, const Amounts<Need>& more) {
     static const double REST = table("goods", "RANK_WEIGHT_REST").real();
-    static const By<BuildingKind, bool> HUNGERS = [] {
-        By<BuildingKind, bool> found(false);
-        for (const auto& [name, musts] : table("goods", "HOME_MUSTS").dict()) {
-            const Value* needs = table("goods", "NEEDS").find(name);
-            found[named<BuildingKind>(name)] = needs != nullptr && needs->find(name_of(Need::FOOD)) != nullptr;
-        }
-        return found;
-    }();
     Fed fed;
     double score = 0.0, weights = 0.0;
     const auto must = [&](Need need, double wanted, double got) {
@@ -129,8 +121,8 @@ Fed fed_by(const KindYear& rules, BuildingKind kind, double count, const Stock& 
     for (const auto& [need, amount] : more)
         if (find(rules.needs, need) == nullptr) must(need, count * amount, received[need]);
     fed.got = fed.needed * divided(score, weights);
-    if (is_miracle(kind)) return {fed.needed, fed.needed, 0.0};
-    if (HUNGERS[kind] && received[Need::FOOD] <= 0) fed.got = fed.bonus = 0.0;
+    if (is_miracle(kind)) return {fed.needed, fed.needed};
+    if (hungers(kind) && received[Need::FOOD] <= 0) fed.got = fed.bonus = 0.0;
     return fed;
 }
 
@@ -138,6 +130,23 @@ double satisfaction_of(const Fed& fed, double gave, double could_make) {
     static const double A_BONUS = table("trade", "BONUS_PER_GOOD").real();
     const double wanted = fed.needed + could_make;
     return wanted > 0 ? (fed.got + gave) / wanted * (1.0 + A_BONUS * fed.bonus) : 1.0;
+}
+
+bool hungers(BuildingKind kind) {
+    static const By<BuildingKind, bool> HUNGERS = [] {
+        By<BuildingKind, bool> found(false);
+        for (const auto& [name, musts] : table("goods", "HOME_MUSTS").dict()) {
+            const Value* needs = table("goods", "NEEDS").find(name);
+            found[named<BuildingKind>(name)] = needs != nullptr && needs->find(name_of(Need::FOOD)) != nullptr;
+        }
+        return found;
+    }();
+    return HUNGERS[kind];
+}
+
+double work_made(BuildingKind kind) {
+    static const By<BuildingKind, double> WORK_MADE(table("goods", "WORK_MADE"), 0.0, [](const Value& v) { return v.real(); });
+    return WORK_MADE[kind];
 }
 
 }  // namespace rail

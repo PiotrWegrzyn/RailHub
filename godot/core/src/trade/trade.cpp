@@ -94,6 +94,9 @@ void Trade::enter(Api& api) {
     enter_shares(api);
     enter_stations(api);
     enter_works(api);
+    enter_goods(api);
+    enter_ports(api);
+    enter_lenses(api);
     api.question("note_stations", [this](const Args&) -> Value {
         Dict found;
         for (const Cell station : game_.built.stations()) {

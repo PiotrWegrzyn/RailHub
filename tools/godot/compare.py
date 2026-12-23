@@ -32,17 +32,20 @@ def nothing_like(there: Any) -> Any:
     return 0.0 if isinstance(there, float) else "nothing"
 
 
-def parted(ours: Any, theirs: Any, at: str = "") -> Iterator[tuple[str, Any, Any]]:
-    """Every place where what the Python game has, `ours`, is not what the core has."""
+def parted(
+    ours: Any, theirs: Any, at: str = "", close: float = CLOSE
+) -> Iterator[tuple[str, Any, Any]]:
+    """Every place where what the Python game has, `ours`, is not what the core has, to `close`."""
     if isinstance(ours, dict) and isinstance(theirs, dict):
         for name in ours | theirs:
             nothing = nothing_like(ours[name] if name in ours else theirs[name])
-            yield from parted(ours.get(name, nothing), theirs.get(name, nothing), f"{at}/{name}")
+            here = (ours.get(name, nothing), theirs.get(name, nothing))
+            yield from parted(*here, f"{at}/{name}", close)
     elif isinstance(ours, list) and isinstance(theirs, list) and len(ours) == len(theirs):
         for number, (one, other) in enumerate(zip(ours, theirs, strict=True)):
-            yield from parted(one, other, f"{at}/{number}")
+            yield from parted(one, other, f"{at}/{number}", close)
     elif isinstance(ours, int | float) and isinstance(theirs, int | float):
-        if abs(ours - theirs) > CLOSE * max(1.0, abs(ours), abs(theirs)):
+        if abs(ours - theirs) > close * max(1.0, abs(ours), abs(theirs)):
             yield at, ours, theirs
     elif ours != theirs:
         yield at, ours, theirs

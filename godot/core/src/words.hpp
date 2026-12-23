@@ -12,6 +12,8 @@ std::string short_dollars(double amount);                // $165K, $3.41M, whole
 std::string with_commas(double amount, int decimals = 0);
 std::string tonnes_text(double tonnes);                // to a tenth
 std::string plural(std::string_view word, int n);      // "month" for one, "months" for any other number
+std::string several(std::string_view name);            // "bakeries", "churches", "blocks of flats", "glassworks"
+std::string capital(std::string text);                 // with its first letter made one
 std::string times_over(std::string_view name, int n);  // "farm", "farm x3"
 std::string counted(int n);                            // in words up to twelve
 std::string share_of(double share);                    // "half", "three quarters", or a percentage

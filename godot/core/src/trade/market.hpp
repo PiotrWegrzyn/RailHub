@@ -23,6 +23,9 @@ struct Slice {
     int first = 0, last = 0;
 };
 
+// How little of an amount a difference comes to that is only the rounding of what a save keeps.
+constexpr double DUST = 1e-6;
+
 // What a group takes of one need.
 struct Want {
     Need need{};
@@ -46,6 +49,7 @@ struct Want {
     // the buildings around left it short of, so that no train takes their place.
     double wants() const { return asks ? std::max(stocked ? most - stock : month + more - taken, 0.0) : 0.0; }
     double wants_now() const { return std::max(std::min(wants(), std::max(wanted - local, 0.0) - taken), 0.0); }
+    double lacked() const { return wanted - got > DUST * wanted ? wanted - got : 0.0; }  // last month
 };
 
 // What a group makes of one good.
@@ -55,9 +59,12 @@ struct Make {
     int seller = 0;    // its cell's place among those making the good
     bool other = false;  // by the works' other recipe
     double most = 0.0;   // in a month
-    // Last month: what it had to give, what of that went, and what of the player's part went into stations.
-    double offered = 0.0, given = 0.0, sent = 0.0;
+    // Last month: the most it could make, what it had to give, what of that went, and what of the player's
+    // part went into stations.
+    double could = 0.0, offered = 0.0, given = 0.0, sent = 0.0;
     double mine = 0.0;  // of what it offers, the player's part no station was asked to take yet
+
+    double left() const { return offered - given > DUST * offered ? offered - given : 0.0; }  // last month
 };
 
 struct Group {
@@ -70,11 +77,10 @@ struct Group {
     double owned = 0.0;     // the player's share of them,
     double first = 0.0;     // and the share stations serve before everyone else's
     bool reserved = false;  // the player's part of what they make waits for the player's trains
-    // Whether they had a month of trade; and in the last one what they must get and got, what they gave
-    // of what they could make, and how satisfied that left them, nothing where they want nothing.
+    // Whether they had a month of trade; and in the last one how much they must get and could make in
+    // all, and how satisfied what came and went of it left them, nothing where they want nothing.
     bool traded = false;
-    Fed fed;
-    double gave = 0.0, could_make = 0.0;
+    double wanted = 0.0;
     std::optional<double> satisfaction;
 };
 
@@ -129,6 +135,10 @@ public:
     const Want* want_of(const Group& group, Need need) const { return const_cast<Market*>(this)->want_of(group, need); }
     Make* make_of(const Group& group, Good good);
     const Make* make_of(const Group& group, Good good) const { return const_cast<Market*>(this)->make_of(group, good); }
+    // Whether a group takes a good, or makes it; work where there is none.
+    bool takes(const Group& group, std::optional<Good> good) const;
+    bool gives(const Group& group, std::optional<Good> good) const;
+
     // Works out how satisfied a group is with what it got and gave.
     void weigh(Group& group);
 
@@ -179,5 +189,6 @@ private:
 // The needs a good meets, in the order a month's trade hands it out; those only wires meet.
 const std::vector<Need>& meets(Good good);
 bool is_by_wire(Need need);
+bool trades(BuildingKind kind);  // whether it takes or makes anything at all
 
 }  // namespace rail
