@@ -37,6 +37,14 @@ constexpr double FLYOVER_HIGH = 15.0;
 constexpr double GUIDEWAY_HIGH = 13.4;  // over the ground, or the bridge it goes along
 constexpr double RAMP_IN = 16.7;
 constexpr double RAMP_OUT = 55.3;
+// How long the span of a flyover is at least, from pier to pier, in metres.
+constexpr double SPAN = CELL_METRES - 2 * RAMP_IN;
+// How far a pier where a bridge begins to fall reaches along it and across it from its middle, under one track, two and
+// four, and how far from the middle of a track nothing may stand, in metres.
+constexpr double PIER_ALONG = 2.0;
+constexpr double PIER_ACROSS[] = {0.0, 4.4, 7.0, 0.0, 12.0};
+constexpr double CLEAR = 2.2;
+constexpr double TRACKS_APART = 5.0;
 
 using Path = std::vector<Point>;
 
@@ -446,10 +454,63 @@ std::vector<Lines::Path> Lines::lanes_of(const Track& piece, const Path& line) {
     return found;
 }
 
-double Lines::height_of(const Track& piece) const { return built_.is_flyover(piece) ? FLYOVER_HIGH : BRIDGE_HIGH; }
+std::vector<Track> Lines::bridge_of(const Track& piece) const {
+    std::vector<Track> found = {piece};
+    for (std::size_t i = 0; i < found.size(); ++i) {
+        const Cell cell = found[i].cell;
+        const Ends ends = found[i].ends;
+        for (const int point : ends)
+            for (const Track& next : joined(cell, point))
+                if (next.bed == TrackBed::BRIDGE && std::ranges::none_of(found, [&](const Track& one) { return one.cell == next.cell && one.ends == next.ends; }))
+                    found.push_back(next);
+    }
+    return found;
+}
+
+double Lines::height_of(const Track& piece) {
+    const auto [known, made] = heights_.try_emplace({piece.cell, piece.ends}, BRIDGE_HIGH);
+    if (made) {
+        const std::vector<Track> all = bridge_of(piece);
+        const bool over_track = std::ranges::any_of(all, [this](const Track& one) { return built_.is_flyover(one); });
+        for (const Track& one : all) heights_[{one.cell, one.ends}] = over_track ? FLYOVER_HIGH : BRIDGE_HIGH;
+    }
+    return known->second;
+}
 
 // How high a piece runs `along` metres from its first end.
-double Lines::rise(const Track& piece, double along, double length) const {
+double Lines::ramp_out(const Track& piece, int point) {
+    if (!built_.is_flyover(piece)) return RAMP_OUT;
+    return lengths_of(centre_line(joined(piece.cell, point).front())).back() * CELL_METRES;
+}
+
+double Lines::ramp_in(const Track& piece, int point) {
+    if (!built_.is_flyover(piece)) return RAMP_IN;
+    const auto [known, made] = ramps_in_.try_emplace({piece.cell, point}, 0.0);
+    double& in = known->second;
+    if (!made) return in;
+    Path line = centre_line(piece);
+    in = (lengths_of(line).back() * CELL_METRES - SPAN) / 2;
+    if (point == piece.ends[1]) std::reverse(line.begin(), line.end());
+    const auto between = [](Point a, Point b, double t) { return a + (b - a) * t; };
+    const auto apart = [](Point a, Point b) { return length(b - a) * CELL_METRES; };
+    const double across = PIER_ACROSS[static_cast<std::size_t>(piece.width)];
+    const auto stands_clear = [&] {
+        const Path reached = cut(line, 0.0, in, between, apart);
+        const Point foot = reached.back(), back = foot - reached[reached.size() - 2], way = back * (1 / length(back));
+        return std::ranges::none_of(built_.track_at(piece.cell), [&](const Track& below) {
+            if (below.bed == TrackBed::BRIDGE) return false;
+            const double room = CLEAR + TRACKS_APART / 2 * (static_cast<int>(below.width) - 1);
+            return std::ranges::any_of(centre_line(below), [&](Point spot) {
+                const Point off = (spot - foot) * CELL_METRES;
+                return std::hypot(std::max(std::abs(dot(off, way)) - PIER_ALONG, 0.0), std::max(std::abs(cross(way, off)) - across, 0.0)) < room;
+            });
+        });
+    };
+    while (in > 1.0 && !stands_clear()) in -= 1.0;
+    return in;
+}
+
+double Lines::rise(const Track& piece, double along, double length) {
     const std::array<double, 2> from = {along, length - along};
     if (piece.bed == TrackBed::BRIDGE) {
         const std::array<Meets, 2> met = {meets(piece, piece.ends[0]), meets(piece, piece.ends[1])};
@@ -458,8 +519,10 @@ double Lines::rise(const Track& piece, double along, double length) const {
         double share = 1.0;
         for (std::size_t end = 0; end < 2; ++end) {
             if (met[end] == Meets::STOP) share = std::min(share, ramp(from[end] / (length / 2 + RAMP_IN)));
-            if (met[end] == Meets::TRACK && !built_.is_flyover(piece))
-                share = std::min(share, ramp((RAMP_OUT + from[end]) / (RAMP_OUT + RAMP_IN)));
+            if (met[end] == Meets::TRACK) {
+                const double out = ramp_out(piece, piece.ends[end]);
+                share = std::min(share, ramp((out + from[end]) / (out + ramp_in(piece, piece.ends[end]))));
+            }
         }
         return height_of(piece) * share;
     }
@@ -468,9 +531,9 @@ double Lines::rise(const Track& piece, double along, double length) const {
     for (std::size_t end = 0; end < 2; ++end)
         for (const Track& other : joined(piece.cell, piece.ends[end])) {
             if (other.bed != TrackBed::BRIDGE) continue;
-            const bool flyover = built_.is_flyover(other);
-            const double share = flyover ? 1 - from[end] / length : (RAMP_OUT - from[end]) / (RAMP_OUT + RAMP_IN);
-            up = std::max(up, height_of(other) * ramp(share));
+            const int point = grid_.track_exit(piece.cell, piece.ends[end]).point;
+            const double out = ramp_out(other, point), runs = built_.is_flyover(other) ? length : RAMP_OUT;
+            up = std::max(up, height_of(other) * ramp(out * (1 - from[end] / runs) / (out + ramp_in(other, point))));
         }
     return up;
 }
@@ -559,7 +622,8 @@ std::vector<Span> Lines::spans() {
                 run.insert(ahead ? run.end() : run.begin(), {*next, ahead == in_first});
             }
         }
-        Span span{.piece = first, .flyover = built_.is_flyover(first), .high = height_of(first)};
+        Span span{.piece = first, .high = height_of(first)};
+        span.flyover = std::ranges::any_of(run, [this](const auto& one) { return built_.is_flyover(one.first); });
         const auto& [head, head_forward] = run.front();
         const auto& [tail, tail_forward] = run.back();
         const int in = head.ends[head_forward ? 0 : 1], out = tail.ends[tail_forward ? 1 : 0];
@@ -570,12 +634,12 @@ std::vector<Span> Lines::spans() {
             const Track beside = joined(piece.cell, point).front();
             const int entry = grid_.track_exit(piece.cell, point).point;
             const Path line = placed(beside, (beside.ends[0] == entry) != before);
-            const double whole = lengths_of(line).back(), runs = span.flyover ? whole : RAMP_OUT;
+            const double whole = lengths_of(line).back(), runs = ramp_out(piece, point);
             return before ? cut(line, whole - runs, whole, between, apart) : cut(line, 0.0, runs, between, apart);
         };
         if (met_in == Meets::TRACK) {
             onto(span.line, ramp_of(head, in, true));
-            span.level = lengths_of(span.line).back() + (span.flyover ? 0.0 : RAMP_IN);
+            span.level = lengths_of(span.line).back() + ramp_in(head, in);
         }
         double level_part = 0.0;
         for (const auto& [piece, forward] : run) {
@@ -585,7 +649,7 @@ std::vector<Span> Lines::spans() {
             onto(span.line, line);
         }
         const double whole = lengths_of(span.line).back();
-        span.level_to = whole - (met_out == Meets::TRACK && !span.flyover ? RAMP_IN : 0.0);
+        span.level_to = whole - (met_out == Meets::TRACK ? ramp_in(tail, out) : 0.0);
         span.foot_to = whole;
         if (met_out == Meets::TRACK) {
             onto(span.line, ramp_of(tail, out, false));

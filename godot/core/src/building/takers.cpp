@@ -23,7 +23,7 @@ void Works::enter_takers(Api& api) {
         const Cell cell = args.cell("cell");
         const Grid& grid = game_.land.grid();
         const Kinds& kinds = game_.module<Trade>().kinds();
-        const int year = game_.clock.year();
+        const int year = game_.clock.year_of(game_.months());
         By<Need, int> reach(-1);
         int furthest = -1;
         for (const Building& maker : game_.built.buildings_at(cell))

@@ -36,7 +36,7 @@ struct Lanes {
 struct Span {
     std::vector<Cell> cells;
     Track piece;
-    bool flyover = false;
+    bool flyover = false;  // whether any of it goes over other track
     double high = 0.0;
     std::vector<Point> line;
     double foot = 0.0, level = 0.0, level_to = 0.0, foot_to = 0.0;
@@ -52,6 +52,8 @@ public:
     // The middle of a piece, all its tracks together, in metres on the map.
     Path3 middle(const Track& piece);
     std::vector<Span> spans();
+    // All the pieces of the bridge one belongs to.
+    std::vector<Track> bridge_of(const Track& piece) const;
     // Whether wires go on past an end of a piece that has them, in its own cell or the next.
     bool wired_on(const Track& piece, int point) const;
 
@@ -80,14 +82,21 @@ private:
     Path centre_line(const Track& piece);
     std::vector<Path> lanes_of(const Track& piece, const Path& line);
     std::vector<Path> branched(const Track& piece, const Path& line);
-    double rise(const Track& piece, double along, double length) const;
-    double height_of(const Track& piece) const;
+    double rise(const Track& piece, double along, double length);
+    // How high a bridge lies, which is the same all along it: over other track if any of it does.
+    double height_of(const Track& piece);
+    // How far past an end of its own cell the ramp of a bridge runs, and how far inside that it begins, in metres: over
+    // track to the end of the next cell, and as near to what runs below as the pier standing there is clear of that.
+    double ramp_out(const Track& piece, int point);
+    double ramp_in(const Track& piece, int point);
     Point half_step(int point) const;
 
     const Constructions& built_;
     const Grid& grid_;
     bool guideways_;
     std::map<Key, std::optional<Branch>> branches_;
+    std::map<std::pair<Cell, int>, double> ramps_in_;
+    std::map<std::pair<Cell, Ends>, double> heights_;
 };
 
 }  // namespace rail

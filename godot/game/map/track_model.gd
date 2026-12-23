@@ -159,6 +159,7 @@ func _curve(flat: Array, open_start: bool, open_end: bool) -> Curve3D:
 	if not open_end:
 		spots[-1] += (spots[-1] - spots[-2]).normalized() * OVER
 	var line := Curve3D.new()
+	line.up_vector_enabled = false
 	for spot in spots:
 		line.add_point(spot)
 	return line
@@ -168,10 +169,11 @@ func _show() -> void:
 	pass
 
 
-## Where track goes on into the next cell its bank goes on too: a point a hair past the end is still beside it.
+## Where track goes on into the next cell its bank goes on too: a point about its end or a hair past that is still beside it.
 func _off(run: Run, s: float, p: Vector2) -> float:
+	const ABOUT := 0.01
 	s = _settle(run, s, p)
-	if (s < 0.0 and s > -0.3 and not run.open_start) or (s > run.length() and s < run.length() + 0.3 and not run.open_end):
+	if (s < ABOUT and s > -0.3 and not run.open_start) or (s > run.length() - ABOUT and s < run.length() + 0.3 and not run.open_end):
 		return absf((p - run.point(s)).dot(right(run.heading(s))))
 	return super(run, s, p)
 
@@ -192,7 +194,8 @@ func _materials(_sun: Vector3) -> void:
 func _dress() -> void:
 	super._materials(MapLook.sun_way())
 	var stony := Shader.new()
-	stony.code = (stuff.ballast.shader as Shader).code.replace(GROUND_OF_ITS_OWN, GROUND_HERE)
+	# past its last stones the ground itself shows, as that changes from a wood to a meadow where no cell ends
+	stony.code = (stuff.ballast.shader as Shader).code.replace(GROUND_OF_ITS_OWN, GROUND_HERE).replace(LAID, "if (lies < 0.02 && bare < 0.02) { discard; }\n\t" + LAID)
 	stuff.ballast.shader = stony
 	stuff.ballast.set_shader_parameter("meadow_nap", load("res://textures/meadow_nap.png"))
 	stuff.ballast.set_shader_parameter("meadow_turn", -GameView.YAW)

@@ -8,8 +8,8 @@ import numpy as np
 import numpy.typing as npt
 import true_lengths
 
-from railroads.sim import economy, railway, signals
-from railroads.sim.constructions import BuildingKind
+from railroads.sim import economy, railway, routes, signals
+from railroads.sim.constructions import BuildingKind, Track
 from railroads.sim.economy import MonthOfTrade
 from railroads.sim.facilities import Facility
 from railroads.sim.goods import Good, Need
@@ -25,15 +25,94 @@ def mend() -> None:
     MonthOfTrade._gather_owned = gather_again(MonthOfTrade._gather_owned)
     slip = "self._hand_out(need, good, received + mine_target - mine, received)"
     meant = "self._hand_out(need, good, before + mine_target - mine, received)"
-    source = textwrap.dedent(inspect.getsource(MonthOfTrade._serve)).replace(slip, meant)
-    found: dict[str, object] = {}
-    exec(source, vars(economy), found)  # noqa: S102
-    MonthOfTrade._serve = found["_serve"]
+    MonthOfTrade._serve = rewritten(MonthOfTrade._serve, economy, {slip: meant})
+    mend_planner()
     signals.passes = railway.passes = passes_again(signals.passes)
     StationTrade.measure_demand = measure_all(StationTrade.measure_demand)
     railway.supply = unreserved(railway.supply)
     Railway.facility_cost = cost_unreserved(Railway.facility_cost)
     true_lengths.mend()
+
+
+def rewritten(function, module, changes: dict[str, str]):
+    """The function as its module would have it with some of its text changed."""
+    source = textwrap.dedent(inspect.getsource(function))
+    for slip, meant in changes.items():
+        if source.count(slip) != 1:
+            raise SystemExit(f"{function.__qualname__} no longer says {slip!r}")
+        source = source.replace(slip, meant)
+    found: dict[str, object] = {}
+    exec(source, vars(module), found)  # noqa: S102
+    return found[function.__name__]
+
+
+class Forgetful(dict):
+    """The planner keeps what a cell costs by its land alone, whichever cell it asked about first, and forgets its
+    streams: with this it asks about each."""
+
+    def __setitem__(self, key: object, value: object) -> None:
+        pass
+
+
+def mend_planner() -> None:
+    planner = routes._Planner
+    routes._GROUNDS = Forgetful()
+    routes.shared_stations, routes.tips = shared_stations, tips
+    if "shared_stations" in planner.plan.__code__.co_names:
+        return
+    planner.plan = rewritten(
+        planner.plan,
+        routes,
+        {
+            "seeds: list[int | None] = [*self._ways_out] if start_station else [*self._joins(self.start)]": (
+                "seeds, joins = shared_stations(self)"
+            ),
+            "joins = [] if _is_station(constructions, self.end) else self._joins(self.end)": "pass",
+        },
+    )
+    planner._route = rewritten(
+        planner._route,
+        routes,
+        {
+            "for piece in {pieces[0], pieces[-1]} if pieces else ():": "for piece in tips(self, pieces):",
+            "turns[grid.track_exit(piece.cell, point)[0]] = way": (
+                "turns.setdefault(grid.track_exit(piece.cell, point)[0], way)"
+            ),
+        },
+    )
+
+
+def shared_stations(planner: routes._Planner) -> tuple[list[int], list[int]]:
+    """The points a route may start from and lead out by. A station both its ends could join is left to one of
+    them, unless they come to it from opposite sides: one it starts or ends at to that end, and one beside both to
+    its end where its start joins something else too, or else to its start."""
+    grid, start, end = planner.constructions.tile_map.grid, planner.start, planner.end
+    from_station, to_station = (routes._is_station(planner.constructions, cell) for cell in (start, end))
+    seeds = [*planner._ways_out] if from_station else planner._joins(start)
+    joins = [] if to_station else planner._joins(end)
+    if from_station:
+        return seeds, [point for point in joins if grid.track_exit(end, point)[0] != start]
+    if to_station:
+        return [point for point in seeds if grid.track_exit(start, point)[0] != end], joins
+    half = len(grid.track_points()) // 2
+    for out in [*joins]:
+        beyond, side = grid.track_exit(end, out)
+        beside = next((point for point in seeds if grid.track_exit(start, point)[0] == beyond), None)
+        if beside is None or not routes._is_station(planner.constructions, beyond):
+            continue
+        if grid.track_exit(start, beside)[1] == (side + half) % (2 * half):
+            continue
+        if len(seeds) > 1:
+            seeds.remove(beside)
+        else:
+            joins.remove(out)
+    return seeds, joins
+
+
+def tips(planner: routes._Planner, pieces: list[Track]) -> list[Track]:
+    """The first and the last piece, the one that has its say first where both could turn one station."""
+    ends_there = routes._is_station(planner.constructions, planner.end)
+    return [*(pieces[-1:] + pieces[:1] if ends_there else pieces[:1] + pieces[-1:])]
 
 
 def spare(

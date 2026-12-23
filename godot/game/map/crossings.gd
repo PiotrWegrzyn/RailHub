@@ -126,13 +126,16 @@ static func _cells_of(span: Dictionary) -> Array:
 	return cells.keys()
 
 
-## The ways of the tracks that leave a bridge's own to its side, in metres on the map.
+## The ways of the tracks that leave a bridge's own to its side, in metres on the map; one going over it on a bridge of its own
+## does not.
 static func _leaving(span: Dictionary, cells: Array, lines: Dictionary) -> Array:
 	var own := _line_of(span)
 	var found := []
 	for cell: Vector2i in cells:
 		var middle := Core.centre(cell) * Core.METRES
 		for piece: Dictionary in lines.get(cell, []):
+			if piece.bed == "bridge" and not lines[cell].any(func(other: Dictionary) -> bool: return other.ends != piece.ends and (other.ends[0] in piece.ends or other.ends[1] in piece.ends)):
+				continue
 			for path: Array in piece.paths:
 				var way := PackedVector3Array()
 				var strays := false
@@ -289,7 +292,8 @@ class Way:
 		foot_to = span.foot_to
 		high = span.high
 		narrow = 0.62 if int(span.width) == 1 else 1.0
-		times = maxi(1, roundi((level_to - level) / (2.0 * HALF)))
+		# over track a span stands above every track it crosses, and one between those
+		times = 2 * span.cells.size() - 1 if span.flyover else maxi(1, roundi((level_to - level) / (2.0 * HALF)))
 		var line: PackedFloat32Array = span.line
 		start = Vector3(line[0], 0, line[1])
 		var far := 0.0
