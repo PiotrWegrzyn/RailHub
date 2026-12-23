@@ -217,7 +217,7 @@ func visit(cell: Variant) -> void:
 func zoom(by: int) -> void:
 	var view := camera()
 	if view != null:
-		view.span = clampf(view.span * pow(ZOOM_STEP, -by), GameView.NEAREST, GameView.FURTHEST)
+		view.span = clampf(view.span * pow(ZOOM_STEP, -by), GameView.NEAREST, view.furthest())
 
 
 ## A tool to build with taken in hand from a window, which makes room for the map and says what to click;

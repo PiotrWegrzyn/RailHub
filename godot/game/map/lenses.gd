@@ -22,6 +22,7 @@ const SPAN := 100.0
 
 var land: MapLand
 var tints: MapTints
+var lots: MapLots
 ## How many pixels there are to each point of the screen.
 var density := 1.0:
 	set(to):
@@ -140,6 +141,8 @@ static func _place(amount: float, most: float) -> float:
 func _show_wires(on: bool) -> void:
 	for one: Node3D in [_dim, _ways, _signs]:
 		one.visible = on
+	# the marks of the land for sale lie over the picture, so they are dimmed on their own
+	lots.modulate = Color.WHITE.lerp(Color(DIMMED, 1.0), DIMMED.a) if on else Color.WHITE
 	if not on:
 		return
 	var told: Dictionary = Core.ask("wires")

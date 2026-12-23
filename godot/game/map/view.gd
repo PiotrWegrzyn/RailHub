@@ -8,6 +8,7 @@ const PITCH := deg_to_rad(35.264)
 ## How much deeper than the plain itself the picture reaches: up to the highest top, and a little below.
 const HIGHEST := 150.0
 const NEAREST := 20.0
+## From how far the player may look at a map that is no bigger than that shows.
 const FURTHEST := 9000.0
 ## How many pixels a second the arrow keys move the map.
 const PACE := 900.0
@@ -81,6 +82,13 @@ func onto_window() -> Transform2D:
 ## How many points of the window up a metre of height shows.
 func rise() -> float:
 	return dots() / density() * cos(PITCH)
+
+
+## From how far the player may look: all of the map shows from there, and a little round it.
+func furthest() -> float:
+	var frame := get_viewport().get_visible_rect().size
+	var across := bounds.size.x * cos(YAW) + bounds.size.y * sin(YAW)
+	return maxf(FURTHEST, 1.1 * across * maxf(sin(PITCH), frame.y / frame.x))
 
 
 func _stand() -> void:
@@ -196,7 +204,7 @@ func _turn(by: float) -> void:
 
 
 func _zoom(by: float, at: Vector2) -> void:
-	var wanted := clampf(span * by, NEAREST, FURTHEST)
+	var wanted := clampf(span * by, NEAREST, furthest())
 	var held := under(at) - _target_now
 	target += held * (1.0 - wanted / span) * (span / _span_now)
 	span = wanted

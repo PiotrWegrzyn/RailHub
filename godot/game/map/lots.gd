@@ -10,6 +10,10 @@ enum Whose { PLAYER, SHOWN, NOBODY }
 ## A chain's links: how long one is and how high the whole chain, in points of the window.
 const LINK := 11.0
 const CHAIN_HIGH := 9.0
+## How far the ends of a link are from its middle, and how far the next but one is, as shares of that.
+const HALF_LINK := 0.55
+const PAIR := 1.6
+const OUTLINE := 1.6
 ## How many of their own dots the picture of two links has for each of those.
 const FINELY := 6
 const STEEL := Color(0.7, 0.72, 0.74)
@@ -18,7 +22,7 @@ const BRASS := Color(0.86, 0.66, 0.32)
 const BRASS_DARK := Color(0.62, 0.45, 0.2)
 const DEAR := Color(0.92, 0.46, 0.36)
 const TAG := Color(0.08, 0.07, 0.06, 0.8)
-const LIGHT := Color(1.0, 0.97, 0.88, 0.09)
+const LIFTED: Shader = preload("res://game/map/lifted.gdshader")
 ## How big a padlock is, as a share of its lot on the window, and the least and the most it is, in points.
 const LOCK_SHARE := 0.16
 const LOCK_LEAST := 18.0
@@ -50,12 +54,18 @@ var _whose := {}
 var _afforded := true
 var _since := 0.0
 var _font: Font = load("res://fonts/Bitter-Bold.ttf")
-var _chain := _links()
+static var _chain := _links()
+var _lifted := Polygon2D.new()
 
 
 func _init() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var light := ShaderMaterial.new()
+	light.shader = LIFTED
+	_lifted.material = light
+	_lifted.show_behind_parent = true
+	add_child(_lifted)
 
 
 ## Asks anew what is for sale.
@@ -169,9 +179,10 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var onto := view.onto_window()
 	var frame := get_viewport_rect().grow(LINK)
-	for one in all:
-		if one == hovered and one.offered:
-			draw_colored_polygon(onto * (one.outline as PackedVector2Array), LIGHT)
+	_lifted.visible = hovered != null and hovered.offered
+	if _lifted.visible:
+		_lifted.polygon = hovered.outline
+		_lifted.transform = onto
 	for side in _sides:
 		_draw_chain(onto * side[0], onto * side[1], frame)
 	for one in all:
@@ -185,7 +196,7 @@ func _draw() -> void:
 			_draw_price(middle + Vector2(0.0, size * 0.55))
 
 
-## Links as long as ever along one side of a lot, only where it is seen.
+## Links about as long as ever, whole ones from corner to corner along one side of a lot, only where it is seen.
 func _draw_chain(from: Vector2, to: Vector2, frame: Rect2) -> void:
 	var long := from.distance_to(to)
 	var way := (to - from) / long
@@ -195,10 +206,11 @@ func _draw_chain(from: Vector2, to: Vector2, frame: Rect2) -> void:
 	var a: Vector2 = seen[0][0]
 	var b: Vector2 = seen[0][-1]
 	var aside := way.orthogonal() * CHAIN_HIGH / 2.0
-	var pair := LINK * 1.6
-	var first := from.distance_to(a) / pair
-	var last := from.distance_to(b) / pair
-	draw_polygon([a + aside, b + aside, b - aside, a - aside], [Color.WHITE], [Vector2(first, 0), Vector2(last, 0), Vector2(last, 1), Vector2(first, 1)], _chain)
+	var end := LINK * HALF_LINK + OUTLINE
+	var pair := (long - 2.0 * end) / maxf(roundf((long - 2.0 * end) / (LINK * PAIR)), 1.0)
+	var begins := (from.distance_to(a) - end) / pair
+	var ends := (from.distance_to(b) - end) / pair
+	draw_polygon([a + aside, b + aside, b - aside, a - aside], [Color.WHITE], [Vector2(begins, 0), Vector2(ends, 0), Vector2(ends, 1), Vector2(begins, 1)], _chain)
 
 
 func _draw_padlock(middle: Vector2, size: float) -> void:
@@ -214,7 +226,7 @@ func _draw_padlock(middle: Vector2, size: float) -> void:
 	draw_style_box(plate, body)
 	var hole := top + Vector2(0.0, size * 0.24)
 	draw_circle(hole, size * 0.08, STEEL_DARK, true, -1.0, true)
-	draw_colored_polygon([hole, hole + Vector2(-0.06, 0.22) * size, hole + Vector2(0.06, 0.22) * size], STEEL_DARK)
+	draw_polyline_colors([hole, hole + Vector2(0.0, 0.22) * size], [STEEL_DARK, STEEL_DARK], size * 0.09, true)
 
 
 func _draw_price(top: Vector2) -> void:
@@ -227,7 +239,7 @@ func _draw_price(top: Vector2) -> void:
 
 ## A picture of two links of a chain side by side, one lying flat and one on its edge.
 static func _links() -> ImageTexture:
-	var wide := roundi(LINK * 1.6 * FINELY)
+	var wide := roundi(LINK * PAIR * FINELY)
 	var high := roundi(CHAIN_HIGH * FINELY)
 	var image := Image.create_empty(wide, high, false, Image.FORMAT_RGBA8)
 	image.fill(Color(STEEL_DARK, 0.0))
@@ -236,9 +248,9 @@ static func _links() -> ImageTexture:
 			var spot := Vector2(x + 0.5, y + 0.5 - high / 2.0) / FINELY
 			var lit := 0.0
 			var dark := 0.0
-			for link: Array in [[0.0, 3.3], [0.8, 1.1], [1.6, 3.3]]:
-				var away := _from_ring(spot - Vector2(LINK * link[0], 0.0), Vector2(LINK * 0.55, link[1]))
-				dark = maxf(dark, clampf((1.6 - away) * FINELY, 0.0, 1.0))
+			for link: Array in [[0.0, 3.3], [PAIR / 2.0, 1.1], [PAIR, 3.3]]:
+				var away := _from_ring(spot - Vector2(LINK * link[0], 0.0), Vector2(LINK * HALF_LINK, link[1]))
+				dark = maxf(dark, clampf((OUTLINE - away) * FINELY, 0.0, 1.0))
 				lit = maxf(lit, clampf((0.8 - away) * FINELY, 0.0, 1.0))
 			if dark > 0.0:
 				image.set_pixel(x, y, Color(STEEL_DARK.lerp(STEEL, lit), maxf(lit, dark * STEEL_DARK.a)))

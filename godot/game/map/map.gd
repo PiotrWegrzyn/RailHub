@@ -80,6 +80,7 @@ func _ready() -> void:
 	marks.land = land
 	tints.land = land
 	lenses.land = land
+	lenses.lots = lots
 	land.lots = lots
 	lenses.tints = tints
 	add_child(land)
