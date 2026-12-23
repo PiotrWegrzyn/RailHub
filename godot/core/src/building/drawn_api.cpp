@@ -51,10 +51,14 @@ std::string stop_across(const Constructions& built, const Grid& grid, const Stat
     return main && stations.level(*main) >= BENT_RAILS_FROM ? "rails" : "sleepers";
 }
 
-Value lines_of(Lines& lines, const Constructions& built, const Grid& grid, const Stations& stations, Cell cell, bool guideways) {
+Value lines_of(Lines& lines, const Constructions& built, const Land& land, const Stations& stations, Cell cell, bool guideways) {
     Shape shape;
     List pieces;
     const std::vector<Lanes> here = lines.at(cell);
+    // How many tracks on rails the piers of a guideway have to stand clear of.
+    int over = 0;
+    if (guideways && !here.empty())
+        for (const Lanes& below : Lines(built, land).at(cell)) over = std::max(over, static_cast<int>(below.piece.width));
     for (std::size_t which = 0; which < here.size(); ++which) {
         const Lanes& one = here[which];
         shape.mix(static_cast<std::uint64_t>(one.piece.width));
@@ -63,7 +67,7 @@ Value lines_of(Lines& lines, const Constructions& built, const Grid& grid, const
         shape.mix(static_cast<std::uint64_t>(one.piece.bed));
         List paths, stops, wired;
         for (std::size_t end = 0; end < 2; ++end) {
-            const std::string stop = stop_across(built, grid, stations, here, which, end, guideways);
+            const std::string stop = stop_across(built, land.grid(), stations, here, which, end, guideways);
             stops.push_back(stop);
             wired.push_back(one.piece.electric && lines.wired_on(one.piece, one.piece.ends[end]));
             shape.mix(stop.size());
@@ -77,11 +81,6 @@ Value lines_of(Lines& lines, const Constructions& built, const Grid& grid, const
                 for (const double part : {spot.x, spot.y, spot.up}) shape.add(part);
             paths.push_back(std::move(spots));
         }
-        // How many tracks on rails its piers have to stand clear of.
-        int over = 0;
-        if (guideways)
-            for (const Track& piece : built.track_at(cell))
-                if (piece.rails) over = std::max(over, static_cast<int>(piece.width));
         shape.mix(static_cast<std::uint64_t>(over));
         pieces.push_back(Dict{{"ends", List{one.piece.ends[0], one.piece.ends[1]}},
                               {"width", static_cast<int>(one.piece.width)},
@@ -122,11 +121,12 @@ Value stop_of(const Constructions& built, const Land& land, const Stations& stat
         const Point b = grid.track_steps()[static_cast<std::size_t>(ends[1])];
         one.set("runs", std::atan2(b.y - a.y, b.x - a.x));
         double out = 0.0;
-        for (const Lanes& lanes : Lines(built, land).at(cell))
-            for (const Path3& path : lanes.paths) {
-                const Spot3 spot = path[path.size() / 2];
-                out = std::max(out, std::hypot(spot.x, spot.y));
-            }
+        for (const bool guideways : {false, true})
+            for (const Lanes& lanes : Lines(built, land, guideways).at(cell))
+                for (const Path3& path : lanes.paths) {
+                    const Spot3 spot = path[path.size() / 2];
+                    out = std::max(out, std::hypot(spot.x, spot.y));
+                }
         one.set("outermost", out);
     }
     return one;
@@ -203,7 +203,7 @@ void Works::enter_drawn(Api& api) {
         Lines lines(game_.built, game_.land, guideways);
         List found;
         over(args, [&](Cell cell) {
-            if (Value one = lines_of(lines, game_.built, game_.land.grid(), stations_, cell, guideways)) found.push_back(std::move(one));
+            if (Value one = lines_of(lines, game_.built, game_.land, stations_, cell, guideways)) found.push_back(std::move(one));
         });
         return found;
     });
@@ -240,7 +240,7 @@ void Works::enter_planned(Api& api) {
         Lines lines(plan->built, game_.land, guideways);
         List laid, standing;
         for (const Cell cell : plan->cells) {
-            if (Value one = lines_of(lines, plan->built, game_.land.grid(), stations_, cell, guideways)) laid.push_back(std::move(one));
+            if (Value one = lines_of(lines, plan->built, game_.land, stations_, cell, guideways)) laid.push_back(std::move(one));
             if (Value stop = stop_of(plan->built, game_.land, stations_, cell)) standing.push_back(std::move(stop));
         }
         List bridges;

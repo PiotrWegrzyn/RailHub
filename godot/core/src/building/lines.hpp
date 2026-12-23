@@ -66,6 +66,7 @@ private:
 
     std::vector<Track> tracks_at(Cell cell) const;
     Track through(Cell stop) const;
+    bool comes_in(Cell stop) const;
     std::vector<Track> joined(Cell cell, int point) const;
     bool is_open(const Track& piece, int point) const;
     Meets meets(const Track& piece, int point) const;

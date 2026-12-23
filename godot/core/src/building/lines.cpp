@@ -219,6 +219,15 @@ Track Lines::through(Cell stop) const {
     return found;
 }
 
+// Whether any track at all comes into a stop, on rails or a guideway.
+bool Lines::comes_in(Cell stop) const {
+    return std::ranges::any_of(built_.station_ends(stop), [&](int point) {
+        const Exit beyond = grid_.track_exit(stop, point);
+        return grid_.contains(beyond.cell) &&
+               std::ranges::any_of(built_.track_at(beyond.cell), [&](const Track& piece) { return piece.ends_at(beyond.point); });
+    });
+}
+
 Lines::Meets Lines::meets(const Track& piece, int point) const {
     const Exit beyond = grid_.track_exit(piece.cell, point);
     if (!grid_.contains(beyond.cell)) return Meets::NOTHING;
@@ -454,13 +463,11 @@ double Lines::rise(const Track& piece, double along, double length) const {
 std::vector<Lanes> Lines::at(Cell cell) {
     std::vector<Track> pieces = tracks_at(cell);
     if (built_.is_stop(cell)) {
+        // Rails lie in a stop no track comes into yet, but not in one only guideways come into.
         const Track own = through(cell);
-        const bool guided = [&] {
-            for (const int point : own.ends)
-                if (!joined(cell, point).empty()) return true;
-            return false;
-        }();
-        pieces = guideways_ && !guided ? std::vector<Track>{} : std::vector<Track>{own};
+        const bool runs_on = std::ranges::any_of(own.ends, [&](int point) { return !joined(cell, point).empty(); });
+        pieces.clear();
+        if (runs_on || (!guideways_ && !comes_in(cell))) pieces.push_back(own);
     }
     std::vector<Lanes> found;
     for (const Track& piece : pieces) {
