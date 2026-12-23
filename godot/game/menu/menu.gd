@@ -19,9 +19,8 @@ const Progress := preload("../windows/tutorial/progress.gd")
 const GAME := "res://game/game.tscn"
 const PICTURE := "res://game/menu/layout.webp"
 const FADES := 0.8
-## How much of the waiting bar is full once the game's pictures and models are read, and once it stands.
+## How much of the waiting bar is full once the game's pictures and models are read.
 const READ := 0.5
-const STANDS := 0.7
 
 var game: Node
 var menu: Control
@@ -81,7 +80,7 @@ func _run_layout() -> void:
 	_layout = Layout.new()
 	add_child(_layout)
 	_held.quality = _layout.quality
-	await _drawn(_layout)
+	await WaitingScreen.drawn(_layout)
 	if times == _put_away_times:
 		create_tween().tween_property(_picture, "modulate:a", 0.0, FADES)
 
@@ -142,18 +141,22 @@ func _begin(doing: String, path: String, more: Dictionary, random_place := false
 	await _read(GAME)
 	game = (load(GAME) as PackedScene).instantiate()
 	game.flags = {"start": path}.merged(more)
+	game.child_entered_tree.connect(_hear)
 	add_child(game)
-	_waiting.share = STANDS
-	var windows: Node = game.parts.get("windows")
-	if windows != null:
-		windows.left.connect(_leave, CONNECT_DEFERRED)
-		windows.load_wanted.connect(_load, CONNECT_DEFERRED)
-	await _drawn(game)
+	_waiting.share = WaitingScreen.STANDS
+	await WaitingScreen.drawn(game)
 	_waiting.share = 1.0
 	await _frames(2)
 	_waiting.finish()
 	_waiting = null
 	Core.act("pause", {"paused": stood})
+
+
+## Listens to the windows of the game in play, which are put up anew once land was bought.
+func _hear(part: Node) -> void:
+	if part.has_signal("load_wanted"):
+		part.left.connect(_leave, CONNECT_DEFERRED)
+		part.load_wanted.connect(_load, CONNECT_DEFERRED)
 
 
 ## The cell with the most people within two cells of it, and of those the one with the most on it.
@@ -213,16 +216,6 @@ func _put_away() -> void:
 func _leave() -> void:
 	_put_away()
 	open_menu()
-
-
-## Waits until a map has drawn what shows of it.
-func _drawn(of: Node) -> void:
-	var times := _put_away_times
-	var map: Node = of.parts.get("map")
-	var since := Time.get_ticks_msec()
-	await _frames(5)
-	while times == _put_away_times and (not map.drawn() if map.has_method("drawn") else Time.get_ticks_msec() - since < 3000):
-		await get_tree().process_frame
 
 
 func _frames(count: int) -> void:

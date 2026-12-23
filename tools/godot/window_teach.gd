@@ -10,6 +10,7 @@ extends "window_hand.gd"
 
 const Spotlight := preload("res://game/windows/kit/spotlight.gd")
 const Progress := preload("res://game/windows/tutorial/progress.gd")
+const BuyingLand := preload("res://game/windows/buying_land.gd")
 
 ## How many times it clicks at one step, and how many seconds it watches, before it gives up.
 const TRIES := 60
@@ -41,6 +42,9 @@ func _play() -> void:
 	var watched := 0.0
 	var over := false
 	while stage.guide != null and stage.guide.progress.step <= last:
+		if not is_instance_valid(_game.parts.windows) or _game.parts.windows != stage:
+			await _put_up_anew()
+			continue
 		var progress: Progress = stage.guide.progress
 		if progress.step != shown:
 			shown = progress.step
@@ -71,6 +75,13 @@ func _play() -> void:
 				break
 	_say("The end")
 	quit()
+
+
+## Waits for the game to stand on its bigger map once land was bought.
+func _put_up_anew() -> void:
+	while root.get_children().any(func(one: Node) -> bool: return one is BuyingLand):
+		await rest(0.5)
+	stage = _game.parts.windows
 
 
 func _picture(name_: String) -> void:
@@ -104,7 +115,10 @@ func _act(progress: Progress) -> bool:
 	framed.erase("tool:" + stage.build.tool)
 	if stage.is_open("shares"):
 		framed.erase("shares")
-	if framed.has("worth"):
+	if stage.is_open("land"):
+		key(KEY_ENTER)
+		await rest(1.0)
+	elif framed.has("worth"):
 		await go_to(Spotlight.piece("worth"))
 		await rest(0.5)
 	elif not framed.is_empty():
@@ -112,7 +126,11 @@ func _act(progress: Progress) -> bool:
 	elif not stage.guide._pointers.marked.is_empty() and not stage.is_open("trains"):
 		var cells: Array = stage.guide._pointers.marked.keys()
 		var begun: Variant = _game.parts.building.from
-		await move(_game.parts.map.view.unproject_position(Core.place(cells[0] if begun == null or begun != cells[0] else cells[-1])))
+		var cell: Vector2i = cells[0] if begun == null or begun != cells[0] else cells[-1]
+		if not stage.guide._pointers.in_sight(cell):
+			stage.go_to(progress.steps.middle_of(cell))
+			await rest(1.0)
+		await move(stage.guide._pointers._at(cell))
 		await rest(0.3)
 		await click(MOUSE_BUTTON_RIGHT if progress.asked().task.contains("Right-click") else MOUSE_BUTTON_LEFT)
 	else:

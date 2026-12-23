@@ -225,7 +225,7 @@ func back() -> void:
 func kept() -> Dictionary:
 	return {"step": step, "finished": finished.keys(), "begun": begun, "start": start, "closed": closed, "shown": shown,
 		"left": null if is_nan(left) else left, "wait": wait, "looking": looking, "by_itself": by_itself,
-		"given": given.keys().map(func(number: int) -> Array: return [number, given[number]]),
+		"moved": [steps.moved.x, steps.moved.y], "given": given.keys().map(func(number: int) -> Array: return [number, given[number]]),
 		"told": told.keys().map(func(number: int) -> Array: return [number, told[number]])}
 
 
@@ -239,6 +239,8 @@ func take_up(from: Dictionary) -> void:
 	wait = from.get("wait", 0.0)
 	looking = from.get("looking", false)
 	by_itself = from.get("by_itself", false)
+	var moved: Array = from.get("moved", [0, 0])
+	steps.move(Vector2i(int(moved[0]), int(moved[1])))
 	for number in from.get("finished", []):
 		finished[int(number)] = true
 	for each in from.get("given", []):
