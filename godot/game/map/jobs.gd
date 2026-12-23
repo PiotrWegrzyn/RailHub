@@ -3,6 +3,9 @@ extends RefCounted
 ## Work done on other threads while the map goes on, a few pieces at once, and what it gives, taken up on
 ## the main one.
 
+## How many pieces of work are under way for everything that has any.
+static var under_way := 0
+
 var _most: int
 var _waiting: Array[Callable] = []
 var _tasks: Array[int] = []
@@ -41,6 +44,7 @@ func taken(most := 1000) -> Array:
 		if not WorkerThreadPool.is_task_completed(task):
 			return true
 		WorkerThreadPool.wait_for_task_completion(task)
+		under_way -= 1
 		return false)
 	_go_on()
 	return found
@@ -56,11 +60,13 @@ func finish() -> void:
 			RenderingServer.force_sync()
 			OS.delay_msec(1)
 		WorkerThreadPool.wait_for_task_completion(task)
+		under_way -= 1
 	_tasks.clear()
 
 
 func _go_on() -> void:
 	while _tasks.size() < _most and not _waiting.is_empty():
+		under_way += 1
 		_tasks.append(WorkerThreadPool.add_task(_run.bind(_waiting.pop_front()), true))
 
 

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <set>
 
+#include "../sums.hpp"
 #include "../tables.hpp"
 #include "../words.hpp"
 #include "looks.hpp"
@@ -38,6 +39,7 @@ void Shown::forget(const Train& train) {
     rails_.forget(train);
     guideways_.forget(train);
     bodies_.erase(&train);
+    heard_.erase(&train);
     std::erase_if(seen_, [&](const Seen& one) { return one.train == &train; });
 }
 
@@ -51,6 +53,7 @@ void Shown::enter(Api& api) {
         if (!found) return {};
         return List{found->at.x * CELL_METRES, found->at.y * CELL_METRES};
     });
+    api.question("train_sounds", [this](const Args&) { return sounds(); });
     api.question("signals", [this](const Args&) -> Value {
         Floats found;
         Ints guided;
@@ -70,7 +73,10 @@ int Shown::look(const std::string& key, Dict about) {
     return it->second;
 }
 
-Value Shown::looks_from(int first) const {
+// The looks from a number on, those of trains yet to be seen too, so that none has to be made ready in
+// the middle of a run.
+Value Shown::looks_from(int first) {
+    for (const auto& train : trains_.all()) body(*train);
     List found;
     for (std::size_t i = static_cast<std::size_t>(std::max(first, 0)); i < looks_.size(); ++i) found.push_back(looks_[i]);
     return found;
@@ -115,11 +121,13 @@ const Shown::Body& Shown::body(const Train& train) {
         const Good good = car.dining ? Good::PASSENGERS : car.good;
         const double length = car_length(good, generation, engine.maglev()) * CELL_METRES - coupling();
         const std::string shown = car.dining ? "dining" : std::string(name_of(car.good));
-        const std::string key = "car/" + shown + "/" + std::to_string(generation) + (car.load > 0 ? "/full" : "/empty") +
-                                (engine.maglev() ? "/" + name : "");
-        add(look(key, Dict{{"part", "car"}, {"good", shown}, {"generation", generation}, {"full", car.load > 0},
-                           {"maglev", engine.maglev()}, {"length", length}}),
-            length);
+        const std::string key = "car/" + shown + "/" + std::to_string(generation) + (engine.maglev() ? "/" + name : "");
+        const auto car_look = [&](bool full) {
+            return look(key + (full ? "/full" : "/empty"), Dict{{"part", "car"}, {"good", shown}, {"generation", generation},
+                                                                {"full", full}, {"maglev", engine.maglev()}, {"length", length}});
+        };
+        const int empty = car_look(false), full = car_look(true);
+        add(car.load > 0 ? full : empty, length);
     }
     for (const Value& one : parts)
         if (one.list()[0].text() == "tail") part(one, index++);
@@ -199,6 +207,25 @@ Value Shown::ridden() {
         for (const Riding::Stand& one : stands)
             parts.push_back(List{one.ahead.x, one.ahead.y, one.behind.x, one.behind.y, one.out});
         found.set(train->name, std::move(parts));
+    }
+    return found;
+}
+
+// What was heard of the trains since this was last asked, and where: the whistle of one setting off, and
+// coins for one paid where it stopped.
+Value Shown::sounds() {
+    List found;
+    const auto sound = [&](const char* name, const Point& at) {
+        found.push_back(Dict{{"sound", name}, {"x", at.x * CELL_METRES}, {"y", at.y * CELL_METRES}});
+    };
+    for (const auto& train : trains_.all()) {
+        const Heard now = {train->path != nullptr, train->arrivals, sum_of(train->cars(), [](const Car& car) { return car.load; })};
+        const auto [it, first] = heard_.try_emplace(train.get(), now);
+        const Heard before = std::exchange(it->second, now);
+        if (first) continue;
+        const bool arrived = now.arrivals != before.arrivals;
+        if (arrived && now.load < before.load && train->came_by) sound("clink", train->came_by->points.back());
+        if (now.moving && (arrived || !before.moving) && train->shed == Shed::NONE) sound("whistle", train->path->points.front());
     }
     return found;
 }

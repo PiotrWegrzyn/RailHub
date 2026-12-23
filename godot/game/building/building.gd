@@ -264,7 +264,7 @@ func _show_reach() -> void:
 	# the stations' own cells stay clear, so that what stands there shows
 	_map.tints.wash("reach", {HANDS_OUT: reach.hands_out, SHARED: reach.shared, OTHERS: reach.others, GATHERS: reach.gathers, Color(0, 0, 0, 0): reach.stations})
 	_map.marks.cells("ring", reach.ring, RING, 0.0, 1.5)
-	_map.marks.each("stations", reach.stations, STATIONS, 0.0, 1.0)
+	_map.marks.each("stations", reach.stations, STATIONS, 1.0)
 
 
 ## The station a cell belongs to, by its platforms and, unless left out, its facilities too.

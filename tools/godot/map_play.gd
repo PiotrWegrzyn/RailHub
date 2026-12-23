@@ -6,7 +6,8 @@ extends SceneTree
 ##       "--steps=take track; point 60,58; click; point 66,55; shot plan; click; wait 0.5; shot laid"
 ##
 ## Steps: take TOOL [name=value …], point COL,ROW, click, right, wheel N, key NAME, view COL,ROW METRES,
-## wait SECONDS, ask NAME, shot NAME, time COL,ROW (how long showing what a click would do takes).
+## lens [NAME [GOOD]], outline COL,ROW …, months N, wait SECONDS, ask NAME, shot NAME, time COL,ROW (how long
+## showing what a click would do takes). --density=2 plays as on a screen with twice as many pixels.
 
 var _game: Node
 var _at := Vector2.ZERO
@@ -19,6 +20,8 @@ func _initialize() -> void:
 
 
 func _play() -> void:
+	await process_frame
+	root.content_scale_factor = float(_game.flags.get("density", "1"))
 	await create_timer(2.5).timeout
 	var tools: Node = _game.parts.building
 	tools.told.connect(func(message: String, ok: bool) -> void: print("TOLD ", "ok  " if ok else "NO  ", message))
@@ -45,7 +48,7 @@ func _do(words: PackedStringArray, tools: Node) -> void:
 			_at = map.view.unproject_position(Core.place(_cell(words[1])))
 			var moved := InputEventMouseMotion.new()
 			moved.position = _at
-			root.push_input(moved)
+			root.push_input(moved, true)
 			await create_timer(0.4).timeout
 			print("NOTE ", tools._note._text.text)
 		"click": await _press(MOUSE_BUTTON_LEFT)
@@ -54,6 +57,11 @@ func _do(words: PackedStringArray, tools: Node) -> void:
 			for k in absi(int(words[1])):
 				await _press(MOUSE_BUTTON_WHEEL_UP if int(words[1]) > 0 else MOUSE_BUTTON_WHEEL_DOWN)
 			await create_timer(0.3).timeout
+		"lens": map.lens(words[1] if words.size() > 1 else "", words[2].replace("_", " ") if words.size() > 2 else "")
+		"outline": map.outline(Array(words.slice(1)).map(_cell))
+		"months":
+			Core.play_months(int(words[1]))
+			await process_frame
 		"key":
 			var key := InputEventKey.new()
 			key.keycode = OS.find_keycode_from_string(words[1])
@@ -87,7 +95,7 @@ func _press(button: MouseButton) -> void:
 		press.position = _at
 		press.pressed = down
 		press.factor = 1.0
-		root.push_input(press)
+		root.push_input(press, true)
 	await create_timer(0.15).timeout
 
 

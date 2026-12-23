@@ -41,17 +41,14 @@ func stand(one: Dictionary) -> void:
 		var level := int(one.level)
 		var model := HOUSES[clampi(level, 1, HOUSES.size()) - 1]
 		var where := Transform3D(turn, middle - front * (out + TRACK_AHEAD))
-		put(cell, Models.mesh(model), where, MapLayers.BODIES)
-		var fine := Models.mesh(model, "fine")
-		if fine != null:
-			put(cell, fine, where, MapLayers.FINE, false)
+		put_model(cell, Models.mesh(model), where, Models.mesh(model, "fine"))
 		places[cell] = {"name": one.get("name", ""), "at": middle, "level": level}
 	elif one.what == "annex" and one.get("facility", "") == "engine shed":
-		put(cell, _house, Transform3D(turn, middle - front * (out + 12.0) + Vector3.UP * SHED.y / 2.0), MapLayers.BODIES)
+		put_model(cell, _house, Transform3D(turn, middle - front * (out + 12.0) + Vector3.UP * SHED.y / 2.0))
 	else:
 		var at := middle - front * (out + 2.0 + PLATFORM.z / 2.0)
-		put(cell, _slab, Transform3D(turn, at + Vector3.UP * PLATFORM.y / 2.0), MapLayers.BODIES)
-		put(cell, _roof, Transform3D(turn, at + Vector3.UP * 4.6), MapLayers.BODIES)
+		put_model(cell, _slab, Transform3D(turn, at + Vector3.UP * PLATFORM.y / 2.0))
+		put_model(cell, _roof, Transform3D(turn, at + Vector3.UP * 4.6))
 
 
 static func _block(size: Vector3, colour: Color) -> Mesh:

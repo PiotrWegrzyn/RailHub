@@ -6,6 +6,11 @@ extends Node3D
 const MARK: Shader = preload("res://game/map/mark.gdshader")
 
 var land: MapLand
+## How many pixels there are to each point of the screen.
+var density := 1.0:
+	set(to):
+		density = to
+		_paint.set_shader_parameter("density", to)
 var _paint := ShaderMaterial.new()
 var _shown := {}
 
@@ -47,13 +52,24 @@ func _mark(drawn: Drawn, inside: Dictionary, colour: Color, wash: float, line: f
 				drawn.line(here + land.corners[k], here + land.corners[(k + 1) % land.sides], line, colour)
 
 
-## Marks cells one by one, each with its own line even where two lie side by side.
-func each(name_: String, all: Array, colour: Color, wash := 0.16, line := 1.6) -> void:
+## Draws a line round each of many cells, even where two lie side by side.
+func each(name_: String, all: Array, colour: Color, line := 1.6) -> void:
 	clear(name_)
+	if all.is_empty():
+		return
 	var drawn := Drawn.new()
-	for cell: Vector2i in all:
-		_mark(drawn, {land.index_of(cell): true}, colour, wash, line)
-	_show(name_, drawn)
+	for k in land.sides:
+		drawn.line(land.corners[k], land.corners[(k + 1) % land.sides], line, colour)
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = drawn.mesh()
+	many.instance_count = all.size()
+	for i in all.size():
+		var at := land.centres[land.index_of(all[i])]
+		many.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(at.x, 0, at.y)))
+	var one := MultiMeshInstance3D.new()
+	one.multimesh = many
+	_put(name_, one)
 
 
 ## Lines from place to place, in metres, `wide` pixels to each side.
@@ -83,7 +99,11 @@ func _show(name_: String, drawn: Drawn) -> void:
 	if drawn.verts.is_empty():
 		return
 	var one := MeshInstance3D.new()
-	one.mesh = MapLand._mesh(drawn.verts, drawn.normals, drawn.uvs, drawn.index, drawn.colours)
+	one.mesh = drawn.mesh()
+	_put(name_, one)
+
+
+func _put(name_: String, one: GeometryInstance3D) -> void:
 	one.material_override = _paint
 	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(one)
@@ -110,3 +130,6 @@ class Drawn:
 			for side: float in [-1.0, 1.0]:
 				add(end, Vector3(aside.x, 0, aside.y) * side, Vector2(side, wide), colour)
 		index.append_array([first, first + 1, first + 2, first + 1, first + 3, first + 2])
+
+	func mesh() -> ArrayMesh:
+		return MapLand._mesh(verts, normals, uvs, index, colours)

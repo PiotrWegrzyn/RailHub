@@ -80,9 +80,14 @@ func seen() -> Rect2:
 	return found
 
 
+## How many pixels there are to each point of the screen, by which the windows and the pointer go.
+func density() -> float:
+	return get_window().content_scale_factor
+
+
 ## How many pixels a metre is.
 func dots() -> float:
-	return get_viewport().get_visible_rect().size.y / size
+	return get_viewport().get_visible_rect().size.y * density() / size
 
 
 func _process(delta: float) -> void:
