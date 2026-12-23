@@ -122,7 +122,7 @@ func _plate() -> PanelContainer:
 	label.mouse_filter = MOUSE_FILTER_IGNORE
 	made.add_child(label)
 	made.hide()
-	add_child(made)
+	stage.plates.add_child(made)
 	return made
 
 

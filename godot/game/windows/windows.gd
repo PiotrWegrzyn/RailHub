@@ -145,7 +145,7 @@ func _mark_shown() -> void:
 		_tools.opened = station
 	_map.select(cell)
 	if "quiet" in _tools:
-		_tools.quiet = is_open("trains") or is_open("boards")
+		_tools.quiet = covers_map()
 		_tools.side_taken = (PLACES + (["search"] as Array[String])).any(is_open)
 		_tools.strip_ends = bar.board_left()
 
