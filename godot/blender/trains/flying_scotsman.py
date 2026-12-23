@@ -18,7 +18,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from engine_parts import (
     Motion,
     arched_name,
-    axlebox,
     backhead,
     brakes,
     cab_floor,
@@ -35,6 +34,7 @@ from steam_parts import (
     buffer,
     clad_cylinder,
     door_straps,
+    gresley_frame,
     head_lamp,
     lined_band,
     plug,
@@ -56,7 +56,7 @@ from train_kit import (
     rounded,
     spaced,
 )
-from train_parts import heads, hose, joint, leaf_spring, lined, nut, screw_coupling, side, standpipe
+from train_parts import heads, hose, joint, lined, nut, screw_coupling, side, standpipe
 
 GREEN = Paint((102, 156, 68), "gloss")
 BLACK = Paint((40, 40, 44), "gloss")
@@ -612,43 +612,6 @@ def engine() -> Train:
 WHEELS = (2.669, 1.05, -0.639, -2.268)
 
 
-def _tender_frame(t: Train) -> None:
-    """The deep plates outside her tender's wheels, cut out between the axles, with their boxes, springs and brake rods."""
-    holes = [
-        rounded([(x - 0.42, 0.84), (x + 0.42, 0.84), (x + 0.36, 1.12), (x - 0.36, 1.12)], 0.09, 4)
-        for x in (1.86, 0.205, -1.4535)
-    ]
-    foot = [(-2.98, 0.98), (-2.7, 0.78)]
-    for x in reversed(WHEELS):
-        foot += [
-            (x - 0.36, 0.76),
-            (x - 0.24, 0.42),
-            (x - 0.2, 0.42),
-            (x - 0.2, 0.9),
-            (x + 0.2, 0.9),
-            (x + 0.2, 0.42),
-            (x + 0.24, 0.42),
-            (x + 0.36, 0.76),
-        ]
-    foot += [(3.1, 0.78), (3.45, 0.98), (3.45, 1.22), (-2.98, 1.22)]
-    with t.both_sides():
-        t.sheet("side", foot, (1.2, 1.232), FRAME, holes, bevel=0.004)
-        with t.fine():
-            heads(
-                t,
-                spaced((-2.9, 1.232, 1.18), (3.38, 1.232, 1.18), 0.16),
-                (0, 1, 0),
-                FRAME.shaded(1.4),
-                0.012,
-            )
-        for x in WHEELS:
-            axlebox(t, x, 0.61, (1.19, 1.39), 0.34, 0.36, FRAME)
-            leaf_spring(t, x, (1.26, 1.345), 1.02, 0.5, (0.76, 0.99), FRAME, leaves=9)
-            for u in (-0.5, 0.5):
-                t.box((x + u - 0.02, x + u + 0.02), (1.23, 1.36), (0.98, 1.1), FRAME, 0.005)
-        t.tube((-2.8, 1.12, 0.3), (2.9, 1.12, 0.3), 0.02, FORGED, 8)
-
-
 def tender() -> Train:
     """Her eight-wheeled tender with the corridor through it."""
     t, old = Train(), Old("tnd_flying_scotsman")
@@ -703,7 +666,7 @@ def tender() -> Train:
             )
             for x in (b + 0.03,):
                 t.tube((x, s * 1.33, 1.31), (x, s * 1.33, 3.5), 0.017, STEEL, 10)
-    _tender_frame(t)
+    gresley_frame(t, WHEELS, (-2.98, 3.45), FRAME)
     for x in WHEELS:
         t.wheels(x, 0.61, GREEN, 10, TREAD, TREAD, spoke=(0.055, 0.04), boss=0.12, sides=44)
 
