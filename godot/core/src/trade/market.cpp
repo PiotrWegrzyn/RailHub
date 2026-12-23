@@ -1,6 +1,7 @@
 #include "market.hpp"
 
 #include <algorithm>
+#include <span>
 #include <utility>
 
 #include "../tables.hpp"
@@ -97,7 +98,7 @@ const Market::Pattern& Market::pattern(BuildingKind kind, const Kinds& kinds) {
 
 bool Market::lay_out(const Constructions& built, const Kinds& kinds, const Ports& ports, int year, bool new_month) {
     const bool as_it_was = version_ == built.version() && year_ == year;
-    if (as_it_was && (!new_month || ports.all().empty())) return false;
+    if (as_it_was && (!new_month || turn_ports(kinds, ports))) return false;
     if (year_ != year) patterns_ = {};
     version_ = built.version();
     year_ = year;
@@ -113,7 +114,7 @@ bool Market::lay_out(const Constructions& built, const Kinds& kinds, const Ports
         makers[good].clear();
         sellers[good].clear();
     }
-    for (const BuildingKind kind : all_of<BuildingKind>()) works[kind].clear();
+    for (const BuildingKind kind : all_of<BuildingKind>()) of_kind[kind].clear();
     posts_.clear();
     first_on_.assign(static_cast<std::size_t>(spots()), -1);
     groups.reserve(before.groups.size());
@@ -143,47 +144,78 @@ bool Market::lay_out(const Constructions& built, const Kinds& kinds, const Ports
 
 void Market::add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports) {
     const int at = size_of(groups);
-    Group group;
+    Group& group = groups.emplace_back();
     group.kind = kind;
     group.cell = cell;
     group.spot = spot(cell);
     group.count = count;
     group.rules = &kinds.of(kind, year_);
-    group.wants.first = size_of(wants);
-    group.makes.first = size_of(makes);
-    const Pattern& each = pattern(kind, kinds);
-    for (Want want : each.wants) {
-        want.month *= count;
-        want.most *= count;
-        want.bonus *= count;
-        wants.push_back(want);
-    }
-    for (Make make : each.makes) {
-        make.most *= count;
-        makes.push_back(make);
-    }
-    if (is_port(kind)) add_port(group, ports);
-    group.wants.last = size_of(wants);
-    group.makes.last = size_of(makes);
+    fill(group, kinds, ports, wants, makes);
     for (int i = group.wants.first; i < group.wants.last; ++i) wants[i].group = at;
     for (int i = group.makes.first; i < group.makes.last; ++i) makes[i].group = at;
     if (first_on_[group.spot] < 0) first_on_[group.spot] = at;
-    if (group.rules->making) works[kind].push_back(at);
-    groups.push_back(group);
-    list(groups.back());
+    of_kind[kind].push_back(at);
+    list(group);
 }
 
-void Market::add_port(Group& group, const Ports& ports) {
-    const auto first = static_cast<std::size_t>(group.wants.first);
-    const auto want = [&](Need need) -> Want& {
-        Want& found = found_or_added(wants, first, need, &Want::need);
-        found.asks = true;
-        return found;
-    };
-    for (const auto& [need, amount] : ports.takes_at(group.cell)) want(need).month += group.count * amount;
-    for (const auto& [need, amount] : ports.stores_at(group.cell)) want(need).more += group.count * amount;
-    for (const auto& [good, amount] : ports.gives_at(group.cell))
-        found_or_added(makes, static_cast<std::size_t>(group.makes.first), good, &Make::good).most = group.count * amount;
+void Market::fill(Group& group, const Kinds& kinds, const Ports& ports, std::vector<Want>& taken, std::vector<Make>& made) {
+    group.wants.first = size_of(taken);
+    group.makes.first = size_of(made);
+    const Pattern& each = pattern(group.kind, kinds);
+    for (Want want : each.wants) {
+        want.month *= group.count;
+        want.most *= group.count;
+        want.bonus *= group.count;
+        taken.push_back(want);
+    }
+    for (Make make : each.makes) {
+        make.most *= group.count;
+        made.push_back(make);
+    }
+    if (is_port(group.kind)) {
+        const auto want = [&](Need need) -> Want& {
+            Want& found = found_or_added(taken, static_cast<std::size_t>(group.wants.first), need, &Want::need);
+            found.asks = true;
+            return found;
+        };
+        for (const auto& [need, amount] : ports.takes_at(group.cell)) want(need).month += group.count * amount;
+        for (const auto& [need, amount] : ports.stores_at(group.cell)) want(need).more += group.count * amount;
+        for (const auto& [good, amount] : ports.gives_at(group.cell))
+            found_or_added(made, static_cast<std::size_t>(group.makes.first), good, &Make::good).most = group.count * amount;
+    }
+    group.wants.last = size_of(taken);
+    group.makes.last = size_of(made);
+}
+
+bool Market::turn_ports(const Kinds& kinds, const Ports& ports) {
+    std::vector<Want> taken;
+    std::vector<Make> made;
+    for (const auto& [cell, port] : ports.all()) {
+        const Group& group = *find(*ports.kind_at(cell), cell);
+        Group now = group;
+        fill(now, kinds, ports, taken, made);
+        const auto taken_now = std::span(taken).subspan(static_cast<std::size_t>(now.wants.first));
+        const auto made_now = std::span(made).subspan(static_cast<std::size_t>(now.makes.first));
+        const auto taken_before = std::span(wants).subspan(static_cast<std::size_t>(group.wants.first), taken_now.size());
+        const auto made_before = std::span(makes).subspan(static_cast<std::size_t>(group.makes.first), made_now.size());
+        if (group.wants.last - group.wants.first != size_of(taken_now) || group.makes.last - group.makes.first != size_of(made_now) ||
+            !std::ranges::equal(taken_now, taken_before, {}, &Want::need, &Want::need) ||
+            !std::ranges::equal(made_now, made_before, {}, &Make::good, &Make::good))
+            return false;
+        for (std::size_t i = 0; i < taken_now.size(); ++i) {
+            taken_before[i].month = taken_now[i].month;
+            taken_before[i].more = taken_now[i].more;
+        }
+        for (std::size_t i = 0; i < made_now.size(); ++i) made_before[i].most = made_now[i].most;
+        const Slice here = groups_at(cell);
+        for (const Make& make : made_before) {
+            double& most = sellers[make.good][make.seller].most;
+            most = 0.0;
+            for (int g = here.first; g < here.last; ++g)
+                if (const Make* one = make_of(groups[g], make.good)) most += one->most;
+        }
+    }
+    return true;
 }
 
 // Counts a group's cell among those wanting what it takes and making what it does.

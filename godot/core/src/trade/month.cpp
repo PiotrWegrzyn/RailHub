@@ -140,7 +140,7 @@ void MonthOfTrade::offer(Make& make, double amount) {
 }
 
 void MonthOfTrade::produce(BuildingKind kind) {
-    for (const int at : market_.works[kind]) {
+    for (const int at : market_.of_kind[kind]) {
         const Group& group = market_.groups[at];
         for (int i = group.wants.first; i < group.wants.last; ++i) scratch_[market_.wants[i].need] = market_.wants[i].stock;
         Made made = made_of(*group.rules->making, group.count, scratch_);
