@@ -122,6 +122,11 @@ static func _chance(p: Vector2) -> float:
 	return absf(fmod(sin(p.x * 12.9898 + p.y * 78.233) * 43758.5453, 1.0))
 
 
+## The part of the plain the map takes, in metres.
+func bounds() -> Rect2:
+	return Rect2(centres[0], centres[many - 1] - centres[0])
+
+
 func index_of(cell: Vector2i) -> int:
 	return cell.y * cols + cell.x
 

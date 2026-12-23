@@ -6,6 +6,8 @@ extends Node3D
 ## How long models keep their full shape as they grow small: what the importer makes of them loses its edges soon.
 const WHOLE := 12.0
 
+## How far it all shows through, for what is only planned: 0 for what stands.
+var see_through := 0.0
 var _by_cell := {}
 var _world: RID
 
@@ -26,6 +28,11 @@ func clear(cell: Variant) -> void:
 		_by_cell.erase(cell)
 
 
+func clear_all() -> void:
+	for cell: Variant in _by_cell.keys():
+		clear(cell)
+
+
 func cells() -> Array:
 	return _by_cell.keys()
 
@@ -36,7 +43,9 @@ func put(cell: Variant, base: Resource, where: Transform3D, layer: int, shade :=
 	RenderingServer.instance_set_transform(one, where)
 	RenderingServer.instance_set_layer_mask(one, layer)
 	RenderingServer.instance_geometry_set_lod_bias(one, WHOLE)
-	if not shade:
+	if see_through > 0.0:
+		RenderingServer.instance_geometry_set_transparency(one, see_through)
+	if not shade or see_through > 0.0:
 		RenderingServer.instance_geometry_set_cast_shadows_setting(one, RenderingServer.SHADOW_CASTING_SETTING_OFF)
 	if material != null:
 		RenderingServer.instance_geometry_set_material_override(one, material.get_rid())
