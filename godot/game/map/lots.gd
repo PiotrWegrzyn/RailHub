@@ -158,6 +158,14 @@ func whose(place: Vector2) -> Whose:
 	return _whose.get(number_at(place), Whose.NOBODY)
 
 
+## Why a lot only shown is not for sale, in words.
+func closed_for(lot: Vector2i) -> String:
+	for step: Vector2i in [Vector2i(1, 0), Vector2i(1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(-1, 1), Vector2i(0, 1)]:
+		if _whose.get(lot + step) == Whose.PLAYER:
+			return "This land isn't for sale yet."
+	return "Only land beside yours is for sale."
+
+
 ## The part of the plain the lots take, in metres.
 func bounds() -> Rect2:
 	var found := Rect2()
