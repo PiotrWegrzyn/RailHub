@@ -1,7 +1,7 @@
 ## Asks to confirm buying a lot of land beside the map.
 extends "kit/window.gd"
 
-## What the map tells of the lot clicked: {lot, price}
+## What the map tells of the lot clicked.
 var lot: Variant = null
 var price := 0.0
 
@@ -27,5 +27,5 @@ func build(ui: Rows) -> void:
 
 
 func _buy() -> void:
-	stage.act("buy_land", {"lot": lot})
+	stage.land_wanted.emit(lot)
 	close()
