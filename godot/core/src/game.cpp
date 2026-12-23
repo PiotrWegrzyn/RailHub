@@ -62,6 +62,11 @@ Game::~Game() {
     while (!modules_.empty()) modules_.pop_back();
 }
 
+std::size_t Game::next_kind() {
+    static std::size_t known = 0;
+    return known++;
+}
+
 Value Game::save() const {
     Dict start = {{"title", title}, {"land", land.start()}, {"built", built.start()}, {"clock", clock.start()}};
     start.set("waiting", listed(due_, [](int month) { return month; }));

@@ -64,7 +64,7 @@ public:
     std::vector<const Engine*> on_sale() const;
     // Of those the newest two of each line on each kind of track, which the player is shown first.
     std::vector<const Engine*> newest_engines() const;
-    std::vector<const Engine*> upgrades(const Train& train) const;
+    std::vector<const Engine*> upgrades(const Engine& engine) const;
 
     // Buys a train to run a schedule, or a new one of its own; nothing without the cash.
     Train* buy(const Engine& engine, Schedule* schedule = nullptr);
