@@ -9,9 +9,13 @@ const WORN: Shader = preload("res://game/map/worn.gdshader")
 const UP := 0.03
 ## From how many pixels a metre what stands in streets shows at all.
 const THINGS_FROM := 0.5
-## How many cells across and down models are stood at once, and for how many microseconds of each frame.
+## How many cells across and down models are stood at once, and for how many microseconds of each frame; and for how
+## many what threads have made is put up.
 const PATCH := 4
 const STOOD_FOR := 4000
+const SHOWN_FOR := 3000
+## What there is to do for a chunk: its ground, all that stands on it, or only the pictures of that anew.
+enum { GROUND, THINGS, PICTURES }
 ## How far trees keep from the middle of a street, in metres, and in how many steps along it that is looked after.
 const FREE := 8.5
 const FREE_ALONG := 6
@@ -30,11 +34,18 @@ var _models := MapThings.new()
 var _works := MapThings.new()
 var _grounds := {}
 var _worn := {}
-## Chunks whose ground is laid, those whose things are put up, with what those are, and those that are to be, the
-## nearest last: [chunk, whether its things].
+## Chunks whose ground is laid, those whose things are put up, with what those are, and what is to be done, the most
+## pressing last: [chunk, what].
 var _laid := {}
 var _dressed := {}
 var _wanted: Array[Array] = []
+## Chunks put up without some of their pictures, and how many lots of those had been taken by then.
+var _lacking := {}
+## What is under way, so that nothing older comes in after it.
+var _in_hand := {}
+## The part of the map last looked at, and how many pixels a metre was then.
+var _seen := Rect2()
+var _seen_dots := 0.0
 var _jobs := MapJobs.new()
 ## Patches of cells whose models stand, and whether as things are now; and those to be stood, the nearest last.
 var _stood := {}
@@ -52,7 +63,7 @@ func _init() -> void:
 	_sheet.size = Vector2(2.0, 2.0)
 	for part: Node in [_crowd, _models, _works]:
 		add_child(part)
-	_crowd.taken.connect(_arrange_again)
+	_crowd.taken.connect(func() -> void: look_at_part(_seen, _seen_dots))
 	StreetModels.ask()
 
 
@@ -74,17 +85,23 @@ func prepare(over: MapLand, trees: MapWoods, pictures: Cards) -> void:
 			_first_corner = k
 
 
-## Lays the chunks that lie in a part of the map, in metres, at so many pixels a metre.
+## Lays the chunks that lie in a part of the map, in metres, at so many pixels a metre: first all of their ground, then
+## what stands there, then the pictures some had to do without.
 func look_at_part(part: Rect2, dots: float) -> void:
+	_seen = part
+	_seen_dots = dots
 	_wanted.clear()
 	var chunks := land.chunks_in(part)
 	if dots >= THINGS_FROM:
 		for key in chunks:
+			if _dressed.has(key) and _lacking.get(key, _crowd.lots) < _crowd.lots:
+				_wanted.append([key, PICTURES])
+		for key in chunks:
 			if not _dressed.has(key):
-				_wanted.append([key, true])
+				_wanted.append([key, THINGS])
 	for key in chunks:
 		if not _laid.has(key):
-			_wanted.append([key, false])
+			_wanted.append([key, GROUND])
 
 
 ## Stands the models of the cells in a part of the map, in metres, and takes away those far from it; none for a part
@@ -183,23 +200,44 @@ func done() -> bool:
 func _process(_delta: float) -> void:
 	if not StreetModels.ready():
 		return
+	var put_off: Array[Array] = []
 	while not _wanted.is_empty() and _jobs.room() > 0:
 		var next: Array = _wanted.pop_back()
-		var key: Vector2i = next[0]
-		var block := land.block_of(key)
-		if next[1]:
-			var told := _things_in(block)
-			_dressed[key] = _standing(told.things)
-			_want_pictures(_dressed[key])
-			_jobs.start(_dress.bind(key, told, _dressed[key], _crowd.known))
+		if _in_hand.has([next[0], next[1] == GROUND]):
+			put_off.append(next)
 		else:
-			_laid[key] = true
-			_jobs.start(_lay.bind(key, asks.call([block.position.y, block.end.y], [block.position.x, block.end.x], true)))
-	for made: Dictionary in _jobs.taken(1):
-		_show(made)
+			_begin(next[0], next[1])
+	put_off.reverse()
+	_wanted.append_array(put_off)
 	var began := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - began < SHOWN_FOR:
+		var made := _jobs.taken(1)
+		if made.is_empty():
+			break
+		_in_hand.erase([made[0].chunk, made[0].has("ground")])
+		_show(made[0])
+	began = Time.get_ticks_usec()
 	while not _near.is_empty() and Time.get_ticks_usec() - began < STOOD_FOR:
 		_stand(_near.pop_back())
+
+
+func _begin(key: Vector2i, what: int) -> void:
+	var block := land.block_of(key)
+	if what == GROUND:
+		_laid[key] = true
+		var told: Dictionary = asks.call([block.position.y, block.end.y], [block.position.x, block.end.x], true)
+		if told.cells.is_empty() and not _grounds.has(key):
+			return
+		_jobs.start(_lay.bind(key, told))
+	elif what == THINGS:
+		var told := _things_in(block)
+		_dressed[key] = _standing(told.things)
+		_ask_for_pictures(key)
+		_jobs.start(_dress.bind(key, told, _dressed[key], _crowd.known))
+	else:
+		_ask_for_pictures(key)
+		_jobs.start(_arrange.bind(key, _dressed[key], _crowd.known))
+	_in_hand[[key, what == GROUND]] = true
 
 
 func _exit_tree() -> void:
@@ -226,20 +264,17 @@ static func _standing(things: Dictionary) -> Dictionary:
 	return found
 
 
-func _want_pictures(things: Dictionary) -> void:
-	for name_: String in things:
+## Has the pictures taken that what stands in a chunk still lacks.
+func _ask_for_pictures(key: Vector2i) -> void:
+	_lacking.erase(key)
+	for name_: String in _dressed[key]:
 		var turned := {}
-		var all: PackedFloat32Array = things[name_]
+		var all: PackedFloat32Array = _dressed[key][name_]
 		for k in range(2, all.size(), 3):
 			turned[roundi(all[k])] = true
 		for turn: int in turned:
-			_crowd.want(name_, turn)
-
-
-## Chunks that had to do without some pictures are arranged anew, now that those are there.
-func _arrange_again() -> void:
-	for key: Vector2i in _dressed:
-		_jobs.start(_arrange.bind(key, _dressed[key], _crowd.known))
+			if not _crowd.has_or_wants(name_, turn):
+				_lacking[key] = _crowd.lots
 
 
 ## Shows what a thread made of a chunk in place of what was shown of it.
