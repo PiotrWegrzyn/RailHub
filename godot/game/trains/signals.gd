@@ -20,14 +20,21 @@ const STEEL := Color(0.45, 0.47, 0.48)
 const MASTS_FROM := 0.5
 const ASKS := 0.1
 
+## How many more masts than stand there is room for before all have to be put up anew.
+const SPARE := 64
+
 var _version := -1
 var _masts: Array[Transform3D] = []
+## By mast: 0 for a semaphore, 1 for colour lights and -1 where one is gone and its number free.
 var _guided := PackedInt32Array()
 var _clear := PackedInt32Array()
 var _risen := PackedFloat32Array()
+## What stands at every mast that wants it, each [MultiMesh, which].
+var _standing := []
 var _arms: Array[MultiMesh] = []
 var _lamps: Array[MultiMesh] = []
 var _fine: Array[Node3D] = []
+var _room := 0
 var _asked := 0.0
 
 
@@ -40,8 +47,8 @@ func look(dots: float) -> void:
 func _process(delta: float) -> void:
 	var version: int = Core.ask("versions").railway
 	if version != _version:
+		_put_up(_version)
 		_version = version
-		_put_up()
 	if not visible or _masts.is_empty():
 		return
 	_asked += delta
@@ -54,25 +61,40 @@ func _process(delta: float) -> void:
 			_show(k)
 
 
-func _put_up() -> void:
+## Puts up the masts that stand otherwise than at a state of the track, -1 for all.
+func _put_up(since: int) -> void:
+	var told: Dictionary = Core.ask("signals", {"version": since})
+	var many: int = told.count
+	if many > _room:
+		_make_room(many + SPARE)
+		told = Core.ask("signals", {"version": -1})
+	_clear = Core.ask("signals_clear")
+	_masts.resize(many)
+	_guided.resize(many)
+	_risen.resize(many)
+	for one: Array in _standing:
+		one[0].visible_instance_count = many
+	var at: PackedFloat32Array = told.masts
+	for n: int in told.changed.size():
+		var k: int = told.changed[n]
+		var i := 5 * n
+		var x := Vector3(at[i + 3], 0.0, at[i + 4])
+		_guided[k] = told.guided[n]
+		_risen[k] = _clear[k]
+		_masts[k] = (Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), Vector3(at[i], at[i + 2], at[i + 1])) if _guided[k] >= 0
+				else Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+		for one: Array in _standing:
+			one[0].set_instance_transform(k, _masts[k] if one[1].call(k) else Transform3D(Basis.from_scale(Vector3.ZERO), _masts[k].origin))
+		_show(k)
+
+
+func _make_room(many: int) -> void:
 	for node in get_children():
 		remove_child(node)
 		node.queue_free()
-	_masts.clear()
-	_arms.clear()
-	_lamps.clear()
-	_fine.clear()
-	var told: Dictionary = Core.ask("signals")
-	_guided = told.guided
-	var at: PackedFloat32Array = told.masts
-	for k in _guided.size():
-		var i := 5 * k
-		var x := Vector3(at[i + 3], 0.0, at[i + 4])
-		_masts.append(Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), Vector3(at[i], at[i + 2], at[i + 1])))
-	_clear = Core.ask("signals_clear")
-	_risen = PackedFloat32Array(Array(_clear))
-	if _masts.is_empty():
-		return
+	for each: Array in [_standing, _arms, _lamps, _fine]:
+		each.clear()
+	_room = many
 	var on_rails := func(k: int) -> bool: return _guided[k] == 0
 	for part: String in ["body", "fine"]:
 		_many(TrainModels.mesh("semaphore", part), part == "fine", on_rails)
@@ -80,12 +102,10 @@ func _put_up() -> void:
 		if arm != null:
 			_arms.append(_many(arm, part == "fine", on_rails))
 	_many(_post(), false, func(k: int) -> bool: return _guided[k] == 1)
-	_many(_bracket(), false, func(k: int) -> bool: return _masts[k].origin.y > 0.1)
+	_many(_bracket(), false, func(k: int) -> bool: return _guided[k] >= 0 and _masts[k].origin.y > 0.1)
 	for glow: bool in [false, true]:
-		_lamps.append(_many(_lamp(glow), false, func(_k: int) -> bool: return true, true))
+		_lamps.append(_many(_lamp(glow), false, func(k: int) -> bool: return _guided[k] >= 0, true))
 		(get_child(-1) as MultiMeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for k in _masts.size():
-		_show(k)
 
 
 func _lamp(glow: bool) -> Mesh:
@@ -99,15 +119,14 @@ func _lamp(glow: bool) -> Mesh:
 	return quad
 
 
-## One of a mesh at every mast that wants it, by its number; out of sight at the others.
+## Room for one of a mesh at every mast that wants it, by its number.
 func _many(mesh: Mesh, fine: bool, wanted: Callable, coloured := false) -> MultiMesh:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
 	many.use_colors = coloured
 	many.mesh = mesh
-	many.instance_count = _masts.size()
-	for k in _masts.size():
-		many.set_instance_transform(k, _masts[k] if wanted.call(k) else Transform3D(Basis.from_scale(Vector3.ZERO), _masts[k].origin))
+	many.instance_count = _room
+	_standing.append([many, wanted])
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = many
 	if fine:
@@ -118,6 +137,8 @@ func _many(mesh: Mesh, fine: bool, wanted: Callable, coloured := false) -> Multi
 
 
 func _show(k: int) -> void:
+	if _guided[k] < 0:
+		return
 	var up := smoothstep(0.0, 1.0, _risen[k])
 	if _guided[k] == 0:
 		var turned := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-Trial.RISES * up)), Vector3.UP * Trial.ARM_AT)

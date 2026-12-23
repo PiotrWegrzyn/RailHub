@@ -20,7 +20,8 @@ sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE)]
 
 from compare import RAILCORE, parted
 
-NOTES = sorted(f"note_{path.stem}" for path in (HERE / "notes").glob("*.py"))
+# The core's own, too: where signals stand, which it works out again only near what changed.
+NOTES = [*sorted(f"note_{path.stem}" for path in (HERE / "notes").glob("*.py")), "note_signals"]
 # What buildings got and made last month is only shown, and saved in half as many digits.
 ROUNDED = {"note_works": 1e-4, "note_ports": 1e-4}
 FRAMES = 300
@@ -31,7 +32,10 @@ type Call = list[Any]
 
 def railcore(start: Path, *args: object) -> list[Any]:
     done = subprocess.run(
-        [RAILCORE, start, "--frames", str(FRAMES), *map(str, args)], capture_output=True, text=True
+        [RAILCORE, start, "--frames", str(FRAMES), *map(str, args)],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     if done.returncode < 0:
         raise BrokenPipeError(f"broke down on {start.name}: signal {-done.returncode}")
@@ -60,27 +64,45 @@ class Orders:
             return rng.choice(schedules)["id"]
 
         orders: dict[str, Any] = {
-            "bulldoze": lambda: {"cell": rng.choice([rng.choice(served), near(rng.choice(served), 3)])},
+            "bulldoze": lambda: {
+                "cell": rng.choice([rng.choice(served), near(rng.choice(served), 3)])
+            },
             "move_station": lambda: {
-                "station": rng.choice(served), "cell": near(rng.choice(served), 4), "ends": None,
+                "station": rng.choice(served),
+                "cell": near(rng.choice(served), 4),
+                "ends": None,
             },
             "build_station": lambda: {"cell": near(rng.choice(served), 4), "ends": None},
             "upgrade_station": lambda: {"station": rng.choice(served)},
             "add_facility": lambda: {
-                "station": (by := rng.choice(served)), "cell": near(by, 2), "facility": "engine shed", "ends": None,
+                "station": (by := rng.choice(served)),
+                "cell": near(by, 2),
+                "facility": "engine shed",
+                "ends": None,
             },
             "lay_track": lambda: {
-                "from": (end := rng.choice(served)), "to": near(end, 7), "electric": rng.random() < 0.2,
-                "width": rng.choice(["single", "double", "quadruple"]), "maglev": False, "bridge": None,
+                "from": (end := rng.choice(served)),
+                "to": near(end, 7),
+                "electric": rng.random() < 0.2,
+                "width": rng.choice(["single", "double", "quadruple"]),
+                "maglev": False,
+                "bridge": None,
             },
             "sell_trains": lambda: {"trains": [rng.choice(trains)["id"]]},
             "buy_train": lambda: {"engine": rng.choice(sale["on_sale"]), "schedule": schedule()},
-            "swap_engine": lambda: {"trains": [rng.choice(trains)["id"]], "engine": rng.choice(sale["on_sale"])},
+            "swap_engine": lambda: {
+                "trains": [rng.choice(trains)["id"]],
+                "engine": rng.choice(sale["on_sale"]),
+            },
             "join_schedule": lambda: {"train": rng.choice(trains)["id"], "schedule": schedule()},
             "add_stop": lambda: {"schedule": schedule(), "cell": rng.choice(cells)},
             "remove_stop": lambda: {"schedule": schedule(), "stop": rng.randint(0, 2)},
             "clear_cars": lambda: {"schedule": schedule(), "stop": rng.randint(0, 1)},
-            "wait_for_all": lambda: {"schedule": schedule(), "stop": rng.randint(0, 1), "on": rng.random() < 0.5},
+            "wait_for_all": lambda: {
+                "schedule": schedule(),
+                "stop": rng.randint(0, 1),
+                "on": rng.random() < 0.5,
+            },
             "go_first": lambda: {"train": rng.choice(trains)["id"]},
         }
         name = rng.choices(list(orders), [4, 4, 1, 1, 6, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1])[0]
@@ -97,7 +119,11 @@ def main() -> None:
     asked = args.parse_args()
     asks = [["ask", name, {}] for name in NOTES]
     with tempfile.TemporaryDirectory() as folder:
-        first, now, calls = Path(folder) / "0.json", Path(folder) / "now.json", Path(folder) / "calls"
+        first, now, calls = (
+            Path(folder) / "0.json",
+            Path(folder) / "now.json",
+            Path(folder) / "calls",
+        )
         begun = json.loads(asked.start.read_text())
         begun["money"]["cash"] = 1e9
         begun["waiting"] = []

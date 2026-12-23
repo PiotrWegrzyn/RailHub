@@ -60,6 +60,7 @@ void Company::load(const Dict& start) {
     bankrupt_ = text("bankrupt");
     if (goal["met"]) met_ = goal["met"].truth();
     warned_ = goal["warned"].truth();
+    below_nothing_ = game_.module<Money>().cash < 0;
     for (const Value& one : goal["news"].list())
         news_.push_back({one["title"].text(), one["text"].text(), one["bad"].truth(), one["ends_game"].truth()});
     for (const Value& one : (*read)["years"].list())

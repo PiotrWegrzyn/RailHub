@@ -117,9 +117,15 @@ public:
     // Lays everything out anew where anything changed, and says whether it did; a new month asks for it
     // where there are ports, as they give and take something else every month, and where buildings are gone.
     bool lay_out(const Constructions& built, const Kinds& kinds, const Ports& ports, int year, bool new_month);
-    // The same from a save, with a group of none for each of these, by cell: what is gone since the last month.
-    using Gone = std::vector<std::pair<Cell, BuildingKind>>;
-    void lay_out_again(const Constructions& built, const Kinds& kinds, const Ports& ports, int year, const Gone& gone);
+    // The same from a save, where these traded last month, by cell: what is gone since, for a group of none, and
+    // the ports.
+    struct Had {
+        Cell cell;
+        BuildingKind kind{};
+        std::vector<Need> needs;
+        std::vector<Good> goods;
+    };
+    void lay_out_again(const Constructions& built, const Kinds& kinds, const Ports& ports, int year, const std::vector<Had>& had);
     // Holds what is new in a cell where others traded last month back from what trains bring until the month
     // turns, as nothing was wanted for it there; where nobody traded it takes all it has room for.
     void hold_back_new();
@@ -179,7 +185,7 @@ private:
     void clear();
     // Puts in the buildings of a cell, and of each kind that was there before and is gone a group of none.
     void add_all(Cell cell, const Constructions& built, const Kinds& kinds, const Ports& ports, const Rows& before = {}, Slice were = {});
-    void add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports, const Rows& before, const Group* gone);
+    void add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports, const Rows& before, const Group* had);
     // Puts in all a group takes and makes, a port as its ships come and go too.
     void fill(Group& group, const Kinds& kinds, const Ports& ports, std::vector<Want>& taken, std::vector<Make>& made);
     void list(Group& group);

@@ -280,7 +280,7 @@ void Signals::begin(const std::vector<Train*>& trains) {
     for (Train* train : trains_)
         if (train->path && train->path->points.size() > 1 && train->along < train->length() + gaps().follow)
             leaving_.emplace_back(course(*train).points.front(), train);
-    std::vector<Train*> loose;
+    loose_.clear();
     for (Train* train : trains_) {
         if (train->claims_for != train->path) {
             train->claims.clear();
@@ -288,13 +288,13 @@ void Signals::begin(const std::vector<Train*>& trains) {
             train->asked = 0;
             train->claims_for = train->path;
             if (train->path && train->along > 0) {
-                loose.push_back(train);
+                loose_.push_back(train);
                 continue;
             }
         }
         for (const Claim& claim : train->claims) hold(*train, claim);
     }
-    for (Train* train : loose) take_ground(*train);
+    for (Train* train : loose_) take_ground(*train);
     for (Train* train : trains_)
         if (train->path && !train->claims.empty() && train->cleared < train->path->length() - gaps().same)
             keep_way_on(*train, train->cleared);

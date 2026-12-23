@@ -30,6 +30,7 @@ var followed := ""
 var quiet := false
 var _looks: Array[TrainLook] = []
 var _middles := PackedFloat32Array()
+var _turned_round := PackedInt32Array()
 var _shown := []
 var _edge := ShaderMaterial.new()
 var _box_edge := ShaderMaterial.new()
@@ -80,7 +81,7 @@ func _process(_delta: float) -> void:
 	var seen := _seen(camera)
 	var drawn: Variant = Core.ask("trains_drawn", {
 		"x": seen.position.x, "y": seen.position.y, "width": seen.size.x, "height": seen.size.y,
-		"turned": _turned(camera), "middles": _middles,
+		"turned": _turned(camera), "middles": _middles, "turned_round": _turned_round,
 	})
 	if drawn == null:
 		return
@@ -108,6 +109,7 @@ func _make_looks() -> void:
 		look.visible = false
 		_looks.append(look)
 		_middles.append(look.middle)
+		_turned_round.append(int(look.turned_round))
 		add_child(look)
 
 

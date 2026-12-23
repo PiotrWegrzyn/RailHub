@@ -51,6 +51,8 @@ public:
     void use(Need need, double amount) { used_[need] += amount; }
 
     void turn_month(const Needs& capacity, const Needs& homes);
+    // Counted anew within a month, as its reach grows.
+    void count_again(const Needs& wanted);
 
 private:
     const Boards* boards_;

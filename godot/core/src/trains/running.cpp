@@ -81,6 +81,16 @@ void Trains::roll(double months) {
     });
     for (Train* train : queue) {
         Signals& own = signals(train->engine->maglev());
+        if (months <= 0 && train->path && train->shed != Shed::INSIDE) {
+            // While the game is paused a train under way keeps its pace, and only takes up what was done to its track:
+            // a way that has to be set anew is, for its signals to show.
+            keep_on_track(*train, own);
+            if (train->stranded)
+                train->status = no_way_status(*train->engine);
+            else if (own.lost_way(*train))
+                ask_way(*train, own, train->along);
+            continue;
+        }
         const WayPtr path = train->path;
         const double along = train->along;
         run(*train, months, own);
@@ -92,6 +102,7 @@ void Trains::roll(double months) {
             train->gave_way_to.clear();
         }
     }
+    if (months <= 0) return;
     for (Signals* own : {&rails_, &guideways_})
         for (Train* train : own->untie()) train->status = gave_way_status(*train);
 }
@@ -137,9 +148,7 @@ void Trains::run(Train& train, double months, Signals& signals) {
     }
     choose_platform(train, signals);
     maybe_reroute(train, signals);
-    const int ask = asks_ + 1;
-    Train* holder = signals.let_on(train, ask, wanted);
-    if (train.asked == ask) asks_ = ask;
+    Train* holder = ask_way(train, signals, wanted);
     const auto [limit, ahead] = signals.limit(train);
     const double allowed = std::min(wanted, limit);
     train.giving_way = nullptr;
@@ -185,6 +194,14 @@ void Trains::run(Train& train, double months, Signals& signals) {
     } else {
         reach_stop(train);
     }
+}
+
+// Has the way on set for a train as far as it can be, or puts it in the queue; returns who is in the way.
+Train* Trains::ask_way(Train& train, Signals& signals, double reach) {
+    const int ask = asks_ + 1;
+    Train* holder = signals.let_on(train, ask, reach);
+    if (train.asked == ask) asks_ = ask;
+    return holder;
 }
 
 // Takes a train standing between rounds onto its schedule's changed stops, and keeps one on its way

@@ -44,7 +44,7 @@ public:
 
     Ports(const Land& land, const Constructions& built, const Boards& boards, const Kinds& kinds, Controls controls)
         : land_(land), built_(built), boards_(boards), kinds_(kinds), controls_(std::move(controls)) {}
-    // A port with no month begins one now, and one it knows nothing of, as on land just bought, draws its goods.
+    // One it knows nothing of, as on land just bought, draws its goods and begins a month.
     void load(const Value& read);
     Value value() const;
 

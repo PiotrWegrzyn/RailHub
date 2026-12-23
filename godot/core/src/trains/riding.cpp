@@ -115,9 +115,16 @@ WayPtr came_by(const Train& train) {
 }  // namespace
 
 void Riding::keep_current() {
-    if (version_ == built_.railway_version()) return;
-    version_ = built_.railway_version();
-    laid_.clear();
+    const int now = built_.railway_version();
+    if (version_ == now) return;
+    // How track runs in a cell follows from what it runs into there, or past a stop between them.
+    if (const auto changed = version_ < 0 ? std::nullopt : built_.railway_changed_since(version_)) {
+        for (const Cell cell : *changed)
+            for (const Near& near : grid_.within(cell, 2)) laid_.erase(grid_.flat(near.cell));
+    } else {
+        laid_.clear();
+    }
+    version_ = now;
     lines_ = std::make_unique<Lines>(built_, land_, guided_);
 }
 
