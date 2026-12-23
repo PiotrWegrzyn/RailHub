@@ -1,5 +1,6 @@
 ## The help, laid out as a book: its chapters at the left, the page of the one open at the right and over it a
-## field that leaves only what bears the words typed, with how much of it every chapter holds.
+## field that leaves only what bears the words typed, with how much of it every chapter holds. Names and
+## pictures lead from page to page, and a button in its head back to where one was followed.
 extends "kit/window.gd"
 
 const HelpList := preload("help_list.gd")
@@ -20,33 +21,49 @@ const CHAPTERS := {
 	"Map": Icons.MAP,
 }
 const TIERS := ["common", "rare", "epic", "legendary"]
-const FIRST_GEN := -588.0
-const GEN := 84.0
 
 static var _told: Dictionary = {}
 
-static var chapter := "Buildings"
-static var query := ""
+var chapter := "Buildings"
+var query := ""
+## How far down each page was left, by its chapter and what it was filtered by.
+var places: Dictionary = {}
+## Where each link followed was: [chapter, query, how far down].
+var followed: Array = []
 var _counts: Dictionary = {}
 var _counted := "?"
 var _shown := ""
-var _list: Control
+var _sought := ""
+var _list: HelpList
 
 
 func _init() -> void:
 	stands = Stands.MIDDLE
 	wanted = Vector2(1138, 720)
 	scrolls = false
+	keeps = ["chapter", "query", "places", "followed"]
 
 
+## What the help says (data/help.json), to each good added the needs it meets, by which it is found too.
 static func told() -> Dictionary:
 	if _told.is_empty():
 		_told = JSON.parse_string(FileAccess.get_file_as_string("res://game/windows/data/help.json"))
+		for row in _told.goods.rows:
+			row.needs = Words.goods().keys().filter(func(need: String) -> bool: return row.good in Words.goods()[need].fits)
 	return _told
 
 
 func head() -> Dictionary:
-	return {"title": "Help", "icon": Icons.QUESTION_CIRCLE, "subtitle": "Buildings, goods and engines"}
+	var said := {"title": "Help", "icon": Icons.QUESTION_CIRCLE, "subtitle": "Buildings, goods and engines"}
+	if not followed.is_empty():
+		var from: Array = followed[-1]
+		said.buttons = [[Icons.ARROW_LEFT, "Back to %s%s" % [from[0], "" if from[1] == "" else " (%s)" % from[1]], _go_back]]
+	return said
+
+
+func close() -> void:
+	_leave()
+	super()
 
 
 func build(ui: Rows) -> void:
@@ -58,12 +75,24 @@ func build(ui: Rows) -> void:
 		left.opener("%s   %s" % [CHAPTERS[name_], name_], _open.bind(name_), {"open": name_ == chapter, "trailing": "" if many == null else str(many), "off": many == 0 and name_ != chapter})
 	var right := whole.column({"gap": 8, "down": true})
 	right.field(query, func(typed: String) -> void: query = typed, {"hint": "%s  Filter by building, good or engine" % Icons.SEARCH})
-	var page := right.scroll({"reserve": true})
-	var key := "%s|%s" % [chapter, query]
-	_list = page.draw(HelpList, {"key": key, "rows": _rows(chapter) if key != _shown else _list.data.rows, "follow": _follow, "now": Answers.ask("prices")})
+	var key := _key()
 	if key != _shown:
-		_shown = key
-		page.box.get_parent().get_parent().scroll_vertical = 0
+		_leave()
+	_list = right.scroll({"reserve": true}).draw(HelpList, {
+		"key": key, "rows": _rows(chapter) if key != _shown else _list.data.rows, "follow": _follow,
+		"now": Answers.ask("prices"), "era": Answers.ask("bar").era, "from": places.get(key, 0), "sought": _sought})
+	_shown = key
+	_sought = ""
+
+
+func _key() -> String:
+	return "%s|%s" % [chapter, query]
+
+
+## Notes how far down the page shown was read.
+func _leave() -> void:
+	if _list != null:
+		places[_shown] = _list.place()
 
 
 func _open(name_: String) -> void:
@@ -71,14 +100,20 @@ func _open(name_: String) -> void:
 
 
 func _follow(to: String, name_: String) -> void:
-	match to:
-		"url": OS.shell_open(name_)
-		"chapter":
-			chapter = name_
-			query = ""
-		_:
-			chapter = to
-			query = name_
+	if to == "url":
+		OS.shell_open(name_)
+		return
+	followed.append([chapter, query, _list.place()])
+	chapter = name_ if to == "chapter" else to
+	query = "" if to == "chapter" else name_
+	_sought = query
+
+
+func _go_back() -> void:
+	var from: Array = followed.pop_back()
+	chapter = from[0]
+	query = from[1]
+	places[_key()] = from[2]
 
 
 func _count() -> void:
@@ -98,7 +133,7 @@ func _count() -> void:
 
 
 ## Whether every word typed is part of one of these names.
-static func _fits(names: Array) -> bool:
+func _fits(names: Array) -> bool:
 	for word in query.to_lower().split(" ", false):
 		if not names.any(func(name_: String) -> bool: return name_.to_lower().contains(word)):
 			return false
@@ -136,8 +171,8 @@ func _buildings() -> Array:
 			continue
 		if each.group != group:
 			group = each.group
-			rows.append({"look": "head", "words": group, "columns": [[300, "Makes a month"], [494, "Wants a month"]]})
-		rows.append({"look": "building", "told": each})
+			rows.append({"look": "head", "words": group, "columns": [[300, "Makes a month"], [300, "Wants a month", HelpList.WANTS]]})
+		rows.append({"look": "building", "told": each, "names": [each.kind]})
 	return rows
 
 
@@ -149,29 +184,28 @@ func _rarity() -> Array:
 			continue
 		found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.kind.naturalnocasecmp_to(b.kind) < 0)
 		var aims: float = told().rarity.targets[tier]
-		rows.append({"look": "head", "words": tier, "colour": Palette.RARITY[tier], "columns": [[-180, "aims at %s" % Words.count(aims, "doubling")]]})
+		rows.append({"look": "head", "words": tier, "colour": Palette.RARITY[tier], "columns": [[130, "Under each name: draws and keeps away as"], [0, "Aims at %s" % Words.count(aims, "doubling"), 0.79]]})
 		for at in range(0, found.size(), 3):
-			rows.append({"look": "rare", "cells": found.slice(at, at + 3)})
+			var cells := found.slice(at, at + 3)
+			rows.append({"look": "rare", "cells": cells, "names": cells.map(func(each: Dictionary) -> String: return each.kind)})
 	return rows
 
 
 func _goods() -> Array:
 	var rows: Array = [{"look": "note", "words": [told().goods.note]}]
-	var found: Array = told().goods.rows.filter(func(each: Dictionary) -> bool: return _fits([each.good] + each.made_by + each.wanted_by))
+	var found: Array = told().goods.rows.filter(func(each: Dictionary) -> bool: return _fits([each.good] + each.needs + each.made_by + each.wanted_by))
 	if not found.is_empty():
-		rows.append({"look": "head", "words": "Good", "columns": [[190, "Price, freight"], [296, "Made by"], [544, "Wanted by"]]})
-	rows.append_array(found.map(func(each: Dictionary) -> Dictionary: return {"look": "good", "told": each}))
+		rows.append({"look": "head", "words": "Good", "columns": [[190, "Price, freight"], [296, "Made by"], [296, "Wanted by", HelpList.WANTED]]})
+	rows.append_array(found.map(func(each: Dictionary) -> Dictionary: return {"look": "good", "told": each, "names": [each.good]}))
 	return rows
 
 
 func _cars() -> Array:
 	var rows: Array = [{"look": "note", "words": [told().cars.note]}]
-	var found: Array = told().goods.rows.filter(func(each: Dictionary) -> bool: return _fits([each.good]) and each.cars.any(func(most: float) -> bool: return most > 0.0))
-	var now: int = Answers.ask("bar").era
-	var places: Array = range(told().goods.rows[0].cars.size()).map(func(at: int) -> float: return FIRST_GEN + at * GEN)
+	var found: Array = told().goods.rows.filter(func(each: Dictionary) -> bool: return _fits([each.good] + each.needs) and each.cars.any(func(most: float) -> bool: return most > 0.0))
 	if not found.is_empty():
-		rows.append({"look": "head", "words": "Good", "columns": [[180, "A unit"]] + range(places.size()).map(func(at: int) -> Array: return [places[at], "Gen %d" % (at + 1), at + 1 == now])})
-	rows.append_array(found.map(func(each: Dictionary) -> Dictionary: return {"look": "car", "told": each, "columns": places, "generation": now}))
+		rows.append({"look": "head", "words": "Good", "columns": [[180, "A unit"]], "cars": found[0].cars.size()})
+	rows.append_array(found.map(func(each: Dictionary) -> Dictionary: return {"look": "car", "told": each}))
 	return rows
 
 
