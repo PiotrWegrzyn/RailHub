@@ -19,7 +19,8 @@ namespace {
 const char* const HELP = R"(railcore START.json [what to do, in this order]
   --months N          plays N months, the trains moving in --frames N equal steps in each
   --rolls N           moves the trains on by N of those steps, without turning a month
-  --seconds S         lets S seconds of play pass
+  --seconds S         lets S seconds of play pass, in one frame
+  --paused S          the same while the game is paused
   --ask NAME [ARGS]   prints the answer to a question; ARGS is JSON, a cell in it [row, col],
                       or @FILE holding it
   --act NAME [ARGS]   does something and prints how it went
@@ -79,8 +80,8 @@ int main(int argc, char** argv) try {
             continue;
         } else if (what == "--rolls") {
             for (int count = std::stoi(next()); count > 0; --count) game->roll(1.0 / frames);
-        } else if (what == "--seconds") {
-            game->clock.paused = false;
+        } else if (what == "--seconds" || what == "--paused") {
+            game->clock.paused = what == "--paused";
             game->advance(std::stod(next()));
         } else if (what == "--ask" || what == "--act") {
             const std::string name = next();
