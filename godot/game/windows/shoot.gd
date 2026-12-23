@@ -74,7 +74,7 @@ func _shoot(shot: String) -> void:
 	stage = Stage.new()
 	stage.still = true
 	add_child(stage)
-	var shown: Control = null
+	var shown: Node = null
 	for each in told:
 		match each[0]:
 			"game": _play(each[1])
@@ -134,6 +134,8 @@ func _shoot(shot: String) -> void:
 		if each[0].begins_with("call."):
 			await _frames(3)
 			shown.callv(each[0].substr(5), [] if each[1] == "" else [str_to_var(each[1].replace("_", " "))])
+		elif each[0] == "after":
+			await _frames(int(each[1]))
 		elif each[0] == "scroll":
 			stage.refresh_soon()
 			await _frames(6)
