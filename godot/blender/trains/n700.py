@@ -1,4 +1,5 @@
-"""The leading car of the N700, the Shinkansen of 2007 of the Tokaido and Sanyo lines, 27.35 m long. After the old game's `N700`: white
+"""The N700, the Shinkansen of 2007 of the Tokaido and Sanyo lines: `eng_n700` of 27.35 m leads, `unit_n700_0` is a middle car of 25 m and
+`tail_n700` the last one. After the old game's `N700` and photographs of set Z13: white
 over a grey belly, a broad blue stripe drawn out to a point on its long bill. The pink 500 series there is for later.
 """
 
@@ -18,8 +19,10 @@ from diesel_parts import (
     finish,
     gangway,
     insulators,
+    save_all,
     section,
     through,
+    trailing,
     truck_frame,
 )  # fmt: skip
 from train_kit import REST, Paint, Train, rect, rounded
@@ -200,12 +203,68 @@ def under(t: Train) -> None:
     gangway(t, BACK, -1, 1.45, (0.5, 3.4), Paint((204, 199, 186)), 0.36, 2)
 
 
-def engine() -> Train:
+def leading_car() -> Train:
     t = Train()
     shell(t)
     roof(t)
     under(t)
-    return finish(t, "quick" in REST)
+    return t
 
 
-engine().save("eng_n700")
+def middle_car() -> Train:
+    t = Train()
+    h = Hull(t)
+    end = 12.09
+    h.body([-end + 2 * end * k / 12 for k in range(13)], slice_at(0.0), WHITE, ends=(True, True))
+    h.layer(LOW - 0.1, 0.94, BELLY)
+    h.mark("side", rect(-end - 0.1, end + 0.1, 1.7, 2.06), BLUE)
+    h.mark("side", rect(-end - 0.1, end + 0.1, 1.5, 1.6), BLUE)
+    for k in range(18):
+        a = -9.7 + 1.04 * k
+        h.window(rect(a, a + 0.37, 2.2, 2.77, 0.11, 4), wide=0.025)
+    for a, b in ((-11.3, -10.46), (9.0, 9.84)):
+        h.door((a, b), (1.02, 3.05), out=HALF, handle=None)
+        h.window(rect(a + 0.29, b - 0.29, 2.19, 2.8, 0.08, 3), wide=0.02)
+    for face in ("left", "right"):
+        h.letter("N700", face, (10.95, 2.48), 0.42, BLUE, "gill", 1.35, 0.004, False)
+    for k in range(13):
+        x = -11.4 + 1.9 * k
+        h.seam("side", [(x, LOW), (x, 0.94)], wide=0.014)
+    for x in (-8.0, -2.7, 2.7, 8.0):
+        h.seam("top", [(x, -1.5), (x, 1.5)], wide=0.012, paint=WHITE.shaded(0.6))
+    for s in (-1, 1):
+        h.mark("front", rect(-0.7, 0.7, 0.95, 3.1), BELLOWS, s, 0.1)
+        for x in (-4.9, -3.0, 1.4, 3.4):
+            h.lay(
+                "side",
+                [(x, 0.48), (x + 0.62, 0.48), (x + 0.5, 0.86), (x - 0.12, 0.86)],
+                DARK,
+                s,
+                0.003,
+            )
+            for k in range(1, 6):
+                u = x + 0.1 * k
+                h.lay(
+                    "side",
+                    [(u, 0.48), (u + 0.05, 0.48), (u - 0.07, 0.86), (u - 0.12, 0.86)],
+                    BELLY.shaded(0.8),
+                    s,
+                    0.006,
+                )
+    h.close()
+    t.box((-end + 0.1, end - 0.1), (-1.2, 1.2), (0.34, 0.9), DARK)
+    side = truck_frame((-1.25, 1.25), 0.86, 0.52, 0.34, 0.36)
+    for x in (8.75, -8.75):
+        bogie(t, x, (-1.25, 1.25), 0.43, side, GEAR.shaded(1.2), y=0.98, thick=0.1, box=0.14)
+    for s in (-1, 1):
+        gangway(t, s * end, s, 1.45, (0.5, 3.4), Paint((204, 199, 186)), 0.36, 2)
+    return t
+
+
+save_all(
+    {
+        "eng_n700": lambda: finish(leading_car(), "quick" in REST),
+        "unit_n700_0": lambda: finish(middle_car(), "quick" in REST),
+        "tail_n700": lambda: finish(trailing(leading_car()), "quick" in REST),
+    }
+)

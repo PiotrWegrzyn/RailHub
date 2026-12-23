@@ -1,5 +1,5 @@
-"""The leading car of the 0 series, the Shinkansen of 1964 that opened the Tokaido line, 25 m long. After the old game's `Series0` for its
-paint, windows, roof and pantograph.
+"""The 0 series, the Shinkansen of 1964 that opened the Tokaido line: `eng_shinkansen` leads, `unit_shinkansen_0` is a middle car of 25 m
+and `tail_shinkansen` the last one. After the old game's `Series0` for its paint, windows, roof and pantograph.
 """
 
 import math
@@ -21,8 +21,10 @@ from diesel_parts import (
     gangway,
     louvre,
     roof_box,
+    save_all,
     section,
     through,
+    trailing,
     truck_frame,
     wiper,
 )  # fmt: skip
@@ -129,7 +131,8 @@ def shell(t: Train) -> None:
     t.sheet("side", rounded(cone, 0.03, 2), (-0.05, 0.05), IVORY, bevel=0.015)
 
 
-def roof(t: Train) -> None:
+def cooling(t: Train, span: tuple[float, float], n: int) -> None:
+    """The casing of the air conditioning along the roof, its louvres and the light panels beside it."""
     t.loft(
         [
             [
@@ -143,12 +146,13 @@ def roof(t: Train) -> None:
                     (0.98, 3.86),
                 )
             ]
-            for x in (-8.7, 6.4)
+            for x in span
         ],
         ROOF,
     )
-    for k in range(9):
-        x = -7.9 + 1.66 * k
+    first = sum(span) / 2 - (n * 1.66 - 0.56) / 2
+    for k in range(n):
+        x = first + 1.66 * k
         louvre(
             t,
             "top",
@@ -170,6 +174,10 @@ def roof(t: Train) -> None:
                 IVORY.shaded(0.97),
                 0.05,
             )
+
+
+def roof(t: Train) -> None:
+    cooling(t, (-8.7, 6.4), 9)
     for s in (-1, 1):
         shield = [(-12.2, 3.7), (-12.05, 4.42), (-9.35, 4.42), (-8.85, 3.7)]
         t.sheet("side", shield, sorted((s * 1.16, s * 1.24)), IVORY, bevel=0.01)
@@ -220,12 +228,66 @@ def under(t: Train) -> None:
     plough.close()
 
 
-def engine() -> Train:
+def leading_car() -> Train:
     t = Train()
     shell(t)
     roof(t)
     under(t)
-    return finish(t, "quick" in REST)
+    return t
 
 
-engine().save("eng_shinkansen")
+def middle_car() -> Train:
+    t = Train()
+    h = Hull(t)
+    end = 12.15
+    half = section(HALF, LOW, 3.25, 4.02, 2.5, hip=1.52, low=0.95, lean=0.06)
+    h.body([-end + 2 * end * k / 12 for k in range(13)], half, IVORY, ends=(True, True))
+    h.layer(LOW, 1.34, BLUE)
+    h.layer(2.25, 3.11, BLUE)
+    h.mark("side", rect(-end, end, 3.3, 3.37), BLUE)
+    h.mark("side", rect(-end - 0.1, end + 0.1, 3.52, 4.4), ROOF)
+    h.mark("top", rect(-end - 0.1, end + 0.1, -1.5, 1.5), ROOF)
+    for k in range(11):
+        a = -9.08 + 1.683 * k
+        h.window(rect(a, a + 1.33, 2.38, 3.0, 0.14, 4), wide=0.03)
+    for s in (-1, 1):
+        a, b = sorted((s * 10.2, s * 10.92))
+        h.door((a, b), (1.05, 3.2), out=HALF, handle=CHROME)
+        h.window(rect(a + 0.2, b - 0.2, 2.37, 3.02, 0.08, 3), wide=0.02)
+        h.mark("front", rect(-0.62, 0.62, 1.0, 3.3), BELLOWS, s, 0.12)
+    for x in (-9.6, -6.0, -2.0, 2.0, 6.0, 9.6):
+        h.seam("side", [(x, LOW), (x, 1.3)], wide=0.012)
+    for k in range(25):
+        x = -11.4 + 0.95 * k
+        h.seam("top", [(x, -1.45), (x, 1.45)], wide=0.014, paint=ROOF.shaded(0.8))
+    for face in ("left", "right"):
+        h.letter("26-25", face, (-11.55, 1.75), 0.12, BLUE, "gill", 0.42)
+    h.close()
+    cooling(t, (-11.5, 11.5), 13)
+    side = truck_frame((-1.25, 1.25), 0.9, 0.56, 0.34, 0.4)
+    for x in (8.75, -8.75):
+        bogie(
+            t,
+            x,
+            (-1.25, 1.25),
+            0.455,
+            side,
+            GEAR,
+            y=0.98,
+            thick=0.1,
+            box=0.15,
+            coils=[(u, 0.4, 0.74, 0.1) for u in (-0.3, 0.3)],
+        )
+    t.box((-end + 0.1, end - 0.1), (-1.35, 1.35), (0.5, 1.0), DARK)
+    for s in (-1, 1):
+        gangway(t, s * end, s, 0.85, (1.0, 3.4), BELLOWS, 0.3, 4)
+    return t
+
+
+save_all(
+    {
+        "eng_shinkansen": lambda: finish(leading_car(), "quick" in REST),
+        "unit_shinkansen_0": lambda: finish(middle_car(), "quick" in REST),
+        "tail_shinkansen": lambda: finish(trailing(leading_car()), "quick" in REST),
+    }
+)
