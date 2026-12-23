@@ -16,7 +16,7 @@ static var _read: Dictionary = {}
 
 ## Whether the core answers this question or does this.
 static func knows(name: String) -> bool:
-	return not samples_only and ClassDB.class_exists("RailCore") and Core.has(name)
+	return ClassDB.class_exists("RailCore") and Core.has(name) and not (samples_only and FileAccess.file_exists("%s%s/%s.json" % [SAMPLES, game, name]))
 
 
 static func ask(question: String, args := {}) -> Variant:

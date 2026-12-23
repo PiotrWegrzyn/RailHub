@@ -43,7 +43,7 @@ func head() -> Dictionary:
 		"title": told.name, "icon": Icons.BUILDING, "lamps": [told.level, told.most_level],
 		"subtitle": "Station  ·  level %d of %d" % [told.level, told.most_level],
 		"buttons": [[Icons.CROSSHAIRS, "Look at it on the map", func() -> void:
-			stage.looked_at.emit(station)
+			stage.look_at(station)
 			close()]]}
 
 
@@ -243,7 +243,7 @@ func _facility_button(ui: Rows, facility: Dictionary, now: Dictionary) -> void:
 
 func _put_up(facility: Dictionary) -> void:
 	if facility.placed:
-		stage.tool_taken.emit("facility", {"station": station, "facility": facility.name})
+		stage.take("facility", {"station": station, "facility": facility.name})
 		close()
 	else:
 		_act("put_up_facility", {"facility": facility.name})
@@ -263,7 +263,7 @@ func _main_buttons(ui: Rows) -> void:
 	_priced(row, "Storage  +%d cars  %s" % [int(told.storage_adds), Words.dollars(told.storage_price)], told.storage_price,
 		"+%d cars of each good, %d in all" % [told.storage_adds, told.cars + told.storage_adds], _act.bind("add_storage"), {"fill": true})
 	_priced(row, "%s  Move  %s+" % [Icons.ARROWS_ALT, Words.dollars(told.move_price)], told.move_price, "Move it, keeping its trains", func() -> void:
-		stage.tool_taken.emit("move_station", {"station": station})
+		stage.take("move_station", {"station": station})
 		close(), {"fill": true})
 	if told.platforms_left > 0:
 		ui.button("%s  Add a platform beside it (%d to add)" % [Icons.PLUS, told.platforms_left], _add_platform, {
@@ -289,5 +289,5 @@ func _upgrade() -> void:
 
 
 func _add_platform() -> void:
-	stage.tool_taken.emit("platform", {"station": station})
+	stage.take("platform", {"station": station})
 	close()

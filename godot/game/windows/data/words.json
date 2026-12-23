@@ -393,6 +393,189 @@
   "Home goods",
   "Raw goods and industry"
  ],
+ "build": {
+  "hints": {
+   "station": "Click a cell to build a station.",
+   "track": "Click where the track starts, then where it goes.",
+   "bulldoze": "Click a cell to clear it.",
+   "platform": "Click a free cell up to 2 cells from the station.",
+   "facility": "Click a cell up to 2 cells from the station.",
+   "move_station": "Click where the station goes.",
+   "tracks_only": "Click a cell to take up its track."
+  },
+  "details": {
+   "station": "A station costs $15,000 in 1850, 20% more with every era. Clearing a cell costs what moving the buildings there aside does. Q or the mouse wheel turns its track. Right click cancels.",
+   "track": "Starting or ending on track joins it; laying it along your track widens or electrifies that. Right click cancels.\n\n$1,000 a cell on the flat, $1,500 in hills, twice that across a minor river, $25,000 a wooden bridge and more for newer ones, $70,000 a tunnel; double track 3 times as much, quadruple 5 times, wires over it $500 a cell more times the same, a maglev guideway $100,000 a cell more. Buildings in the way move aside, from $5,000 a house or field, and half that again for each point of anger people feel at your company, your own buildings excepted.",
+   "bulldoze": "Everything clears all that stands in the cell but one-off buildings. Tracks only takes up just your track there, bridges too, and leaves buildings, stations and facilities standing. Right click cancels.\n\nHomes from $50,000, fields $50,000, factories and mines from $150,000, a skyscraper $10,000,000, each not your own half that again for each point of anger people feel at your company, and raising it; track a quarter of its price, a station $5,000.",
+   "platform": "Q or the mouse wheel turns its track. Clearing a cell costs what moving the buildings there aside does. Right click cancels.",
+   "facility": "An engine shed fills its cell, taking the place of any track there with its own, which track is laid to as to a station; trains waiting for a load wait in it. Q or the mouse wheel turns its track. Clearing a cell costs what moving the buildings there aside does. Right click cancels.",
+   "move_station": "What a new station costs and clearing the cell. Its trains, name and goods go with it; its level and storage start again. Q or the mouse wheel turns its track. Clearing a cell costs what moving the buildings there aside does. Right click cancels."
+  },
+  "reach": [
+   {
+    "colour": "8fbdfff2",
+    "name": "supply",
+    "edge": false
+   },
+   {
+    "colour": "fac75c99",
+    "name": "demand",
+    "edge": false
+   },
+   {
+    "colour": "eb99a680",
+    "name": "station",
+    "edge": false
+   },
+   {
+    "colour": "d1dbd199",
+    "name": "shared",
+    "edge": false
+   }
+  ],
+  "tools": [
+   {
+    "tool": "station",
+    "label": "  Station",
+    "tip": "Build a station (1)"
+   },
+   {
+    "tool": "track",
+    "label": "  Track",
+    "tip": "Lay track (2)"
+   },
+   {
+    "tool": "bulldoze",
+    "label": "  Bulldoze",
+    "tip": "Clear cells, for a price (3)"
+   }
+  ],
+  "clear": [
+   {
+    "only": "Everything",
+    "tip": "Clear all there is in the cell: buildings, track, stations and facilities"
+   },
+   {
+    "only": "Tracks only",
+    "tip": "Take up only your track in the cell and leave all else standing"
+   }
+  ],
+  "widths": [
+   {
+    "width": "single",
+    "label": "Single",
+    "tip": "One track: $1,000 a cell, $2 a month"
+   },
+   {
+    "width": "double",
+    "label": "Double",
+    "tip": "Two tracks side by side: $3,000 a cell, $4.00 a month"
+   },
+   {
+    "width": "quadruple",
+    "label": "Quadruple",
+    "tip": "Four tracks, two each way, from era 3: fast trains keep to the inner pair, slow ones to the outer, and each pair runs into its own platform where a station has one beside it: $5,000 a cell, $8.00 a month"
+   }
+  ],
+  "electric": "Wires over the track for electric engines, once electric engines are on sale: $500 a cell more on the flat, 3 times as much over double track and 5 times over quadruple, $50 a month more for each track. Lay it over your track to electrify that.",
+  "maglev": "A concrete guideway on pillars for maglev engines, which run on nothing else, and nothing else runs on it: $100,000 a cell and $600 a month for each beam, one on single track and two on double; it is never quadruple. Laid along your track it stands above the rails, which other trains go on running on, and maglevs and trains under them never wait for each other.",
+  "auto_bridge": "Rivers and lakes are crossed on the cheapest bridge that carries the track; track is crossed on the level.",
+  "bridges": {
+   "wood": "A wooden bridge: one track, $25,000 a cell for one track, trains at 30% of their speed. It goes only over rivers and lakes.",
+   "stone": "A stone bridge: up to 2 tracks, $50,000 a cell for one track, trains at 40% of their speed. It goes only over rivers and lakes. Comes with stone demand 8.",
+   "steel": "A steel bridge: up to 4 tracks, $75,000 a cell for one track, trains at 80% of their speed. Laid across your track it goes over it as a flyover, so trains on both run at once; the ramps on both sides cost $1,000 more a track and slow trains to 70%. Takes overhead wires. Comes with steel and metals demand 9.",
+   "concrete": "A concrete bridge: up to 4 tracks, $125,000 a cell for one track, trains at 100% of their speed. Laid across your track it goes over it as a flyover, so trains on both run at once; the ramps on both sides cost $1,000 more a track and slow trains to 70%. The only bridge for maglev guideways. Comes with chemicals and building demand 11."
+  }
+ },
+ "lenses": {
+  "lenses": [
+   {
+    "lens": "satisfaction",
+    "icon": "",
+    "name": "Satisfaction",
+    "what": "tint the land by how satisfied its buildings are (or hold Shift)"
+   },
+   {
+    "lens": "towns",
+    "icon": "",
+    "name": "Towns",
+    "what": "tint the land by town; passengers and mail only travel between towns"
+   },
+   {
+    "lens": "goods",
+    "icon": "",
+    "name": "Goods",
+    "what": "tint the land by where a good is made and wanted; pick it in the search window"
+   },
+   {
+    "lens": "growth",
+    "icon": "",
+    "name": "Growth",
+    "what": "what may come up; pick a kind of building to tint the land by its chance in a year"
+   },
+   {
+    "lens": "wires",
+    "icon": "",
+    "name": "Wires",
+    "what": "show track with overhead wires in yellow and, in red, where the wires stop"
+   }
+  ],
+  "satisfaction": {
+   "title": "Share of what buildings want",
+   "legend": [
+    {
+     "colour": "33d94080",
+     "name": "all",
+     "edge": false
+    },
+    {
+     "colour": "f2e02680",
+     "name": "50%+",
+     "edge": false
+    },
+    {
+     "colour": "ff801a80",
+     "name": "under 50%",
+     "edge": false
+    },
+    {
+     "colour": "e61f1a80",
+     "name": "nothing",
+     "edge": false
+    },
+    {
+     "colour": "590505f2",
+     "name": "a kind gets nothing",
+     "edge": true
+    }
+   ]
+  },
+  "towns": {
+   "title": "Towns: a colour each",
+   "note": "Passengers and mail travel only between towns."
+  },
+  "wires": {
+   "title": "Overhead wires",
+   "help": "Electric engines run only under overhead wires, so an electric train goes only as far as\nthe yellow track. A red sign shows where the wires stop while track without them goes on:\nan electric train cannot pass it. Lay electrified track over the pale stretch to close it.\nStations let electric trains through whatever track joins them.",
+   "legend": [
+    {
+     "colour": "ffcc33ff",
+     "name": "wired",
+     "edge": false
+    },
+    {
+     "colour": "b8ad9cff",
+     "name": "no wires",
+     "edge": false
+    },
+    {
+     "colour": "c72b1fff",
+     "name": "wires stop",
+     "edge": false
+    }
+   ]
+  }
+ },
  "station": {
   "level_cars": 5,
   "storage_cars": 2,

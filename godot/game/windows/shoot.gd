@@ -13,7 +13,8 @@ const Answers := preload("answers.gd")
 var out := "/tmp"
 var shots: Array = []
 var stage: CanvasLayer
-var view: SubViewport
+var _first := "early"
+var _playing := ""
 
 
 func _ready() -> void:
@@ -41,7 +42,8 @@ func _ready() -> void:
 	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(back)
-	_play(Answers.game)
+	_first = Answers.game
+	_play(_first)
 	for shot in shots:
 		await _shoot(shot)
 	get_tree().quit()
@@ -49,6 +51,7 @@ func _ready() -> void:
 
 ## Answers with the samples of a game, on the land it was played on.
 func _play(game: String) -> void:
+	_playing = game
 	Answers.game = game
 	Core.open("res://data/starts/%s.json" % {"early": "poland-1868", "late": "poland-1968"}[game])
 
@@ -62,6 +65,8 @@ func _shoot(shot: String) -> void:
 	if stage != null:
 		stage.queue_free()
 		await get_tree().process_frame
+	if _playing != _first:
+		_play(_first)
 	stage = Stage.new()
 	stage.still = true
 	add_child(stage)
@@ -118,7 +123,7 @@ func _frames(count: int) -> void:
 
 
 func _button(from: Node, words: String) -> Button:
-	if from is Button and from.is_visible_in_tree() and from.text.contains(words):
+	if from is Button and from.is_visible_in_tree() and (from.text.contains(words) or str(from.get_meta("tip", "")).begins_with(words)):
 		return from
 	for number in range(from.get_child_count() - 1, -1, -1):
 		var found := _button(from.get_child(number), words)

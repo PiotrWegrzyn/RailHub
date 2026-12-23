@@ -11,7 +11,9 @@ from itertools import product
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path[:0] = [str(ROOT / "src"), str(Path(__file__).parent)]
+
+from window_map_words import build, lenses
 
 from railroads.newgame import EARLIEST_START_YEAR
 from railroads.settings import MapChoice
@@ -134,6 +136,8 @@ def main() -> None:
         "facilities_help": FACILITIES_HELP,
         "paper": paper(),
         "categories": CATEGORIES,
+        "build": build(),
+        "lenses": lenses(),
         "station": {
             "level_cars": LEVEL_CARS,
             "storage_cars": STORAGE_CARS,
