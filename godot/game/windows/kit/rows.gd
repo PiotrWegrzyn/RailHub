@@ -410,12 +410,14 @@ func slider(value: float, low: float, high: float, changed: Callable, o := {}) -
 	return made
 
 
-## A field to type in; `typed` is called with every change and `entered` with Enter. o: hint.
+## A field to type in; `typed` is called with every change and `entered` with Enter. A value that changed
+## otherwise than by typing shows even while the player is in it. o: hint.
 func field(value: String, typed: Callable, o := {}) -> LineEdit:
 	var made: LineEdit = next("field", func() -> LineEdit:
 		var fresh := LineEdit.new()
 		fresh.context_menu_enabled = false
 		fresh.text_changed.connect(func(to: String) -> void:
+			fresh.set_meta("typing", true)
 			var action: Callable = fresh.get_meta("typed")
 			action.call(to)
 			acted())
@@ -429,8 +431,12 @@ func field(value: String, typed: Callable, o := {}) -> LineEdit:
 	made.set_meta("typed", typed)
 	made.set_meta("entered", o.get("entered", Callable()))
 	made.placeholder_text = o.get("hint", "")
-	if made.text != value and not made.has_focus():
+	var given: bool = value != made.get_meta("value", value) and not made.get_meta("typing", false)
+	made.set_meta("value", value)
+	made.set_meta("typing", false)
+	if made.text != value and (given or not made.has_focus()):
 		made.text = value
+		made.caret_column = value.length()
 	return made
 
 

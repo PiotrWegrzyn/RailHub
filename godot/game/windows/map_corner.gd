@@ -18,6 +18,8 @@ const GAP := 8.0
 const PAD := 5.0
 const ICON := 40.0
 const KEYS := {KEY_M: "map", KEY_W: "world"}
+## How often what a lens tells of the map is counted anew, in seconds.
+const COUNTED_EVERY := 0.5
 
 var stage: Node
 var map_shown := true
@@ -29,6 +31,9 @@ var _map: PanelContainer
 var _world: PanelContainer
 var _keys: PanelContainer
 var _legend: PanelContainer
+## The lens explained now and for how long.
+var _explained := ""
+var _since := 0.0
 
 
 func _ready() -> void:
@@ -47,6 +52,12 @@ func _ready() -> void:
 	_legend = _framed(VBoxContainer.new(), 11.0)
 	refresh()
 	resized.connect(refresh)
+
+
+func _process(delta: float) -> void:
+	_since += delta
+	if stage.lens() != _explained or _explained != "" and _since >= COUNTED_EVERY:
+		refresh()
 
 
 func _framed(inside: Control, room: float) -> PanelContainer:
@@ -125,10 +136,12 @@ func refresh() -> void:
 
 
 func _explain(lenses: Dictionary) -> void:
-	if lens == "goods" and stage.good_shown != "":
+	_explained = stage.lens()
+	_since = 0.0
+	if _explained == "goods" and stage.good_shown != "":
 		_explain_goods()
 		return
-	var told: Dictionary = lenses.get(lens, {}) if lens != "lenses" else {}
+	var told: Dictionary = lenses.get(_explained, {})
 	_legend.visible = not told.is_empty()
 	if told.is_empty():
 		return
@@ -141,6 +154,10 @@ func _explain(lenses: Dictionary) -> void:
 		ui.text(told.note, "dim small")
 	if told.has("legend"):
 		ui.draw(Legend, {"entries": told.legend, "most": 270.0})
+	if _explained == "wires":
+		var gaps: int = Answers.ask("wires").gaps.size()
+		if gaps:
+			ui.text("Wires stop in %s place%s" % [Words.number(gaps), "s" if gaps > 1 else ""], "dim small")
 	ui.done()
 
 

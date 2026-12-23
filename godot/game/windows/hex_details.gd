@@ -58,15 +58,9 @@ static func _of(at: Vector2i) -> Dictionary:
 	}
 
 
-func step_back() -> bool:
-	var drawer: Control = stage.window("shares")
-	if drawer != null:
-		drawer.close()
-	return drawer != null
-
-
 func close() -> void:
-	step_back()
+	if stage.is_open("shares"):
+		stage.window("shares").close()
 	super()
 
 

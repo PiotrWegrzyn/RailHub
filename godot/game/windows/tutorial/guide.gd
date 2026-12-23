@@ -17,9 +17,11 @@ const MARKED_ONLY := "Not here: this step wants the track between the marked cel
 const ONLY_THERE := "Not here: this step wants the station in the marked cell."
 ## How often it looks at the game, in seconds.
 const EVERY := 0.1
-## How much of the picture the cells of a step may take, how many metres of the map it shows up and down for
-## them at most, and how much of its left side a card a click there opens takes.
+## How much of the picture, and of the width of what stays free of it, the cells of a step may take, how many
+## metres of the map it shows up and down for them at most, and how much of its left side a card a click
+## there opens takes.
 const SHOWN_SHARE := 0.5
+const FREE_SHARE := 0.7
 const FURTHEST := 3600.0
 const CARD := 516.0
 ## How long the view flies to a step's cells, in seconds: at the least, more for each cell, at the most.
@@ -261,7 +263,7 @@ func refuses(tool: String, cell: Vector2i, button: MouseButton) -> String:
 
 
 ## Takes the view to some cells, in the middle of what a card at the left, the tutorial and the buttons over
-## the minimap leave free, and close enough for them to take half of the picture at most.
+## the minimap leave free, and close enough for them to fill most of it.
 func _show_cells(cells: Array, card: float, where: TutorialWindow.Place, flies: bool) -> void:
 	var camera: GameView = stage.camera()
 	if camera == null:
@@ -274,11 +276,12 @@ func _show_cells(cells: Array, card: float, where: TutorialWindow.Place, flies: 
 		var there := Vector2(at.dot(across), at.dot(ahead))
 		seen = Rect2(there, Vector2.ZERO) if number == 0 else seen.expand(there)
 	var frame := get_viewport().get_visible_rect().size
-	var tall := seen.size.y * camera.basis.y.dot(ahead)
-	var span := clampf(maxf(tall, seen.size.x * frame.y / frame.x) / SHOWN_SHARE, stage.VISIT, FURTHEST)
-	var middle := seen.get_center()
 	var left := maxf(card, COLUMN if where == TutorialWindow.Place.LEFT else 0.0)
 	var right := maxf(_covers(where), stage.root.size.x - stage.corner.left())
+	var wide := minf(frame.x * SHOWN_SHARE, (frame.x - left - right) * FREE_SHARE)
+	var tall := seen.size.y * camera.basis.y.dot(ahead)
+	var span := clampf(maxf(tall / SHOWN_SHARE, seen.size.x * frame.y / wide), stage.VISIT, FURTHEST)
+	var middle := seen.get_center()
 	var to := across * (middle.x + (right - left) / 2.0 * span / frame.y) + ahead * middle.y
 	if camera.bounds.has_area():
 		to.x = clampf(to.x, camera.bounds.position.x, camera.bounds.end.x)

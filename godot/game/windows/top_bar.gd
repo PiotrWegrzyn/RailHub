@@ -22,6 +22,7 @@ const KEY := Vector2(35, 30)
 const GAP := 8.0
 const FILLED_EVERY := 0.1
 const NOTICE_SECONDS := 4.0
+const NOTICE_WIDE := 420.0
 const END_YEAR := 2050
 
 const BUTTONS := [
@@ -106,6 +107,7 @@ func _ready() -> void:
 		half.set_meta("tip_below", 13.0)
 	_paused = _plate()
 	_notice = _plate()
+	_notice.get_child(0).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	refresh()
 
 
@@ -286,7 +288,9 @@ func reach() -> float:
 
 
 func tell(notice: String, failed: bool) -> void:
-	_notice.get_child(0).text = "%s  %s" % [Icons.EXCLAMATION_TRIANGLE if failed else Icons.CHECK, notice]
+	var words := "%s  %s" % [Icons.EXCLAMATION_TRIANGLE if failed else Icons.CHECK, notice]
+	_notice.get_child(0).text = words
+	_notice.get_child(0).custom_minimum_size.x = minf(Bit.wide(words) + 2.0, NOTICE_WIDE)
 	_notice.paint("left_tint", Palette.CHERRY)
 	_notice.paint("left_width", 9999.0 if failed else 0.0)
 	_notice_left = NOTICE_SECONDS
