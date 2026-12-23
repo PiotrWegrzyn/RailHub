@@ -30,6 +30,12 @@ var _ink: Lines
 var _printed: Array = []
 
 
+## Another game is on: its map may count as many changes as the one before had.
+static func begin() -> void:
+	_of = []
+	Ways.begin()
+
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	material = ShaderMaterial.new()

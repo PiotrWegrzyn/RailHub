@@ -17,6 +17,11 @@ static var _version: Variant = null
 static var _plain: Array = []
 
 
+## Another game is on, whose track nothing is known of yet.
+static func begin() -> void:
+	_version = null
+
+
 ## Every piece of track as three points of the map, from one side of its cell through the middle to
 ## another, with the track inside the stations, from the middle to each side other track joins.
 static func _read() -> void:
