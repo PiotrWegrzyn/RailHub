@@ -22,7 +22,12 @@ struct Quote {
     int moved = 0;     // buildings it moves aside or takes down
     int angering = 0;  // how many of them are not the player's own, which angers people
     int cells = 0;     // that track is laid in
+    Buildings leaving;  // those it moves
 };
+
+// What a call of a question or an action says of the track or the stop it wants.
+std::optional<Ends> ends_of(const Args& args);
+TrackWish wish_of(const Args& args);
 
 // What opens a kind of bridge, in a few words: nothing for one always open.
 std::string bridge_opened_from(Bridge bridge);
@@ -55,6 +60,13 @@ public:
     Quote facility_quote(Cell station, Facility facility, Cell cell) const;
     Quote track_quote(const Route& route) const;
     Quote clearing_quote(Cell cell, BulldozeFilter only) const;
+    // Everything as it would stand once laid or built, for showing it before the player clicks, and the
+    // cells that would change. No building goes up again elsewhere there: where it would is left to chance.
+    struct Planned {
+        Constructions built;
+        std::set<Cell> cells;
+    };
+    std::optional<Planned> planned(const Args& args);
     // With every kind of bridge open now.
     std::optional<Route> plan(Cell start, Cell end, TrackWish wish);
 
@@ -72,6 +84,8 @@ public:
 private:
     void enter_stations(Api& api);
     void enter_building(Api& api);
+    void enter_drawn(Api& api);
+    void enter_planned(Api& api);
     void replace(const Annex& shed);
     // Pays for something at a station, or says why it can't be had.
     std::optional<Dict> unpaid(std::optional<double> price, std::string_view line);

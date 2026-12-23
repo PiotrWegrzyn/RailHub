@@ -38,6 +38,8 @@ void Works::save(Dict& start) const {
 void Works::enter(Api& api) {
     enter_stations(api);
     enter_building(api);
+    enter_drawn(api);
+    enter_planned(api);
 }
 
 int Works::era() const { return game_.module<Boards>().era(); }
@@ -68,6 +70,7 @@ Quote Works::leaving(double price, double site, const Buildings& buildings) cons
     found.site = site;
     found.moved = static_cast<int>(buildings.size());
     found.angering = static_cast<int>(strangers(buildings, shares_).size());
+    found.leaving = buildings;
     return found;
 }
 

@@ -1,0 +1,356 @@
+extends Node3D
+## The building tools on the map: what a click does with the tool in hand, and what it would cost and
+## look like, shown under the pointer before the click. The build bar and the windows hand it tools:
+##
+##   "track" {width, electric, maglev, bridge}, "station", "bulldoze" {only}, "move_station" {station},
+##   "platform" {station}, "facility" {station, facility}, "" for none
+##
+## With none in hand a click picks what stands in the cell.
+
+const Ghost := preload("ghost.gd")
+const Note := preload("note.gd")
+const Words := preload("res://game/windows/kit/words.gd")
+const Sound := preload("res://game/windows/kit/sound.gd")
+
+## The player put the tool down on the map.
+signal tool_put_down
+## How something went, for the player to read.
+signal told(message: String, ok: bool)
+## A left click on a station, for a glance at it, and a right click, to open all of it.
+signal station_glanced(station: Vector2i)
+signal station_picked(station: Vector2i)
+signal cell_picked(cell: Vector2i)
+## A click on land that is not the player's yet.
+signal land_picked(cell: Vector2i)
+
+## How long the pointer rests on a cell before the way to it is planned, in seconds.
+const REST := 0.12
+const TRACKS_ONLY := "Tracks only"
+const SHED := "engine shed"
+const PLACING := ["station", "move_station", "platform"]
+
+const SELECTED := Color(1.0, 0.85, 0.2, 0.95)
+const PLANNED := Color(1.0, 0.95, 0.82, 0.75)
+const LEAVING := Color(0.86, 0.28, 0.2, 0.95)
+const HANDS_OUT := Color(0.98, 0.78, 0.36, 0.34)
+const OTHERS := Color(0.92, 0.6, 0.65, 0.27)
+const SHARED := Color(0.86, 0.9, 0.86, 0.32)
+const GATHERS := Color(0.24, 0.5, 1.0, 0.24)
+const RING := Color(0.56, 0.74, 1.0, 0.95)
+const STATIONS := Color(0.98, 0.95, 0.88, 1.0)
+
+var tool := ""
+var args := {}
+## Where the next piece of track starts, once that is clicked.
+var from: Variant = null
+## The way the player turned what is being placed, by its place among the ways; none while it takes the
+## one it has there by itself.
+var turned: Variant = null
+## A station whose reach the map shows while its window is open.
+var opened: Variant = null:
+	set(to):
+		opened = to
+		_stale = true
+
+var _map: Node
+var _ghost := Ghost.new()
+var _note := Note.new()
+var _over: Variant = null
+var _rested := 0.0
+var _stale := false
+var _built := -1
+var _reach_of: Variant = null
+
+
+func _ready() -> void:
+	_map = get_parent().parts.map
+	_ghost.map = _map
+	add_child(_ghost)
+	add_child(_note)
+	_map.clicked.connect(_click)
+	_map.view.wheeled.connect(turn)
+
+
+## Takes a tool in hand, or the same one with other choices; "" puts it down.
+func take(wanted: String, with := {}) -> void:
+	if wanted != tool:
+		_stop()
+	tool = wanted
+	args = with
+	_map.view.wheel_held = placing()
+	_stale = true
+
+
+## Whether what is being placed has a way of its own for track, which Q or the wheel turns.
+func placing() -> bool:
+	return tool in PLACING or (tool == "facility" and args.facility == SHED)
+
+
+## Turns what is being placed so many ways on, back for less than none.
+func turn(by: int) -> void:
+	if not placing():
+		return
+	var ways := _ways()
+	var now: int = ways.size() - 1 if _over == null else maxi(0, ways.find(_ends(_over)))
+	turned = posmod(now + by, ways.size())
+	_stale = true
+
+
+func _stop() -> void:
+	from = null
+	turned = null
+
+
+func _put_down() -> void:
+	take("")
+	tool_put_down.emit()
+
+
+func _process(delta: float) -> void:
+	var built: int = Core.ask("versions").built
+	var over: Variant = _map.hovered
+	if over != null and _is_locked(over):
+		over = null
+	if over != _over:
+		_over = over
+		_rested = 0.0
+		_stale = true
+	_rested += delta
+	if built != _built:
+		_built = built
+		_reach_of = null
+		_stale = true
+	if _stale and (tool != "track" or from == null or over == null or _rested >= REST):
+		_stale = false
+		_preview()
+	_note.stand(_map.pointer() if _over != null else Vector2.INF)
+
+
+func _is_locked(cell: Vector2i) -> bool:
+	return Core.ask("ground", {"cell": cell}).locked
+
+
+## Shows what a click in the cell under the pointer would do.
+func _preview() -> void:
+	_map.marks.cells("from", [] if from == null else [from], SELECTED, 0.0, 2.0)
+	_show_reach()
+	var quote := _quote()
+	_note.say(_noted(quote), quote.get("price") == null or not quote.get("affordable", true))
+	var leaving := {}
+	for one: Dictionary in quote.get("leaving", []):
+		leaving[one.cell] = true
+	_map.marks.cells("leaving", leaving.keys(), LEAVING, 0.22, 2.0)
+	var plan: Variant = null
+	if quote.get("price") != null and tool != "bulldoze":
+		plan = Core.ask("planned", _asked().merged({"what": "station" if tool == "move_station" else tool}))
+	if plan == null:
+		_ghost.clear()
+		_map.marks.clear("plan")
+		return
+	_ghost.show_plan(plan)
+	_map.marks.ways("plan", _middles(plan.lines) if tool == "track" else [], PLANNED, 1.5)
+
+
+## What the tool in hand would cost there; nothing without a tool or a cell to use it in.
+func _quote() -> Dictionary:
+	if _over == null or (tool == "track" and (from == null or from == _over)):
+		return {}
+	match tool:
+		"track": return Core.ask("track_quote", _asked())
+		"station", "move_station": return Core.ask("station_quote", _asked())
+		"platform": return Core.ask("platform_quote", _asked())
+		"facility": return Core.ask("facility_quote", _asked())
+		"bulldoze": return Core.ask("bulldoze_quote", _asked())
+	return {}
+
+
+## The tool's own arguments for the core, for the cell under the pointer.
+func _asked() -> Dictionary:
+	match tool:
+		"track": return args.merged({"from": from, "to": _over})
+		"bulldoze": return {"cell": _over, "only_track": args.get("only", "") == TRACKS_ONLY}
+	var asked := args.merged({"cell": _over})
+	if placing():
+		asked.ends = _ends(_over)
+	return asked
+
+
+func _noted(quote: Dictionary) -> String:
+	if quote.is_empty():
+		return ""
+	var price: Variant = quote.price
+	match tool:
+		"track":
+			return quote.problem if price == null else "This track: %s, %s%s" % [Words.count(quote.cells, "cell"), Words.dollars(price), _moving(quote)]
+		"bulldoze":
+			var tracks: bool = _asked().only_track
+			if price == null:
+				return quote.problem if tracks else ""
+			return "%s %s%s" % ["Taking up the track" if tracks else "Clearing", Words.dollars(price), _moving(quote, "taken down")]
+	if price == null:
+		return "Not here: %s" % quote.problem if quote.problem != "" else "Not here"
+	match tool:
+		"platform":
+			return "Platform %s%s" % [Words.dollars(price), _moving(quote)]
+		"facility":
+			var cleared := "" if price == 0.0 else "%sclearing %s%s" % [Words.DOT, Words.dollars(price), _moving(quote)]
+			return "%s here for %s%s" % [Words.capital(args.facility), Words.dollars(quote.facility_price), cleared]
+	var site := "" if quote.site == 0.0 else "%s%s of it clearing%s" % [Words.DOT, Words.dollars(quote.site), _moving(quote)]
+	return "Station %s%s" % [Words.dollars(price), site]
+
+
+## The buildings that make room, and how much angrier people get.
+static func _moving(quote: Dictionary, done := "moved aside") -> String:
+	if quote.moved == 0:
+		return ""
+	var anger := "" if quote.angering == 0 else "%sanger +%d" % [Words.DOT, quote.angering * int(Core.ask("building_choices").anger_each)]
+	return "%s%s %s%s" % [Words.DOT, Words.count(quote.moved, "building"), done, anger]
+
+
+## Every way track can run straight through a cell.
+static func _ways() -> Array:
+	var ends: Array = Core.land().track_ends
+	@warning_ignore("integer_division")
+	var half: int = Core.points("track_points").size() / 2
+	var found := []
+	for a: int in ends:
+		var b := (a + half) % (2 * half)
+		if a < b:
+			found.append([a, b])
+	return found
+
+
+func _ends(cell: Vector2i) -> Array:
+	if turned != null:
+		return _ways()[turned]
+	return Core.ask("platform_quote", {"cell": cell}).ends
+
+
+## The middle of every track the plan lays, in metres.
+static func _middles(lines: Array) -> Array:
+	var found := []
+	for one: Dictionary in lines:
+		var middle := Core.centre(one.cell) * Core.METRES
+		for piece: Dictionary in one.pieces:
+			for k in int(piece.width):
+				var way := PackedVector2Array()
+				for i in range(0, piece.paths[k].size(), 3):
+					way.append(middle + Vector2(piece.paths[k][i], piece.paths[k][i + 1]))
+				found.append(way)
+	return found
+
+
+## Washes how far the station under the pointer or in hand reaches, among all the others while one is
+## being placed.
+func _show_reach() -> void:
+	var placed := tool in ["station", "move_station"]
+	var focus: Variant = null
+	if _over != null:
+		focus = _station_of(_over, false)
+		if focus == null and placed:
+			focus = _over
+	if focus == null and not placed:
+		focus = opened
+	var wanted: Variant = null if focus == null else [focus, placed]
+	if wanted == _reach_of and wanted != null:
+		return
+	_reach_of = wanted
+	if wanted == null:
+		_map.tints.clear("reach")
+		for mark: String in ["ring", "stations"]:
+			_map.marks.clear(mark)
+		return
+	var reach: Dictionary = Core.ask("reach", {"cell": focus, "all": placed})
+	# the stations' own cells stay clear, so that what stands there shows
+	_map.tints.wash("reach", {HANDS_OUT: reach.hands_out, SHARED: reach.shared, OTHERS: reach.others, GATHERS: reach.gathers, Color(0, 0, 0, 0): reach.stations})
+	_map.marks.cells("ring", reach.ring, RING, 0.0, 1.5)
+	_map.marks.each("stations", reach.stations, STATIONS, 0.0, 1.0)
+
+
+## The station a cell belongs to, by its platforms and, unless left out, its facilities too.
+static func _station_of(cell: Vector2i, facilities := true) -> Variant:
+	for one: Dictionary in Core.ask("built", {"cell": cell}):
+		if one.what == "station":
+			return cell if one.main == null else one.main
+		if one.what == "annex" and facilities:
+			return one.station
+	return null
+
+
+func _click(cell: Variant, button: MouseButton) -> void:
+	if button == MOUSE_BUTTON_RIGHT and tool != "":
+		_put_down()
+		told.emit("Building cancelled.", true)
+		return
+	if cell == null or button not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		return
+	if _is_locked(cell):
+		if button == MOUSE_BUTTON_LEFT:
+			land_picked.emit(cell)
+		return
+	_over = cell
+	_stale = true
+	match tool:
+		"":
+			var station: Variant = _station_of(cell)
+			if station == null:
+				cell_picked.emit(cell)
+			elif button == MOUSE_BUTTON_LEFT:
+				station_glanced.emit(station)
+			else:
+				station_picked.emit(station)
+		"track":
+			_lay(cell)
+		"station":
+			_do("build_station", "station")
+		"bulldoze":
+			_do("bulldoze", "bulldoze")
+		"move_station":
+			if _do("move_station", "station").ok:
+				_put_down()
+				station_picked.emit(cell)
+		"platform":
+			_add_platform()
+		"facility":
+			if _do("add_facility").ok:
+				_put_down()
+
+
+func _lay(cell: Vector2i) -> void:
+	if from == null:
+		from = cell
+		told.emit("Now click where the track goes.", true)
+	elif _do("lay_track").ok:
+		from = cell
+
+
+func _add_platform() -> void:
+	var done := Core.act("add_platform", _asked())
+	var more: bool = done.ok and int(Core.ask("station_places", {"station": args.station}).platforms_left) > 0
+	_said(done, "track", " Click where the next one goes." if more else "")
+	if done.ok and not more:
+		_put_down()
+
+
+func _do(what: String, sound := "track") -> Dictionary:
+	var done := Core.act(what, _asked())
+	_said(done, sound)
+	return done
+
+
+func _said(done: Dictionary, sound: String, more := "") -> void:
+	told.emit(done.message + more, done.ok)
+	if done.ok:
+		Sound.play(sound)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event.pressed or event.echo or tool == "":
+		return
+	if event.keycode == KEY_Q and placing():
+		turn(1)
+	elif event.keycode == KEY_ESCAPE:
+		_put_down()
+	else:
+		return
+	get_viewport().set_input_as_handled()

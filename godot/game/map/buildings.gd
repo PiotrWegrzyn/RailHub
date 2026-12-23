@@ -1,0 +1,236 @@
+class_name MapBuildings
+extends MapThings
+## Every building where the rules say it stands: its model, or its field, or a plain box; from afar a dot.
+
+const FIELD: Shader = preload("res://game/map/field.gdshader")
+const DOT: Shader = preload("res://game/map/dot.gdshader")
+## How far from the middle of a cell towards its back a field ends and its farmstead begins, in metres.
+const HEADLAND := -3.5
+const STEAD_AT := Vector3(-1.0, 0.0, -14.0)
+## Farmsteads made only of the sides seen when their front runs away to the upper right; the rest face the lower left.
+const SIDEWAYS: Array[String] = ["farmstead_wheat", "farmstead_orchard"]
+const FIELD_SHARE := 0.93
+
+var cards: Cards
+var land: MapLand
+## Everything with no model of its own and where its name goes: {cell: [[name, place above it]]}.
+var named := {}
+var _fields := {}
+var _boxes := {}
+var _dots := {}
+var _far := MultiMeshInstance3D.new()
+var _far_stale := false
+
+
+func _ready() -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.use_custom_data = true
+	var quad := QuadMesh.new()
+	var paint := ShaderMaterial.new()
+	paint.shader = DOT
+	quad.material = paint
+	many.mesh = quad
+	_far.multimesh = many
+	_far.layers = MapLayers.DOTS
+	_far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_far.extra_cull_margin = 16384.0
+	add_child(_far)
+
+
+func forget(cell: Vector2i) -> void:
+	clear(cell)
+	named.erase(cell)
+	if _dots.erase(cell):
+		_far_stale = true
+
+
+## Stands one building as the core's "standing" gives it.
+func stand(one: Dictionary) -> void:
+	var cell: Vector2i = one.cell
+	var kind: String = one.kind
+	var at := Vector3(one.x, 0.0, one.y) * Core.METRES
+	_far_stale = true
+	_dots.get_or_add(cell, []).append([at, MapKinds.colour(kind), MapKinds.dot(kind)])
+	if MapKinds.FIELDS.has(kind):
+		_sow(cell, kind)
+		return
+	var model := MapKinds.model(kind, int(one.look) + cell.x * 3 + cell.y * 5)
+	if Models.has(model):
+		_model(cell, model, Transform3D(_front(one), at))
+		return
+	var size: Vector3 = MapKinds.BOXES[int(one.space)]
+	put(cell, _box(kind, size), Transform3D(_front(one), at), MapLayers.BODIES)
+	named.get_or_add(cell, []).append([kind, at + Vector3(0, size.y, 0)])
+
+
+func _model(cell: Vector2i, model: String, where: Transform3D) -> void:
+	put(cell, Models.mesh(model), where, MapLayers.BODIES)
+	var fine := Models.mesh(model, "fine")
+	if fine != null:
+		put(cell, fine, where, MapLayers.FINE, false)
+
+
+## A long building lies across the way from the middle of its cell to it, its front never away from the viewer.
+func _front(one: Dictionary) -> Basis:
+	if int(one.space) != 3:
+		return Basis.IDENTITY
+	return Basis(Vector3.UP, PI / 2.0) if absf(cos(float(one.facing))) > 0.75 else Basis.IDENTITY
+
+
+func _box(kind: String, size: Vector3) -> Mesh:
+	if not _boxes.has(kind):
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = MapKinds.colour(kind)
+		paint.roughness = 1.0
+		paint.metallic_specular = 0.1
+		var roof := paint.duplicate()
+		roof.albedo_color = paint.albedo_color.darkened(0.25)
+		var made := ArrayMesh.new()
+		for part: Array in [[size, 0.0, paint], [Vector3(size.x + 0.8, 0.7, size.z + 0.8), size.y, roof]]:
+			var cube := BoxMesh.new()
+			cube.size = part[0]
+			var st := SurfaceTool.new()
+			st.append_from(cube, 0, Transform3D(Basis.IDENTITY, Vector3(0, part[1] + part[0].y / 2.0, 0)))
+			st.set_material(part[2])
+			st.commit(made)
+		_boxes[kind] = made
+	return _boxes[kind]
+
+
+func _sow(cell: Vector2i, kind: String) -> void:
+	var field: Dictionary = MapKinds.FIELDS[kind]
+	if not _fields.has(kind):
+		_fields[kind] = _field(field)
+	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
+	var made: Dictionary = _fields[kind]
+	put(cell, made.ground, where, MapLayers.ALWAYS, false)
+	if made.has("trees"):
+		put(cell, made.trees, where, MapLayers.BODIES, false, cards.orchard)
+		var shade := put(cell, made.shade, where, MapLayers.BODIES)
+		RenderingServer.instance_geometry_set_cast_shadows_setting(shade, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	if made.has("rows"):
+		put(cell, made.rows, where, MapLayers.PLANTS, false)
+	if Models.has(field.stead):
+		var way := _stead_way(field)
+		_model(cell, field.stead, where * Transform3D(way, way * STEAD_AT))
+	if field.stead == "barn":
+		named.get_or_add(cell, []).append([kind, where.origin + STEAD_AT + Vector3(0, 14, 0)])
+
+
+static func _stead_way(field: Dictionary) -> Basis:
+	return Basis(Vector3.UP, PI / 2.0) if field.stead in SIDEWAYS else Basis.IDENTITY
+
+
+## What a field of a kind is made of; every cell with one shows the same.
+func _field(field: Dictionary) -> Dictionary:
+	var outline := PackedVector2Array()
+	for corner in land.corners:
+		outline.append(corner * FIELD_SHARE)
+	var far := 200.0
+	var before := PackedVector2Array()
+	for corner in [Vector3(-far, 0, HEADLAND), Vector3(far, 0, HEADLAND), Vector3(far, 0, far), Vector3(-far, 0, far)]:
+		var turned: Vector3 = _stead_way(field) * corner
+		before.append(Vector2(turned.x, turned.z))
+	outline = Geometry2D.intersect_polygons(outline, before)[0]
+	var paint := ShaderMaterial.new()
+	paint.shader = FIELD
+	paint.set_shader_parameter("crop", Color.html(field.crop))
+	paint.set_shader_parameter("soil", Color.html(field.soil))
+	paint.set_shader_parameter("apart", field.apart)
+	paint.set_shader_parameter("covers", field.get("covers", 0.6))
+	var made := {"ground": _raised(outline, field.get("high", 0.08), paint)}
+	if field.has("trees"):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(field.trees)
+		var trees := []
+		var shades := []
+		var box := Rect2(outline[0], Vector2.ZERO)
+		for corner in outline:
+			box = box.expand(corner)
+		var apart := 8.2
+		for x in range(int(box.size.x / apart) + 1):
+			for z in range(int(box.size.y / apart) + 1):
+				var spot := box.position + Vector2(x + 0.5 * (z % 2) + 0.3, z + 0.5) * apart
+				if not Geometry2D.is_point_in_polygon(spot * 1.08, outline):
+					continue
+				var tone := rng.randf_range(0.46, 0.54)
+				var tree := {"kind": field.trees[(x + 2 * z) % field.trees.size()], "s": rng.randf_range(0.78, 0.95), "at": Vector3(spot.x, 0.0, spot.y), "tint": Color(tone, tone, tone, 0.15)}
+				trees.append(tree)
+				shades.append({"at": tree.at, "wide": cards.kinds[tree.kind].wide * tree.s, "tall": cards.kinds[tree.kind].tall * tree.s})
+		trees.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.x + a.at.z < b.at.x + b.at.z)
+		made.trees = Cards.patch(trees, cards)
+		made.shade = MapWoods.crown_shade(shades)
+	if Models.has(field.get("row", "")):
+		made.rows = _rows(outline, field)
+	return made
+
+
+## A low prism over an outline, its sides leaning in a little.
+func _raised(outline: PackedVector2Array, high: float, paint: Material) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var index := PackedInt32Array()
+	var many := outline.size()
+	for corner in outline:
+		verts.append(Vector3(corner.x, high, corner.y))
+	for corner in outline:
+		verts.append(Vector3(corner.x, 0.0, corner.y) * 1.005)
+	for k in 2 * many:
+		normals.append(Vector3.UP)
+		uvs.append(Vector2.ZERO)
+	index.append_array(Geometry2D.triangulate_polygon(outline))
+	for k in many:
+		var n := (k + 1) % many
+		index.append_array([k, n, many + k, n, many + n, many + k])
+	var mesh := MapLand._mesh(verts, normals, uvs, index)
+	mesh.surface_set_material(0, paint)
+	return mesh
+
+
+## The crop plant by plant, in rows of pieces ten metres long.
+func _rows(outline: PackedVector2Array, field: Dictionary) -> MultiMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var places: Array[Transform3D] = []
+	var lo := INF
+	var hi := -INF
+	for corner in outline:
+		lo = minf(lo, corner.y)
+		hi = maxf(hi, corner.y)
+	var z: float = lo + field.rows
+	while z < hi - field.rows:
+		var cut := Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(-200, z), Vector2(200, z)]), outline)
+		if not cut.is_empty():
+			var from := minf(cut[0][0].x, cut[0][-1].x)
+			var long := absf(cut[0][0].x - cut[0][-1].x)
+			var pieces := maxi(1, roundi(long / 10.0))
+			for k in pieces:
+				var turn := Basis(Vector3.UP, PI if rng.randf() < 0.5 else 0.0) * Basis.from_scale(Vector3(long / pieces / 10.0, 1.0, 1.0))
+				places.append(Transform3D(turn, Vector3(from + (k + 0.5) * long / pieces, 0.05, z)))
+		z += field.rows
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = Models.mesh(field.row)
+	many.instance_count = places.size()
+	for k in places.size():
+		many.set_instance_transform(k, places[k])
+	return many
+
+
+func _process(_delta: float) -> void:
+	if not _far_stale:
+		return
+	_far_stale = false
+	var buffer := PackedFloat32Array()
+	for cell: Vector2i in _dots:
+		for one: Array in _dots[cell]:
+			var at: Vector3 = one[0]
+			var paint: Color = one[1].srgb_to_linear()
+			buffer.append_array([1.0, 0.0, 0.0, at.x, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, at.z, paint.r, paint.g, paint.b, 1.0, one[2], 0.0, 0.0, 0.0])
+	@warning_ignore("integer_division")
+	_far.multimesh.instance_count = buffer.size() / 20
+	if not buffer.is_empty():
+		_far.multimesh.buffer = buffer

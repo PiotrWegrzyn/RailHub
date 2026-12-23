@@ -19,7 +19,7 @@
 namespace rail {
 
 // Places next to one another in a list, up to but without the last.
-struct Span {
+struct Slice {
     int first = 0, last = 0;
 };
 
@@ -66,7 +66,7 @@ struct Group {
     int spot = 0;
     double count = 0.0;
     const KindYear* rules = nullptr;
-    Span wants, makes;
+    Slice wants, makes;
     double owned = 0.0;     // the player's share of them,
     double first = 0.0;     // and the share stations serve before everyone else's
     bool reserved = false;  // the player's part of what they make waits for the player's trains
@@ -85,7 +85,7 @@ public:
     // The groups wanting a need, or making a good, in one cell.
     struct Buyer {
         int spot = 0;
-        Span takers;          // of Market::takers
+        Slice takers;          // of Market::takers
         bool stocks = false;  // whether any of them keeps a stock of it
     };
     struct Seller {
@@ -124,7 +124,7 @@ public:
 
     Group* find(BuildingKind kind, Cell cell);
     const Group* find(BuildingKind kind, Cell cell) const { return const_cast<Market*>(this)->find(kind, cell); }
-    Span groups_at(Cell cell) const { return groups_on(spot(cell)); }
+    Slice groups_at(Cell cell) const { return groups_on(spot(cell)); }
     Want* want_of(const Group& group, Need need);
     const Want* want_of(const Group& group, Need need) const { return const_cast<Market*>(this)->want_of(group, need); }
     Make* make_of(const Group& group, Good good);
@@ -158,7 +158,7 @@ private:
         std::vector<Make> makes;
     };
     void keep_from(const Before& before);
-    Span groups_on(int spot) const;
+    Slice groups_on(int spot) const;
 
     const Land& land_;
     int rim_, width_;

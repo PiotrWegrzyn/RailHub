@@ -16,12 +16,15 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 |---|---|---|
 | `game` | | `title`, `date` ("June 1868"), `day`, `month` (0 is January), `year`, `months` since play began, `speed`, `speeds`, `paused`, `waiting` (a new year waits for the player's cards) |
 | `versions` | | `land`, `built`, `railway`, `months`: numbers that go up when that changes, to ask every frame and draw again only then |
-| `land` | | the whole land once: `name`, `grid` {`kind`, `rows`, `cols`, `km_per_cell`}, `bounds`, `size`, `centres` (x, y of every cell, row by row, in cell units), `corners`, `edge_normals`, `track_points`, `track_steps` (x, y from a cell's middle), `track_ends`, `layers` {`terrain`, `vegetation`, `temperature`, `height_m`, `relief`, `stream`}, `locked` (or null). `Core.land()` keeps it |
+| `land` | | the whole land once: `name`, `grid` {`kind`, `rows`, `cols`, `km_per_cell`}, `bounds`, `size`, `centres` (x, y of every cell, row by row, in cell units), `corners`, `corner_mates` (for every corner of every cell up to three other cells sharing it, -1 for none), `edge_normals`, `track_points`, `track_steps` (x, y from a cell's middle), `track_ends`, `layers` {`terrain`, `vegetation`, `temperature`, `height_m`, `relief`, `stream`}, `locked` (or null). `Core.land()` keeps it |
 | `cell_at` | `x`, `y` in cell units | the cell, or null off the map |
 | `around` | `cell`, `steps` | [{`cell`, `away`}], itself first, nearest first |
 | `ground` | `cell` | `terrain`, `vegetation`, `temperature`, `height_m`, `relief`, `stream`, `locked` |
 | `built` | nothing, `cell` or `cells` | [{`what`: "building", `cell`, `kind`, `space`} or "track" {`ends`, `width`, `bed`, `electric`, `maglev`, `bridge`, `rails`, `guideway`} or "station" {`ends`, `main`} or "annex" {`facility`, `station`, `ends`, `level`, `sand_tower`}] |
 | `built_since` | `version` | the cells changed since then, or null when that is too long ago: look at all again |
+| `standing` | nothing or `cells` | what the map draws of everything built but track: [{`what`: "building", `cell`, `kind`, `x`, `y` (its middle, in cell units), `facing` (radians, out from the cell's middle), `space`, `lies` ("lying", "standing" or ""), `look` (a number to pick a look by)} or "station" {`station` (its main cell), `level`, `name`} or "annex" {`station`, `facility`, `level`}; a stop also `runs` (the angle of its track) and `outermost` (metres from its middle to its outermost track)] |
+| `track_lines` | nothing or `cells`, `guideways` | which way every track runs, as trains ride it: [{`cell`, `shape` (cells with the same one look alike), `pieces` [{`ends`, `width` (1, 2 or 4), `bed`, `electric`, `open` (which ends nothing joins), `lifted`, `paths` [[x, y, up, …] in metres from the cell's middle, the piece's own tracks first, from right to left of the way from its first end to its second, then what branches off]}]}] |
+| `bridges` | | every bridge from the foot of one slope to the other: [{`cells`, `bridge`, `width`, `flyover`, `high` (metres), `line` (x, y, … in metres on the map), `level`, `level_to` (how far along it lies level), `foot_to`}] |
 | `why_not` | `things`, written as `built` gives them | for each, why it can't be built, or null |
 | act `pause` | `paused`, or nothing to switch | |
 | act `speed` | `speed` | also starts the clock |
@@ -76,12 +79,14 @@ reach, platforms left, facilities, shed. `Works::about(station)` is the part of 
 | `station_places` | `station` | one: also `most_level`, `storage`, `storage_price`, `upgrade_price`, `platforms_left`, `upkeep`, `facilities` {each: `built`, `price`}, `shed` {`cell`, `level`, `price`} or null |
 | act `upgrade_station`, `add_storage`, `upgrade_shed` | `station` | |
 | act `put_up_facility`, `close_facility` | `station`, `facility` | one standing in the station itself or by its shed |
-| `building_choices` | | what the build menu needs: `station` (its price), `facilities` {those standing on the map: price}, `electric`, `maglev`, `quadruple` (open now), `quadruple_era`, `bridges` [{`bridge`, `name`, `open`, `from` (what opens it), `tracks`, `electric`, `maglev`, `over_track`}], `anger`, `dearer` (how many times its price moving a building costs) |
+| `building_choices` | | what the build menu needs: `station` (its price), `facilities` {those standing on the map: price}, `electric`, `maglev`, `quadruple` (open now), `quadruple_era`, `bridges` [{`bridge`, `name`, `open`, `from` (what opens it), `tracks`, `electric`, `maglev`, `over_track`}], `anger`, `anger_each` (what a building moved adds), `dearer` (how many times its price moving a building costs) |
 | `track_quote` | `from`, `to`, `width` ("single" unless given), `electric`, `maglev`, `bridge` (or none for the cheapest) | a quote, with `cells` (how many track is laid in), `way` (every cell), `pieces` (as `built` gives track, with `laid`: it lies there already), `turns` [{`cell`, `ends`}: stations it turns] |
 | `station_quote` | `cell` | a quote for a station built there or moved there, with the `ends` it would have unless turned |
 | `platform_quote` | `cell` | the same for a platform |
 | `facility_quote` | `station`, `facility`, `cell` | the same; `facility_price` comes on top of `price` |
 | `bulldoze_quote` | `cell`, `only_track` | a quote |
+| `planned` | `what` ("track", "station", "platform" or "facility") and what its quote takes, `ends` (or none) | how it would stand: `lines` as `track_lines`, `standing` as `standing` and `bridges` as `bridges`, of what would change alone; null where it can't go |
+| `reach` | `cell`, `all` | how far the station there reaches, or one built there would, with `all` among all the others: cells it alone `hands_out` to, `shared` by several, of `others`, those it only `gathers` from, the whole `ring` it gathers in, and the `stations`' own |
 | act `lay_track` | as `track_quote` | |
 | act `build_station` | `cell`, `ends` (or none) | |
 | act `move_station`, `add_platform` | `station`, `cell`, `ends` (or none) | |
@@ -89,42 +94,51 @@ reach, platforms left, facilities, shed. `Works::about(station)` is the part of 
 | act `bulldoze` | `cell`, `only_track` | |
 
 A quote is {`price` or null, `site`: how much of it clears the cell, `problem`: why not, in the middle of a sentence for a
-station or a facility, `moved`: buildings moved aside or taken down, `angering`: how many of them anger people, `affordable`}.
+station or a facility, `moved`: buildings moved aside or taken down, `leaving`: which [{`cell`, `kind`}], `angering`: how many of them anger people, `affordable`}.
 
 ## Trains and schedules
+
+In C++ `game.module<Trains>()` (`trains/trains.hpp`) keeps the trains, their schedules (`schedules.hpp`), how they load
+(`calls.hpp`), the ways over the track (`network.hpp`) and the signals (`signals.hpp`). `tools/godot/trains_apart.py`,
+`trains_told.py` and `asks_apart.py` compare them with the Python game's.
 
 A train and a schedule go by their `id`, a stop and a car by their number from 0. `carries` is [{`goods`, `cars`}]: how
 many cars for one good or for any of up to three.
 
 | Name | Takes | Gives |
 |---|---|---|
-| ⏳ `trains` | | `trains`: [{`id`, `title`, `engine`, `look` (which of its engine's looks it wears, 0 its own), `category` ("express", "local", "cargo" or ""), `schedule`, `schedule_title`, `doing` (one line: where it runs to or why it stands), `stuck`, `cars` [car], `last_round` (what it earned, or null), `tonnes`, `most_tonnes`, `calls_cells`, `resale`, `upgrades` {engine: price}}], and `upgrade_all` {engine: {`trains`, `price`, `least`}}. A car is {`good`, `goods` (of a car for several, else []), `load`, `capacity`, `tonnes`, `dining`, `gathering` [[good, held, needed]] while it waits for enough of one, `waited_for`, `stays`} |
-| ⏳ `train` | `train` | one: `id`, `title`, `label` (the player's own name for it or ""), `engine`, `look`, `category`, `schedule`, `schedule_title`, `status`, `warning`, `running`, `first`, `takes_up_later`, `onward` (the next stop's name), `cars` (each with its `worth` there), `tonnes`, `most_tonnes`, `speed_share`, `full_speed_share`, `resale`, `ride` {`cells`, `cargo`, `fuel`, `loaded`, `loaded_cars`, `empty`, `empty_cars`, `net`} or null, `upkeep` {`stations`, `track`, `crews`}, `current_stop` (or -1), `stops` [{`cell`, `name`, `onward`, `refuel_only`, `cars` (carries), `locked`}] |
-| ⏳ `schedules` | | [{`id`, `title`, `problem`, `trains`, `stops`, `carries`, `last_rounds` (or null)}] |
-| ⏳ `schedule` | `schedule`, `generation` (of the cars to be added, 0 the newest) | `id`, `title`, `label`, `problem`, `by_hand` (refuelling), `tank`, `engine` (its weakest), `trains` [id], `most_cars`, `places`, `generation` (the newest), `stops`: [{`cell`, `name`, `onward`, `before`, `refuel_only`, `auto`, `warning`, `cars` [{`goods`, `generation`, `capacity`, `tonnes`, `waits`}], `tonnes`, `taken` [{`engine`, `cars`}], `last_ride` (or null), `supplies` [flow], `offers` [{`flow`, `waiting`, `gathered`, `by_train`, `goes_back`, `wanted`, `monthly_want`, `pay`, `tonnes`, `mixes`}], `wants` [{`flow`, `left`}]}] |
-| ⏳ `engines` | | `on_sale` [engine], `newest` [{`kind`, `engines`}] (the two newest of each line), `wagon_era` |
-| ⏳ `would_stand` | `schedule`, `engine` | why a train behind it couldn't run the schedule, or "" |
-| ⏳ `route` | `schedule` or `train` | what the paper map shows: `runs` [[x, y, …] in cell units], `running` [{`at`, `facing`}], `standing` [{`cell`, `trains`}] |
-| ⏳ act `new_schedule` | | also gives `schedule` |
-| ⏳ act `rename_schedule` | `schedule`, `label` ("" for its stations' name) | |
-| ⏳ act `delete_schedule` | `schedule` | refused while trains run it |
-| ⏳ act `join_schedule` | `train`, `schedule` | after its round |
-| ⏳ act `hold_schedule` | `schedule`, or "" to let go | its trains wait at their stops while the player changes it |
-| ⏳ act `set_refuelling` | `schedule`, `by_hand` | |
-| ⏳ act `add_stop` | `schedule`, `cell` | |
-| ⏳ act `remove_stop` | `schedule`, `stop` | |
-| ⏳ act `move_stop` | `schedule`, `from`, `to` | |
-| ⏳ act `set_refuel_only` | `schedule`, `stop`, `on` | |
-| ⏳ act `add_car` | `schedule`, `stop`, `good`, `generation` (0 the newest) | |
-| ⏳ act `copy_car`, `remove_car` | `schedule`, `stop`, `car` | |
-| ⏳ act `move_car` | `schedule`, `stop`, `from`, `to` | |
-| ⏳ act `clear_cars` | `schedule`, `stop` | |
-| ⏳ act `take_too`, `take_off` | `schedule`, `stop`, `car`, `good` | a car for one good more or less |
-| ⏳ act `wait_for_car` | `schedule`, `stop`, `car`, `on` | |
-| ⏳ act `wait_for_all` | `schedule`, `stop`, `on` | |
-| ⏳ act `buy_train` | `engine`, `schedule` | also gives `train` |
-| ⏳ act `sell_trains` | `trains` | |
-| ⏳ act `go_first` | `train` | |
-| ⏳ act `rename_train` | `train`, `label` ("" for its own name) | |
-| ⏳ act `swap_engine` | `trains`, `engine` | as many as the cash allows |
-| ⏳ act `swap_all_engines` | `engine` | every train of its line with an older one |
+| `trains` | | `trains`: [{`id`, `title`, `engine`, `look` (which of its engine's looks it wears, 0 its own), `category` ("express", "local", "cargo" or ""), `schedule`, `schedule_title`, `doing` (one line: where it runs to or why it stands), `stuck`, `cars` [car], `last_round` (what it earned, or null), `tonnes`, `most_tonnes`, `calls_cells`, `resale`, `upgrades` {engine: price}}], and `upgrade_all` {engine: {`trains`, `price`, `least`}}. A car is {`good`, `goods` (of a car for several, else []), `load`, `capacity`, `tonnes`, `dining`, `gathering` [[good, held, needed]] while it waits for enough of one, `waited_for`, `stays`} |
+| `train` | `train` | one: `id`, `title`, `label` (the player's own name for it or ""), `engine`, `look`, `category`, `schedule`, `schedule_title`, `status`, `warning`, `running`, `first`, `takes_up_later`, `onward` (the next stop's name), `cars` (each with its `worth` there), `tonnes`, `most_tonnes`, `speed_share`, `full_speed_share`, `resale`, `ride` {`cells`, `cargo`, `fuel`, `loaded`, `loaded_cars`, `empty`, `empty_cars`, `net`} or null, `upkeep` {`stations`, `track`, `crews`}, `current_stop` (or -1), `stops` [{`cell`, `name`, `onward`, `refuel_only`, `cars` (carries), `locked`}] |
+| `schedules` | | [{`id`, `title`, `problem`, `trains`, `stops`, `carries`, `last_rounds` (or null)}] |
+| `schedule` | `schedule`, `generation` (of the cars to be added, 0 the newest) | `id`, `title`, `label`, `problem`, `by_hand` (refuelling), `tank`, `engine` (its weakest), `trains` [id], `most_cars`, `places`, `generation` (the newest), `stops`: [{`cell`, `name`, `onward`, `before`, `refuel_only`, `auto`, `warning`, `cars` [{`goods`, `generation`, `capacity`, `tonnes`, `waits`}], `tonnes`, `taken` [{`engine`, `cars`}], `last_ride` (or null), `supplies` [flow], `offers` [{`flow`, `waiting`, `gathered`, `by_train`, `goes_back`, `wanted`, `monthly_want`, `pay`, `tonnes`, `mixes`}], `wants` [{`flow`, `left`}]}] |
+| `engines` | | `on_sale` [engine], `newest` [{`kind`, `engines`}] (the two newest of each line), `wagon_era` |
+| `trains_drawn` | `x`, `y`, `width`, `height`, `middles` | what of the trains out on the track shows in a part of the map, all in metres: `looks`, the numbers of the looks seen, and `at`, for each the transforms of its engines or cars, twelve floats each as a MultiMesh takes them, on the rails; `middles` says for each look how far ahead of its origin its model has its middle. `known`: how many looks there are so far. `engines` and `fronts` for the smoke: each engine's look, then where it stands, its way and how far it has run, seven floats each |
+| `train_looks` | `from` | the looks from that number on: [{`part` ("engine", "tender", "unit", "tail" or "car"), `length`, and of a car `good`, `generation`, `full`, `maglev`, else `engine`, `look` ("general_jupiter"), `title`, `index`, `chimney` [along, up] or null}] |
+| `train_at` | `x`, `y`, `slack` | the id of the train shown there, in metres, or null; `TrainsOnMap.train_at(pixel)` asks it for a point of the window |
+| `signals` | | the signals beside the track: `masts`, five floats each: x, y and height of the foot in metres and the way trains passing it run, and `guided`, whether each stands at a guideway; the same until `versions.railway` changes |
+| `signals_clear` | | whether each of them shows clear, 0 or 1 |
+| `would_stand` | `schedule`, `engine` | why a train behind it couldn't run the schedule, or "" |
+| `route` | `schedule` or `train` | what the paper map shows: `runs` [[x, y, …] in cell units], `running` [{`at`, `facing`}], `standing` [{`cell`, `trains`}] |
+| act `new_schedule` | | also gives `schedule` |
+| act `rename_schedule` | `schedule`, `label` ("" for its stations' name) | |
+| act `delete_schedule` | `schedule` | refused while trains run it |
+| act `join_schedule` | `train`, `schedule` | after its round |
+| act `hold_schedule` | `schedule`, or "" to let go | its trains wait at their stops while the player changes it |
+| act `set_refuelling` | `schedule`, `by_hand` | |
+| act `add_stop` | `schedule`, `cell` | |
+| act `remove_stop` | `schedule`, `stop` | |
+| act `move_stop` | `schedule`, `from`, `to` | |
+| act `set_refuel_only` | `schedule`, `stop`, `on` | |
+| act `add_car` | `schedule`, `stop`, `good`, `generation` (0 the newest) | |
+| act `copy_car`, `remove_car` | `schedule`, `stop`, `car` | |
+| act `move_car` | `schedule`, `stop`, `from`, `to` | |
+| act `clear_cars` | `schedule`, `stop` | |
+| act `take_too`, `take_off` | `schedule`, `stop`, `car`, `good` | a car for one good more or less |
+| act `wait_for_car` | `schedule`, `stop`, `car`, `on` | |
+| act `wait_for_all` | `schedule`, `stop`, `on` | |
+| act `buy_train` | `engine`, `schedule` | also gives `train` |
+| act `sell_trains` | `trains` | |
+| act `go_first` | `train` | |
+| act `rename_train` | `train`, `label` ("" for its own name) | |
+| act `swap_engine` | `trains`, `engine` | as many as the cash allows |
+| act `swap_all_engines` | `engine` | every train of its line with an older one |

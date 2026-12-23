@@ -239,7 +239,7 @@ void Market::keep_from(const Before& before) {
     }
 }
 
-Span Market::groups_on(int spot) const {
+Slice Market::groups_on(int spot) const {
     const int first = first_on_.empty() ? -1 : first_on_[spot];
     if (first < 0) return {};
     int last = first;
@@ -248,7 +248,7 @@ Span Market::groups_on(int spot) const {
 }
 
 Group* Market::find(BuildingKind kind, Cell cell) {
-    const Span here = groups_at(cell);
+    const Slice here = groups_at(cell);
     for (int at = here.first; at < here.last; ++at)
         if (groups[at].kind == kind) return &groups[at];
     return nullptr;
@@ -304,7 +304,7 @@ const Market::Post& Market::post(Cell station, Reach reach, const Constructions&
     };
     const std::vector<Cell> cells = built.station_cells(station);
     for (const Near& near : land_.grid().within_any(cells, reach.delivery)) {
-        const Span here = groups_at(near.cell);
+        const Slice here = groups_at(near.cell);
         for (int g = here.first; g < here.last; ++g) {
             post.groups.push_back(g);
             for (int i = groups[g].wants.first; i < groups[g].wants.last; ++i)
@@ -313,7 +313,7 @@ const Market::Post& Market::post(Cell station, Reach reach, const Constructions&
     }
     std::ranges::stable_sort(post.groups, {}, [&](int g) { return place_of(groups[g].kind); });
     for (const Near& near : land_.grid().within_any(cells, reach.collection)) {
-        const Span here = groups_at(near.cell);
+        const Slice here = groups_at(near.cell);
         for (int g = here.first; g < here.last; ++g)
             for (int i = groups[g].makes.first; i < groups[g].makes.last; ++i)
                 add(post.far[makes[i].good], makes[i].seller, near.away);

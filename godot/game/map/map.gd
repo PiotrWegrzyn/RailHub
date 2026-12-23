@@ -1,209 +1,242 @@
 extends Node3D
-## The first, plain picture of the map: cells in the colour of their land, track as grey bands, and a box
-## with its name on it for everything built. It asks the core and knows nothing of hexagons itself.
+## The map: the land with its woods, what is built on it, and the marks over it. It asks the core what
+## is where and draws anew only what changed.
 
-const LANDS := {
-	"sea": Color(0.16, 0.3, 0.42), "lake": Color(0.22, 0.4, 0.5), "river": Color(0.25, 0.44, 0.54),
-	"barren": Color(0.62, 0.57, 0.42), "grass": Color(0.42, 0.52, 0.25), "forest": Color(0.2, 0.33, 0.15),
-	"hills": Color(0.5, 0.53, 0.28), "mountains": Color(0.48, 0.46, 0.43),
-}
-const TRACK_WIDTHS := {"single": 5.0, "double": 10.0, "quadruple": 20.0}
-## Up to how many metres of picture the names show.
-const NAMES_TO := 700.0
+## The player points at another cell, or at none (null).
+signal pointed_at(cell: Variant)
+## The player clicked a cell without dragging the map, with which button.
+signal clicked(cell: Variant, button: MouseButton)
+
+## How far beyond the picture woods, track and bridges are made ahead, in metres.
+const AHEAD := 250.0
+## From how many pixels a metre trees throw a shade, and below how many a wood is only painted.
+const SHADE_FROM := 1.1
+const TREES_FROM := 0.22
+const FLAT_TO := 0.6
+const SHADOWS_FROM := 0.7
+const HOVERED := Color(1.0, 1.0, 1.0, 0.9)
 
 var view: GameView
-var _ground := MeshInstance3D.new()
-var _track := MeshInstance3D.new()
-var _boxes := MultiMeshInstance3D.new()
-var _names := Node3D.new()
+var land := MapLand.new()
+var woods := MapWoods.new()
+var cards := Cards.new()
+var buildings := MapBuildings.new()
+var lines := MapLines.new()
+var crossings := MapCrossings.new()
+var stations := MapStations.new()
+var marks := MapMarks.new()
+var names := MapNames.new()
+var tints := MapTints.new()
+## The cell under the pointer, or null.
+var hovered: Variant = null
+var _sun := MapLook.sunlight()
 var _land_seen := -1
 var _built_seen := -1
+var _ready_now := false
+## Where the pointer is in the window, or INF while it is elsewhere.
+var _mouse := Vector2.INF
 
 
 func _ready() -> void:
-	_light()
+	var world := WorldEnvironment.new()
+	world.environment = MapLook.environment()
+	add_child(world)
+	add_child(_sun)
 	view = GameView.new()
 	add_child(view)
-	for part in [_ground, _track, _boxes, _names]:
+	buildings.cards = cards
+	for part: MapThings in [buildings, lines, crossings, stations]:
 		add_child(part)
+	buildings.land = land
+	marks.land = land
+	tints.land = land
+	add_child(land)
+	add_child(woods)
+	add_child(tints)
+	add_child(marks)
+	var over := CanvasLayer.new()
+	add_child(over)
+	names.view = view
+	names.stations = stations
+	names.buildings = buildings
+	names.land = land
+	over.add_child(names)
+	view.moved.connect(_look)
+	view.clicked.connect(func(at: Vector2, button: MouseButton) -> void: clicked.emit(cell_at(at), button))
+	_open()
+
+
+func _open() -> void:
 	var flags: Dictionary = get_parent().get("flags") if get_parent().get("flags") != null else {}
-	var stations: Array = Core.ask("built").filter(func(one: Dictionary) -> bool: return one.what == "station")
-	var at: Vector2i = stations[0].cell if not stations.is_empty() else Vector2i(50, 50)
+	var at := Vector2i(50, 50)
+	for one: Dictionary in Core.ask("standing"):
+		if one.what == "station":
+			at = one.cell
+			break
 	if flags.has("at"):
 		var both: PackedStringArray = flags.at.split(",")
 		at = Vector2i(int(both[0]), int(both[1]))
 	view.jump(Core.place(at), float(flags.get("metres", "900")))
+	lines.dress(land)
+	land.looked_at = Vector2(view.target.x, view.target.z)
+	land.read()
+	view.bounds = land.bounds()
+	await cards.photograph(self)
+	woods.prepare(land, cards)
+	tints.prepare()
+	_ready_now = true
+	_look()
+
+
+## The cell under a point of the window, or null off the map.
+func cell_at(pixel: Vector2) -> Variant:
+	return Core.cell_under(view.under(pixel))
 
 
 func _process(_delta: float) -> void:
+	if not _ready_now:
+		return
 	var now: Dictionary = Core.ask("versions")
 	if now.land != _land_seen:
+		if _land_seen >= 0:
+			land.read()
+			view.bounds = land.bounds()
+			woods.forget_all()
+			_built_seen = -1
 		_land_seen = now.land
-		_draw_ground()
 	if now.built != _built_seen:
+		_draw_built(null if _built_seen < 0 else Core.ask("built_since", {"version": _built_seen}))
 		_built_seen = now.built
-		_draw_built()
-	_names.visible = view.size < NAMES_TO
+		_look()
+	_point()
 
 
-func _light() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.1, 0.13, 0.15)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.75, 0.82, 0.9)
-	env.ambient_light_energy = 0.7
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	var world := WorldEnvironment.new()
-	world.environment = env
-	add_child(world)
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.96, 0.9)
-	sun.light_energy = 1.6
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	add_child(sun)
-	sun.rotation = Vector3(deg_to_rad(-50.0), deg_to_rad(5.0), 0.0)
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_mouse = event.position
 
 
-func _draw_ground() -> void:
-	var land := Core.land()
-	var layers: Dictionary = land.layers
-	var corners := Core.points("corners")
-	var verts := PackedVector3Array()
-	var colours := PackedColorArray()
-	var index := PackedInt32Array()
-	var sides := corners.size()
-	for i in int(land.grid.rows) * int(land.grid.cols):
-		var middle := Vector2(land.centres[2 * i], land.centres[2 * i + 1])
-		var colour := _colour(layers, i)
-		if land.locked != null and land.locked[i] != 0:
-			colour = colour.darkened(0.55)
-		colour = colour.lightened(0.04 * float(i % 3)).srgb_to_linear()
-		var first := verts.size()
-		for corner in corners:
-			var at := (middle + corner * 0.985) * Core.METRES
-			verts.append(Vector3(at.x, 0.0, at.y))
-			colours.append(colour)
-		for k in range(1, sides - 1):
-			index.append_array([first, first + k, first + k + 1])
-	_ground.mesh = _mesh(verts, colours, index)
-	_ground.material_override = _paint()
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_MOUSE_EXIT:
+		_mouse = Vector2.INF
 
 
-func _colour(layers: Dictionary, i: int) -> Color:
-	var terrain: int = layers.terrain[i]
-	if terrain != 0:
-		return LANDS[["", "sea", "lake", "river"][terrain]]
-	var relief: int = layers.relief[i]
-	if relief == 2:
-		return LANDS.mountains
-	var plants: Color = LANDS[["barren", "grass", "forest"][layers.vegetation[i]]]
-	return plants.lerp(LANDS.hills, 0.5) if relief == 1 else plants
+## Where the pointer is over the map in the window, or INF.
+func pointer() -> Vector2:
+	return _mouse if hovered != null else Vector2.INF
 
 
-func _draw_built() -> void:
-	for old in _names.get_children():
-		old.queue_free()
-	var verts := PackedVector3Array()
-	var colours := PackedColorArray()
-	var index := PackedInt32Array()
-	# Half way to the cell beyond each track point: a corner's track runs on between the two cells beside it.
-	var points := Core.points("track_steps")
-	for i in points.size():
-		points[i] *= 0.5
-	var boxes: Array[Transform3D] = []
-	var paints: Array[Color] = []
-	var taken := {}
-	for one: Dictionary in Core.ask("built"):
-		match one.what:
-			"track":
-				_band(verts, colours, index, one.cell, points[one.ends[0]], points[one.ends[1]], TRACK_WIDTHS[one.width])
-			"station":
-				_box(boxes, paints, one.cell, Vector2.ZERO, Vector3(34, 7, 34), Color(0.62, 0.3, 0.22), "station")
-			"annex":
-				_box(boxes, paints, one.cell, Vector2.ZERO, Vector3(30, 7, 30), Color(0.45, 0.4, 0.38), one.facility)
-			"building":
-				_building(boxes, paints, taken, one)
-	_track.mesh = _mesh(verts, colours, index) if not verts.is_empty() else null
-	_track.material_override = _paint()
-	var many := MultiMesh.new()
-	many.transform_format = MultiMesh.TRANSFORM_3D
-	many.use_colors = true
-	var cube := BoxMesh.new()
-	cube.material = _paint()
-	many.mesh = cube
-	many.instance_count = boxes.size()
-	for i in boxes.size():
-		many.set_instance_transform(i, boxes[i])
-		many.set_instance_color(i, paints[i])
-	_boxes.multimesh = many
-
-
-## A building takes as many sixths of its cell as its space, each lying a quarter of the way out.
-func _building(boxes: Array[Transform3D], paints: Array[Color], taken: Dictionary, one: Dictionary) -> void:
-	var space: int = one.get("space", 1)
-	var first: int = taken.get(one.cell, 0)
-	taken[one.cell] = first + space
-	var paint := Color.from_hsv(absf(float(hash(one.kind) % 997)) / 997.0, 0.35, 0.72)
-	if space >= 6:
-		_box(boxes, paints, one.cell, Vector2.ZERO, Vector3(44, 3, 44), paint, one.kind)
+func _point() -> void:
+	var over: Variant = null
+	if get_viewport().get_visible_rect().has_point(_mouse) and get_viewport().gui_get_hovered_control() == null:
+		over = cell_at(_mouse)
+	if over == hovered:
 		return
-	var angle := TAU * (first + space / 2.0) / 6.0
-	var out := Vector2.from_angle(angle) * 0.27 * Core.METRES
-	var wide := 11.0 * sqrt(float(space))
-	_box(boxes, paints, one.cell, out, Vector3(wide, 5.0 + 2.0 * space, wide), paint, one.kind)
+	hovered = over
+	marks.cells("hovered", [] if over == null else [over], HOVERED, 0.0, 1.5)
+	pointed_at.emit(over)
 
 
-func _box(boxes: Array[Transform3D], paints: Array[Color], cell: Vector2i, off: Vector2, box: Vector3, paint: Color, name_on_it: String) -> void:
-	var at := Core.place(cell) + Vector3(off.x, box.y / 2.0, off.y)
-	boxes.append(Transform3D(Basis.from_scale(box), at))
-	paints.append(paint)
-	var label := Label3D.new()
-	label.text = name_on_it
-	label.pixel_size = 0.12
-	label.font_size = 48
-	label.outline_size = 12
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.position = at + Vector3(0, box.y / 2.0 + 3.0, 0)
-	_names.add_child(label)
+## Draws what stands in the cells given anew, or everywhere for null.
+func _draw_built(cells: Variant) -> void:
+	var asked := {}
+	var changed := {}
+	if cells != null:
+		for cell: Vector2i in cells:
+			# how track runs depends on what it runs into, a cell on
+			for near: Dictionary in Core.ask("around", {"cell": cell, "steps": 1}):
+				changed[near.cell] = true
+		asked = {"cells": changed.keys()}
+	else:
+		for part: MapThings in [buildings, lines, stations]:
+			for cell: Vector2i in part.cells():
+				changed[cell] = true
+	for cell: Vector2i in changed:
+		buildings.forget(cell)
+		lines.forget(cell)
+		stations.forget(cell)
+	var here := {}
+	for one: Dictionary in Core.ask("track_lines", asked):
+		lines.lay(one)
+		changed[one.cell] = true
+		here[one.cell] = _along(one)
+	var standing: Array = Core.ask("standing", asked)
+	for one: Dictionary in standing:
+		changed[one.cell] = true
+		here.get_or_add(one.cell, [])
+		if one.what == "building":
+			buildings.stand(one)
+		else:
+			stations.stand(one)
+	crossings.stand(Core.ask("bridges"), lines.lines)
+	_clear_ground(changed, here, standing)
+	names.queue_redraw()
 
 
-func _band(verts: PackedVector3Array, colours: PackedColorArray, index: PackedInt32Array, cell: Vector2i, from: Vector2, to: Vector2, wide: float) -> void:
-	var middle := Core.centre(cell)
-	const STEPS := 6
-	for i in STEPS + 1:
-		var t := float(i) / STEPS
-		var at := from.bezier_interpolate(from * 0.4, to * 0.4, to, t)
-		var way := from.bezier_derivative(from * 0.4, to * 0.4, to, t).normalized().orthogonal()
-		for side: float in [-1.0, 1.0]:
-			var spot := (middle + at) * Core.METRES + way * side * wide / 2.0
-			verts.append(Vector3(spot.x, 0.4, spot.y))
-			colours.append(Color(0.3, 0.27, 0.24).srgb_to_linear())
-		if i > 0:
-			var n := verts.size()
-			index.append_array([n - 4, n - 3, n - 2, n - 3, n - 1, n - 2])
+## Levels the ground under what is built and keeps trees off it.
+func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array) -> void:
+	var towns := {}
+	var fields := {}
+	for one: Dictionary in standing:
+		var middle := Vector2(one.x, one.y) * Core.METRES
+		if one.what == "building":
+			if MapKinds.makes_town(one.kind):
+				towns[one.cell] = true
+			elif MapKinds.FIELDS.has(one.kind):
+				fields[one.cell] = true
+			here[one.cell].append([middle, MapKinds.KEEPS_OFF[int(one.space)]])
+		else:
+			here[one.cell].append([middle, 30.0])
+	var stale := {}
+	for cell: Vector2i in changed:
+		var stands: bool = here.has(cell) and not (here[cell].is_empty() and lines.lines.has(cell))
+		if here.has(cell):
+			woods.kept_free[cell] = here[cell]
+		else:
+			woods.kept_free.erase(cell)
+		land.build_on(cell, stands, towns.has(cell), towns.has(cell) or fields.has(cell))
+		for near: Vector2i in [cell, cell - Vector2i.ONE, cell + Vector2i.ONE, cell + Vector2i(1, -1), cell + Vector2i(-1, 1)]:
+			stale[near] = true
+	woods.forget(stale.keys())
 
 
-func _mesh(verts: PackedVector3Array, colours: PackedColorArray, index: PackedInt32Array) -> ArrayMesh:
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_COLOR] = colours
-	arrays[Mesh.ARRAY_INDEX] = index
-	var normals := PackedVector3Array()
-	normals.resize(verts.size())
-	normals.fill(Vector3.UP)
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+## Circles along a cell's track that no tree stands in; none for track under a mountain.
+func _along(one: Dictionary) -> Array:
+	var middle := Core.centre(one.cell) * Core.METRES
+	var found := []
+	for piece: Dictionary in one.pieces:
+		if piece.bed == "tunnel":
+			continue
+		for path: Array in piece.paths:
+			var last := Vector2.INF
+			for i in range(0, path.size(), 3):
+				var spot := middle + Vector2(path[i], path[i + 1])
+				if spot.distance_to(last) > 6.0:
+					found.append([spot, 6.5])
+					last = spot
+	return found
 
 
-func _paint() -> StandardMaterial3D:
-	var paint := StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo = true
-	paint.roughness = 1.0
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return paint
+func _look() -> void:
+	var dots := view.dots()
+	var trees := dots > TREES_FROM
+	var seen := MapLayers.seen_at(dots)
+	view.cull_mask = seen
+	_sun.shadow_caster_mask = seen
+	get_viewport().mesh_lod_threshold = 1.0 if dots > 4.0 else 4.0 if dots > 1.0 else 10.0
+	_sun.shadow_enabled = dots > SHADOWS_FROM
+	_sun.directional_shadow_max_distance = view.far
+	land.ground.set_shader_parameter("woods_flat", 1.0 - smoothstep(FLAT_TO, SHADE_FROM, dots))
+	woods.visible = trees
+	names.queue_redraw()
+	land.looked_at = Vector2(view.target.x, view.target.z)
+	if not _ready_now:
+		return
+	var seen_part := view.seen().grow(AHEAD)
+	if trees:
+		woods.throw_shade(dots > SHADE_FROM)
+		woods.look_at_part(seen_part)
+	if dots > MapLayers.FROM[MapLayers.BODIES]:
+		crossings.look_at_part(seen_part)
+	if dots > MapLayers.FROM[MapLayers.TRACK_BED]:
+		lines.look_at_part(seen_part)
