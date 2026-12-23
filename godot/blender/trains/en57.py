@@ -1,5 +1,6 @@
-"""A driving car of Pafawag's EN57 of 1961, as EN57-1075 of the ridged series, which ran from Nowy Sacz: a third of its 64.97 m. After the
-old game's `EN57Cab` for its paint, doors, windows and lamps.
+"""Pafawag's EN57 of 1961, as EN57-1075 of the ridged series, which ran from Nowy Sacz, 64.97 m in three cars: the driving car ra
+(`eng_en57`), the motor car s under both pantographs (`unit_en57_0`) and the driving car rb (`tail_en57`). After the old game's
+`EN57Cab` and `EN57Motor` for their paint, doors, windows and lamps.
 """
 
 import sys
@@ -15,18 +16,23 @@ from diesel_parts import (
     RUBBER,
     Hull,
     bogie,
+    diamond_pan,
     finish,
     flutes,
     gangway,
     grab,
     horn,
     hoses,
+    insulators,
     lamp,
+    louvre,
     roof_box,
+    save_all,
     section,
     steps,
     tank,
     through,
+    trailing,
     truck_frame,
     wiper,
 )  # fmt: skip
@@ -51,7 +57,20 @@ WINDOWS = (
 DOORS = (-2.73, 3.93)
 
 
-def shell(t: Train) -> None:
+def openings(h: Hull, windows: tuple, doors: tuple[float, ...]) -> None:
+    """The passengers' windows, their top lights that tilt, and the doors of two leaves."""
+    for a, b in windows:
+        h.window(rect(a, b, 2.3, 3.04, 0.07, 3), wide=0.035)
+        h.seam("side", [(a, 2.76), (b, 2.76)], wide=0.022, paint=STEEL)
+        h.seam("side", [((a + b) / 2, 2.76), ((a + b) / 2, 3.03)], wide=0.022, paint=STEEL)
+    for middle in doors:
+        h.mark("side", rect(middle - 0.67, middle + 0.67, 1.1, 3.2), CREAM.shaded(0.97))
+        h.door((middle - 0.67, middle + 0.67), (1.1, 3.2), leaves=2, handle=None, wide=0.02)
+        for a in (-0.5, 0.2):
+            h.window(rect(middle + a, middle + a + 0.3, 2.2, 3.04, 0.1, 4), wide=0.025)
+
+
+def shell(t: Train, number: str) -> None:
     h = Hull(t)
     half = section(HALF, LOW, 3.26, 3.78, 2.6, lean=0.03)
     front = through(
@@ -70,15 +89,7 @@ def shell(t: Train) -> None:
     h.nose(x0, half, front, BLUE, 4.6, 26)
     h.layer(2.17, 3.24, CREAM)
     h.layer(3.24, 9.0, ROOF)
-    for a, b in WINDOWS:
-        h.window(rect(a, b, 2.3, 3.04, 0.07, 3), wide=0.035)
-        h.seam("side", [(a, 2.76), (b, 2.76)], wide=0.022, paint=STEEL)
-        h.seam("side", [((a + b) / 2, 2.76), ((a + b) / 2, 3.03)], wide=0.022, paint=STEEL)
-    for middle in DOORS:
-        h.mark("side", rect(middle - 0.67, middle + 0.67, 1.1, 3.2), CREAM.shaded(0.97))
-        h.door((middle - 0.67, middle + 0.67), (1.1, 3.2), leaves=2, handle=None, wide=0.02)
-        for a in (-0.5, 0.2):
-            h.window(rect(middle + a, middle + a + 0.3, 2.2, 3.04, 0.1, 4), wide=0.025)
+    openings(h, WINDOWS, DOORS)
     h.door((7.6, 8.62), (1.1, 3.16), leaves=2, out=HALF)
     for a in (7.76, 8.24):
         h.window(rect(a, a + 0.22, 2.3, 3.04, 0.05, 3), wide=0.022)
@@ -87,7 +98,7 @@ def shell(t: Train) -> None:
         h.window(rect(a, b, 2.27, 3.04, 0.07, 3), 1, "front", wide=0.04)
     h.mark("front", rect(-0.62, 0.62, 3.1, 3.27, 0.03, 2), RUBBER, 1)
     h.letter("NOWY SACZ", "front", (0, 3.185), 0.1, WHITE, "narrow", 0.86)
-    h.letter("EN57-1075", "front", (0, 1.92), 0.12, CREAM, "gill", 0.72)
+    h.letter(number, "front", (0, 1.92), 0.12, CREAM, "gill", 0.8)
     h.mark("front", rect(-0.5, 0.5, 1.12, 3.16), DARK, -1, 0.08)
     for face in ("left", "right"):
         turn = 1 if face == "right" else -1
@@ -167,12 +178,131 @@ def roof(t: Train) -> None:
         t.box((9.0, 9.1), (y - 0.04, y + 0.04), (3.68, 3.86), IRON)
 
 
-def engine() -> Train:
+def driving_car(number: str) -> Train:
     t = Train()
-    shell(t)
+    shell(t, number)
     under(t)
     roof(t)
-    return finish(t, "quick" in REST)
+    return t
 
 
-engine().save("eng_en57")
+MOTOR_WINDOWS = ((0.29, 1.29), (1.85, 2.54), (5.26, 5.91), (6.5, 7.47), (8.04, 8.99))
+MOTOR_DOORS = (-3.92, 3.92)
+
+
+def motor_car() -> Train:
+    t = Train()
+    h = Hull(t)
+    end = 9.75
+    h.body(
+        [-end + 2 * end * k / 12 for k in range(13)],
+        section(HALF, LOW, 3.26, 3.78, 2.6, lean=0.03),
+        BLUE,
+        ends=(True, True),
+    )
+    h.layer(2.17, 3.24, CREAM)
+    h.layer(3.24, 9.0, ROOF)
+    openings(h, MOTOR_WINDOWS + tuple((-b, -a) for a, b in MOTOR_WINDOWS), MOTOR_DOORS)
+    for face in ("left", "right"):
+        for x in (-4.88, -2.92, 2.92, 4.88):
+            h.letter("2", face, (x, 2.72), 0.2, BLUE, "gill", 0.13)
+        h.letter("EN57-1075s", face, (0.0, 1.62), 0.16, CREAM, "gill", 1.2, 0.017)
+    for k in range(9):
+        x = -8.8 + 2.2 * k
+        h.seam("top", [(x, -1.3), (x, 1.3)], wide=0.016, paint=ROOF.shaded(0.72))
+    h.close()
+    spans = ((-end + 0.05, -4.66), (-3.18, 3.18), (4.66, end - 0.05))
+    for s in (-1, 1):
+        flutes(t, s, HALF, spans, (1.12, 2.1), 9, BLUE.shaded(1.12), 0.012)
+        for x in (-4.66, -3.18, 3.18, 4.66):
+            grab(t, x, s * HALF, (1.3, 2.1), CREAM)
+    t.box((-end + 0.05, end - 0.05), (-1.2, 1.2), (0.86, LOW + 0.02), DARK)
+    t.box((-3.1, 3.1), (-1.18, 1.18), (0.36, 0.9), GEAR.shaded(1.3), 0.03)
+    for s, face in ((1, "left"), (-1, "right")):
+        for x in (-2.9, -1.4, 0.1, 1.6):
+            louvre(
+                t,
+                face,
+                s * 1.18,
+                (x, x + 1.3),
+                (0.44, 0.82),
+                GEAR.shaded(1.7),
+                13,
+                upright=True,
+                share=0.4,
+                deep=0.02,
+            )
+        for middle in MOTOR_DOORS:
+            steps(t, middle, s * 1.42, (0.55, 0.85), GEAR.shaded(1.3), 1.4, 0.22, 1.04)
+    side = truck_frame((-1.45, 1.45), 1.0, 0.62, 0.38, 0.48)
+    for x in (6.95, -6.95):
+        bogie(
+            t,
+            x,
+            (-1.45, 1.45),
+            0.5,
+            side,
+            GEAR,
+            y=1.0,
+            thick=0.13,
+            box=0.17,
+            coils=[(u, 0.46, 0.84, 0.11) for u in (-0.38, -0.12, 0.12, 0.38)],
+            cylinders=[(0.8, 1.0, 1), (-0.8, 1.0, -1)],
+        )
+    for way in (-1, 1):
+        gangway(t, way * end, way, 0.72, (1.05, 3.3), RUBBER, 0.5, 5)
+    on_the_motor(t, end)
+    return t
+
+
+def on_the_motor(t: Train, end: float) -> None:
+    """The pantographs, one of them down, and what joins them along the roof."""
+    red = Paint((196, 58, 46), "iron")
+    diamond_pan(t, -6.95, 3.8, 1.55, red, 0.62, 0.95, 0.95)
+    diamond_pan(t, 6.95, 3.8, 0.52, red, 0.62, 1.2, 0.95)
+    t.box((-end + 0.05, end - 0.05), (-0.17, 0.17), (3.76, 3.81), ROOF.shaded(0.6), 0.01)
+    with t.fine():
+        for y in (-0.08, 0.0, 0.08):
+            t.tube((-5.5, y, 3.93), (5.5, y, 3.93), 0.014, IRON.shaded(1.6), 6)
+    insulators(
+        t,
+        [(x, 0.0) for x in (-5.2, -3.4, -1.6, 0.2, 2.0, 3.8, 5.3)],
+        3.8,
+        0.12,
+        Paint((150, 58, 44), "gloss"),
+    )
+    for x in (1.1, 1.75):
+        t.box((x, x + 0.42), (0.3, 0.72), (3.74, 3.98), red.as_("paint"), 0.03)
+    for x in (-3.6, 3.6):
+        for s in (-1, 1):
+            t.loft(
+                [
+                    [
+                        (x - 0.6, s * 0.56, 3.72),
+                        (x + 0.6, s * 0.56, 3.72),
+                        (x + 0.6, s * 0.98, 3.62),
+                        (x - 0.6, s * 0.98, 3.62),
+                    ],
+                    [
+                        (x - 0.6, s * 0.56, 3.78),
+                        (x + 0.6, s * 0.56, 3.96),
+                        (x + 0.6, s * 0.98, 3.92),
+                        (x - 0.6, s * 0.98, 3.7),
+                    ],
+                ],
+                ROOF.shaded(0.86),
+            )
+    for x in (-9.0, -2.0, -0.4, 2.8, 9.0):
+        for y in (-0.72, 0.72):
+            roof_box(
+                t, (x - 0.2, x + 0.2), (y - 0.12, y + 0.12), (3.66, 3.8), ROOF.shaded(0.9), 0.04
+            )
+
+
+save_all(
+    {
+        "eng_en57": lambda: finish(driving_car("EN57-1075ra"), "quick" in REST),
+        "unit_en57_0": lambda: finish(motor_car(), "quick" in REST),
+        "tail_en57": lambda: finish(trailing(driving_car("EN57-1075rb")), "quick" in REST),
+    }
+)

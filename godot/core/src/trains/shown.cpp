@@ -30,15 +30,6 @@ double coupling() {
     return found;
 }
 
-// Whether a car runs in the look of the engine ahead of it, as those of high-speed trains do.
-bool in_its_look(const Engine& engine, const std::string& look, const Car& car, int generation) {
-    if (!car.dining && car.good != Good::PASSENGERS && car.good != Good::MAIL) return false;
-    if (engine.maglev()) return true;
-    const List& looks = table("windows", "COACHES").list();
-    return generation >= table("windows", "COACHES_FROM").integer() &&
-           std::any_of(looks.begin(), looks.end(), [&](const Value& one) { return one.text() == look; });
-}
-
 }  // namespace
 
 Shown::Shown(Trains& trains)
@@ -129,10 +120,9 @@ const Shown::Body& Shown::body(const Train& train) {
     for (std::size_t k = first; k < cars.size(); ++k) {
         const Car& car = cars[k];
         const int generation = car.built_as(engine);
-        const bool coach = in_its_look(engine, name, car, generation);
+        const bool coach = in_its_look(engine, car);
         const char* place = k == first ? "first" : k + 1 == cars.size() ? "last" : "middle";
-        const Good good = car.dining ? Good::PASSENGERS : car.good;
-        const double length = car_length(good, generation, engine.maglev()) * CELL_METRES - coupling();
+        const double length = length_behind(engine, car, k == first, k + 1 == cars.size()) * CELL_METRES - coupling();
         const std::string shown = car.dining ? "dining" : std::string(name_of(car.good));
         const std::string key = "car/" + shown + "/" + std::to_string(generation) + (coach ? "/" + name + "/" + place : "");
         const auto car_look = [&](bool full) {

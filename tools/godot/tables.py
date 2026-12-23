@@ -122,9 +122,22 @@ def engine_lengths() -> dict[str, float]:
 
 
 def coaches() -> list[str]:
-    """The looks of engines whose cars for passengers and mail, and dining cars, run in the same look."""
+    """The engines whose cars for passengers and mail, and dining cars, run in their look."""
     drawn = importlib.import_module("railroads.ui.pixel.trains")
-    return ["_".join(filter(None, look)) for look in drawn.COACHES]
+    return list(dict.fromkeys(name for name, _ in drawn.COACHES))
+
+
+def coach_lengths() -> dict[str, list[float]]:
+    """How long the cars in the look of the engine ahead of them are on the map, in cells, where they have
+    models: the first of a train, those in the middle and the last."""
+    ends = model_ends()
+    found = {}
+    for name in ENGINES:
+        if (name in coaches() or ENGINES[name].maglev) and f"unit_{name}_0" in ends:
+            cars = [f"unit_{name}_{place}" for place in (1, 0, 2)]
+            reach = [ends.get(car, ends[f"unit_{name}_0"]) for car in cars]
+            found[name] = [round((front - back + APART) / CELL_METRES, 4) for front, back in reach]
+    return found
 
 
 def liveries() -> dict[str, list[tuple[str, float]]]:
@@ -198,7 +211,10 @@ def write_names() -> None:
 
 def main() -> None:
     write_names()
-    WORKED_OUT["trains"] = {"ENGINE_LENGTHS": engine_lengths()}
+    WORKED_OUT["trains"] = {
+        "ENGINE_LENGTHS": engine_lengths(),
+        "OWN_COACH_LENGTHS": coach_lengths(),
+    }
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.json"):
         old.unlink()
