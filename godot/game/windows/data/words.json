@@ -113,6 +113,7 @@
    {
     "name": "Easy",
     "cash": 150000.0,
+    "price_factor": 1.25,
     "target": 50000000.0,
     "figures": [
      {
@@ -135,6 +136,7 @@
    {
     "name": "Normal",
     "cash": 100000.0,
+    "price_factor": 1.0,
     "target": 100000000.0,
     "figures": [
      {
@@ -157,6 +159,7 @@
    {
     "name": "Hard",
     "cash": 80000.0,
+    "price_factor": 0.75,
     "target": 150000000.0,
     "figures": [
      {
@@ -385,6 +388,430 @@
    "skyscraper": 48
   }
  },
+ "categories": [
+  "Passengers and mail",
+  "Food and drink",
+  "Building materials",
+  "Fuel and power",
+  "Home goods",
+  "Raw goods and industry"
+ ],
+ "build": {
+  "hints": {
+   "station": "Click a cell to build a station.",
+   "track": "Click where the track starts, then where it goes.",
+   "bulldoze": "Click a cell to clear it.",
+   "platform": "Click a free cell up to 2 cells from the station.",
+   "facility": "Click a cell up to 2 cells from the station.",
+   "move_station": "Click where the station goes.",
+   "tracks_only": "Click a cell to take up its track."
+  },
+  "details": {
+   "station": "A station costs $15,000 in 1850, 20% more with every era. Clearing a cell costs what moving the buildings there aside does. Q or the mouse wheel turns its track. Right click cancels.",
+   "track": "Starting or ending on track joins it; laying it along your track widens or electrifies that. Right click cancels.\n\n$1,000 a cell on the flat, $1,500 in hills, twice that across a minor river, $25,000 a wooden bridge and more for newer ones, $70,000 a tunnel; double track 3 times as much, quadruple 5 times, wires over it $500 a cell more times the same, a maglev guideway $100,000 a cell more. Buildings in the way move aside, from $5,000 a house or field, and half that again for each point of anger people feel at your company, your own buildings excepted.",
+   "bulldoze": "Everything clears all that stands in the cell but one-off buildings. Tracks only takes up just your track there, bridges too, and leaves buildings, stations and facilities standing. Right click cancels.\n\nHomes from $50,000, fields $50,000, factories and mines from $150,000, a skyscraper $10,000,000, each not your own half that again for each point of anger people feel at your company, and raising it; track a quarter of its price, a station $5,000.",
+   "platform": "Q or the mouse wheel turns its track. Clearing a cell costs what moving the buildings there aside does. Right click cancels.",
+   "facility": "An engine shed fills its cell, taking the place of any track there with its own, which track is laid to as to a station; trains waiting for a load wait in it. Q or the mouse wheel turns its track. Clearing a cell costs what moving the buildings there aside does. Right click cancels.",
+   "move_station": "What a new station costs and clearing the cell. Its trains, name and goods go with it; its level and storage start again. Q or the mouse wheel turns its track. Clearing a cell costs what moving the buildings there aside does. Right click cancels."
+  },
+  "reach": [
+   {
+    "colour": "8fbdfff2",
+    "name": "supply",
+    "edge": false
+   },
+   {
+    "colour": "fac75c99",
+    "name": "demand",
+    "edge": false
+   },
+   {
+    "colour": "eb99a680",
+    "name": "station",
+    "edge": false
+   },
+   {
+    "colour": "d1dbd199",
+    "name": "shared",
+    "edge": false
+   }
+  ],
+  "tools": [
+   {
+    "tool": "station",
+    "label": "  Station",
+    "tip": "Build a station (1)"
+   },
+   {
+    "tool": "track",
+    "label": "  Track",
+    "tip": "Lay track (2)"
+   },
+   {
+    "tool": "bulldoze",
+    "label": "  Bulldoze",
+    "tip": "Clear cells, for a price (3)"
+   }
+  ],
+  "clear": [
+   {
+    "only": "Everything",
+    "tip": "Clear all there is in the cell: buildings, track, stations and facilities"
+   },
+   {
+    "only": "Tracks only",
+    "tip": "Take up only your track in the cell and leave all else standing"
+   }
+  ],
+  "widths": [
+   {
+    "width": "single",
+    "label": "Single",
+    "tip": "One track: $1,000 a cell, $2 a month"
+   },
+   {
+    "width": "double",
+    "label": "Double",
+    "tip": "Two tracks side by side: $3,000 a cell, $4.00 a month"
+   },
+   {
+    "width": "quadruple",
+    "label": "Quadruple",
+    "tip": "Four tracks, two each way, from era 3: fast trains keep to the inner pair, slow ones to the outer, and each pair runs into its own platform where a station has one beside it: $5,000 a cell, $8.00 a month"
+   }
+  ],
+  "electric": "Wires over the track for electric engines, once electric engines are on sale: $500 a cell more on the flat, 3 times as much over double track and 5 times over quadruple, $50 a month more for each track. Lay it over your track to electrify that.",
+  "maglev": "A concrete guideway on pillars for maglev engines, which run on nothing else, and nothing else runs on it: $100,000 a cell and $600 a month for each beam, one on single track and two on double; it is never quadruple. Laid along your track it stands above the rails, which other trains go on running on, and maglevs and trains under them never wait for each other.",
+  "auto_bridge": "Rivers and lakes are crossed on the cheapest bridge that carries the track; track is crossed on the level.",
+  "bridges": {
+   "wood": "A wooden bridge: one track, $25,000 a cell for one track, trains at 30% of their speed. It goes only over rivers and lakes.",
+   "stone": "A stone bridge: up to 2 tracks, $50,000 a cell for one track, trains at 40% of their speed. It goes only over rivers and lakes. Comes with stone demand 8.",
+   "steel": "A steel bridge: up to 4 tracks, $75,000 a cell for one track, trains at 80% of their speed. Laid across your track it goes over it as a flyover, so trains on both run at once; the ramps on both sides cost $1,000 more a track and slow trains to 70%. Takes overhead wires. Comes with steel and metals demand 9.",
+   "concrete": "A concrete bridge: up to 4 tracks, $125,000 a cell for one track, trains at 100% of their speed. Laid across your track it goes over it as a flyover, so trains on both run at once; the ramps on both sides cost $1,000 more a track and slow trains to 70%. The only bridge for maglev guideways. Comes with chemicals and building demand 11."
+  }
+ },
+ "rarity": {
+  "film studio": "legendary",
+  "St. Peter's Basilica": "legendary",
+  "royal palace": "legendary",
+  "amusement park": "legendary",
+  "salt mine cathedral": "legendary",
+  "Olympic stadium": "legendary",
+  "space center": "legendary",
+  "spa resort": "epic",
+  "railway works": "epic",
+  "Pear Company headquarters": "legendary",
+  "World's Fair hall": "legendary",
+  "battery gigafactory": "legendary",
+  "big juice works": "epic",
+  "mega juice works": "legendary",
+  "big steel mill": "rare",
+  "mega steel mill": "epic",
+  "big potter": "rare",
+  "mega potter": "epic",
+  "big tile works": "epic",
+  "mega tile works": "legendary",
+  "big foundry": "epic",
+  "mega foundry": "legendary",
+  "big dairy": "rare",
+  "mega dairy": "epic",
+  "big sausage maker": "rare",
+  "mega sausage maker": "epic",
+  "big carpet weaver": "epic",
+  "mega carpet weaver": "legendary",
+  "big clock maker": "epic",
+  "mega clock maker": "legendary",
+  "big mirror maker": "epic",
+  "mega mirror maker": "legendary",
+  "big saddler": "epic",
+  "mega saddler": "legendary",
+  "big gun factory": "epic",
+  "mega gun factory": "legendary",
+  "big tank factory": "legendary",
+  "mega tank factory": "legendary",
+  "big aircraft factory": "legendary",
+  "mega aircraft factory": "legendary",
+  "big cannery": "epic",
+  "mega cannery": "legendary",
+  "big bakery": "rare",
+  "mega bakery": "epic",
+  "big textile mill": "rare",
+  "mega textile mill": "epic",
+  "big furniture maker": "epic",
+  "mega furniture maker": "legendary",
+  "big tool works": "epic",
+  "mega tool works": "legendary",
+  "big barrel maker": "epic",
+  "mega barrel maker": "legendary",
+  "big winery": "epic",
+  "mega winery": "legendary",
+  "big refinery": "epic",
+  "mega refinery": "legendary",
+  "big chemical works": "epic",
+  "mega chemical works": "legendary",
+  "big electronics plant": "legendary",
+  "mega electronics plant": "legendary",
+  "big car factory": "legendary",
+  "mega car factory": "legendary",
+  "big machine works": "epic",
+  "mega machine works": "legendary",
+  "big brickworks": "rare",
+  "mega brickworks": "epic",
+  "big cement works": "epic",
+  "mega cement works": "legendary",
+  "big glassworks": "epic",
+  "mega glassworks": "legendary",
+  "big brewery": "rare",
+  "mega brewery": "epic",
+  "big distillery": "rare",
+  "mega distillery": "epic",
+  "big sake brewery": "rare",
+  "mega sake brewery": "epic",
+  "big soy sauce brewery": "rare",
+  "mega soy sauce brewery": "epic",
+  "big tofu maker": "epic",
+  "mega tofu maker": "legendary",
+  "big miso maker": "epic",
+  "mega miso maker": "legendary",
+  "big fish drying shed": "epic",
+  "mega fish drying shed": "legendary",
+  "big tannery": "epic",
+  "mega tannery": "legendary",
+  "big butcher": "rare",
+  "mega butcher": "epic",
+  "big shoe factory": "legendary",
+  "mega shoe factory": "legendary",
+  "big plastics works": "epic",
+  "mega plastics works": "legendary",
+  "big appliance factory": "legendary",
+  "mega appliance factory": "legendary",
+  "big paper mill": "epic",
+  "mega paper mill": "legendary",
+  "big printing works": "epic",
+  "mega printing works": "legendary",
+  "big sugar refinery": "epic",
+  "mega sugar refinery": "legendary",
+  "big gasworks": "epic",
+  "mega gasworks": "legendary",
+  "big porcelain works": "rare",
+  "mega porcelain works": "epic",
+  "farm": "common",
+  "house": "common",
+  "tenement": "rare",
+  "block of flats": "epic",
+  "mine": "common",
+  "factory": "rare",
+  "skyscraper": "legendary",
+  "orchard": "common",
+  "date palms": "common",
+  "orange farm": "common",
+  "banana plantation": "common",
+  "sugar field": "common",
+  "cannery": "rare",
+  "bakery": "common",
+  "fishery": "common",
+  "sheep farm": "common",
+  "cotton field": "rare",
+  "vineyard": "rare",
+  "coffee plantation": "epic",
+  "rubber plantation": "epic",
+  "iron mine": "rare",
+  "copper mine": "rare",
+  "gold mine": "epic",
+  "silver mine": "epic",
+  "mint": "epic",
+  "sculptor": "common",
+  "crystal glassworks": "rare",
+  "piano factory": "legendary",
+  "fashion house": "legendary",
+  "trapper": "common",
+  "mink farm": "common",
+  "silk farm": "epic",
+  "cocoa plantation": "common",
+  "perfumery": "rare",
+  "chocolate factory": "common",
+  "diamond mine": "legendary",
+  "oil well": "epic",
+  "salt works": "epic",
+  "textile mill": "common",
+  "furniture maker": "rare",
+  "tool works": "rare",
+  "winery": "rare",
+  "barrel maker": "rare",
+  "beekeeper": "common",
+  "incense grove": "epic",
+  "church": "rare",
+  "basilica": "epic",
+  "cathedral": "legendary",
+  "refinery": "rare",
+  "chemical works": "rare",
+  "nitrogen works": "rare",
+  "electronics plant": "epic",
+  "car factory": "epic",
+  "car dealer": "epic",
+  "jeweller": "legendary",
+  "military outpost": "rare",
+  "military base": "epic",
+  "headquarters": "legendary",
+  "gun factory": "rare",
+  "tank factory": "epic",
+  "aircraft factory": "legendary",
+  "airport": "epic",
+  "steel mill": "common",
+  "shipyard": "epic",
+  "logging camp": "common",
+  "sawmill": "common",
+  "port": "epic",
+  "clay pit": "common",
+  "limestone quarry": "common",
+  "sand pit": "common",
+  "potato farm": "common",
+  "rice paddy": "common",
+  "soy field": "common",
+  "maize field": "common",
+  "tea plantation": "rare",
+  "soy sauce brewery": "common",
+  "tofu maker": "rare",
+  "miso maker": "rare",
+  "fish drying shed": "rare",
+  "cattle ranch": "common",
+  "pig farm": "common",
+  "chicken farm": "common",
+  "gasworks": "rare",
+  "potter": "common",
+  "tile works": "rare",
+  "foundry": "rare",
+  "dairy": "common",
+  "sausage maker": "common",
+  "carpet weaver": "rare",
+  "clock maker": "rare",
+  "mirror maker": "rare",
+  "saddler": "rare",
+  "manor": "epic",
+  "theatre": "rare",
+  "hospital": "epic",
+  "flax field": "rare",
+  "hop garden": "rare",
+  "machine works": "rare",
+  "brickworks": "common",
+  "cement works": "rare",
+  "glassworks": "rare",
+  "brewery": "common",
+  "distillery": "common",
+  "sake brewery": "common",
+  "tannery": "rare",
+  "shoe factory": "epic",
+  "plastics works": "rare",
+  "appliance factory": "epic",
+  "paper mill": "rare",
+  "printing works": "rare",
+  "sugar refinery": "rare",
+  "porcelain works": "common",
+  "butcher": "common",
+  "power plant": "epic",
+  "diesel power plant": "epic",
+  "gas power plant": "epic",
+  "tavern": "common",
+  "hotel": "epic",
+  "club": "rare",
+  "sushi hut": "rare",
+  "juice works": "rare",
+  "cola bottling plant": "rare",
+  "big factory": "rare",
+  "mega factory": "epic",
+  "big port": "epic",
+  "mega port": "legendary"
+ },
+ "most_apart": 2,
+ "lenses": {
+  "lenses": [
+   {
+    "lens": "satisfaction",
+    "icon": "",
+    "name": "Satisfaction",
+    "what": "tint the land by how satisfied its buildings are (or hold Shift)"
+   },
+   {
+    "lens": "towns",
+    "icon": "",
+    "name": "Towns",
+    "what": "tint the land by town; passengers and mail only travel between towns"
+   },
+   {
+    "lens": "goods",
+    "icon": "",
+    "name": "Goods",
+    "what": "tint the land by where a good is made and wanted; pick it in the search window"
+   },
+   {
+    "lens": "growth",
+    "icon": "",
+    "name": "Growth",
+    "what": "what may come up; pick a kind of building to tint the land by its chance in a year"
+   },
+   {
+    "lens": "wires",
+    "icon": "",
+    "name": "Wires",
+    "what": "show track with overhead wires in yellow and, in red, where the wires stop"
+   }
+  ],
+  "satisfaction": {
+   "title": "Share of what buildings want",
+   "legend": [
+    {
+     "colour": "33d94080",
+     "name": "all",
+     "edge": false
+    },
+    {
+     "colour": "f2e02680",
+     "name": "50%+",
+     "edge": false
+    },
+    {
+     "colour": "ff801a80",
+     "name": "under 50%",
+     "edge": false
+    },
+    {
+     "colour": "e61f1a80",
+     "name": "nothing",
+     "edge": false
+    },
+    {
+     "colour": "590505f2",
+     "name": "a kind gets nothing",
+     "edge": true
+    }
+   ]
+  },
+  "towns": {
+   "title": "Towns: a colour each",
+   "note": "Passengers and mail travel only between towns."
+  },
+  "wires": {
+   "title": "Overhead wires",
+   "help": "Electric engines run only under overhead wires, so an electric train goes only as far as\nthe yellow track. A red sign shows where the wires stop while track without them goes on:\nan electric train cannot pass it. Lay electrified track over the pale stretch to close it.\nStations let electric trains through whatever track joins them.",
+   "legend": [
+    {
+     "colour": "ffcc33ff",
+     "name": "wired",
+     "edge": false
+    },
+    {
+     "colour": "b8ad9cff",
+     "name": "no wires",
+     "edge": false
+    },
+    {
+     "colour": "c72b1fff",
+     "name": "wires stop",
+     "edge": false
+    }
+   ]
+  }
+ },
  "station": {
   "level_cars": 5,
   "storage_cars": 2,
@@ -394,6 +821,81 @@
   "facility_reach": 2,
   "shed_levels": 3,
   "shed_stalls": 3
+ },
+ "waiting": {
+  "jokes": [
+   "Random bullshit coming!"
+  ],
+  "work": [
+   "Turning cogs",
+   "Steaming the engine",
+   "Playing with the hexes",
+   "Sprinkling sand",
+   "Making people",
+   "Making more people",
+   "Growing them apples",
+   "Shoveling cow shit",
+   "Handing out bread",
+   "Watching trees grow",
+   "Loading the coal",
+   "Laying tracks",
+   "Pouring water into lakes",
+   "Hiring train conductors",
+   "Fencing the sheep in",
+   "Printing the timetables",
+   "Gluing on the chimneys",
+   "Waking the stationmaster",
+   "Sprinkling the snow",
+   "Mowing grass",
+   "Building affordable housing",
+   "Balancing supply with demand",
+   "Making the rich richer",
+   "Feeding the chickens",
+   "Starving out some houses",
+   "Making the rocket more pointy",
+   "Training the AI",
+   "Asking the woodchuck how much wood he could chuck"
+  ],
+  "tips": [
+   "Hexagons are bestagons!",
+   "Goods lying in a station earn no freight until a building takes them out.",
+   "Freight earns 20% of a good's market price for every unit buildings take out of your stations.",
+   "Stations hand out to your own buildings first.",
+   "Buildings hand out their goods on their own up to 6 cells away, 8 by wire, the nearest first.",
+   "Stations get only what the buildings around them could not use.",
+   "A station not joined by track to another gathers and hands out nothing.",
+   "What buildings must have is handed out before anything they take as a bonus.",
+   "Goods are handed out from the most valuable to the cheapest.",
+   "Hover a category's icon to see what goods are in it.",
+   "Taverns and clubs take any alcohol: beer, wine, vodka or sake.",
+   "Taverns, clubs and theatres hand out entertainment to the homes around them, a bonus good.",
+   "Churches burn wax to hand out faith to the homes around them, a bonus good.",
+   "Satisfied buildings breed, so what your trains bring makes the places they serve grow.",
+   "Homes left starving for 10 years die out.",
+   "Farms, mines and other producers of what the land gives never starve to death.",
+   "Passengers only ride between stations of different towns.",
+   "Passengers and mail wait at a station for a month, and unmet demand for them lasts 3 months.",
+   "Short trains of full cars pay best: every car costs a trip.",
+   "A train always takes the shortest way through your track and may turn round at a station.",
+   "Every 100 shares put 10% of a building's output into your stations, paid at market price.",
+   "Buy shares cheap where a building starves, then feed it.",
+   "A thriving building's shares are worth up to 3 times a starving one's.",
+   "With 60% of a building's shares you control it and can keep its goods for your own trains.",
+   "Shares bought can be sold only 5 years later.",
+   "Every year you pick 2 supply tiles and 1 demand tile to go up a level.",
+   "Begin 6 months in a row with your cash below zero and the company goes bankrupt.",
+   "A station costs 2% of its level's price a year to keep, and prices rise 20% with every era.",
+   "Moving buildings out of the way of track costs more the angrier people are with you.",
+   "Land past the map's edge shows before you buy it.",
+   "Workplaces give work to the homes up to 8 cells around, more of it the more satisfied they are.",
+   "3 small works of a kind close together merge into a big one, and 2 big ones into a mega one.",
+   "Trains waiting at a station fill up in the order they came, one before the next.",
+   "Left-click a station for its summary; right-click a building to see where its goods come from and go.",
+   "Supply levels put up buildings and bring new engines; demand levels open new kinds of building."
+  ],
+  "joke_seconds": 5.0,
+  "work_seconds": 2.5,
+  "tip_seconds": 8.0
  },
  "eras": [
   {

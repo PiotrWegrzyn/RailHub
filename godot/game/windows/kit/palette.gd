@@ -44,6 +44,12 @@ const RARITY := {
 	"legendary": Color("A8780F"),
 }
 
+## Who makes a good and who wants it, as the goods lens tints the map and as written on a cream page.
+const MAKERS := Color(0.72, 0.36, 0.95)
+const BUYERS := Color(0.95, 0.18, 0.16)
+const MAKERS_INK := Color("7A3FA8")
+const BUYERS_INK := Color("B8322A")
+
 ## The colour each style of text is written in (kit/rows.gd).
 const INKS := {
 	"": INK,

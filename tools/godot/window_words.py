@@ -11,12 +11,14 @@ from itertools import product
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path[:0] = [str(ROOT / "src"), str(Path(__file__).parent)]
+
+from window_map_words import build, lenses
 
 from railroads.newgame import EARLIEST_START_YEAR
 from railroads.settings import MapChoice
 from railroads.sim.clock import END_YEAR, HISTORY_START, START_YEAR
-from railroads.sim.company import START_CASHES, TARGETS, Difficulty
+from railroads.sim.company import PRICE_FACTORS, START_CASHES, TARGETS, Difficulty
 from railroads.sim.facilities import (
     BY_SHED,
     LEVEL,
@@ -29,9 +31,10 @@ from railroads.sim.facilities import (
 from railroads.sim.ladders import POINTS, Points, gives
 from railroads.sim.level_perks import era_brings
 from railroads.sim.railway import PLATFORM_REACH, REACH_LEVEL
+from railroads.sim.rarity import RARITY
 from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP
 from railroads.sim.tilemap import Relief, Temperature, Terrain, Tile, Vegetation
-from railroads.sim.tiles import ERAS
+from railroads.sim.tiles import ERAS, MOST_APART
 from railroads.tutorial.steps import CHAPTERS
 from railroads.ui.biomes import biome_of
 from railroads.ui.main_menu import (
@@ -42,7 +45,16 @@ from railroads.ui.main_menu import (
     map_note,
     maps_by_level,
 )
+from railroads.ui.station_stock import CATEGORIES
 from railroads.ui.station_window import FACILITIES_HELP, FACILITY_EFFECTS
+from railroads.ui.waiting_screen import (
+    JOKE_SECONDS,
+    RANDOM_JOKES,
+    TIP_SECONDS,
+    TIPS,
+    WORK,
+    WORK_SECONDS,
+)
 
 OUT = ROOT / "godot" / "game" / "windows" / "data" / "words.json"
 
@@ -68,6 +80,7 @@ def new_game() -> dict[str, object]:
             {
                 "name": difficulty.value,
                 "cash": START_CASHES[difficulty],
+                "price_factor": PRICE_FACTORS[difficulty],
                 "target": TARGETS[difficulty],
                 "figures": [
                     {"label": label, "value": value, "what": what}
@@ -132,6 +145,11 @@ def main() -> None:
         "facilities": facilities(),
         "facilities_help": FACILITIES_HELP,
         "paper": paper(),
+        "categories": CATEGORIES,
+        "build": build(),
+        "rarity": {kind.value: rarity.value for kind, rarity in RARITY.items()},
+        "most_apart": MOST_APART,
+        "lenses": lenses(),
         "station": {
             "level_cars": LEVEL_CARS,
             "storage_cars": STORAGE_CARS,
@@ -141,6 +159,14 @@ def main() -> None:
             "facility_reach": REACH,
             "shed_levels": SHED_LEVELS,
             "shed_stalls": SHED_STALLS,
+        },
+        "waiting": {
+            "jokes": RANDOM_JOKES,
+            "work": WORK,
+            "tips": TIPS,
+            "joke_seconds": JOKE_SECONDS,
+            "work_seconds": WORK_SECONDS,
+            "tip_seconds": TIP_SECONDS,
         },
         "eras": [
             {"level": era.level, "brings": era_brings(number)}

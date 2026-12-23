@@ -3,13 +3,12 @@ and writes down what happened month by month: a line of JSON for each month, for
 to be compared with.
 
     uv run python tools/godot/play.py SAVE.save MONTHS OUT.jsonl [--frames 300] [--no-trains]
-    [--no-trade]
 
-No building comes up, merges, starves or gives way, history brings only its news and no forest changes. Trains run
-in `--frames` equal steps a month: the core compared with it has to be given the same ones
-(railcore --frames). Every file in tools/godot/notes/ writes one key of each line, named after it,
-from its `note(saved)`: a session adds what it compares as a file of its own there. With
-`--no-trains` every train is gone from the start, and with `--no-trade` buildings make and take nothing; tools/godot/compare.py plays both and compares."""
+No building comes up, merges, starves or gives way, history brings only its news and no forest
+changes. Trains run in `--frames` equal steps a month: the core compared with it has to be given the
+same ones (railcore --frames). Every file in tools/godot/notes/ writes one key of each line, named
+after it, from its `note(saved)`: a session adds what it compares as a file of its own there. With
+`--no-trains` every train is gone from the start. tools/godot/compare.py plays both and compares."""
 
 import argparse
 import importlib
@@ -31,7 +30,6 @@ from railroads.saves import SavedGame
 from railroads.sim import happenings
 from railroads.sim.clock import MONTHS_PER_YEAR
 from railroads.sim.company import News, company_value
-from railroads.sim.finance import track_upkeep
 from railroads.sim.steps import finish
 
 NOTES = Path(__file__).parent / "notes"
@@ -48,7 +46,7 @@ def still_history(saved: SavedGame) -> None:
         saved.game.begin_history()
 
 
-def month(saved: SavedGame, trade: bool = True) -> None:
+def month(saved: SavedGame) -> None:
     """A month of Game.month_steps and Growth.month_steps without what makes the world grow."""
     game, growth, railway = saved.game, saved.game.growth, saved.game.railway
     growth._crowd_out = lambda: set()
@@ -61,15 +59,7 @@ def month(saved: SavedGame, trade: bool = True) -> None:
         railway.new_year(growth.year)
     # A new era's cars make room in the stations as it begins, not only after its first month's trade.
     railway.year = growth.year
-    if trade:
-        finish(growth._trade_steps())
-    else:
-        railway.finances.close_month(railway.year)
-        railway._supply_facilities()
-        upkeep = sum(railway.station_upkeep(station) for station in railway.stations())
-        railway.finances.spend(upkeep, "station upkeep")
-        railway.finances.spend(track_upkeep(railway.constructions.track()), "track upkeep")
-        railway.finances.spend(railway.crew_wages(), "crew wages")
+    finish(growth._trade_steps())
     growth.happenings.months(growth, growth.months, growth.months, np.random.default_rng(0))
     game.goal.begin_month(growth.year, begun, company_value(railway))
     if begun == 0:
@@ -96,7 +86,6 @@ def main() -> None:
     args.add_argument("out", type=Path)
     args.add_argument("--frames", type=int, default=300)
     args.add_argument("--no-trains", action="store_true")
-    args.add_argument("--no-trade", action="store_true")
     asked = args.parse_args()
     saved = opened(asked.save)
     if asked.no_trains:
@@ -110,14 +99,14 @@ def main() -> None:
     began = time.time()
     # A save made while the player picked the cards of a new year: its month has turned already.
     for _ in saved.waiting:
-        month(saved, not asked.no_trade)
+        month(saved)
     saved.waiting = ()
     with asked.out.open("w") as out:
         for _ in range(asked.months):
             for _ in range(asked.frames):
                 saved.game.time_passed(1 / asked.frames)
             saved.clock.months += 1
-            month(saved, not asked.no_trade)
+            month(saved)
             line = {"date": saved.clock.date} | {k: note(saved) for k, note in writers.items()}
             out.write(json.dumps(plain(line), ensure_ascii=False) + "\n")
     print(f"{asked.months} months to {saved.clock.date} in {time.time() - began:.1f} s")
