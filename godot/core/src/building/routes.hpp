@@ -31,6 +31,8 @@ struct TrackWish {
     bool operator==(const TrackWish&) const = default;
 };
 
+bool stands(const Constructions& built, const Track& track);  // whether just this piece is laid
+
 // Planned track. `turns` are the stations no track joins yet with the ends they turn to.
 struct Route {
     // A piece as it will be once laid, with the track it takes the place of: a dead end turned to
