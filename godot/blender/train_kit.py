@@ -73,6 +73,11 @@ class Paint(NamedTuple):
     finish: str = "paint"
     tints: tuple[float, ...] = ()
     """How much lighter or darker than the rest each corner of a face is, as `Train.tinted` lays it on."""
+    under: tuple[float, float, float] | None = None
+    bare: tuple[float, ...] = ()
+    """The colour of what the paint lies on, and how much of it shows at each corner of a face, as `Train.worn` has it."""
+    soft: bool = False
+    """Whether a face runs smoothly into the soft ones beside it, however few of them go round, as in `Train.soft`."""
 
     def shaded(self, by: float) -> Paint:
         """The same paint lighter (over 1) or darker."""
@@ -261,6 +266,22 @@ def patches(size: float = 0.2, strength: float = 0.2, seed: float = 0.0) -> Tint
     return tint
 
 
+def flaking(
+    along: Point = (1, 0, 0), share: float = 0.3, seed: float = 0.0, fine: float = 13.0
+) -> Tint:
+    """Where old paint has come off a board, in streaks along a way, about a `share` of it, for `Train.worn`."""
+    way = Vector(along).normalized()
+    edge = 0.62 - 1.05 * share
+
+    def bare(p: Vector) -> float:
+        run = p.dot(way)
+        spot = (p - way * run) * fine + way * run * 1.3 + Vector((seed, 2.7 * seed, 5.1 * seed))
+        rough = noise.noise(spot) + 0.55 * noise.noise(spot * 2.7)
+        return min(1.0, max(0.0, (rough - edge) / 0.3 + 0.5))
+
+    return bare
+
+
 def around(centre: Point, axis: Point, r: float, n: int, start: float = 0.0) -> list[Vector]:
     """Points evenly round a circle about an axis, the first at the top."""
     first, second = _across(Vector(axis).normalized())
@@ -364,7 +385,7 @@ class Train:
         self.faces += [
             (
                 [Vector((p.x, -p.y, p.z)) for p in reversed(points)],
-                paint._replace(tints=paint.tints[::-1]),
+                paint._replace(tints=paint.tints[::-1], bare=paint.bare[::-1]),
                 fine,
             )
             for points, paint, fine in self.faces[start:]
@@ -381,6 +402,33 @@ class Train:
         self.faces[start:] = [
             (points, paint._replace(tints=tuple(by(p) for p in points)), fine)
             for points, paint, fine in self.faces[start:]
+        ]
+
+    @contextmanager
+    def worn(self, under: Paint, by: Tint) -> Iterator[None]:
+        """What is drawn in here has lost its paint from place to place: `by` gives how much of what lies `under` it shows at a
+        point, from 0 to 1. `flaking` makes such a function. Like `tinted`, it shows only between a face's corners."""
+        start = len(self.faces)
+        yield
+        self.faces[start:] = [
+            (
+                points,
+                paint._replace(
+                    under=under.rgb, bare=tuple(min(1.0, max(0.0, by(p))) for p in points)
+                ),
+                fine,
+            )
+            for points, paint, fine in self.faces[start:]
+        ]
+
+    @contextmanager
+    def soft(self) -> Iterator[None]:
+        """What is drawn in here is round and has no edges but sharp ones: an apple, a sack, an animal. Seven sides are enough
+        for it, where a round thing drawn elsewhere shows them all under a dozen."""
+        start = len(self.faces)
+        yield
+        self.faces[start:] = [
+            (points, paint._replace(soft=True), fine) for points, paint, fine in self.faces[start:]
         ]
 
     @contextmanager
@@ -2046,8 +2094,13 @@ class Train:
             polys.append(range(len(points), len(points) + len(corners)))
             points += corners
             way = normal(corners)
-            for p, tint in zip(corners, paint.tints or [1.0] * len(corners), strict=True):
-                rgb = tuple(c * tint for c in paint.rgb)
+            tinted = paint.tints or [1.0] * len(corners)
+            bared = paint.bare or [0.0] * len(corners)
+            for p, tint, bare in zip(corners, tinted, bared, strict=True):
+                rgb = paint.rgb
+                if paint.under and bare:
+                    rgb = tuple(c + (d - c) * bare for c, d in zip(rgb, paint.under, strict=True))
+                rgb = tuple(c * tint for c in rgb)
                 rgb = self._grime(p, way, rgb) if self._grime else rgb
                 tints += [*(_linear(c) for c in rgb), 1.0]
         mesh.from_pydata(points, [], polys)
@@ -2057,13 +2110,28 @@ class Train:
             "material_index", [finishes.index(paint.finish) for _, paint, _ in faces]
         )
         mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER").data.foreach_set("color", tints)
+        mesh.attributes.new("soft", "INT", "FACE").data.foreach_set(
+            "value", [int(paint.soft) for _, paint, _ in faces]
+        )
         joined = bmesh.new()
         joined.from_mesh(mesh)
         bmesh.ops.remove_doubles(joined, verts=joined.verts, dist=0.0002)
+        soft = joined.faces.layers.int["soft"]
+        joined.edges.index_update()
+        rounded_off = [
+            edge.index
+            for edge in joined.edges
+            if len(edge.link_faces) == 2
+            and all(face[soft] for face in edge.link_faces)
+            and edge.calc_face_angle(math.pi) < math.radians(80)
+        ]
         joined.to_mesh(mesh)
         joined.free()
+        mesh.attributes.remove(mesh.attributes["soft"])
         mesh.shade_smooth()
         mesh.set_sharp_from_angle(angle=math.radians(35))
+        for edge in rounded_off:
+            mesh.edges[edge].use_edge_sharp = False
         bpy.context.collection.objects.link(bpy.data.objects.new(name, mesh))
 
 
