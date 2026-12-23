@@ -23,14 +23,15 @@ void put(Dict& into, const std::string& name, Numbers numbers) {
     if (!std::ranges::all_of(numbers, is_zero)) into.set(name, std::move(numbers));
 }
 
-// What is gone from the map since the last month, by cell, with what it got and made there.
-std::vector<Market::Gone> gone_from(const Value& read, const Grid& grid) {
-    std::vector<Market::Gone> found;
+// What is gone from the map since the last month and the ports, by cell, with what each got and made there.
+std::vector<Market::Had> had_from(const Value& read, const Grid& grid) {
+    std::vector<Market::Had> found;
     for (const auto& [name, kept] : read["kinds"].dict()) {
+        const auto kind = named<BuildingKind>(name);
         const Ints cells = kept["cells"].ints();
-        for (const int flat : kept["gone"].ints()) {
+        for (const int flat : is_port(kind) ? cells : kept["gone"].ints()) {
             const auto at = std::ranges::find(cells, flat) - cells.begin();
-            Market::Gone& one = found.emplace_back(Market::Gone{grid.cell(flat), named<BuildingKind>(name), {}, {}});
+            Market::Had& one = found.emplace_back(Market::Had{grid.cell(flat), kind, {}, {}});
             const auto put_in = [&](auto& list, const char* column) {
                 using One = std::ranges::range_value_t<decltype(list)>;
                 for (const auto& [thing, amounts] : kept[column].dict())
@@ -41,7 +42,7 @@ std::vector<Market::Gone> gone_from(const Value& read, const Grid& grid) {
             for (const char* column : {"could_more", "offered", "given"}) put_in(one.goods, column);
         }
     }
-    std::ranges::sort(found, {}, [](const Market::Gone& one) { return std::pair(one.cell, one.kind); });
+    std::ranges::sort(found, {}, [](const Market::Had& one) { return std::pair(one.cell, one.kind); });
     return found;
 }
 
@@ -139,7 +140,7 @@ void Economy::move(Dict& saved, const Move& move) {
 
 void Economy::load(const Value& read) {
     const Grid& grid = game_.land.grid();
-    market_.lay_out_again(game_.built, kinds_, ports_, game_.module<Boards>().year(), gone_from(read, grid));
+    market_.lay_out_again(game_.built, kinds_, ports_, game_.module<Boards>().year(), had_from(read, grid));
     for (const auto& [name, kept] : read["kinds"].dict()) {
         const auto kind = named<BuildingKind>(name);
         const Ints cells = kept["cells"].ints(), fresh = kept["fresh"].ints();
