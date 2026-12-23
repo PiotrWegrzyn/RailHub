@@ -9,7 +9,8 @@ No building comes up, merges, starves or gives way, history brings only its news
 in `--frames` equal steps a month: the core compared with it has to be given the same ones
 (railcore --frames). Every file in tools/godot/notes/ writes one key of each line, named after it,
 from its `note(saved)`: a session adds what it compares as a file of its own there. With
-`--no-trains` every train is gone from the start, and with `--no-trade` buildings make and take nothing; tools/godot/compare.py plays both and compares."""
+`--no-trains` every train is gone from the start, and with `--no-trade` buildings make and take
+nothing; tools/godot/compare.py plays both and compares."""
 
 import argparse
 import importlib
@@ -31,6 +32,7 @@ from railroads.sim import happenings
 from railroads.sim.clock import MONTHS_PER_YEAR
 from railroads.sim.company import News, company_value
 from railroads.sim.finance import track_upkeep
+from railroads.sim.railway import Railway
 from railroads.sim.steps import finish
 
 NOTES = Path(__file__).parent / "notes"
@@ -82,6 +84,13 @@ def month(saved: SavedGame, trade: bool = True) -> None:
     railway.tile_news.clear()
 
 
+def hold_trade(railway: Railway) -> None:
+    """Lets trains unload at a station without the buildings around it taking anything at once."""
+    towns = {station: railway.town_of(station) for station in railway.stations()}
+    railway.town_of = towns.__getitem__
+    railway.station_trade = None
+
+
 def notes() -> dict[str, Callable[[SavedGame], object]]:
     names = sorted(path.stem for path in NOTES.glob("*.py"))
     return {name: importlib.import_module(f"notes.{name}").note for name in names}
@@ -100,6 +109,8 @@ def main() -> None:
     if asked.no_trains:
         saved.game.railway.trains.clear()
     still_history(saved)
+    if asked.no_trade:
+        hold_trade(saved.game.railway)
     # A save from before a building's passengers changed still counts the old ones.
     saved.game.growth.towns.sending[:] = saved.game.growth.sending()
     saved.clock.seconds = 0.0
