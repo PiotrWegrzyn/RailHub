@@ -1092,13 +1092,25 @@ class Station(Building):
     # What stands about
 
     @small
-    def seat(self, long: float, paint: Paint, rng: random.Random, iron: Paint = IRON) -> None:
+    def seat(
+        self,
+        long: float,
+        paint: Paint,
+        rng: random.Random,
+        iron: Paint = IRON,
+        chamfer: float = 0.007,
+    ) -> None:
         """A slatted bench with a back on two cast-iron ends, its front to the viewer."""
         a, b = -long / 2, long / 2
         light = paint.shaded(1.25)
         for y, z in ((-0.24, 0.43), (-0.12, 0.42), (0.0, 0.425), (0.12, 0.44)):
             self.box(
-                (a, b), (y - 0.05, y + 0.05), (z - 0.035, z), paint.varied(rng, 0.09), 0.007, light
+                (a, b),
+                (y - 0.05, y + 0.05),
+                (z - 0.035, z),
+                paint.varied(rng, 0.09),
+                chamfer,
+                light,
             )
         for z, y in ((0.58, 0.2), (0.71, 0.225), (0.84, 0.25)):
             self.box(
@@ -1106,7 +1118,7 @@ class Station(Building):
                 (y - 0.018, y + 0.018),
                 (z - 0.05, z + 0.05),
                 paint.varied(rng, 0.09),
-                0.007,
+                chamfer,
                 light,
             )
         for u in (a + 0.18, b - 0.18):
@@ -1188,6 +1200,7 @@ class Station(Building):
         font: str = "block",
         y: float = -0.03,
         share: float = 0.88,
+        chamfer: float = 0.008,
     ) -> None:
         """A name on one face of a board from z up, a moulding round it. From afar its letters are paler, so that strokes thinner
         than a pixel melt into the board instead of breaking into black dots."""
@@ -1200,14 +1213,14 @@ class Station(Building):
         with self.slight():
             rim = 0.055
             for c, d in ((z, z + rim), (z + deep - rim, z + deep)):
-                self.box((-half, half), (y - 0.028, y), (c, d), frame, 0.008, frame.shaded(1.25))
+                self.box((-half, half), (y - 0.028, y), (c, d), frame, chamfer, frame.shaded(1.25))
             for a, b in ((-half, rim - half), (half - rim, half)):
                 self.box(
                     (a, b),
                     (y - 0.028, y),
                     (z + rim, z + deep - rim),
                     frame,
-                    0.008,
+                    chamfer,
                     frame.shaded(1.25),
                 )
             soft = Paint(
@@ -1230,7 +1243,7 @@ class Station(Building):
                     )
 
     @small
-    def lantern(self, high: float, post: Paint, glass: Paint = LAMPGLASS) -> None:
+    def lantern(self, high: float, post: Paint, glass: Paint = LAMPGLASS, sides: int = 10) -> None:
         """An oil lamp on a cast-iron post: four panes in a tapering frame under a little roof with a finial."""
         profile = [
             (0.0, 0.15),
@@ -1253,7 +1266,7 @@ class Station(Building):
                 (high, 0.036),
             ],
             post,
-            10,
+            sides,
         )
         self.turned(
             (0, 0, high),
@@ -1511,9 +1524,11 @@ class Station(Building):
         rng: random.Random,
         frame: Paint,
         loads: Sequence[tuple[float, float, float, Paint, tuple[float, float, float]]],
+        sides: int = 20,
+        spokes: int = 8,
     ) -> None:
-        """A luggage barrow on four spoked wheels with a rail at one end, its handle let down, and trunks on it, each (x, y, turn,
-        paint, size)."""
+        """A luggage barrow on four wheels of so many `sides` and `spokes` with a rail at one end, its handle let down, and trunks
+        on it, each (x, y, turn, paint, size)."""
         n = 7
         for k in range(n):
             y0, y1 = -0.56 + 1.12 * k / n, -0.56 + 1.12 * (k + 1) / n
@@ -1554,7 +1569,13 @@ class Station(Building):
                 for y in (-0.6, 0.6):
                     with self.moved(x, y, 0):
                         self.spoked_wheel(
-                            0.31, 8, RED_WHEEL.shaded(0.85), 0.05, 0.055, turn=rng.uniform(0, 45)
+                            0.31,
+                            spokes,
+                            RED_WHEEL.shaded(0.85),
+                            0.05,
+                            0.055,
+                            turn=rng.uniform(0, 45),
+                            sides=sides,
                         )
             self.pipe([(1.32, 0, 0.56), (1.6, 0, 0.42), (2.2, 0, 0.1)], 0.02, IRON, 6)
             self.tube((2.2, -0.16, 0.1), (2.2, 0.16, 0.1), 0.02, IRON, 6)

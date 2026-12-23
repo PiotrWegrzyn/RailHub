@@ -10,7 +10,7 @@ import math
 import os
 import random
 from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from itertools import pairwise
 from typing import NamedTuple
 
@@ -30,6 +30,7 @@ from mathutils import Vector, noise
 from mathutils.bvhtree import BVHTree
 from station_kit import BLIND, Station, between
 from train_kit import SEE_THROUGH, Outline, Paint, Point, _in_sight, _lookouts, arc
+from train_people import Look
 
 FLOOR = 0.9
 """How high a platform stands over the ground."""
@@ -243,9 +244,10 @@ class Masonry(Station):
         high: float = 0.34,
         long: tuple[float, float] = (0.56, 0.3),
         proud: float = 0.035,
+        thin: bool = False,
     ) -> None:
         """Dressed stones up the end of a wall at x, long and short by turns, running from it along `way`. The wall round the
-        corner takes the other `first`."""
+        corner takes the other `first`. The sides of `thin` ones show only up close."""
         rng = random.Random(seed)
         for k, (z0, z1) in enumerate(pairwise(cuts(*z, high))):
             stone = paint.varied(rng, 0.05)
@@ -253,11 +255,12 @@ class Masonry(Station):
             a, b = sorted((x - way * proud, far))
             front = [(a, -proud, z0), (b, -proud, z0), (b, -proud, z1), (a, -proud, z1)]
             self.face(front, stone._replace(tints=(0.9, 0.9, 1.04, 1.04)), AHEAD)
-            side = [(far, -proud, z0), (far, 0.0, z0), (far, 0.0, z1), (far, -proud, z1)]
-            self.face(side, stone.shaded(0.86), (way, 0, 0))
-            for v, light, up in ((z0, 0.7, -1), (z1, 1.05, 1)):
-                rim = [(a, -proud, v), (b, -proud, v), (b, 0.0, v), (a, 0.0, v)]
-                self.face(rim, stone.shaded(light), (0, 0, up))
+            with self.fine() if thin else nullcontext():
+                side = [(far, -proud, z0), (far, 0.0, z0), (far, 0.0, z1), (far, -proud, z1)]
+                self.face(side, stone.shaded(0.86), (way, 0, 0))
+                for v, light, up in ((z0, 0.7, -1), (z1, 1.05, 1)):
+                    rim = [(a, -proud, v), (b, -proud, v), (b, 0.0, v), (a, 0.0, v)]
+                    self.face(rim, stone.shaded(light), (0, 0, up))
             with self.fine():
                 self._strip(
                     (a, z0 + 0.006), (b, z0 + 0.006), 0.012, stone.shaded(0.5), -proud - 0.001
@@ -314,8 +317,9 @@ class Masonry(Station):
         paint: Paint,
         every: float = 0.5,
         holes: Sequence[Hole] = (),
+        thin: bool = False,
     ) -> None:
-        """Small blocks in a row under a cornice, half as wide as they stand apart."""
+        """Small blocks in a row under a cornice, half as wide as they stand apart. The sides of `thin` ones show only up close."""
         n = max(1, round((x[1] - x[0]) / every))
         step = (x[1] - x[0]) / n
         for k in range(n):
@@ -327,12 +331,13 @@ class Masonry(Station):
             self.face(
                 [(a, -out, c), (b, -out, c), (b, 0, c), (a, 0, c)], paint.shaded(0.7), (0, 0, -1)
             )
-            for u, way in ((a, -1), (b, 1)):
-                self.face(
-                    [(u, -out, c), (u, 0, c), (u, 0, d), (u, -out, d)],
-                    paint.shaded(0.88),
-                    (way, 0, 0),
-                )
+            with self.fine() if thin else nullcontext():
+                for u, way in ((a, -1), (b, 1)):
+                    self.face(
+                        [(u, -out, c), (u, 0, c), (u, 0, d), (u, -out, d)],
+                        paint.shaded(0.88),
+                        (way, 0, 0),
+                    )
 
     # Openings under arches
 
@@ -357,9 +362,10 @@ class Masonry(Station):
         spread: float = 0.09,
         off: float = 0.0,
         y: float = 0.0,
+        course: float = 0.3,
     ) -> None:
         """The arch over an opening, stone by stone or brick by brick, `off` metres outside it, with its joints up close.
-        `foot` carries it so far down both sides, and `key` is the paint of a bigger stone at its crown."""
+        `foot` carries it so far down both sides, in courses so high, and `key` is the paint of a bigger stone at its crown."""
         rng = random.Random(seed)
         around = at.head(off + deep / 2, 24)
         run = sum(math.dist(p, q) for p, q in pairwise(around))
@@ -371,11 +377,10 @@ class Masonry(Station):
         ]
         middle = len(blocks) // 2
         if foot:
-            m = max(1, round(foot / 0.3))
-            for (u, v), (p, _), way in ((inner[0], outer[0], -1), (inner[-1], outer[-1], 1)):
+            m = max(1, round(foot / course))
+            for (u, v), (p, _) in ((inner[0], outer[0]), (inner[-1], outer[-1])):
                 for z0, z1 in pairwise(cuts(v - foot, v, foot / m + 1e-6)):
-                    shape = [(u, z0), (p, z0), (p, z1), (u, z1)]
-                    blocks.append(shape if way > 0 else [shape[1], shape[0], shape[3], shape[2]])
+                    blocks.append([(u, z1), (u, z0), (p, z0), (p, z1)])
         with self.slight():
             for k, block in enumerate(blocks):
                 big = key is not None and k == middle
@@ -569,6 +574,42 @@ class Masonry(Station):
             sole = [(x0 - ring, -0.05), (x1 + ring, -0.05), (x1 + ring, back), (x0 - ring, back)]
             self.face([(u, v, at.z + 0.012) for u, v in sole], step.shaded(0.85), (0, 0, 1))
         return at.hole
+
+    def lights(
+        self,
+        spots: Sequence[float],
+        size: tuple[float, float, float, float],
+        rng: random.Random,
+        paints: tuple[Paint, Paint, Paint],
+        seed: int,
+        hood: float = 0.24,
+        bars: tuple[int, int] = (1, 1),
+        key: Paint | None = None,
+        foot: float = 0.26,
+        proud: float = 0.05,
+        sill: Paint | None = None,
+        block: tuple[float, float] = (0.34, 0.3),
+    ) -> list[Hole]:
+        """Windows of one size (foot, width, height and rise of the arch) along a wall under hoods of stone, in the paints of
+        their frames, their wall and that stone, which comes in blocks so long round the arch and so high beside it. Gives
+        back their oblongs."""
+        z, wide, tall, rise = size
+        frame, wall, stone = paints
+        holes = []
+        for k, x in enumerate(spots):
+            at = Opening(x, z, wide, tall, rise)
+            holes.append(self.arched_window(at, rng, frame, wall, bars, sill=sill or stone))
+            self.ring(at, hood, stone, seed + k, proud, block[0], key, foot, 0.035, course=block[1])
+        return holes
+
+    @small
+    def blind_light(self, at: Opening, frame: Paint, sill: Paint | None = None) -> None:
+        """A window on a side that nobody sees well: dark glass in a frame, both flat on the wall."""
+        for inset, y, paint in ((-0.02, -0.006, frame), (0.08, -0.012, GLASS)):
+            self.face([(u, y, v) for u, v in at.outline(inset, 6)], paint, AHEAD)
+        if sill:
+            half = at.wide / 2 + 0.1
+            self.box((at.x - half, at.x + half), (-0.1, 0.0), (at.z - 0.1, at.z), sill)
 
     # Boards sawn to a pattern, and what holds roofs up
 
@@ -934,6 +975,31 @@ class Masonry(Station):
                         ]
                         self.pipe(loop, 0.012, paint, 4, 0, closed=True)
 
+    def stack(
+        self,
+        at: tuple[float, float],
+        size: tuple[float, float],
+        z: tuple[float, float],
+        brick: Paint,
+        stone: Paint,
+        pots: int = 2,
+    ) -> None:
+        """A chimney about a spot of the plan: a shaft of bricks stepping out under a slab of stone, with pots in a row on it."""
+        (x, y), (wide, deep), (foot, top) = at, size, z
+
+        def block(out: float, low: float, high: float, paint: Paint, chamfer: float = 0.0) -> None:
+            across = (x - wide / 2 - out, x + wide / 2 + out)
+            self.box(across, (y - deep / 2 - out, y + deep / 2 + out), (low, high), paint, chamfer)
+
+        block(0.0, foot, top - 0.5, brick)
+        block(0.05, top - 1.15, top - 1.0, stone)
+        for k in range(3):
+            block(0.05 + 0.05 * k, top - 0.5 + 0.12 * k, top - 0.38 + 0.12 * k, brick)
+        block(0.22, top - 0.14, top, stone, 0.03)
+        for k in range(pots):
+            u = x + (k - (pots - 1) / 2) * wide / max(2, pots)
+            self.pot((u, y), top, 0.15, 0.52)
+
     def finial(self, at: Point, high: float, paint: Paint, r: float = 0.05, sides: int = 8) -> None:
         """A turned spike with two beads on a ridge's end or a spire's tip."""
         profile = [
@@ -1035,15 +1101,17 @@ class Masonry(Station):
         paint: Paint = COPING,
         long: tuple[float, float] = (1.2, 1.9),
         chamfer: float = 0.03,
+        soft: tuple[bool, bool] = (True, True),
     ) -> None:
-        """Dressed stones along the edge of a platform or the top of a wall, each a shade of its own."""
+        """Dressed stones along the edge of a platform or the top of a wall, each a shade of its own. Which of their two long
+        upper edges is taken off says `soft`: one that a floor runs up to must not be, or a crack shows there."""
         rng = random.Random(seed)
         at = x[0]
         while at < x[1] - 1e-6:
             end = at + rng.uniform(*long)
             end = x[1] if x[1] - end < 0.6 * long[0] else end
             stone = paint.varied(rng, 0.045)
-            self._coped((at, end), y, z, stone, chamfer, (at <= x[0], end >= x[1]))
+            self._coped((at, end), y, z, stone, chamfer, (at <= x[0], end >= x[1]), soft)
             with self.fine():
                 if at > x[0]:
                     joint = [
@@ -1065,13 +1133,17 @@ class Masonry(Station):
         stone: Paint,
         chamfer: float,
         ends: tuple[bool, bool],
+        soft: tuple[bool, bool],
     ) -> None:
-        """One stone of a coping, its two long upper edges taken off, closed only at the `ends` of the whole."""
+        """One stone of a coping, its `soft` long upper edges taken off, closed only at the `ends` of the whole."""
         (y0, y1), (z0, z1), c = y, z, chamfer
-        line = [(y0, z0), (y0, z1 - c), (y0 + c, z1), (y1 - c, z1), (y1, z1 - c), (y1, z0)]
-        for k, ((v0, w0), (v1, w1)) in enumerate(pairwise(line)):
+        line = [(y0, z0)]
+        line += [(y0, z1 - c), (y0 + c, z1)] if soft[0] else [(y0, z1)]
+        line += [(y1 - c, z1), (y1, z1 - c)] if soft[1] else [(y1, z1)]
+        line.append((y1, z0))
+        for (v0, w0), (v1, w1) in pairwise(line):
             way = (0, w0 - w1, v1 - v0)
-            shade = stone.shaded(1.06) if k in (1, 3) else stone
+            shade = stone.shaded(1.06) if abs(abs(v1 - v0) - abs(w1 - w0)) < 1e-6 else stone
             corners = [(x[0], v0, w0), (x[1], v0, w0), (x[1], v1, w1), (x[0], v1, w1)]
             self.face(corners, shade, way)
         for u, way, shut in zip(x, (-1, 1), ends, strict=True):
@@ -1093,6 +1165,7 @@ class Masonry(Station):
         far_rim: float = 0.0,
         row: float = 0.62,
         long: tuple[float, float] = (0.8, 1.5),
+        block: tuple[float, float] = (0.8, 1.3),
     ) -> None:
         """A platform from x to x along the track, y from its edge to its back: flagstones, or bricks if `flag` is a paint for
         those, behind a pale coping over a wall of bricks or of squared stones, sloping down to the ground at both ends. An
@@ -1111,7 +1184,9 @@ class Masonry(Station):
         floor_of((a, b), seed)
         rims = [(y0, y0 + rim)] + ([(y1 - far_rim, y1)] if far_rim else [])
         for k, side in enumerate(rims):
-            self.coping((a, b), side, (high - thick, high + 0.004), seed + 1 + 7 * k, edge)
+            soft = (k == 0, k == 1)
+            top = (high - thick, high + 0.004)
+            self.coping((a, b), side, top, seed + 1 + 7 * k, edge, (1.5, 2.3), soft=soft)
         for k, (foot, top) in enumerate(((x0, a), (x1, b))) if ramp else ():
 
             def slope(p: Vector, foot: float = foot, top: float = top) -> Point:
@@ -1129,6 +1204,7 @@ class Masonry(Station):
                         seed + 5 + k + 7 * i,
                         edge,
                         (0.9, 1.3),
+                        soft=(i == 0, i == 1),
                     )
         shape = [
             (x0, -0.2),
@@ -1143,8 +1219,10 @@ class Masonry(Station):
             with self.on_wall(turn, out):
                 if wall.finish == "brick":
                     self.panel(line, wall, step=1.6)
+                elif turn:
+                    self.face([(u, 0.0, v) for u, v in line], wall, AHEAD)
                 else:
-                    self.ashlar(line, wall, seed + 9, 0.31, (0.6, 1.0))
+                    self.ashlar(line, wall, seed + 9, 0.31, block)
 
     # Ironwork
 
@@ -1187,7 +1265,83 @@ class Masonry(Station):
                 else:
                     draw()
 
-    # What grows and stands about
+    def railings(
+        self, a: tuple[float, float], b: tuple[float, float], z: float, high: float, paint: Paint
+    ) -> None:
+        """Iron railings from a to b on posts with round heads, their bars showing only up close."""
+        start, end = Vector((*a, z)), Vector((*b, z))
+        long = (end - start).length
+        turn = math.degrees(math.atan2(end.y - start.y, end.x - start.x))
+        with self.slight(), self.moved(*start, turn):
+            for low in (0.14, high - 0.16):
+                self.box((0.0, long), (-0.025, 0.025), (low, low + 0.055), paint)
+            n = max(1, round(long / 2.0))
+            for k in range(n + 1):
+                u = long * k / n
+                self.box((u - 0.045, u + 0.045), (-0.045, 0.045), (0.0, high), paint)
+                self.ball((u, 0.0, high + 0.05), 0.075, paint, 6)
+            with self.fine():
+                m = max(1, round(long / 0.14))
+                for k in range(m + 1):
+                    u = long * k / m
+                    bar = [(u - 0.012, 0.0, 0.05), (u + 0.012, 0.0, 0.05)]
+                    bar += [(u + 0.012, 0.0, high - 0.04), (u, 0.0, high + 0.06)]
+                    bar.append((u - 0.012, 0.0, high - 0.04))
+                    self.face(bar, paint, AHEAD)
+
+    # Who and what stands about
+
+    @contextmanager
+    def passing(
+        self, x: float, y: float, z: float, turn: float, look: Look, bag: Paint | None = None
+    ) -> Iterator[None]:
+        """Somebody of a crowd, drawn in here as they are up close. From afar a plain figure in the paints of their `look`, a
+        little slimmer than they are, stands for them with their `bag`."""
+        start = len(self.faces)
+        with self.moved(x, y, z, turn), self.slight():
+            with self.fine():
+                yield
+            self._figure(look, bag)
+        self.faces[start:] = [
+            (points, paint._replace(finish="matte") if paint.finish == "gloss" else paint, fine)
+            for points, paint, fine in self.faces[start:]
+        ]
+
+    def _figure(self, look: Look, bag: Paint | None) -> None:
+        def body(rows: Sequence[tuple[float, ...]], paint: Paint, n: int = 6) -> None:
+            turns = [math.tau * (k + 0.5) / n for k in range(n)]
+            self.loft(
+                [[(x + a * math.cos(t), b * math.sin(t), z) for t in turns] for z, x, a, b in rows],
+                paint,
+            )
+
+        if look.lady:
+            skirt = ((0.02, 0.0, 0.4, 0.42), (0.36, 0.0, 0.34, 0.36), (0.7, 0.0, 0.25, 0.27))
+            waist = ((1.0, 0.0, 0.11, 0.15), (1.3, 0.0, 0.1, 0.19), (1.44, -0.01, 0.05, 0.08))
+            body((*skirt, *waist), look.coat, 8)
+        else:
+            for side in (-1, 1):
+                self.box(
+                    (-0.05, 0.06), (side * 0.085 - 0.05, side * 0.085 + 0.05), (0.0, 0.9), look.legs
+                )
+            coat = ((0.84, 0.02, 0.11, 0.16), (1.1, 0.0, 0.095, 0.14), (1.32, 0.0, 0.1, 0.18))
+            body((*coat, (1.44, -0.01, 0.05, 0.08)), look.coat)
+            for side in (-1, 1):
+                arm = [(0.0, side * 0.19, 1.34), (0.03, side * 0.23, 0.84)]
+                self.bar(arm, 0.07, 0.07, look.coat, (1, 0, 0))
+        body(
+            ((1.5, 0.02, 0.05, 0.045), (1.62, 0.0, 0.085, 0.065), (1.74, 0.0, 0.07, 0.06)),
+            look.skin,
+        )
+        hair = ((1.52, -0.05, 0.05, 0.05), (1.64, -0.035, 0.075, 0.069), (1.74, -0.02, 0.07, 0.065))
+        body(hair, look.hair if look.hat != "bonnet" else look.hat_paint)
+        brim = {"top": 0.13, "straw": 0.145, "cap": 0.095, "bonnet": 0.1}.get(look.hat)
+        if brim:
+            high = {"top": 0.125, "straw": 0.06, "cap": 0.06, "bonnet": 0.04}[look.hat]
+            line = [(0.0, brim), (0.012, brim), (0.014, 0.085), (high, 0.085)]
+            self.turned((-0.012, 0, 1.69), (-0.03, 0, 9), line, look.hat_paint, 7)
+        if bag:
+            self.box((-0.17, 0.17), (0.22, 0.34), (0.44, 0.66), bag)
 
     def bed(
         self,
@@ -1200,6 +1354,7 @@ class Masonry(Station):
         z: float = 0.0,
         leaves: Paint = FOLIAGE,
         many: float = 15.0,
+        grain: float = 0.17,
     ) -> None:
         """A bed of flowers within a low edging of stone: a bumpy mat of leaves with so `many` heads of blossom a square metre."""
         rng = random.Random(seed)
@@ -1208,7 +1363,7 @@ class Masonry(Station):
             self.coping((x0, x1), side, (z - 0.1, z + high), seed + k, edge, (0.6, 0.9), 0.02)
         for a, b in ((x0, x0 + w), (x1 - w, x1)):
             self.box((a, b), (y0 + w, y1 - w), (z - 0.1, z + high), edge.varied(rng, 0.04))
-        us, vs = cuts(x0 + w, x1 - w, 0.17), cuts(y0 + w, y1 - w, 0.17)
+        us, vs = cuts(x0 + w, x1 - w, grain), cuts(y0 + w, y1 - w, grain)
 
         def mound(i: int, j: int) -> Vector:
             rim = i in (0, len(us) - 1) or j in (0, len(vs) - 1)
