@@ -3,6 +3,7 @@ import pickle
 from collections.abc import Callable, Iterator
 from concurrent.futures import Executor, Future
 from dataclasses import replace
+from operator import attrgetter
 from pathlib import Path
 from typing import Any
 
@@ -1262,6 +1263,11 @@ def press_escape(app: App) -> None:
     frame(app)
 
 
+def popup_open() -> bool:
+    any_popup = imgui.PopupFlags_.any_popup_id.value | imgui.PopupFlags_.any_popup_level.value
+    return bool(imgui.is_popup_open("", any_popup))
+
+
 def windows_open(app: App) -> list[bool]:
     view = app.view
     return [
@@ -1319,6 +1325,96 @@ def test_escape_leaves_the_windows_to_a_popup_in_front_of_them(context: None) ->
     press_escape(app)
 
     assert all(windows_open(app))
+
+
+def with_nothing_open() -> App:
+    app = made_app()
+    app.view.build.choose(Tool.NONE)
+    app.close_windows()
+    frame(app)
+    return app
+
+
+def test_escape_with_nothing_open_opens_the_menu_and_another_closes_it(context: None) -> None:
+    app = with_nothing_open()
+
+    press_escape(app)
+    opened = popup_open()
+    press_escape(app)
+
+    assert opened
+    assert not popup_open()
+
+
+def test_an_escape_held_down_opens_the_menu_only_once(context: None) -> None:
+    app = with_nothing_open()
+    shown = []
+
+    imgui.get_io().add_key_event(imgui.Key.escape, True)
+    for _ in range(60):
+        frame(app)
+        shown.append(popup_open())
+
+    assert all(shown)
+
+
+@pytest.mark.parametrize(
+    ("window", "shown"),
+    [
+        ("help.open", True),
+        ("tiles.open", True),
+        ("reports.open", True),
+        ("saves_window.open", True),
+        ("view.build.trains.open", True),
+        ("view.build.stations.open", True),
+        ("view.growth_window.open", True),
+        ("view.search.open", True),
+        ("view.selected", (10, 11)),
+        ("view.glanced", (10, 6)),
+        ("view.station_window.station", (10, 6)),
+        ("view.summaries.open", Headline("May 1981", "The Pope is shot", "At 17:17.", ())),
+    ],
+)
+def test_escape_closes_a_window_before_it_opens_the_menu(
+    context: None, tmp_path: Path, window: str, shown: object
+) -> None:
+    app = with_nothing_open()
+    app.saves = Saves(tmp_path)
+    owner, _, name = window.rpartition(".")
+    setattr(attrgetter(owner)(app), name, shown)
+    frame(app)
+
+    press_escape(app)
+    opened_at_once = popup_open()
+    press_escape(app)
+
+    assert not opened_at_once
+    assert popup_open()
+
+
+def test_shares_looked_at_before_a_station_do_not_keep_escape_from_the_menu(
+    context: None,
+) -> None:
+    app = with_nothing_open()
+    app.view.open_shares((10, 11), BuildingKind.FARM)
+    app.view.open_station((10, 6))
+    app.view.station_window.station = None
+    frame(app)
+
+    press_escape(app)
+
+    assert popup_open()
+
+
+def test_escape_opens_the_menu_over_the_picks_of_a_year(context: None) -> None:
+    app = with_nothing_open()
+    app.tiles.must_choose(1851)
+    frame(app)
+
+    press_escape(app)
+
+    assert popup_open()
+    assert app.tiles.choosing == 1851
 
 
 def test_holding_an_arrow_key_moves_the_map(context: None) -> None:

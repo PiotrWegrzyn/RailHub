@@ -1,6 +1,7 @@
-"""The menu the last button of the top bar opens, holding what is wanted only now and then: the
-saves, the sound and the way back to the main menu, with the game's name under its title and how
-many frames are drawn a second in small print at its foot."""
+"""The menu the last button of the top bar opens, and Escape once it has nothing left to close,
+holding what is wanted only now and then: the saves, the sound and the way back to the main menu,
+with the game's name under its title and how many frames are drawn a second in small print at its
+foot."""
 
 from typing import TYPE_CHECKING
 
@@ -47,7 +48,9 @@ def _draw_entries(app: App, corner: tuple[float, float]) -> bool:
     if not shown:
         return False
     leaves = False
-    closes = not still_open or imgui.is_key_pressed(imgui.Key.escape)
+    # The Escape that opened the menu is still down on its first frame, and may be held after it.
+    escaped = imgui.is_key_pressed(imgui.Key.escape, repeat=False)
+    closes = not still_open or (escaped and not imgui.is_window_appearing())
     if app.saves is not None and kit.menu_entry(fa.ICON_FA_SAVE, "Save and load", "F5"):
         app.toggle_saves()
         closes = True

@@ -2,7 +2,7 @@
 
 import pytest
 from imgui_bundle import imgui
-from test_app_frame import context, frame, made_app, press_escape, windows_open
+from test_app_frame import context, frame, made_app, popup_open, press_escape, windows_open
 from test_tutorial import at_step, unlocked_after
 
 from railroads.sim.clock import END_YEAR
@@ -27,8 +27,6 @@ from railroads.ui.top_bar import (
 __all__ = ["context", "unlocked_after"]
 
 type Box = tuple[float, float, float, float]
-
-ANY_POPUP = imgui.PopupFlags_.any_popup_id.value | imgui.PopupFlags_.any_popup_level.value
 
 
 def frame_of(app: App, width: float, height: float) -> None:
@@ -156,11 +154,11 @@ def test_escape_closes_the_menu_and_leaves_the_windows_open(context: None) -> No
     app.view.build.choose(Tool.NONE)
     frame(app)
     click(app, 1280 - RIGHT - ICON_WIDTH / 2, HEIGHT / 2)
-    opened = imgui.is_popup_open("", ANY_POPUP)
+    opened = popup_open()
 
     press_escape(app)
 
-    assert opened and not imgui.is_popup_open("", ANY_POPUP)
+    assert opened and not popup_open()
     assert all(windows_open(app))
 
 

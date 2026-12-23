@@ -236,7 +236,7 @@ def _draw_buttons(app: App, fit: Fit, corner: Vec2) -> None:
         if _button(HELP, fit.named, app.help.open, "Buildings, goods and engines (H)"):
             app.help.open = not app.help.open
         imgui.same_line(0, BUTTON_GAP)
-        if _button(MENU, fit.menu_named, menu_open(), "Save and load, sound, main menu"):
+        if _button(MENU, fit.menu_named, menu_open(), "Save and load, sound, main menu (Esc)"):
             open_menu()
         spot("menu")
 

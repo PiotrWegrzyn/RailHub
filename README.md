@@ -238,8 +238,9 @@ three hexes out, in 1950. It lays no track and runs no trains; every cell a stat
 served in full, and grows and glows as if trains brought it all it needs. Only the hexagon map is grown.
 
 Drag the map or hold the arrow keys to move round it. Esc cancels track, a station move or a
-facility being placed; with none half built it puts away the tool in hand, and with no tool in hand it closes every open window. The tutorial
-stays, and an open question keeps Esc for itself.
+facility being placed; with none half built it puts away the tool in hand, with no tool in hand it
+closes every open window, and with none open it opens the Menu, which another Esc closes. The
+tutorial stays, and an open question keeps Esc for itself.
 
 In the corner of the view, a minimap (M to show or hide) printed on paper shows the whole map: its
 land, with what you have not bought fainter, your track and stations, and the part on screen in a
@@ -2031,14 +2032,14 @@ The top bar shows the date over the era and runs the game at x1, x2, x3, x6 or x
 - and = stepping down and up; the pause button or Space stops time while you build. From its middle
 hangs a board with the cash over what last month left, or in debt over the months left, and the
 company's worth over its goal. At its right end are the supply and demand boards (Y), the reports
-(G), the help (H) and the Menu, which holds the saves (F5), the sound and the way back to the main
-menu. In a narrower window its buttons show their icons alone, then the goal leaves out its year, and
-in one under about 700 pixels the board hangs below the bar. The buttons that work the map stand
-above the minimap in the corner: finding buildings (F), zooming, the map overview (M) and the world
-map (W), over those of the lenses. What just happened, such as an autosave, shows on a plate under
-the board for a few seconds. What is under the mouse shows in a strip at the top of the map, and
-below it a small card lists the buildings in that cell, one to a line, each with how satisfied it
-is and the icons of what it makes and needs.
+(G), the help (H) and the Menu (Esc with nothing open), which holds the saves (F5), the sound and the
+way back to the main menu. In a narrower window its buttons show their icons alone, then the goal
+leaves out its year, and in one under about 700 pixels the board hangs below the bar. The buttons
+that work the map stand above the minimap in the corner: finding buildings (F), zooming, the map
+overview (M) and the world map (W), over those of the lenses. What just happened, such as an
+autosave, shows on a plate under the board for a few seconds. What is under the mouse shows in a
+strip at the top of the map, and below it a small card lists the buildings in that cell, one to a
+line, each with how satisfied it is and the icons of what it makes and needs.
 
 Chances are kept up to date as buildings come and go, and cells are drawn by thinning, so a
 month costs about as much as what grows in it.

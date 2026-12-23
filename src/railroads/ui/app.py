@@ -33,6 +33,7 @@ from railroads.tutorial.game import make_tutorial
 from railroads.tutorial.steps import Seen, Tutorial
 from railroads.ui import kit, spotlight
 from railroads.ui.build_menu import Tool
+from railroads.ui.game_menu import open_menu
 from railroads.ui.goal_view import WORTH, draw_goal_news
 from railroads.ui.help_window import HelpWindow
 from railroads.ui.history_pictures import HistoryPictures, opening_center
@@ -479,14 +480,22 @@ class App:
 
     def escape(self) -> None:
         """Cancels what is half built, else puts away the tool in hand or, with none in hand,
-        closes every open window at once; the tutorial stays."""
+        closes every open window at once, and opens the menu once there is nothing to close; the
+        tutorial stays."""
         build = self.view.build
         if build.busy:
             build.stop()
         elif build.tool != Tool.NONE:
             build.choose(Tool.NONE)
-        else:
+        elif self._window_open():
             self.close_windows()
+        else:
+            open_menu()
+
+    def _window_open(self) -> bool:
+        """Whether any of the windows close_windows closes is open."""
+        windows = self.help, self.tiles, self.reports, self.saves_window
+        return any(window.open for window in windows) or self.view.window_open
 
     def close_windows(self) -> None:
         self.help.open = self.tiles.open = self.reports.open = self.saves_window.open = False
