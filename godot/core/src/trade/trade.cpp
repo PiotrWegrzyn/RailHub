@@ -9,6 +9,7 @@
 #include "../money/prices.hpp"
 #include "../sums.hpp"
 #include "../tables.hpp"
+#include "../trains/trains.hpp"
 #include "events.hpp"
 
 namespace rail {
@@ -115,6 +116,7 @@ void Trade::month(const Turn& turn) {
     const int era = game_.module<Boards>().wagons();
     money.spend(sum_of(game_.built.stations(), [&](Cell one) { return stations.upkeep(one, era); }), "station upkeep");
     money.spend(track_upkeep(game_.built.track()), "track upkeep");
+    money.spend(game_.module<Trains>().crew_wages(), "crew wages");
     lead_pilgrims(turn);
 }
 
