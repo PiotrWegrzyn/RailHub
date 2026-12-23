@@ -36,16 +36,14 @@ class Ports {
 public:
     using Controls = std::function<bool(Cell, BuildingKind)>;  // whether the player does
 
-    Ports(const Constructions& built, const Boards& boards, Controls controls)
-        : built_(built), boards_(boards), controls_(std::move(controls)) {}
+    Ports(const Constructions& built, const Grid& grid, const Boards& boards, Controls controls)
+        : built_(built), grid_(grid), boards_(boards), controls_(std::move(controls)) {}
     void load(const Value& read);
     Value value() const;
 
     std::optional<BuildingKind> kind_at(Cell cell) const;
     const Port* at(Cell cell) const;
-    const std::vector<std::pair<Cell, Port>>& all() const { return at_; }
-    // Forgets the ports pulled down.
-    void sync();
+    const std::vector<std::pair<Cell, Port>>& all() const;
 
     double amount(const Slot& slot) const;  // it gives or takes in a month this year
     double load_of(Good good) const;        // a ship carries in a month this year
@@ -75,13 +73,18 @@ public:
     void settle(const Went& went);
 
 private:
+    // Forgets the ports pulled down since it last looked, and goes on with those moved aside where they
+    // stand now.
+    void follow() const;
     Port* find(Cell cell);
     void sail();
 
     const Constructions& built_;
+    const Grid& grid_;
     const Boards& boards_;
     Controls controls_;
-    std::vector<std::pair<Cell, Port>> at_;  // in the order their ships sail
+    mutable std::vector<std::pair<Cell, Port>> at_;  // in the order their ships sail
+    mutable int version_ = 0;                        // of what is built, as it last looked
 };
 
 }  // namespace rail

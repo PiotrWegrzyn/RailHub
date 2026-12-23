@@ -31,7 +31,7 @@ public:
     double seconds_per_month;
     int speed = 1;
     int first_year;
-    bool paused = true;
+    bool paused;
 };
 
 const std::vector<int>& speeds();

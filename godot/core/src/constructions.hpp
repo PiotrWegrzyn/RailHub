@@ -164,14 +164,24 @@ public:
     std::optional<std::set<Cell>> railway_changed_since(int version) const {
         return since(railway_log_, railway_version_, version);
     }
+    // A change that a version came with: of a building, its kind and whether it went up (1) or down (-1).
+    struct Change {
+        int version = 0;
+        Cell cell;
+        std::optional<BuildingKind> kind;
+        int count = 0;
+    };
+    // Every change since a version, one after another, or nothing if that is too far back to know.
+    std::optional<std::vector<Change>> changes_since(int version) const;
 
 private:
-    using Log = std::deque<std::pair<int, Cell>>;
+    using Log = std::deque<Change>;
 
     std::size_t flat(Cell cell) const { return static_cast<std::size_t>(land_.grid().flat(cell)); }
     void put(const Construction& one);
     void note(const Construction& one, int change);
-    static void log(Log& kept, int version, Cell cell, std::size_t most);
+    static void log(Log& kept, int version, Cell cell, std::size_t most, std::optional<BuildingKind> kind = {}, int count = 0);
+    static bool reaches(const Log& kept, int now, int version);
     static std::optional<std::set<Cell>> since(const Log& kept, int now, int version);
     Problem track_problem(const Track& track) const;
     Problem building_problem(const Building& building) const;

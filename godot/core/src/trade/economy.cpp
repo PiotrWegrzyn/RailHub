@@ -57,6 +57,11 @@ const Market::Post& Economy::post(Cell station) {
     return market_.post(station, game_.module<Works>().stations().reach(station), game_.built);
 }
 
+Market Economy::apart(const std::vector<Cell>& cells) {
+    refresh(false);
+    return market_.apart(cells, game_.built, kinds_, ports_);
+}
+
 void Economy::trade(std::vector<StationMonth>& stations) {
     refresh(true);
     for (StationMonth& one : stations) one.post = &post(one.station);
@@ -216,11 +221,16 @@ Needs Economy::needed(const Market::Post& post, bool homes) const {
     return found;
 }
 
-Needs Economy::from_around(const Market::Post& post) const {
+Needs Economy::from_around(Cell station) {
+    const Market::Post& around = post(station);
     Needs found;
-    for (const int g : post.groups)
+    for (const int g : around.groups)
         for (int i = market_.groups[g].wants.first; i < market_.groups[g].wants.last; ++i)
             found[market_.wants[i].need] += market_.wants[i].local;
+    if (!market_.left_behind.empty())
+        for (const rail::Near& near : game_.land.grid().within_any(game_.built.station_cells(station), around.reach.delivery))
+            if (const auto gone = market_.left_behind.find(near.cell); gone != market_.left_behind.end())
+                for (const Need need : all_of<Need>()) found[need] += gone->second[need];
     return found;
 }
 
