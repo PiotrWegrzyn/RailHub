@@ -7,7 +7,7 @@ import textwrap
 import numpy as np
 import numpy.typing as npt
 
-from railroads.sim import economy
+from railroads.sim import economy, railway, signals
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.economy import MonthOfTrade
 from railroads.sim.goods import Good, Need
@@ -25,6 +25,7 @@ def mend() -> None:
     found: dict[str, object] = {}
     exec(source, vars(economy), found)  # noqa: S102
     MonthOfTrade._serve = found["_serve"]
+    signals.passes = railway.passes = passes_again(signals.passes)
 
 
 def spare(
@@ -35,6 +36,21 @@ def spare(
     extra = bonus_part(kind, need, growth.year, growth.economy.east)
     count = growth.counts[kind].ravel()[cells].astype(np.float64)
     return count * (0.0 if extra is None else extra)
+
+
+def passes_again(passes):
+    """The cells a train's way crosses are looked at again once track changes, as a station may
+    have been built on it."""
+    seen_on: dict[str, int] = {}
+
+    def looked_at(network, train):
+        version = network.constructions.railway_version
+        if seen_on.get(train.name) != version:
+            seen_on[train.name] = version
+            train.path_passes = None
+        return passes(network, train)
+
+    return looked_at
 
 
 def gather_again(gather):

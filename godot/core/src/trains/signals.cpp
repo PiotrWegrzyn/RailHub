@@ -101,7 +101,8 @@ Point way_from(Point a, Point b) { return {b.x - a.x, b.y - a.y}; }
 bool leaving(const Train& train) { return train.cleared - gaps().signal > train.along + gaps().same; }
 
 const std::vector<Pass>& passes(Network& network, const Way& way) {
-    if (way.crossings) return *way.crossings;
+    const int version = network.built().railway_version();
+    if (way.crossings && way.crossings_for == version) return *way.crossings;
     const Grid& grid = network.grid();
     const std::vector<Point>& path = way.points;
     const std::vector<double>& places = way.ends();
@@ -126,13 +127,14 @@ const std::vector<Pass>& passes(Network& network, const Way& way) {
         first = last;
     }
     way.crossings = std::move(found);
+    way.crossings_for = version;
     return *way.crossings;
 }
 
 // ---- a train's course
 
-Course::Course(const Blocks& blocks, WayPtr way, const std::vector<Pass>& passed, double long_)
-    : path(std::move(way)), crossings(passed), length(long_), blocks_(blocks), version_(blocks.version()) {
+Course::Course(const Blocks& blocks, WayPtr way, std::shared_ptr<const std::vector<Pass>> passed, double long_)
+    : path(std::move(way)), crossed(std::move(passed)), crossings(*crossed), length(long_), blocks_(blocks), version_(blocks.version()) {
     for (const Point& one : path->points) points.push_back(mark_of(one));
     held_.reserve(crossings.size());
     stands_.reserve(crossings.size());
@@ -249,8 +251,10 @@ const Blocks& Signals::blocks() {
 
 Course& Signals::course(Train& train) {
     const double length = train.length();
-    if (!train.course || !train.course->holds_for(*blocks_, train.path, length))
-        train.course = std::make_unique<Course>(*blocks_, train.path, passes(network_, *train.path), length);
+    if (!train.course || !train.course->holds_for(*blocks_, train.path, length)) {
+        passes(network_, *train.path);
+        train.course = std::make_unique<Course>(*blocks_, train.path, train.path->crossings, length);
+    }
     return *train.course;
 }
 
