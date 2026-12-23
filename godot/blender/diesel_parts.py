@@ -413,8 +413,9 @@ class Hull:
         bold: float = 0.0,
         wrap: bool = False,
     ) -> None:
-        """Letters laid on the body wherever its skin runs, small ones up close only. `wrap` cuts them along a curved skin, as on a
-        barrel; elsewhere their corners alone are laid on it."""
+        """Letters laid on the body wherever its skin runs, small ones up close only and big ones (not `fine`) from afar too, there
+        nearer the paint under them so that they stay calm. `wrap` cuts them along a curved skin, as on a barrel; elsewhere their
+        corners alone are laid on it."""
         plane = "side" if face in ("left", "right") else "top" if face == "top" else "front"
         way = WAYS[plane] * (1 if face in ("left", "front", "top") else -1)
         tree, start = self._tree(), len(self.t.faces)
@@ -435,16 +436,20 @@ class Hull:
             rise = lift if colour == paint else lift / 2
             if wrap:
                 inside, _ = self._cut(plane, [_flat(plane, p) for p in points], way)
-                laid += [
-                    ([p + normal(piece) * rise for p in piece], colour, fine)
-                    for piece, *_ in inside
+                put = [([p + normal(piece) * rise for p in piece], old) for piece, old, _ in inside]
+            else:
+                hits = [tree.ray_cast(p, -way) for p in points]
+                spots = [
+                    (hit[0] or p - way * 40) + way * rise
+                    for hit, p in zip(hits, points, strict=True)
                 ]
-                continue
-            down = []
-            for p in points:
-                hit = tree.ray_cast(p, -way)[0]
-                down.append((hit if hit else p - way * 40) + way * rise)
-            laid.append((down, colour, fine))
+                found = next((hit[2] for hit in hits if hit[2] is not None), None)
+                put = [(spots, self.faces[found][1] if found is not None else colour)]
+            for spots, ground in put:
+                laid.append((spots, colour, True))
+                if not fine:
+                    sunk = [p - way * rise * 0.4 for p in spots]
+                    laid.append((sunk, colour._replace(rgb=colour.towards(ground, 0.4).rgb), False))
         self.t.faces[start:] = laid
 
     def board(
@@ -1060,9 +1065,10 @@ def louvre(
         t.face([put(*p, 0.004) for p in ring], behind, out)
         run = u if upright else v
         step = (run[1] - run[0]) / n
+        lip, slat = min(deep, 0.3 * step + 0.004), paint.shaded(0.88)
         for k in range(n):
-            a, b = run[0] + (k + 0.12) * step, run[0] + (k + 0.86) * step
-            for (p, w0), (q, w1) in (((a, 0.004), (a, deep)), ((a, deep), (b, 0.008))):
+            a, b = run[0] + (k + 0.1) * step, run[0] + (k + 0.62) * step
+            for (p, w0), (q, w1) in (((a, 0.004), (a, lip)), ((a, lip), (b, 0.008))):
                 line = [(p, w0), (q, w1)]
                 corners = []
                 for (c, w), ends in zip(
@@ -1071,7 +1077,7 @@ def louvre(
                     corners += [put(c, e, w) if upright else put(e, c, w) for e in ends]
                 t.face(
                     corners,
-                    paint,
+                    slat,
                     out
                     if w1 < w0
                     else out + (_solid(plane, -1, 0) if upright else _solid(plane, 0, -1)) * 3,
