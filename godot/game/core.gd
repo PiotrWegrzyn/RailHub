@@ -39,9 +39,8 @@ static func _bring_place() -> void:
 
 static func save(path: String) -> String:
 	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null:
+	if file == null or not file.store_string(_core().save()):
 		return "Can't write " + path
-	file.store_string(_core().save())
 	return ""
 
 

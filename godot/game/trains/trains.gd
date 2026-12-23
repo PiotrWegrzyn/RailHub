@@ -9,8 +9,11 @@ const Trial := preload("res://trains.gd")
 const Sound := preload("res://game/windows/kit/sound.gd")
 ## How far past the picture trains are asked for, in metres, for their shades and smoke to reach into it.
 const AHEAD := 20.0
-## From how many pixels a metre smoke shows.
-const SMOKE_FROM := 1.0
+## How big a puff of smoke is at first and at last, from its middle to its edge in metres, as in the old game, and
+## how big the biggest has to be on the screen, in points, for smoke to show at all.
+const PUFF := Vector2(0.67, 2.47)
+const LEAST_PUFF := 0.5
+const THICK := 0.9
 ## How high over the plain a train is pointed at, in metres, and how many pixels beside it still count.
 const POINTED_UP := 2.0
 const SLACK := 4.0
@@ -23,9 +26,13 @@ const QUIETEST := 0.25
 var signals := SignalsOnMap.new()
 ## The train the camera stays with, for looking at one off screen: --follow=ID.
 var followed := ""
+## Whether nothing of them is heard, as behind the main menu: --quiet.
+var quiet := false
 var _looks: Array[TrainLook] = []
 var _middles := PackedFloat32Array()
 var _shown := []
+var _edge := ShaderMaterial.new()
+var _box_edge := ShaderMaterial.new()
 var _smoke := MultiMesh.new()
 var _puffs := MultiMeshInstance3D.new()
 
@@ -35,12 +42,16 @@ func _ready() -> void:
 	var flags: Variant = get_parent().get("flags")
 	if flags != null:
 		followed = flags.get("follow", "")
+		quiet = flags.has("quiet")
+	for paint: ShaderMaterial in [_edge, _box_edge]:
+		paint.shader = preload("res://game/trains/edge.gdshader")
+	_box_edge.set_shader_parameter("cornered", true)
 	_smoke.transform_format = MultiMesh.TRANSFORM_3D
 	_smoke.use_colors = true
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/smoke.gdshader")
+	mat.shader = preload("res://game/trains/smoke.gdshader")
 	quad.material = mat
 	_smoke.mesh = quad
 	_puffs.multimesh = _smoke
@@ -75,7 +86,7 @@ func _process(_delta: float) -> void:
 		return
 	if drawn.known > _looks.size():
 		_make_looks()
-	TrainLook.edge(dots)
+	_draw_edges(dots)
 	var now := {}
 	for i in drawn.looks.size():
 		var look := _looks[drawn.looks[i]]
@@ -85,41 +96,49 @@ func _process(_delta: float) -> void:
 		if not now.has(look):
 			look.visible = false
 	_shown = now.keys()
-	_puff(drawn, dots)
-	_sound(camera)
+	_puff(drawn, camera)
+	if not quiet:
+		_sound(camera)
 	signals.look(dots)
 
 
 func _make_looks() -> void:
 	for about: Dictionary in Core.ask("train_looks", {"from": _looks.size()}):
-		var look := TrainLook.new(about)
+		var look := TrainLook.new(about, _edge, _box_edge)
 		look.visible = false
 		_looks.append(look)
 		_middles.append(look.middle)
 		add_child(look)
 
 
+## Makes the line round trains a pixel wide where a metre is so many.
+func _draw_edges(dots: float) -> void:
+	for paint: ShaderMaterial in [_edge, _box_edge]:
+		paint.set_shader_parameter("wide", 1.0 / dots)
+
+
 ## Lays each engine's smoke back over the way it runs, a puff for every so many metres it has gone.
-func _puff(drawn: Dictionary, dots: float) -> void:
-	_puffs.visible = dots >= SMOKE_FROM
+func _puff(drawn: Dictionary, camera: Camera3D) -> void:
+	_puffs.visible = PUFF.y * get_viewport().get_visible_rect().size.y / camera.size >= LEAST_PUFF
 	if not _puffs.visible:
 		return
 	var buffer := PackedFloat32Array()
 	for i in drawn.engines.size():
-		var chimney: Variant = _looks[drawn.engines[i]].chimney
+		var look := _looks[drawn.engines[i]]
+		var chimney: Variant = look.chimney
 		if chimney == null:
 			continue
 		var f: PackedFloat32Array = drawn.fronts.slice(7 * i, 7 * i + 7)
 		var along := Vector3(f[3], f[4], f[5])
-		var mouth: Vector3 = Vector3(f[0], f[1] + TOP + chimney.y, f[2]) + along * chimney.x
+		var mouth: Vector3 = Vector3(f[0], f[1] + TOP + chimney.y, f[2]) + along * (chimney.x - look.middle)
 		var phase := fposmod(f[6] / Trial.PUFF_EVERY, 1.0)
 		for k in Trial.PUFFS:
 			var age := (k + phase) / Trial.PUFFS
 			var at: Vector3 = mouth - along * age * Trial.DRIFT + Vector3.UP * age * Trial.RISE
-			var size := lerpf(Trial.PUFF.x, Trial.PUFF.y, age)
+			var size := lerpf(PUFF.x, PUFF.y, age)
 			buffer.append_array([
 				size, 0.0, 0.0, at.x, 0.0, size, 0.0, at.y, 0.0, 0.0, size, at.z,
-				age, float((k * 7 + i * 3) % 11) / 11.0, 0.0, 0.75 * (1.0 - age),
+				age, float((k * 7 + i * 3) % 11) / 11.0, 0.0, THICK * (1.0 - age),
 			])
 	var count := buffer.size() / 16
 	if _smoke.instance_count < count:

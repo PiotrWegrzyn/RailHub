@@ -28,6 +28,8 @@ signal visited(cell: Variant)
 signal left
 ## The player wants a save loaded in place of this game.
 signal load_wanted(name_: String)
+## The player buys a lot of land beside the map.
+signal land_wanted(lot: Variant)
 
 ## The windows by the names they are opened by.
 const WINDOWS := {
@@ -78,6 +80,8 @@ var build: Control
 var corner: Control
 ## The cards at the right edge telling what happened.
 var notes: Control
+## How finely the map under it all is drawn (res://quality.gd), null while there is none.
+var quality: Quality
 ## Where the bar hangs what the player is told, over the windows.
 var plates: Control
 ## The good the goods lens shows, and whether where it is left over and short of or all made and wanted.
@@ -126,6 +130,11 @@ func _ready() -> void:
 	_over = _layer(root)
 	_tips = Tips.new()
 	root.add_child(_tips)
+
+
+## Draws everything as big as the screen the window is on wants.
+static func fit(screen: Window) -> void:
+	screen.content_scale_factor = DisplayServer.screen_get_scale(screen.current_screen)
 
 
 static func _layer(on: Node) -> Control:

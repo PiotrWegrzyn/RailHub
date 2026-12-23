@@ -67,6 +67,15 @@ func take_up(kept: Variant) -> void:
 	refresh()
 
 
+## Cards kept from before land was bought, which moved every cell of the map.
+static func moved(kept: Array, by: Vector2i) -> Array:
+	for note: Dictionary in kept:
+		for station: Dictionary in note.told.stations if note.kind == "month" else []:
+			station.station += by
+			station.cells = station.cells.map(func(cell: Vector2i) -> Vector2i: return cell + by)
+	return kept
+
+
 func dismiss(note: Dictionary) -> void:
 	notes.erase(note)
 	if _is_open(note):
