@@ -4,7 +4,7 @@
 ## (counts: marks at whole numbers only), from, to (years, where not those of the points),
 ## lines: [{name, colour, points: [[year, value], …], lit (drawn over the rest)}], steps (lines go in steps),
 ## level: {value, colour, name} (a line right across, shown once near), quiet (lines are grey but for the lit
-## one and the one pointed at), bars: [{at, wide, name, parts: [{name, colour, value}]}]}
+## one and the one pointed at), bars: [{at, wide, name, parts: [{name ("" for a bar's only one), colour, value}]}]}
 extends "bit.gd"
 
 const Rows := preload("rows.gd")
@@ -15,6 +15,9 @@ const HEADROOM := 1.1
 const MOST_YEARS := 10
 const MOST_MARKS := 6
 const NEAR := 26.0
+## The fewest bars it leaves room for, so that the first ones don't fill it, and the most it names one by one.
+const FEWEST := 5
+const NAMED := 12
 
 var _side := 40.0
 var _first := 0.0
@@ -76,7 +79,8 @@ func _measure() -> void:
 			_last = maxf(_last, each[0])
 			_low = minf(_low, each[1])
 			_high = maxf(_high, each[1])
-	for bar in data.get("bars", []):
+	var bars: Array = data.get("bars", [])
+	for bar in bars:
 		_first = minf(_first, bar.at)
 		_last = maxf(_last, bar.at + bar.wide)
 		var up := 0.0
@@ -88,6 +92,8 @@ func _measure() -> void:
 				down += part.value
 		_high = maxf(_high, up)
 		_low = minf(_low, down)
+	if not bars.is_empty():
+		_first = minf(_first, bars[-1].at + bars[-1].wide * (1 - FEWEST))
 	if _first > _last:
 		_first = 0.0
 		_last = 1.0
@@ -136,13 +142,15 @@ func _draw() -> void:
 		write_right(Vector2(plot.position.x - 6.0, y), _mark(mark, data.say), Palette.MUTED, Look.TINY)
 	var bars: Array = data.get("bars", [])
 	_name_years(bars)
+	var over: Variant = _pointed_bar()
 	for bar in bars:
-		_draw_bar(bar)
-	var pointed: Variant = _pointed_line()
+		_draw_bar(bar, _pointed_part(bar) if is_same(bar, over) else null)
+	var spots := _spots()
+	var nearest: Variant = _nearest(spots)
 	var lines: Array = data.get("lines", [])
 	for turn in 2:
 		for number in lines.size():
-			var lit: bool = lines[number].get("lit", false) or number == pointed
+			var lit := _is_lit(number, nearest)
 			if lit == (turn == 1):
 				_draw_line_(lines[number], lit)
 	var level: Variant = data.get("level")
@@ -150,24 +158,24 @@ func _draw() -> void:
 		var y := _place(_first, level.value).y
 		draw_dashed_line(Vector2(plot.position.x, y), Vector2(plot.end.x, y), level.colour, 1.6, 6.0)
 		write_right(Vector2(plot.end.x - 4.0, y - 9.0), level.name, level.colour, Look.TINY)
-	if pointed != null and _at.x >= 0.0:
-		var spot: Variant = _spot(lines[pointed])
-		if spot != null:
-			var at := _place(spot[0], spot[1])
-			if data.get("steps", false):
-				at.x = clampf(_at.x, at.x, plot.end.x)
+	for number in spots.size():
+		var at := _place(spots[number].at[0], spots[number].at[1])
+		if data.get("steps", false):
+			at.x = clampf(_at.x, at.x, plot.end.x)
+		if number == 0:
 			draw_line(Vector2(at.x, plot.position.y), Vector2(at.x, plot.end.y), Color(Palette.BRONZE, 0.55), 1.0)
+		if _is_lit(spots[number].line, nearest):
 			disc(at, 5.5, Color("FBF7F1"))
-			disc(at, 4.0, _colour(lines[pointed], true))
+			disc(at, 4.0, _colour(lines[spots[number].line], true))
 
 
 func _name_years(bars: Array) -> void:
 	var plot := _plot()
 	var y := plot.end.y + 10.0
-	if not bars.is_empty() and bars.size() <= 12 and bars[0].has("mark"):
+	if not bars.is_empty() and bars.size() <= NAMED:
 		for bar in bars:
 			var at := _place(bar.at + bar.wide / 2.0, 0).x
-			write_middle(Vector2(at, y), cut(bar.mark, plot.size.x / bars.size(), Look.TINY), Palette.MUTED, Look.TINY)
+			write_middle(Vector2(at, y), cut(bar.name, plot.size.x / bars.size(), Look.TINY), Palette.MUTED, Look.TINY)
 		return
 	var step := maxf(1.0, _step(_last - _first, MOST_YEARS, true))
 	var middle := 0.5 if not bars.is_empty() and not data.get("monthly", false) else 0.0
@@ -200,10 +208,9 @@ func _draw_line_(line: Dictionary, lit: bool) -> void:
 		draw_polyline(points, _colour(line, lit), 2.4 if lit or not data.get("quiet", false) else 1.2, true)
 
 
-func _draw_bar(bar: Dictionary) -> void:
+func _draw_bar(bar: Dictionary, found: Variant) -> void:
 	var up := 0.0
 	var down := 0.0
-	var found: Variant = _pointed_part(bar)
 	var gap: float = bar.wide * 0.1
 	var number := 0
 	for part in bar.parts:
@@ -228,33 +235,37 @@ func _draw_bar(bar: Dictionary) -> void:
 # --- what the mouse points at ---------------------------------------------------------------------------
 
 
-func _spot(line: Dictionary) -> Variant:
-	var year := _year_at(_at.x)
-	var found: Variant = null
-	for each in line.points:
-		if each[0] > year + 1e-6 and found != null:
-			break
-		found = each
-	return found
-
-
-## The number of the line nearest to the mouse, or null.
-func _pointed_line() -> Variant:
+## Where the lines stood at the time the mouse points at, from the top down, those begun later left out:
+## [{line (its number), at (its last point by then)}]
+func _spots() -> Array:
+	var found: Array = []
 	if not _plot().grow(4.0).has_point(_at):
-		return null
+		return found
+	var year := _year_at(_at.x) + 1e-6
 	var lines: Array = data.get("lines", [])
-	if lines.size() == 1:
-		return 0
-	var nearest := NEAR
-	var found: Variant = null
 	for number in lines.size():
-		var spot: Variant = _spot(lines[number])
-		if spot != null:
-			var away := absf(_place(spot[0], spot[1]).y - _at.y)
-			if away < nearest:
-				nearest = away
-				found = number
+		var points: Array = lines[number].points
+		var behind: int = points.bsearch_custom(year, func(each: Array, until: float) -> bool: return each[0] <= until)
+		if behind > 0:
+			found.append({"line": number, "at": points[behind - 1]})
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at[1] > b.at[1] if a.at[1] != b.at[1] else a.line < b.line)
 	return found
+
+
+## The number of the line near the mouse, or null; a line alone is near wherever it is.
+func _nearest(spots: Array) -> Variant:
+	var nearest: float = INF if data.get("lines", []).size() == 1 else NEAR
+	var found: Variant = null
+	for spot in spots:
+		var away := absf(_place(spot.at[0], spot.at[1]).y - _at.y)
+		if away < nearest:
+			nearest = away
+			found = spot.line
+	return found
+
+
+func _is_lit(line: int, nearest: Variant) -> bool:
+	return line == nearest or data.lines[line].get("lit", false)
 
 
 func _pointed_bar() -> Variant:
@@ -267,17 +278,16 @@ func _pointed_bar() -> Variant:
 	return null
 
 
+## The number of the part the mouse is on of the bar it points at, or null past them all.
 func _pointed_part(bar: Dictionary) -> Variant:
-	var over: Variant = _pointed_bar()
-	if over == null or over.at != bar.at:
-		return null
 	var plot := _plot()
 	var value := _low + (plot.end.y - _at.y) / plot.size.y * (_high - _low)
-	var up := 0.0
+	var from := 0.0
 	for number in bar.parts.size():
-		if value >= up and value < up + bar.parts[number].value:
+		var to: float = from + bar.parts[number].value
+		if value >= minf(from, to) and value < maxf(from, to):
 			return number
-		up += bar.parts[number].value
+		from = to
 	return null
 
 
@@ -288,12 +298,8 @@ func tip_at(where: Vector2) -> Variant:
 	var bar: Variant = _pointed_bar()
 	if bar != null:
 		return _tell_bar.bind(bar, _pointed_part(bar))
-	var line: Variant = _pointed_line()
-	if line == null:
-		return ""
-	var told: Dictionary = data.lines[line]
-	var spot: Variant = _spot(told)
-	return "" if spot == null else _tell_line.bind(told, spot)
+	var spots := _spots()
+	return "" if spots.is_empty() else _tell_lines.bind(spots)
 
 
 func _when(year: float) -> String:
@@ -303,23 +309,30 @@ func _when(year: float) -> String:
 	return "%s %d" % [Words.MONTHS[clampi(roundi((year - whole) * 12.0), 0, 11)], whole]
 
 
-func _tell_line(ui: Rows, line: Dictionary, spot: Array) -> void:
-	ui.text(_when(spot[0]), "muted small")
-	var row := ui.row({"gap": 6})
-	if line.name != "":
-		row.dot(line.colour)
-		row.text(line.name)
-	row.text(_told(spot[1], data.say), "bold")
+func _tell_lines(ui: Rows, spots: Array) -> void:
+	ui.text(_when(spots[0].at[0]), "muted small")
+	if data.lines.size() == 1:
+		ui.text(_told(spots[0].at[1], data.say), "bold")
+		return
+	var nearest: Variant = _nearest(spots)
+	var grid := ui.grid(2, {"gap": 2})
+	for spot in spots:
+		var style := "bold" if _is_lit(spot.line, nearest) else ""
+		grid.text(data.lines[spot.line].name, style, {"size": 14})
+		grid.text(_told(spot.at[1], data.say), style, {"size": 14, "width": 56, "text": "right"})
 
 
 func _tell_bar(ui: Rows, bar: Dictionary, part: Variant) -> void:
 	ui.text(bar.name, "muted small")
-	if part != null and bar.parts.size() > 1:
+	var all := 0.0
+	for each in bar.parts:
+		all += each.value
+	if bar.parts.size() == 1 and bar.parts[0].name == "":
+		ui.text(_told(all, data.say), "bold")
+		return
+	if part != null:
 		var row := ui.row({"gap": 6})
 		row.dot(bar.parts[part].colour)
 		row.text(bar.parts[part].name)
 		row.text(_told(bar.parts[part].value, data.say), "bold")
-	var all := 0.0
-	for each in bar.parts:
-		all += each.value
-	ui.text(_told(all, data.say) + (" in all" if bar.parts.size() > 1 else ""), "bold" if bar.parts.size() == 1 else "")
+	ui.text(_told(all, data.say) + " in all")
