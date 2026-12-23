@@ -10,6 +10,11 @@ const PATCHES := 5
 const BROAD: Array[String] = ["oak", "lime_1", "maple", "birch", "chestnut", "lime_tall", "lime_2", "hazel"]
 const COMMON: Array[int] = [5, 6, 5, 4, 2, 3, 6, 3]
 const FLOATS := 20
+## Of how many chunks trees are kept at least, once they are out of the picture: a chunk of wood is thousands of them.
+const KEPT := 48
+## For how many microseconds of each frame chunks are sent to be planted, and those planted are put up.
+const SENT_FOR := 2000
+const SHOWN_FOR := 4000
 ## How dark trees stand on land that is not the player's yet.
 const UNOWNED := Color(0.42, 0.42, 0.42)
 
@@ -27,7 +32,11 @@ var _chunks := {}
 var _planted := {}
 var _asked := {}
 var _wanted: Array[Vector2i] = []
-var _jobs := MapJobs.new()
+## Chunks being planted, so that nothing older comes in after them, and when each was last in the picture.
+var _in_hand := {}
+var _looked := {}
+var _looks := 0
+var _jobs := MapJobs.new(5)
 var _wild := FastNoiseLite.new()
 var _shade_mesh: ArrayMesh
 var _dark := StandardMaterial3D.new()
@@ -137,9 +146,24 @@ static func crown_shade(crowns: Array[Transform3D]) -> ArrayMesh:
 ## Plants the chunks that lie in a part of the map, in metres.
 func look_at_part(part: Rect2) -> void:
 	_wanted.clear()
+	_looks += 1
 	for key in land.chunks_in(part):
+		_looked[key] = _looks
 		if not _asked.has(key):
 			_wanted.append(key)
+	if _chunks.size() > KEPT:
+		_let_go()
+
+
+## Takes away the trees that were in the picture longest ago.
+func _let_go() -> void:
+	var old: Array = _chunks.keys().filter(func(key: Vector2i) -> bool: return _looked[key] != _looks)
+	old.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _looked[a] < _looked[b])
+	for key: Vector2i in old.slice(0, _chunks.size() - KEPT):
+		for one: Node in _chunks[key]:
+			one.queue_free()
+		_chunks.erase(key)
+		_asked.erase(key)
 
 
 ## What stands in some cells changed: their chunks are planted anew when next looked at.
@@ -164,15 +188,18 @@ func throw_shade(on: bool) -> void:
 
 
 func _process(_delta: float) -> void:
-	while not _wanted.is_empty() and _jobs.room() > 0:
+	var began := Time.get_ticks_usec()
+	while not _wanted.is_empty() and not _in_hand.has(_wanted[-1]) and _jobs.room() > 0 and Time.get_ticks_usec() - began < SENT_FOR:
 		var key: Vector2i = _wanted.pop_back()
 		_asked[key] = true
+		_in_hand[key] = true
 		_jobs.start(_plant.bind(key, _kept_free_in(key)))
-	var began := Time.get_ticks_usec()
-	while Time.get_ticks_usec() - began < 4000:
+	began = Time.get_ticks_usec()
+	while Time.get_ticks_usec() - began < SHOWN_FOR:
 		var made := _jobs.taken(1)
 		if made.is_empty():
 			break
+		_in_hand.erase(made[0][0])
 		_show(made[0][0], made[0][1])
 
 

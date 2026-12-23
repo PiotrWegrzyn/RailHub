@@ -23,6 +23,7 @@ class Taken:
 	var left: Array[Array] = []
 
 
+## Null if the host is gone before they are taken.
 static func photograph(host: Node, keys: Array[Array]) -> Taken:
 	var taken := Taken.new()
 	var view := MapLook.view_basis()
@@ -62,11 +63,32 @@ static func photograph(host: Node, keys: Array[Array]) -> Taken:
 		taken.spots[key] = Vector2(taken.spots[key]) + Vector2(-seen.position.x, seen.end.y) * DOTS
 	for i in 3:
 		await RenderingServer.frame_post_draw
-	var image := room.get_texture().get_image()
+	var image: Image = await _handed_over(room) if is_instance_valid(room) else null
+	if image == null:
+		return null
 	room.queue_free()
 	image.generate_mipmaps()
 	taken.sheet = ImageTexture.create_from_image(image)
 	return taken
+
+
+## What a viewport has drawn, without the game standing still until the graphics card hands it over; null if it is gone by
+## then.
+static func _handed_over(room: SubViewport) -> Image:
+	const MOST_FRAMES := 60
+	room.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var size := room.size
+	var got: Array[PackedByteArray] = []
+	RenderingServer.get_rendering_device().texture_get_data_async(RenderingServer.texture_get_rd_texture(room.get_texture().get_rid()), 0, func(bytes: PackedByteArray) -> void: got.append(bytes))
+	for i in MOST_FRAMES:
+		if not got.is_empty():
+			break
+		await RenderingServer.frame_post_draw
+	if not is_instance_valid(room):
+		return null
+	if got.is_empty() or got[0].size() != size.x * size.y * 4:
+		return room.get_texture().get_image()
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGBA8, got[0])
 
 
 ## The way over the ground straight away from the viewer.

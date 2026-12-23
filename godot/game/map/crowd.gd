@@ -11,8 +11,10 @@ const UP := 0.16
 ## Tells that pictures some chunk had to do without are there now.
 signal taken
 
-## Where each picture is, by the name of its thing and the way it is turned: never changed once given to a thread.
+## Where each picture is, by the name of its thing and the way it is turned: never changed once given to a thread; and
+## how many lots of them have been taken.
 var known := {}
+var lots := 0
 var _paints: Array[ShaderMaterial] = []
 var _untaken: Array[Array] = []
 var _asked := {}
@@ -39,13 +41,13 @@ func done() -> bool:
 	return _untaken.is_empty() and not _taking
 
 
-## Has a picture taken of a thing turned some way, in whole degrees; it is known once `taken` tells so.
-func want(name_: String, turn: int) -> void:
+## Whether there is a picture of a thing turned some way, in whole degrees; if not it is taken, and `taken` tells when.
+func has_or_wants(name_: String, turn: int) -> bool:
 	var key := [name_, turn]
-	if _asked.has(key):
-		return
-	_asked[key] = true
-	_untaken.append([StreetModels.mesh(name_), basis_of(turn), StreetModels.paint(name_), key])
+	if not _asked.has(key):
+		_asked[key] = true
+		_untaken.append([StreetModels.mesh(name_), basis_of(turn), StreetModels.paint(name_), key])
+	return known.has(key)
 
 
 ## A model looks along x and has z to its right.
@@ -78,6 +80,7 @@ func _take() -> void:
 		more[key[3]] = PackedFloat32Array([_paints.size(), -seen.position.x, seen.end.x, seen.end.y, -seen.position.y,
 			corner.x / whole.x, corner.y / whole.y, size.x / whole.x, size.y / whole.y])
 	known = more
+	lots += 1
 	_paints.append(paint)
 	_taking = false
 	taken.emit()
