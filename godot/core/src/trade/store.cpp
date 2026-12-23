@@ -34,7 +34,7 @@ void read_tally(Tally<Good>& tally, const Value& read) {
     for (const auto& [name, amount] : read.dict()) tally.add(named<Good>(name), amount.real());
 }
 
-void read_tally(Tally<Taken>& tally, const Value& read) {
+void read_tally(Tally<TakenFor>& tally, const Value& read) {
     for (const auto& [key, amount] : read.dict()) {
         const auto bar = key.find('|');
         tally.add({named<Need>(key.substr(0, bar)), named<Good>(key.substr(bar + 1))}, amount.real());
@@ -91,7 +91,7 @@ Dict as_dict(const Tally<Good>& tally) {
     return found;
 }
 
-Dict as_dict(const Tally<Taken>& tally) {
+Dict as_dict(const Tally<TakenFor>& tally) {
     Dict found;
     for (const auto& [taken, amount] : tally) found.set(name_of(taken.first) + "|" + name_of(taken.second), amount);
     return found;

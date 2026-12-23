@@ -44,6 +44,17 @@ int Towns::most_in(const std::vector<Near>& cells) {
     return most;
 }
 
+std::map<int, Towns::Town> Towns::all() {
+    follow();
+    std::map<int, Town> found;
+    for (const auto& [cell, place] : places_) {
+        if (place.town == 0 || place.sends <= 0) continue;
+        found[place.town].cells.push_back(cell);
+        found[place.town].sends += place.sends;
+    }
+    return found;
+}
+
 double Towns::sent_from(Cell cell) const {
     return sum_of(built_.at(cell), [](const Construction& one) {
         const auto* building = std::get_if<Building>(&one);
