@@ -250,7 +250,10 @@ Needs Trade::wanted_around(Cell station) {
     const Market::Post& around = economy_.post(station);
     Needs found = economy_.needed(around, false);
     const Needs local = economy_.from_around(around);
-    for (const Need need : all_of<Need>()) found[need] = std::max(0.0, found[need] - local[need]);
+    for (const Need need : all_of<Need>()) {
+        found[need] -= local[need];
+        if (found[need] <= EPSILON) found[need] = 0.0;
+    }
     for (const auto& [good, amount] : economy_.travellers(around, false)) found[need_of(good)] = amount;
     return found;
 }
