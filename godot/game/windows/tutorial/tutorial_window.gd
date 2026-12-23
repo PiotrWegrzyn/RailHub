@@ -127,4 +127,4 @@ class RunningOut extends Control:
 		if progress.looking or is_nan(progress.left):
 			return
 		var wide := (size.x - 2.0 * INSET) * clampf(progress.left / progress.wait, 0.0, 1.0)
-		draw_style_box(Look.flat(Color(Palette.BONE, 0.85), 1.5, Palette.CLEAR, 0, Vector2.ZERO), Rect2(INSET, size.y - 7.0, wide, 3.0))
+		draw_style_box(Look.flat(Palette.BRONZE, 1.5, Palette.CLEAR, 0, Vector2.ZERO), Rect2(INSET, size.y - 7.0, wide, 3.0))

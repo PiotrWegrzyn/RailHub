@@ -27,7 +27,21 @@ static func book() -> Dictionary:
 			_book.cells[name] = _cell(_book.cells[name])
 		for step: Dictionary in _book.steps:
 			step.station = _cell(step.station)
+		if not Answers.knows("buy_land"):
+			_leave_out("More land")
 	return _book
+
+
+## Takes a step out of the lesson, one on what the game can't do yet.
+static func _leave_out(title: String) -> void:
+	var number: int = _book.steps.find_custom(func(each: Dictionary) -> bool: return each.title == title)
+	_book.steps.remove_at(number)
+	var last := -1
+	for chapter: Dictionary in _book.chapters:
+		last += int(chapter.steps)
+		if number <= last:
+			chapter.steps -= 1
+			break
 
 
 static func _cell(at: Variant) -> Variant:

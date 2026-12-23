@@ -5,7 +5,6 @@ extends Control
 
 const Spotlight := preload("../kit/spotlight.gd")
 const Look := preload("../kit/look.gd")
-const Tips := preload("../kit/tips.gd")
 
 const BRASS := Color(0.86, 0.66, 0.32)
 const BEATS := 1.5
@@ -92,7 +91,7 @@ static func _seen_of(piece: Control) -> Rect2:
 
 
 func _is_on_top(piece: Control, at: Vector2) -> bool:
-	var top := Tips.under(stage.root, at)
+	var top: Control = stage.on_top(at)
 	return top == null or top == piece or piece.is_ancestor_of(top) or top.is_ancestor_of(piece)
 
 

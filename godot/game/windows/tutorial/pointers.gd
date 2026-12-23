@@ -17,9 +17,10 @@ const TAG := 6.0
 const LIFT := 0.55
 const LETTERS := 15
 
-## The cells marked, each with what it is called or "", and how much of the map the tutorial's window takes
-## at the right.
+## The cells marked, each with what it is called or "", which of them the map names itself, and how much of
+## the map the tutorial's window takes at the right.
 var marked: Dictionary = {}
+var named: Array = []
 var covered := 0.0
 
 
@@ -65,7 +66,7 @@ func _draw() -> void:
 		var at := _at(cell)
 		if not _clear().has_point(at):
 			hidden.append([at.distance_to(_clear().get_center()), at, marked[cell]])
-		elif marked[cell] != "":
+		elif marked[cell] != "" and cell not in named:
 			_tag(marked[cell], at - Vector2(0, LIFT * (line[0] - line[3]).length() / 2.0))
 	var in_sight_ := hidden.size() < marked.size()
 	hidden.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
