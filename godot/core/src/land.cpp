@@ -1,5 +1,10 @@
 #include "land.hpp"
 
+#include <cmath>
+#include <numbers>
+
+#include "tables.hpp"
+
 namespace rail {
 
 namespace {
@@ -40,6 +45,16 @@ Value Land::start() const {
                                 {"relief", packed(relief)},
                                 {"stream", packed(stream)}}},
                 {"locked", locked.empty() ? Value() : packed(locked)}};
+}
+
+Land::Degrees Land::lonlat(Cell cell) const {
+    static const double km_per_degree = table("geo", "KM_PER_DEGREE_LAT").real();
+    const Point at = grid_->centre(cell);
+    const Value* held = bounds.find("mid_lat");
+    const double middle = held ? held->real() : (bounds["south"].real() + bounds["north"].real()) / 2;
+    return {bounds["west"].real() +
+                at.x * grid_->km_per_cell() / (km_per_degree * std::cos(middle * (std::numbers::pi / 180))),
+            bounds["north"].real() - at.y * grid_->km_per_cell() / km_per_degree};
 }
 
 Ground Land::ground(Cell cell) const {
