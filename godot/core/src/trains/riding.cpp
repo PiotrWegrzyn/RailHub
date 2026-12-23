@@ -472,6 +472,7 @@ void Riding::stand(const Train& train, const Blocks& blocks, const std::vector<s
         while (leg > 0 && middle < line.legs[leg].from) --leg;
         Stand one{at(middle + BOGIES * half), at(middle - BOGIES * half)};
         one.out = middle >= line.legs[leg].from + std::max(half - BACK_IN_STOP, 0.0) - 1e-6;
+        one.under = one.ahead.under && one.behind.under && at(middle + half).under && at(middle - half).under;
         found.push_back(one);
     }
 }

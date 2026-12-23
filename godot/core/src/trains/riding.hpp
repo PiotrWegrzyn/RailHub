@@ -34,6 +34,7 @@ public:
     struct Stand {
         Place ahead, behind;  // of the part's middle, on the rails
         bool out = false;     // of the stop its train comes out of
+        bool under = false;   // from end to end inside a tunnel
     };
 
     Riding(const Constructions& built, const Land& land, bool guided)
