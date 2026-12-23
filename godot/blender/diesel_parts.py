@@ -415,8 +415,8 @@ class Hull:
     ) -> None:
         """Letters laid on the body wherever its skin runs, small ones up close only. `wrap` cuts them along a curved skin, as on a
         barrel; elsewhere their corners alone are laid on it."""
-        plane = "side" if face in ("left", "right") else "front"
-        way = WAYS[plane] * (1 if face in ("left", "front") else -1)
+        plane = "side" if face in ("left", "right") else "top" if face == "top" else "front"
+        way = WAYS[plane] * (1 if face in ("left", "front", "top") else -1)
         tree, start = self._tree(), len(self.t.faces)
         self.t.lettering(
             words,
