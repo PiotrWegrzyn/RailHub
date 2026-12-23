@@ -49,7 +49,11 @@ def main() -> None:
         for question, answers in QUESTIONS.items():
             if wanted and question not in wanted:
                 continue
-            told = json.dumps(rounded(answers(asked)), separators=(",", ":"), ensure_ascii=False)
+            found = answers(asked)
+            if not found or found == {"": None}:
+                print(f"{name} {question}: this game has none, its sample stays")
+                continue
+            told = json.dumps(rounded(found), separators=(",", ":"), ensure_ascii=False)
             (out / f"{question}.json").write_text(told + "\n")
             print(f"{name} {question}: {len(told):,} letters")
 
