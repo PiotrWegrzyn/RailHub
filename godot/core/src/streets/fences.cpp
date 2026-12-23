@@ -54,7 +54,7 @@ std::vector<Fence> fences_of(const Constructions& built, const Land& land, const
     for (const Track& piece : built.track_at(cell))
         for (const int point : piece.ends)
             if (point % 2 == 0) crossed |= 1 << point / 2;
-    const int on_track = rails.corners_on_track(grid.flat(cell));
+    const int flat = grid.flat(cell), corners = rails.corners_on_track(flat);
     // How near the viewer a side lies, and of two as near the one further to the left.
     const auto nearer = [&](int side) {
         const double turn = (60.0 * side - viewer) * std::numbers::pi / 180;
@@ -76,12 +76,13 @@ std::vector<Fence> fences_of(const Constructions& built, const Land& land, const
         for (const int side : taken[i].sixths)
             if ((open >> side & 1) == 0 && by_land(side)) sides.push_back(side);
         if (sides.empty()) continue;
-        const auto ends = [&](int side) { return (on_track >> side & 1) + 2 * (on_track >> (side + 1) % SIDES & 1); };
         // No gate stands on a side track runs along, both its ends on it, if there is another.
+        const auto off_track = [&](int side) { return (corners >> side & corners >> (side + 1) % SIDES & 1) == 0; };
         std::vector<int> may;
-        std::ranges::copy_if(sides, std::back_inserter(may), [&](int side) { return ends(side) != 3; });
+        std::ranges::copy_if(sides, std::back_inserter(may), off_track);
         const int gate = std::ranges::max(may.empty() ? sides : may, {}, nearer);
-        for (const int side : sides) found.push_back({side, style, side == gate && rarity != NONE ? rarity + 1 : 0, ends(side)});
+        for (const int side : sides)
+            found.push_back({side, style, side == gate && rarity != NONE ? rarity + 1 : 0, rails.fence_on_track(flat, side)});
     }
     return found;
 }

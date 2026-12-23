@@ -32,8 +32,9 @@ public:
 
     std::vector<LaidOut> laid(Cell cell, const Sixths& sixths) const;
     // Puts everything on a cell's plots where it stands, but for what would stand on the bed of track: `free` says
-    // whether a spot is clear of any, so far round. The spot, how far and the middle of the cell are in cells.
-    using Free = std::function<bool(Point, double)>;
+    // whether what reaches straight from one spot to another lies on none. The spots and the middle of the cell are in
+    // cells.
+    using Free = std::function<bool(Point, Point)>;
     void stand(Cell cell, Point middle, const Sixths& sixths, const Free& free, Standing& standing) const;
 
 private:

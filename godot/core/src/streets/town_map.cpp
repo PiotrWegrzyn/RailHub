@@ -58,7 +58,7 @@ void TownMap::follow(Age age) {
                                                     : busiest >= rules().setts ? SETTS
                                                                                : DIRT;
     }
-    if (railway_version_ != built_.railway_version()) rails_.emplace(built_, grid);
+    if (railway_version_ != built_.railway_version()) rails_.emplace(built_, land_);
     railway_version_ = built_.railway_version();
     crossings_.emplace(hexes_, grid, rails_->leaving(), surfaces_, age.age);
     houses_.clear();
@@ -82,8 +82,8 @@ void TownMap::follow(Age age) {
         }
     } else {
         changes_.clear();
-        // Asked at one version before the streets came to another age and after, nobody can say what is meant.
-        known_from_ = version == version_ ? version + 1 : version;
+        known_from_ = version;
+        turned_at_ = version == version_ ? version : NONE;
     }
     prints_ = std::move(now);
     version_ = version;
@@ -96,9 +96,10 @@ Road TownMap::road(int edge) const {
     return {std::min(a, b), std::max(a, b), surface(edge), crossings_->closed(edge)};
 }
 
-std::optional<std::vector<int>> TownMap::changed_since(int version) const {
+std::optional<std::vector<int>> TownMap::changed_since(int version, std::optional<Age> seen) const {
     // A version still to come is of another game.
     if (version < known_from_ || version > version_) return std::nullopt;
+    if (seen ? *seen != age_ : version == turned_at_) return std::nullopt;
     std::vector<int> found;
     for (const Change& change : changes_)
         if (change.version > version) found.insert(found.end(), change.cells.begin(), change.cells.end());

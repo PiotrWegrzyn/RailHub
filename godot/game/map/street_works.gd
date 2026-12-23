@@ -26,6 +26,8 @@ const SLOPE := 2.1
 const FENCES: Array[String] = ["railings_0", "pickets_0", "railings_0", "hedge_0", "railings_0", "rails_0", "rails_0#4", "rails_0#5", "dry_wall_0"]
 const FENCE_OUT := 29.9
 const LENGTHS := 5
+## In the core's number of those that lie on the bed of track, what stands for each of them, from one end to the other.
+const ON_TRACK: Array[int] = [1, 4, 16, 8, 2]
 ## What stands between the name of a thing painted over and the number of its colour.
 const PAINTED := "#"
 const LENGTH := 6.88
@@ -159,8 +161,9 @@ static func fenced(kind: String) -> bool:
 
 
 ## The lengths of fences the core tells of as things of their own, by name x, y and the way each faces, three each; a
-## gate has the number of its colour after its name. `on_track` tells which ends of each lie on the bed of track,
-## where it stops short, as it does where one of the buildings of its cell stands (`roofs`, as MapBuildings has them).
+## gate has the number of its colour after its name. `on_track` tells which of the lengths of each would lie on the bed
+## of track, where it stops short, as it does where one of the buildings of its cell stands (`roofs`, as MapBuildings has
+## them).
 static func fences(land: MapLand, told: PackedInt32Array, on_track: PackedInt32Array, roofs: Dictionary) -> Dictionary:
 	var found := {}
 	for at in range(0, told.size(), 5):
@@ -171,7 +174,7 @@ static func fences(land: MapLand, told: PackedInt32Array, on_track: PackedInt32A
 		var turn := 360.0 / land.sides * told[at + 2]
 		var out := Vector2.from_angle(deg_to_rad(turn))
 		for n in LENGTHS:
-			if n == 0 and short & 1 or n == LENGTHS - 1 and short & 2:
+			if short & ON_TRACK[n]:
 				continue
 			var gated: bool = told[at + 4] > 0 and n == LENGTHS / 2
 			var name_ := FENCES[told[at + 3]]

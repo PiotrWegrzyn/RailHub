@@ -48,6 +48,25 @@ const Rules& rules() {
 
 double radians(double degrees) { return degrees * std::numbers::pi / 180; }
 
+// Where the fences along the side before corner k of a cell and the one after it meet.
+Point fence_end(Point middle, int corner) {
+    const double turn = radians(60.0 * corner) - std::numbers::pi / 6;
+    return {middle.x + rules().fence_out * std::cos(turn), middle.y + rules().fence_out * std::sin(turn)};
+}
+
+// How near a stretch from a to b comes to one from c to d.
+double apart(Point a, Point b, Point c, Point d) {
+    const auto across = [](Point from, Point to, Point at) { return (to.x - from.x) * (at.y - from.y) - (to.y - from.y) * (at.x - from.x); };
+    if (across(a, b, c) * across(a, b, d) < 0 && across(c, d, a) * across(c, d, b) < 0) return 0.0;
+    const auto away = [](Point at, Point from, Point to) {
+        const Point way = {to.x - from.x, to.y - from.y};
+        const double long_ = way.x * way.x + way.y * way.y;
+        const double share = long_ == 0.0 ? 0.0 : std::clamp(((at.x - from.x) * way.x + (at.y - from.y) * way.y) / long_, 0.0, 1.0);
+        return std::hypot(at.x - from.x - way.x * share, at.y - from.y - way.y * share);
+    };
+    return std::min({away(a, c, d), away(b, c, d), away(c, a, b), away(d, a, b)});
+}
+
 // The track that runs into a cell where track leaves another by a point.
 std::vector<Track> joined(const Constructions& built, const Grid& grid, Cell cell, int point) {
     const Exit beyond = grid.track_exit(cell, point);
@@ -74,17 +93,14 @@ Track through(const Constructions& built, const Grid& grid, Cell station) {
 
 }  // namespace
 
-Rails::Rails(const Constructions& built, const Grid& grid) : built_(built), grid_(grid) {
+Rails::Rails(const Constructions& built, const Land& land) : built_(built), grid_(land.grid()), lines_(built, land) {
     for (const Track& piece : built.track()) add(piece, false);
-    for (const Cell station : built.every_station_cell()) add(through(built, grid, station), true);
+    for (const Cell station : built.every_station_cell()) add(through(built, grid_, station), true);
     for (const auto& [cell, beds] : beds_) {
-        const Point middle = grid.centre(grid.cell(cell));
+        const Point middle = grid_.centre(grid_.cell(cell));
         std::uint8_t on = 0;
-        for (int side = 0; side < SIDES; ++side) {
-            const double turn = radians(60.0 * side) - std::numbers::pi / 6;
-            const Point end = {middle.x + rules().fence_out * std::cos(turn), middle.y + rules().fence_out * std::sin(turn)};
-            if (on_bed(cell, end, rules().strays)) on |= static_cast<std::uint8_t>(1 << side);
-        }
+        for (int side = 0; side < SIDES; ++side)
+            if (on_bed(cell, fence_end(middle, side), rules().strays)) on |= static_cast<std::uint8_t>(1 << side);
         if (on != 0) corners_[cell] = on;
     }
 }
@@ -123,11 +139,23 @@ void Rails::lay_bed(const Track& piece, int point) {
     const Point step = grid_.track_steps()[static_cast<std::size_t>(point)];
     const double far = std::sqrt(step.x * step.x + step.y * step.y);
     const Point spot = {middle.x + out.x, middle.y + out.y}, way = {step.x / far, step.y / far};
-    const Bed bed{spot, way, rules().half_bank + rules().spread(piece.width)};
+    const Bed bed{spot, way, rules().half_bank + rules().spread(piece.width), drawn_by(piece.cell, point)};
     for (const Point off : {Point{-way.x, -way.y}, Point{way.x + way.y, way.y - way.x}, Point{way.x - way.y, way.y + way.x}}) {
         const Cell cell = grid_.cell_at(spot.x + off.x / 8, spot.y + off.y / 8);
         if (grid_.contains(cell)) beds_[grid_.flat(cell)].push_back(bed);
     }
+}
+
+// A number for what the track leaving a cell by a point is drawn by there: all the track in the cell, some of which may
+// branch off another, and how wide it runs on.
+std::uint64_t Rails::drawn_by(Cell cell, int point) const {
+    Print all;
+    for (const Track& piece : built_.track_at(cell))
+        for (const int part : {piece.ends[0], piece.ends[1], static_cast<int>(piece.width), static_cast<int>(piece.rails)}) all.add(part);
+    const Cell beyond = grid_.track_exit(cell, point).cell;
+    if (built_.is_stop(beyond)) all.add(width_through(built_, grid_, beyond));
+    for (const Track& piece : joined(built_, grid_, cell, point)) all.add(piece.rails ? static_cast<int>(piece.width) : 0);
+    return all.number();
 }
 
 std::uint8_t Rails::corners_on_track(int cell) const {
@@ -144,6 +172,44 @@ bool Rails::on_bed(int cell, Point at, double clear) const {
     });
 }
 
+bool Rails::crosses_bed(int cell, Point from, Point to) const {
+    const Point middle = {(from.x + to.x) / 2, (from.y + to.y) / 2};
+    if (!on_bed(cell, middle, std::hypot(to.x - from.x, to.y - from.y) / 2)) return false;
+    for (const Near& near : grid_.within(grid_.cell(cell), 1))
+        for (const std::vector<Point>& track : tracks_in(near.cell))
+            for (std::size_t i = 1; i < track.size(); ++i)
+                if (apart(from, to, track[i - 1], track[i]) < rules().half_bank) return true;
+    return false;
+}
+
+const std::vector<std::vector<Point>>& Rails::tracks_in(Cell cell) const {
+    const auto [kept, fresh] = tracks_.try_emplace(grid_.flat(cell));
+    if (fresh) {
+        const Point middle = grid_.centre(cell);
+        for (const Lanes& lanes : lines_.at(cell)) {
+            if (lanes.piece.bed == TrackBed::TUNNEL) continue;
+            for (const Path3& path : lanes.paths) {
+                std::vector<Point>& track = kept->second.emplace_back();
+                for (const Spot3& spot : path) track.push_back({middle.x + spot.x / CELL_METRES, middle.y + spot.y / CELL_METRES});
+            }
+        }
+    }
+    return kept->second;
+}
+
+int Rails::fence_on_track(int cell, int side) const {
+    if (!beds_.contains(cell)) return 0;
+    const Point middle = grid_.centre(grid_.cell(cell)), a = fence_end(middle, side), b = fence_end(middle, side + 1);
+    const auto at = [&](std::size_t length) {
+        const double share = static_cast<double>(length) / LENGTHS.size();
+        return Point{a.x + (b.x - a.x) * share, a.y + (b.y - a.y) * share};
+    };
+    int on = 0;
+    for (std::size_t length = 0; length < LENGTHS.size(); ++length)
+        if (crosses_bed(cell, at(length), at(length + 1))) on |= LENGTHS[length];
+    return on;
+}
+
 std::uint64_t Rails::print(int cell) const {
     const auto found = beds_.find(cell);
     std::uint64_t all = 0;
@@ -151,6 +217,7 @@ std::uint64_t Rails::print(int cell) const {
         for (const Bed& bed : found->second) {
             Print one;
             for (const double part : {bed.spot.x, bed.spot.y, bed.way.x, bed.way.y, bed.reach}) one.add(part);
+            one.add(bed.drawn);
             all += one.number();
         }
     return all;

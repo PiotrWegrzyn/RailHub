@@ -290,14 +290,6 @@ void Plots::stand(Cell cell, Point middle, const Sixths& sixths, const Free& fre
             const double among = share * static_cast<double>(choice->picks.size());
             const std::size_t look = std::min(static_cast<std::size_t>(among), choice->picks.size() - 1);
             const Pick& pick = choice->picks[look];
-            const Point spot = {middle.x + at.x / rules().metres, middle.y + at.y / rules().metres};
-            if (!free(spot, one.layout < layouts().fences ? 0.0 : rules().fence / rules().metres)) continue;
-            const double x = spot.x * CELL_METRES, y = spot.y * CELL_METRES;
-            if (pick.model == Pick::NO_MODEL) {
-                const double within = std::clamp(among - static_cast<double>(look), 0.001, 0.999);
-                standing.tree(pick.tree, x, y, (pick.look + within) / pick.looks);
-                continue;
-            }
             int way = 0;
             if (put->turn < 0) {
                 way = static_cast<int>(roll(1) * SIDES);
@@ -307,6 +299,17 @@ void Plots::stand(Cell cell, Point middle, const Sixths& sixths, const Free& fre
                 way = ((way + first) % SIDES + SIDES) % SIDES;
                 // What has a front never turns its back to the viewer.
                 if (choice->front && towards(60.0 * way) < -1e-6) way = (way + SIDES / 2) % SIDES;
+            }
+            const Point spot = {middle.x + at.x / rules().metres, middle.y + at.y / rules().metres};
+            // A length of fence runs across the way it faces.
+            const double facing = way * std::numbers::pi / 3, half = one.layout < layouts().fences ? 0.0 : rules().fence / rules().metres;
+            const Point end = {-std::sin(facing) * half, std::cos(facing) * half};
+            if (!free({spot.x - end.x, spot.y - end.y}, {spot.x + end.x, spot.y + end.y})) continue;
+            const double x = spot.x * CELL_METRES, y = spot.y * CELL_METRES;
+            if (pick.model == Pick::NO_MODEL) {
+                const double within = std::clamp(among - static_cast<double>(look), 0.001, 0.999);
+                standing.tree(pick.tree, x, y, (pick.look + within) / pick.looks);
+                continue;
             }
             standing.thing(pick.model, x, y, pick.ways == 0 ? 60.0 * way + 30 : 60.0 * (way % pick.ways));
         }
