@@ -15,10 +15,13 @@ const Buildings := preload("../windows/buildings.gd")
 const Stage := preload("../windows/stage.gd")
 const Told := preload("../windows/data/told.gd")
 const Progress := preload("../windows/tutorial/progress.gd")
+const Edges := preload("edges.gd")
 
 const GAME := "res://game/game.tscn"
 const PICTURE := "res://game/menu/layout.webp"
 const FADES := 0.8
+## How big the window opens, in points.
+const OPENS := Vector2(1280, 800)
 ## How much of the waiting bar is full once the game's pictures and models are read.
 const READ := 0.5
 
@@ -35,6 +38,8 @@ var _put_away_times := 0
 
 
 func _ready() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+	_open_window(get_window())
 	Stage.fit(get_window())
 	get_window().dpi_changed.connect(func() -> void: Stage.fit(get_window()))
 	get_window().title = "RailHub"
@@ -44,6 +49,16 @@ func _ready() -> void:
 			_begin("", Core.STARTS.path_join(arg.trim_prefix("--game=") + ".json"), {})
 			return
 	open_menu()
+
+
+## Gives the window its size in points, as big as the screen has room for, unless it was opened with a size of its own.
+static func _open_window(window: Window) -> void:
+	var plain := Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"), ProjectSettings.get_setting("display/window/size/viewport_height"))
+	if OS.has_feature("web") or window.mode != Window.MODE_WINDOWED or window.size != plain:
+		return
+	var room := DisplayServer.screen_get_usable_rect(window.current_screen).size - (window.get_size_with_decorations() - window.size)
+	window.size = Vector2i(OPENS * DisplayServer.screen_get_scale(window.current_screen)).min(room)
+	window.move_to_center()
 
 
 func open_menu(wrong := "") -> void:
@@ -65,9 +80,10 @@ func open_menu(wrong := "") -> void:
 	menu.load_wanted.connect(_load, CONNECT_DEFERRED)
 	menu.tutorial_wanted.connect(_teach, CONNECT_DEFERRED)
 	menu.quit_wanted.connect(func() -> void: get_tree().quit())
-	for number in 2:
-		_held.root.add_child([_picture, menu][number])
-		_held.root.move_child([_picture, menu][number], number)
+	var under: Array[Control] = [_picture, Edges.new(), menu]
+	for number in under.size():
+		_held.root.add_child(under[number])
+		_held.root.move_child(under[number], number)
 	_run_layout()
 
 
