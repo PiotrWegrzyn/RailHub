@@ -11,10 +11,10 @@ import math
 import sys
 from pathlib import Path
 
-import bmesh
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from cab_parts import above, rounded_skin, shrunk
 from engine_parts import (
     RUBBER,
     axlebox,
@@ -71,54 +71,30 @@ RAILS = (6.367, 7.153)
 
 
 def _hull() -> tuple[list[list[Vector]], Outline]:
-    """The skin of the front cab with its edges rounded, but its windscreen and its sides, and the outline of its left side."""
+    """The skin of the front cab with its edges rounded, the windscreen's face first and its sides left out, and the outline of
+    its left side."""
     points = [(x, s * y, z) for x, y, z in NOSE for s in (1, -1)]
     points += [(x, s * SIDE, z) for x, z in CORNER for s in (1, -1)]
     points += [
         (CAB, s * y, z) for y, z in ((SIDE, 1.289), (SIDE, EAVE), (0.77, 4.018)) for s in (1, -1)
     ]
-    bm = bmesh.new()
-    for p in points:
-        bm.verts.new(p)
-    bmesh.ops.convex_hull(bm, input=bm.verts)
-    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(4), verts=bm.verts, edges=bm.edges)
-    bm.normal_update()
-    edges = []
-    for e in bm.edges:
-        a, b = (v.co for v in e.verts)
-        way = (b - a).normalized()
-        flat = any(f.normal.x < -0.9 or f.normal.z < -0.9 for f in e.link_faces)
-        across = abs(way.y) > 0.95 and max(a.z, b.z) < 3.6
-        if not flat and not across:
-            edges.append(e)
-    bmesh.ops.bevel(bm, geom=edges, offset=0.075, segments=4, profile=0.5, affect="EDGES")
-    bm.normal_update()
+
+    def soft(a: Vector, b: Vector, ways: list[Vector]) -> bool:
+        across = abs((b - a).normalized().y) > 0.95 and max(a.z, b.z) < 3.6
+        return not across and all(n.x > -0.9 and n.z > -0.9 for n in ways)
+
     skin, wall = [], []
     screen = Vector((0.814, 0, 0.581))
-    for f in bm.faces:
-        corners = [v.co.copy() for v in f.verts]
-        if f.normal.x < -0.9 or f.normal.z < -0.9 or f.normal.y < -0.9995:
+    for corners, n, size in rounded_skin(points, soft):
+        if n.x < -0.9 or n.z < -0.9 or n.y < -0.9995:
             continue
-        if f.normal.y > 0.9995:
+        if n.y > 0.9995:
             wall = [(p.x, p.z) for p in corners]
-        elif f.normal.dot(screen) > 0.9995 and f.calc_area() > 0.5:
+        elif n.dot(screen) > 0.9995 and size > 0.5:
             skin.insert(0, corners)
         else:
             skin.append(corners)
-    bm.free()
     return skin, wall
-
-
-def _over(line: Outline, z: float) -> Outline:
-    """What of an outline stands over a height."""
-    found = []
-    for k, (a, b) in enumerate(line):
-        c, d = line[k - 1]
-        if (b >= z) != (d >= z):
-            found.append((c + (a - c) * (z - d) / (b - d), z))
-        if b >= z:
-            found.append((a, b))
-    return found
 
 
 def _leaning(t: Train, k: int):
@@ -137,7 +113,7 @@ def cab(t: Train) -> None:
         t.face([heart + (p - heart) * 0.965 for p in corners], ROOM, heart - middle)
     _windscreen(t, screen)
     _lower(t)
-    outline = _over(wall, SILL)
+    outline = above(wall, SILL)
     glass = rounded(
         [(7.24, 2.575), (7.84, 2.575), (7.47, 3.165), (7.24, 3.165)], [0.06, 0.03, 0.05, 0.07], 4
     )
@@ -145,10 +121,8 @@ def cab(t: Train) -> None:
         with side(t, s):
             t.sheet("side", outline, (SIDE - 0.03, SIDE), RED, [glass])
             t.sheet("side", outline, (SIDE - 0.036, SIDE - 0.031), ROOM, [glass])
-            t.sheet(
-                "side", glass, (SIDE - 0.035, SIDE + 0.004), RUBBER, [_shrunk(glass, 0.9, 0.92)]
-            )
-            t.sheet("side", _shrunk(glass, 0.9, 0.92), (SIDE - 0.018, SIDE - 0.014), CLEAR)
+            t.sheet("side", glass, (SIDE - 0.035, SIDE + 0.004), RUBBER, [shrunk(glass, 0.9, 0.92)])
+            t.sheet("side", shrunk(glass, 0.9, 0.92), (SIDE - 0.018, SIDE - 0.014), CLEAR)
             t.box((7.5, 7.525), (SIDE - 0.025, SIDE - 0.004), (2.6, 3.1), RUBBER)
             a, b = DOOR
             seam = rounded(rect(a, b, 1.42, 3.19), 0.09, 5)
@@ -206,13 +180,6 @@ def cab(t: Train) -> None:
     t.box((7.1, 7.55), (-0.7, -0.22), (2.1, 2.2), DESK.shaded(1.2), 0.04)
     t.box((7.08, 7.18), (-0.7, -0.22), (2.2, 2.85), DESK.shaded(1.2), 0.04)
     t.tube((7.32, -0.46, 1.68), (7.32, -0.46, 2.1), 0.06, DARK, 12)
-
-
-def _shrunk(line: Outline, ku: float, kv: float) -> Outline:
-    """An outline drawn in about the middle of its box."""
-    us, vs = [p[0] for p in line], [p[1] for p in line]
-    mu, mv = (min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2
-    return [(mu + (u - mu) * ku, mv + (v - mv) * kv) for u, v in line]
 
 
 def _windscreen(t: Train, plane: list[Vector]) -> None:
