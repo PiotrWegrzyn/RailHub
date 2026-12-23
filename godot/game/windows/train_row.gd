@@ -13,6 +13,12 @@ const NAMES := PICTURE.x + 9.0
 const WAGON := Vector2(12, 18)
 const LAST_TIP := "What its last whole round earned: its cargo's worth where it was unloaded, less its fuel and car trips"
 const LOAD_TIP := "What its cars and their load weigh now, against the most its engine pulls"
+## The room between two columns, and the least a column can be made.
+const GAP := 10.0
+const LEAST := {"Train": NAMES + 60.0, "Schedule": 60.0, "Load": 60.0, "Last round": 60.0}
+
+## How wide the player made columns, by name.
+static var given := {}
 
 
 func _init() -> void:
@@ -20,21 +26,40 @@ func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
+func show_data(told: Variant) -> void:
+	super(told.merged({"given": given.duplicate()}))
+
+
 func room() -> Vector2:
 	return Vector2(60, TALL)
 
 
-## How wide each column is in this much room, by name.
+## How wide each column is in this much room, by name: the train's takes what the others leave.
 static func columns(room_: float, most: int, shown: Array) -> Array:
-	var fixed := {"Load": 88.0, "Last round": 82.0, "Cars": maxf(most * (WAGON.x + 1.0), wide("no cars", 14)) + 2.0}
-	var left := room_
-	for name_ in shown:
-		left -= fixed.get(name_, 0.0) + (10.0 if name_ != "Train" else 0.0)
+	var fixed := {"Load": 88.0, "Last round": 82.0}.merged(given, true)
+	fixed["Cars"] = maxf(most * (WAGON.x + 1.0), wide("no cars", 14)) + 2.0
+	var left := room_ - GAP * (shown.size() - 1)
+	for name_: String in shown:
+		left -= fixed.get(name_, 0.0)
+	if "Schedule" in shown and not fixed.has("Schedule"):
+		fixed["Schedule"] = left * 0.36
+		left -= fixed["Schedule"]
 	var found: Array = []
-	for name_ in shown:
-		var across: float = fixed.get(name_, left * (0.36 if name_ == "Schedule" else 0.64 if "Schedule" in shown else 1.0))
-		found.append([name_, across])
+	for name_: String in shown:
+		found.append([name_, maxf(left, LEAST["Train"]) if name_ == "Train" else fixed[name_]])
 	return found
+
+
+## Moves the line before a column by so much: the column at its left takes from the one at its right. The cars take
+## what they need, so past them it is the train that gives.
+static func move_line(number: int, by: float, room_: float, most: int, shown: Array) -> void:
+	var all := columns(room_, most, shown)
+	var before: Array = all[number - 1]
+	var after: Array = all[number] if all[number][0] != "Cars" else all[0]
+	by = clampf(by, minf(LEAST[before[0]] - before[1], 0.0), maxf(after[1] - LEAST[after[0]], 0.0))
+	for side: Array in [[before, by], [after, -by]]:
+		if side[0][0] != "Train":
+			given[side[0][0]] = side[0][1] + side[1]
 
 
 ## The most cars any of these trains pulls.
@@ -47,7 +72,7 @@ func _place(name_: String) -> Vector2:
 	for column in columns(size.x, data.most, data.shown):
 		if column[0] == name_:
 			return Vector2(x, column[1])
-		x += column[1] + 10.0
+		x += column[1] + GAP
 	return Vector2(-1, 0)
 
 
@@ -166,22 +191,29 @@ static func gathering_tip(goods: Array) -> String:
 	return "\n".join(lines)
 
 
-## The heads of the columns: a click sorts by one, another turns the order round.
+## The heads of the columns: a click sorts by one, another turns the order round, and the lines between them can be
+## dragged.
 ## data: {most, shown, sorted, descending, sort (called with the name)}
 class Heads extends "kit/bit.gd":
 	const Rows := preload("kit/rows.gd")
+	const NEAR := 5.0
+
+	var _line := 0
 
 	func _init() -> void:
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
-	func show_data(given: Variant) -> void:
-		data = given
+	func show_data(given_: Variant) -> void:
+		data = given_
 		update_minimum_size()
 		queue_redraw()
 
+	func _table() -> GDScript:
+		return load("res://game/windows/train_row.gd")
+
 	func _columns() -> Array:
-		return load("res://game/windows/train_row.gd").columns(size.x, data.most, data.shown)
+		return _table().columns(size.x, data.most, data.shown)
 
 	func room() -> Vector2:
 		return Vector2(60, 20)
@@ -192,19 +224,40 @@ class Heads extends "kit/bit.gd":
 			var on: bool = column[0] == data.sorted
 			var words: String = column[0] + (("  " + (Icons.CARET_DOWN if data.descending else Icons.CARET_UP)) if on else "")
 			var ink := Palette.BRONZE_DARK if on else Palette.MUTED
+			if x > 0.0:
+				draw_line(Vector2(x - GAP / 2.0, 2.0), Vector2(x - GAP / 2.0, size.y - 2.0), Palette.HAIRLINE)
 			if column[0] in data.get("right", ["Last round"]):
 				write_right(Vector2(x + column[1], size.y / 2.0), words, ink, Look.SMALL, on)
 			else:
 				write(Vector2(x, size.y / 2.0), words, ink, Look.SMALL, on)
-			x += column[1] + 10.0
+			x += column[1] + GAP
+
+	## The number of the column whose line before it is at a place, or 0.
+	func _line_at(x: float) -> int:
+		var edge := 0.0
+		var all := _columns()
+		for number in all.size():
+			if number > 0 and absf(x - edge + GAP / 2.0) <= NEAR:
+				return number
+			edge += all[number][1] + GAP
+		return 0
 
 	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if event is InputEventMouseMotion and _line == 0:
+			mouse_default_cursor_shape = Control.CURSOR_HSIZE if _line_at(event.position.x) > 0 else Control.CURSOR_POINTING_HAND
+		elif event is InputEventMouseMotion:
+			_table().move_line(_line, event.relative.x, size.x, data.most, data.shown)
+			Rows.acted()
+			accept_event()
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			_line = _line_at(event.position.x) if event.pressed else 0
+			accept_event()
+			if not event.pressed or _line > 0:
+				return
 			var x := 0.0
 			for column in _columns():
-				if event.position.x < x + column[1] + 5.0:
+				if event.position.x < x + column[1] + GAP / 2.0:
 					data.sort.call(column[0])
 					Rows.acted()
-					accept_event()
 					return
-				x += column[1] + 10.0
+				x += column[1] + GAP

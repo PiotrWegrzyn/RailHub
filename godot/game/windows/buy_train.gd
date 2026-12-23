@@ -21,9 +21,17 @@ var _placed := false
 
 func _init() -> void:
 	stands = Stands.DIALOG
+	loose = true
 	wanted = Vector2(1010, 700)
 	scrolls = false
 	keeps = ["engine", "tab", "seen_from"]
+
+
+## Opens in the middle each time, as big as it was left.
+func _ready() -> void:
+	_moved = Vector2.ZERO
+	_was_moved = false
+	super()
 
 
 ## The list is shown from where it was left as soon as it is laid out.

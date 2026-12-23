@@ -23,6 +23,8 @@ const FILLED_EVERY := 0.15
 const TIME := 0.14
 ## What of where the player moved a window and how big they made it lasts to its next opening.
 const PLACED: Array[String] = ["_moved", "_was_moved", "_grown"]
+## The sizes a title is written in, the first that fits.
+const TITLE_SIZES: Array[int] = [19, 17, 15]
 ## What else of a window outlives the game it was open in: the tab it is on and the recipes written out.
 const OUTLIVES: Array[String] = ["tab", "chapter", "books"]
 ## The least a window can be made.
@@ -33,6 +35,8 @@ const SHADOW := 5.0
 ## Where it stands: over the whole screen under the bar, in its middle, at its left side, in the middle
 ## over the dimmed map, hanging under a button, or where `place` puts it.
 var stands := Stands.MIDDLE
+## Whether a dialog can be put elsewhere and pulled bigger all the same.
+var loose := false
 ## How big it is; no height makes it as tall as what it holds.
 var wanted := Vector2(560, 460)
 ## The tallest a window as tall as what it holds may get, 0 for all the room there is.
@@ -83,6 +87,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP if stands in [Stands.DIALOG, Stands.MENU] else Control.MOUSE_FILTER_IGNORE
 	_wood = Board.wood()
 	_wood.mouse_filter = Control.MOUSE_FILTER_STOP
+	# what is pressed on none of its pieces comes to the wood
+	_wood.gui_input.connect(_drag)
 	add_child(_wood)
 	var whole := VBoxContainer.new()
 	whole.add_theme_constant_override("separation", 9)
@@ -91,7 +97,6 @@ func _ready() -> void:
 	_head = HBoxContainer.new()
 	_head.add_theme_constant_override("separation", 8)
 	_head.mouse_filter = Control.MOUSE_FILTER_PASS
-	_head.gui_input.connect(_drag)
 	_head.custom_minimum_size.y = TILE
 	whole.add_child(_head)
 	_page = Board.page()
@@ -125,7 +130,7 @@ func _ready() -> void:
 	_foot = VBoxContainer.new()
 	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	held.add_child(_foot)
-	if stands in [Stands.MIDDLE, Stands.SIDE, Stands.FREE] and wanted.y > 0.0:
+	if _moves() and wanted.y > 0.0:
 		_grip = Grip.new()
 		_grip.dragged = _resize
 		add_child(_grip)
@@ -163,11 +168,13 @@ func _fill_head() -> void:
 		ui.draw(Tile, told.icon)
 		ui.space(2)
 	var words := ui.column({"gap": 1, "stand": "middle"})
-	var title: Label = words.text(told.title.to_upper(), "bone", {"cut": true, "size": 19})
-	title.add_theme_font_override("font", Look.spaced(2, true))
-	if title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x > title.size.x and title.size.x > 0.0:
+	var title: Label = words.text(told.title.to_upper(), "bone", {"cut": true})
+	if not title.resized.is_connected(_fit_title):
+		title.add_theme_font_override("font", Look.spaced(2, true))
+		title.resized.connect(_fit_title.bind(title))
+	_fit_title(title)
+	if title.get_meta("cut_short"):
 		title.set_meta("tip", told.title)
-		title.mouse_filter = Control.MOUSE_FILTER_PASS
 	if told.has("lamps") or told.get("subtitle", "") != "":
 		var second := words.row({"gap": 8})
 		if told.has("lamps"):
@@ -178,6 +185,16 @@ func _fill_head() -> void:
 	if closes:
 		ui.knob(Icons.TIMES, close, {"tip": "Close (Esc)" if escapes else "Close"})
 	ui.done()
+
+
+## Writes a title as large as fits, and notes whether it is cut even at the smallest.
+static func _fit_title(title: Label) -> void:
+	var font := Look.spaced(2, true)
+	var fits := TITLE_SIZES.filter(func(size_: int) -> bool: return title.size.x <= 0.0 or font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x <= title.size.x)
+	title.set_meta("cut_short", fits.is_empty())
+	var wanted_: int = TITLE_SIZES[-1] if fits.is_empty() else fits[0]
+	if title.get_theme_font_size("font_size") != wanted_:
+		title.add_theme_font_size_override("font_size", wanted_)
 
 
 class Tile extends "bit.gd":
@@ -218,11 +235,13 @@ func _resize(by: Vector2) -> void:
 	var least := _wood.get_combined_minimum_size().max(LEAST)
 	var now := _wood.size
 	by = (now + by).clamp(least, (size - _wood.position - Vector2(8, 8)).max(least)) - now
+	var corner_ := _wood.position
 	_grown = now + by - wanted
-	if stands == Stands.MIDDLE:
-		_moved.x += by.x / 2.0
-		_was_moved = true
 	_lay()
+	if _wood.position != corner_:
+		_moved += corner_ - _wood.position
+		_was_moved = true
+		_lay()
 
 
 ## Puts the window in its place, as tall as what it holds where it has no height of its own.
@@ -280,8 +299,14 @@ func rect() -> Rect2:
 	return _wood.get_global_rect()
 
 
+## Whether the player can put it elsewhere and pull it bigger: all but the questions, the menu and what takes the
+## whole map.
+func _moves() -> bool:
+	return loose or stands in [Stands.MIDDLE, Stands.SIDE, Stands.FREE]
+
+
 func _drag(event: InputEvent) -> void:
-	if stands not in [Stands.MIDDLE, Stands.SIDE, Stands.FREE]:
+	if not _moves():
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_dragged = event.pressed
