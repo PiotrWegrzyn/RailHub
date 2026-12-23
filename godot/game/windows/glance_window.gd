@@ -14,7 +14,7 @@ func _init() -> void:
 
 
 func refresh() -> void:
-	var answer: Variant = Answers.ask("station", {"cell": station})
+	var answer: Variant = Answers.ask("station", {"station": station})
 	if answer == null:
 		close()
 		return
