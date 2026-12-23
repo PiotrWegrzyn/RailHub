@@ -237,6 +237,28 @@ func block_of(chunk: Vector2i) -> Rect2i:
 	return Rect2i(first + chunk * CHUNK, Vector2i.ONE * CHUNK).intersection(Rect2i(first, Vector2i(cols, rows)))
 
 
+## Whether some of a block of cells is water and some land.
+func has_shore(block: Rect2i) -> bool:
+	var wet := 0
+	for y in range(block.position.y, block.end.y):
+		var i := index_of(Vector2i(block.position.x, y))
+		for x in block.size.x:
+			wet += int(terrain[i + x] != 0)
+	return wet > 0 and wet < block.get_area()
+
+
+## Whether a place lies so near to a side of its cell past which there is water.
+func on_shore(place: Vector2, near: float) -> bool:
+	var i := nearest(place)
+	for way in ways:
+		var long := way.length()
+		if (place - centres[i]).dot(way) / long > long - near:
+			var next := beside[i * sides + _edge_towards(way)]
+			if next >= 0 and terrain[next] != 0:
+				return true
+	return false
+
+
 ## The chunks that lie in a part of the plain, in metres, the nearest to its middle last.
 func chunks_in(part: Rect2) -> Array[Vector2i]:
 	var size := _chunk_size()
