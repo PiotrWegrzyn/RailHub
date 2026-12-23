@@ -11,6 +11,7 @@ uniform sampler2D tints : filter_nearest, source_color;
 uniform sampler2D mates : filter_nearest;
 uniform int cols;
 uniform int sides;
+uniform float density = 1.0;
 
 varying flat vec4 own;
 varying flat float borders;
@@ -53,7 +54,7 @@ void vertex() {
 }
 
 void fragment() {
-	float from_edge = (1.0 - out_from) / max(fwidth(out_from), 1e-5);
+	float from_edge = (1.0 - out_from) / max(fwidth(out_from), 1e-5) / density;
 	float line = borders * (1.0 - smoothstep(0.7, 1.7, from_edge));
 	ALBEDO = own.rgb;
 	ALPHA = clamp(own.a * (0.6 + 0.7 * glow * out_from * out_from) + line * 0.55, 0.0, 1.0);

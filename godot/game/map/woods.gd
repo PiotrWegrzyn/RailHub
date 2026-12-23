@@ -38,7 +38,7 @@ func prepare(over: MapLand, pictures: Cards) -> void:
 	_wild.fractal_octaves = 3
 	_dark.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_sheet = Cards.sheet()
-	_shade_mesh = crown_shade([{"at": Vector3.ZERO, "wide": 1.0, "tall": 1.0}])
+	_shade_mesh = crown_shade([])
 	_spots = _scattered()
 	for spruce: bool in [false, true]:
 		for n in PATCHES:
@@ -100,20 +100,29 @@ func _tree(spruce: bool, a: float, b: float, c: float) -> Dictionary:
 	return {"kind": BROAD[k], "s": 0.72 + 0.24 * fmod(c * 7.0, 1.0), "tint": Color(tone + warm * 0.5, tone, tone - warm, 0.3)}
 
 
-## What throws the shade of crowns: a rough round body for each.
+## Where the sheet that throws a crown's shade stands: turned to the sun, as big as the crown is from there.
+static func _shading_at(crown: Dictionary) -> Transform3D:
+	var sun := MapLook.sun_way()
+	var across := sun.cross(Vector3.UP).normalized()
+	var along := across.cross(sun)
+	var half: float = crown.wide * 0.49
+	var high := Vector2(crown.tall * 0.48 * along.y, half * sun.y).length()
+	return Transform3D(Basis(across * half, along * high, sun), crown.at + Vector3.UP * crown.tall * 0.55)
+
+
+## What throws the shade of crowns: a round sheet for each; none for one bare sheet.
 static func crown_shade(crowns: Array) -> ArrayMesh:
+	const ROUND := 6
 	var verts := PackedVector3Array()
 	var index := PackedInt32Array()
-	for crown: Dictionary in crowns:
+	for n in maxi(crowns.size(), 1):
+		var where := Transform3D.IDENTITY if crowns.is_empty() else _shading_at(crowns[n])
 		var first := verts.size()
-		var half: float = crown.wide * 0.46
-		verts.append(crown.at + Vector3(0, crown.tall, 0))
-		for k in 5:
-			var way := Vector2.from_angle(TAU * k / 5.0) * half
-			verts.append(crown.at + Vector3(way.x, crown.tall * 0.52, way.y))
-		verts.append(crown.at + Vector3(0, crown.tall * 0.1, 0))
-		for k in 5:
-			index.append_array([first, first + 1 + k, first + 1 + (k + 1) % 5, first + 6, first + 1 + (k + 1) % 5, first + 1 + k])
+		for k in ROUND:
+			var way := Vector2.from_angle(TAU * k / ROUND)
+			verts.append(where * Vector3(way.x, way.y, 0.0))
+			if k > 1:
+				index.append_array([first, first + k - 1, first + k])
 	var up := PackedVector3Array()
 	up.resize(verts.size())
 	up.fill(Vector3.UP)
@@ -166,8 +175,12 @@ func _process(_delta: float) -> void:
 		var key: Vector2i = _wanted.pop_back()
 		_asked[key] = true
 		_jobs.start(_plant.bind(key))
-	for one: Array in _jobs.taken(6):
-		_show(one[0], one[1])
+	var began := Time.get_ticks_usec()
+	while Time.get_ticks_usec() - began < 4000:
+		var made := _jobs.taken(1)
+		if made.is_empty():
+			break
+		_show(made[0][0], made[0][1])
 
 
 func _exit_tree() -> void:
@@ -222,8 +235,12 @@ func _plant(key: Vector2i) -> Array:
 			var here := land.centres[i]
 			var free: Array = kept_free.get(Vector2i(x, y), [])
 			var high := land.relief[i] == MapLand.MOUNTAINS
-			var spruce := high or _wild.get_noise_2dv(here * 0.35) > (0.0 if land.relief[i] != 0 else 0.18)
-			if least > 0.99 and free.is_empty() and land.relief[i] == 0 and land.streams[i] == 0:
+			var from := -INF if high else 0.0 if land.relief[i] != 0 else 0.18
+			var spruce := _spruce(here, from)
+			var alike := true
+			for corner in land.corners:
+				alike = alike and _spruce(here + corner, from) == spruce
+			if alike and least > 0.99 and free.is_empty() and land.relief[i] == 0 and land.streams[i] == 0:
 				var n := int(MapLand._chance(here) * PATCHES * 0.999)
 				var where := Transform3D(Basis.IDENTITY, Vector3(here.x, 0, here.y))
 				_put(groups, [_patches[[spruce, n]], cards.needles if spruce else cards.leaves], where, Color.WHITE, Color(0, 0, 1, 1))
@@ -250,18 +267,24 @@ func _plant(key: Vector2i) -> Array:
 					clear = false
 				if not clear:
 					continue
+				spruce = _spruce(p, from)
 				var tree := _tree(spruce, a, b, c)
 				if high:
 					tree.s *= 0.75
 				var at := Vector3(p.x, land.height(i, p) - 0.15, p.y)
 				var place: Array = cards.kinds[tree.kind].place
 				_put(groups, [_sheet, cards.needles if spruce else cards.leaves], cards.stands(tree.kind, tree.s, at), tree.tint, Color(place[0], place[1], place[2], place[3]))
-				var crown := Basis.from_scale(Vector3(cards.kinds[tree.kind].wide, cards.kinds[tree.kind].tall, cards.kinds[tree.kind].wide) * tree.s)
-				_put(groups, [_shade_mesh, _dark], Transform3D(crown, at), Color.WHITE, Color(0, 0, 1, 1))
+				var crown := {"at": at, "wide": cards.kinds[tree.kind].wide * tree.s, "tall": cards.kinds[tree.kind].tall * tree.s}
+				_put(groups, [_shade_mesh, _dark], _shading_at(crown), Color.WHITE, Color(0, 0, 1, 1))
 	var made := []
 	for group: Array in groups:
 		made.append([group[0], group[1], groups[group]])
 	return [key, made]
+
+
+## Whether spruces grow at a place rather than broadleaved trees: in stands of their own.
+func _spruce(at: Vector2, from: float) -> bool:
+	return _wild.get_noise_2dv(at * 0.35) > from
 
 
 ## How much wood there is at a spot of a cell, between its middle and its corners.

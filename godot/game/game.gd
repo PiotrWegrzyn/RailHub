@@ -5,7 +5,8 @@ extends Node3D
 ##   godot --path godot res://game/game.tscn -- --start=poland-1968 --speed=3
 ##
 ## Off screen, for looking at a change: --shot=FILE.png takes a picture after --after=SECONDS and quits,
-## --at=COL,ROW looks at a cell from --metres=N away, --months=N plays months first.
+## --at=COL,ROW looks at a cell from --metres=N away, --months=N plays months first and
+## --without=windows,trains leaves parts out.
 
 const PARTS: Array[String] = ["map", "building", "trains", "windows"]
 
@@ -14,6 +15,7 @@ var flags := {}
 
 
 func _ready() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	for arg in OS.get_cmdline_user_args():
 		var both := arg.trim_prefix("--").split("=", true, 1)
 		flags[both[0]] = both[1] if both.size() > 1 else ""
@@ -24,7 +26,10 @@ func _ready() -> void:
 		Core.play_months(int(flags.months))
 	if flags.has("speed"):
 		Core.act("speed", {"speed": int(flags.speed)})
+	var without: PackedStringArray = flags.get("without", "").split(",")
 	for part in PARTS:
+		if part in without:
+			continue
 		var path := "res://game/%s/%s.tscn" % [part, part]
 		if ResourceLoader.exists(path):
 			parts[part] = (load(path) as PackedScene).instantiate()
