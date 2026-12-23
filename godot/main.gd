@@ -1945,6 +1945,8 @@ func _sq_farm(c: Vector2i, kind: String, crop: Array, rows: Array[Transform3D], 
 ## at each corner of a crossing. A street that would run into the river stops at its bank, with a
 ## pavement across its end.
 func _layout_sq_roads() -> void:
+	if town_cells.is_empty():
+		return
 	var road := SurfaceTool.new()
 	road.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var walk := SurfaceTool.new()
