@@ -7,6 +7,7 @@
 #include "../money/prices.hpp"
 #include "../sums.hpp"
 #include "../tables.hpp"
+#include "../trains/trains.hpp"
 #include "points.hpp"
 #include "trade.hpp"
 
@@ -196,6 +197,13 @@ Dict Trade::about(Cell station) {
         told.set("cost", facility_cost(station, one));
         facilities.set(name_of(one), std::move(told));
     }
+    Trains& trains = game_.module<Trains>();
+    List calling;
+    for (const auto& train : trains.all())
+        if (std::ranges::find(train->stops, station, &Stop::cell) != train->stops.end())
+            calling.push_back(Dict{{"id", train->name}, {"name", trains.title(*train)}});
+    found.set("joined", trains.joined(station));
+    found.set("trains", std::move(calling));
     found.set("facilities", std::move(facilities));
     found.set("move_price", station_price(game_.module<Boards>().wagons()));
     found.set("town", town);
