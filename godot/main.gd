@@ -7,9 +7,6 @@ const R := CELL / sqrt(3.0)
 const ROW := 1.5 * R
 const COLS := 9
 const ROWS := 6
-const GAUGE := 1.435
-## From the middle of a track to the middle of a rail's head: the gauge is measured between the heads.
-const RAIL_OUT := GAUGE / 2.0 + 0.036
 const SUN := Vector3(-0.62, 0.80, 0.34)
 const TOWN := [
 	Vector2i(3, 1), Vector2i(4, 1), Vector2i(5, 1),
@@ -51,8 +48,8 @@ var bench := false
 var squares := false
 ## Where the camera looks from: turned `view_yaw` about the vertical and `view_pitch` down. The game's
 ## view is 30 degrees down looking north; `--iso` turns it 45 degrees and tilts it to the true
-## isometric angle, atan(1 / sqrt(2)), about 35.3 degrees, so the sun turns with it. Squares turn
-## only 15 degrees, so their streets run 30 degrees off the screen's sides.
+## isometric angle, atan(1 / sqrt(2)), about 35.3 degrees, so the sun turns with it. Squares are laid
+## out turned 45 degrees already, so for them it only tilts.
 var view_yaw := 0.0
 var iso := false
 var yaw_given := false
@@ -73,13 +70,20 @@ var flat_cells: Array = []
 var occupied := {}
 var forest := {}
 var water_mask := {}
+var river: Curve3D = null
 var town_cells: Array = TOWN
 var town_centre := Vector3.ZERO
 var layout_path := ""
 var stops: Array = []
+var layout_tracks: Array[Curve3D] = []
 ## `--train=eng_general,tnd_general,car_us_coach` stands one train of these models alone on the open line
 ## for `--shot=train`, `--size=METRES` tall in the picture; `--flip` turns it round to show its other side.
 var train_names := PackedStringArray()
+## The trains run in the open window (trains.gd). `--time=SECONDS` takes a picture so long after they set off, and with
+## `--bench` or `--write-movie` they run on from there; a picture without it has them standing at the stations.
+const Trains := preload("res://trains.gd")
+var train_time := -1.0
+var moving: Trains = null
 var train_flipped := false
 var train_size := 16.0
 var train_at := Vector3.ZERO
@@ -148,12 +152,14 @@ func _ready() -> void:
 			train_flipped = true
 		elif arg.begins_with("--size="):
 			train_size = float(arg.substr(7))
+		elif arg.begins_with("--time="):
+			train_time = float(arg.substr(7))
 		elif arg == "--bench":
 			bench = true
 		elif arg.begins_with("--off="):
 			off = arg.substr(6).split(",")
-	if iso and not yaw_given:
-		view_yaw = deg_to_rad(15.0 if squares else 45.0)
+	if iso and not squares and not yaw_given:
+		view_yaw = deg_to_rad(45.0)
 	if layout_path != "":
 		_load_layout(layout_path)
 	ground_hi = Vector2(CELL * map_cols + 320.0, ROW * map_rows + 420.0)
@@ -177,6 +183,7 @@ func _ready() -> void:
 		var cut := _cut_cells(lines)
 		if squares:
 			stops = _layout_stops(lines)
+			lines.append_array(Trains.crossovers(lines, stops, _stop_box))
 			for stop: Array in stops:
 				for c: Vector2i in _stop_cells(stop):
 					cut[c] = true
@@ -203,7 +210,7 @@ func _ready() -> void:
 	_mark_flat()
 	if not layout.is_empty():
 		_water()
-	_ground()
+	var ground := _ground()
 	if "roads" in off:
 		pass
 	elif squares and not layout.is_empty():
@@ -212,15 +219,23 @@ func _ready() -> void:
 		_fine_roads()
 	else:
 		_roads()
-	for path in lines:
-		_track(path)
+	var track := preload("res://track.gd").new()
+	add_child(track)
+	track.lay(lines, sun_way(), ground)
 	if squares and not layout.is_empty():
 		_layout_sq_town()
 		_layout_farms()
 		for stop: Array in stops:
 			_place(stop[0], stop[1] + Basis(Vector3.UP, stop[2]) * Vector3(0, 0, -7.6), stop[2])
 		if not lines.is_empty():
+			if train_names.is_empty() and (shot == "" or train_time >= 0.0):
+				moving = Trains.new()
+				add_child(moving)
 			_layout_trains(lines)
+			if moving != null:
+				moving.start(self, track, stops, cm)
+				moving.run_for(maxf(train_time, 0.0))
+				moving.running = shot == "" or bench or OS.has_feature("movie")
 	elif squares:
 		_fine_town()
 		_place("station_1850", station_at + Basis(Vector3.UP, station_yaw) * Vector3(0, 0, -7.6), station_yaw)
@@ -261,7 +276,7 @@ func _ready() -> void:
 		_window()
 	if bench:
 		_bench()
-	elif shot != "":
+	elif shot != "" and not OS.has_feature("movie"):
 		_capture()
 	print("instances ", _count_instances(), " window ", get_viewport().get_visible_rect().size, " screen scale ", DisplayServer.screen_get_scale())
 
@@ -456,7 +471,7 @@ func _mark_flat() -> void:
 				flat_mask[key] = maxf(flat_mask.get(key, 0.0), f)
 
 
-func _ground() -> void:
+func _ground() -> ShaderMaterial:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var step := 2.5
@@ -493,6 +508,7 @@ func _ground() -> void:
 		mat.set_shader_parameter("big_size", cm)
 	mi.material_override = mat
 	add_child(mi)
+	return mat
 
 
 func _strip(st: SurfaceTool, a: Vector3, b: Vector3, width: float, lift: float, uv_scale := 1.0) -> void:
@@ -546,117 +562,6 @@ func _roads() -> void:
 	kmat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	kerb.material_override = kmat
 	add_child(kerb)
-
-
-func _track(path: Curve3D) -> void:
-	var pts := path.get_baked_points()
-	var bank := SurfaceTool.new()
-	bank.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rails := SurfaceTool.new()
-	rails.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var heads := SurfaceTool.new()
-	heads.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var profile := [Vector2(-2.9, -0.02), Vector2(-2.3, 0.16), Vector2(-1.75, 0.33), Vector2(1.75, 0.33), Vector2(2.3, 0.16), Vector2(2.9, -0.02)]
-	var rail_profile := [Vector2(-0.065, 0.405), Vector2(-0.065, 0.42), Vector2(-0.012, 0.432), Vector2(-0.012, 0.452), Vector2(-0.036, 0.458), Vector2(-0.036, 0.482)]
-	var sleepers: Array[Transform3D] = []
-	var sleeper_cols: Array[Color] = []
-	var plates: Array[Transform3D] = []
-	var walked := 0.0
-	var next_sleeper := 0.0
-	for i in pts.size() - 1:
-		var a := pts[i]
-		var b := pts[i + 1]
-		var along := (b - a).normalized()
-		var side := along.cross(Vector3.UP).normalized()
-		var a_prev := pts[maxi(i - 1, 0)]
-		var side_a := (b - a_prev).normalized().cross(Vector3.UP).normalized()
-		var b_next := pts[mini(i + 2, pts.size() - 1)]
-		var side_b := (b_next - a).normalized().cross(Vector3.UP).normalized()
-		for k in profile.size() - 1:
-			var p0: Vector2 = profile[k]
-			var p1: Vector2 = profile[k + 1]
-			var q := [
-				a + side_a * p0.x + Vector3.UP * p0.y, a + side_a * p1.x + Vector3.UP * p1.y,
-				b + side_b * p1.x + Vector3.UP * p1.y, b + side_b * p0.x + Vector3.UP * p0.y,
-			]
-			var uvy := [p0.x / 2.9, p1.x / 2.9, p1.x / 2.9, p0.x / 2.9]
-			for idx in [0, 2, 1, 0, 3, 2]:
-				bank.set_uv(Vector2(walked, uvy[idx]))
-				bank.add_vertex(q[idx])
-		for rail_side: float in [-RAIL_OUT, RAIL_OUT]:
-			for mirror: float in [-1.0, 1.0]:
-				for k in rail_profile.size() - 1:
-					var p0: Vector2 = rail_profile[k]
-					var p1: Vector2 = rail_profile[k + 1]
-					var x0 := rail_side + p0.x * mirror
-					var x1 := rail_side + p1.x * mirror
-					var q := [
-						a + side_a * x0 + Vector3.UP * p0.y, a + side_a * x1 + Vector3.UP * p1.y,
-						b + side_b * x1 + Vector3.UP * p1.y, b + side_b * x0 + Vector3.UP * p0.y,
-					]
-					var order := [0, 2, 1, 0, 3, 2] if mirror > 0.0 else [0, 1, 2, 0, 2, 3]
-					for idx in order:
-						rails.add_vertex(q[idx])
-			var h := [
-				a + side_a * (rail_side - 0.036) + Vector3.UP * 0.482, a + side_a * (rail_side + 0.036) + Vector3.UP * 0.482,
-				b + side_b * (rail_side + 0.036) + Vector3.UP * 0.482, b + side_b * (rail_side - 0.036) + Vector3.UP * 0.482,
-			]
-			for idx in [0, 2, 1, 0, 3, 2]:
-				heads.set_normal(Vector3.UP)
-				heads.add_vertex(h[idx])
-		var seg := a.distance_to(b)
-		while next_sleeper < walked + seg:
-			var t := (next_sleeper - walked) / seg
-			var jitter := rng.randf_range(-0.03, 0.03)
-			var at := a.lerp(b, t) + Vector3.UP * 0.33 + side * jitter * 2.0
-			var skew := Basis(Vector3.UP, rng.randf_range(-0.025, 0.025))
-			var basis := skew * Basis(side, Vector3.UP, -along).orthonormalized() * Basis.from_scale(Vector3(2.6, 0.15, rng.randf_range(0.23, 0.27)))
-			sleepers.append(Transform3D(basis, at))
-			var tone := rng.randf_range(0.8, 1.15)
-			var grey := rng.randf() < 0.18
-			sleeper_cols.append(Color(0.31, 0.26, 0.22) * tone if grey else Color(0.25, 0.19, 0.14) * tone)
-			for rail_side: float in [-RAIL_OUT, RAIL_OUT]:
-				plates.append(Transform3D(Basis(side, Vector3.UP, -along).orthonormalized() * Basis.from_scale(Vector3(0.36, 0.04, 0.2)), at + side * rail_side + Vector3.UP * 0.085))
-			next_sleeper += 0.68
-		walked += seg
-	bank.generate_normals()
-	var bank_mi := MeshInstance3D.new()
-	bank_mi.mesh = bank.commit()
-	var bmat := ShaderMaterial.new()
-	bmat.shader = load("res://shaders/ballast.gdshader")
-	bank_mi.material_override = bmat
-	add_child(bank_mi)
-	rails.generate_normals()
-	var rails_mi := MeshInstance3D.new()
-	rails_mi.mesh = rails.commit()
-	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(0.33, 0.24, 0.18)
-	rmat.metallic = 0.3
-	rmat.roughness = 0.7
-	rails_mi.material_override = rmat
-	add_child(rails_mi)
-	var heads_mi := MeshInstance3D.new()
-	heads_mi.mesh = heads.commit()
-	var hmat := StandardMaterial3D.new()
-	hmat.albedo_color = Color(0.78, 0.78, 0.76)
-	hmat.metallic = 0.85
-	hmat.roughness = 0.28
-	heads_mi.material_override = hmat
-	heads_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(heads_mi)
-	var box := BoxMesh.new()
-	var smat := StandardMaterial3D.new()
-	smat.vertex_color_use_as_albedo = true
-	smat.vertex_color_is_srgb = true
-	smat.roughness = 1.0
-	box.material = smat
-	_multimesh(box, sleepers, sleeper_cols)
-	var plate := BoxMesh.new()
-	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.2, 0.17, 0.15)
-	pmat.roughness = 0.8
-	plate.material = pmat
-	_multimesh(plate, plates)
 
 
 func _multimesh(mesh: Mesh, transforms: Array, colours: Array = []) -> void:
@@ -1959,8 +1864,8 @@ func _water() -> void:
 		var y: Vector2 = pts[-1]
 		var z: Vector2 = pts[-2]
 		pts.append(y + (y - z).normalized() * 300.0)
-	var curve := _round_line(pts, 0.0, squares)
-	var baked := curve.get_baked_points()
+	river = _round_line(pts, 0.0, squares)
+	var baked := river.get_baked_points()
 	for p in baked:
 		var ci := int(floor(p.x / 4.0))
 		var cj := int(floor(p.z / 4.0))
@@ -2034,7 +1939,8 @@ func _sq_farm(c: Vector2i, kind: String, crop: Array, rows: Array[Transform3D], 
 
 ## Streets along every edge of every town cell, a slot wide: a carriageway of setts 6 m wide between
 ## stone kerbs and pavements of flags, a square of setts where streets meet, and an oil lamp on a post
-## at each corner of a crossing.
+## at each corner of a crossing. A street that would run into the river stops at its bank, with a
+## pavement across its end.
 func _layout_sq_roads() -> void:
 	var road := SurfaceTool.new()
 	road.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2044,6 +1950,7 @@ func _layout_sq_roads() -> void:
 	kerbs.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var done := {}
 	var corners := {}
+	var shores := {}
 	var lamps: Array[Transform3D] = []
 	var h := slot / 2.0
 	var lane := 3.0
@@ -2062,17 +1969,31 @@ func _layout_sq_roads() -> void:
 			var b: Vector2 = e[1]
 			var along := (b - a).normalized()
 			var across := Vector2(-along.y, along.x)
-			var wa := _sq_world(a + along * lane)
-			var wb := _sq_world(b - along * lane)
-			_strip(road, wa, wb, 2.0 * lane, 0.06)
+			var wet_a := _to_shore(a, b)
+			var wet_b := _to_shore(b, a)
+			var from := a + along * maxf(wet_a, lane)
+			var to := b - along * maxf(wet_b, lane)
+			_strip(road, _sq_world(from), _sq_world(to), 2.0 * lane, 0.06)
 			for sgn: float in [-1.0, 1.0]:
-				var pa := _sq_world(a + along * lane + across * sgn * (lane + 0.75))
-				var pb := _sq_world(b - along * lane + across * sgn * (lane + 0.75))
-				_strip(walk, pa, pb, 1.5, 0.15)
-				var ka := _sq_world(a + along * lane + across * sgn * (lane + 0.1))
-				var kb := _sq_world(b - along * lane + across * sgn * (lane + 0.1))
-				_strip(kerbs, ka, kb, 0.24, 0.17)
+				var walk_off := across * sgn * (lane + 0.75)
+				_strip(walk, _sq_world(from + walk_off), _sq_world(to + walk_off), 1.5, 0.15)
+				var kerb_off := across * sgn * (lane + 0.1)
+				_strip(kerbs, _sq_world(from + kerb_off), _sq_world(to + kerb_off), 0.24, 0.17)
+			for end: Array in [[a, from, along, wet_a], [b, to, -along, wet_b]]:
+				if end[3] == 0.0:
+					continue
+				var mid: Vector2 = end[1] + end[2] * 0.75
+				var inner: Vector2 = end[1] + end[2] * 1.4
+				_strip(walk, _sq_world(mid - across * (lane + 1.5)), _sq_world(mid + across * (lane + 1.5)), 1.5, 0.151)
+				_strip(kerbs, _sq_world(inner - across * lane), _sq_world(inner + across * lane), 0.24, 0.17)
+				for sgn: float in [-1.0, 1.0]:
+					shores.get_or_add(end[0], []).append(mid + across * sgn * (lane + 0.45))
 	for p: Vector2 in corners:
+		if shores.has(p):
+			for q: Vector2 in shores[p]:
+				if rng.randf() < 0.5:
+					lamps.append(Transform3D(Basis.IDENTITY, _sq_world(q)))
+			continue
 		_strip(road, _sq_world(p - Vector2(lane, 0)), _sq_world(p + Vector2(lane, 0)), 2.0 * lane, 0.061)
 		for sx: float in [-1.0, 1.0]:
 			for sy: float in [-1.0, 1.0]:
@@ -2102,6 +2023,19 @@ func _layout_sq_roads() -> void:
 	kerb.material_override = kmat
 	add_child(kerb)
 	_lamps(lamps)
+
+
+## How far from `a` towards `b` the river and its bank reach, for a street and its pavements to stay
+## dry past them; none where `a` lies on dry land.
+func _to_shore(a: Vector2, b: Vector2) -> float:
+	var far := a.distance_to(b)
+	var s := 0.0
+	while river != null and s < far:
+		var p := _sq_world(a.move_toward(b, s))
+		if river.get_closest_point(p).distance_to(p) > 18.0:
+			break
+		s += 0.5
+	return s
 
 
 ## Oil lamps of the 1850s: a cast-iron post 3.2 m high, painted dark green, under a glazed lantern.
@@ -2295,13 +2229,37 @@ func _layout_stops(lines: Array[Curve3D]) -> Array:
 		out.append(["station_l1", p, _yaw_of(q - p)])
 	if out.is_empty():
 		out.append(["station_1850", _sq_world(Vector2(7.6 * cm, y)), east])
+	for stop: Array in out:
+		_level_stop(stop)
 	return out
+
+
+## The room a station's model takes about its own origin.
+func _stop_box(stop: Array) -> AABB:
+	var mesh := _model_mesh(stop[0])
+	return mesh.get_aabb() if mesh != null else AABB(Vector3(-11, 0, -4), Vector3(22, 5, 12))
+
+
+## Lays the ground a station stands on, its yard too, as level as its track, running out into the land round it.
+func _level_stop(stop: Array) -> void:
+	var box := _stop_box(stop)
+	var basis := Basis(Vector3.UP, stop[2])
+	var place := Transform3D(basis, stop[1] + basis * Vector3(0, 0, -7.6))
+	var lo := Vector2(box.position.x, box.position.z)
+	var hi := Vector2(box.end.x, box.end.z)
+	var around: AABB = place * box.grow(18.0)
+	for i in range(int(around.position.x / 4.0), int(around.end.x / 4.0) + 1):
+		for j in range(int(around.position.z / 4.0), int(around.end.z / 4.0) + 1):
+			var p := place.affine_inverse() * Vector3(i * 4.0 + 2.0, 0, j * 4.0 + 2.0)
+			var q := Vector2(p.x, p.z)
+			var f := clampf(1.0 - (q.distance_to(q.clamp(lo, hi)) - 6.0) / 12.0, 0.0, 1.0)
+			if f > 0.0:
+				flat_mask[Vector2i(i, j)] = maxf(flat_mask.get(Vector2i(i, j), 0.0), f)
 
 
 ## The cells a station's model stands on: its length along the track and its depth behind it.
 func _stop_cells(stop: Array) -> Array:
-	var mesh := _model_mesh(stop[0])
-	var box := mesh.get_aabb() if mesh != null else AABB(Vector3(-11, 0, -4), Vector3(22, 5, 12))
+	var box := _stop_box(stop)
 	var basis := Basis(Vector3.UP, stop[2])
 	var origin: Vector3 = stop[1] + basis * Vector3(0, 0, -7.6)
 	var cells := []
@@ -2320,6 +2278,7 @@ func _stop_cells(stop: Array) -> Array:
 ## The trains of the first years on the line: expresses and locals standing at the stations or running
 ## between them, goods trains out on the main line and the American train on the branch.
 func _layout_trains(lines: Array[Curve3D]) -> void:
+	layout_tracks = lines
 	var near := lines[0]
 	var far := lines[1]
 	var start := 6.15 * cm
@@ -2364,9 +2323,12 @@ func _ends(name: String) -> Vector2:
 	return ends[name]
 
 
-## A train standing on a track, its head `head` metres along the line, each vehicle set back by its own ends.
-## Running forwards it faces the way the line runs.
+## A train standing on a track, its head `head` metres along the line, each vehicle set back by its own ends
+## and tilted as the line climbs. Running forwards it faces the way the line runs.
 func _consist(path: Curve3D, head: float, names: Array, forward := true) -> void:
+	if moving != null:
+		moving.add(names, layout_tracks.find(path), head)
+		return
 	var total := path.get_baked_length()
 	var d := head
 	for name: String in names:
@@ -2377,7 +2339,7 @@ func _consist(path: Curve3D, head: float, names: Array, forward := true) -> void
 		var p := path.sample_baked(clampf(mid, 0.0, total))
 		var q := path.sample_baked(clampf(mid + 1.0, 0.0, total))
 		var dir := (q - p).normalized() * (1.0 if forward else -1.0)
-		_stand(name, Transform3D(ybasis(_yaw_of(dir), Vector3.ONE), p + Vector3.UP * 0.482))
+		_stand(name, Transform3D(ybasis(_yaw_of(dir), Vector3.ONE) * Basis(Vector3.BACK, asin(dir.y)), p + Vector3.UP * 0.482))
 		d += (-1.0 if forward else 1.0) * (end.x - end.y + 0.1)
 
 
