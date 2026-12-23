@@ -319,14 +319,26 @@ func run_streets(cell: Vector2i, along: int) -> bool:
 	return true
 
 
-## What is left of a cell when so many metres from the middle of every street along it are taken off, from its middle.
-func beside_streets(i: int, wide: float) -> PackedVector2Array:
-	var left := corners
+## The sides of a cell past which there is water, bit by bit.
+func wet_sides(i: int) -> int:
+	var found := 0
 	for k in sides:
-		if streets[i] >> k & 1:
+		var next := beside[i * sides + _edge_towards(ways[k])]
+		if next >= 0 and terrain[next] != 0:
+			found |= 1 << k
+	return found
+
+
+## What is left of a cell when so many metres from the middle of every street along it and so many from every side past which
+## there is water are taken off, from its middle.
+func beside_streets(i: int, wide: float, shore: float) -> PackedVector2Array:
+	var left := corners
+	var wet := wet_sides(i)
+	for k in sides:
+		if (streets[i] | wet) >> k & 1:
 			var way := ways[k].normalized()
 			var along := way.orthogonal() * 2.0 * reach
-			var edge := way * (ways[k].length() - wide)
+			var edge := way * (ways[k].length() - (shore if wet >> k & 1 else wide))
 			var before := PackedVector2Array([edge + along, edge - along, edge - along - way * 3.0 * reach, edge + along - way * 3.0 * reach])
 			left = Geometry2D.intersect_polygons(left, before)[0]
 	return left
