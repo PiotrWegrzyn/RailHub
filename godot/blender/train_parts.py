@@ -15,6 +15,7 @@ from train_kit import (
     BRASS,
     COPPER,
     IRON,
+    PLANES,
     POLISHED_COPPER,
     STEEL,
     Outline,
@@ -24,6 +25,7 @@ from train_kit import (
     around,
     circle,
     curved,
+    normal,
     rect,
     rounded,
 )
@@ -50,6 +52,20 @@ def side(t: Train, s: int) -> Iterator[None]:
             )
             for points, paint, fine in t.faces[start:]
         ]
+
+
+@contextmanager
+def only_afar(t: Train, ground: Paint, share: float, over: float = 0.0012) -> Iterator[None]:
+    """Bands that show only from afar, in place of a line or a rail too thin to be drawn there: `share` of their paint over
+    that of the `ground` they lie on. Up close the ground's own paint covers them. They have to be wider than a pixel is
+    there, about 7 cm, and `share` is how much of that the thin thing fills."""
+    start = len(t.faces)
+    yield
+    bands = t.faces[start:]
+    t.faces[start:] = [(points, ground.towards(paint, share), False) for points, paint, _ in bands]
+    for points, _, _ in bands:
+        up = normal(points) * over
+        t.faces.append(([p + up for p in points], ground, True))
 
 
 def ribbon_of(line: Sequence[tuple[float, float]], wide: float) -> Outline:
@@ -256,13 +272,14 @@ def leaf_spring(
     top: Paint | None = None,
     short: float = 0.36,
     eyes: bool = True,
+    bends: int = 10,
 ) -> None:
     """A leaf spring on the left side, y between two places, that hangs by the ends of its longest leaf and carries its
     load in the middle, every leaf drawn.
 
     Its pins stand at `eye` high, `reach` out from the middle, and the buckle round its middle from one height to another.
     `short` is how long the lowest leaf is beside the longest. `line` edges the outer leaves and the buckle, as on a lined
-    out engine, and `top` paints what faces up.
+    out engine, and `top` paints what faces up. Each leaf is made of so many straight `bends`.
     """
     y0, y1 = y
     low, high = buckle
@@ -272,7 +289,7 @@ def leaf_spring(
     dark = paint.shaded(0.42)
     top = top or paint
 
-    def sheet_of(a: float, z0: float, z1: float, n: int = 10) -> Outline:
+    def sheet_of(a: float, z0: float, z1: float, n: int = bends) -> Outline:
         spots = [-a + 2 * a * k / n for k in range(n + 1)]
         under = [(x + u, z0 + lift * u * u) for u in spots]
         return under + [(x + u, z1 + lift * u * u) for u in spots[::-1]]
@@ -339,6 +356,7 @@ def hangers(
     paint: Paint,
     wide: float = 0.05,
     thick: float = 0.014,
+    sides: int = 14,
 ) -> None:
     """The flat links, two to an end, that a spring of `leaf_spring` hangs from or stands on, down to a pin at `foot`."""
     y0, y1 = y
@@ -349,7 +367,7 @@ def hangers(
         for z, big in ((eye, 0.034), (foot, 0.03)):
             for a, out in ((y0 - 0.004 - thick, -1), (y1 + 0.004 + thick, 1)):
                 head = [(0.0, 0.0), (0.0, big), (0.016, big), (0.021, big * 0.8), (0.021, 0.0)]
-                t.turned((at, a, z), (at, a + out, z), head, paint, 14, caps=False)
+                t.turned((at, a, z), (at, a + out, z), head, paint, sides, caps=False)
         t.tube((at, y0, foot), (at, y1, foot), 0.02, paint, 10)
 
 
@@ -482,17 +500,33 @@ def lined(
 ) -> None:
     """Closed lines painted on a face ("left", "right", "front" or "back") that stands at `at`, all of one shape: `ring`
     gives it so far in from the outermost, and `lines` how far in each begins and ends and its paint. From afar they run
-    together into one band a little like the `ground`."""
+    together into one band a little like the `ground`. A last line in the ground's own paint, there to cover that band up
+    close, slopes down to the ground so that its edge doesn't catch the light."""
     way = 1 if name in ("left", "front") else -1
     plane = "side" if name in ("left", "right") else "front"
     start, end = lines[0][0], lines[-1][1]
     wide = sum(b - a for a, b, _ in lines)
     mean = [sum(p.rgb[k] * (b - a) for a, b, p in lines) / wide for k in range(3)]
     far = ground.towards(Paint(tuple(mean), ground.finish), share if share is not None else 0.6)
-    t.sheet(plane, ring(start), tuple(sorted((at, at + way * lift * 0.5))), far, [ring(end)])
+    hair = 0.0006
+    t.sheet(
+        plane,
+        ring(start + hair),
+        tuple(sorted((at, at + way * lift * 0.5))),
+        far,
+        [ring(end - hair)],
+    )
     with t.fine():
         for a, b, paint in lines:
             t.sheet(plane, ring(a), tuple(sorted((at, at + way * lift))), paint, [ring(b)])
+        rim, foot = ring(end), ring(end + 0.012)
+        if lines[-1][2].rgb == ground.rgb and len(rim) == len(foot):
+            place = PLANES[plane]
+            for i in range(len(rim)):
+                j = (i + 1) % len(rim)
+                high = [place(*p, at + way * lift) for p in (rim[i], rim[j])]
+                low = [place(*p, at) for p in (foot[j], foot[i])]
+                t.face([*high, *low], lines[-1][2], place(0, 0, way) - place(0, 0, 0))
 
 
 def standpipe(
