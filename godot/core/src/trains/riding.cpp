@@ -367,6 +367,22 @@ Riding::Lanings Riding::lanes_of(const Train& train, const Blocks& blocks, Line&
     return found;
 }
 
+// Works a train's tracks out again if they may have changed, and says whether they have.
+bool Riding::relane(const Train& train, const Blocks& blocks, Line& line) {
+    holds_.clear();
+    holds_.push_back({-1, train.lane, 0.0, false});
+    for (const Claim& claim : train.claims)
+        holds_.push_back({claim.pass.cell, claim.pass.lane, claim.pass.start, claim.pass.start <= train.along});
+    if (line.settled && line.path == train.path && line.version == version_ && line.holds == holds_) return false;
+    const std::map<int, int> held = line.held;
+    Lanings lanes = lanes_of(train, blocks, line);
+    line.settled = held == line.held;
+    std::swap(line.holds, holds_);
+    if (line.lanes == lanes) return false;
+    line.lanes = std::move(lanes);
+    return true;
+}
+
 void Riding::lay(const Train& train, Line& line) {
     struct Part {
         std::vector<Row> rows;
@@ -428,13 +444,11 @@ void Riding::stand(const Train& train, const Blocks& blocks, const std::vector<s
     if (!train.path || train.path->points.size() < 2) return;
     keep_current();
     Line& line = kept_[&train];
-    Lanings lanes = lanes_of(train, blocks, line);
-    if (line.path != train.path || line.version != version_ || train.along < line.from || train.along > line.to ||
-        line.length < train.length() || line.lanes != lanes || (line.to_start && line.came != came_by(train))) {
+    if (relane(train, blocks, line) || line.path != train.path || line.version != version_ || train.along < line.from ||
+        train.along > line.to || line.length < train.length() || (line.to_start && line.came != came_by(train))) {
         line.path = train.path;
         line.version = version_;
         line.length = train.length();
-        line.lanes = std::move(lanes);
         lay(train, line);
     }
     const std::vector<Row>& rows = line.rows;

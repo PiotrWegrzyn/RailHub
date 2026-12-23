@@ -61,15 +61,12 @@ func stand(one: Dictionary) -> void:
 		_model(cell, model, Transform3D(_front(one), at))
 		return
 	var size: Vector3 = MapKinds.BOXES[int(one.space)]
-	put(cell, _box(kind, size), Transform3D(_front(one), at), MapLayers.BODIES)
+	put_model(cell, _box(kind, size), Transform3D(_front(one), at))
 	named.get_or_add(cell, []).append([kind, at + Vector3(0, size.y, 0)])
 
 
 func _model(cell: Vector2i, model: String, where: Transform3D) -> void:
-	put(cell, Models.mesh(model), where, MapLayers.BODIES)
-	var fine := Models.mesh(model, "fine")
-	if fine != null:
-		put(cell, fine, where, MapLayers.FINE, false)
+	put_model(cell, Models.mesh(model), where, Models.mesh(model, "fine"))
 
 
 ## A long building lies across the way from the middle of its cell to it, its front never away from the viewer.

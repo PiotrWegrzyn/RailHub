@@ -72,9 +72,19 @@ private:
         int rest = 0;
         bool operator==(const Lanings&) const = default;
     };
+    // What a train's tracks follow from: the cells it holds, on which track, and which of them it has
+    // come to.
+    struct Holding {
+        int cell, lane;
+        double start;
+        bool come_to;
+        bool operator==(const Holding&) const = default;
+    };
     struct Line {
         WayPtr path, came;
         Lanings lanes;
+        std::vector<Holding> holds;
+        bool settled = false;  // whether the tracks come out the same as long as it holds the same
         int version = -1;
         double from = 0.0, to = 0.0, length = 0.0;
         bool to_start = false;
@@ -86,6 +96,7 @@ private:
 
     void keep_current();
     const std::vector<Lanes>& laid(Cell cell);
+    bool relane(const Train& train, const Blocks& blocks, Line& line);
     Lanings lanes_of(const Train& train, const Blocks& blocks, Line& kept) const;
     void lay(const Train& train, Line& line);
     Stretch stretch(const Way& way, std::size_t index);
@@ -107,6 +118,7 @@ private:
     std::unique_ptr<Lines> lines_;
     std::unordered_map<int, std::vector<Lanes>> laid_;
     std::unordered_map<const Train*, Line> kept_;
+    std::vector<Holding> holds_;
 };
 
 }  // namespace rail
