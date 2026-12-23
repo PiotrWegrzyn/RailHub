@@ -192,9 +192,10 @@ struct Train {
     const std::vector<Car>& cars() const { return cars_; }
     std::vector<Car>& cars() { return cars_; }
     void couple(std::vector<Car> cars);
-    void couple(std::vector<Car> cars, double length);  // as long as it was reckoned then
+    void couple(std::vector<Car> cars, double behind);  // as long as they were reckoned then
     double tonnes() const;
     double length() const;
+    double cars_length() const;  // of those behind its engine
 
     // Picks up speed for so many months; returns its average pace meanwhile.
     double speed_up(double months, double pickup);
@@ -213,7 +214,7 @@ struct Train {
 
 private:
     std::vector<Car> cars_;
-    mutable double length_ = -1.0;
+    mutable double behind_ = 0.0;
     mutable const Engine* length_for_ = nullptr;
 };
 

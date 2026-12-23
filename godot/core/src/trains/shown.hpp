@@ -24,6 +24,7 @@ private:
     struct Part {
         int look;
         double middle, half;  // metres behind the train's front, and long
+        bool backwards;
     };
     struct Body {
         std::vector<long> made_of;

@@ -15,17 +15,19 @@ import pkgutil
 import sys
 from enum import Enum, IntEnum
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(Path(__file__).parent)]
 
 import street_tables  # noqa: E402
 from plain import NotPlain, plain  # noqa: E402
+from true_lengths import APART, model_ends  # noqa: E402
 
 import railroads.places  # noqa: E402
 import railroads.sim  # noqa: E402
 from railroads.sim.track_rules import BRIDGES  # noqa: E402
-from railroads.sim.trains import ENGINES, Train  # noqa: E402
+from railroads.sim.trains import ENGINE_LENGTHS, ENGINES, Train  # noqa: E402
 from railroads.ui.pixel.art.lit_scene import CELL_METRES  # noqa: E402
 from railroads.ui.pixel.train_scale import COUPLING, MODEL_METRES  # noqa: E402
 
@@ -70,22 +72,43 @@ def shown() -> dict[str, object]:
     }
 
 
-def train_parts() -> dict[str, object]:
+def train_parts() -> dict[str, dict[str, Any]]:
     """What each engine is made of, front first, each part with its length in metres, and where its
-    chimney's mouth is: ahead of the middle of its front part and over the rails."""
+    chimney's mouth is: ahead of the middle of its front part and over the rails. A part is as long as
+    its model, or as the Python game draws it while it has none."""
     drawn = importlib.import_module("railroads.ui.pixel.train_layer")
+    ends = model_ends()
     found = {}
     for name in ENGINES:
         parts = drawn.TrainLayer._parts(Train("", engine=name))
         halves = drawn._halves([middle for _, middle in parts])
         chimney = drawn.ENGINES[name].chimney
+        lengths = []
+        for (look, _), half in zip(parts, halves, strict=True):
+            kind = look[0].name.lower()
+            model = {"tender": f"tnd_{name}", "unit": f"unit_{name}_{look[-1]}"}.get(
+                kind, f"eng_{name}"
+            )
+            length = 2 * half * CELL_METRES
+            if model in ends:
+                front, back = ends[model]
+                length = front - back + APART - COUPLING * MODEL_METRES
+            lengths.append([kind, round(length, 3)])
         found[name] = {
-            "parts": [
-                [look[0].name.lower(), round(2 * half * CELL_METRES, 3)]
-                for (look, _), half in zip(parts, halves, strict=True)
-            ],
+            "parts": lengths,
             "chimney": chimney and [round(each * MODEL_METRES, 3) for each in chimney],
         }
+    return found
+
+
+def engine_lengths() -> dict[str, float]:
+    """How long each engine is on the map, in cells, all its parts coupled."""
+    parts = train_parts()
+    found = {}
+    for name in ENGINE_LENGTHS:
+        lengths = [length for _, length in parts[name]["parts"]]
+        metres = sum(lengths) + COUPLING * MODEL_METRES * (len(lengths) - 1)
+        found[name] = round(metres / CELL_METRES, 4)
     return found
 
 
@@ -160,6 +183,7 @@ def write_names() -> None:
 
 def main() -> None:
     write_names()
+    WORKED_OUT["trains"] = {"ENGINE_LENGTHS": engine_lengths()}
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.json"):
         old.unlink()
