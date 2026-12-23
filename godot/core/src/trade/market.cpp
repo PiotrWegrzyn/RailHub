@@ -109,11 +109,11 @@ bool Market::lay_out(const Constructions& built, const Kinds& kinds, const Ports
 }
 
 void Market::lay_out_again(const Constructions& built, const Kinds& kinds, const Ports& ports, int year,
-                           const std::vector<Gone>& gone) {
+                           const std::vector<Had>& had) {
     version_ = built.version();
     year_ = year;
     Rows before;
-    for (const Gone& one : gone) {
+    for (const Had& one : had) {
         Group& group = before.groups.emplace_back();
         group.kind = one.kind;
         group.cell = one.cell;
@@ -190,18 +190,19 @@ void Market::add_all(Cell cell, const Constructions& built, const Kinds& kinds, 
         if (same != here.end()) ++same->second;
         else here.emplace_back(building->kind, 1);
     }
-    std::map<BuildingKind, const Group*> gone;
-    for (int g = were.first; g < were.last; ++g)
-        if (const Group& was = before.groups[g]; std::ranges::find(here, was.kind, &std::pair<BuildingKind, int>::first) == here.end()) {
-            here.emplace_back(was.kind, 0);
-            gone[was.kind] = &was;
-            any_gone_ = true;
-        }
+    std::map<BuildingKind, const Group*> had;  // of what is gone and of ports, as another may stand there now
+    for (int g = were.first; g < were.last; ++g) {
+        const Group& was = before.groups[g];
+        const bool gone = std::ranges::find(here, was.kind, &std::pair<BuildingKind, int>::first) == here.end();
+        if (gone) here.emplace_back(was.kind, 0);
+        if (gone || is_port(was.kind)) had[was.kind] = &was;
+        any_gone_ |= gone;
+    }
     std::ranges::sort(here, {}, [](const auto& one) { return order_of(one.first); });
-    for (const auto& [kind, count] : here) add(kind, cell, count, kinds, ports, before, count == 0 ? gone[kind] : nullptr);
+    for (const auto& [kind, count] : here) add(kind, cell, count, kinds, ports, before, had.contains(kind) ? had[kind] : nullptr);
 }
 
-void Market::add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports, const Rows& before, const Group* gone) {
+void Market::add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, const Ports& ports, const Rows& before, const Group* had) {
     const int at = size_of(groups);
     Group& group = groups.emplace_back();
     group.kind = kind;
@@ -210,10 +211,10 @@ void Market::add(BuildingKind kind, Cell cell, int count, const Kinds& kinds, co
     group.count = count;
     group.rules = &kinds.of(kind, year_);
     fill(group, kinds, ports, wants, makes);
-    if (gone != nullptr) {  // a port took and gave what no other of its kind does
-        for (int i = gone->wants.first; i < gone->wants.last; ++i)
+    if (had != nullptr) {  // a port took and gave what no other of its kind does
+        for (int i = had->wants.first; i < had->wants.last; ++i)
             found_or_added(wants, static_cast<std::size_t>(group.wants.first), before.wants[i].need, &Want::need).asks |= is_port(kind);
-        for (int i = gone->makes.first; i < gone->makes.last; ++i)
+        for (int i = had->makes.first; i < had->makes.last; ++i)
             found_or_added(makes, static_cast<std::size_t>(group.makes.first), before.makes[i].good, &Make::good);
         group.wants.last = size_of(wants);
         group.makes.last = size_of(makes);
@@ -324,6 +325,7 @@ void Market::keep_from(const auto& before) {
         group.owned = was.owned;
         group.first = was.first;
         group.reserved = was.reserved;
+        for (int i = group.wants.first; was.traded && i < group.wants.last; ++i) wants[i].wanted = 0.0;
         for (int i = was.wants.first; i < was.wants.last; ++i)
             if (Want* want = want_of(group, before.wants[i].need)) {
                 const Want& had = before.wants[i];
