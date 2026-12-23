@@ -25,8 +25,10 @@ import struct
 import sys
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
+from importlib import import_module
 from pathlib import Path
 from typing import NamedTuple
+from unittest.mock import patch as replaced
 
 import numpy as np
 from estate_things import ESTATE_THINGS
@@ -63,6 +65,9 @@ LEAF = 0.05
 """How big a leaf of a clipped hedge is, in metres."""
 FENCE = 4.5
 """How long a length of fence is, half a plot."""
+SELLER, GRINDER = 1.15, 1.2
+"""How many times life size who sells from a stall or plays on a bandstand is built, and the organ grinder with his organ. The game has
+them as much too big as the stall they stand at, which shows as soon as others walk beside them."""
 garden_fences.LENGTH, garden_fences.HALF = FENCE, FENCE / 2 + 0.03
 
 Points = np.ndarray
@@ -185,9 +190,39 @@ def straw(tone: Points, spots: Points) -> Points:
     return tone * (1.06, 1.0, 0.82) * (0.98 * lit + 0.34 * armful + 0.02)[:, None]
 
 
+def brought_down(kind: str) -> Callable[[Scene, int], None]:
+    """One of the game's models whose people, the last it builds, are brought down to about the size of all others with what they hold."""
+    module, name = kind.split(".")
+    place = import_module(f"railroads.ui.pixel.art.{module}")
+
+    def build(s: Scene, look: int) -> None:
+        people: list[tuple[int, int, lit_scene._Frame]] = []
+
+        def noted(draw: Callable[..., object]) -> Callable[..., object]:
+            def drawn(scene: Scene, who: object) -> object:
+                people.append((len(scene.corners), len(scene._strips), scene._frames[-1]))
+                return draw(scene, who)
+
+            return drawn
+
+        size = float(np.linalg.norm(s._frames[-1].m[2]))
+        with replaced.multiple(place, man=noted(place.man), woman=noted(place.woman)):
+            getattr(place, name)(s, look)
+        people.append((len(s.corners), len(s._strips), s._frames[-1]))
+        for (first, line, frame), (last, end, _) in itertools.pairwise(people):
+            foot, k = np.array(frame.point((0.0, 0.0, 0.0))), SELLER / size
+            near = lambda p, foot=foot, k=k: tuple(map(float, foot + k * (np.array(p) - foot)))
+            s.corners[first:last] = map(near, s.corners[first:last])
+            s._strips[line:end] = [
+                (near(a), near(b), k * wide, paint) for a, b, wide, paint in s._strips[line:end]
+            ]
+
+    return build
+
+
 def bandstand(s: Scene, look: int) -> None:
     """The game's bandstand with the gap under its lantern shut, which the sun of the scene would shine through."""
-    built("park_things.bandstand")(s, look)
+    brought_down("park_things.bandstand")(s, look)
     roof = Paint(((106, 138, 120), (172, 78, 62))[look % 2])
     s.lathe([(5.07, 0.44), (5.11, 0.34)], roof, sides=8)
 
@@ -209,6 +244,7 @@ def market_hall(s: Scene, look: int) -> None:
 
 MENDED: dict[str, Callable[..., None]] = {
     "park_things.bandstand": bandstand,
+    **{kind: brought_down(kind) for kind in ("market_things.stall", "square_things.flower_seller")},
     "market_things.market_hall": market_hall,
     **{kind: build for kind, (build, _, _) in ESTATE_THINGS.items()},
 }
@@ -405,9 +441,8 @@ def things() -> dict[str, Thing]:
     found = {}
     for kind, one in PLOT_THINGS.items():
         if not one.flat:
-            found |= {
-                f"{kind}_{look}": Thing(one.build, look, one.size) for look in range(one.looks)
-            }
+            size = GRINDER if kind == "organ_grinder" else one.size
+            found |= {f"{kind}_{look}": Thing(one.build, look, size) for look in range(one.looks)}
     for kind, one in PASSERS.items():
         found |= {f"{kind}_{look}": Thing(one.build, look) for look in range(one.looks)}
     for kind, (_, looks, size) in ESTATE_THINGS.items():
