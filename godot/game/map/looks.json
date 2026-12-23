@@ -1,0 +1,922 @@
+{
+ "farm": {
+  "colour": "#dec460",
+  "dot": 0.12
+ },
+ "house": {
+  "colour": "#b04232",
+  "dot": 0.09
+ },
+ "tenement": {
+  "colour": "#ce9660",
+  "dot": 0.12
+ },
+ "block of flats": {
+  "colour": "#5c5660",
+  "dot": 0.14
+ },
+ "mine": {
+  "colour": "#302e32",
+  "dot": 0.14
+ },
+ "factory": {
+  "colour": "#eb7828",
+  "dot": 0.12
+ },
+ "big factory": {
+  "colour": "#de601e",
+  "dot": 0.16
+ },
+ "mega factory": {
+  "colour": "#c84614",
+  "dot": 0.2
+ },
+ "skyscraper": {
+  "colour": "#6eaadc",
+  "dot": 0.16
+ },
+ "orchard": {
+  "colour": "#96c446",
+  "dot": 0.12
+ },
+ "date palms": {
+  "colour": "#c4aa64",
+  "dot": 0.12
+ },
+ "orange farm": {
+  "colour": "#f48e24",
+  "dot": 0.12
+ },
+ "banana plantation": {
+  "colour": "#ecce40",
+  "dot": 0.12
+ },
+ "sugar field": {
+  "colour": "#a8d278",
+  "dot": 0.12
+ },
+ "cannery": {
+  "colour": "#e8dcaa",
+  "dot": 0.14
+ },
+ "bakery": {
+  "colour": "#d6a05c",
+  "dot": 0.1
+ },
+ "fishery": {
+  "colour": "#6eaac8",
+  "dot": 0.12
+ },
+ "sheep farm": {
+  "colour": "#ece8d8",
+  "dot": 0.12
+ },
+ "cotton field": {
+  "colour": "#f6f6f0",
+  "dot": 0.12
+ },
+ "vineyard": {
+  "colour": "#783c8c",
+  "dot": 0.12
+ },
+ "coffee plantation": {
+  "colour": "#6e462c",
+  "dot": 0.12
+ },
+ "rubber plantation": {
+  "colour": "#425a3c",
+  "dot": 0.12
+ },
+ "iron mine": {
+  "colour": "#965a46",
+  "dot": 0.14
+ },
+ "copper mine": {
+  "colour": "#c87e4c",
+  "dot": 0.14
+ },
+ "gold mine": {
+  "colour": "#ffd232",
+  "dot": 0.16
+ },
+ "diamond mine": {
+  "colour": "#b4eaff",
+  "dot": 0.16
+ },
+ "silver mine": {
+  "colour": "#ced4de",
+  "dot": 0.16
+ },
+ "oil well": {
+  "colour": "#1e1c24",
+  "dot": 0.14
+ },
+ "salt works": {
+  "colour": "#e2e6ee",
+  "dot": 0.14
+ },
+ "textile mill": {
+  "colour": "#dc7ab2",
+  "dot": 0.14
+ },
+ "furniture maker": {
+  "colour": "#986a3c",
+  "dot": 0.14
+ },
+ "tool works": {
+  "colour": "#808ea8",
+  "dot": 0.14
+ },
+ "winery": {
+  "colour": "#8e1a42",
+  "dot": 0.14
+ },
+ "barrel maker": {
+  "colour": "#966438",
+  "dot": 0.14
+ },
+ "beekeeper": {
+  "colour": "#f0be32",
+  "dot": 0.12
+ },
+ "incense grove": {
+  "colour": "#c8a0d2",
+  "dot": 0.16
+ },
+ "church": {
+  "colour": "#e8e2ce",
+  "dot": 0.14
+ },
+ "basilica": {
+  "colour": "#f0e4be",
+  "dot": 0.18
+ },
+ "cathedral": {
+  "colour": "#fae8aa",
+  "dot": 0.22
+ },
+ "St. Peter's Basilica": {
+  "colour": "#ffdc5a",
+  "dot": 0.3
+ },
+ "refinery": {
+  "colour": "#d0bc42",
+  "dot": 0.16
+ },
+ "chemical works": {
+  "colour": "#8ed666",
+  "dot": 0.16
+ },
+ "nitrogen works": {
+  "colour": "#ccb88c",
+  "dot": 0.16
+ },
+ "electronics plant": {
+  "colour": "#4cd6dc",
+  "dot": 0.16
+ },
+ "car factory": {
+  "colour": "#e64c80",
+  "dot": 0.18
+ },
+ "car dealer": {
+  "colour": "#fa78aa",
+  "dot": 0.16
+ },
+ "jeweller": {
+  "colour": "#ffec82",
+  "dot": 0.16
+ },
+ "mint": {
+  "colour": "#c4c6ce",
+  "dot": 0.16
+ },
+ "sculptor": {
+  "colour": "#e8e4da",
+  "dot": 0.14
+ },
+ "crystal glassworks": {
+  "colour": "#b4d6ec",
+  "dot": 0.14
+ },
+ "piano factory": {
+  "colour": "#342822",
+  "dot": 0.16
+ },
+ "fashion house": {
+  "colour": "#daa0be",
+  "dot": 0.16
+ },
+ "trapper": {
+  "colour": "#785638",
+  "dot": 0.12
+ },
+ "mink farm": {
+  "colour": "#604838",
+  "dot": 0.12
+ },
+ "silk farm": {
+  "colour": "#78965a",
+  "dot": 0.12
+ },
+ "cocoa plantation": {
+  "colour": "#6e4228",
+  "dot": 0.12
+ },
+ "perfumery": {
+  "colour": "#c496d6",
+  "dot": 0.14
+ },
+ "chocolate factory": {
+  "colour": "#643c24",
+  "dot": 0.14
+ },
+ "military outpost": {
+  "colour": "#747c4a",
+  "dot": 0.12
+ },
+ "military base": {
+  "colour": "#606a3c",
+  "dot": 0.16
+ },
+ "headquarters": {
+  "colour": "#4a562c",
+  "dot": 0.2
+ },
+ "gun factory": {
+  "colour": "#6e6046",
+  "dot": 0.16
+ },
+ "tank factory": {
+  "colour": "#5a643e",
+  "dot": 0.18
+ },
+ "aircraft factory": {
+  "colour": "#aabacc",
+  "dot": 0.18
+ },
+ "airport": {
+  "colour": "#c8d2e0",
+  "dot": 0.18
+ },
+ "steel mill": {
+  "colour": "#5a5860",
+  "dot": 0.16
+ },
+ "shipyard": {
+  "colour": "#508cc8",
+  "dot": 0.16
+ },
+ "logging camp": {
+  "colour": "#805834",
+  "dot": 0.14
+ },
+ "sawmill": {
+  "colour": "#b08250",
+  "dot": 0.14
+ },
+ "port": {
+  "colour": "#3c6ebe",
+  "dot": 0.16
+ },
+ "big port": {
+  "colour": "#305cac",
+  "dot": 0.18
+ },
+ "mega port": {
+  "colour": "#244896",
+  "dot": 0.2
+ },
+ "clay pit": {
+  "colour": "#be704a",
+  "dot": 0.12
+ },
+ "limestone quarry": {
+  "colour": "#d6d2c0",
+  "dot": 0.12
+ },
+ "sand pit": {
+  "colour": "#ecd68c",
+  "dot": 0.12
+ },
+ "potato farm": {
+  "colour": "#b0925a",
+  "dot": 0.12
+ },
+ "rice paddy": {
+  "colour": "#7ac45c",
+  "dot": 0.12
+ },
+ "soy field": {
+  "colour": "#96aa50",
+  "dot": 0.12
+ },
+ "maize field": {
+  "colour": "#e2be40",
+  "dot": 0.12
+ },
+ "tea plantation": {
+  "colour": "#3c823c",
+  "dot": 0.12
+ },
+ "soy sauce brewery": {
+  "colour": "#503224",
+  "dot": 0.14
+ },
+ "tofu maker": {
+  "colour": "#f4f2e8",
+  "dot": 0.1
+ },
+ "miso maker": {
+  "colour": "#b0783c",
+  "dot": 0.1
+ },
+ "fish drying shed": {
+  "colour": "#b0bec8",
+  "dot": 0.1
+ },
+ "cattle ranch": {
+  "colour": "#8c603c",
+  "dot": 0.12
+ },
+ "pig farm": {
+  "colour": "#e2a09c",
+  "dot": 0.12
+ },
+ "chicken farm": {
+  "colour": "#ece0c4",
+  "dot": 0.12
+ },
+ "gasworks": {
+  "colour": "#6e7670",
+  "dot": 0.14
+ },
+ "potter": {
+  "colour": "#b06846",
+  "dot": 0.1
+ },
+ "tile works": {
+  "colour": "#4678aa",
+  "dot": 0.12
+ },
+ "foundry": {
+  "colour": "#4a4c52",
+  "dot": 0.14
+ },
+ "dairy": {
+  "colour": "#eec85a",
+  "dot": 0.1
+ },
+ "sausage maker": {
+  "colour": "#aa4a36",
+  "dot": 0.1
+ },
+ "carpet weaver": {
+  "colour": "#962828",
+  "dot": 0.1
+ },
+ "clock maker": {
+  "colour": "#285a3c",
+  "dot": 0.1
+ },
+ "mirror maker": {
+  "colour": "#c8a03c",
+  "dot": 0.1
+ },
+ "saddler": {
+  "colour": "#96562c",
+  "dot": 0.1
+ },
+ "manor": {
+  "colour": "#f0ece2",
+  "dot": 0.16
+ },
+ "theatre": {
+  "colour": "#e2d6bc",
+  "dot": 0.16
+ },
+ "hospital": {
+  "colour": "#f0f0ec",
+  "dot": 0.16
+ },
+ "railway works": {
+  "colour": "#964634",
+  "dot": 0.16
+ },
+ "flax field": {
+  "colour": "#8ca6e2",
+  "dot": 0.12
+ },
+ "hop garden": {
+  "colour": "#78ba50",
+  "dot": 0.12
+ },
+ "machine works": {
+  "colour": "#686c7c",
+  "dot": 0.16
+ },
+ "brickworks": {
+  "colour": "#ba5038",
+  "dot": 0.14
+ },
+ "cement works": {
+  "colour": "#aaaaa6",
+  "dot": 0.16
+ },
+ "glassworks": {
+  "colour": "#96dcea",
+  "dot": 0.14
+ },
+ "brewery": {
+  "colour": "#e2aa3c",
+  "dot": 0.14
+ },
+ "distillery": {
+  "colour": "#dce2ec",
+  "dot": 0.14
+ },
+ "sake brewery": {
+  "colour": "#ece8d6",
+  "dot": 0.14
+ },
+ "tannery": {
+  "colour": "#966038",
+  "dot": 0.14
+ },
+ "shoe factory": {
+  "colour": "#603e2c",
+  "dot": 0.14
+ },
+ "plastics works": {
+  "colour": "#ea606c",
+  "dot": 0.16
+ },
+ "appliance factory": {
+  "colour": "#d6dee8",
+  "dot": 0.16
+ },
+ "paper mill": {
+  "colour": "#ece6ce",
+  "dot": 0.14
+ },
+ "printing works": {
+  "colour": "#a0a09a",
+  "dot": 0.14
+ },
+ "sugar refinery": {
+  "colour": "#f6e4e8",
+  "dot": 0.14
+ },
+ "porcelain works": {
+  "colour": "#6088d6",
+  "dot": 0.14
+ },
+ "butcher": {
+  "colour": "#b04640",
+  "dot": 0.14
+ },
+ "power plant": {
+  "colour": "#787884",
+  "dot": 0.18
+ },
+ "diesel power plant": {
+  "colour": "#967860",
+  "dot": 0.18
+ },
+ "gas power plant": {
+  "colour": "#96aaa0",
+  "dot": 0.18
+ },
+ "space center": {
+  "colour": "#eceef4",
+  "dot": 0.26
+ },
+ "Pear Company headquarters": {
+  "colour": "#c8dce6",
+  "dot": 0.28
+ },
+ "battery gigafactory": {
+  "colour": "#e8eaee",
+  "dot": 0.28
+ },
+ "royal palace": {
+  "colour": "#f0d696",
+  "dot": 0.28
+ },
+ "salt mine cathedral": {
+  "colour": "#f4f4f8",
+  "dot": 0.24
+ },
+ "spa resort": {
+  "colour": "#aad6dc",
+  "dot": 0.24
+ },
+ "World's Fair hall": {
+  "colour": "#bedcec",
+  "dot": 0.28
+ },
+ "film studio": {
+  "colour": "#9696aa",
+  "dot": 0.24
+ },
+ "amusement park": {
+  "colour": "#f078a0",
+  "dot": 0.24
+ },
+ "Olympic stadium": {
+  "colour": "#dc5a46",
+  "dot": 0.3
+ },
+ "tavern": {
+  "colour": "#c48238",
+  "dot": 0.1
+ },
+ "hotel": {
+  "colour": "#c8465a",
+  "dot": 0.16
+ },
+ "club": {
+  "colour": "#963c82",
+  "dot": 0.12
+ },
+ "sushi hut": {
+  "colour": "#d64034",
+  "dot": 0.1
+ },
+ "juice works": {
+  "colour": "#ec9628",
+  "dot": 0.1
+ },
+ "big juice works": {
+  "colour": "#cf8423",
+  "dot": 0.125
+ },
+ "mega juice works": {
+  "colour": "#b3721e",
+  "dot": 0.15000000000000002
+ },
+ "cola bottling plant": {
+  "colour": "#b01c22",
+  "dot": 0.12
+ },
+ "big steel mill": {
+  "colour": "#4f4d54",
+  "dot": 0.2
+ },
+ "mega steel mill": {
+  "colour": "#444248",
+  "dot": 0.24
+ },
+ "big potter": {
+  "colour": "#9a5b3d",
+  "dot": 0.125
+ },
+ "mega potter": {
+  "colour": "#854f35",
+  "dot": 0.15000000000000002
+ },
+ "big tile works": {
+  "colour": "#3d6995",
+  "dot": 0.15
+ },
+ "mega tile works": {
+  "colour": "#355b81",
+  "dot": 0.18
+ },
+ "big foundry": {
+  "colour": "#414248",
+  "dot": 0.17500000000000002
+ },
+ "mega foundry": {
+  "colour": "#38393e",
+  "dot": 0.21000000000000002
+ },
+ "big dairy": {
+  "colour": "#d1b04f",
+  "dot": 0.125
+ },
+ "mega dairy": {
+  "colour": "#b49844",
+  "dot": 0.15000000000000002
+ },
+ "big sausage maker": {
+  "colour": "#95412f",
+  "dot": 0.125
+ },
+ "mega sausage maker": {
+  "colour": "#813829",
+  "dot": 0.15000000000000002
+ },
+ "big carpet weaver": {
+  "colour": "#842323",
+  "dot": 0.125
+ },
+ "mega carpet weaver": {
+  "colour": "#721e1e",
+  "dot": 0.15000000000000002
+ },
+ "big clock maker": {
+  "colour": "#234f34",
+  "dot": 0.125
+ },
+ "mega clock maker": {
+  "colour": "#1e442d",
+  "dot": 0.15000000000000002
+ },
+ "big mirror maker": {
+  "colour": "#b08c34",
+  "dot": 0.125
+ },
+ "mega mirror maker": {
+  "colour": "#98792d",
+  "dot": 0.15000000000000002
+ },
+ "big saddler": {
+  "colour": "#844b26",
+  "dot": 0.125
+ },
+ "mega saddler": {
+  "colour": "#724121",
+  "dot": 0.15000000000000002
+ },
+ "big gun factory": {
+  "colour": "#60543d",
+  "dot": 0.2
+ },
+ "mega gun factory": {
+  "colour": "#534835",
+  "dot": 0.24
+ },
+ "big tank factory": {
+  "colour": "#4f5836",
+  "dot": 0.22499999999999998
+ },
+ "mega tank factory": {
+  "colour": "#444c2f",
+  "dot": 0.27
+ },
+ "big aircraft factory": {
+  "colour": "#95a3b3",
+  "dot": 0.22499999999999998
+ },
+ "mega aircraft factory": {
+  "colour": "#818d9b",
+  "dot": 0.27
+ },
+ "big cannery": {
+  "colour": "#ccc195",
+  "dot": 0.17500000000000002
+ },
+ "mega cannery": {
+  "colour": "#b0a781",
+  "dot": 0.21000000000000002
+ },
+ "big bakery": {
+  "colour": "#bc8c50",
+  "dot": 0.125
+ },
+ "mega bakery": {
+  "colour": "#a27945",
+  "dot": 0.15000000000000002
+ },
+ "big textile mill": {
+  "colour": "#c16b9c",
+  "dot": 0.17500000000000002
+ },
+ "mega textile mill": {
+  "colour": "#a75c87",
+  "dot": 0.21000000000000002
+ },
+ "big furniture maker": {
+  "colour": "#855d34",
+  "dot": 0.17500000000000002
+ },
+ "mega furniture maker": {
+  "colour": "#73502d",
+  "dot": 0.21000000000000002
+ },
+ "big tool works": {
+  "colour": "#707c93",
+  "dot": 0.17500000000000002
+ },
+ "mega tool works": {
+  "colour": "#616b7f",
+  "dot": 0.21000000000000002
+ },
+ "big barrel maker": {
+  "colour": "#845831",
+  "dot": 0.17500000000000002
+ },
+ "mega barrel maker": {
+  "colour": "#724c2a",
+  "dot": 0.21000000000000002
+ },
+ "big winery": {
+  "colour": "#7c163a",
+  "dot": 0.17500000000000002
+ },
+ "mega winery": {
+  "colour": "#6b1332",
+  "dot": 0.21000000000000002
+ },
+ "big refinery": {
+  "colour": "#b7a53a",
+  "dot": 0.2
+ },
+ "mega refinery": {
+  "colour": "#9e8e32",
+  "dot": 0.24
+ },
+ "big chemical works": {
+  "colour": "#7cbc59",
+  "dot": 0.2
+ },
+ "mega chemical works": {
+  "colour": "#6ba24d",
+  "dot": 0.24
+ },
+ "big electronics plant": {
+  "colour": "#42bcc1",
+  "dot": 0.2
+ },
+ "mega electronics plant": {
+  "colour": "#39a2a7",
+  "dot": 0.24
+ },
+ "big car factory": {
+  "colour": "#ca4270",
+  "dot": 0.22499999999999998
+ },
+ "mega car factory": {
+  "colour": "#ae3961",
+  "dot": 0.27
+ },
+ "big machine works": {
+  "colour": "#5b5f6d",
+  "dot": 0.2
+ },
+ "mega machine works": {
+  "colour": "#4f525e",
+  "dot": 0.24
+ },
+ "big brickworks": {
+  "colour": "#a34631",
+  "dot": 0.17500000000000002
+ },
+ "mega brickworks": {
+  "colour": "#8d3c2a",
+  "dot": 0.21000000000000002
+ },
+ "big cement works": {
+  "colour": "#959592",
+  "dot": 0.2
+ },
+ "mega cement works": {
+  "colour": "#81817e",
+  "dot": 0.24
+ },
+ "big glassworks": {
+  "colour": "#84c1cd",
+  "dot": 0.17500000000000002
+ },
+ "mega glassworks": {
+  "colour": "#72a7b1",
+  "dot": 0.21000000000000002
+ },
+ "big brewery": {
+  "colour": "#c69534",
+  "dot": 0.17500000000000002
+ },
+ "mega brewery": {
+  "colour": "#ab812d",
+  "dot": 0.21000000000000002
+ },
+ "big distillery": {
+  "colour": "#c1c6cf",
+  "dot": 0.17500000000000002
+ },
+ "mega distillery": {
+  "colour": "#a7abb3",
+  "dot": 0.21000000000000002
+ },
+ "big sake brewery": {
+  "colour": "#cfccbc",
+  "dot": 0.17500000000000002
+ },
+ "mega sake brewery": {
+  "colour": "#b3b0a2",
+  "dot": 0.21000000000000002
+ },
+ "big soy sauce brewery": {
+  "colour": "#462c1f",
+  "dot": 0.17500000000000002
+ },
+ "mega soy sauce brewery": {
+  "colour": "#3c261b",
+  "dot": 0.21000000000000002
+ },
+ "big tofu maker": {
+  "colour": "#d6d4cc",
+  "dot": 0.125
+ },
+ "mega tofu maker": {
+  "colour": "#b9b7b0",
+  "dot": 0.15000000000000002
+ },
+ "big miso maker": {
+  "colour": "#9a6934",
+  "dot": 0.125
+ },
+ "mega miso maker": {
+  "colour": "#855b2d",
+  "dot": 0.15000000000000002
+ },
+ "big fish drying shed": {
+  "colour": "#9aa7b0",
+  "dot": 0.125
+ },
+ "mega fish drying shed": {
+  "colour": "#859098",
+  "dot": 0.15000000000000002
+ },
+ "big tannery": {
+  "colour": "#845431",
+  "dot": 0.17500000000000002
+ },
+ "mega tannery": {
+  "colour": "#72482a",
+  "dot": 0.21000000000000002
+ },
+ "big butcher": {
+  "colour": "#9a3d38",
+  "dot": 0.17500000000000002
+ },
+ "mega butcher": {
+  "colour": "#853530",
+  "dot": 0.21000000000000002
+ },
+ "big shoe factory": {
+  "colour": "#543626",
+  "dot": 0.17500000000000002
+ },
+ "mega shoe factory": {
+  "colour": "#482f21",
+  "dot": 0.21000000000000002
+ },
+ "big plastics works": {
+  "colour": "#cd545f",
+  "dot": 0.2
+ },
+ "mega plastics works": {
+  "colour": "#b14852",
+  "dot": 0.24
+ },
+ "big appliance factory": {
+  "colour": "#bcc3cc",
+  "dot": 0.2
+ },
+ "mega appliance factory": {
+  "colour": "#a2a8b0",
+  "dot": 0.24
+ },
+ "big paper mill": {
+  "colour": "#cfcab5",
+  "dot": 0.17500000000000002
+ },
+ "mega paper mill": {
+  "colour": "#b3ae9c",
+  "dot": 0.21000000000000002
+ },
+ "big printing works": {
+  "colour": "#8c8c87",
+  "dot": 0.17500000000000002
+ },
+ "mega printing works": {
+  "colour": "#797975",
+  "dot": 0.21000000000000002
+ },
+ "big sugar refinery": {
+  "colour": "#d8c8cc",
+  "dot": 0.17500000000000002
+ },
+ "mega sugar refinery": {
+  "colour": "#baadb0",
+  "dot": 0.21000000000000002
+ },
+ "big gasworks": {
+  "colour": "#606762",
+  "dot": 0.17500000000000002
+ },
+ "mega gasworks": {
+  "colour": "#535955",
+  "dot": 0.21000000000000002
+ },
+ "big porcelain works": {
+  "colour": "#5477bc",
+  "dot": 0.17500000000000002
+ },
+ "mega porcelain works": {
+  "colour": "#4867a2",
+  "dot": 0.21000000000000002
+ }
+}

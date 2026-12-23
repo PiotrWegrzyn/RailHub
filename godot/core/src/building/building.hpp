@@ -72,6 +72,7 @@ public:
 private:
     void enter_stations(Api& api);
     void enter_building(Api& api);
+    void enter_drawn(Api& api);
     void replace(const Annex& shed);
     // Pays for something at a station, or says why it can't be had.
     std::optional<Dict> unpaid(std::optional<double> price, std::string_view line);

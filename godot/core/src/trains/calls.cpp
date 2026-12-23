@@ -152,6 +152,7 @@ Calls::Rooms Calls::rooms(const Train& train, const Stop& stop) const {
     for (const Car& car : cars)
         if (!choosing(car)) settled += car.dining ? car.tonnes() : full(car);
     double rest = train.engine->pull - settled;
+    found.reserve(cars.size());
     const Rolling& rolling = trains_.rolling();
     for (std::size_t k = 0; k < cars.size(); ++k) {
         const Car& car = cars[k];
@@ -174,7 +175,7 @@ Calls::Rooms Calls::rooms(const Train& train, const Stop& stop) const {
     return found;
 }
 
-const std::vector<Good>* Calls::fitting(const Rooms& rooms, std::size_t car) {
+const Calls::Few* Calls::fitting(const Rooms& rooms, std::size_t car) {
     for (const Room& one : rooms)
         if (one.car == car) return &one.goods;
     return nullptr;
@@ -208,6 +209,7 @@ bool Calls::loaded(Train& train, const Stop& stop) {
 }
 
 bool Calls::short_of_load(Train& train, const Stop& stop) {
+    look_ahead(train, stop);
     const Rooms found = rooms(train, stop);
     const double tonnes = pulled(train, found);
     const std::vector<char> waited = waited_for(train, stop);
@@ -219,7 +221,7 @@ bool Calls::short_of_load(Train& train, const Stop& stop) {
         if ((goods != nullptr && goods->empty()) || !boards(train, stop, car.good)) continue;
         if (car.mixed() && goods != nullptr) {
             if (std::none_of(goods->begin(), goods->end(), [&](Good good) {
-                    return spare(train, stop, good) >= size(train, car, good) - EPSILON;
+                    return spare(stop, good) >= size(train, car, good) - EPSILON;
                 }))
                 return true;
             continue;
@@ -228,24 +230,31 @@ bool Calls::short_of_load(Train& train, const Stop& stop) {
         if (left > EPSILON) needed.add(car.good, left);
     }
     return std::any_of(needed.begin(), needed.end(),
-                       [&](const auto& one) { return spare(train, stop, one.first) < one.second - EPSILON; });
+                       [&](const auto& one) { return spare(stop, one.first) < one.second - EPSILON; });
 }
 
 std::vector<std::pair<std::size_t, std::vector<Calls::Gathered>>> Calls::gathering(Train& train) {
     std::vector<std::pair<std::size_t, std::vector<Gathered>>> found;
     if (train.waiting <= 0 || train.stops.empty()) return found;
     const Stop& stop = train.leaving();
+    look_ahead(train, stop);
     const std::vector<char> waited = waited_for(train, stop);
     for (const Room& one : rooms(train, stop)) {
         const Car& car = train.cars()[one.car];
         if (!car.mixed() || one.goods.empty() || !waited[one.car]) continue;
         std::vector<Gathered> goods;
-        for (const Good good : one.goods) goods.push_back({good, spare(train, stop, good), size(train, car, good)});
+        for (const Good good : one.goods) goods.push_back({good, spare(stop, good), size(train, car, good)});
         std::stable_sort(goods.begin(), goods.end(),
                          [](const Gathered& a, const Gathered& b) { return a.there / a.fills > b.there / b.fills; });
         found.emplace_back(one.car, std::move(goods));
     }
     return found;
+}
+
+void Calls::look_over(const Train& train, const Stop& stop, std::vector<char>& waited, std::vector<char>& left) const {
+    waited = waited_for(train, stop);
+    if (std::ranges::find(waited, 1) == waited.end()) return;
+    for (const Room& one : rooms(train, stop)) left[one.car] = one.goods.empty();
 }
 
 std::pair<std::vector<Car>, std::vector<Car>> Calls::match_cars(std::vector<Car> cars, const std::vector<Asked>& wanted,
@@ -274,6 +283,7 @@ std::pair<std::vector<Car>, std::vector<Car>> Calls::match_cars(std::vector<Car>
 }
 
 void Calls::load(Train& train, const Stop& stop) {
+    look_ahead(train, stop);
     StationStore& store = trains_.trade().store(stop.cell);
     const double most = train.engine->pull;
     Rooms found = rooms(train, stop);
@@ -296,7 +306,7 @@ void Calls::load(Train& train, const Stop& stop) {
         if (!boards(train, stop, car.good)) continue;
         double left = held(stop, car.good);
         if (left <= 0) continue;
-        left -= ahead(train, stop, car.good);
+        left -= ahead(car.good);
         for (Goods* from : {&store.reserved, &store.stockpile}) {
             const double take = std::min({room(tonnes, car, most), (*from)[car.good], left});
             if (take <= 0) continue;
@@ -340,38 +350,58 @@ double Calls::size(const Train& train, const Car& car, Good good) const {
     return trains_.rolling().capacity(good, *train.engine, car.mixed(), car.generation);
 }
 
-// How much of a good the trains waiting to load at a stop since before this one can still take:
-// theirs first, so that one fills up before the next gets any.
-double Calls::ahead(const Train& train, const Stop& stop, Good good) {
-    Sum found;
-    for (const auto& other : trains_.all())
-        if (other->waiting > 0 && other.get() != &train && other->loaded_at == stop.cell &&
-            (train.queued == 0 || other->queued < train.queued))
-            found += takes(*other, other->leaving(), good);
-    return found;
+// The trains waiting to load at a stop since before this one: theirs first, so that one fills up
+// before the next gets any.
+void Calls::look_ahead(const Train& train, const Stop& stop) {
+    looking_ = &train;
+    looking_at_ = stop.cell;
+    found_waiting_ = false;
+}
+
+void Calls::find_waiting() {
+    found_waiting_ = true;
+    ahead_.clear();
+    ahead_of_ = By<Good, double>(-1.0);
+    const Train& train = *looking_;
+    for (const auto& one : trains_.all()) {
+        const Train& other = *one;
+        if (other.waiting <= 0 || &other == &train || other.loaded_at != looking_at_) continue;
+        if (train.queued != 0 && other.queued >= train.queued) continue;
+        Rooms found = rooms(other, other.leaving());
+        const double tonnes = pulled(other, found);
+        ahead_.push_back({&other, std::move(found), tonnes});
+    }
+}
+
+double Calls::ahead(Good good) {
+    if (!found_waiting_) find_waiting();
+    double& known = ahead_of_[good];
+    if (known < 0)
+        known = sum_of(ahead_, [&](const Waiting& one) { return takes(one, one.train->leaving(), good); });
+    return known;
 }
 
 // How much more of a good a train waiting at a stop can take, an empty car of several goods counting
 // as one for each of those it may still choose.
-double Calls::takes(const Train& train, const Stop& stop, Good good) {
-    if (!boards(train, stop, good)) return 0.0;
-    const Rooms found = rooms(train, stop);
+double Calls::takes(const Waiting& waiting, const Stop& stop, Good good) const {
+    const Train& train = *waiting.train;
     double more = 0.0;
     for (std::size_t k = 0; k < train.cars().size(); ++k) {
         const Car& car = train.cars()[k];
-        const auto* goods = fitting(found, k);
+        const auto* goods = fitting(waiting.rooms, k);
         if (car.dining || (goods != nullptr && goods->empty())) continue;
         if (goods != nullptr && car.mixed())
             more += std::find(goods->begin(), goods->end(), good) != goods->end() ? size(train, car, good) : 0.0;
         else if (car.good == good)
             more += car.capacity - car.load;
     }
-    return std::min(more, std::max(0.0, train.engine->pull - pulled(train, found)) / unit_tonnes(good));
+    if (more == 0.0 || !boards(train, stop, good)) return 0.0;
+    return std::min(more, std::max(0.0, train.engine->pull - waiting.tonnes) / unit_tonnes(good));
 }
 
-double Calls::spare(const Train& train, const Stop& stop, Good good) {
+double Calls::spare(const Stop& stop, Good good) {
     const double there = held(stop, good);
-    return there > 0 ? std::max(0.0, there - ahead(train, stop, good)) : 0.0;
+    return there > 0 ? std::max(0.0, there - ahead(good)) : 0.0;
 }
 
 // How much of a good trains can take at a stop: the goods reserved for trains there, its stockpile,
@@ -386,13 +416,13 @@ double Calls::held(const Stop& stop, Good good) {
 // none would earn anything there, the one there is most of here. For a car the train waits to fill
 // only goods the station holds enough of count, and one it has no more room for goes before one
 // nearly filling its room there, and that before the rest.
-bool Calls::pick_load(Train& train, const Stop& stop, Car& car, bool full, const std::vector<Good>& goods) {
+bool Calls::pick_load(Train& train, const Stop& stop, Car& car, bool full, const Few& goods) {
     static const double NEARLY_FULL = table("calls", "NEARLY_FULL").real();
     const auto destination = next_cell(train, stop);
     using Rank = std::tuple<int, double, double>;
     std::optional<std::pair<Rank, Good>> best;
     for (const Good good : goods) {
-        const double capacity = size(train, car, good), there = spare(train, stop, good);
+        const double capacity = size(train, car, good), there = spare(stop, good);
         const double amount = std::min(capacity, there);
         if (amount <= EPSILON || (full && amount < capacity - EPSILON)) continue;
         double worth = 0.0;
