@@ -218,6 +218,7 @@ GREEN_TILE = Paint((50, 94, 72), "matte")
 GREEN_WOOD = Paint((44, 98, 60), "matte")
 CAP_STONE = Paint((82, 74, 70), "matte")
 BENCH_WOOD = Paint((168, 106, 52), "matte")
+PLANK_DOOR = Paint((126, 58, 24), "matte")
 
 
 def roof_at(x):
@@ -360,7 +361,7 @@ def slopes(b, paint, seed, course=0.26, width=0.3, hipped=None):
         b.ball((0, way * ridge, RIDGE + 0.02), 0.155, crest.shaded(1.04), 10, 0.8)
 
 
-def timbered_house():
+def timbered_house(name="home_house"):
     """A half-timbered house with its gable to the street: limewash between dark oak, a slate roof, geraniums under the
     windows, a plank door under a slated hood, a bench by it and a kennel behind."""
     b = Building()
@@ -389,11 +390,7 @@ def timbered_house():
                     )
                 )
             if turn == 0:
-                holes.append(
-                    b.plank_door(
-                        0.0, FLOOR, 0.92, 2.12, Paint((126, 58, 24), "matte"), CREAM, rng, LIME
-                    )
-                )
+                holes.append(b.plank_door(0.0, FLOOR, 0.92, 2.12, PLANK_DOOR, CREAM, rng, LIME))
                 loft = None
                 for x in (-0.7, 0.7):
                     holes.append(b.window(x, (6.2, 7.2), 0.68, curtain=LACE, rail=0.62, **pane))
@@ -420,10 +417,10 @@ def timbered_house():
     with b.on_wall(180, HALF + 0.75, along=2.3):
         b.kennel(Paint((176, 114, 58), "matte"), Paint((40, 78, 52), "matte"), rng)
     b.drop_hidden()
-    b.save("home_house")
+    b.save(name)
 
 
-def salmon_house():
+def salmon_house(name="home_house_2"):
     """A plastered house in salmon under a half-hipped roof of green tiles, its gable to the street: green shutters, a long
     dormer on either slope, a panelled door under a hood of the same tiles, a brick chimney with two pots and the sweep's
     ladder up to it, flower pots and a bench by the door."""
@@ -482,7 +479,7 @@ def salmon_house():
         ):
             b.flower_pot((x, y), flower, rng)
     b.drop_hidden()
-    b.save("home_house_2")
+    b.save(name)
 
 
 def shed_dormer(b, turn, rng):
@@ -565,6 +562,8 @@ SHOP_GREEN = Paint((14, 90, 70), "matte")
 PLUM = Paint((102, 18, 70), "matte")
 CANVAS = Paint((255, 250, 236), "matte")
 GATE_WOOD = Paint((86, 52, 24), "matte")
+NAMES = ("FLORIST", "CHOCOLATE", "GROCER", "BOOKS")
+"""What the shops of the two tenements are called, from the left."""
 
 
 def shop(b, x, words, goods, dress, rng, paint, stripes, wall, length=None):
@@ -628,7 +627,7 @@ def gutters(b, paint, pipes=()):
             b.downpipe([*line, (x, -0.34, 0.12)], r=0.055)
 
 
-def art_nouveau_tenement():
+def art_nouveau_tenement(name="home_tenement"):
     """An Art Nouveau house after the game's own: ivory walls set with strips of violet majolica that end in gilt flowers, a
     frieze of sunflowers under the eaves, a gateway under a horseshoe arch between two green shops, bowed balconies of
     whiplash ironwork, a curved gable round a great window under gilt rays, and grey-blue tiles in a net of ochre."""
@@ -724,7 +723,7 @@ def art_nouveau_tenement():
                 low += shop(
                     b,
                     (-8.08, -1.86),
-                    "FLORIST",
+                    NAMES[0],
                     FLOWERS,
                     "flowers",
                     rng,
@@ -735,7 +734,7 @@ def art_nouveau_tenement():
                 low += shop(
                     b,
                     (1.86, 8.08),
-                    "CHOCOLATE",
+                    NAMES[1],
                     SWEETS,
                     "boxes",
                     rng,
@@ -834,7 +833,7 @@ def art_nouveau_tenement():
         b.ball((*at, 19.45), 0.15, GILT, 8)
     if not QUICK:
         b.drop_hidden()
-    b.save("home_tenement")
+    b.save(name)
 
 
 def stair_window(b, x, z, wide, tint):
@@ -990,7 +989,7 @@ def slates_from(z):
     return DEEP + OVER - (z - CORNICE - 0.05) * (DEEP + OVER) / RISE
 
 
-def brick_tenement():
+def brick_tenement(name="home_tenement_2"):
     """A Victorian house of red brick after the game's own: two white bays rising past every floor to gables of their own,
     bands, quoins and arches of buff brick, a grocer's and a bookshop under long green awnings, slates between gables of
     brick, tall stacks crowded with pots, and galleries of white timber over the yard."""
@@ -1017,8 +1016,8 @@ def brick_tenement():
                 ]
                 for x in BAYS:
                     canted_bay(b, x, curtains)
-                holes += side_door_shop(b, -1, "GROCER", FRUIT, "boxes", rng)
-                holes += side_door_shop(b, 1, "BOOKS", BINDINGS, "books", rng)
+                holes += side_door_shop(b, -1, NAMES[2], FRUIT, "boxes", rng)
+                holes += side_door_shop(b, 1, NAMES[3], BINDINGS, "books", rng)
                 holes += street_door(b)
             wall = [(-LONG, 0.28), (LONG, 0.28), (LONG, CORNICE), (-LONG, CORNICE)]
             b.panel(wall, RED_BRICK, holes, 2.0)
@@ -1053,7 +1052,7 @@ def brick_tenement():
     gablet(b, 0.0, 4.25, 0.72, (14.3, 15.75), 0.95, BAY, 97)
     if not QUICK:
         b.drop_hidden()
-    b.save("home_tenement_2")
+    b.save(name)
 
 
 def slated_roof(b, top, apex, rng):
@@ -1560,12 +1559,102 @@ def skyscraper():
     export("home_skyscraper", b.finish("home_skyscraper"))
 
 
+def matte(*rgb):
+    return Paint(rgb, "matte")
+
+
+SUITS = {
+    "home_house_blue": (
+        timbered_house,
+        {
+            "LIME": matte(176, 208, 226),
+            "PLANK_DOOR": matte(44, 84, 66),
+            "CREAM": matte(255, 250, 236),
+        },
+    ),
+    "home_house_ochre": (
+        timbered_house,
+        {"LIME": matte(246, 186, 92), "SLATE": matte(46, 86, 66), "PLANK_DOOR": matte(92, 40, 24)},
+    ),
+    "home_house_white": (
+        salmon_house,
+        {
+            "SALMON": matte(255, 240, 212),
+            "GREEN_TILE": matte(58, 62, 72),
+            "GREEN_WOOD": matte(46, 84, 140),
+        },
+    ),
+    "home_house_yellow": (
+        salmon_house,
+        {
+            "SALMON": matte(252, 204, 108),
+            "GREEN_TILE": matte(56, 98, 70),
+            "GREEN_WOOD": matte(126, 58, 34),
+        },
+    ),
+    "home_tenement_green": (
+        art_nouveau_tenement,
+        {
+            "IVORY": matte(196, 222, 190),
+            "IVORY_STONE": matte(214, 206, 176),
+            "MAJOLICA": (matte(26, 118, 120), matte(52, 152, 146), matte(12, 78, 92)),
+            "SHOP_GREEN": matte(98, 26, 34),
+            "PLUM": matte(24, 92, 84),
+            "NAMES": ("FLOWERS", "TEA SHOP", "", ""),
+        },
+    ),
+    "home_tenement_rose": (
+        art_nouveau_tenement,
+        {
+            "IVORY": matte(246, 180, 154),
+            "IVORY_STONE": matte(226, 196, 170),
+            "MAJOLICA": (matte(34, 74, 140), matte(62, 108, 178), matte(18, 42, 104)),
+            "SHOP_GREEN": matte(24, 48, 98),
+            "PLUM": matte(168, 40, 34),
+            "NAMES": ("ROSES", "SWEETS", "", ""),
+        },
+    ),
+    "home_tenement_buff": (
+        brick_tenement,
+        {
+            "RED_BRICK": Paint((238, 178, 98), "brick"),
+            "BUFF": matte(188, 74, 46),
+            "BOTTLE": matte(74, 30, 20),
+            "AWNING_GREEN": matte(156, 34, 28),
+            "NAMES": ("", "", "FRUIT", "PRINTS"),
+        },
+    ),
+    "home_tenement_brown": (
+        brick_tenement,
+        {
+            "RED_BRICK": Paint((156, 70, 50), "brick"),
+            "BUFF": matte(240, 224, 190),
+            "BOTTLE": matte(20, 40, 82),
+            "AWNING_GREEN": matte(30, 60, 128),
+            "NAMES": ("", "", "GREENS", "PAPER"),
+        },
+    ),
+}
+"""The same homes in other colours, so that a street of them is not one house over and over: what each is and its paints."""
+
+
+def suited(name):
+    """Builds a home in its other colours."""
+    build, paints = SUITS[name]
+    mine = globals()
+    before = {key: mine[key] for key in paints}
+    mine.update(paints)
+    build(name)
+    mine.update(before)
+
+
 BUILDS = {
     "home_house": timbered_house,
     "home_house_2": salmon_house,
     "home_tenement": art_nouveau_tenement,
     "home_tenement_2": brick_tenement,
     "home_skyscraper": skyscraper,
+    **{name: partial(suited, name) for name in SUITS},
 }
 
 

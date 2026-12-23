@@ -215,6 +215,9 @@ func _ready() -> void:
 	if squares and not layout.is_empty():
 		_layout_sq_town()
 		_layout_farms()
+		var districts := preload("res://districts.gd").new()
+		add_child(districts)
+		districts.stand(self, layout_path)
 		for stop: Array in stops:
 			_place(stop[0], stop[1] + Basis(Vector3.UP, stop[2]) * Vector3(0, 0, -7.6), stop[2])
 		if not lines.is_empty():
@@ -2320,6 +2323,8 @@ func _sq_farmsteads() -> void:
 		if town_cells.has(c) or d.b.is_empty():
 			continue
 		var kind: String = d.b[0][0]
+		if kind == "district":
+			continue
 		var c0 := Vector2(c) * cm
 		var top := c0.y + slot
 		var stead: String = steads.get(kind, "farmstead_wheat")

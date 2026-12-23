@@ -1,0 +1,388 @@
+"""What stands and moves about the villages and towns of the Godot trial: the game's own lit models as meshes.
+
+The gardens, squares, markets and streets of the game are laid out with models in metres (`railroads.ui.pixel.art`), which its
+sprites are drawn of. Here the same models are written out as they are, face by face, so a stall, a carriage or a lady with a
+parasol stands in the trial as it does in the game, only solid and in the scene's own light.
+
+A plain face has its colour in its corners. One of boards, tiles, windows, letters or anything else with a look of its own is
+painted by the game's own painter onto a patch of one picture for all of them. So everything has one material, and as many of a
+kind as a town needs are drawn at once. What is round is smoothed. The frame is Godot's: x is where a thing faces or goes, y is up
+and z to its right.
+
+    uv run python godot/blender/build_things.py OUT [kinds…] [--of=godot/districts.json] [--keep=FOLDER]
+
+Only the kinds named are built, or what a layout has of them, or all. What was built before is read back from the folder it was kept
+in: empty that when the game's own models change.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import math
+import pickle
+import struct
+import sys
+from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from typing import NamedTuple
+
+import numpy as np
+from PIL import Image
+
+from railroads.ui.pixel.art import garden_fences, lit_scene
+from railroads.ui.pixel.art.lit_scene import CLEAR, UNSEEN, Scene, Stuff
+from railroads.ui.pixel.art.plot_things import PLOT_THINGS
+from railroads.ui.pixel.art.street_life import LIGHTS, PASSERS, built
+from railroads.ui.pixel.art.street_parts import facing
+
+PATCH_PX, SHEET = 44.0, 4096
+"""Pixels a metre of a patch and the width of the picture they lie in."""
+TOWER_PX = 26.0
+"""Pixels a metre of a skyscraper's patches, which nobody comes as near to."""
+TOWERS = {
+    "tower_radiator": "deco_towers.radiator_building",
+    "tower_city_hall": "deco_towers.city_hall",
+    "tower_rose": "slim_towers.rose_hill",
+    "tower_fifth": "slim_towers.fifth_avenue",
+    "tower_park": "slim_towers.park_avenue",
+    "tower_broad": "slim_towers.broad_street",
+}
+"""The game's slender skyscrapers. They have a front, looking where a home's does, and a side on its right, and no others: the scene is
+only ever seen from there."""
+CREASE = math.cos(math.radians(50))
+"""Faces that meet at less than this are smoothed into one another."""
+FENCE = 4.5
+"""How long a length of fence is, half a plot."""
+garden_fences.LENGTH, garden_fences.HALF = FENCE, FENCE / 2 + 0.03
+
+Points = np.ndarray
+
+
+class Mesh(NamedTuple):
+    """Triangles: three corners each, with their normals, their colours and their places in the picture."""
+
+    at: np.ndarray
+    normal: np.ndarray
+    colour: np.ndarray
+    place: np.ndarray
+
+
+class Patch(NamedTuple):
+    """A piece of the picture, its first line at the top, and what of a mesh it covers."""
+
+    picture: np.ndarray
+    corners: slice
+    s: np.ndarray
+    t: np.ndarray
+
+
+def ropes(s: Scene) -> None:
+    """Ropes, wires and thin rails as three-sided bars: the game turns a flat strip to its viewer."""
+    frames, s._frames = s._frames, [lit_scene._HERE]
+    for a, b, wide, paint in list(s._strips):
+        way = np.subtract(b, a)
+        if (long := float(np.linalg.norm(way))) < 1e-6:
+            continue
+        way = way / long
+        side = np.cross(way, (0, 0, 1) if abs(way[2]) < 0.9 else (1, 0, 0))
+        side = side / np.linalg.norm(side)
+        up, r = np.cross(side, way), max(wide, 0.02) * 0.6
+        ring = [r * (math.cos(t) * side + math.sin(t) * up) for t in (0.5, 2.6, 4.7)]
+        for k in range(3):
+            p, q = ring[k], ring[(k + 1) % 3]
+            face = [np.add(a, p), np.add(b, p), np.add(b, q), np.add(a, q)]
+            s.face([tuple(map(float, c)) for c in face], paint, tuple(map(float, p + q)))
+    s._strips.clear()
+    s._frames = frames
+
+
+def smoothed(at: Points, normal: Points, thing: np.ndarray) -> Points:
+    """Each corner's normal: that of its face and of all that meet it there in the same thing, unless across a crease."""
+    key = np.concatenate([np.round(at * 2000), thing[:, None]], 1).astype(np.int64)
+    _, same = np.unique(key, axis=0, return_inverse=True)
+    order = np.argsort(same, kind="stable")
+    ends = np.flatnonzero(np.diff(same[order], prepend=-1, append=-1))
+    out = normal.copy()
+    for first, last in itertools.pairwise(ends):
+        some = order[first:last]
+        if len(some) > 1:
+            ways = normal[some]
+            near = ways @ ways.T > CREASE
+            out[some] = near @ ways
+    return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+
+
+def cut(ring: Points, way: Points) -> list[int]:
+    """The corners of the triangles a flat face with some corners falls into, though it may bend inwards."""
+    first = np.cross(way, (0.0, 0.0, 1.0) if abs(way[2]) < 0.9 else (1.0, 0.0, 0.0))
+    first /= np.linalg.norm(first)
+    flat = np.stack([ring @ first, ring @ np.cross(way, first)], 1)
+    left, out = list(range(len(ring))), []
+
+    def turn(a: int, b: int, c: int) -> float:
+        p, q = flat[b] - flat[a], flat[c] - flat[a]
+        return float(p[0] * q[1] - p[1] * q[0])
+
+    while len(left) > 3:
+        for k in range(len(left)):
+            a, b, c = left[k - 1], left[k], left[(k + 1) % len(left)]
+            if turn(a, b, c) <= 1e-12:
+                continue
+            within = (p for p in left if p not in (a, b, c))
+            if any(
+                turn(a, b, p) >= 0 and turn(b, c, p) >= 0 and turn(c, a, p) >= 0 for p in within
+            ):
+                continue
+            out += [a, b, c]
+            left.remove(b)
+            break
+        else:
+            return out + [
+                i for j in range(1, len(left) - 1) for i in (left[0], left[j], left[j + 1])
+            ]
+    return out + left
+
+
+def patch(faces: lit_scene._Faces, face: int, points: Points, corners: slice, px: float) -> Patch:
+    """What the game paints on one face, as a picture."""
+    origin, along, up = faces.origin[face], faces.along[face], faces.up[face]
+    s, t = (points - origin) @ along, (points - origin) @ up
+    wide, high = max(float(s.max()), 1e-3), max(float(t.max()), 1e-3)
+    n, m = (max(3, min(1400, math.ceil(v * px))) for v in (wide, high))
+    u, v = np.meshgrid((np.arange(n) + 0.5) / n * wide, (np.arange(m) + 0.5) / m * high)
+    spots = origin + u.ravel()[:, None] * along + v.ravel()[:, None] * up
+    which = np.full(n * m, face)
+    colour, _ = lit_scene._painted(
+        faces, which, *(spots[:, k].astype(np.float32) for k in range(3))
+    )
+    picture = np.clip(colour.reshape(m, n, 3), 0, 255).astype(np.uint8)[::-1]
+    return Patch(picture, corners, s / wide, 1 - t / high)
+
+
+def meshed(
+    build: Callable[[Scene], None], size: float = 1.0, px: float = PATCH_PX
+) -> tuple[Mesh, list[Patch]]:
+    """One of the game's models as triangles, `size` times its size, and the patches its faces wear."""
+    s = Scene()
+    facing(135.0)
+    with s.placed(scale=size):
+        build(s)
+    ropes(s)
+    faces = lit_scene._turned(s, 0.0, False)
+    at, normal, colour, thing, patches = [], [], [], [], []
+    many = 0
+    for k, (start, count) in enumerate(zip(faces.starts, faces.counts, strict=True)):
+        if faces.flags[k] & UNSEEN:
+            continue
+        ring, way = faces.points[start : start + count], faces.normal[k]
+        bend = sum(np.cross(ring[i] - ring[0], ring[i + 1] - ring[0]) for i in range(1, count - 1))
+        if bend @ way < 0:
+            ring = ring[::-1]
+        fan = cut(ring, way)
+        sides = [(ring[fan], way)]
+        if not faces.sided[k]:
+            sides.append((ring[fan][::-1], -way))
+        kind = Stuff(int(faces.stuff[k]))
+        plain = kind == Stuff.PLAIN or faces.flags[k] & CLEAR
+        for points, out in sides:
+            corners = slice(many, many + len(points))
+            tone = faces.colour[k] if plain else np.full(3, 255.0)
+            if faces.flags[k] & CLEAR:
+                tone = np.array((158.0, 182.0, 190.0))
+            at.append(points)
+            normal.append(np.tile(out, (len(points), 1)))
+            colour.append(np.tile(tone, (len(points), 1)))
+            thing.append(np.full(len(points), faces.thing[k]))
+            if not plain:
+                patches.append(patch(faces, k, points, corners, px))
+            many = corners.stop
+    where, way = np.concatenate(at), np.concatenate(normal)
+    way = smoothed(where, way, np.concatenate(thing))
+    turned = lambda p: p[:, [0, 2, 1]].astype(np.float32)
+    whole = np.clip(np.concatenate(colour), 0, 255).astype(np.uint8)
+    # Mirroring y into z turns every triangle inside out, so each is read backwards.
+    back = np.arange(many).reshape(-1, 3)[:, ::-1].ravel()
+    return Mesh(
+        turned(where)[back], turned(way)[back], whole[back], np.zeros((many, 2), np.float32)
+    ), patches
+
+
+def packed(meshes: dict[str, tuple[Mesh, list[Patch]]]) -> np.ndarray:
+    """Lays all patches in one picture, tallest first, and tells every corner its place there. A corner of white is all a plain
+    face needs."""
+    every = [(name, p) for name, (_, some) in meshes.items() for p in some]
+    every.sort(key=lambda one: -one[1].picture.shape[0])
+    pad, x, y, tall = 2, 8, 0, 8
+    spots, rows = [], []
+    for _, p in every:
+        m, n = p.picture.shape[0] + 2 * pad, p.picture.shape[1] + 2 * pad
+        if x + n > SHEET:
+            x, y, tall = 0, y + tall, 0
+        spots.append((x, y))
+        x, tall = x + n, max(tall, m)
+        rows.append(y + m)
+    high = 2 ** math.ceil(math.log2(max(rows, default=8)))
+    sheet = np.full((high, SHEET, 3), 255, np.uint8)
+    for (name, p), (x, y) in zip(every, spots, strict=True):
+        m, n = p.picture.shape[:2]
+        framed = np.pad(p.picture, ((pad, pad), (pad, pad), (0, 0)), mode="edge")
+        sheet[y : y + m + 2 * pad, x : x + n + 2 * pad] = framed
+        place = np.stack([(x + pad + p.s * n) / SHEET, (y + pad + p.t * m) / high], 1)
+        meshes[name][0].place[p.corners] = place.reshape(-1, 3, 2)[:, ::-1].reshape(-1, 2)
+    white = 4 / SHEET, 4 / high
+    for mesh, some in meshes.values():
+        bare = np.ones(len(mesh.at), bool)
+        for p in some:
+            bare[p.corners] = False
+        mesh.place[bare] = white
+    return sheet
+
+
+def welded(mesh: Mesh) -> tuple[Mesh, np.ndarray]:
+    """The mesh with corners that are alike kept once."""
+    key = np.concatenate(
+        [
+            np.round(mesh.at * 5000),
+            np.round(mesh.normal * 200),
+            mesh.colour,
+            np.round(mesh.place * 65536),
+        ],
+        1,
+    ).astype(np.int64)
+    _, first, same = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    return Mesh(*(part[first] for part in mesh)), same.astype(np.uint32)
+
+
+def write(path: Path, meshes: dict[str, Mesh]) -> None:
+    """A binary glTF with a node and a mesh for each, without a material: the scene gives them one."""
+    chunks, views, accessors, nodes, parts = [], [], [], [], []
+    size = 0
+
+    def add(
+        data: np.ndarray, kind: str, component: int, target: int, normalized: bool = False
+    ) -> int:
+        nonlocal size
+        raw = data.tobytes()
+        raw += b"\0" * (-len(raw) % 4)
+        views.append({"buffer": 0, "byteOffset": size, "byteLength": len(raw), "target": target})
+        size += len(raw)
+        chunks.append(raw)
+        one = {
+            "bufferView": len(views) - 1,
+            "componentType": component,
+            "count": len(data),
+            "type": kind,
+        }
+        if kind == "VEC3" and component == 5126:
+            one |= {"min": data.min(0).tolist(), "max": data.max(0).tolist()}
+        accessors.append(one | ({"normalized": True} if normalized else {}))
+        return len(accessors) - 1
+
+    for name, mesh in meshes.items():
+        some, order = welded(mesh)
+        solid = np.concatenate([some.colour, np.full((len(some.colour), 1), 255, np.uint8)], 1)
+        held = {
+            "POSITION": add(some.at.astype("<f4"), "VEC3", 5126, 34962),
+            "NORMAL": add(some.normal.astype("<f4"), "VEC3", 5126, 34962),
+            "COLOR_0": add(solid, "VEC4", 5121, 34962, True),
+            "TEXCOORD_0": add(some.place.astype("<f4"), "VEC2", 5126, 34962),
+        }
+        order = add(order.astype("<u4"), "SCALAR", 5125, 34963)
+        parts.append({"name": name, "primitives": [{"attributes": held, "indices": order}]})
+        nodes.append({"name": name, "mesh": len(parts) - 1})
+    root = {
+        "asset": {"version": "2.0"},
+        "scene": 0,
+        "scenes": [{"nodes": list(range(len(nodes)))}],
+        "nodes": nodes,
+        "meshes": parts,
+        "accessors": accessors,
+        "bufferViews": views,
+        "buffers": [{"byteLength": size}],
+    }
+    head = json.dumps(root).encode()
+    head += b" " * (-len(head) % 4)
+    whole = 12 + 8 + len(head) + 8 + size
+    with path.open("wb") as file:
+        file.write(struct.pack("<III", 0x46546C67, 2, whole))
+        file.write(struct.pack("<II", len(head), 0x4E4F534A) + head)
+        file.write(struct.pack("<II", size, 0x004E4942) + b"".join(chunks))
+
+
+class Thing(NamedTuple):
+    """What builds one of the game's models, in which of its looks, or in its only one, and how many times its true size."""
+
+    build: str
+    look: int | None
+    size: float = 1.0
+    px: float = PATCH_PX
+
+
+def things() -> dict[str, Thing]:
+    """All there is: everything on plots but what lies flat, all who pass, the lamps along the streets and the skyscrapers."""
+    found = {}
+    for kind, one in PLOT_THINGS.items():
+        if not one.flat:
+            found |= {
+                f"{kind}_{look}": Thing(one.build, look, one.size) for look in range(one.looks)
+            }
+    for kind, one in PASSERS.items():
+        found |= {f"{kind}_{look}": Thing(one.build, look) for look in range(one.looks)}
+    lamps = {"gas": "street_lamps.gas_lamp", **LIGHTS}
+    found |= {f"lamp_{kind}_0": Thing(build, None) for kind, build in lamps.items()}
+    return found | {f"{kind}_0": Thing(build, None, px=TOWER_PX) for kind, build in TOWERS.items()}
+
+
+def model(thing: Thing, kept: Path | None = None) -> tuple[Mesh, list[Patch]]:
+    if kept and kept.exists():
+        return pickle.loads(kept.read_bytes())
+    build = built(thing.build)
+    made = meshed(
+        build if thing.look is None else lambda s: build(s, thing.look), thing.size, thing.px
+    )
+    if kept:
+        kept.write_bytes(pickle.dumps(made))
+    return made
+
+
+def main() -> None:
+    flags = dict(a[2:].split("=") for a in sys.argv[1:] if a.startswith("--"))
+    folder, *kinds = [a for a in sys.argv[1:] if not a.startswith("--")]
+    out, every = Path(folder), things()
+    if "of" in flags:
+        laid = json.loads(Path(flags["of"]).read_text())
+        names = sorted({thing[0] for district in laid["districts"] for thing in district["things"]})
+    else:
+        names = [name for name in every if not kinds or name.rpartition("_")[0] in kinds]
+    with ProcessPoolExecutor(4) as pool:
+        kept = [
+            Path(flags["keep"]) / f"{name}.pickle" if "keep" in flags else None for name in names
+        ]
+        meshes = dict(
+            zip(
+                names,
+                pool.map(model, [every[name] for name in names], kept, chunksize=2),
+                strict=True,
+            )
+        )
+    sheet = packed(meshes)
+    Image.fromarray(sheet).save(out / "things.webp", quality=92, method=4)
+    write(out / "things.glb", {name: mesh for name, (mesh, _) in meshes.items()})
+    count = {name: len(mesh.at) // 3 for name, (mesh, _) in meshes.items()}
+    dear = sorted(count.items(), key=lambda one: -one[1])[:14]
+    print(
+        len(meshes),
+        "things,",
+        sum(count.values()),
+        "triangles, picture",
+        sheet.shape[1],
+        "x",
+        sheet.shape[0],
+    )
+    print("dearest", dear)
+
+
+if __name__ == "__main__":
+    main()
