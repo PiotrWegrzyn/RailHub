@@ -64,11 +64,11 @@ def turned(answer: Any, name: str = "") -> Any:
     """An answer with its cells row first, as the core writes them."""
     if isinstance(answer, dict):
         return {k: turned(v, k) for k, v in answer.items()}
+    if not isinstance(answer, list):
+        return answer
     if name in CELLS and answer and isinstance(answer[0], int):
         return answer[::-1]
-    if isinstance(answer, list):
-        return ordered([turned(one, name) for one in answer], name)
-    return answer
+    return ordered([turned(one, name) for one in answer], name)
 
 
 def ordered(answer: list[Any], name: str) -> list[Any]:
