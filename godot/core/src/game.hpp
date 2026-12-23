@@ -41,8 +41,10 @@ public:
     // A month begins; every part does its own in the order of modules.cpp.
     virtual void month(const Turn&) {}
 
-    // The player built a station, moved one to another cell or pulled one down, which is so already.
+    // The player built a station, raised one a level, moved one to another cell or pulled one down, which is
+    // so already.
     virtual void station_built(Cell) {}
+    virtual void station_raised(Cell) {}
     virtual void station_moved(Cell /*from*/, Cell /*to*/) {}
     virtual void station_gone(Cell) {}
 };
