@@ -234,7 +234,7 @@ func _field(field: Dictionary, share: float, room: PackedVector2Array, brooks: A
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(field.trees)
 		var trees := []
-		var shades := []
+		var shades: Array[Transform3D] = []
 		var box := Rect2(outline[0], Vector2.ZERO)
 		for corner in outline:
 			box = box.expand(corner)
@@ -247,7 +247,7 @@ func _field(field: Dictionary, share: float, room: PackedVector2Array, brooks: A
 				var tone := rng.randf_range(0.46, 0.54)
 				var tree := {"kind": field.trees[(x + 2 * z) % field.trees.size()], "s": rng.randf_range(0.78, 0.95), "at": Vector3(spot.x, 0.0, spot.y), "tint": Color(tone, tone, tone, 0.15)}
 				trees.append(tree)
-				shades.append({"at": tree.at, "wide": cards.kinds[tree.kind].wide * tree.s, "tall": cards.kinds[tree.kind].tall * tree.s})
+				shades.append(MapWoods.shading_at(tree.at, cards.crown(tree.kind, tree.s)))
 		trees.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.x + a.at.z < b.at.x + b.at.z)
 		made.trees = Cards.patch(trees, cards)
 		made.shade = MapWoods.crown_shade(shades)

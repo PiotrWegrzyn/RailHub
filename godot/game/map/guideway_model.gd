@@ -30,7 +30,8 @@ static func parts(pieces: Array) -> Array:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for piece: Dictionary in pieces:
-		if piece.bed == "tunnel":
+		var bed: String = piece.bed
+		if bed == "tunnel":
 			continue
 		for path: Array in piece.paths:
 			_beam(st, path)
@@ -42,7 +43,7 @@ static func parts(pieces: Array) -> Array:
 static func _spots(path: Array) -> PackedVector3Array:
 	var spots := PackedVector3Array()
 	for i in range(0, path.size(), 3):
-		spots.append(Vector3(path[i], path[i + 2] + TOP - 0.03, path[i + 1]))
+		spots.append(Vector3(path[i], float(path[i + 2]) + TOP - 0.03, path[i + 1]))
 	spots[0] += (spots[0] - spots[1]).normalized() * OVER
 	spots[-1] += (spots[-1] - spots[-2]).normalized() * OVER
 	return spots
@@ -92,10 +93,10 @@ static func _piers(st: SurfaceTool, path: Array, over: int) -> void:
 
 ## An upright block round a place on the plain, from one height to another.
 static func _block(st: SurfaceTool, at: Vector3, across: Vector3, along: Vector3, foot: float, head: float) -> void:
-	var round_ := [at - across - along, at + across - along, at + across + along, at - across + along]
+	var round_: Array[Vector3] = [at - across - along, at + across - along, at + across + along, at - across + along]
 	for k in 4:
-		var a: Vector3 = round_[k]
-		var b: Vector3 = round_[(k + 1) % 4]
+		var a := round_[k]
+		var b := round_[(k + 1) % 4]
 		_four(st, a + Vector3.UP * foot, b + Vector3.UP * foot, b + Vector3.UP * head, a + Vector3.UP * head)
 	_four(st, round_[0] + Vector3.UP * head, round_[1] + Vector3.UP * head, round_[2] + Vector3.UP * head, round_[3] + Vector3.UP * head)
 

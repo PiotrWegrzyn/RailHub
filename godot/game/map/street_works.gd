@@ -9,7 +9,7 @@ const STONE := 0.92
 ## In the numbers of a street: that a minor river runs under it.
 const OVER_WATER := 8
 ## How far from the middle of a street its walls stand, by what it is surfaced with.
-const OUT := [0.0, 2.9, 4.6, 6.1, 6.1]
+const OUT: Array[float] = [0.0, 2.9, 4.6, 6.1, 6.1]
 const PLANKS: Shader = preload("res://game/map/planks.gdshader")
 ## What each road is surfaced with (street.gdshader): which of the pavings, how far that repeats and its tint.
 const ROADS := [[7, 6.0, Color(1.2, 1.2, 1.2)], [6, 8.4, Color(1.3, 1.28, 1.2)], [0, 8.4, Color(1.3, 1.3, 1.3)], [0, 8.4, Color(0.99, 1.03, 1.0)], [7, 6.0, Color(1.2, 1.2, 1.2)]]
@@ -186,10 +186,12 @@ static func fences(land: MapLand, told: PackedInt32Array, on_track: PackedInt32A
 ## paved, and where people tread. `told` as the core's "streets" gives it.
 static func worn(land: MapLand, told: Dictionary) -> PackedFloat32Array:
 	var paved := {}
+	var cells: PackedInt32Array = told.cells
+	var grounds: PackedInt32Array = told.grounds
 	@warning_ignore("integer_division")
-	for n in told.cells.size() / 2:
-		if told.grounds.slice(land.sides * n, land.sides * (n + 1)).has(2):
-			paved[land.index_of(Vector2i(told.cells[2 * n + 1], told.cells[2 * n]))] = true
+	for n in cells.size() / 2:
+		if grounds.slice(land.sides * n, land.sides * (n + 1)).has(2):
+			paved[land.index_of(Vector2i(cells[2 * n + 1], cells[2 * n]))] = true
 	var found := PackedFloat32Array()
 	for name_: String in told.things:
 		var reach: Vector2 = TRODDEN.get(name_, Vector2.ONE * float(WORN.get(name_.substr(0, name_.rfind("_")), 0.0)))

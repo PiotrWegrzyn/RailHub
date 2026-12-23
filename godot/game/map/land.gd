@@ -435,7 +435,7 @@ func _lay(key: Vector2i) -> Array:
 	var uvs := PackedVector2Array()
 	var heats := PackedVector2Array()
 	var index := PackedInt32Array()
-	var brook := [PackedVector3Array(), PackedVector2Array(), PackedInt32Array(), PackedColorArray()]
+	var brook := Banks.new()
 	var measured := PackedFloat32Array()
 	for y in range(key.y * CHUNK, mini((key.y + 1) * CHUNK, rows)):
 		for x in range(key.x * CHUNK, mini((key.x + 1) * CHUNK, cols)):
@@ -530,29 +530,39 @@ func _lay(key: Vector2i) -> Array:
 				_run_brook(i, brook)
 	var land: ArrayMesh = null if verts.is_empty() else _mesh(verts, normals, uvs, index, colours, heats)
 	var brooks: ArrayMesh = null
-	if not brook[0].is_empty():
+	if not brook.verts.is_empty():
 		var up := PackedVector3Array()
-		up.resize(brook[0].size())
+		up.resize(brook.verts.size())
 		up.fill(Vector3.UP)
-		brooks = _mesh(brook[0], up, brook[1], brook[2], brook[3])
+		brooks = _mesh(brook.verts, up, brook.uvs, brook.index, brook.colours)
 	@warning_ignore("integer_division")
 	var tall := measured.size() / (sides + 1) / mini(CHUNK, cols - key.x * CHUNK)
 	return [key, land, brooks, Image.create_from_data(measured.size() / tall, tall, false, Image.FORMAT_RF, measured.to_byte_array())]
 
 
-func _run_brook(i: int, brook: Array) -> void:
+## The minor rivers of a chunk, a band between the two banks of each.
+class Banks:
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var index := PackedInt32Array()
+	var colours := PackedColorArray()
+
+
+func _run_brook(i: int, brook: Banks) -> void:
 	var tone := Color(0.42, 0.42, 0.42) if locked[i] else Color.WHITE
-	for pair: Array in brooks_of(i):
-		for n in pair[0].size():
-			tone.a = pair[2][n]
-			var from: int = brook[0].size()
+	for told: Array in brooks_of(i):
+		var both: Array[PackedVector2Array] = [told[0], told[1]]
+		var clear: PackedFloat32Array = told[2]
+		for n in clear.size():
+			tone.a = clear[n]
+			var from := brook.verts.size()
 			for bank in 2:
-				var p: Vector2 = centres[i] + pair[bank][n]
-				brook[0].append(Vector3(p.x, 0.05, p.y))
-				brook[1].append(Vector2(2.0 * bank - 1.0, 1.0) * Vector2(STREAM_BANK, STREAM_WIDE))
-				brook[3].append(tone)
+				var p := centres[i] + both[bank][n]
+				brook.verts.append(Vector3(p.x, 0.05, p.y))
+				brook.uvs.append(Vector2(2.0 * bank - 1.0, 1.0) * Vector2(STREAM_BANK, STREAM_WIDE))
+				brook.colours.append(tone)
 			if n > 0:
-				brook[2].append_array([from - 2, from - 1, from, from - 1, from + 1, from])
+				brook.index.append_array([from - 2, from - 1, from, from - 1, from + 1, from])
 
 
 ## The minor rivers of a cell from its middle, both banks of each and how clearly it shows there: from one edge one

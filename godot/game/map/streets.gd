@@ -142,18 +142,19 @@ func survey(block: Rect2i) -> Array[Vector2i]:
 	return changed
 
 
-## Circles along the streets of a cell that no tree stands in, [middle, how far] in metres.
-func _kept_free(cell: Vector2i, along: int) -> Array:
+## Circles along the streets of a cell that no tree stands in, as the woods keep them.
+func _kept_free(cell: Vector2i, along: int) -> PackedVector3Array:
 	var here := land.centres[land.index_of(cell)]
-	var found := []
+	var found := PackedVector3Array()
 	for k in land.sides:
 		var a := land.corners[_corner(k - 1)]
 		var b := land.corners[_corner(k)]
 		if along >> k & 1:
 			for n in FREE_ALONG + 1:
-				found.append([here + a.lerp(b, float(n) / FREE_ALONG), FREE])
+				var spot := here + a.lerp(b, float(n) / FREE_ALONG)
+				found.append(Vector3(spot.x, spot.y, FREE))
 		elif along >> (land.sides + k) & 1:
-			found.append([here + b, FREE])
+			found.append(Vector3(here.x + b.x, here.y + b.y, FREE))
 	return found
 
 
@@ -304,22 +305,23 @@ func _arrange(key: Vector2i, things: Dictionary, pictures: Dictionary) -> Dictio
 
 func _dress(key: Vector2i, told: Dictionary, standing: Dictionary, pictures: Dictionary) -> Dictionary:
 	var roads: Array[int] = []
-	for k in range(0, told.planks.size(), 6):
-		roads.append(_road_at(Vector2(told.planks[k], told.planks[k + 1]), told))
+	var planks: PackedFloat32Array = told.planks
+	for k in range(0, planks.size(), 6):
+		roads.append(_road_at(Vector2(planks[k], planks[k + 1]), told.cells, told.edges))
 	return {"roads": roads, "worn": StreetWorks.worn(land, told), "chunk": key, "crowd": MapCrowd.arranged(standing, pictures), "planted": Planted.plant(told.trees, cards), "planks": told.planks}
 
 
 ## What the road nearest a place on the plain is surfaced with, of those along the cells of a block.
-func _road_at(place: Vector2, told: Dictionary) -> int:
+func _road_at(place: Vector2, cells: PackedInt32Array, edges: PackedInt32Array) -> int:
 	var found := 0
 	var least := INF
 	@warning_ignore("integer_division")
-	for n in told.cells.size() / 2:
-		var here := land.centres[land.index_of(Vector2i(told.cells[2 * n + 1], told.cells[2 * n]))]
+	for n in cells.size() / 2:
+		var here := land.centres[land.index_of(Vector2i(cells[2 * n + 1], cells[2 * n]))]
 		if here.distance_to(place) > 2.0 * land.reach:
 			continue
 		for k in land.sides:
-			var kind: int = told.edges[land.sides * n + k] % StreetWorks.OVER_WATER
+			var kind := edges[land.sides * n + k] % StreetWorks.OVER_WATER
 			var away := place.distance_to(here + (land.corners[_corner(k - 1)] + land.corners[_corner(k)]) / 2.0)
 			if kind > 0 and away < least:
 				least = away
@@ -333,6 +335,9 @@ func _lay(key: Vector2i, told: Dictionary) -> Dictionary:
 	var cells: PackedInt32Array = told.cells
 	if cells.is_empty():
 		return made
+	var edges: PackedInt32Array = told.edges
+	var spokes: PackedInt32Array = told.spokes
+	var grounds: PackedInt32Array = told.grounds
 	var sides := land.sides
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -343,7 +348,7 @@ func _lay(key: Vector2i, told: Dictionary) -> Dictionary:
 	for n in cells.size() / 2:
 		var i := land.index_of(Vector2i(cells[2 * n + 1], cells[2 * n]))
 		var here := land.centres[i]
-		made.walls.append_array(StreetWorks.walls(land, i, told.edges.slice(sides * n, sides * (n + 1)), _corner))
+		made.walls.append_array(StreetWorks.walls(land, i, edges.slice(sides * n, sides * (n + 1)), _corner))
 		for k in sides:
 			var last := (k + sides - 1) % sides
 			var next := (k + 1) % sides
@@ -354,11 +359,11 @@ func _lay(key: Vector2i, told: Dictionary) -> Dictionary:
 			for spot: Vector2 in [Vector2.ZERO, a, b]:
 				verts.append(Vector3(here.x + spot.x, UP, here.y + spot.y))
 				uvs.append(Vector2((spot - (a + b) / 2.0).dot(way), absf((spot - a).cross(way))))
-				runs.append_array([told.edges[sides * n + k], told.edges[sides * n + last], told.edges[sides * n + next], told.grounds[sides * n + k]])
+				runs.append_array([edges[sides * n + k], edges[sides * n + last], edges[sides * n + next], grounds[sides * n + k]])
 				var before := _from_side(spot, a, land.corners[_corner(k - 2)])
 				var after := _from_side(spot, b, land.corners[_corner(k + 1)])
 				beside.append_array([before.x, before.y, after.x, after.y])
-				leaves.append_array([told.spokes[sides * n + last], told.spokes[sides * n + k], half, way.angle()])
+				leaves.append_array([spokes[sides * n + last], spokes[sides * n + k], half, way.angle()])
 	var up := PackedVector3Array()
 	up.resize(verts.size())
 	up.fill(Vector3.UP)
