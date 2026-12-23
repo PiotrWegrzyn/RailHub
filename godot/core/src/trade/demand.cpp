@@ -95,6 +95,11 @@ double StationDemand::short_of(Need need, int months) const {
     return total / static_cast<double>(counted);
 }
 
+std::optional<double> StationDemand::last_short(Need need) const {
+    if (months_.empty() || months_.back()[need].capacity == 0.0) return std::nullopt;
+    return months_.back()[need].left;
+}
+
 double StationDemand::usually_short(Need need) const {
     const bool counted = std::ranges::any_of(months_, [&](const auto& month) { return month[need].capacity != 0.0; });
     return counted ? short_of(need, quarter()) : capacity[need];
