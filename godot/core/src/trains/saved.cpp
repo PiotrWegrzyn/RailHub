@@ -86,7 +86,7 @@ Value as_value(const Train& train, const Grid& grid, int version) {
         {"engine", train.engine->name},
         {"stops", listed(train.stops, [](const Stop& one) { return rail::as_value(one); })},
         {"cars", listed(train.cars(), [](const Car& one) { return as_value(one); })},
-        {"length", train.length()},
+        {"cars_length", train.cars_length()},
         {"heading", train.heading},
         {"called", train.called},
         {"arrivals", train.arrivals},
@@ -194,7 +194,7 @@ void Trains::load(const Dict& start) {
         for (const Value& stop : one["stops"].list()) train.stops.push_back(stop_from(stop));
         std::vector<Car> cars;
         for (const Value& car : one["cars"].list()) cars.push_back(car_from(car));
-        train.couple(std::move(cars), one["length"].real());
+        train.couple(std::move(cars), one["cars_length"].real());
         train.heading = whole_of(one["heading"]);
         train.called = one["called"].truth();
         train.arrivals = whole_of(one["arrivals"]);

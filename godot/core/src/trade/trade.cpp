@@ -241,7 +241,8 @@ void Trade::turn_demand(const std::vector<StationMonth>& stations) {
         StationStore& held = store(station);
         Goods got;
         const auto traded = std::ranges::find(stations, station, &StationMonth::station);
-        if (traded != stations.end())
+        held.traded = traded != stations.end();
+        if (held.traded)
             for (const Good good : all_of<Good>())
                 got[good] = traded->gathered[good] + (traded->owned_brought[good] + traded->owned_reserved[good]);
         Needs all = economy_.needed(around, false), homes = economy_.needed(around, true);
@@ -306,6 +307,7 @@ void Trade::station_moved(Cell from, Cell to) {
     towns_of_.erase(from);
     if (auto held = stores_.extract(from)) {
         held.key() = to;
+        held.mapped().traded = false;
         stores_.insert(std::move(held));
     }
     if (auto wanted = demands_.extract(from)) {

@@ -1,5 +1,7 @@
 """The trains with everything they keep from moment to moment, and the schedules they run."""
 
+from true_lengths import cars_length
+
 from railroads.saves import SavedGame
 from railroads.sim.goods import Mix
 from railroads.sim.schedules import Schedule, loading_of, shape_of
@@ -48,7 +50,7 @@ def train_of(train: Train, version: int) -> dict[str, object]:
         "engine": train.engine,
         "stops": [stop_of(stop) for stop in train.stops],
         "cars": [car_of(car) for car in train.cars],
-        "length": train.length,
+        "cars_length": cars_length(train),
         "heading": train.heading,
         "called": train.called,
         "arrivals": train.arrivals,

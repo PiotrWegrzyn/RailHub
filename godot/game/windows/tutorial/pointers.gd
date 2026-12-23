@@ -4,6 +4,7 @@ extends Control
 
 const Look := preload("../kit/look.gd")
 const Frames := preload("frames.gd")
+const TopBar := preload("../top_bar.gd")
 
 const WIDE := 4.0
 const DARK := Color(0.08, 0.07, 0.06, 0.72)
@@ -37,9 +38,9 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
-## The part of the map the tutorial's window leaves free.
+## The part of the map the bar along the top and the tutorial's window leave free.
 func _clear() -> Rect2:
-	return Rect2(0, 0, size.x - covered, size.y)
+	return Rect2(0, TopBar.TALL, size.x - covered, size.y - TopBar.TALL)
 
 
 ## Where a place given in cell units shows in the window.

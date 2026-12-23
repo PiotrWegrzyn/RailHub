@@ -16,6 +16,9 @@ const COLOURS := {
 }
 const RIDERS := {"passengers": Color(0.42, 0.21, 0.11), "mail": Color(0.40, 0.12, 0.10), "dining": Color(0.36, 0.15, 0.16)}
 const LETTERS := Color(0.93, 0.88, 0.76)
+## How far each model of an engine reaches ahead of its origin and behind it, buffer to buffer
+## (tools/godot/train_ends.gd): it stands with the middle between those where the core has it.
+const ENDS := "res://data/train_ends.json"
 ## Goods whose models go by another name.
 const CALLED := {"iron ore": "iron", "dairy products": "dairy", "luxury goods": "luxuries"}
 ## From how many pixels a metre small parts, of semaphores too, and the names on boxes show, and trains
@@ -29,12 +32,15 @@ const EDGED_TO := 2.6
 ## How far ahead of its origin the model has its middle, and where its chimney's mouth is from there:
 ## along and up from the rails, or null.
 var middle := 0.0
+## Whether the model of a unit's last car is built facing back, its red lamps lit.
+var turned_round := false
 var chimney: Variant = null
 var _parts: Array[MultiMeshInstance3D] = []
 var _body := MultiMeshInstance3D.new()
 var _fine: MultiMeshInstance3D
 var _edge := MultiMeshInstance3D.new()
 var _fine_from := FINE_FROM
+static var _ends := {}
 
 
 ## `edge` paints the line round a model and `box_edge` that round a box (TrainsOnMap._draw_edges).
@@ -50,7 +56,8 @@ func _init(about: Dictionary, edge: Material, box_edge: Material) -> void:
 		_fine_from = LETTERS_FROM
 	else:
 		body = TrainModels.mesh(model)
-		middle = body.get_aabb().get_center().x
+		middle = _middle_of(model, body)
+		turned_round = model.begins_with("tail_")
 		fine = TrainModels.mesh(model, "fine")
 	_many(_body, body)
 	_edge.multimesh = _body.multimesh
@@ -96,19 +103,37 @@ func _many(node: MultiMeshInstance3D, mesh: Mesh) -> void:
 	add_child(node)
 
 
-## The model of a look, or "" where there is none yet.
+## The model of a look, or "" where there is none yet. A livery without one wears the engine's own look. The engine at
+## a unit's back is the one at its front turned round, which the core sees to.
 static func _model(about: Dictionary) -> String:
-	var name := ""
-	match about.part:
-		"engine":
-			name = "eng_" + about.look
-		"tender":
-			name = "tnd_" + about.look
-		"car":
-			name = "car_%s_%d" % [CALLED.get(about.good, about.good.replace(" ", "_")), about.generation]
-			if not about.full and TrainModels.has(name + "_empty"):
-				name += "_empty"
-	return name if TrainModels.has(name) else ""
+	if about.part == "car":
+		if about.has("look"):
+			var place: int = {"first": 1, "last": 2}.get(about.place, 0)
+			for look: String in [about.look, about.engine]:
+				for name: String in ["unit_%s_%d" % [look, place], "unit_%s_0" % look]:
+					if TrainModels.has(name):
+						return name
+		var name := "car_%s_%d" % [CALLED.get(about.good, about.good.replace(" ", "_")), about.generation]
+		if not about.full and TrainModels.has(name + "_empty"):
+			name += "_empty"
+		return name if TrainModels.has(name) else ""
+	var called: String = {"engine": "eng_%s", "tail": "eng_%s", "tender": "tnd_%s", "unit": "unit_%s"}[about.part]
+	if about.part == "unit":
+		called += "_%d" % (int(about.index) - 1)
+	for look: String in [about.look, about.engine]:
+		if about.part == "tail" and TrainModels.has("tail_" + look):
+			return "tail_" + look
+		if TrainModels.has(called % look):
+			return called % look
+	return ""
+
+
+static func _middle_of(model: String, body: Mesh) -> float:
+	if _ends.is_empty():
+		_ends = JSON.parse_string(FileAccess.get_file_as_string(ENDS))
+	if _ends.has(model):
+		return (_ends[model][0] + _ends[model][1]) / 2.0
+	return body.get_aabb().get_center().x
 
 
 ## A box, each of its vertices carrying which way out of the box its corner is.

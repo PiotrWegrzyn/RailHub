@@ -296,8 +296,8 @@ func reach() -> float:
 	return _money.position.y + _money.size.y + 34.0
 
 
-func tell(notice: String, failed: bool) -> void:
-	var words := "%s  %s" % [Icons.EXCLAMATION_TRIANGLE if failed else Icons.CHECK, notice]
+func tell(notice: String, failed: bool, plain: bool) -> void:
+	var words := notice if plain else "%s  %s" % [Icons.EXCLAMATION_TRIANGLE if failed else Icons.CHECK, notice]
 	_notice.get_child(0).text = words
 	_notice.get_child(0).custom_minimum_size.x = minf(Bit.wide(words) + 2.0, NOTICE_WIDE)
 	_notice.paint("left_tint", Palette.CHERRY)

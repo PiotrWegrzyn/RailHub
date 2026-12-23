@@ -7,9 +7,12 @@ extends "window_hand.gd"
 ##
 ## Steps: press WORDS (a button), label WORDS, twice WORDS (a double click on a label), tip WORDS (what has such a
 ## tip), over WORDS (rests the mouse on what has such a tip), type WORDS, key NAME, at X,Y, point COL,ROW, click, right,
-## wheel N, pan X,Y, drag X,Y X,Y, view COL,ROW METRES, open WINDOW [name=value …], act NAME [name=value …], ask NAME,
-## months N, wait SECONDS, ready (until the waiting screen is gone), windows (which are open), cost WINDOW (how long
-## filling it takes), do EXPRESSION with game, map, windows and tools, shot NAME.
+## wheel N, pan X,Y, drag X,Y X,Y, view COL,ROW METRES, lot Q,R METRES (looks at a lot for sale and points at it), open
+## WINDOW [name=value …], act NAME [name=value …], ask NAME, months N, wait SECONDS, ready (until the waiting screen is
+## gone), windows (which are open), cost WINDOW (how long filling it takes), do EXPRESSION with game, map, windows and
+## tools, shot NAME.
+
+const WaitingScreen := preload("res://game/windows/waiting_screen.gd")
 
 var _shell: Node
 var _game: Node
@@ -73,6 +76,7 @@ func _do(words: PackedStringArray) -> void:
 		"view":
 			_game.parts.map.view.jump(Core.place(Vector2i(_place(words[1]))), float(words[2]))
 			await rest(1.0)
+		"lot": await _look_at_lot(Vector2i(_place(words[1])), float(words[2]))
 		"open":
 			stage.open(words[1], _given(words.slice(2)))
 			await rest(0.4)
@@ -81,7 +85,7 @@ func _do(words: PackedStringArray) -> void:
 		"months": Core.play_months(int(more))
 		"wait": await rest(float(more))
 		"ready":
-			while _shell._waiting != null:
+			while root.get_children().any(func(one: Node) -> bool: return one is WaitingScreen) or _shell.get("_waiting") != null:
 				await process_frame
 			await rest(1.5)
 		"windows": print("Open: ", stage.WINDOWS.keys().filter(func(name_: String) -> bool: return stage.is_open(name_)))
@@ -89,6 +93,18 @@ func _do(words: PackedStringArray) -> void:
 		"do": _run(more)
 		"shot": await shoot(more)
 		_: print("No such step: ", " ".join(words))
+
+
+func _look_at_lot(lot: Vector2i, metres: float) -> void:
+	for one: Dictionary in Core.ask("land_offers").lots:
+		if Vector2i(one.lot[0], one.lot[1]) == lot:
+			var middle := Vector3(one.middle[0], 0.0, one.middle[1]) * Core.METRES
+			_game.parts.map.view.jump(middle, metres)
+			await rest(1.0)
+			await move(_game.parts.map.view.unproject_position(middle))
+			await rest(0.4)
+			return
+	print("No such lot: ", lot)
 
 
 func _press(piece: Control, words: String, twice := false) -> void:

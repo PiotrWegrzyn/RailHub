@@ -62,7 +62,7 @@ void Trade::last_month_at(Cell cell, Goods& gathers, Needs& short_of) {
     const Market& market = economy_.market();
     const Reach reach = economy_.post(cell).reach;
     const int number = game_.land.grid().flat(cell);
-    bool gathered = false;
+    bool gathered = store(cell).traded;
     for (const Sent& one : economy_.went().to_stations) {
         if (one.to != number) continue;
         gathers[*one.good] += one.amount;

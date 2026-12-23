@@ -107,13 +107,18 @@ var _guided: Control
 var _over: Control
 var _tips: Control
 var _open: Dictionary = {}
-## What each window closed leaves to the next one opened by its name (its `keeps`, and where it stood).
+## What each window closed leaves to the next one opened by its name: its `keeps` in this game, and in any where it
+## stood and what outlives a game.
 var _left: Dictionary = {}
+static var _stood: Dictionary = {}
 var _soon := false
 ## Whether the windows are filled anew because the player did something, after which all is asked for again.
 var fresh := false
 ## The station whose window makes room while the player builds from it.
 var _back_to: Variant = null
+## Whether anything of this lay under the mouse a frame ago, and where that was.
+var _touched := false
+var _touched_at := Vector2.INF
 
 
 func _ready() -> void:
@@ -130,6 +135,7 @@ func _ready() -> void:
 	_over = _layer(root)
 	_tips = Tips.new()
 	root.add_child(_tips)
+	get_tree().process_frame.connect(_touch)
 
 
 ## Draws everything as big as the screen the window is on wants.
@@ -261,6 +267,8 @@ func window(name_: String) -> Control:
 ## Opens a window, setting it up with `args`, each a variable of it; one open already is only set up.
 func open(name_: String, args := {}) -> Control:
 	var made := window(name_)
+	if name_ != "menu" and is_open("menu"):
+		window("menu").close()
 	if name_ in PLACES:
 		for other in PLACES:
 			if other != name_ and is_open(other):
@@ -270,14 +278,16 @@ func open(name_: String, args := {}) -> Control:
 	if made == null:
 		made = load("res://game/windows/" + WINDOWS[name_]).new()
 		made.stage = self
-		for each: String in _left.get(name_, {}):
-			made.set(each, _left[name_][each])
+		for left: Dictionary in [_stood.get(name_, {}), _left.get(name_, {})]:
+			for each: String in left:
+				made.set(each, left[each])
 		for each in args:
 			made.set(each, args[each])
 		_open[name_] = made
 		made.closed.connect(_closed.bind(name_))
-		var top := _topmost() as KitWindow
-		var over_dialog: bool = made.stands == KitWindow.Stands.DIALOG or top != null and top.stands == KitWindow.Stands.DIALOG
+		# The help opens over the screen trains are bought on; a question stays over what opens meanwhile.
+		var buying := window("buy")
+		var over_dialog: bool = made.stands == KitWindow.Stands.DIALOG or buying != null and _topmost() == buying
 		var on: Control = _over if made.stands == KitWindow.Stands.MENU else _dialogs if over_dialog else _windows
 		on.add_child(made)
 		if guide != null:
@@ -304,14 +314,24 @@ func is_open(name_: String) -> bool:
 
 
 func _closed(name_: String) -> void:
-	var there: Control = _open[name_]
-	var kept := {}
-	for each: String in there.keeps + KitWindow.PLACED:
-		kept[each] = there.get(each)
-	_left[name_] = kept
+	_remember(name_)
 	_open.erase(name_)
 	if guide != null:
 		guide.make_room()
+
+
+func _remember(name_: String) -> void:
+	var there: Control = _open[name_]
+	_left[name_] = {}
+	_stood[name_] = {}
+	for each: String in there.keeps + KitWindow.PLACED:
+		(_stood if each in KitWindow.PLACED or each in KitWindow.OUTLIVES else _left)[name_][each] = there.get(each)
+
+
+func _exit_tree() -> void:
+	for name_: String in _open:
+		if is_open(name_):
+			_remember(name_)
 
 
 ## Closes every window that can be closed; says whether there was any.
@@ -437,10 +457,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## Tells the player what just happened, on a plate under the bar's board.
-func tell(notice: String, failed := false) -> void:
+## Tells the player what just happened, on a plate under the bar's board; `plain` for what neither was done nor
+## went wrong.
+func tell(notice: String, failed := false, plain := false) -> void:
 	if bar != null:
-		bar.tell(notice, failed)
+		bar.tell(notice, failed, plain)
 
 
 ## Does something in the game and tells the player what went wrong, if anything did.
@@ -472,6 +493,19 @@ func _process(_delta: float) -> void:
 		if part != null:
 			part.refresh()
 	fresh = false
+
+
+## Lets what lies under a resting mouse know of it once what lay there is gone, as a window closed or a button drawn
+## anew: Godot tells only of a mouse that moves, and until then the map would take it for its own.
+func _touch() -> void:
+	if not is_inside_tree():
+		return
+	if _touched and _touched_at == mouse() and get_viewport().gui_get_hovered_control() == null:
+		var still := InputEventMouseMotion.new()
+		still.position = _touched_at
+		get_viewport().push_input(still, true)
+	_touched = get_viewport().gui_get_hovered_control() != null
+	_touched_at = mouse()
 
 
 ## Where to say the mouse is, for pictures.

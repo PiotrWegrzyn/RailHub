@@ -6,6 +6,7 @@ const Buildings := preload("buildings.gd")
 const Guide := preload("tutorial/guide.gd")
 const BuyingLand := preload("buying_land.gd")
 const Palette := preload("kit/palette.gd")
+const Paper := preload("paper/paper.gd")
 
 ## How often the game is asked whether something happened, in seconds.
 const WATCHED_EVERY := 0.2
@@ -26,6 +27,7 @@ func _ready() -> void:
 	get_window().dpi_changed.connect(_fit)
 	super()
 	Answers.begin()
+	Paper.begin()
 	# A game saved while the schedule of some trains was being changed had them wait.
 	Answers.act("hold_schedule", {"schedule": ""})
 	furnish()
@@ -33,7 +35,7 @@ func _ready() -> void:
 	if Saves.game == "":
 		Saves.begin_game()
 	_take_up(_flags().get("kept", {}))
-	if guide == null and _flags().has("tutorial"):
+	if not _flags().has("kept") and _flags().has("tutorial"):
 		_lead({"step": _flags().tutorial, "start": _flags().tutorial})
 	land_wanted.connect(_buy_land, CONNECT_DEFERRED)
 	var parts: Variant = get_parent().get("parts")
@@ -44,6 +46,11 @@ func _ready() -> void:
 
 func _fit() -> void:
 	fit(get_window())
+
+
+func _exit_tree() -> void:
+	super()
+	Saves.finish()
 
 
 ## Joins the windows to the tools building on the map.
@@ -57,7 +64,7 @@ func _join(tools: Node) -> void:
 	visited.connect(_map.visit)
 	tool_taken.connect(tools.take)
 	tools.tool_put_down.connect(put_down)
-	tools.told.connect(func(message: String, ok: bool) -> void: tell(message, not ok))
+	tools.told.connect(func(message: String, ok: bool) -> void: tell(message, not ok, message in Guide.REFUSALS))
 	_map.clicked.connect(func(cell: Variant, button: MouseButton) -> void:
 		_clicked = cell
 		_button = button)
@@ -117,8 +124,8 @@ func _pick(cell: Vector2i) -> void:
 
 
 ## Asks whether to buy the lot clicked past the map's edge: {lot, price}
-func _pick_land(lot: Variant) -> void:
-	if lot is Dictionary and not Spotlight.locked("land"):
+func _pick_land(lot: Dictionary) -> void:
+	if not Spotlight.locked("land"):
 		open("land", lot)
 
 
@@ -205,9 +212,11 @@ func _watch() -> void:
 			open("boards")
 	if now.months != _months:
 		if _months >= 0 and int(now.month) == 0:
-			var saved := Saves.autosave()
-			tell(saved.message, not saved.ok)
+			Saves.autosave()
 		_months = now.months
+	var saved := Saves.autosaved()
+	if not saved.is_empty():
+		tell(saved.message, not saved.ok)
 	var over: int = Answers.ask("versions").months
 	if over == _done:
 		return

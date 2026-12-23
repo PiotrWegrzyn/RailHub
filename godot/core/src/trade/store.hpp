@@ -58,6 +58,8 @@ public:
     Goods brought, stockpile, reserved;
     By<Good, Parcels> origins;  // where what trains brought came from
 
+    bool traded = false;  // whether it took part in last month's trade where it stands
+
     // What its room is counted in: Trade::store sets both to what they are now.
     int cars = 0;
     int generation = 1;

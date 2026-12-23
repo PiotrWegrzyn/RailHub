@@ -107,7 +107,7 @@ void Trade::enter_lenses(Api& api) {
         const Grid& grid = game_.land.grid();
         const Market& market = economy_.market();
         const Slice here = market.groups_at(cell);
-        if (here.first == here.last) return List{};
+        if (game_.built.buildings_at(cell).empty()) return List{};
         const int flat = grid.flat(cell);
         const HandOuts& sent = economy_.went();
         Places came, went;
@@ -118,7 +118,7 @@ void Trade::enter_lenses(Api& api) {
             if (source.to != flat) continue;
             const bool stocked = std::ranges::any_of(market.groups.begin() + here.first, market.groups.begin() + here.last, [&](const Group& group) {
                 const Want* want = market.want_of(group, source.need);
-                return want != nullptr && want->stocked;
+                return group.count > 0 && want != nullptr && want->stocked;
             });
             std::vector<Ware>& goods = came[source.from];
             if (stocked && std::ranges::find(goods, Ware(source.good)) == goods.end()) goods.push_back(source.good);

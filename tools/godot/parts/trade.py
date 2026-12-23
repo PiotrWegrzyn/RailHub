@@ -24,7 +24,7 @@ def part(saved: SavedGame) -> object:
     growth, railway = saved.game.growth, saved.game.railway
     return {
         "stores": [
-            [cell, store(railway.goods[cell])]
+            [cell, store(growth, cell, railway.goods[cell])]
             for cell in railway.stations()
             if cell in railway.goods
         ],
@@ -244,8 +244,10 @@ def ledger(growth: Growth) -> dict[str, object]:
     }
 
 
-def store(goods: StationGoods) -> dict[str, object]:
-    return {
+def store(growth: Growth, cell: Cell, goods: StationGoods) -> dict[str, object]:
+    trade = growth.last_trade
+    traded = trade is not None and cell in trade.gathered and bool(goods.months_got)
+    return ({"traded": True} if traded else {}) | {
         "brought": some(goods.brought),
         "stockpile": some(goods.stockpile),
         "reserved": some(goods.reserved),

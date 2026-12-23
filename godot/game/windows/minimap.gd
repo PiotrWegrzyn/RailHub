@@ -24,8 +24,6 @@ var _held := false
 var _paper: Paper
 var _over: Over
 var _frame: Frame
-var _built := -1
-var _stations: PackedVector2Array = []
 ## How much of a step closer the fingers on a trackpad have made so far.
 var _pushed := 0.0
 
@@ -60,13 +58,6 @@ static func map_size() -> Vector2:
 
 
 func _process(_delta: float) -> void:
-	var version: int = Core.ask("versions").built
-	if version != _built:
-		_built = version
-		_stations = PackedVector2Array()
-		for built in Core.ask("built"):
-			if built.what == "station":
-				_stations.append(Core.centre(built.cell))
 	if not _held:
 		_focus = stage.view_middle()
 	_frame = Frame.of(size, map_size(), ZOOMS[closer], _focus)
@@ -116,7 +107,7 @@ class Over extends "kit/bit.gd":
 		if frame == null:
 			return
 		var reach: float = map.REACH[map.closer]
-		for station in map._stations:
+		for station in Ways.stations():
 			var at: Vector2 = frame.to_screen(station)
 			disc(at, reach + 0.5, MARK)
 			disc(at, reach - 0.8, Palette.FACE)

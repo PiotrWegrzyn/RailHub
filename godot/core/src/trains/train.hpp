@@ -109,6 +109,11 @@ struct Stop {
     bool same_cars(const Stop& other) const;  // but for which are waited for
 };
 
+// Whether a car runs in the look of the engine ahead of it, as those of high-speed trains do.
+bool in_its_look(const Engine& engine, const Car& car);
+// How long a car is behind an engine, in cells: one in the engine's look as long as its model.
+double length_behind(const Engine& engine, const Car& car, bool first, bool last);
+
 struct Schedule {
     std::string name;
     std::vector<Stop> stops;
@@ -192,9 +197,10 @@ struct Train {
     const std::vector<Car>& cars() const { return cars_; }
     std::vector<Car>& cars() { return cars_; }
     void couple(std::vector<Car> cars);
-    void couple(std::vector<Car> cars, double length);  // as long as it was reckoned then
+    void couple(std::vector<Car> cars, double behind);  // as long as they were reckoned then
     double tonnes() const;
     double length() const;
+    double cars_length() const;  // of those behind its engine
 
     // Picks up speed for so many months; returns its average pace meanwhile.
     double speed_up(double months, double pickup);
@@ -213,7 +219,7 @@ struct Train {
 
 private:
     std::vector<Car> cars_;
-    mutable double length_ = -1.0;
+    mutable double behind_ = 0.0;
     mutable const Engine* length_for_ = nullptr;
 };
 

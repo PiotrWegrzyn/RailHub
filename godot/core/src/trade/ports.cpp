@@ -130,18 +130,24 @@ const Port* Ports::looked_at(Cell cell) const {
 
 Port* Ports::find(Cell cell) { return const_cast<Port*>(std::as_const(*this).at(cell)); }
 
-// A port that goes and at once comes up elsewhere was moved aside.
+// A port that goes and at once comes up elsewhere was moved aside, perhaps to where another one was cleared.
 void Ports::follow() const {
     if (version_ == built_.version()) return;
     const auto changes = built_.changes_since(version_);
     version_ = built_.version();
-    for (std::size_t i = 0; changes && i + 1 < changes->size(); ++i) {
-        const auto &gone = (*changes)[i], &next = (*changes)[i + 1];
-        if (!gone.kind || !is_port(*gone.kind) || gone.count > 0 || next.kind != gone.kind || next.count < 0) continue;
+    for (std::size_t i = 0; changes && i < changes->size(); ++i) {
+        const Constructions::Change& gone = (*changes)[i];
+        if (!gone.kind || !is_port(*gone.kind) || gone.count > 0) continue;
+        const Constructions::Change* next = i + 1 < changes->size() ? &(*changes)[i + 1] : nullptr;
+        if (next == nullptr || next->kind != gone.kind || next->count < 0) {
+            std::erase_if(at_, [&](const auto& one) { return one.first == gone.cell; });
+            continue;
+        }
         for (auto& [cell, port] : at_) {
-            if (cell == gone.cell) cell = next.cell;
+            if (cell == gone.cell) cell = next->cell;
             for (auto& [good, to] : port.ships)
-                if (to == gone.cell) to = next.cell;
+                if (to == gone.cell) to = next->cell;
+            std::erase_if(port.ships, [&](const auto& one) { return one.second == cell; });
         }
     }
     std::erase_if(at_, [&](const auto& one) { return !kind_at(one.first); });
