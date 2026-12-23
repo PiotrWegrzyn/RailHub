@@ -7,6 +7,8 @@ const CROWD: Shader = preload("res://game/map/crowd.gdshader")
 const FLOATS := 16
 ## How far over the ground the pictures lie, in metres: over the shade of buildings in theirs.
 const UP := 0.16
+## For how many seconds things without a picture gather before theirs are taken, all on one sheet.
+const GATHERED_FOR := 0.3
 
 ## Tells that pictures some chunk had to do without are there now.
 signal taken
@@ -19,6 +21,7 @@ var _paints: Array[ShaderMaterial] = []
 var _untaken: Array[Array] = []
 var _asked := {}
 var _taking := false
+var _gathered := 0.0
 var _quad: ArrayMesh
 var _shown := {}
 
@@ -55,8 +58,12 @@ static func basis_of(turn: float) -> Basis:
 	return Basis(Vector3.UP, -deg_to_rad(turn))
 
 
-func _process(_delta: float) -> void:
-	if not _taking and not _untaken.is_empty():
+func _process(delta: float) -> void:
+	if _taking or _untaken.is_empty():
+		return
+	_gathered += delta
+	if _gathered > GATHERED_FOR:
+		_gathered = 0.0
 		_take()
 
 
