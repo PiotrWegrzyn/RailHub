@@ -92,6 +92,7 @@ void Ports::draw_new() {
         Port port;
         port.slots = drawn(*kind_at(cell), cell, made_near(cell));
         at_.emplace_back(cell, std::move(port));
+        at_.back().second.month = {gives_at(cell), takes_at(cell), stores_at(cell)};
     }
 }
 

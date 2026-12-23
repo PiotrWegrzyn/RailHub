@@ -50,7 +50,8 @@ public:
 
     // What the buildings a station hands goods out to need in a month, only the homes or all of them,
     // and what of it those around them handed out last month.
-    Needs needed(const Market::Post& post, bool homes) const;
+    Needs needed(const Market::Post& post, bool homes) const { return needed(market_, post, homes); }
+    static Needs needed(const Market& market, const Market::Post& post, bool homes);
     Needs from_around(const Market::Post& post) const;
     // The passengers and mail they send, and want, in a month.
     std::array<Load, 2> travellers(const Market::Post& post, bool homes) const;

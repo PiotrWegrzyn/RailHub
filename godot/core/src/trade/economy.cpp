@@ -206,16 +206,16 @@ std::vector<double> Economy::would_take(Cell station, const std::vector<Load>& c
 
 // Of what works stock up on, no more than they have room for: one full of coal while it waits for iron ore
 // wants none.
-Needs Economy::needed(const Market::Post& post, bool homes) const {
+Needs Economy::needed(const Market& market, const Market::Post& post, bool homes) {
     Needs found;
-    by_kind(market_, post.groups, [&](std::size_t first, std::size_t last) {
-        const Group& any = market_.groups[post.groups[first]];
+    by_kind(market, post.groups, [&](std::size_t first, std::size_t last) {
+        const Group& any = market.groups[post.groups[first]];
         if (homes && !is_home(any.kind)) return;
         std::map<Need, std::pair<double, double>> stocked;  // what they need in a month and have room for
         for (std::size_t at = first; at < last; ++at) {
-            const Group& group = market_.groups[post.groups[at]];
+            const Group& group = market.groups[post.groups[at]];
             for (int i = group.wants.first; i < group.wants.last; ++i) {
-                const Want& want = market_.wants[i];
+                const Want& want = market.wants[i];
                 if (is_by_wire(want.need)) continue;
                 if (!want.stocked) {
                     found[want.need] += want.month + want.more;
