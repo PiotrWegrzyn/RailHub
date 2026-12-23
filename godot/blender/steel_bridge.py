@@ -14,9 +14,9 @@ from building_kit import Paint, cuts
 from mathutils import Vector
 from train_kit import Point
 
-STEEL = Paint((166, 162, 158), "matte")
-PLATE = Paint((178, 174, 168), "matte")
-HOLLOW = Paint((128, 125, 121), "matte")
+STEEL = Paint((122, 122, 124), "matte")
+PLATE = Paint((132, 132, 133), "matte")
+HOLLOW = Paint((94, 94, 95), "matte")
 """What is seen of the inside of a laced post between its bars."""
 CAST = Paint((92, 90, 88), "matte")
 DARK = Paint((50, 46, 42), "matte")
