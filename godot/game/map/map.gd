@@ -14,8 +14,6 @@ const STANDS_AHEAD := 60.0
 ## From how many pixels a metre trees throw a shade, and below how many a wood is only painted.
 const SHADE_FROM := 1.1
 const FLAT_TO := 0.6
-## From how many pixels a metre thin lines are smoothed, as in the look trial.
-const SMOOTH_FROM := 24.0
 const SHADOWS_FROM := 0.7
 ## How far apart the heights are at which the slope of a mountain is looked for under the pointer, in metres.
 const LOOKED_EVERY := 3.0
@@ -408,7 +406,7 @@ func _look() -> void:
 	_sun.shadow_enabled = dots > SHADOWS_FROM
 	_air.ssao_enabled = dots > MapPictures.UP_TO and _lines_drawn > Quality.LINES.low
 	# up close thin lines break into dots without it, further off there is far more on the picture
-	get_viewport().msaa_3d = Viewport.MSAA_4X if dots >= SMOOTH_FROM else Viewport.MSAA_DISABLED
+	get_viewport().msaa_3d = Viewport.MSAA_4X if dots >= MapCrowd.THIN_TO else Viewport.MSAA_DISABLED
 	# on a screen as fine as this the cheaper way looks as good
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if view.density() > 1.5 else Viewport.SCREEN_SPACE_AA_SMAA
 	_sun.directional_shadow_max_distance = view.far

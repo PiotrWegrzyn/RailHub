@@ -4,9 +4,15 @@ extends Node3D
 ## for each thing turned each way, taken as they first come up.
 
 const CROWD: Shader = preload("res://game/map/crowd.gdshader")
+const THIN: Shader = preload("res://game/map/thin.gdshader")
 const FLOATS := 16
 ## How far over the ground the pictures lie, in metres: over the shade of buildings in theirs.
 const UP := 0.16
+## What is too thin for a model to show it calmly below so many pixels a metre: its pictures are taken as fine as that.
+const TOO_THIN: Array[String] = ["railings", "chains", "pickets", "rails", "wattle"]
+const THIN_TO := 24.0
+## What is as long as this across the way it faces, in metres, stands in its picture as it runs.
+const LONG := 5.0
 ## For how many seconds things without a picture gather before theirs are taken, all on one sheet.
 const GATHERED_FOR := 0.3
 
@@ -18,6 +24,8 @@ signal taken
 var known := {}
 var lots := 0
 var _paints: Array[ShaderMaterial] = []
+## Which sheets hold what is too thin.
+var _thin := {}
 var _untaken: Array[Array] = []
 var _asked := {}
 var _taking := false
@@ -67,25 +75,35 @@ func _process(delta: float) -> void:
 		_take()
 
 
+static func is_thin(name_: String) -> bool:
+	return name_.get_slice("_", 0) in TOO_THIN
+
+
 func _take() -> void:
 	_taking = true
-	var keys := _untaken
-	_untaken = []
-	var all: MapStudio.Taken = await MapStudio.photograph(self, keys)
+	var thin := is_thin(_untaken[0][3][0])
+	var keys := _untaken.filter(func(one: Array) -> bool: return is_thin(one[3][0]) == thin)
+	_untaken = _untaken.filter(func(one: Array) -> bool: return is_thin(one[3][0]) != thin)
+	var dots := THIN_TO if thin else MapStudio.DOTS
+	var all: MapStudio.Taken = await MapStudio.photograph(self, keys, dots)
 	_untaken.append_array(all.left)
 	var view := MapLook.view_basis()
 	var paint := ShaderMaterial.new()
-	paint.shader = CROWD
-	for told: Array in [["sheet", all.sheet], ["light", 1.0 / MapStudio.EXPOSED], ["across", view.x], ["nearer", -MapStudio.away()], ["shows", Vector2(cos(GameView.PITCH), sin(GameView.PITCH))]]:
+	paint.shader = THIN if thin else CROWD
+	if thin:
+		_thin[_paints.size()] = true
+	for told: Array in [["sheet", all.sheet], ["bright", 1.0 / MapStudio.EXPOSED], ["across", view.x], ["nearer", -MapStudio.away()], ["shows", Vector2(cos(GameView.PITCH), sin(GameView.PITCH))]]:
 		paint.set_shader_parameter(told[0], told[1])
 	var more := known.duplicate()
 	for key: Array in all.spots:
 		var seen: Rect2 = all.frames[key]
-		var size := seen.size * MapStudio.DOTS
-		var corner: Vector2 = all.spots[key] - Vector2(-seen.position.x, seen.end.y) * MapStudio.DOTS
+		var size := seen.size * dots
+		var corner: Vector2 = all.spots[key] - Vector2(-seen.position.x, seen.end.y) * dots
 		var whole := Vector2(all.whole)
+		var runs: Vector3 = key[1].z
+		var further := runs.dot(MapStudio.away()) / runs.dot(view.x) / cos(GameView.PITCH) if key[0].get_aabb().size.z > LONG else 0.0
 		more[key[3]] = PackedFloat32Array([_paints.size(), -seen.position.x, seen.end.x, seen.end.y, -seen.position.y,
-			corner.x / whole.x, corner.y / whole.y, size.x / whole.x, size.y / whole.y])
+			corner.x / whole.x, corner.y / whole.y, size.x / whole.x, size.y / whole.y, further])
 	known = more
 	lots += 1
 	_paints.append(paint)
@@ -108,7 +126,7 @@ static func arranged(things: Dictionary, pictures: Dictionary) -> Dictionary:
 	var found := {}
 	for one in rows:
 		var into: PackedFloat32Array = found.get(int(one[3]), PackedFloat32Array())
-		into.append_array([one[4], one[7], 0.0, one[1], one[5], 0.0, 0.0, UP, one[6], 0.0, 0.0, one[2], one[8], one[9], one[10], one[11]])
+		into.append_array([one[4], one[7], 0.0, one[1], one[5], one[12], 0.0, UP, one[6], 0.0, 0.0, one[2], one[8], one[9], one[10], one[11]])
 		found[int(one[3])] = into
 	return found
 
@@ -129,7 +147,7 @@ func show_chunk(chunk: Vector2i, sheets: Dictionary, room: AABB) -> void:
 		one.multimesh.buffer = sheets[sheet]
 		one.material_override = _paints[sheet]
 		one.custom_aabb = room
-		one.layers = MapLayers.CROWD
+		one.layers = MapLayers.THIN if _thin.has(sheet) else MapLayers.CROWD
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(one)
 		now.append(one)

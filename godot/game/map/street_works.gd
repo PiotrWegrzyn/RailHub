@@ -141,7 +141,7 @@ static func planks(spread: float, half_long: float, made: int, road: int) -> Arr
 		st.set_normal(out)
 		for spot: Array in [[-1, a], [1, a], [1, b], [-1, a], [1, b], [-1, b]]:
 			st.set_uv(Vector2(spot[0] * half_long, spot[1][0]))
-			st.set_uv2(Vector2(spread, float(n == 1)))
+			st.set_uv2(Vector2(0.0, float(n == 1)))
 			st.add_vertex(Vector3(spot[0] * half_long, spot[1][1], spot[1][0]))
 	for end: float in [-1.0, 1.0]:
 		st.set_normal(Vector3(end, 0, 0))
@@ -150,7 +150,7 @@ static func planks(spread: float, half_long: float, made: int, road: int) -> Arr
 		for n in range(1, corners.size() - 1):
 			for k: int in ([0, n + 1, n] if end < 0.0 else [0, n, n + 1]):
 				st.set_uv(Vector2(half_long, corners[k].z))
-				st.set_uv2(Vector2(spread, 0.0))
+				st.set_uv2(Vector2.ZERO)
 				st.add_vertex(corners[k])
 	st.set_material(_paints[paint])
 	_made[key] = st.commit()
