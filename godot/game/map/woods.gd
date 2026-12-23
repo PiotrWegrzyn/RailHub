@@ -290,7 +290,8 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 				elif land.relief[i] == MapLand.HILLS and land.level[i] == 0:
 					# hills are bare on top, and trees stand in the hollows between them
 					wood -= 0.5 * smoothstep(5.0, 11.0, land.height(i, p))
-				if wood < 0.5:
+				# the shore wanders into the land
+				if wood < 0.5 or _wet(i, spot, met) > 0.40:
 					continue
 				var clear := true
 				for circle: Array in free:
@@ -337,6 +338,18 @@ func _plant_hollows(groups: Dictionary, i: int, free: Array, rng: RandomNumberGe
 ## Whether spruces grow at a place rather than broadleaved trees: in stands of their own.
 func _spruce(at: Vector2, from: float) -> bool:
 	return _wild.get_noise_2dv(at * 0.35) > from
+
+
+## How much water there is at a spot of a cell of land.
+func _wet(_i: int, off: Vector2, met: PackedColorArray) -> float:
+	var most := 0.0
+	for k in land.sides:
+		if met[k].a > 0.0:
+			most = maxf(most, met[k].a * (1.0 - off.distance_to(land.corners[k]) / land.reach))
+			var n := (k + 1) % land.sides
+			var middle := (land.corners[k] + land.corners[n]) / 2.0
+			most = maxf(most, (met[k].a + met[n].a) / 2.0 * (1.0 - off.distance_to(middle) / middle.length()))
+	return most
 
 
 ## How much wood there is at a spot of a cell, between its middle and its corners.

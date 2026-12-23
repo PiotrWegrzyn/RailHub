@@ -13,14 +13,12 @@ uniform float woods_flat = 0.0;
 /// Towards the sun.
 uniform vec3 sun = vec3(0.0, 1.0, 0.0);
 
-const vec3 LITTER = vec3(0.080, 0.105, 0.030);
 const vec3 CROWNS = vec3(0.040, 0.090, 0.018);
 const vec3 STRAWY = vec3(0.330, 0.300, 0.110);
 const vec3 SANDY = vec3(0.560, 0.430, 0.220);
 const vec3 MOSSY = vec3(0.200, 0.215, 0.090);
 const vec3 ROCK = vec3(0.235, 0.220, 0.200);
 const vec3 SNOW = vec3(0.800, 0.830, 0.870);
-const vec3 EARTH = vec3(0.300, 0.250, 0.150);
 const vec3 SHORE = vec3(0.420, 0.360, 0.170);
 const vec3 WATER = vec3(0.042, 0.200, 0.250);
 const vec3 DEEP = vec3(0.024, 0.120, 0.180);
@@ -50,10 +48,10 @@ void fragment() {
 	float cold = max(-UV2.x, 0.0);
 	float dry = smoothstep(0.35, 0.65, COLOR.g + 0.55 * wide + 0.12 * fine);
 	land = mix(land, mix(mix(STRAWY, SANDY, hot), MOSSY, cold), dry);
-	float wood = smoothstep(0.42, 0.58, COLOR.r + 0.5 * wide + 0.10 * fine);
-	land = mix(land, mix(LITTER * (0.8 + 0.8 * bumps(p / 2.3)), CROWNS * (0.55 + 1.1 * bumps(p / 7.0)), woods_flat), wood);
-	float trodden = UV.x * smoothstep(-0.25, 0.25, wide + 0.4 * fine + 0.1);
-	land = mix(land, EARTH * (0.85 + 0.3 * bumps(p / 1.7)), 0.55 * trodden);
+	float wood = woodiness(COLOR.r, wide, fine);
+	land = mix(land, mix(litter(p), CROWNS * (0.55 + 1.1 * bumps(p / 7.0)), woods_flat), wood);
+	float trodden = troddenness(UV.x, wide, fine);
+	land = mix(land, earth(p), trodden);
 	float rocky = smoothstep(0.40, 0.60, COLOR.b + 0.35 * wide + 0.10 * fine);
 	float hilly = smoothstep(0.0, 2.0, world.y) * (1.0 - rocky);
 	float bare = hilly * (1.0 - wood) * smoothstep(3.0, 11.0, world.y + 6.0 * wide);

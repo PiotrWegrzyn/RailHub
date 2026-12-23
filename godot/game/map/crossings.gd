@@ -25,7 +25,14 @@ var _wanted := {}
 var _asked := {}
 ## Bridges gone that stand on until those taking their place are built.
 var _until := {}
+## The parts of each bridge built lately and where they stand; what is planned and what stands share them.
+var _built := {}
+const KEPT := 200
 var _jobs := MapJobs.new(2)
+
+
+func share(other: MapCrossings) -> void:
+	_built = other._built
 
 
 ## Puts up every bridge the core's "bridges" lists and takes away those gone.
@@ -52,6 +59,7 @@ func stand(all: Array, lines: Dictionary) -> void:
 	for next: int in _until.keys():
 		if not _wanted.has(next):
 			_let_go(next)
+	_stand_built()
 
 
 func _let_go(next: int) -> void:
@@ -74,7 +82,7 @@ func done(part: Rect2) -> bool:
 func look_at_part(part: Rect2) -> void:
 	for key: int in _wanted:
 		var span: Dictionary = _wanted[key]
-		if _asked.has(key) or not part.grow(200.0).has_point(Vector2(span.line[0], span.line[1])):
+		if _asked.has(key) or _by_cell.has(key) or not part.grow(200.0).has_point(Vector2(span.line[0], span.line[1])):
 			continue
 		_asked[key] = true
 		Models.mesh("bridge_%s" % span.bridge)
@@ -123,11 +131,19 @@ func _process(_delta: float) -> void:
 	if not _jobs.busy():
 		return
 	for one: Array in _jobs.taken():
-		if not _wanted.has(one[0]):
+		if _built.size() > KEPT:
+			_built.clear()
+		_built[one[0]] = [one[1], one[2]]
+	_stand_built()
+
+
+func _stand_built() -> void:
+	for key: int in _wanted:
+		if not _built.has(key) or _by_cell.has(key):
 			continue
-		_let_go(one[0])
-		for part: Array in one[2]:
-			put(one[0], part[0], Transform3D(Basis.IDENTITY, one[1]), part[1], part[2], part[3])
+		_let_go(key)
+		for part: Array in _built[key][1]:
+			put(key, part[0], Transform3D(Basis.IDENTITY, _built[key][0]), part[1], part[2], part[3])
 
 
 func _exit_tree() -> void:

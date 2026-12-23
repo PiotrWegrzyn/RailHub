@@ -20,6 +20,11 @@ const float MOST = 2.6;
 const vec3 GRASS = vec3(0.171, 0.314, 0.056);
 const vec3 LUSH = vec3(0.105, 0.238, 0.042);
 const vec3 DRY = vec3(0.283, 0.347, 0.078);
+const vec3 LITTER = vec3(0.080, 0.105, 0.030);
+const vec3 EARTH = vec3(0.300, 0.250, 0.150);
+
+/// How much of a wood and of a town the ground is under what asks for `turf`.
+uniform vec2 beneath = vec2(0.0);
 
 struct Turf {
 	vec3 colour;
@@ -60,7 +65,30 @@ Turf grown(vec2 p, vec3 land, float lush) {
 	return Turf(land * blade_tint(light), light.x, light.y);
 }
 
+/// Whether the floor of a wood lies there, where so much of the land around is one.
+float woodiness(float share, float wide, float fine) {
+	return smoothstep(0.42, 0.58, share + 0.5 * wide + 0.10 * fine);
+}
+
+/// The same of the trodden ground of a town.
+float troddenness(float share, float wide, float fine) {
+	return 0.55 * share * smoothstep(-0.25, 0.25, wide + 0.4 * fine + 0.1);
+}
+
+vec3 litter(vec2 p) {
+	return LITTER * (0.8 + 0.8 * bumps(p / 2.3));
+}
+
+vec3 earth(vec2 p) {
+	return EARTH * (0.85 + 0.3 * bumps(p / 1.7));
+}
+
 Turf turf(vec2 p) {
+	float wide = clouds(p / 47.0) - 0.47;
+	float fine = bumps(p / 6.0) - 0.5;
 	float lush = lushness(p);
-	return grown(p, meadow_colour(lush), lush);
+	float wood = beneath.x > 0.0 ? woodiness(beneath.x, wide, fine) : 0.0;
+	float trodden = troddenness(beneath.y, wide, fine);
+	vec3 land = mix(mix(meadow_colour(lush), litter(p), wood), earth(p), trodden);
+	return grown(p, land, mix(lush, 0.1, max(wood, trodden)));
 }

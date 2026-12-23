@@ -120,7 +120,7 @@ func _box(kind: String, size: Vector3) -> Mesh:
 func _sow(cell: Vector2i, kind: String) -> void:
 	var field: Dictionary = MapKinds.FIELDS[kind]
 	var i := land.index_of(cell)
-	var key: Variant = [kind, i] if land.streams[i] != 0 else kind
+	var key: Variant = [kind, i, land.bends.get(i)] if land.streams[i] != 0 else kind
 	if not _fields.has(key):
 		_fields[key] = _field(field, land.brooks_of(i))
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
@@ -132,11 +132,33 @@ func _sow(cell: Vector2i, kind: String) -> void:
 		RenderingServer.instance_geometry_set_cast_shadows_setting(shade, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 	if made.has("rows"):
 		put(cell, made.rows, where, MapLayers.PLANTS, false)
+	var way := _stead_way(field)
+	var stead := way * _dry_stead(i, way)
 	if Models.has(field.stead):
-		var way := _stead_way(field)
-		_model(cell, kind, field.stead, where * Transform3D(way, way * STEAD_AT))
+		_model(cell, kind, field.stead, where * Transform3D(way, stead))
 	if field.stead == "barn":
-		named.get_or_add(cell, []).append([kind, where.origin + STEAD_AT + Vector3(0, 14, 0)])
+		named.get_or_add(cell, []).append([kind, where.origin + stead + Vector3(0, 14, 0)])
+
+
+## Where along the back of its field a farmstead stands, off the minor rivers through the cell if it can.
+func _dry_stead(i: int, way: Basis) -> Vector3:
+	var best := STEAD_AT
+	if land.streams[i] == 0:
+		return best
+	var most := -INF
+	for aside: float in [0.0, 6.0, -6.0, 12.0, -12.0, 18.0, -18.0]:
+		var at := STEAD_AT + Vector3(aside, 0.0, 0.0)
+		var spot := Vector2((way * at).x, (way * at).z)
+		if not Geometry2D.is_point_in_polygon(spot * 1.35, land.corners):
+			continue
+		var room := INF
+		for pair: Array in land.brooks_of(i):
+			for n in pair[0].size():
+				room = minf(room, spot.distance_to((pair[0][n] + pair[1][n]) / 2.0))
+		if minf(room, 18.0) > most + 1.0:
+			most = minf(room, 18.0)
+			best = at
+	return best
 
 
 static func _stead_way(field: Dictionary) -> Basis:

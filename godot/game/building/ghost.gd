@@ -17,6 +17,7 @@ func _ready() -> void:
 		add_child(part)
 	_lines.share(map.lines)
 	_guideways.share(map.guideways)
+	_crossings.share(map.crossings)
 	map.view.moved.connect(_look)
 
 

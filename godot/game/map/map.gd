@@ -257,20 +257,20 @@ func _draw_built(cells: Variant) -> void:
 	for one: Dictionary in Core.ask("track_lines", asked.merged({"guideways": true})):
 		guideways.lay(one)
 	var here := {}
-	for one: Dictionary in Core.ask("track_lines", asked):
-		lines.lay(one)
+	var track: Array = Core.ask("track_lines", asked)
+	for one: Dictionary in track:
 		changed[one.cell] = true
 		here[one.cell] = _along(one)
 	var standing: Array = Core.ask("standing", asked)
+	_clear_ground(changed, here, standing)
+	for one: Dictionary in track:
+		lines.lay(one)
 	for one: Dictionary in standing:
-		changed[one.cell] = true
-		here.get_or_add(one.cell, [])
 		if one.what == "building":
 			buildings.stand(one)
 		else:
 			stations.stand(one)
 	crossings.stand(Core.ask("bridges"), lines.lines)
-	_clear_ground(changed, here, standing)
 	names.queue_redraw()
 
 
@@ -278,7 +278,14 @@ func _draw_built(cells: Variant) -> void:
 func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array) -> void:
 	var towns := {}
 	var fields := {}
+	var only_under_rock := {}
+	var beside_water := {}
+	for cell: Vector2i in here:
+		only_under_rock[cell] = here[cell].is_empty()
 	for one: Dictionary in standing:
+		changed[one.cell] = true
+		here.get_or_add(one.cell, [])
+		only_under_rock.erase(one.cell)
 		var middle := Vector2(one.x, one.y) * Core.METRES
 		if one.what == "building":
 			if MapKinds.makes_town(one.kind):
@@ -286,11 +293,14 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array) -> vo
 			elif MapKinds.FIELDS.has(one.kind):
 				fields[one.cell] = true
 			here[one.cell].append([middle, MapKinds.KEEPS_OFF[int(one.space)]])
+			var dry := middle + (Vector2(MapBuildings.STEAD_AT.x, MapBuildings.STEAD_AT.z) if MapKinds.FIELDS.has(one.kind) else Vector2.ZERO)
+			beside_water.get_or_add(one.cell, []).append([dry, MapKinds.DRY[int(one.space)]])
 		else:
 			here[one.cell].append([middle, 30.0])
 	var stale := {}
 	for cell: Vector2i in changed:
-		var stands: bool = here.has(cell) and not (here[cell].is_empty() and lines.lines.has(cell))
+		land.bend_round(land.index_of(cell), beside_water.get(cell, []))
+		var stands: bool = here.has(cell) and not only_under_rock.get(cell, false)
 		if here.has(cell):
 			woods.kept_free[cell] = here[cell]
 		else:
