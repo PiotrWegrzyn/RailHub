@@ -1,0 +1,169 @@
+class_name MapLines
+extends MapThings
+## The track of the map. Each way it runs through a cell is laid once, on a thread of its own, and stood
+## in every cell where it runs so, once it comes into view; till then and from far off a plain band shows it.
+
+const TrackModel := preload("res://game/map/track_model.gd")
+const BAND: Shader = preload("res://game/map/band.gdshader")
+
+## What is laid where: {cell: shape}, the parts of each shape, and the lines of each cell.
+var lines := {}
+var _shape_of := {}
+var _parts := {}
+var _bands := {}
+## The shapes asked to be laid, and those next, the nearest last.
+var _asked := {}
+var _wanted := {}
+var _order := []
+var _jobs := MapJobs.new()
+var _band := ShaderMaterial.new()
+var _bed := ShaderMaterial.new()
+var _stone := StandardMaterial3D.new()
+var _hollow := StandardMaterial3D.new()
+
+
+func _init() -> void:
+	TrackModel.dress()
+	_band.shader = BAND
+	_band.render_priority = 3
+	_bed.shader = BAND
+	_bed.render_priority = 2
+	_bed.set_shader_parameter("colour", Color(0.62, 0.57, 0.48))
+	_bed.set_shader_parameter("more", 1.0)
+	_stone.albedo_color = Color(0.56, 0.53, 0.48)
+	_stone.roughness = 1.0
+	_hollow.albedo_color = Color(0.03, 0.03, 0.03)
+	_hollow.roughness = 1.0
+
+
+## Lets the banks of the track run out into the land's own grass.
+func dress(land: MapLand) -> void:
+	TrackModel.shared.ballast.set_shader_parameter("rough", land.ground.get_shader_parameter("rough"))
+
+
+func forget(cell: Vector2i) -> void:
+	clear(cell)
+	lines.erase(cell)
+	_shape_of.erase(cell)
+	_bands.erase(cell)
+
+
+## Lays a cell's track as the core's "track_lines" gives it.
+func lay(one: Dictionary) -> void:
+	var cell: Vector2i = one.cell
+	forget(cell)
+	lines[cell] = one.pieces
+	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
+	var electric: bool = one.pieces.any(func(piece: Dictionary) -> bool: return piece.electric)
+	var shape := "%s%s" % [one.shape, "e" if electric else ""]
+	_shape_of[cell] = shape
+	var laid := _parts.has(shape)
+	var band := _band_of(one.pieces)
+	for paint: Material in [_bed, _band]:
+		var shown := put(cell, band, where, MapLayers.TRACK_BAND if laid else MapLayers.TRACK_BAND | MapLayers.TRACK_BED, false, paint)
+		_bands.get_or_add(cell, []).append(shown)
+	for piece: Dictionary in one.pieces:
+		if piece.bed == "tunnel":
+			_portals(cell, where, piece)
+	if laid:
+		_stand(cell, shape)
+
+
+## Lays what is not laid yet of the track in a part of the map, in metres, the nearest to its middle first.
+func look_at_part(part: Rect2) -> void:
+	_wanted.clear()
+	var middle := part.get_center()
+	var far := {}
+	for cell: Vector2i in _shape_of:
+		var shape: String = _shape_of[cell]
+		if _parts.has(shape) or _asked.has(shape):
+			continue
+		var at := Core.centre(cell) * Core.METRES
+		if part.has_point(at) and at.distance_to(middle) < far.get(shape, INF):
+			far[shape] = at.distance_to(middle)
+			_wanted[shape] = lines[cell]
+	_order = _wanted.keys()
+	_order.sort_custom(func(a: String, b: String) -> bool: return far[a] > far[b])
+
+
+func _lay_shape(shape: String, pieces: Array) -> Array:
+	var model := TrackModel.new()
+	model.lay_cell(pieces)
+	var parts := model.parts()
+	model.free()
+	return [shape, parts]
+
+
+func _stand(cell: Vector2i, shape: String) -> void:
+	for band: RID in _bands[cell]:
+		RenderingServer.instance_set_layer_mask(band, MapLayers.TRACK_BAND)
+	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
+	for part: Array in _parts[shape]:
+		put(cell, part[0], where, part[2], part[3], part[1])
+
+
+func _process(_delta: float) -> void:
+	while not _order.is_empty() and _jobs.room() > 0:
+		var next: String = _order.pop_back()
+		_asked[next] = true
+		_jobs.start(_lay_shape.bind(next, _wanted[next]))
+	if not _jobs.busy():
+		return
+	for one: Array in _jobs.taken():
+		_parts[one[0]] = one[1]
+		for cell: Vector2i in _shape_of:
+			if _shape_of[cell] == one[0]:
+				_stand(cell, one[0])
+
+
+func _exit_tree() -> void:
+	_jobs.finish()
+	super()
+
+
+func _band_of(pieces: Array) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var index := PackedInt32Array()
+	for piece: Dictionary in pieces:
+		if piece.bed == "tunnel":
+			continue
+		for path: Array in piece.paths:
+			@warning_ignore("integer_division")
+			var many := path.size() / 3
+			for i in many:
+				var at := Vector3(path[3 * i], path[3 * i + 2] + 0.35, path[3 * i + 1])
+				var a := 3 * maxi(i - 1, 0)
+				var b := 3 * mini(i + 1, many - 1)
+				var way := Vector2(path[b] - path[a], path[b + 1] - path[a + 1]).normalized().orthogonal()
+				for side: float in [-1.0, 1.0]:
+					verts.append(at)
+					normals.append(Vector3(way.x, 0, way.y) * side)
+					uvs.append(Vector2(side, 1.6))
+				if i > 0:
+					var n := verts.size()
+					index.append_array([n - 4, n - 3, n - 2, n - 3, n - 1, n - 2])
+	if verts.is_empty():
+		return ArrayMesh.new()
+	return MapLand._mesh(verts, normals, uvs, index)
+
+
+## Plain stone walls where track goes into the rock.
+func _portals(cell: Vector2i, where: Transform3D, piece: Dictionary) -> void:
+	var path: Array = piece.paths[0]
+	var ends := [[0, 3, path.size() - 3], [path.size() - 3, path.size() - 6, 0]]
+	var wide: float = 5.5 * piece.width + 4.0
+	for end: Array in ends:
+		var at := Vector3(path[end[0]], 0, path[end[0] + 1])
+		var inward := (Vector3(path[end[1]], 0, path[end[1] + 1]) - at).normalized()
+		var middle := Vector3.ZERO
+		for k in int(piece.width):
+			var other: Array = piece.paths[k]
+			middle += Vector3(other[end[0]], 0, other[end[0] + 1]) / piece.width
+		var turn := Basis(Vector3.UP.cross(inward), Vector3.UP, inward)
+		for part: Array in [[Vector3(wide, 9.0, 2.5), 1.6, 4.5, _stone], [Vector3(wide - 4.0, 6.2, 0.3), 0.3, 3.1, _hollow]]:
+			var wall := BoxMesh.new()
+			wall.size = part[0]
+			wall.material = part[3]
+			put(cell, wall, where * Transform3D(turn, middle + inward * part[1] + Vector3.UP * part[2]), MapLayers.BODIES)
