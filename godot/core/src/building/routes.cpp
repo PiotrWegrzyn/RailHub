@@ -170,8 +170,8 @@ Planner::Planner(const Land& land, const Constructions& built)
     states_.resize(numbered * STATES);
 }
 
-std::optional<Route> Planner::plan(Cell start, Cell end, const TrackWish& wish) {
-    if (start == end) return std::nullopt;
+Steps<std::optional<Route>> Planner::plan(Cell start, Cell end, TrackWish wish) {
+    if (start == end) co_return std::nullopt;
     if (land_version_ != land_.version) {
         std::fill(ground_known_.begin(), ground_known_.end(), std::uint8_t{0});
         land_version_ = land_.version;
@@ -179,25 +179,29 @@ std::optional<Route> Planner::plan(Cell start, Cell end, const TrackWish& wish) 
     wish_ = wish;
     wish_.electric = wish.electric && !wish.maglev;
     water_bridge_ = wish_.over_water();
-    std::optional<Route> route = plan_one(start, end);
-    if (!route || route->pieces.empty()) return route;
+    auto one = plan_one(start, end);
+    while (one.step()) co_yield 0;
+    std::optional<Route> route = one.finish();
+    if (!route || route->pieces.empty()) co_return route;
     const Grid& grid = land_.grid();
     const auto start_side = side_station(built_, grid, *route, route->pieces.front().track, start);
     const auto end_side = side_station(built_, grid, *route, route->pieces.back().track, end);
-    if (!start_side && !end_side) return route;
+    if (!start_side && !end_side) co_return route;
     const Cell from = start_side.value_or(start), to = end_side.value_or(end);
-    if (from == to) return route;
-    std::optional<Route> into = plan_one(from, to);
-    return into ? into : route;
+    if (from == to) co_return route;
+    auto other = plan_one(from, to);
+    while (other.step()) co_yield 0;
+    std::optional<Route> into = other.finish();
+    co_return into ? into : route;
 }
 
-std::optional<Route> Planner::plan_one(Cell start, Cell end) {
+Steps<std::optional<Route>> Planner::plan_one(Cell start, Cell end) {
     static const double detour = number_of("DETOUR_CELLS");
     const Grid& grid = land_.grid();
     start_ = start;
     end_ = end;
     ++plan_;
-    if (!grid.contains(start) || !grid.contains(end) || !takes(end) || !takes(start)) return std::nullopt;
+    if (!grid.contains(start) || !grid.contains(end) || !takes(end) || !takes(start)) co_return std::nullopt;
     from_ = grid.centre(start);
     to_ = grid.centre(end);
     reach_ = distance(from_, to_) + detour;
@@ -218,13 +222,19 @@ std::optional<Route> Planner::plan_one(Cell start, Cell end) {
         if (std::find(joined.begin(), joined.end(), point) == joined.end()) seeds.push_back({point, true});
 
     const std::vector<int> last = to_station ? std::vector<int>() : joins(end);
-    std::optional<Route> found = search(seeds, last);
-    if (!found && (!last.empty() || (!joined.empty() && !from_station)))
-        found = search(from_station ? free : std::vector<Seed>{{ANYWHERE, false}}, {});
-    return found;
+    auto first = search(seeds, last);
+    while (first.step()) co_yield 0;
+    std::optional<Route> found = first.finish();
+    if (!found && (!last.empty() || (!joined.empty() && !from_station))) {
+        auto again = search(from_station ? free : std::vector<Seed>{{ANYWHERE, false}}, {});
+        while (again.step()) co_yield 0;
+        found = again.finish();
+    }
+    co_return found;
 }
 
-std::optional<Route> Planner::search(const std::vector<Seed>& seeds, const std::vector<int>& joins) {
+Steps<std::optional<Route>> Planner::search(std::vector<Seed> seeds, std::vector<int> joins) {
+    constexpr std::uint32_t AT_ONCE = 512;  // states looked at between two stops
     struct Reached {
         double guess;
         std::uint32_t order, key;
@@ -243,7 +253,8 @@ std::optional<Route> Planner::search(const std::vector<Seed>& seeds, const std::
         states_[key] = {0.0, NOWHERE, search_, 0};
         if (seed.only_along) along |= Bits{1} << seed.point;
     }
-    while (!frontier.empty()) {
+    for (std::uint32_t looked = 1; !frontier.empty(); ++looked) {
+        if (looked % AT_ONCE == 0) co_yield 0;
         const std::uint32_t key = frontier.top().key;
         frontier.pop();
         if (states_[key].done == search_) continue;
@@ -254,7 +265,7 @@ std::optional<Route> Planner::search(const std::vector<Seed>& seeds, const std::
             if (ways_in_ != 0 && !(ways_in_ >> entry & 1)) continue;
             std::optional<int> out = join(static_cast<int>(entry), joins);
             if (!out && came_along(key)) out = run_on(static_cast<int>(entry));
-            if (joins.empty() || out) return route(key, out);
+            if (joins.empty() || out) co_return route(key, out);
             continue;
         }
         const Leaving& leaving = leave(index);
@@ -282,7 +293,7 @@ std::optional<Route> Planner::search(const std::vector<Seed>& seeds, const std::
             frontier.push({total + left, order++, next_key});
         });
     }
-    return std::nullopt;
+    co_return std::nullopt;
 }
 
 // How far a cell is from the end as the crow flies, taken as the guess of what is left to pay from

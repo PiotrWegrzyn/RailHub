@@ -2,8 +2,10 @@ class_name MapLines
 extends MapThings
 ## The track of the map. Each way it runs through a cell is laid once, on a thread of its own, and stood
 ## in every cell where it runs so, once it comes into view; till then and from far off a plain band shows it.
+## One of these holds what has rails, another the guideways of maglevs.
 
 const TrackModel := preload("res://game/map/track_model.gd")
+const GuidewayModel := preload("res://game/map/guideway_model.gd")
 const BAND: Shader = preload("res://game/map/band.gdshader")
 
 ## What is laid where: {cell: shape}, the parts of each shape, and the lines of each cell.
@@ -11,6 +13,10 @@ var lines := {}
 var _shape_of := {}
 var _parts := {}
 var _bands := {}
+## The cells each shape still has to be stood in once it is laid.
+var _unstood := {}
+var _guided := false
+var _land: MapLand
 ## The shapes asked to be laid, and those next, the nearest last.
 var _asked := {}
 var _wanted := {}
@@ -24,8 +30,11 @@ var _stone := StandardMaterial3D.new()
 var _hollow := StandardMaterial3D.new()
 
 
-func _init() -> void:
+func _init(guided := false) -> void:
+	_guided = guided
 	TrackModel.dress()
+	GuidewayModel.prepare()
+	MapStops.prepare()
 	_band.shader = BAND
 	_band.render_priority = 3
 	_bed.shader = BAND
@@ -34,6 +43,9 @@ func _init() -> void:
 	_bed.set_shader_parameter("near_colour", Color(0.45, 0.41, 0.35))
 	_bed.set_shader_parameter("more", 1.0)
 	_bed.set_shader_parameter("wider", 0.9)
+	if guided:
+		_band.set_shader_parameter("colour", Color(0.58, 0.58, 0.57))
+		_band.set_shader_parameter("near_colour", Color(0.72, 0.71, 0.69))
 	_stone.albedo_color = Color(0.56, 0.53, 0.48)
 	_stone.roughness = 1.0
 	_hollow.albedo_color = Color(0.03, 0.03, 0.03)
@@ -45,9 +57,18 @@ func share(other: MapLines) -> void:
 	_parts = other._parts
 
 
-## Lets the banks of the track run out into the land's own grass.
+## Lets the banks of the track run out into the ground of its land.
 func dress(land: MapLand) -> void:
-	TrackModel.shared.ballast.set_shader_parameter("rough", land.ground.get_shader_parameter("rough"))
+	_land = land
+	for one: String in ["ballast", "ballast_in_wood", "ballast_in_town"]:
+		TrackModel.shared[one].set_shader_parameter("rough", land.ground.get_shader_parameter("rough"))
+
+
+func _paint_in(cell: Vector2i, paint: Material) -> Material:
+	if _land == null or paint != TrackModel.shared.ballast:
+		return paint
+	var i := _land.index_of(cell)
+	return TrackModel.shared.ballast_in_town if _land.town[i] else TrackModel.shared.ballast_in_wood if _land.lands[i].r > 0.5 else paint
 
 
 func forget(cell: Vector2i) -> void:
@@ -55,6 +76,8 @@ func forget(cell: Vector2i) -> void:
 	lines.erase(cell)
 	_shape_of.erase(cell)
 	_bands.erase(cell)
+	for shape: String in _unstood:
+		_unstood[shape].erase(cell)
 
 
 ## Lays a cell's track as the core's "track_lines" gives it.
@@ -63,8 +86,7 @@ func lay(one: Dictionary) -> void:
 	forget(cell)
 	lines[cell] = one.pieces
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
-	var electric: bool = one.pieces.any(func(piece: Dictionary) -> bool: return piece.electric)
-	var shape := "%s%s" % [one.shape, "e" if electric else ""]
+	var shape: String = one.shape
 	_shape_of[cell] = shape
 	var laid := _parts.has(shape)
 	_ahead = _ahead or not laid
@@ -77,6 +99,8 @@ func lay(one: Dictionary) -> void:
 			_portals(cell, where, piece)
 	if laid:
 		_stand(cell, shape)
+	else:
+		_unstood.get_or_add(shape, []).append(cell)
 
 
 ## Lays what is not laid yet of the track in a part of the map, in metres, the nearest to its middle first.
@@ -112,6 +136,8 @@ func _lay_ahead() -> void:
 
 
 func _lay_shape(shape: String, pieces: Array) -> Array:
+	if _guided:
+		return [shape, GuidewayModel.parts(pieces)]
 	var model := TrackModel.new()
 	model.lay_cell(pieces)
 	var parts := model.parts()
@@ -124,7 +150,7 @@ func _stand(cell: Vector2i, shape: String) -> void:
 		RenderingServer.instance_set_layer_mask(band, MapLayers.TRACK_BAND)
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
 	for part: Array in _parts[shape]:
-		put(cell, part[0], where, part[2], part[3], part[1])
+		put(cell, part[0], where, part[2], part[3], _paint_in(cell, part[1]))
 
 
 func _process(_delta: float) -> void:
@@ -133,13 +159,23 @@ func _process(_delta: float) -> void:
 		_ask(next, _wanted[next])
 	if _ahead and _order.is_empty() and MapJobs.under_way == 0:
 		_lay_ahead()
-	if not _jobs.busy():
-		return
-	for one: Array in _jobs.taken():
-		_parts[one[0]] = one[1]
-		for cell: Vector2i in _shape_of:
-			if _shape_of[cell] == one[0]:
-				_stand(cell, one[0])
+	if _jobs.busy():
+		for one: Array in _jobs.taken():
+			_parts[one[0]] = one[1]
+	# what another laid is stood here too
+	for shape: String in _unstood.keys():
+		if _parts.has(shape):
+			for cell: Vector2i in _unstood[shape]:
+				_stand(cell, shape)
+			_unstood.erase(shape)
+
+
+## Whether all the track in a part of the map, in metres, stands.
+func done(part: Rect2) -> bool:
+	for cell: Vector2i in _shape_of:
+		if not _parts.has(_shape_of[cell]) and part.has_point(Core.centre(cell) * Core.METRES):
+			return false
+	return true
 
 
 func _exit_tree() -> void:
@@ -178,6 +214,7 @@ func _band_of(pieces: Array) -> ArrayMesh:
 ## Plain stone walls where track goes into the rock.
 func _portals(cell: Vector2i, where: Transform3D, piece: Dictionary) -> void:
 	var path: Array = piece.paths[0]
+	var up: float = path[2]
 	var ends := [[0, 3, path.size() - 3], [path.size() - 3, path.size() - 6, 0]]
 	var wide: float = 5.5 * piece.width + 4.0
 	for end: Array in ends:
@@ -188,7 +225,7 @@ func _portals(cell: Vector2i, where: Transform3D, piece: Dictionary) -> void:
 			var other: Array = piece.paths[k]
 			middle += Vector3(other[end[0]], 0, other[end[0] + 1]) / piece.width
 		var turn := Basis(Vector3.UP.cross(inward), Vector3.UP, inward)
-		for part: Array in [[Vector3(wide, 9.0, 2.5), 1.6, 4.5, _stone], [Vector3(wide - 4.0, 6.2, 0.3), 0.3, 3.1, _hollow]]:
+		for part: Array in [[Vector3(wide, up + 9.0, 2.5), 1.6, (up + 9.0) / 2.0, _stone], [Vector3(wide - 4.0, 6.2, 0.3), 0.3, up + 3.1, _hollow]]:
 			var wall := BoxMesh.new()
 			wall.size = part[0]
 			wall.material = part[3]

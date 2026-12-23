@@ -28,15 +28,47 @@ private:
     std::uint64_t held_ = 0xCBF29CE484222325ull;
 };
 
-Value lines_of(Lines& lines, Cell cell) {
+// What stands across the rails where a piece ends: "" where track goes on or trains cross over to another
+// platform there, and where several end at one point on all but the widest, the straightest of those.
+std::string stop_across(const Constructions& built, const Grid& grid, const Stations& stations, const std::vector<Lanes>& here,
+                        std::size_t which, std::size_t end, bool guideway) {
+    const auto open_at = [](const Lanes& one, int point) {
+        return (one.open[0] && one.piece.ends[0] == point) || (one.open[1] && one.piece.ends[1] == point);
+    };
+    const auto rank = [&](const Lanes& one) {
+        return std::pair(-static_cast<int>(one.piece.width), grid.track_turn(one.piece.ends[0], one.piece.ends[1]));
+    };
+    const Track& piece = here[which].piece;
+    const int point = piece.ends[end];
+    if (!here[which].open[end]) return "";
+    for (std::size_t other = 0; other < here.size(); ++other)
+        if (other != which && open_at(here[other], point) && std::pair(rank(here[other]), other) < std::pair(rank(here[which]), which)) return "";
+    const std::optional<Cell> main = built.main_station(piece.cell);
+    const Cell beyond = grid.track_exit(piece.cell, point).cell;
+    if (main && std::ranges::count(grid.neighbours(piece.cell), beyond) > 0 && built.main_station(beyond) == main) return "";
+    if (guideway) return "guideway";
+    constexpr int BENT_RAILS_FROM = 3;
+    return main && stations.level(*main) >= BENT_RAILS_FROM ? "rails" : "sleepers";
+}
+
+Value lines_of(Lines& lines, const Constructions& built, const Grid& grid, const Stations& stations, Cell cell, bool guideways) {
     Shape shape;
     List pieces;
-    for (const Lanes& one : lines.at(cell)) {
+    const std::vector<Lanes> here = lines.at(cell);
+    for (std::size_t which = 0; which < here.size(); ++which) {
+        const Lanes& one = here[which];
         shape.mix(static_cast<std::uint64_t>(one.piece.width));
         shape.mix(one.open[0] ? 5 : 3);
         shape.mix(one.open[1] ? 5 : 3);
         shape.mix(static_cast<std::uint64_t>(one.piece.bed));
-        List paths;
+        List paths, stops, wired;
+        for (std::size_t end = 0; end < 2; ++end) {
+            const std::string stop = stop_across(built, grid, stations, here, which, end, guideways);
+            stops.push_back(stop);
+            wired.push_back(one.piece.electric && lines.wired_on(one.piece, one.piece.ends[end]));
+            shape.mix(stop.size());
+            shape.mix(one.piece.electric ? wired.back().truth() ? 11 : 7 : 1);
+        }
         for (const Path3& path : one.paths) {
             Floats spots;
             for (const Spot3& spot : path)
@@ -45,12 +77,21 @@ Value lines_of(Lines& lines, Cell cell) {
                 for (const double part : {spot.x, spot.y, spot.up}) shape.add(part);
             paths.push_back(std::move(spots));
         }
+        // How many tracks on rails its piers have to stand clear of.
+        int over = 0;
+        if (guideways)
+            for (const Track& piece : built.track_at(cell))
+                if (piece.rails) over = std::max(over, static_cast<int>(piece.width));
+        shape.mix(static_cast<std::uint64_t>(over));
         pieces.push_back(Dict{{"ends", List{one.piece.ends[0], one.piece.ends[1]}},
                               {"width", static_cast<int>(one.piece.width)},
                               {"bed", name_of(one.piece.bed)},
                               {"electric", one.piece.electric},
+                              {"wired_on", wired},
                               {"open", List{one.open[0], one.open[1]}},
+                              {"stops", stops},
                               {"lifted", one.lifted},
+                              {"over", over},
                               {"paths", paths}});
     }
     if (pieces.empty()) return {};
@@ -73,6 +114,7 @@ Value stop_of(const Constructions& built, const Land& land, const Stations& stat
         one.set("station", annex->station);
         one.set("facility", name_of(annex->facility));
         one.set("level", annex->level);
+        one.set("sand_tower", annex->sand_tower);
     }
     if (built.is_stop(cell)) {
         const Ends ends = built.station_ends(cell);
@@ -157,10 +199,11 @@ void Works::enter_drawn(Api& api) {
         return found;
     });
     api.question("track_lines", [this, over](const Args& args) -> Value {
-        Lines lines(game_.built, game_.land, args.truth("guideways"));
+        const bool guideways = args.truth("guideways");
+        Lines lines(game_.built, game_.land, guideways);
         List found;
         over(args, [&](Cell cell) {
-            if (Value one = lines_of(lines, cell)) found.push_back(std::move(one));
+            if (Value one = lines_of(lines, game_.built, game_.land.grid(), stations_, cell, guideways)) found.push_back(std::move(one));
         });
         return found;
     });
@@ -193,17 +236,18 @@ void Works::enter_planned(Api& api) {
     api.question("planned", [this](const Args& args) -> Value {
         const std::optional<Planned> plan = planned(args);
         if (!plan) return {};
-        Lines lines(plan->built, game_.land, args.truth("maglev"));
+        const bool guideways = args.truth("maglev");
+        Lines lines(plan->built, game_.land, guideways);
         List laid, standing;
         for (const Cell cell : plan->cells) {
-            if (Value one = lines_of(lines, cell)) laid.push_back(std::move(one));
+            if (Value one = lines_of(lines, plan->built, game_.land.grid(), stations_, cell, guideways)) laid.push_back(std::move(one));
             if (Value stop = stop_of(plan->built, game_.land, stations_, cell)) standing.push_back(std::move(stop));
         }
         List bridges;
         for (const Span& span : lines.spans())
             if (std::any_of(span.cells.begin(), span.cells.end(), [&](Cell one) { return plan->cells.contains(one); }))
                 bridges.push_back(as_value(span));
-        return Dict{{"lines", laid}, {"standing", standing}, {"bridges", bridges}};
+        return Dict{{"lines", laid}, {"guideways", guideways}, {"standing", standing}, {"bridges", bridges}};
     });
     // How far a station reaches, or one built in a cell would, cell by cell as in Civilization.
     api.question("reach", [this](const Args& args) -> Value {

@@ -37,6 +37,11 @@ func clear_all() -> void:
 		clear(cell)
 
 
+## Whether all that belongs in a part of the map, in metres, stands there.
+func done(_part: Rect2) -> bool:
+	return true
+
+
 func cells() -> Array:
 	return _by_cell.keys()
 
