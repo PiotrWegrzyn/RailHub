@@ -65,8 +65,7 @@ func foot(ui: Rows) -> void:
 	var line := ui.row({"gap": 10})
 	if board == "demand":
 		line.button("%s  Production" % Icons.ARROW_LEFT, func() -> void: board = "supply", {"tip": "Back to the supply cards, to pick others"})
-	line.text("The game waits until you pick%sno tile more than %d levels above the lowest on its board" % [Words.DOT, Told.words().most_apart], "muted small", {"stand": "middle", "wrap": true})
-	line.text("The picks go up on 1 January %d" % _told.choosing, "muted", {"stand": "middle"})
+	line.text("Paused until you pick%spicks go up on 1 January %d%sno tile more than %d levels above the lowest on its board" % [Words.DOT, _told.choosing, Words.DOT, Told.words().most_apart], "muted small", {"stand": "middle", "wrap": true})
 	line.button("Confirm", _confirm, {"look": "Main", "off": not _told[board].can_confirm, "name": "confirm_cards", "width": 170,
 		"tip": "" if _told[board].can_confirm else "Pick your cards first"})
 
@@ -75,11 +74,13 @@ func _confirm() -> void:
 	if board == "supply":
 		board = "demand"
 	elif stage.act("confirm_cards").get("ok", false):
+		board = "supply"
 		close()
 
 
+## Its keys work while no dialog or other window lies over it.
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.pressed or event.echo or not is_processing():
+	if not event.pressed or event.echo or not is_processing() or not is_ancestor_of(stage.on_top(rect().get_center())):
 		return
 	if _choosing and event.keycode in [KEY_ENTER, KEY_KP_ENTER] and _told[board].can_confirm:
 		_confirm()

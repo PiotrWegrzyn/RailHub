@@ -171,7 +171,7 @@ func _fill_head() -> void:
 	for button in told.get("buttons", []):
 		ui.knob(button[0], button[2], {"tip": button[1]})
 	if closes:
-		ui.knob(Icons.TIMES, close, {"tip": "Close (Esc)"})
+		ui.knob(Icons.TIMES, close, {"tip": "Close (Esc)" if escapes else "Close"})
 	ui.done()
 
 

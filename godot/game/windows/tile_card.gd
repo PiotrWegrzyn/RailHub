@@ -258,8 +258,9 @@ func _has_odds() -> bool:
 	return data.card.get("odds", {}).size() > 1
 
 
+## Under the end of the title, clear of it on a small card too.
 func _odds_at() -> Vector2:
-	return Vector2(size.x - 17.0, _body().position.y + 34.0 * _grown())
+	return Vector2(size.x - 17.0, _body().position.y + maxf(34.0 * _grown(), 17.0 * _grown() + 14.0))
 
 
 func tip_at(where: Vector2) -> Variant:
@@ -314,7 +315,8 @@ func _tell_odds(ui: Rows) -> void:
 		all += odds[kind]
 		if odds[kind] <= 0:
 			none.append(kind)
-	ui.text("Level %d puts one of these up by chance" % (_level() + 1), "bronze bold")
+	if data.card.has("puts_up"):
+		ui.text("Level %d puts up %d, drawn by these odds" % [_level() + 1, data.card.puts_up], "bronze bold")
 	var kinds := odds.keys()
 	kinds.sort_custom(func(a: String, b: String) -> bool: return odds[a] > odds[b])
 	var grid := ui.grid(2, {"gap": 6})
