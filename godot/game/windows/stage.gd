@@ -28,6 +28,8 @@ signal visited(cell: Variant)
 signal left
 ## The player wants a save loaded in place of this game.
 signal load_wanted(name_: String)
+## The player buys a lot of land beside the map.
+signal land_wanted(lot: Variant)
 
 ## The windows by the names they are opened by.
 const WINDOWS := {
