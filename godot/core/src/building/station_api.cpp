@@ -85,6 +85,7 @@ void Works::enter_stations(Api& api) {
             if (const auto why = unpaid(stations_.raise_price(station, era()), "station upgrades")) return *why;
             stations_.raise(station);
             for (const Cell cell : game_.built.station_cells(station)) game_.built.touch(cell);
+            game_.tell([&](Module& part) { part.station_raised(station); });
             return done();
         });
     });
