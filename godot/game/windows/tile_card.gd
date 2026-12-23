@@ -315,8 +315,7 @@ func _tell_odds(ui: Rows) -> void:
 		all += odds[kind]
 		if odds[kind] <= 0:
 			none.append(kind)
-	if data.card.has("puts_up"):
-		ui.text("Level %d puts up %d, drawn by these odds" % [_level() + 1, data.card.puts_up], "bronze bold")
+	ui.text("Level %d puts up %d, drawn by these odds" % [_level() + 1, data.card.puts_up], "bronze bold")
 	var kinds := odds.keys()
 	kinds.sort_custom(func(a: String, b: String) -> bool: return odds[a] > odds[b])
 	var grid := ui.grid(2, {"gap": 6})

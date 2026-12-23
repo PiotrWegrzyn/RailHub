@@ -353,15 +353,7 @@ func _worth(good: String, amount: float) -> float:
 func _months(place: Vector2i) -> Array:
 	var found: Array = []
 	for cell in near(place):
-		if Answers.knows("moved"):
-			found.append_array(_ask("moved", {"station": cell}))
-			continue
-		var last := {"unloaded": {}, "at_once": {}, "handed": {}}
-		for row: Dictionary in _ask("station", {"station": cell}).traffic:
-			for way: String in last:
-				if row[way][0] > 0.0:
-					last[way][row.good] = row[way][0]
-		found.append(last)
+		found.append_array(_ask("moved", {"station": cell}))
 	return found
 
 
@@ -399,8 +391,6 @@ func _earned_by(month: Dictionary, good: String) -> float:
 
 ## How much beer the marked brewery handed out last month.
 func _brewed() -> float:
-	if not Answers.knows("cell"):
-		return 0.0
 	for each: Dictionary in _ask("cell", {"cell": book().cells.brewery}).buildings:
 		for made: Dictionary in each.get("gave", []):
 			if each.kind == "brewery" and made.good == "beer":
