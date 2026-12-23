@@ -19,11 +19,11 @@ func place(screen: Vector2, box: Vector2) -> Vector2:
 
 func refresh() -> void:
 	super()
-	stage.outline(note.told.stations.reduce(func(cells: Array, one: Dictionary) -> Array: return cells + one.cells, []) if note.kind == "month" else [])
+	stage.outline(note.told.stations.reduce(func(cells: Array, one: Dictionary) -> Array: return cells + one.cells, []) if note.kind == "month" else [], false)
 
 
 func close() -> void:
-	stage.outline([])
+	stage.outline([], false)
 	super()
 
 

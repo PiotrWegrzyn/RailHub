@@ -11,6 +11,8 @@ const NoteCard := preload("note_card.gd")
 const WIDE := 262.0
 const GAP := 6.0
 const MARGIN := 10.0
+## How far down the button over the cards stands, clear of the compass, and how tall it is.
+const TOP := 110.0
 const CLEAR := 28.0
 const MOST := 5
 const KEPT := 24
@@ -100,7 +102,7 @@ func refresh() -> void:
 	_clear.visible = not notes.is_empty()
 	_clear.reset_size()
 	var right: float = size.x - stage.kept_right - MARGIN
-	var y: float = 54.0
+	var y := TOP
 	_clear.position = Vector2(right - _clear.size.x, y)
 	y += CLEAR + GAP
 	var foot: float = (stage.corner.top() if stage.corner != null else size.y) - PLATE - GAP
