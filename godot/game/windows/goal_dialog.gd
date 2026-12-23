@@ -28,7 +28,7 @@ func build(ui: Rows) -> void:
 
 
 func _told() -> void:
-	Answers.act("goal_news_read")
+	Answers.act("read_news")
 	news = {}
 	close()
 
@@ -42,5 +42,5 @@ func close() -> void:
 	if news.get("ends_game", false):
 		stage.left.emit()
 	elif not news.is_empty():
-		Answers.act("goal_news_read")
+		Answers.act("read_news")
 	super()

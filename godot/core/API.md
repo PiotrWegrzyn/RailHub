@@ -54,6 +54,17 @@ In C++ `game.module<Trade>()` (`trade/trade.hpp`) keeps what each station holds 
 (`demand`), its town (`town_of`, `same_town`), what goods earn there, the ports and the shares; `trade/making.hpp`
 says what one building makes of given goods and how satisfied it is.
 
+A `flow` is {`good`, `amount` (held now, or still wanted), `most` (what the buildings around could make or want in a
+month), `car` (what a car carries), `average` (a month's, over the last three), `last` (last month's), `room` (what the
+station can hold), `met` (true for a need)}. Samples of every ⏳ answer of the windows, from real games of 1868 and
+1968, are in `game/windows/samples/early` and `late`; `tools/godot/asked/` reads them from the Python game.
+
+| Name | Takes | Gives |
+|---|---|---|
+| ⏳ `station` | `station` | the station's window: `name`, `level`, `most_level`, `joined`, `town`, `town_shared_with`, `gives`, `gathers`, `cars`, `storage_adds`, `storage_price`, `upgrade_price`, `move_price`, `platforms_left`, `upkeep`, `facilities`, `shed` (as `station_places`), `trains` [{`id`, `name`}], `hands_to` [{`kind`, `count`, `points`, `each`}], `supply` and `demand` [flow], `traffic` [{`good`, `supply` (flow), `needs` [flow], and a list of months each, the running one last: `came`, `unloaded`, `stored`, `at_once`, `handed`, `loaded`}] |
+| ⏳ `stations` | | every station for the lists and the maps: [{`cell`, `at` (x, y of its middle), `name`, `level`, `cars`, `supply` [flow], `demand` [flow]}] |
+| ⏳ `marks` | `good` | where a good is wanted and comes from: [{`cell` (a station's), `wanted`, `comes`}] a month |
+
 ## Building and clearing
 
 The player's stations, in C++ `game.module<Works>().stations()` (`building/stations.hpp`): name, level, storage,
@@ -81,3 +92,39 @@ A quote is {`price` or null, `site`: how much of it clears the cell, `problem`: 
 station or a facility, `moved`: buildings moved aside or taken down, `angering`: how many of them anger people, `affordable`}.
 
 ## Trains and schedules
+
+A train and a schedule go by their `id`, a stop and a car by their number from 0. `carries` is [{`goods`, `cars`}]: how
+many cars for one good or for any of up to three.
+
+| Name | Takes | Gives |
+|---|---|---|
+| ⏳ `trains` | | `trains`: [{`id`, `title`, `engine`, `look` (which of its engine's looks it wears, 0 its own), `category` ("express", "local", "cargo" or ""), `schedule`, `schedule_title`, `doing` (one line: where it runs to or why it stands), `stuck`, `cars` [car], `last_round` (what it earned, or null), `tonnes`, `most_tonnes`, `calls_cells`, `resale`, `upgrades` {engine: price}}], and `upgrade_all` {engine: {`trains`, `price`, `least`}}. A car is {`good`, `goods` (of a car for several, else []), `load`, `capacity`, `tonnes`, `dining`, `gathering` [[good, held, needed]] while it waits for enough of one, `waited_for`, `stays`} |
+| ⏳ `train` | `train` | one: `id`, `title`, `label` (the player's own name for it or ""), `engine`, `look`, `category`, `schedule`, `schedule_title`, `status`, `warning`, `running`, `first`, `takes_up_later`, `onward` (the next stop's name), `cars` (each with its `worth` there), `tonnes`, `most_tonnes`, `speed_share`, `full_speed_share`, `resale`, `ride` {`cells`, `cargo`, `fuel`, `loaded`, `loaded_cars`, `empty`, `empty_cars`, `net`} or null, `upkeep` {`stations`, `track`, `crews`}, `current_stop` (or -1), `stops` [{`cell`, `name`, `onward`, `refuel_only`, `cars` (carries), `locked`}] |
+| ⏳ `schedules` | | [{`id`, `title`, `problem`, `trains`, `stops`, `carries`, `last_rounds` (or null)}] |
+| ⏳ `schedule` | `schedule`, `generation` (of the cars to be added, 0 the newest) | `id`, `title`, `label`, `problem`, `by_hand` (refuelling), `tank`, `engine` (its weakest), `trains` [id], `most_cars`, `places`, `generation` (the newest), `stops`: [{`cell`, `name`, `onward`, `before`, `refuel_only`, `auto`, `warning`, `cars` [{`goods`, `generation`, `capacity`, `tonnes`, `waits`}], `tonnes`, `taken` [{`engine`, `cars`}], `last_ride` (or null), `supplies` [flow], `offers` [{`flow`, `waiting`, `gathered`, `by_train`, `goes_back`, `wanted`, `monthly_want`, `pay`, `tonnes`, `mixes`}], `wants` [{`flow`, `left`}]}] |
+| ⏳ `engines` | | `on_sale` [engine], `newest` [{`kind`, `engines`}] (the two newest of each line), `wagon_era` |
+| ⏳ `would_stand` | `schedule`, `engine` | why a train behind it couldn't run the schedule, or "" |
+| ⏳ `route` | `schedule` or `train` | what the paper map shows: `runs` [[x, y, …] in cell units], `running` [{`at`, `facing`}], `standing` [{`cell`, `trains`}] |
+| ⏳ act `new_schedule` | | also gives `schedule` |
+| ⏳ act `rename_schedule` | `schedule`, `label` ("" for its stations' name) | |
+| ⏳ act `delete_schedule` | `schedule` | refused while trains run it |
+| ⏳ act `join_schedule` | `train`, `schedule` | after its round |
+| ⏳ act `hold_schedule` | `schedule`, or "" to let go | its trains wait at their stops while the player changes it |
+| ⏳ act `set_refuelling` | `schedule`, `by_hand` | |
+| ⏳ act `add_stop` | `schedule`, `cell` | |
+| ⏳ act `remove_stop` | `schedule`, `stop` | |
+| ⏳ act `move_stop` | `schedule`, `from`, `to` | |
+| ⏳ act `set_refuel_only` | `schedule`, `stop`, `on` | |
+| ⏳ act `add_car` | `schedule`, `stop`, `good`, `generation` (0 the newest) | |
+| ⏳ act `copy_car`, `remove_car` | `schedule`, `stop`, `car` | |
+| ⏳ act `move_car` | `schedule`, `stop`, `from`, `to` | |
+| ⏳ act `clear_cars` | `schedule`, `stop` | |
+| ⏳ act `take_too`, `take_off` | `schedule`, `stop`, `car`, `good` | a car for one good more or less |
+| ⏳ act `wait_for_car` | `schedule`, `stop`, `car`, `on` | |
+| ⏳ act `wait_for_all` | `schedule`, `stop`, `on` | |
+| ⏳ act `buy_train` | `engine`, `schedule` | also gives `train` |
+| ⏳ act `sell_trains` | `trains` | |
+| ⏳ act `go_first` | `train` | |
+| ⏳ act `rename_train` | `train`, `label` ("" for its own name) | |
+| ⏳ act `swap_engine` | `trains`, `engine` | as many as the cash allows |
+| ⏳ act `swap_all_engines` | `engine` | every train of its line with an older one |

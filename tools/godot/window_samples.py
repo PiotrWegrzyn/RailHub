@@ -16,9 +16,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(Path(__file__).parent)]
 
-from asked import QUESTIONS, Asked  # noqa: E402
+from asked import QUESTIONS, Asked
 
-from railroads.saves import MAGIC, unpickled  # noqa: E402
+from railroads.saves import MAGIC, unpickled
 
 OUT = ROOT / "godot" / "game" / "windows" / "samples"
 GAMES = ("early", "late")

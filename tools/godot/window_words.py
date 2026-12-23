@@ -13,11 +13,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from railroads.newgame import EARLIEST_START_YEAR  # noqa: E402
-from railroads.settings import MapChoice  # noqa: E402
-from railroads.sim.clock import END_YEAR, HISTORY_START, START_YEAR  # noqa: E402
-from railroads.sim.company import START_CASHES, TARGETS, Difficulty  # noqa: E402
-from railroads.sim.facilities import (  # noqa: E402
+from railroads.newgame import EARLIEST_START_YEAR
+from railroads.settings import MapChoice
+from railroads.sim.clock import END_YEAR, HISTORY_START, START_YEAR
+from railroads.sim.company import START_CASHES, TARGETS, Difficulty
+from railroads.sim.facilities import (
     BY_SHED,
     LEVEL,
     PLACED,
@@ -26,15 +26,15 @@ from railroads.sim.facilities import (  # noqa: E402
     SHED_STALLS,
     USES,
 )
-from railroads.sim.ladders import POINTS, Points, gives  # noqa: E402
-from railroads.sim.level_perks import era_brings  # noqa: E402
-from railroads.sim.railway import PLATFORM_REACH, REACH_LEVEL  # noqa: E402
-from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP  # noqa: E402
-from railroads.sim.tilemap import Relief, Temperature, Terrain, Tile, Vegetation  # noqa: E402
-from railroads.sim.tiles import ERAS  # noqa: E402
-from railroads.tutorial.steps import CHAPTERS  # noqa: E402
-from railroads.ui.biomes import biome_of  # noqa: E402
-from railroads.ui.main_menu import (  # noqa: E402
+from railroads.sim.ladders import POINTS, Points, gives
+from railroads.sim.level_perks import era_brings
+from railroads.sim.railway import PLATFORM_REACH, REACH_LEVEL
+from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP
+from railroads.sim.tilemap import Relief, Temperature, Terrain, Tile, Vegetation
+from railroads.sim.tiles import ERAS
+from railroads.tutorial.steps import CHAPTERS
+from railroads.ui.biomes import biome_of
+from railroads.ui.main_menu import (
     BANKRUPTCY_NOTE,
     MOST_CASH,
     SEEDS,
@@ -42,7 +42,7 @@ from railroads.ui.main_menu import (  # noqa: E402
     map_note,
     maps_by_level,
 )
-from railroads.ui.station_window import FACILITIES_HELP, FACILITY_EFFECTS  # noqa: E402
+from railroads.ui.station_window import FACILITIES_HELP, FACILITY_EFFECTS
 
 OUT = ROOT / "godot" / "game" / "windows" / "data" / "words.json"
 
