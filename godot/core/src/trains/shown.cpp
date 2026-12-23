@@ -30,6 +30,15 @@ double coupling() {
     return found;
 }
 
+// Whether a car runs in the look of the engine ahead of it, as those of high-speed trains do.
+bool in_its_look(const Engine& engine, const std::string& look, const Car& car, int generation) {
+    if (!car.dining && car.good != Good::PASSENGERS && car.good != Good::MAIL) return false;
+    if (engine.maglev()) return true;
+    const List& looks = table("windows", "COACHES").list();
+    return generation >= table("windows", "COACHES_FROM").integer() &&
+           std::any_of(looks.begin(), looks.end(), [&](const Value& one) { return one.text() == look; });
+}
+
 }  // namespace
 
 Shown::Shown(Trains& trains)
@@ -116,16 +125,24 @@ const Shown::Body& Shown::body(const Train& train) {
     for (const Value& one : parts)
         if (one.list()[0].text() != "tail") part(one, index++);
     const std::vector<Car>& cars = train.cars();
-    for (std::size_t k = static_cast<std::size_t>(engine.own_cars); k < cars.size(); ++k) {
+    const std::size_t first = static_cast<std::size_t>(engine.own_cars);
+    for (std::size_t k = first; k < cars.size(); ++k) {
         const Car& car = cars[k];
         const int generation = car.built_as(engine);
+        const bool coach = in_its_look(engine, name, car, generation);
+        const char* place = k == first ? "first" : k + 1 == cars.size() ? "last" : "middle";
         const Good good = car.dining ? Good::PASSENGERS : car.good;
         const double length = car_length(good, generation, engine.maglev()) * CELL_METRES - coupling();
         const std::string shown = car.dining ? "dining" : std::string(name_of(car.good));
-        const std::string key = "car/" + shown + "/" + std::to_string(generation) + (engine.maglev() ? "/" + name : "");
+        const std::string key = "car/" + shown + "/" + std::to_string(generation) + (coach ? "/" + name + "/" + place : "");
         const auto car_look = [&](bool full) {
-            return look(key + (full ? "/full" : "/empty"), Dict{{"part", "car"}, {"good", shown}, {"generation", generation},
-                                                                {"full", full}, {"maglev", engine.maglev()}, {"length", length}});
+            Dict about = {{"part", "car"}, {"good", shown}, {"generation", generation}, {"full", full}, {"length", length}};
+            if (coach) {
+                about.set("engine", engine.name);
+                about.set("look", name);
+                about.set("place", place);
+            }
+            return look(key + (full ? "/full" : "/empty"), std::move(about));
         };
         const int empty = car_look(false), full = car_look(true);
         add(car.load > 0 ? full : empty, length);
@@ -137,7 +154,8 @@ const Shown::Body& Shown::body(const Train& train) {
 
 // For each look the parts of trains out on the track that show in a part of the map, which the camera may
 // see turned, each as the twelve numbers of a multimesh's transform; `middles` says how far ahead of its own
-// origin a look's model has its middle. And of each engine under steam how it stands and how far it has run,
+// origin a look's model has its middle, and `turned_round` whether that of the last car of a unit is built facing back. And
+// of each engine under steam how it stands and how far it has run,
 // for its smoke.
 Value Shown::drawn(const Args& args) {
     const double left = args.real("x"), top = args.real("y");
@@ -149,6 +167,8 @@ Value Shown::drawn(const Args& args) {
     };
     const Value* middles = args.find("middles");
     const Floats ahead_by = middles != nullptr ? middles->floats() : Floats{};
+    const Value* turned_round = args.find("turned_round");
+    const Ints built_so = turned_round != nullptr ? turned_round->ints() : Ints{};
     const Constructions& built = trains_.built();
     std::vector<Floats> places(looks_.size());
     Ints engines;
@@ -176,11 +196,11 @@ Value Shown::drawn(const Args& args) {
             const double flat = std::hypot(dx, dy), far = std::hypot(flat, du);
             if (flat < 1e-6) continue;
             // Along, up from the rails and to the right; the engine at a unit's back runs backwards.
-            const double facing = made.parts[k].backwards ? -1.0 : 1.0;
+            const std::size_t look = static_cast<std::size_t>(made.parts[k].look);
+            const double facing = made.parts[k].backwards && !(look < built_so.size() && built_so[look] != 0) ? -1.0 : 1.0;
             const double ax = facing * dx / far, au = facing * du / far, ay = facing * dy / far;
             const double sx = facing * -dy / flat, sy = facing * dx / flat;
             const double ux = -au * sy, uu = ax * sy - ay * sx, uy = au * sx;
-            const std::size_t look = static_cast<std::size_t>(made.parts[k].look);
             const double off = look < ahead_by.size() ? static_cast<double>(ahead_by[look]) : 0.0;
             const double ox = x - ax * off, ou = up - au * off, oy = y - ay * off;
             for (const double part : {ax, ux, sx, ox, au, uu, 0.0, ou, ay, uy, sy, oy}) places[look].push_back(static_cast<float>(part));
