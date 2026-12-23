@@ -31,8 +31,8 @@ from typing import NamedTuple
 import numpy as np
 from PIL import Image
 
-from railroads.ui.pixel.art import garden_fences, lit_scene
-from railroads.ui.pixel.art.lit_scene import CLEAR, UNSEEN, Scene, Stuff
+from railroads.ui.pixel.art import garden_fences, lit_scene, market_things
+from railroads.ui.pixel.art.lit_scene import CLEAR, LYING, UNSEEN, Paint, Scene, Stuff
 from railroads.ui.pixel.art.plot_things import PLOT_THINGS
 from railroads.ui.pixel.art.street_life import LIGHTS, PASSERS, built
 from railroads.ui.pixel.art.street_parts import facing
@@ -53,6 +53,13 @@ TOWERS = {
 only ever seen from there."""
 CREASE = math.cos(math.radians(50))
 """Faces that meet at less than this are smoothed into one another."""
+PAVED = 0.05
+"""Setts that lie lower than this under a thing are left out: the ground is the district's to pave."""
+LAID = 0.03
+"""How far what a thing lies or stands on, such as a picnic's cloth or the straw of a pen, is lifted over the sheet the ground is painted
+on. Straw strewn thin round a thing stays under it: a mesh cannot fray out as the game's does."""
+LEAF = 0.05
+"""How big a leaf of a clipped hedge is, in metres."""
 FENCE = 4.5
 """How long a length of fence is, half a plot."""
 garden_fences.LENGTH, garden_fences.HALF = FENCE, FENCE / 2 + 0.03
@@ -145,6 +152,66 @@ def cut(ring: Points, way: Points) -> list[int]:
     return out + left
 
 
+def shown(colour: np.ndarray) -> np.ndarray:
+    """Colours a picture can hold: what glows brighter than white keeps its hue."""
+    most = np.maximum(colour.max(-1, keepdims=True), 255.0)
+    return np.clip(colour * (255.0 / most), 0, 255).astype(np.uint8)
+
+
+def leafage(tone: Points, s: Points, t: Points, face: int) -> Points:
+    """Clipped box, leaf by leaf: the outer ones in the light, dark gaps between them and here and there a young shoot. The game's own
+    leaves are as coarse as its pixels."""
+    clump = lit_scene.noise(s + face * 0.37, t + face * 0.71, 0.4, 241)
+    row = np.floor(t / LEAF).astype(np.int64)
+    cell = np.floor(s / LEAF + 0.5 * (row % 2)).astype(np.int64)
+    leaf = lit_scene.table_hash(cell + 31 * face, row, 242)
+    young = lit_scene.table_hash(cell + 17 * face, row, 243) > 0.9
+    light = 0.5 + 0.5 * clump + 0.6 * leaf + 0.25 * young
+    return tone * light[:, None] * np.where(young[:, None], (1.2, 1.12, 0.6), (1.1, 1.06, 0.62))
+
+
+def straw(tone: Points, spots: Points) -> Points:
+    """Loose hay or straw, stalk over stalk: hanging down where it is stacked, lying every way where it is strewn. The game's own runs in
+    whorls when it is looked at this near."""
+    x, y, z = spots.T
+    lit = np.zeros(len(x))
+    for k in range(5):
+        c, d = math.cos(0.3 + 0.63 * k), math.sin(0.3 + 0.63 * k)
+        across, down = c * x + d * y, z + 0.9 * (c * y - d * x)
+        stalk = lit_scene.noise(30.0 * across + 2.5 * down, 3.0 * down, 1.0, 251 + k)
+        lit = np.maximum(lit, (1.0 - 0.05 * k) * stalk)
+    armful = lit_scene.noise(x + 0.55 * y, z + 0.8 * y, 0.5, 250)
+    return tone * (1.06, 1.0, 0.82) * (0.98 * lit + 0.34 * armful + 0.02)[:, None]
+
+
+def bandstand(s: Scene, look: int) -> None:
+    """The game's bandstand with the gap under its lantern shut, which the sun of the scene would shine through."""
+    built("park_things.bandstand")(s, look)
+    roof = Paint(((106, 138, 120), (172, 78, 62))[look % 2])
+    s.lathe([(5.07, 0.44), (5.11, 0.34)], roof, sides=8)
+
+
+def market_hall(s: Scene, look: int) -> None:
+    """The game's market hall, its plain floor laid with slabs of stone inside a rim, and its studs ending under the tiles, not in them."""
+    built("market_things.market_hall")(s, look)
+    eaves, first = s._frames[-1].point((0.0, 0.0, 4.75))[2], 0
+    for many, paint in zip(s.counts, s.paints, strict=True):
+        some = slice(first, first := first + many)
+        if paint.stuff == Stuff.TIMBER:
+            s.corners[some] = [
+                (x, y, z - 0.12 * (abs(z - eaves) < 0.01)) for x, y, z in s.corners[some]
+            ]
+    a, b = (half - 0.1 for half in market_things.HALL)
+    floor = [(-a, -b, 0.165), (a, -b, 0.165), (a, b, 0.165), (-a, b, 0.165)]
+    s.face(floor, Paint((176, 166, 146), Stuff.ASHLAR), (0, 0, 1))
+
+
+MENDED: dict[str, Callable[..., None]] = {
+    "park_things.bandstand": bandstand,
+    "market_things.market_hall": market_hall,
+}
+
+
 def patch(faces: lit_scene._Faces, face: int, points: Points, corners: slice, px: float) -> Patch:
     """What the game paints on one face, as a picture."""
     origin, along, up = faces.origin[face], faces.along[face], faces.up[face]
@@ -153,11 +220,16 @@ def patch(faces: lit_scene._Faces, face: int, points: Points, corners: slice, px
     n, m = (max(3, min(1400, math.ceil(v * px))) for v in (wide, high))
     u, v = np.meshgrid((np.arange(n) + 0.5) / n * wide, (np.arange(m) + 0.5) / m * high)
     spots = origin + u.ravel()[:, None] * along + v.ravel()[:, None] * up
-    which = np.full(n * m, face)
-    colour, _ = lit_scene._painted(
-        faces, which, *(spots[:, k].astype(np.float32) for k in range(3))
-    )
-    picture = np.clip(colour.reshape(m, n, 3), 0, 255).astype(np.uint8)[::-1]
+    if faces.stuff[face] == Stuff.LEAVES:
+        colour = leafage(faces.colour[face], u.ravel(), v.ravel(), face)
+    elif faces.stuff[face] == Stuff.HAY:
+        colour = straw(faces.colour[face], spots)
+    else:
+        which = np.full(n * m, face)
+        colour, _ = lit_scene._painted(
+            faces, which, *(spots[:, k].astype(np.float32) for k in range(3))
+        )
+    picture = shown(colour.reshape(m, n, 3))[::-1]
     return Patch(picture, corners, s / wide, 1 - t / high)
 
 
@@ -177,6 +249,11 @@ def meshed(
         if faces.flags[k] & UNSEEN:
             continue
         ring, way = faces.points[start : start + count], faces.normal[k]
+        kind = Stuff(int(faces.stuff[k]))
+        if kind == Stuff.SETTS and ring[:, 2].max() < PAVED:
+            continue
+        if faces.flags[k] & LYING and kind != Stuff.YARD and ring[:, 2].min() > 0.01:
+            ring = ring + (0.0, 0.0, LAID)
         bend = sum(np.cross(ring[i] - ring[0], ring[i + 1] - ring[0]) for i in range(1, count - 1))
         if bend @ way < 0:
             ring = ring[::-1]
@@ -184,7 +261,6 @@ def meshed(
         sides = [(ring[fan], way)]
         if not faces.sided[k]:
             sides.append((ring[fan][::-1], -way))
-        kind = Stuff(int(faces.stuff[k]))
         plain = kind == Stuff.PLAIN or faces.flags[k] & CLEAR
         for points, out in sides:
             corners = slice(many, many + len(points))
@@ -201,7 +277,7 @@ def meshed(
     where, way = np.concatenate(at), np.concatenate(normal)
     way = smoothed(where, way, np.concatenate(thing))
     turned = lambda p: p[:, [0, 2, 1]].astype(np.float32)
-    whole = np.clip(np.concatenate(colour), 0, 255).astype(np.uint8)
+    whole = shown(np.concatenate(colour))
     # Mirroring y into z turns every triangle inside out, so each is read backwards.
     back = np.arange(many).reshape(-1, 3)[:, ::-1].ravel()
     return Mesh(
@@ -338,7 +414,7 @@ def things() -> dict[str, Thing]:
 def model(thing: Thing, kept: Path | None = None) -> tuple[Mesh, list[Patch]]:
     if kept and kept.exists():
         return pickle.loads(kept.read_bytes())
-    build = built(thing.build)
+    build = MENDED.get(thing.build) or built(thing.build)
     made = meshed(
         build if thing.look is None else lambda s: build(s, thing.look), thing.size, thing.px
     )
