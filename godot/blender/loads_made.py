@@ -37,6 +37,7 @@ from loads_cloth import chest, disc
 from loads_food import in_two_tiers
 from mathutils import Vector, noise
 from train_kit import Paint, Train, grain, patches
+from train_parts import only_afar
 from wagon_kit import DARK_IRON, RUST, Bed, rust
 from wagon_loads import matte
 
@@ -586,7 +587,7 @@ def newspapers(t: Train, bed: Bed, rng: random.Random) -> None:
             ):
                 continue
             high = 0.262 if level < 2 else rng.choice((0.2, 0.26, 0.26))
-            page = Paint((218, 210, 190), "matte").shaded(rng.uniform(0.92, 1.0))
+            page = Paint((236, 231, 218), "matte").shaded(rng.uniform(0.92, 1.0))
             covered = level == 0 and 0.06 < (i + 0.5) / 10 < 0.94
             facing = -1 if y < 0.05 else 1
             bundle(
@@ -640,13 +641,15 @@ def bundle(t: Train, at: tuple[float, float], size: tuple[float, float], z: tupl
         return
     turn = 0 if facing < 0 else 180
     s = 1 if facing < 0 else -1
-    top = z1 + 0.0015
+    top = z1 + 0.0032
     place = lambda u, v: (x + s * u, y + s * v)
 
     def patch(u0: float, u1: float, v0: float, v1: float, paint: Paint, up: float = 0.0) -> None:
         (p, q), (r, w) = place(u0, v0), place(u1, v1)
         line_on(t, "top", tuple(sorted((p, r))), tuple(sorted((q, w))), top + up, 1, paint)
 
+    with only_afar(t, page.shaded(0.95), 0.32):
+        patch(-0.235, 0.235, -b + 0.012, b - 0.012, grey, -0.0026)
     patch(-0.215, 0.215, b - 0.115, b - 0.108, black)
     patch(-0.215, -0.01, -0.1, 0.1, grey)
     with t.faint(page, 0.5):
@@ -756,7 +759,7 @@ def porcelain(t: Train, bed: Bed, rng: random.Random) -> None:
 
 
 def painted_round(t: Train, at: Vector, line: Sequence[tuple[float, float]], bands: Sequence[tuple[float, float]], flowers: tuple[float, float, int] | None, turn: float,
-                  sides: int = 14) -> None:  # fmt: skip
+                  sides: int = 14, ink: Paint = BLUE) -> None:  # fmt: skip
     """Blue drawing on a round piece of china: lines round it at some heights, and flowers with leaves round its belly."""
     with t.fine():
         for h, wide in bands:
@@ -767,7 +770,7 @@ def painted_round(t: Train, at: Vector, line: Sequence[tuple[float, float]], ban
                     [at + Vector((r * math.cos(a), r * math.sin(a), v)) for a in spun(sides, turn)]
                     for v, r in ((h, r0), (h + wide, r1))
                 ],
-                BLUE,
+                ink,
             )
         if not flowers:
             return
@@ -790,12 +793,12 @@ def painted_round(t: Train, at: Vector, line: Sequence[tuple[float, float]], ban
                         size * (far * math.sin(b) + off * math.cos(b)),
                     )
                     points.append(on(a + u / r, v))
-                t.face(points, BLUE.shaded(1.0 if p % 2 else 1.18), (math.cos(a), math.sin(a), 0))
+                t.face(points, ink.shaded(1.0 if p % 2 else 1.18), (math.cos(a), math.sin(a), 0))
             for s in (-1, 1):
                 leaf = [(1.3, 0.3), (2.0, 0.9), (2.5, 0.55), (1.9, 0.2)]
                 t.face(
                     [on(a + s * size * u / r, -size * v) for u, v in leaf],
-                    BLUE.shaded(0.86),
+                    ink.shaded(0.86),
                     (math.cos(a), math.sin(a), 0),
                 )
 
@@ -815,6 +818,9 @@ def vase(t: Train, at: Vector, big: float, rng: random.Random, n: int) -> None:
     ]
     line = [(h * big, r * big) for h, r in line]
     paints = [BLUE, CHINA, CHINA, CHINA, CHINA, BLUE.shaded(1.16), CHINA, CHINA, BLUE]
+    cobalt = n % 4 < 2
+    if cobalt:
+        paints = [CHINA, BLUE, BLUE, BLUE, BLUE, CHINA, BLUE, BLUE, CHINA]
     with t.soft():
         lathe(t, at, line, paints, 14, Paint((60, 72, 116), "gloss"), n)
     painted_round(
@@ -824,6 +830,7 @@ def vase(t: Train, at: Vector, big: float, rng: random.Random, n: int) -> None:
         ((0.13 * big, 0.012), (0.42 * big, 0.012), (0.545 * big, 0.01), (0.575 * big, 0.01)),
         (0.3 * big, 0.05, 5),
         n,
+        ink=CHINA if cobalt else BLUE,
     )
 
 
@@ -1348,8 +1355,8 @@ def tile_face(
 def glass(t: Train, bed: Bed, rng: random.Random) -> None:
     """Panes of glass leant on wooden frames along both sides, their feet in straw."""
     pane, glint, wood = (
-        Paint((170, 222, 236), "gloss"),
-        Paint((232, 248, 252), "gloss"),
+        Paint((122, 164, 178), "gloss"),
+        Paint((196, 220, 226), "gloss"),
         matte(178, 130, 80),
     )
     under(t, bed, matte(96, 74, 50), 0.2)
@@ -2039,21 +2046,33 @@ def strongbox(
                 0.02,
             )
     level = z + high - 0.05
+    heap = lambda far, up: [
+        (x + 0.41 * far * math.cos(a), y + 0.3 * far * math.sin(a), level + up) for a in spun(12)
+    ]
+    with t.soft(), t.tinted(patches(0.09, 0.5, 9 * x + y)):
+        heaped = stones[1].shaded(0.94)
+        skin(
+            t,
+            [heap(0.84, 0.0), heap(0.7, 0.06), heap(0.42, 0.13), heap(0.16, 0.17)],
+            heaped,
+            top=heaped,
+        )
     for count, reach, up, big in (
         (19, 0.92, 0.045, 0.08),
         (11, 0.66, 0.115, 0.086),
         (4, 0.34, 0.185, 0.092),
     ):
-        for k in range(count):
-            far, a = reach * math.sqrt((k + 0.5) / count), 2.39996 * k + up * 40
-            p = Vector(
-                (
-                    x + far * 0.4 * math.cos(a) * 1.06,
-                    y + far * 0.29 * math.sin(a) * 1.06,
-                    level + up + rng.uniform(-0.012, 0.012),
+        with t.fine() if count > 11 else nullcontext():
+            for k in range(count):
+                far, a = reach * math.sqrt((k + 0.5) / count), 2.39996 * k + up * 40
+                p = Vector(
+                    (
+                        x + far * 0.4 * math.cos(a) * 1.06,
+                        y + far * 0.29 * math.sin(a) * 1.06,
+                        level + up + rng.uniform(-0.012, 0.012),
+                    )
                 )
-            )
-            gem(t, p, big * rng.uniform(0.85, 1.15), stones[(k * 3 + count) % 4], rng)
+                gem(t, p, big * rng.uniform(0.85, 1.15), stones[(k * 3 + count) % 4], rng)
     with t.fine():
         for k in range(46):
             far, a = math.sqrt((k + 0.5) / 46), 2.39996 * k
@@ -2091,7 +2110,7 @@ def gem(t: Train, at: Vector, r: float, paint: Paint, rng: random.Random) -> Non
 
 def castings(t: Train, bed: Bed, rng: random.Random) -> None:
     """Iron castings: a stove with its pipe, wheels stood in a rack, and pipes, with pots and pans among them."""
-    iron = Paint((102, 102, 110), "iron")
+    iron = Paint((86, 86, 93), "iron")
     under(t, bed, matte(48, 46, 46), 0.24)
     x0, _ = bed.span
     stove(t, (x0 + 0.56, 0.0, bed.z - 0.22), iron, rng)
@@ -2566,8 +2585,8 @@ def girder(
 
 def oil(t: Train, bed: Bed, rng: random.Random) -> None:
     """Barrels of oil, black and hooped, blue on their heads, oil run down from their bungs."""
-    dark, head = Paint((58, 56, 64), "paint"), Paint((56, 70, 104), "paint")
-    hoop = Paint((96, 94, 104), "iron")
+    dark, head = Paint((58, 55, 58), "paint"), Paint((66, 70, 84), "paint")
+    hoop = Paint((82, 79, 84), "iron")
     under(t, bed, matte(38, 36, 40), 0.24)
     high = 0.74
     for x, y, z in in_two_tiers(bed.up(-0.18), 0.74, 0.98, high):
