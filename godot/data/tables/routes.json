@@ -1,0 +1,9 @@
+{
+"BUILDING_COST":2.5,
+"SPACE_COST":0.5,
+"DETOUR_CELLS":12,
+"REUSE_COST":0.5,
+"BEND_COST":0.6,
+"PLAN_STEP":256,
+"ANY_BRIDGE":{"picked":null,"open":["wood","stone","steel","concrete"]}
+}

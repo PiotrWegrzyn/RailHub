@@ -1,0 +1,120 @@
+"""Writes every number and list the Python game's rules are made of into godot/data/tables/, a file
+for each module of railroads.sim: its constants in capitals, and its enums in their order. The enums
+also go into godot/core/src/names.gen.hpp, for the core to name goods, kinds and needs by.
+
+    uv run python tools/godot/tables.py
+
+The core reads these files, so no number is ever typed twice; run it again after merging staging."""
+
+import ast
+import importlib
+import inspect
+import json
+import pkgutil
+import sys
+from enum import Enum, IntEnum
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "src"), str(Path(__file__).parent)]
+
+from plain import NotPlain, plain  # noqa: E402
+
+import railroads.sim  # noqa: E402
+
+OUT = ROOT / "godot" / "data" / "tables"
+NAMES = ROOT / "godot" / "core" / "src" / "names.gen.hpp"
+
+
+def own_names(module: object) -> set[str]:
+    """What a module sets itself, not what it takes from others."""
+    names: set[str] = set()
+    for part in ast.parse(inspect.getsource(module)).body:
+        targets = part.targets if isinstance(part, ast.Assign) else [getattr(part, "target", None)]
+        names |= {t.id for t in targets if isinstance(t, ast.Name)}
+    return names
+
+
+def table(name: str) -> dict[str, object]:
+    module = importlib.import_module(f"railroads.sim.{name}")
+    own = own_names(module)
+    found: dict[str, object] = {}
+    for title, value in vars(module).items():
+        if inspect.isclass(value) and value.__module__ == module.__name__:
+            if issubclass(value, Enum):
+                members = [[m.name, plain(m), m.value] for m in value]
+                found[title] = members
+            continue
+        if title not in own or not title.isupper() or title.startswith("_") or len(title) == 1:
+            continue
+        try:
+            found[title] = plain(value)
+        except NotPlain as problem:
+            print(f"{name}.{title} left out: {problem}")
+    return found
+
+
+def enums() -> list[type[Enum]]:
+    found = []
+    for info in pkgutil.iter_modules(railroads.sim.__path__):
+        module = importlib.import_module(f"railroads.sim.{info.name}")
+        for value in vars(module).values():
+            is_enum = inspect.isclass(value) and issubclass(value, Enum)
+            own = is_enum and value.__module__ == module.__name__ and len(value)
+            if own and value not in found:
+                found.append(value)
+    return found
+
+
+# Enums whose name says too little outside their module.
+RENAMED = {"Kind": "EngineKind", "Tile": "GoodsTile"}
+
+
+def write_names() -> None:
+    """The enums as C++ ones: those of whole numbers keep them, the others count from 0."""
+    lines = [
+        "// Written by tools/godot/tables.py from the enums of railroads.sim: don't edit it.",
+        "#pragma once",
+        "",
+        '#include "names.hpp"',
+        "",
+        "namespace rail {",
+    ]
+    for one in enums():
+        numbered = issubclass(one, IntEnum)
+        values = [int(m) if numbered else i for i, m in enumerate(one)]
+        members = ", ".join(f"{m.name} = {v}" for m, v in zip(one, values, strict=True))
+        texts = ", ".join(json.dumps(plain(m), ensure_ascii=False) for m in one)
+        name = RENAMED.get(one.__name__, one.__name__)
+        lines += [
+            "",
+            f"enum class {name} : int {{ {members} }};",
+            "template <>",
+            f"struct Names<{name}> {{",
+            f"    static constexpr int VALUES[] = {{{', '.join(map(str, values))}}};",
+            f"    static constexpr const char* TEXTS[] = {{{texts}}};",
+            "};",
+        ]
+    NAMES.write_text("\n".join([*lines, "", "}  // namespace rail", ""]))
+
+
+def main() -> None:
+    write_names()
+    OUT.mkdir(parents=True, exist_ok=True)
+    for old in OUT.glob("*.json"):
+        old.unlink()
+    for info in pkgutil.iter_modules(railroads.sim.__path__):
+        found = table(info.name)
+        if found:
+            # A line for each constant, so that a change shows in git as what changed.
+            text = "{\n" + ",\n".join(
+                f"{json.dumps(k)}:{json.dumps(v, ensure_ascii=False, separators=(',', ':'))}"
+                for k, v in found.items()
+            ) + "\n}\n"
+            (OUT / f"{info.name}.json").write_text(text)
+    sizes = {p.stem: p.stat().st_size for p in OUT.glob("*.json")}
+    print(f"{len(sizes)} tables, {sum(sizes.values()) / 1e3:.0f} KB:", sizes)
+
+
+if __name__ == "__main__":
+    main()
