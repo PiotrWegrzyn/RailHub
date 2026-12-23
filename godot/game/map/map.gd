@@ -168,7 +168,7 @@ func _draw_built(cells: Variant) -> void:
 			buildings.stand(one)
 		else:
 			stations.stand(one)
-	crossings.stand(Core.ask("bridges"))
+	crossings.stand(Core.ask("bridges"), lines.lines)
 	_clear_ground(changed, here, standing)
 	names.queue_redraw()
 
