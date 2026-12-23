@@ -75,6 +75,13 @@ private:
 
     int year() const;
     void enter_shares(Api& api);
+    void enter_stations(Api& api);
+    // A station at a glance, as its window and the list of stations show it.
+    Goods most_made(Cell station) const;  // around it in a month
+    List supply(Cell station);
+    List wanted(Cell station);
+    List traffic(Cell station);
+    Dict about(Cell station);
 
     Game& game_;
     Kinds kinds_;
