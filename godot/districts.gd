@@ -44,10 +44,14 @@ func stand(scene: Node3D, path: String) -> void:
 	var water := ShaderMaterial.new()
 	water.shader = load("res://shaders/pond.gdshader")
 	water.render_priority = -2
+	water.next_pass = ShaderMaterial.new()
+	water.next_pass.shader = load("res://shaders/pond_mark.gdshader")
+	water.next_pass.render_priority = -2
 	for one: Dictionary in data.districts:
 		_ground(one, cover)
 		for ring: Array in one.ponds:
 			_pond(ring, water)
+			_mirror(one, ring)
 		_blocks(one, raised)
 		for home: Array in one.homes:
 			main._stand(home[0], Transform3D(Basis(Vector3.UP, base + PI / 2.0 - deg_to_rad(home[3])), _spot(home[1], home[2], home[4])))
@@ -172,6 +176,45 @@ func _pond(ring: Array, water: Material) -> void:
 	_show(st.commit(), water)
 
 
+## What stands round a pond, upside down in it.
+func _mirror(one: Dictionary, ring: Array) -> void:
+	var middle := Vector2.ZERO
+	for p: Array in ring:
+		middle += Vector2(p[0], p[1]) / ring.size()
+	var reach := 0.0
+	for p: Array in ring:
+		reach = maxf(reach, middle.distance_to(Vector2(p[0], p[1])))
+	var near := func(thing: Array) -> bool: return middle.distance_to(Vector2(thing[1], thing[2])) < reach + 6.0
+	var up := 0.05 + float(ring[0][2])
+	var over := Transform3D(Basis.from_scale(Vector3(1, -1, 1)), Vector3.UP * 2.0 * up)
+	var sheets := []
+	for tree: Array in one.trees.filter(near):
+		var seen: Dictionary = pictured[tree[0]]
+		var s := float(tree[3])
+		var before := float(seen.before) * s
+		# A sheet nearer to the viewer than its trunk is as much further up it.
+		var where := _sheet_of(seen, s, _spot(tree[1], tree[2], tree[4]))
+		where.origin -= Vector3(0, before * tan(main.view_pitch), before)
+		sheets.append([where.origin.z, over * where, seen.place, Color.WHITE])
+	if not sheets.is_empty():
+		_upright(sheets, _mirrored(load("res://textures/trees.webp"), true, 1.1, up))
+	var solid := _things(one.things.filter(near))
+	if solid.get_surface_count() > 0:
+		_show(solid, _mirrored(load("res://textures/things.webp"), false, 0.6, up))
+		(get_child(-1) as Node3D).transform = over
+
+
+func _mirrored(picture: Texture2D, sheets: bool, light: float, up: float) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/mirrored.gdshader")
+	material.set_shader_parameter("picture", picture)
+	material.set_shader_parameter("sheets", sheets)
+	material.set_shader_parameter("light", light)
+	material.set_shader_parameter("water", up)
+	material.render_priority = -1
+	return material
+
+
 ## The blocks of a town: each a step above its streets, inside a kerb of long stones with their edge worn round.
 func _blocks(one: Dictionary, raised: Material) -> void:
 	if one.plats.is_empty():
@@ -272,8 +315,7 @@ func _trees(one: Dictionary, leaves: Material, shades: Dictionary) -> void:
 		var seen: Dictionary = pictured[tree[0]]
 		var at := _spot(tree[1], tree[2], tree[4])
 		var s := float(tree[3])
-		var frame := Basis(Vector3.RIGHT * (seen.right - seen.left) * s, Vector3.UP * (seen.high - seen.low) * s, Vector3.BACK)
-		var where := Transform3D(frame, at + Vector3(seen.left, seen.low, seen.before) * s)
+		var where := _sheet_of(seen, s, at)
 		var warm := tones.randf_range(-0.04, 0.04)
 		var tone := tones.randf_range(0.46, 0.53)
 		sheets.append([at.z, where, seen.place, Color(tone + warm * 0.5, tone, tone - warm, seen.get("wide", 1.0) * s * 0.6 / PARTED)])
@@ -296,6 +338,24 @@ func _trees(one: Dictionary, leaves: Material, shades: Dictionary) -> void:
 		boxes.append(Transform3D(turn, _spot(middle.x, middle.y, hedge[3] + 0.575)))
 	if sheets.is_empty():
 		return
+	_upright(sheets, leaves)
+	var dark := StandardMaterial3D.new()
+	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for name: String in thrown:
+		if shades.has(name):
+			_many(shades[name], thrown[name], dark, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	if not boxes.is_empty():
+		_many(BoxMesh.new(), boxes, dark, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+
+
+## Where a tree's sheet stands: through its trunk, a little nearer to the viewer.
+func _sheet_of(seen: Dictionary, s: float, at: Vector3) -> Transform3D:
+	var frame := Basis(Vector3.RIGHT * (seen.right - seen.left) * s, Vector3.UP * (seen.high - seen.low) * s, Vector3.BACK)
+	return Transform3D(frame, at + Vector3(seen.left, seen.low, seen.before) * s)
+
+
+## Upright sheets, those further off first.
+func _upright(sheets: Array, material: Material) -> void:
 	sheets.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var quad := SurfaceTool.new()
 	quad.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -316,13 +376,6 @@ func _trees(one: Dictionary, leaves: Material, shades: Dictionary) -> void:
 		all.set_instance_custom_data(k, Color(place[0], place[1], place[2], place[3]))
 	var shown := MultiMeshInstance3D.new()
 	shown.multimesh = all
-	shown.material_override = leaves
+	shown.material_override = material
 	shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shown)
-	var dark := StandardMaterial3D.new()
-	dark.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for name: String in thrown:
-		if shades.has(name):
-			_many(shades[name], thrown[name], dark, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
-	if not boxes.is_empty():
-		_many(BoxMesh.new(), boxes, dark, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
