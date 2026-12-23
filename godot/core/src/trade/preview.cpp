@@ -2,6 +2,7 @@
 // tried on the buildings around (railroads.sim.station_trade.StationTrade.preview).
 #include <algorithm>
 #include <functional>
+#include <tuple>
 
 #include "../building/building.hpp"
 #include "../tables.hpp"
