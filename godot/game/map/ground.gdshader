@@ -3,15 +3,18 @@ render_mode specular_disabled;
 
 /// The land of the map. Every corner of every cell knows how much of each land meets there; the noise
 /// here makes their edges wander, so that no wood or shore follows the cells.
-/// COLOR: how much wood, dry land, rock and water there is. UV.y: whether the land is not the player's yet.
+/// COLOR: how much wood, dry land, rock and water there is. UV.y: whether the cell is not the player's.
 /// UV2: how hot, less than nothing for how cold.
 
 #include "res://game/map/turf.gdshaderinc"
+#include "res://game/map/lots.gdshaderinc"
 
 /// How much of a wood the ground draws itself, from where its trees are too small to stand.
 uniform float woods_flat = 0.0;
 /// Towards the sun.
 uniform vec3 sun = vec3(0.0, 1.0, 0.0);
+/// What shows where there is no land.
+uniform vec3 nothing : source_color = vec3(0.0);
 
 const vec3 CROWNS = vec3(0.040, 0.090, 0.018);
 const vec3 STRAWY = vec3(0.330, 0.300, 0.110);
@@ -78,8 +81,12 @@ void fragment() {
 	}
 
 	vec3 seen = here.colour;
-	if (UV.y > 0.5) {
+	int of = whose(p, UV.y > 0.5);
+	if (of == UNOWNED) {
 		seen = mix(vec3(dot(seen, vec3(0.3, 0.6, 0.1))), seen, 0.55) * 0.42;
+	} else if (of == BEYOND) {
+		seen = vec3(0.0);
+		EMISSION = nothing;
 	}
 	ALBEDO = seen;
 	sunny = here.sun;

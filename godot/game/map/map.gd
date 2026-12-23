@@ -80,6 +80,7 @@ func _ready() -> void:
 	marks.land = land
 	tints.land = land
 	lenses.land = land
+	land.lots = lots
 	lenses.tints = tints
 	add_child(land)
 	add_child(woods)
@@ -133,8 +134,8 @@ func _open() -> void:
 
 
 func _read_land() -> void:
-	land.read()
 	lots.read()
+	land.read()
 	view.bounds = land.bounds()
 	if not lots.all.is_empty():
 		view.bounds = view.bounds.merge(lots.bounds())
@@ -146,10 +147,12 @@ func _click(at: Vector2, button: MouseButton) -> void:
 	clicked.emit(cell, button)
 
 
-## The lot shown at a point of the window where the cell there, if any, is not the player's; null for none.
+## The lot shown at a point of the window, or null, also where the player's land rises before one.
 func _lot_at(cell: Variant, pixel: Vector2) -> Variant:
-	if cell != null and land.locked[land.index_of(cell)] == 0:
-		return null
+	if cell != null:
+		var i := land.index_of(cell)
+		if land.locked[i] == 0 and (land.relief[i] != 0 or not land.on_rim(i)):
+			return null
 	var foot := view.under(pixel)
 	return lots.at(Vector2(foot.x, foot.z))
 
@@ -262,7 +265,7 @@ func _point() -> void:
 		lots.hovered = _lot_at(over, view.pointer)
 	else:
 		lots.hovered = null
-	if over != null and land.locked[land.index_of(over)]:
+	if lots.hovered != null or over != null and land.locked[land.index_of(over)]:
 		over = null
 	if over == hovered:
 		return

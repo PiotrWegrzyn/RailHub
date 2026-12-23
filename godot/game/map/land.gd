@@ -50,6 +50,8 @@ var reach := 0.0
 ## Cells that are not the player's yet, and those where nothing shows, past all that is for sale.
 var locked := PackedByteArray()
 var gone := PackedByteArray()
+## What the land is sold by; its lots cut across the cells at their edge.
+var lots: MapLots
 var level := PackedByteArray()
 ## Where streets run along a cell: a bit for each of its sides, in the order of the core's, then one for each corner
 ## a street leaves away from it, and one more where the ground of a town lies in it.
@@ -89,6 +91,7 @@ func _init() -> void:
 		one.set_shader_parameter("rough", rough)
 		one.set_shader_parameter("meadow_turn", -GameView.YAW)
 	ground.set_shader_parameter("sun", MapLook.sun_way())
+	ground.set_shader_parameter("nothing", MapLook.NOTHING)
 	_brook.render_priority = -4
 
 
@@ -153,6 +156,11 @@ func read() -> void:
 	for x in range(0, cols, CHUNK):
 		for y in range(0, rows, CHUNK):
 			_dirty[Vector2i(x, y) / CHUNK] = true
+	lots.part(self)
+	for one: ShaderMaterial in [ground, _brook]:
+		one.set_shader_parameter("lots", Vector3(lots.from.x, lots.from.y, lots.reach))
+		one.set_shader_parameter("lots_whose", lots.told)
+		one.set_shader_parameter("lots_first", lots.first)
 
 
 static func _chance(p: Vector2) -> float:
@@ -186,6 +194,17 @@ func nearest(place: Vector2) -> int:
 				least = away
 				found = y * cols + x
 	return found
+
+
+## Whether the edge of a lot runs through a cell.
+func on_rim(i: int) -> bool:
+	if lots.reach == 0.0:
+		return false
+	for k in range(i * sides, (i + 1) * sides):
+		var other := beside[k]
+		if other >= 0 and (locked[other] != locked[i] or gone[other] != gone[i]):
+			return true
+	return false
 
 
 func has(cell: Vector2i) -> bool:
@@ -442,7 +461,7 @@ func _lay(key: Vector2i) -> Array:
 			var i := y * cols + x
 			for k in sides + 1:
 				measured.append(up_at(i, k))
-			if gone[i] != 0:
+			if gone[i] != 0 and not on_rim(i):
 				continue
 			var own := lands[i]
 			var here := centres[i]
@@ -549,7 +568,7 @@ class Banks:
 
 
 func _run_brook(i: int, brook: Banks) -> void:
-	var tone := Color(0.42, 0.42, 0.42) if locked[i] else Color.WHITE
+	var tone := Color.BLACK if locked[i] else Color.WHITE
 	for told: Array in brooks_of(i):
 		var both: Array[PackedVector2Array] = [told[0], told[1]]
 		var clear: PackedFloat32Array = told[2]
