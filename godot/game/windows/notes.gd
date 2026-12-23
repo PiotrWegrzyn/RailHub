@@ -11,6 +11,8 @@ const NoteCard := preload("note_card.gd")
 const WIDE := 262.0
 const GAP := 6.0
 const MARGIN := 10.0
+## How far down the button over the cards stands, clear of the compass, and how tall it is.
+const TOP := 110.0
 const CLEAR := 28.0
 const MOST := 5
 const KEPT := 24
@@ -44,7 +46,7 @@ func _ready() -> void:
 
 ## Where the cards begin, or the edge of the screen while there are none.
 func left() -> float:
-	return size.x if notes.is_empty() else size.x - MARGIN - WIDE
+	return size.x - stage.kept_right if notes.is_empty() else size.x - stage.kept_right - MARGIN - WIDE
 
 
 ## Puts a new card over the others, unless nothing in it is worth telling.
@@ -99,8 +101,8 @@ func refresh() -> void:
 	ui.done()
 	_clear.visible = not notes.is_empty()
 	_clear.reset_size()
-	var right := size.x - MARGIN
-	var y: float = 54.0
+	var right: float = size.x - stage.kept_right - MARGIN
+	var y := TOP
 	_clear.position = Vector2(right - _clear.size.x, y)
 	y += CLEAR + GAP
 	var foot: float = (stage.corner.top() if stage.corner != null else size.y) - PLATE - GAP

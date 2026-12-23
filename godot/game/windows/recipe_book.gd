@@ -6,6 +6,9 @@ const Rows := preload("kit/rows.gd")
 const Icons := preload("kit/icons.gd")
 const Words := preload("kit/words.gd")
 
+## How faint the goods of a recipe that opens only later are.
+const COMING := 0.45
+
 
 static func fill(ui: Rows, recipes: Array) -> void:
 	for number in recipes.size():
@@ -28,7 +31,7 @@ static func _terms(ui: Rows, terms: Array, coming: bool) -> void:
 		if number > 0:
 			term.text("+", "muted small", {"stand": "middle"})
 		term.text(_amount(terms[number][0]), "muted" if coming else "bold", {"stand": "middle"})
-		term.good(terms[number][1], 20.0)
+		term.good(terms[number][1], 20.0, {"faded": COMING if coming else 1.0})
 
 
 static func _amount(amount: float) -> String:

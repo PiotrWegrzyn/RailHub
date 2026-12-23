@@ -18,6 +18,8 @@ const GAP := 8.0
 const PAD := 5.0
 const ICON := 40.0
 const KEYS := {KEY_M: "map", KEY_W: "world"}
+## How often what a lens tells of the map is looked at anew, in seconds.
+const COUNTED_EVERY := 0.5
 
 var stage: Node
 var map_shown := true
@@ -29,6 +31,9 @@ var _map: PanelContainer
 var _world: PanelContainer
 var _keys: PanelContainer
 var _legend: PanelContainer
+## The lens explained now and for how long.
+var _explained := ""
+var _since := 0.0
 
 
 func _ready() -> void:
@@ -47,6 +52,12 @@ func _ready() -> void:
 	_legend = _framed(VBoxContainer.new(), 11.0)
 	refresh()
 	resized.connect(refresh)
+
+
+func _process(delta: float) -> void:
+	_since += delta
+	if stage.lens() != _explained or _explained != "" and _since >= COUNTED_EVERY:
+		refresh()
 
 
 func _framed(inside: Control, room: float) -> PanelContainer:
@@ -72,11 +83,21 @@ func top() -> float:
 	return _legend.position.y if _legend.visible else _keys.position.y
 
 
+## Where its buttons begin.
+func left() -> float:
+	return _keys.position.x
+
+
 func _pick(wanted: String) -> void:
 	lens = "" if lens == wanted else wanted
 	stage.lens_picked.emit(lens)
 	if lens == "goods" and stage.good_shown == "":
 		stage.open("search", {"tab": 1})
+
+
+func put_away_lens() -> void:
+	if lens != "":
+		_pick(lens)
 
 
 ## Turns the goods lens on for the good the search picked, or off.
@@ -107,18 +128,20 @@ func refresh() -> void:
 	var ui := Rows.of(_keys.get_child(0))
 	_keys.get_child(0).columns = 5
 	for each in working:
-		ui.button("%s  %s" % [each[0], each[1]] if named else each[0], each[3], {"look": "Wood", "tip": each[2], "on": each[4], "name": each[5], "width": floorf(across), "height": 30.0,
-			"off": each[5] == "lens:growth"})
+		ui.button("%s  %s" % [each[0], each[1]] if named else each[0], each[3], {"look": "Wood", "tip": each[2], "on": each[4], "name": each[5], "lock": each[5] != "", "width": floorf(across), "height": 30.0,
+			"off": each[5] == "lens:growth" and not Answers.knows("growth")})
 	ui.done()
 	_explain(lenses)
 	_lay(bar)
 
 
 func _explain(lenses: Dictionary) -> void:
-	if lens == "goods" and stage.good_shown != "":
+	_explained = stage.lens()
+	_since = 0.0
+	if _explained == "goods" and stage.good_shown != "":
 		_explain_goods()
 		return
-	var told: Dictionary = lenses.get(lens, {}) if lens != "lenses" else {}
+	var told: Dictionary = lenses.get(_explained, {})
 	_legend.visible = not told.is_empty()
 	if told.is_empty():
 		return
@@ -131,11 +154,15 @@ func _explain(lenses: Dictionary) -> void:
 		ui.text(told.note, "dim small")
 	if told.has("legend"):
 		ui.draw(Legend, {"entries": told.legend, "most": 270.0})
+	if _explained == "wires":
+		var gaps: int = Answers.counted("wires").gaps.size()
+		if gaps:
+			ui.text("Wires stop in %s place%s" % [Words.number(gaps), "s" if gaps > 1 else ""], "dim small")
 	ui.done()
 
 
 func _explain_goods() -> void:
-	var shown: Variant = Answers.ask("good_map", {"good": stage.good_shown})
+	var shown: Variant = Answers.counted("good_map", {"good": stage.good_shown})
 	_legend.visible = shown != null
 	if shown == null:
 		return

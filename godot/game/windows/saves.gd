@@ -6,6 +6,8 @@
 ## with a dash no name the player types can hold.
 extends RefCounted
 
+const Words := preload("kit/words.gd")
+
 const FOLDER := "user://saves"
 const SUFFIX := ".save"
 const FORMAT := 1
@@ -36,7 +38,7 @@ static func told() -> Dictionary:
 	for file in DirAccess.get_files_at(FOLDER) if DirAccess.dir_exists_absolute(FOLDER) else PackedStringArray():
 		if file.ends_with(SUFFIX):
 			found.append(about(file.trim_suffix(SUFFIX)))
-	found.sort_custom(func(one: Dictionary, other: Dictionary) -> bool: return [one.moment, other.name] > [other.moment, one.name])
+	found.sort_custom(func(one: Dictionary, other: Dictionary) -> bool: return [one.moment, one.name] > [other.moment, other.name])
 	var home := OS.get_environment("HOME")
 	var folder := ProjectSettings.globalize_path(FOLDER)
 	return {"folder": "~" + folder.trim_prefix(home) if home != "" and folder.begins_with(home) else folder, "game": game, "saves": found}
@@ -64,10 +66,10 @@ static func _header(path: String, name_: String) -> Dictionary:
 	if int(said.get("format", 0)) != FORMAT:
 		found.problem = "'%s' was saved in format %d, and this version of the game reads only format %d, so it can't be loaded." % [name_, said.get("format", 0), FORMAT]
 		return found
-	found.moment = str(said.saved_at)
+	found.moment = str(said.get("saved_at", ""))
 	found.saved_at = found.moment.left(16)
 	for part in ["date", "title", "game"]:
-		found[part] = str(said[part])
+		found[part] = str(said.get(part, ""))
 	found.kept = said.get("kept", {})
 	return found
 
@@ -104,7 +106,8 @@ static func autosave() -> Dictionary:
 	var said := "Autosaved"
 	var wrong := ""
 	if int(now.year) % MILESTONE_YEARS == 0:
-		var milestone := _free("%s%s%d" % [_plain(now.title), DASH, now.year])
+		var title := _plain(now.title)
+		var milestone := _free("%s%s%d" % ["Game" if title == "" else title, DASH, now.year])
 		wrong = _write(milestone)
 		said = "Saved '%s'" % milestone
 	if wrong == "":
@@ -124,33 +127,32 @@ static func autosave() -> Dictionary:
 static func _write(name_: String) -> String:
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	var part := path_of(name_) + ".part"
-	var wrong := Core.save(part)
-	if wrong != "":
-		return wrong
+	var failed := "The game couldn't be saved: can't write %s." % ProjectSettings.globalize_path(path_of(name_))
+	if Core.save(part) != "":
+		return failed
 	var whole := FileAccess.get_file_as_string(part)
 	var now: Dictionary = Core.ask("game")
 	var said := {"save": {"format": FORMAT, "title": now.title, "date": now.date, "game": game,
 		"saved_at": Time.get_datetime_string_from_system(false, true), "kept": kept.call() if kept.is_valid() else {}}}
 	var file := FileAccess.open(part, FileAccess.WRITE)
-	if file == null:
-		return "Can't write %s" % part
-	file.store_line(JSON.stringify(said).trim_suffix("}") + ",")
-	file.store_string(whole.substr(whole.find("{") + 1))
+	if file == null or not file.store_line(JSON.stringify(said).trim_suffix("}") + ",") or not file.store_string(whole.substr(whole.find("{") + 1)):
+		return failed
 	file.close()
-	_read.erase(name_)
-	return "" if DirAccess.rename_absolute(part, path_of(name_)) == OK else "Can't write %s" % path_of(name_)
+	_read.clear()
+	return "" if DirAccess.rename_absolute(part, path_of(name_)) == OK else failed
 
 
 static func export_save(name_: String, path: String) -> Dictionary:
-	var wrong := DirAccess.copy_absolute(path_of(name_), path)
-	return _done("" if wrong == OK else "Can't write %s" % path, "Kept as %s." % path.get_file())
+	if not FileAccess.file_exists(path_of(name_)):
+		return _done("'%s' couldn't be read." % name_, "")
+	return _done("" if DirAccess.copy_absolute(path_of(name_), path) == OK else "Can't write %s." % path, "")
 
 
 ## Every milestone of the game in play that can be loaded, in one zip file.
 static func export_milestones(path: String) -> Dictionary:
 	var zip := ZIPPacker.new()
 	if zip.open(path) != OK:
-		return _done("Can't write %s" % path, "")
+		return _done("Can't write %s." % path, "")
 	var many := 0
 	for save: Dictionary in told().saves:
 		if save.milestone and save.problem == "" and save.game == game:
@@ -159,22 +161,26 @@ static func export_milestones(path: String) -> Dictionary:
 			zip.close_file()
 			many += 1
 	zip.close()
-	return _done("", "Kept %d saves in %s." % [many, path.get_file()])
+	return _done("", "Exported %s in one zip file." % Words.count(many, "milestone save"))
 
 
-## Brings in a save file from elsewhere, under a name no save has yet.
+## Brings in a save file from elsewhere, under a name no save has yet: the file's own without what a save's
+## can't hold.
 static func import_save(path: String) -> Dictionary:
-	var name_ := _plain(path.get_file().trim_suffix(SUFFIX)).left(LONGEST).strip_edges()
-	var found := _header(path, path.get_file())
+	var file := path.get_file().trim_suffix(SUFFIX)
+	var found := _header(path, file)
 	if found.problem != "":
 		return _done(found.problem, "")
-	if problem(name_) != "":
-		name_ = "Imported %s" % name_ if name_ != "Game" else "Imported save"
-	name_ = _free(name_.left(LONGEST - 5).strip_edges())
+	var name_ := _plain(file).left(LONGEST).strip_edges()
+	if name_ == "":
+		name_ = "Imported save"
+	elif problem(name_) != "":
+		name_ = ("Imported %s" % name_).left(LONGEST).strip_edges()
+	name_ = _free(name_, LONGEST)
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	if DirAccess.copy_absolute(path, path_of(name_)) != OK:
-		return _done("Can't read %s" % path, "")
-	return _done("", "Imported as '%s'." % name_).merged({"name": name_})
+		return _done("The save couldn't be added: can't read %s." % path, "")
+	return _done("", "Imported '%s'." % name_).merged({"name": name_})
 
 
 ## A name without what a save's can't hold.
@@ -182,14 +188,17 @@ static func _plain(words: String) -> String:
 	var found := ""
 	for each in _letters("[\\w ,.'()-]+").search_all(words):
 		found += each.get_string()
-	return "Game" if found.strip_edges() == "" else " ".join(found.split(" ", false))
+	return " ".join(found.split(" ", false))
 
 
-static func _free(name_: String) -> String:
+## The name, or with the first number after it that no save has, cut to leave room for that in `most`
+## letters if so many are given.
+static func _free(name_: String, most := 0) -> String:
 	var found := name_
 	var number := 2
 	while FileAccess.file_exists(path_of(found)):
-		found = "%s (%d)" % [name_, number]
+		var ending := " (%d)" % number
+		found = (name_ if most == 0 else name_.left(most - ending.length()).strip_edges()) + ending
 		number += 1
 	return found
 

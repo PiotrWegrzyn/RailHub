@@ -6,19 +6,22 @@ extends "kit/window.gd"
 const BuildingTile := preload("building_tile.gd")
 const Buildings := preload("buildings.gd")
 
-const SHARES := 1000
-const LOT := 100
-const CONTROL := 0.6
-const HELD := "Shares bought can be sold 5 years later"
+## The rules shares go by: how many a building is, the fewest traded at once, the part giving control and how
+## long they are held.
+const RULES: JSON = preload("res://data/tables/ownership.json")
 const RESERVED_HELP := "Reserved goods: your part of what it makes goes into the stations around and waits there for your trains; the stations never hand it out to the buildings around. Only with control of the buildings. Without it, your goods still go first to a train of yours waiting there to load them."
 const RESULTS := [
-	["Sold", "output", "What they sold of what they made, at its market price; next year at the pace of the last quarter"],
+	["{whose}: sold", "output", "What they sold of what they made, at its market price; next year at the pace of the last quarter"],
 	["Yours: sold to stations", "sold", "Your part of what they made that went into your stations, paid at its market price"],
 	["Yours: freight, about", "freight", "About what carrying your part on earns: its freight before what the buyer's satisfaction adds"],
 ]
 
 var cell: Vector2i
-var kind := ""
+## Set by every press on a Shares button, which takes away what was said of the last trade.
+var kind := "":
+	set(to):
+		kind = to
+		_said = ""
 var _told: Dictionary = {}
 var _lots: Array = []
 var _said := ""
@@ -56,39 +59,49 @@ func head() -> Dictionary:
 
 
 func build(ui: Rows) -> void:
-	var count: int = roundi(_told.total / float(SHARES))
+	var rules: Dictionary = RULES.data
+	var held := "Shares bought can be sold %d years later" % (rules.HOLD_MONTHS / 12)
+	var count: int = roundi(_told.total / rules.SHARES)
 	var top := ui.row({"gap": 10})
 	top.draw(BuildingTile, {"kind": kind, "box": Vector2(66, 52)})
 	var side := top.column({"gap": 2, "stand": "middle"})
-	side.text(Words.capital(kind) + (" × %d" % count if count > 1 else ""), "bold", {"colour": Buildings.rarity(kind)})
-	side.text("%s satisfied" % Words.percent(_told.satisfaction), "muted small")
+	side.text(Words.capital(kind) + (" × %d" % count if count > 1 else ""), "bold", {"colour": Buildings.rarity(kind), "tip": Buildings.rarity_told(kind)})
+	side.text("at %d, %d" % [cell.y, cell.x], "muted small")
+	side.text("%s satisfied over the last quarter" % Words.percent(_told.satisfaction), "muted small")
 	var part: float = float(_told.owned) / _told.total
-	var needed := ceili(CONTROL * _told.total)
-	ui.draw(Owned, {"part": part, "control": CONTROL}, {"tip": "Yours: %s of %s\nControl from %s" % [Words.number(_told.owned), Words.number(_told.total), Words.number(needed)]})
+	var needed := ceili(rules.CONTROL * _told.total)
+	ui.draw(Owned, {"part": part, "control": rules.CONTROL}, {"tip": "Yours: %s of %s\nControl from %s" % [Words.number(_told.owned), Words.number(_told.total), Words.number(needed)]})
+	_line(ui, "In all (%d × %s)" % [count, Words.number(rules.SHARES)], Words.number(_told.total),
+		"Every building is %s shares, bought and sold %d, %d or %d at a time" % ([Words.number(rules.SHARES)] + _lots))
 	_line(ui, "Yours", "%s (%s of what they make)" % [Words.number(_told.owned), Words.percent(part)], "Your part of what they make goes into your stations around them first")
 	_line(ui, "Control", "yours" if _told.controls else "from %s shares" % Words.number(needed),
-		"With %s of the shares a gold dollar hangs over them, stations serve all of them first and you can keep their goods for your trains; more shares only raise your part" % Words.percent(CONTROL),
+		"With %s of the shares a gold dollar hangs over them, stations serve all of them first and you can keep their goods for your trains; more shares only raise your part" % Words.percent(rules.CONTROL),
 		"gain" if _told.controls else "")
-	_line(ui, "Can sell now", Words.number(_told.sellable), HELD)
+	_line(ui, "Can sell now", Words.number(_told.sellable), held)
 	if _told.owned > _told.sellable and _told.sellable_from != null:
-		_line(ui, "Sellable from %d" % _told.sellable_from, Words.number(_told.owned - _told.sellable), HELD)
-	if _told.controls and Buildings.kinds()[kind].makes:
+		_line(ui, "Sellable from %d" % _told.sellable_from, Words.number(_told.owned - _told.sellable), held)
+	# what has no price makes nothing to keep
+	if _told.controls and _told.lot_price != null:
 		var keep := ui.row({"gap": 6})
-		keep.check("Reserved goods", _told.reserves, func() -> void: stage.act("reserve_goods", {"cell": cell, "kind": kind, "on": not _told.reserves}))
+		keep.check("Reserved goods", _told.reserves, _reserve)
 		keep.help(RESERVED_HELP)
 	if _told.lot_price != null:
 		ui.space(2)
 		var trades := ui.grid(3, {"gap": 6})
 		for lot in _lots:
-			trades.button("Buy %d\n%s" % [lot, Words.short_dollars(_told.lot_price * lot / LOT)], _trade.bind("buy_shares", lot), {"fill": true, "name": "buy_shares:%d" % lot,
-				"off": _told.owned + lot > _told.total, "tip": "Buy %d shares for %s: higher the more satisfied they were over the last quarter" % [lot, Words.dollars(_told.lot_price * lot / LOT)]})
+			trades.button("Buy %d\n%s" % [lot, Words.short_dollars(_told.lot_price * lot / rules.LOT)], _trade.bind("buy_shares", lot), {"fill": true, "name": "buy_shares:%d" % lot,
+				"off": _told.owned + lot > _told.total, "tip": "Buy %d shares for %s: higher the more satisfied they were over the last quarter" % [lot, Words.dollars(_told.lot_price * lot / rules.LOT)]})
 		for lot in _lots:
 			var few: int = _told.sellable if lot == _lots[0] and 0 < _told.sellable and _told.sellable < lot else lot
-			var why := "Sell %d shares for %s" % [few, Words.dollars(_told.lot_price * few / LOT)] if few <= _told.sellable else HELD + (": from %d" % _told.sellable_from if _told.sellable_from != null else "")
-			trades.button("Sell %d\n%s" % [few, Words.short_dollars(_told.lot_price * few / LOT)], _trade.bind("sell_shares", few), {"fill": true, "off": few > _told.sellable, "tip": why})
+			var why := ""
+			if few <= _told.sellable:
+				why = "Sell %d shares for %s" % [few, Words.dollars(_told.lot_price * few / rules.LOT)]
+			elif _told.sellable_from != null:
+				why = "%s: from %d" % [held, _told.sellable_from]
+			trades.button("Sell %d\n%s" % [few, Words.short_dollars(_told.lot_price * few / rules.LOT)], _trade.bind("sell_shares", few), {"fill": true, "off": few > _told.sellable, "tip": why})
 	if _said != "":
 		ui.text(_said, "bronze", {"wrap": true})
-	_results(ui)
+	_results(ui, count)
 
 
 static func _line(ui: Rows, label: String, value: String, tip: String, style := "") -> void:
@@ -107,20 +120,30 @@ func _trade(what: String, shares: int) -> void:
 		_said = ""
 
 
-func _results(ui: Rows) -> void:
+func _reserve() -> void:
+	_said = ""
+	stage.act("reserve_goods", {"cell": cell, "kind": kind, "on": not _told.reserves})
+
+
+func _results(ui: Rows, count: int) -> void:
 	ui.section("Financial results")
+	var whose := "The " + kind if count == 1 else "All %d %s" % [count, Words.many(kind)]
 	var years := ["last_year", "next_year"]
 	var table := ui.grid(3, {"gap": 6})
 	table.text("", "", {"fill": true})
 	for head_ in ["Last year", "Next year"]:
-		table.text(head_, "muted small", {"text": "right", "width": 82})
+		table.text(head_, "muted small", {"text": "right", "width": 66})
 	for line in RESULTS:
-		table.text(line[0], "muted", {"tip": line[2]})
+		table.text(line[0].format({"whose": whose}), "muted", {"tip": line[2], "wrap": true})
 		for year in years:
-			table.text("–" if _told[year] == null else Words.short_dollars(_told[year][line[1]]), "", {"text": "right"})
+			_money(table, null if _told[year] == null else _told[year][line[1]])
 	table.text("Yours in all", "bold")
 	for year in years:
-		table.text("–" if _told[year] == null else Words.short_dollars(_told[year].sold + _told[year].freight), "bold", {"text": "right"})
+		_money(table, null if _told[year] == null else _told[year].sold + _told[year].freight, "bold")
+
+
+static func _money(table: Rows, amount: Variant, style := "") -> void:
+	table.text("–" if amount == null else Words.short_dollars(amount), style, {"text": "right", "tip": "" if amount == null else Words.dollars(amount)})
 
 
 ## How much of all the shares is the player's, with a mark where control begins: {part, control}

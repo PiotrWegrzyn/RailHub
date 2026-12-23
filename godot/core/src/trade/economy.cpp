@@ -30,7 +30,7 @@ void by_kind(const Market& market, const std::vector<int>& groups, Told told) {
 
 }  // namespace
 
-void Economy::refresh(bool new_month) {
+void Economy::refresh(bool new_month) const {
     const bool laid_out = market_.lay_out(game_.built, kinds_, ports_, game_.module<Boards>().year(), new_month);
     if (!laid_out && shares_ == owners_.version()) return;
     shares_ = owners_.version();
@@ -40,32 +40,42 @@ void Economy::refresh(bool new_month) {
     }
     for (const Owners::Place& place : owners_.places()) {
         Group* group = market_.find(place.first, place.second);
-        if (group == nullptr) continue;
+        if (group == nullptr || group->count == 0) continue;
         group->owned = std::min(static_cast<double>(owners_.owned(place)) / Shares::in_one() / group->count, 1.0);
         group->first = owners_.controls(place) ? 1.0 : group->owned;
         group->reserved = owners_.reserves(place);
     }
 }
 
-const Market& Economy::market() {
+const Market& Economy::market() const {
     refresh(false);
     return market_;
 }
 
-const Market::Post& Economy::post(Cell station) {
+const Market::Post& Economy::post(Cell station) const {
     refresh(false);
     return market_.post(station, game_.module<Works>().stations().reach(station), game_.built);
 }
 
-Market Economy::apart(const std::vector<Cell>& cells) {
+Market Economy::apart(const std::vector<Cell>& cells, const Ports& ports) const {
     refresh(false);
-    return market_.apart(cells, game_.built, kinds_, ports_);
+    return market_.apart(cells, game_.built, kinds_, ports);
 }
 
 void Economy::trade(std::vector<StationMonth>& stations) {
     refresh(true);
     for (StationMonth& one : stations) one.post = &post(one.station);
     MonthOfTrade month(market_, game_.module<Boards>(), stations);
+    // Good by good for each need, in the order each was first handed out: of what works stock up on, the first
+    // to come is used up last.
+    std::vector<std::pair<Need, Good>> order;
+    const auto turn_of = [&](const Handed& one) {
+        const auto found = std::ranges::find(order, std::pair(one.need, one.good));
+        if (found == order.end()) order.emplace_back(one.need, one.good);
+        return found - order.begin();
+    };
+    for (const Handed& one : handed_) turn_of(one);
+    std::ranges::stable_sort(handed_, {}, turn_of);
     for (const Handed& one : handed_) {
         const Slice here = market_.groups_at(game_.land.grid().cell(one.to));
         bool stocks = false;
@@ -221,16 +231,11 @@ Needs Economy::needed(const Market::Post& post, bool homes) const {
     return found;
 }
 
-Needs Economy::from_around(Cell station) {
-    const Market::Post& around = post(station);
+Needs Economy::from_around(const Market::Post& post) const {
     Needs found;
-    for (const int g : around.groups)
+    for (const int g : post.groups)
         for (int i = market_.groups[g].wants.first; i < market_.groups[g].wants.last; ++i)
             found[market_.wants[i].need] += market_.wants[i].local;
-    if (!market_.left_behind.empty())
-        for (const rail::Near& near : game_.land.grid().within_any(game_.built.station_cells(station), around.reach.delivery))
-            if (const auto gone = market_.left_behind.find(near.cell); gone != market_.left_behind.end())
-                for (const Need need : all_of<Need>()) found[need] += gone->second[need];
     return found;
 }
 

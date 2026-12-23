@@ -113,7 +113,7 @@ std::string explained(const Market& market, const Group& group, const LastMonth&
         for (const auto& [need, weight] : group.rules->weights) {
             const Flow* flow = flow_of(last.must, name_of(need));
             if (flow == nullptr) continue;
-            if (need == Need::FOOD && hungers(group.kind) && flow->done <= 0)
+            if (need == Need::FOOD && hungers(group.kind) && flow->done <= EPSILON)
                 return "It got no food at all, so it is unsatisfied whatever else it got.";
             const double part = std::min(flow->done / flow->wanted, 1.0), share = weight / weights;
             text += (text.empty() ? "" : " + ") + flow->what + " " + percent(part) + " \u00d7 " + percent(share);
@@ -367,7 +367,7 @@ void Trade::enter_works(Api& api) {
         const Market& market = economy_.market();
         Dict found;
         for (const Group& group : market.groups) {
-            if (!group.traded) continue;
+            if (!group.traded || group.count == 0) continue;
             Dict one, got, gave, stock;
             for (int i = group.wants.first; i < group.wants.last; ++i) {
                 const Want& want = market.wants[i];

@@ -12,20 +12,35 @@ const COLUMNS := 3
 var schedule := ""
 var engine := ""
 var tab := 0
+## How far down the list of engines is shown.
+var seen_from := 0
+var _runs := ""
+var _lines: ScrollContainer
+var _placed := false
 
 
 func _init() -> void:
 	stands = Stands.DIALOG
 	wanted = Vector2(1010, 700)
 	scrolls = false
+	keeps = ["engine", "tab", "seen_from"]
+
+
+## The list is shown from where it was left as soon as it is laid out.
+func _process(delta: float) -> void:
+	super(delta)
+	if _placed:
+		seen_from = _lines.scroll_vertical
+	elif _lines.size.y > 0.0:
+		_placed = true
+		_lines.scroll_vertical = seen_from
 
 
 func head() -> Dictionary:
-	var runs := ""
 	for each in Answers.ask("schedules"):
 		if each.id == schedule:
-			runs = each.title
-	return {"title": "Buy a train", "icon": Icons.SHOPPING_CART, "subtitle": "For the schedule %s" % runs}
+			_runs = each.title
+	return {"title": "Buy a train", "icon": Icons.SHOPPING_CART, "subtitle": "For the schedule %s" % _runs}
 
 
 func build(ui: Rows) -> void:
@@ -50,6 +65,7 @@ func build(ui: Rows) -> void:
 	tabs.push()
 	tabs.help(SchedulesPage.tell_guide.bind(Engines.told().guide), {"stand": "middle"})
 	var lines := list.scroll()
+	_lines = lines.box.get_parent().get_parent()
 	lines.box.add_theme_constant_override("separation", 2)
 	if names.is_empty():
 		lines.text("No engine is on sale yet.", "muted")
@@ -57,7 +73,7 @@ func build(ui: Rows) -> void:
 		lines.section(group.kind)
 		for name_ in group.engines:
 			var known: Dictionary = Engines.of(name_)
-			lines.entry(engine == name_, func() -> void: engine = name_, {"tip": known.summary}).draw(Entry, {"engine": name_, "on_sale": name_ in told.on_sale, "affordable": cash >= known.price})
+			lines.entry(engine == name_, func() -> void: engine = name_, {"tip": known.summary, "name": "engine:" + name_}).draw(Entry, {"engine": name_, "on_sale": name_ in told.on_sale, "affordable": cash >= known.price})
 	halves.draw(Bits.Upright, {})
 	if engine != "":
 		_engine(halves.column({"down": true}), engine in told.on_sale, cash)
@@ -88,7 +104,7 @@ func _engine(ui: Rows, on_sale: bool, cash: float) -> void:
 	if stands_ != "":
 		ui.text("%s  Would stand: %s" % [Icons.EXCLAMATION_TRIANGLE, stands_], "loss", {"wrap": true})
 	ui.button("%s  Buy for %s" % [Icons.SHOPPING_CART, Words.dollars(known.price)] if on_sale else "%s  On sale from %s" % [Icons.LOCK, known.opened_by], _buy,
-		{"look": "Main", "fill": true, "off": not on_sale or not affordable, "tip": "Not on sale: this engine is only here to compare" if not on_sale else "" if affordable else "Not enough money"})
+		{"look": "Main", "fill": true, "name": "buy_engine", "off": not on_sale or not affordable, "tip": "Not on sale: this engine is only here to compare" if not on_sale else "It runs %s" % _runs if affordable else "Not enough money"})
 
 
 func _figures(ui: Rows, figures: Array) -> void:
