@@ -15,6 +15,8 @@ const KINDS := [
 	["Demand", "Only the goods the buildings it hands out to want"],
 ]
 const LOOK := 36.0
+## How often the stations are asked for, in seconds, unless the player did something.
+const ASKED_EVERY := 0.5
 
 var kept := {}
 var category := ""
@@ -23,6 +25,7 @@ var sorted := "Station"
 var descending := false
 
 var _stations: Array = []
+var _asked_at := -INF
 
 
 func _init() -> void:
@@ -36,7 +39,10 @@ func head() -> Dictionary:
 
 
 func refresh() -> void:
-	_stations = Answers.ask("stations")
+	var now := Time.get_ticks_msec() / 1000.0
+	if stage.fresh or now - _asked_at >= ASKED_EVERY:
+		_stations = Answers.ask("stations")
+		_asked_at = now
 	super()
 
 

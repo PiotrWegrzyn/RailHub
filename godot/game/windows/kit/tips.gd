@@ -18,6 +18,8 @@ var pretended := Vector2(-1, -1)
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# A card with no room beside the mouse lies under it, and what stands on the card must not tell of itself.
+	mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_card = PanelContainer.new()
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,6 +83,6 @@ static func under(from: Control, at: Vector2) -> Control:
 			var deeper := under(child, at)
 			if deeper != null:
 				return deeper
-	if from.mouse_filter != Control.MOUSE_FILTER_IGNORE and from.get_global_rect().has_point(at) and not from.clip_contents:
+	if from.get_mouse_filter_with_override() != Control.MOUSE_FILTER_IGNORE and from.get_global_rect().has_point(at) and not from.clip_contents:
 		return from
 	return null

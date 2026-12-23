@@ -544,7 +544,7 @@ func out_of_view() -> bool:
 	var view: ScrollContainer = box.get_parent().get_parent()
 	if not view.has_meta("long"):
 		view.set_meta("long", true)
-		view.get_v_scroll_bar().value_changed.connect(func(_to: float) -> void: stage.refresh_soon())
+		view.get_v_scroll_bar().value_changed.connect(func(_to: float) -> void: stage.refresh_soon(false))
 	var first: float = box.get_child(0).size.y
 	var seen: float = view.size.y if view.size.y > 0.0 else view.get_viewport_rect().size.y
 	var top := at * (maxf(first, 1.0) + box.get_theme_constant("separation")) - view.scroll_vertical

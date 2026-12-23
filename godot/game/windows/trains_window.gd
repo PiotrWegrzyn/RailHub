@@ -10,6 +10,7 @@ const CargoCounts := preload("cargo_counts.gd")
 const RouteMap := preload("route_map.gd")
 const Split := preload("split.gd")
 const SchedulesPage := preload("schedules_page.gd")
+const Told := preload("data/told.gd")
 
 const TABS := ["Trains", "Schedules"]
 const LIST_SHARE := 0.52
@@ -17,6 +18,12 @@ const ANY := "Any schedule"
 const FIRST_TIP := "Sends it on to its next stop at once: it takes the way from every train holding any of it and runs on, past trains standing in its way, keeping behind only a train ahead going its way. For untangling a jam."
 const CARGO_WORTH := "Goods earn their freight for what the buildings around would take at once; the rest waits at the station. Passengers and mail pay theirs up to as many as the buildings around want a month."
 const STATIONS_EVERY := 1.0
+## How often all the trains are asked for, in seconds, unless the player did something: with many it takes a while.
+const TRAINS_EVERY := 0.5
+## The room beside a train's name for its picture and the buttons on both sides of it.
+const BESIDE_NAME := 240.0
+## The least height of its stops and map: in a window too low for that all of the train scrolls.
+const LEAST_STOPS := 150.0
 
 var tab := 0
 var train := ""
@@ -24,24 +31,33 @@ var maximized := false
 ## Only the trains of this schedule show, and only those calling at this station.
 var only := ""
 var calling: Variant = null
-var schedules := SchedulesPage.new()
+var schedules := SchedulesPage.new():
+	set(to):
+		schedules = to
+		schedules.window = self
 
+## The tab the page was filled for last.
+var _built := 0
 var _told: Dictionary = {}
 var _picked: Dictionary = {}
 var _sorted := "Train"
 var _descending := false
 var _shared := 0.0
+## How far each list is scrolled, and how each map was left (route_map.gd).
+var _scrolled: Dictionary = {}
+var _views: Dictionary = {}
 var _bill := false
 var _good := ""
-var _naming := ""
 var _cash := 0.0
 var _stations: Array = []
 var _stations_at := -INF
+var _told_at := -INF
 
 
 func _init() -> void:
 	stands = Stands.WHOLE
 	scrolls = false
+	keeps = ["tab", "train", "maximized", "only", "calling", "schedules", "_picked", "_sorted", "_descending", "_shared", "_scrolled", "_views", "_bill"]
 	schedules.window = self
 
 
@@ -52,21 +68,25 @@ var schedule: String:
 
 
 func head() -> Dictionary:
-	var trains: Array = _told.get("trains", [])
-	var stuck := trains.filter(func(t: Dictionary) -> bool: return t.stuck).size()
-	var said := Words.count(trains.size(), "train") + (Words.DOT + "%s waiting for a way" % Words.number(stuck) if stuck else "")
-	return {"title": "Trains", "icon": Icons.TRAIN, "subtitle": said}
+	return {"title": "Trains", "icon": Icons.TRAIN, "subtitle": Words.count(_told.get("trains", []).size(), "train")}
 
 
 func refresh() -> void:
-	_told = Answers.ask("trains")
+	var now := Time.get_ticks_msec() / 1000.0
+	if stage.fresh or now - _told_at >= TRAINS_EVERY:
+		_told = Answers.ask("trains")
+		_told_at = now
 	_cash = Answers.ask("bar").cash
 	super()
 	schedules.hold(tab == 1)
 
 
+## The screen a train is bought on goes with it.
 func close() -> void:
 	schedules.hold(false)
+	var buying: Control = stage.window("buy")
+	if buying != null:
+		buying.close()
 	super()
 
 
@@ -101,6 +121,10 @@ func marks() -> Dictionary:
 
 func build(ui: Rows) -> void:
 	ui.tabs(TABS, tab, func(to: int) -> void: tab = to)
+	if tab != _built:
+		# nothing of one tab stays on the other, such as how far its list is scrolled
+		_built = tab
+		ui.done()
 	if tab == 1:
 		schedules.build(ui)
 		return
@@ -109,17 +133,35 @@ func build(ui: Rows) -> void:
 		_no_trains(ui)
 		return
 	if _of(train).is_empty():
-		train = trains[0].id if train == "" else ""
+		train = trains[0].id
+	var room := _box.size.x
+	var wide := Split.width(room, _shared, LIST_SHARE)
+	if wide <= 0.0:
+		return
 	var halves := ui.row({"gap": 6, "down": true, "fill": true})
-	if not maximized or train == "":
-		var wide := Split.width(_box.size.x, _shared, LIST_SHARE)
+	if not maximized:
 		_list(halves.column({"fill": false, "width": wide, "down": true}))
 		halves.draw(Split, {"moved": func(to: float) -> void: _shared = to})
-	var side := halves.column({"down": true})
-	if train == "":
-		hint(side, "Pick a train on the left to see it here.")
-	else:
-		_train(side)
+		room -= wide
+	var side := halves.scroll()
+	var pane: ScrollContainer = side.box.get_parent().get_parent()
+	# where all of it fits it takes the whole width, and the shadows of its buttons are not cut off
+	pane.clip_contents = pane.get_v_scroll_bar().visible
+	side.box.get_parent().add_theme_constant_override("margin_right", 10 if pane.clip_contents else 0)
+	_train(side, room)
+
+
+## Has a list made anew stand where the player had scrolled it, once it is laid out.
+func stay_scrolled(ui: Rows, name_: String) -> void:
+	var list: ScrollContainer = ui.box.get_parent().get_parent()
+	if list.has_meta("back"):
+		_scrolled[name_] = list.scroll_vertical
+	elif not list.has_meta("new"):
+		list.set_meta("new", true)
+		await get_tree().process_frame
+		if is_instance_valid(list):
+			list.scroll_vertical = _scrolled.get(name_, 0)
+			list.set_meta("back", true)
 
 
 func _of(id: String) -> Dictionary:
@@ -149,24 +191,22 @@ func _no_trains(ui: Rows) -> void:
 
 func _list(ui: Rows) -> void:
 	var top := ui.row()
-	var for_ := only if only != "" else str(_of(train).get("schedule", ""))
-	buy_button(top, for_)
 	var titles := {}
 	for each in Answers.ask("schedules"):
 		titles[each.id] = each.title
 	if not titles.has(only):
 		only = ""
+	buy_button(top, only if only != "" else str(_of(train).get("schedule", "")))
 	var choices: Array = [{"text": ANY, "value": ""}]
 	for id in titles:
 		choices.append({"text": titles[id], "value": id})
 	top.pick(titles.get(only, ANY), choices, only, func(to: String) -> void: only = to, {"fill": true, "tip": "Show only the trains of one schedule"})
 	_picked_buttons(top)
-	if calling != null:
-		var named := ""
-		for station in stations():
-			if station.cell == calling:
-				named = station.name
-		ui.row().toggle("%s  Calling at %s  %s" % [Icons.BUILDING, named, Icons.TIMES], false, func() -> void: calling = null, {"tip": "Showing only the trains calling at this station: click to show them all"})
+	var called_at := stations().filter(func(s: Dictionary) -> bool: return s.cell == calling)
+	if called_at.is_empty():
+		calling = null
+	else:
+		ui.row().toggle("%s  Calling at %s  %s" % [Icons.BUILDING, called_at[0].name, Icons.TIMES], false, func() -> void: calling = null, {"tip": "Showing only the trains calling at this station: click to show them all"})
 	var shown: Array = _told.trains.filter(func(t: Dictionary) -> bool: return (only == "" or t.schedule == only) and (calling == null or calling in t.calls_cells))
 	var most := TrainRow.most_cars(_told.trains)
 	var columns := ["Train", "Schedule", "Last round", "Cars"]
@@ -185,6 +225,8 @@ func _list(ui: Rows) -> void:
 	var lines := ui.scroll({"reserve": true})
 	lines.box.add_theme_constant_override("separation", 1)
 	for each in shown:
+		if lines.out_of_view():
+			continue
 		var line := lines.entry(each.id == train, func() -> void: train = each.id, {"twice": func() -> void:
 			train = each.id
 			maximized = true})
@@ -194,14 +236,12 @@ func _list(ui: Rows) -> void:
 		line.draw(TrainRow, {"train": each, "most": most, "shown": columns})
 	if shown.is_empty():
 		lines.text("No train calls here." if calling != null else "This schedule has no trains.", "muted")
+	stay_scrolled(lines, "all trains")
 
 
 func _sort(name_: String) -> void:
-	if name_ == _sorted:
-		_descending = not _descending
-	else:
-		_sorted = name_
-		_descending = name_ != "Train" and name_ != "Schedule"
+	_descending = name_ == _sorted and not _descending
+	_sorted = name_
 
 
 ## Sorts trains by a column, names without regard to case; ties keep the order they were bought in.
@@ -241,6 +281,7 @@ func title_of(schedule_: String) -> String:
 ## A train just bought is shown, or its schedule when that has no stops yet.
 func bought(id: String) -> void:
 	train = id
+	_told = Answers.ask("trains")
 	for each in Answers.ask("schedules"):
 		if each.id == _of(id).get("schedule", "") and each.stops < 2:
 			schedules.open(each.id)
@@ -262,7 +303,9 @@ func _picked_buttons(ui: Rows) -> void:
 		ui.text("%d picked" % picked.size(), "bronze bold")
 	var none := "Tick trains to upgrade or sell several at once"
 	ui.menu(Icons.ARROW_UP, func() -> Array:
-		return newer.keys().map(func(engine: String) -> Dictionary: return {"text": "%s: %s" % [Engines.title(engine), Words.count(newer[engine].trains.size(), "train")], "trailing": Words.dollars(newer[engine].price), "value": engine,
+		var engines := newer.keys()
+		engines.sort_custom(func(a: String, b: String) -> bool: return [Engines.of(a).get("opens", 0), a] < [Engines.of(b).get("opens", 0), b])
+		return engines.map(func(engine: String) -> Dictionary: return {"text": "%s: %s" % [Engines.title(engine), Words.count(newer[engine].trains.size(), "train")], "trailing": Words.dollars(newer[engine].price), "value": engine,
 			"tip": upgrade_tip(engine) + "\nAs many as the cash allows, in the order bought"}),
 		func(engine: String) -> void: stage.act("swap_engine", {"trains": newer[engine].trains, "engine": engine}),
 		{"off": newer.is_empty(), "tip": none if picked.is_empty() else "No newer engine is on sale for the trains picked" if newer.is_empty() else "Swap the engines of the trains picked for a newer one of their line"})
@@ -288,27 +331,32 @@ static func upgrade_tip(engine: String) -> String:
 # --- the train chosen ---------------------------------------------------------------------------------
 
 
-func _train(ui: Rows) -> void:
+func _train(ui: Rows, room: float) -> void:
 	var told: Dictionary = Answers.ask("train", {"train": train})
-	var top := ui.row()
+	# The buttons go under its name where that leaves them no room.
+	var lines := ui.flow()
+	var top := lines.row({"fill": true})
 	if maximized:
 		top.button("%s  All trains" % Icons.ARROW_LEFT, func() -> void: maximized = false, {"tip": "Back to the table of trains"})
 	else:
 		top.knob(Icons.EXPAND, func() -> void: maximized = true, {"tip": "Fill the window with this train; a double click on its row does too"})
 	top.draw(Engines.Picture, {"engine": told.engine, "look": told.get("look", 0), "category": told.get("category", ""), "box": Vector2(66, 36)},
 		{"tip": "A normal train" if told.get("category", "") == "" else "%s train" % Words.capital(told.category)})
-	top.text(told.title, "bold", {"cut": true, "fill": true, "size": 17, "tip": told.title, "stand": "middle"})
+	var whole := TrainRow.wide(told.title, 17, true) + 2.0
+	var most := room - BESIDE_NAME
+	top.text(told.title, "bold", {"cut": true, "size": 17, "width": minf(whole, most), "tip": told.title if whole > most else "", "stand": "middle"})
 	rename(top, told.label if told.label != "" else told.title, told.label != "", "Name this train", "Use its route's name", "Called after its first and last stations and its category, as it was",
 		func(to: String) -> void: stage.act("rename_train", {"train": told.id, "label": to}))
-	top.button("%s  %s" % [Icons.FAST_FORWARD, "First in line" if told.first else "Go first"], func() -> void: stage.act("go_first", {"train": told.id}), {"off": not told.running or told.first, "tip": FIRST_TIP})
+	var buttons := lines.row({"fill": true, "align": "right"})
+	buttons.button("%s  %s" % [Icons.FAST_FORWARD, "First in line" if told.first else "Go first"], func() -> void: stage.act("go_first", {"train": told.id}), {"off": not told.running or told.first, "tip": FIRST_TIP})
 	var upgrades: Dictionary = _of(train).get("upgrades", {})
-	top.menu("%s  Upgrade" % Icons.ARROW_UP, _upgrades.bind(upgrades), _upgrade.bind(told.id), {"off": upgrades.is_empty(),
-		"tip": "No newer engine of its line is on sale" if upgrades.is_empty() else "Swap its engine for a newer one, keeping its stops and cars; the old engine goes towards the price at what it would sell for"})
-	top.button(Icons.TRASH, func() -> void:
+	buttons.menu("%s  Upgrade" % Icons.ARROW_UP, _upgrades.bind(upgrades), _upgrade.bind(told.id), {"off": upgrades.is_empty(),
+		"tip": "No newer engine of its line is on sale" if upgrades.is_empty() else "Swap its engine for a newer one, keeping its stops and cars; the old engine goes towards the price at %s what it cost" % Told.words().get("trains", {}).get("resale", "part of")})
+	buttons.button("%s  Sell" % Icons.TRASH, func() -> void:
 		stage.act("sell_trains", {"trains": [told.id]})
 		train = "", {"look": "Danger", "tip": "Sell it for %s" % Words.dollars(told.resale)})
 	ui.text(Engines.title(told.engine) + Words.DOT + told.status, "muted", {"cut": true, "tip": told.status})
-	var runs := ui.row()
+	var runs := ui.flow()
 	runs.text("Schedule", "muted")
 	runs.pick(told.schedule_title, _schedule_choices, told.schedule, func(to: String) -> void: stage.act("join_schedule", {"train": told.id, "schedule": to}),
 		{"width": 260, "tip": "Move it to another schedule: it finishes its round first, then runs to that one's first stop, off the map for as long as the way there takes"})
@@ -316,14 +364,14 @@ func _train(ui: Rows) -> void:
 		schedules.open(told.schedule)
 		tab = 1)
 	if told.takes_up_later:
-		runs.text("takes up the schedule's new stops after this round", "muted small", {"cut": true, "fill": true, "stand": "middle"})
+		runs.text("takes up the schedule's new stops after this round", "muted small", {"stand": "middle"})
 	ui.line()
 	if told.warning != "":
 		ui.text("%s  %s" % [Icons.EXCLAMATION_TRIANGLE, told.warning], "loss", {"wrap": true})
 	_pulling(ui, told)
 	if told.ride != null:
 		_ride(ui, told)
-	var halves := ui.row({"gap": 12, "down": true, "fill": true})
+	var halves := ui.row({"gap": 12, "down": true, "fill": true, "height": LEAST_STOPS})
 	var stops := halves.column({"down": true, "weight": 0.55})
 	stops.section("Its stops")
 	_stops(stops.scroll(), told)
@@ -333,7 +381,7 @@ func _train(ui: Rows) -> void:
 func map_data(id: String, asked: Dictionary, stops: Array, adding: bool, add := Callable()) -> Dictionary:
 	var way: Dictionary = Answers.ask("route", asked)
 	return {"id": id, "stops": stops.map(func(s: Dictionary) -> Vector2i: return s.cell), "runs": way.runs, "running": way.running, "standing": way.standing,
-		"stations": stations(), "adding": adding, "add": add, "good": _good, "marks": marks()}
+		"stations": stations(), "adding": adding, "add": add, "good": _good, "marks": marks(), "views": _views}
 
 
 ## A small pencil opening a card to name something, or to give it back its own name.
@@ -410,7 +458,7 @@ func _pulled(car: Dictionary, onward: String, waits: bool) -> Dictionary:
 	if car.stays:
 		return made.merged({"goods": car.goods if not car.goods.is_empty() else [car.good], "load": 0.0, "caption": "stays",
 			"tip": "Stays at the station unless the cars in front load something lighter: its engine can't pull it full on top of them"}, true)
-	var tip := "%s: %s/%s %s, %s t" % [car.good, Words.number(car.load), Words.number(car.capacity), Words.goods()[car.good].many, Words.tonnes(car.tonnes)]
+	var tip := "%s: %s/%s %s, %s t" % [car.good, Words.number(car.load), Words.number(car.capacity), TrainRow.units(car.good, car.capacity), Words.tonnes(car.tonnes)]
 	if not car.goods.is_empty():
 		tip = "%s car, now %s" % [" or ".join(car.goods), tip]
 	if onward != "" and car.load >= 0.5:
@@ -437,6 +485,7 @@ func _ride(ui: Rows, told: Dictionary) -> void:
 	ui.opener("The ride's bill", func() -> void: _bill = not _bill, {"open": _bill, "down_arrow": true})
 	if not _bill:
 		return
+	ui.text("Ride to %s, %s cells" % [told.onward, Words.number(ride.cells)], "muted", {"cut": true})
 	var bill := ui.grid(2, {"gap": 4})
 	for each in [["Cargo", ride.cargo, worth_tip],
 			["Running %s cells" % Words.number(ride.cells), -ride.fuel, "Its engine's running cost for every cell, loaded or empty, paid as it sets off"],

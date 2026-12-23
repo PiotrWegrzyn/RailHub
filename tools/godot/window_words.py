@@ -28,6 +28,7 @@ from railroads.sim.facilities import (
     SHED_STALLS,
     USES,
 )
+from railroads.sim.finance import TRAIN_RESALE
 from railroads.sim.ladders import POINTS, Points, gives
 from railroads.sim.level_perks import era_brings
 from railroads.sim.railway import MAX_LEVEL, PLATFORM_REACH, REACH_LEVEL
@@ -55,6 +56,7 @@ from railroads.ui.waiting_screen import (
     WORK,
     WORK_SECONDS,
 )
+from railroads.words import share_of
 
 OUT = ROOT / "godot" / "game" / "windows" / "data" / "words.json"
 
@@ -163,6 +165,7 @@ def main() -> None:
             "shed_levels": SHED_LEVELS,
             "shed_stalls": SHED_STALLS,
         },
+        "trains": {"resale": share_of(TRAIN_RESALE)},
         "waiting": {
             "jokes": RANDOM_JOKES,
             "work": WORK,

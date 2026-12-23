@@ -107,6 +107,8 @@ var _open: Dictionary = {}
 ## What each window closed leaves to the next one opened by its name (its `keeps`, and where it stood).
 var _left: Dictionary = {}
 var _soon := false
+## Whether the windows are filled anew because the player did something, after which all is asked for again.
+var fresh := false
 ## The station whose window makes room while the player builds from it.
 var _back_to: Variant = null
 
@@ -435,8 +437,10 @@ func act(what: String, args := {}) -> Dictionary:
 	return done
 
 
-func refresh_soon() -> void:
+## Fills the windows anew with the next frame, asking for all of it unless they only show another part of it.
+func refresh_soon(asking := true) -> void:
 	_soon = true
+	fresh = fresh or asking
 
 
 func _process(_delta: float) -> void:
@@ -452,6 +456,7 @@ func _process(_delta: float) -> void:
 	for part in [bar, build, corner, notes]:
 		if part != null:
 			part.refresh()
+	fresh = false
 
 
 ## Where to say the mouse is, for pictures.
