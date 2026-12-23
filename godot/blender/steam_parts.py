@@ -7,10 +7,10 @@ import math
 from collections.abc import Callable, Sequence
 from itertools import pairwise
 
-from engine_parts import FORGED
+from engine_parts import FORGED, axlebox
 from mathutils import Vector
-from train_kit import BLACK, STEEL, Outline, Paint, Point, Train, around
-from train_parts import heads, nut
+from train_kit import BLACK, STEEL, Outline, Paint, Point, Train, around, rounded, spaced
+from train_parts import heads, leaf_spring, nut
 
 LINE = Paint((226, 226, 214))
 GLASS = Paint((250, 240, 208), "glass")
@@ -293,6 +293,36 @@ def ring_rivets(
     spots = [p for p in around((x, 0, z), (1, 0, 0), r, round(math.tau * r / step)) if p.z > low]
     for p in spots:
         heads(t, [p], (0, p.y, p.z - z), paint, size)
+
+
+def gresley_frame(
+    t: Train, wheels: Sequence[float], ends: tuple[float, float], frame: Paint, top: float = 1.22
+) -> None:
+    """The deep plates outside the wheels of the LNER's eight-wheeled tenders, cut out between the axles, with their boxes,
+    springs and brake rods. `wheels` go from the front back, `ends` are where the plates begin and end."""
+    back, front = ends
+    holes = [
+        rounded([(x - 0.42, 0.84), (x + 0.42, 0.84), (x + 0.36, 1.12), (x - 0.36, 1.12)], 0.09, 4)
+        for x in ((a + b) / 2 for a, b in pairwise(wheels))
+    ]
+    foot = [(back, 0.98), (min(back + 0.28, wheels[-1] - 0.4), 0.78)]
+    for x in reversed(wheels):
+        foot += [
+            (x - 0.36, 0.76), (x - 0.24, 0.42), (x - 0.2, 0.42), (x - 0.2, 0.9),
+            (x + 0.2, 0.9), (x + 0.2, 0.42), (x + 0.24, 0.42), (x + 0.36, 0.76),
+        ]  # fmt: skip
+    foot += [(max(front - 0.35, wheels[0] + 0.4), 0.78), (front, 0.98), (front, top), (back, top)]
+    with t.both_sides():
+        t.sheet("side", foot, (1.2, 1.232), frame, holes, bevel=0.004)
+        with t.fine():
+            row = spaced((back + 0.08, 1.232, top - 0.04), (front - 0.07, 1.232, top - 0.04), 0.16)
+            heads(t, row, (0, 1, 0), frame.shaded(1.4), 0.012)
+        for x in wheels:
+            axlebox(t, x, 0.61, (1.19, 1.39), 0.34, 0.36, frame)
+            leaf_spring(t, x, (1.26, 1.345), 1.02, 0.5, (0.76, 0.99), frame, leaves=9)
+            for u in (-0.5, 0.5):
+                t.box((x + u - 0.02, x + u + 0.02), (1.23, 1.36), (0.98, 1.1), frame, 0.005)
+        t.tube((back + 0.18, 1.12, 0.3), (front - 0.55, 1.12, 0.3), 0.02, FORGED, 8)
 
 
 def radius_of(line: Sequence[tuple[float, float]]) -> Callable[[float], float]:
