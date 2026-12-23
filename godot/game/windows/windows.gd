@@ -6,6 +6,7 @@ const Buildings := preload("buildings.gd")
 const Guide := preload("tutorial/guide.gd")
 const BuyingLand := preload("buying_land.gd")
 const Palette := preload("kit/palette.gd")
+const Paper := preload("paper/paper.gd")
 
 ## How often the game is asked whether something happened, in seconds.
 const WATCHED_EVERY := 0.2
@@ -26,6 +27,7 @@ func _ready() -> void:
 	get_window().dpi_changed.connect(_fit)
 	super()
 	Answers.begin()
+	Paper.begin()
 	# A game saved while the schedule of some trains was being changed had them wait.
 	Answers.act("hold_schedule", {"schedule": ""})
 	furnish()
@@ -117,8 +119,8 @@ func _pick(cell: Vector2i) -> void:
 
 
 ## Asks whether to buy the lot clicked past the map's edge: {lot, price}
-func _pick_land(lot: Variant) -> void:
-	if lot is Dictionary and not Spotlight.locked("land"):
+func _pick_land(lot: Dictionary) -> void:
+	if not Spotlight.locked("land"):
 		open("land", lot)
 
 
