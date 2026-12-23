@@ -45,6 +45,12 @@ void Shown::enter(Api& api) {
     api.question("trains_drawn", [this](const Args& args) { return drawn(args); });
     api.question("train_looks", [this](const Args& args) { return looks_from(args.integer("from", 0)); });
     api.question("train_at", [this](const Args& args) { return under(args); });
+    api.question("train_place", [this](const Args& args) -> Value {
+        const Train* train = trains_.named(args.text("train"));
+        const auto found = train != nullptr ? trains_.spot(*train) : std::nullopt;
+        if (!found) return {};
+        return List{found->at.x * CELL_METRES, found->at.y * CELL_METRES};
+    });
     api.question("signals", [this](const Args&) -> Value {
         Floats found;
         Ints guided;
@@ -55,6 +61,7 @@ void Shown::enter(Api& api) {
         return Dict{{"masts", found}, {"guided", guided}};
     });
     api.question("signals_clear", [this](const Args&) { return clear(); });
+    api.question("note_riding", [this](const Args&) { return ridden(); });
 }
 
 int Shown::look(const std::string& key, Dict about) {
@@ -178,6 +185,22 @@ Value Shown::drawn(const Args& args) {
         at.push_back(std::move(places[look]));
     }
     return Dict{{"known", static_cast<int>(looks_.size())}, {"looks", shown}, {"at", at}, {"engines", engines}, {"fronts", fronts}};
+}
+
+// Where every part of every train out on the track stands on the rails, for tools/godot/ride_apart.py.
+Value Shown::ridden() {
+    Dict found;
+    std::vector<Riding::Stand> stands;
+    for (const auto& train : trains_.all()) {
+        if (!train->path || train->shed == Shed::INSIDE || !trains_.spot(*train)) continue;
+        const bool guided = train->engine->maglev();
+        (guided ? guideways_ : rails_).stand(*train, trains_.signals(guided).blocks(), body(*train).places, stands);
+        List parts;
+        for (const Riding::Stand& one : stands)
+            parts.push_back(List{one.ahead.x, one.ahead.y, one.behind.x, one.behind.y, one.out});
+        found.set(train->name, std::move(parts));
+    }
+    return found;
 }
 
 // The train nearest a place, in metres, at most `slack` past its side; null for none.
