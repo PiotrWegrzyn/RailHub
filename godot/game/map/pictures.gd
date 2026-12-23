@@ -144,6 +144,8 @@ func _studio(whole: Vector2i) -> SubViewport:
 	room.transparent_bg = true
 	room.own_world_3d = true
 	room.msaa_3d = Viewport.MSAA_4X
+	# whole models: simpler ones lose their panes, and the sun shines through their windows
+	room.mesh_lod_threshold = 0.0
 	room.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var world := WorldEnvironment.new()
 	world.environment = MapLook.environment()

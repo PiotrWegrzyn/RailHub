@@ -41,7 +41,7 @@ func clear() -> void:
 
 
 func _look() -> void:
-	var dots: float = map.view.dots()
+	var dots: float = map.view.drawn_dots()
 	var seen: Rect2 = map.view.seen().grow(AHEAD)
 	if dots > MapLayers.FROM[MapLayers.TRACK_BED]:
 		_lines.look_at_part(seen)

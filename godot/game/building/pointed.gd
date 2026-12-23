@@ -12,8 +12,17 @@ const Buildings := preload("res://game/windows/buildings.gd")
 
 const CORNER := Vector2(10.0, 54.0)
 const GAP := 5.0
+## How far the strip keeps from what hangs from the top bar and from the compass, and under how little room beside the
+## former it goes below it, that far down.
+const OFF_BOARD := 8.0
+const COMPASS := 80.0
+const LEAST := 200.0
+const UNDER_BOARD := 100.0
+const PADDING := 10.0
 const ICON := 16.0
 const PREVIEW_WIDE := 390.0
+## How faint the amounts of a station that stands already are, which no first month is worked out for.
+const UNCOUNTED := 0.45
 ## How long the pointer rests on a station before the card tells of it, and how often a card is filled anew, in
 ## seconds.
 const STATION_AFTER := 1.0
@@ -28,7 +37,6 @@ var cell: Variant = null:
 	set(to):
 		if to != cell:
 			cell = to
-			_rested = 0.0
 			_since = FILLED_EVERY
 ## What a station built there would do in its first month is told rather than what stands there.
 var placing := false:
@@ -36,6 +44,8 @@ var placing := false:
 		if to != placing:
 			placing = to
 			_since = FILLED_EVERY
+## How far to the right there is room for the strip.
+var ends := INF
 ## A window telling of a place stands where the card would.
 var covered := false:
 	set(to):
@@ -46,6 +56,8 @@ var _strip: PanelContainer
 var _line := Label.new()
 var _card := PanelContainer.new()
 var _box := VBoxContainer.new()
+## The station the pointer rests on, or null, and how long it has.
+var _station: Variant = null
 var _rested := 0.0
 var _since := FILLED_EVERY
 
@@ -54,7 +66,8 @@ func _ready() -> void:
 	# over the names on the map and under the windows
 	layer = 2
 	_strip = Board.wood(6.0, 0.0, 0.4)
-	_strip.margins(10, 6, 10, 6)
+	_strip.margins(PADDING, 6, PADDING, 6)
+	_line.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_line.add_theme_color_override("font_color", Palette.BONE)
 	_strip.add_child(_line)
 	_card.add_theme_stylebox_override("panel", Look.plate(Color("FDFAF5"), Color("F6F0E6"), Color("B98D5F"), Color("8F6A45"), 8.0, 1.4, 0.5, Vector2(12, 8)))
@@ -77,14 +90,27 @@ func _process(delta: float) -> void:
 	if _since < FILLED_EVERY:
 		return
 	_since = 0.0
-	_line.text = Words.DOT.join(_said())
-	_strip.show()
-	_strip.reset_size()
-	_card.position.y = CORNER.y + _strip.size.y + GAP
+	_say(Words.DOT.join(_said()))
+	_card.position.y = _strip.position.y + _strip.size.y + GAP
 	var ui := Rows.of(_box)
 	_card.visible = not covered and _fill(ui)
 	ui.done()
 	_card.reset_size()
+
+
+## On more lines where it is wider than there is room for.
+func _say(words: String) -> void:
+	var to := ends - OFF_BOARD
+	_strip.position.y = CORNER.y
+	if to - CORNER.x < LEAST:
+		_strip.position.y = UNDER_BOARD
+		to = INF
+	var room := minf(get_viewport().get_visible_rect().size.x - COMPASS, to) - CORNER.x - 2.0 * PADDING
+	var taken := _line.get_theme_font("font").get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, room, _line.get_theme_font_size("font_size"))
+	_line.custom_minimum_size.x = ceilf(taken.x) + 1.0
+	_line.text = words
+	_strip.show()
+	_strip.reset_size()
 
 
 func _said() -> Array:
@@ -105,9 +131,15 @@ func _said() -> Array:
 func _fill(ui: Rows) -> bool:
 	if placing:
 		return _fill_preview(ui)
+	var station: Variant = null
 	for one: Dictionary in Core.ask("built", {"cell": cell}):
 		if one.what == "station":
-			return _rested >= STATION_AFTER and _fill_station(ui, cell if one.main == null else one.main)
+			station = cell if one.main == null else one.main
+	if station != _station:
+		_station = station
+		_rested = 0.0
+	if station != null and _rested >= STATION_AFTER:
+		return _fill_station(ui, station)
 	return _fill_buildings(ui, Core.ask("cell", {"cell": cell}).buildings)
 
 
@@ -154,8 +186,8 @@ func _fill_station(ui: Rows, station: Vector2i) -> bool:
 func _fill_preview(ui: Rows) -> bool:
 	var told: Dictionary = Core.ask("station_preview", {"cell": cell})
 	ui.text("Its first month, joined to another station", "muted", {"width": PREVIEW_WIDE})
-	_amounts(ui, "Supply", told.gathers, "nothing left over around", SUPPLY)
-	_amounts(ui, "Demand", told.short, "nothing wanted", DEMAND)
+	_amounts(ui, "Supply", told.gathers, "nothing left over around", SUPPLY, not told.counted)
+	_amounts(ui, "Demand", told.short, "nothing wanted", DEMAND, not told.counted)
 	ui.section("Hands goods out to")
 	for row: Dictionary in told.reached:
 		var total: int = row.count * row.each
@@ -165,17 +197,19 @@ func _fill_preview(ui: Rows) -> bool:
 	return true
 
 
-static func _amounts(ui: Rows, title: String, flows: Array, none: String, mark := Color.TRANSPARENT) -> void:
+static func _amounts(ui: Rows, title: String, flows: Array, none: String, mark := Color.TRANSPARENT, faint := false) -> void:
 	var head := ui.row({"gap": 6})
 	if mark != Color.TRANSPARENT:
 		head.dot(mark, 12.0, {"stand": "middle"})
 	head.section(title, "", {"fill": true})
+	var part := ui.column()
+	part.box.modulate.a = UNCOUNTED if faint else 1.0
 	var shown := flows.filter(func(flow: Dictionary) -> bool: return flow.amount >= 0.5)
 	if shown.is_empty():
-		ui.text(none, "muted")
+		part.text(none, "muted")
 		return
 	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.amount > b.amount)
-	var line := ui.flow({"gap": 8, "width": PREVIEW_WIDE})
+	var line := part.flow({"gap": 8, "width": PREVIEW_WIDE})
 	for flow: Dictionary in shown:
 		var one := line.row({"gap": 3})
 		one.good(flow.good, 20.0)

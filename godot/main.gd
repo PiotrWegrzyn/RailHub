@@ -94,6 +94,10 @@ var train_at := Vector3.ZERO
 ## thinner than one breaks into dots.
 const FINE_SIZE := 24.0
 var fine_shown := true
+## How finely the picture is drawn: as the player picks, or as `--quality=high`, `medium`, `low` or `auto` says. Pictures and timings of a `--shot` are
+## high unless told. `--fps=N` is how many frames a second it keeps to when left to itself, `--scale3d=N` draws that part of the lines instead.
+var quality := preload("res://quality.gd").new()
+var scaled := false
 ## At those zooms the picture is smoothed four times over as well, or thin rods and lines break into steps; further off
 ## there is far more on it and SMAA is enough. `--msaa` and `--off=msaa` set one smoothing for every zoom.
 var smooth_by_zoom := true
@@ -124,6 +128,7 @@ const BRIDGE_DECK := 0.17
 const BRIDGE_FILL := {"stone": 0.0, "concrete": 0.0, "steel": 72.0, "wood": 76.0}
 var bridge := "stone"
 var meshes := {}
+var seen := preload("res://seen.gd").new()
 var meadow := preload("res://meadow.gd").new()
 ## Where track is raised, but not so high that a bush could stand under it.
 var low_bridges: PackedVector2Array = []
@@ -148,6 +153,11 @@ func _ready() -> void:
 		elif arg.begins_with("--scale3d="):
 			get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 			get_viewport().scaling_3d_scale = float(arg.substr(10))
+			scaled = true
+		elif arg.begins_with("--quality="):
+			quality.picked = arg.substr(10)
+		elif arg.begins_with("--fps="):
+			quality.aim = float(arg.substr(6))
 		elif arg.begins_with("--msaa="):
 			get_viewport().msaa_3d = int(arg.substr(7)) as Viewport.MSAA
 			smooth_by_zoom = false
@@ -185,6 +195,7 @@ func _ready() -> void:
 				smooth_by_zoom = false
 	if iso and not squares and not yaw_given:
 		view_yaw = deg_to_rad(45.0)
+	seen.look(Vector3.ZERO if persp_fov > 0.0 or "seen" in off else view_back(), sun_way())
 	if layout_path != "":
 		_load_layout(layout_path)
 	ground_hi = Vector2(CELL * map_cols + 320.0, ROW * map_rows + 420.0)
@@ -287,6 +298,7 @@ func _ready() -> void:
 		_hex_farm()
 		var works := cell_centre(WORKS_CELL)
 		_place("factory", works + Vector3(0, 0, -2), deg_to_rad(-30.0))
+	seen.build()
 	if not "trees" in off:
 		await _wood()
 		_bushes()
@@ -311,6 +323,8 @@ func _ready() -> void:
 	_camera()
 	if not "window" in off:
 		_window()
+	if shot == "" and not scaled:
+		add_child(preload("res://quality_panel.gd").new(quality))
 	if bench:
 		_bench()
 	elif shot != "" and not OS.has_feature("movie"):
@@ -700,29 +714,34 @@ func _place(name: String, at: Vector3, yaw: float, scale := 1.0) -> void:
 	_stand(name, Transform3D(ybasis(yaw, Vector3.ONE * scale), at))
 
 
-## One building or vehicle standing in the scene, with its `fine` mesh, if it has one, for up close.
+## One building or vehicle standing in the scene, with its `fine` mesh, if it has one, for up close. Of a building that faces one of the
+## four ways of the map only what the camera or the sun can see is drawn (seen.gd).
 func _stand(name: String, where: Transform3D) -> void:
 	var mesh := _model_mesh(name)
 	if mesh == null:
 		return
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.lod_bias = WHOLE
-	add_child(mi)
-	mi.transform = where
 	var box: AABB = where * mesh.get_aabb()
 	if box.end.y > USUAL_HEIGHT:
 		towers.append(box)
 	var fine := _model_mesh(name, "fine")
-	if fine == null:
-		return
-	var small := MeshInstance3D.new()
-	small.mesh = fine
-	small.lod_bias = WHOLE
-	small.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	small.add_to_group("fine")
-	add_child(small)
-	small.transform = where
+	var parts: Array[Mesh] = seen.model(name, where, mesh, fine)
+	if parts.is_empty():
+		_stand_mesh(mesh, where, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	else:
+		_stand_mesh(parts[0], where, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		_stand_mesh(parts[1], where, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	if fine != null:
+		_stand_mesh(fine if parts.is_empty() else parts[2], where, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF).add_to_group("fine")
+
+
+func _stand_mesh(mesh: Mesh, where: Transform3D, casting: GeometryInstance3D.ShadowCastingSetting) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.lod_bias = WHOLE
+	mi.cast_shadow = casting
+	add_child(mi)
+	mi.transform = where
+	return mi
 
 
 ## The kinds a home is drawn in, `home_house`, `home_house_2` and on, or the old model while there is none.
@@ -1144,19 +1163,21 @@ func _camera() -> void:
 	want_size = cam.size
 	want_position = persp_ground if persp_fov > 0.0 else cam.position
 	_fit_depth()
+	if not scaled:
+		if shot != "" and quality.picked == "":
+			quality.picked = "high"
+		add_child(quality)
 	_show_fine()
 	var layer := CanvasLayer.new()
 	layer.layer = 1
 	var rect := ColorRect.new()
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://shaders/tiltshift.gdshader")
-	if shot == "far":
-		mat.set_shader_parameter("strength", 1.6)
-		mat.set_shader_parameter("band", 0.3)
+	mat.shader = load("res://shaders/edges.gdshader")
 	rect.material = mat
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(rect)
+	# the tools in the notes still ask for it by the name of the blur that it once was
 	if not "tilt" in off:
 		add_child(layer)
 	if "msaa" in off:
@@ -1369,7 +1390,7 @@ func _fit_depth() -> void:
 
 
 func _show_fine() -> void:
-	var shows := get_viewport().get_visible_rect().size.y >= cam.size * FINE_SIZE
+	var shows := get_viewport().get_visible_rect().size.y * get_viewport().scaling_3d_scale >= cam.size * FINE_SIZE
 	if smooth_by_zoom:
 		get_viewport().msaa_3d = Viewport.MSAA_4X if shows else Viewport.MSAA_DISABLED
 	if shows != fine_shown:

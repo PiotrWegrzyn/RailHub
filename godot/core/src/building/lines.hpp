@@ -66,11 +66,13 @@ private:
 
     std::vector<Track> tracks_at(Cell cell) const;
     Track through(Cell stop) const;
+    bool comes_in(Cell stop) const;
     std::vector<Track> joined(Cell cell, int point) const;
     bool is_open(const Track& piece, int point) const;
     Meets meets(const Track& piece, int point) const;
     int width_beyond(const Track& piece, int point) const;
     std::array<Sides, 2> ends_of(const Track& piece);
+    double aside(const Track& piece, int point) const;
     const std::optional<Branch>& branch(const Track& piece, int point);
     std::optional<Branch> find_branch(const Track& piece, int point);
     bool turns_out(const Track& piece, int point, const Track& main, double lane, double mine) const;
