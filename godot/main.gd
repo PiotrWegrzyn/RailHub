@@ -276,7 +276,7 @@ func _ready() -> void:
 		_window()
 	if bench:
 		_bench()
-	elif shot != "":
+	elif shot != "" and not OS.has_feature("movie"):
 		_capture()
 	print("instances ", _count_instances(), " window ", get_viewport().get_visible_rect().size, " screen scale ", DisplayServer.screen_get_scale())
 
