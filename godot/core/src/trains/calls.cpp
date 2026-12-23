@@ -221,7 +221,7 @@ bool Calls::short_of_load(Train& train, const Stop& stop) {
         if ((goods != nullptr && goods->empty()) || !boards(train, stop, car.good)) continue;
         if (car.mixed() && goods != nullptr) {
             if (std::none_of(goods->begin(), goods->end(), [&](Good good) {
-                    return spare(stop, good) >= size(train, car, good) - EPSILON;
+                    return spare(good) >= size(train, car, good) - EPSILON;
                 }))
                 return true;
             continue;
@@ -230,7 +230,7 @@ bool Calls::short_of_load(Train& train, const Stop& stop) {
         if (left > EPSILON) needed.add(car.good, left);
     }
     return std::any_of(needed.begin(), needed.end(),
-                       [&](const auto& one) { return spare(stop, one.first) < one.second - EPSILON; });
+                       [&](const auto& one) { return spare(one.first) < one.second - EPSILON; });
 }
 
 std::vector<std::pair<std::size_t, std::vector<Calls::Gathered>>> Calls::gathering(Train& train) {
@@ -243,7 +243,7 @@ std::vector<std::pair<std::size_t, std::vector<Calls::Gathered>>> Calls::gatheri
         const Car& car = train.cars()[one.car];
         if (!car.mixed() || one.goods.empty() || !waited[one.car]) continue;
         std::vector<Gathered> goods;
-        for (const Good good : one.goods) goods.push_back({good, spare(stop, good), size(train, car, good)});
+        for (const Good good : one.goods) goods.push_back({good, spare(good), size(train, car, good)});
         std::stable_sort(goods.begin(), goods.end(),
                          [](const Gathered& a, const Gathered& b) { return a.there / a.fills > b.there / b.fills; });
         found.emplace_back(one.car, std::move(goods));
@@ -284,7 +284,7 @@ std::pair<std::vector<Car>, std::vector<Car>> Calls::match_cars(std::vector<Car>
 
 void Calls::load(Train& train, const Stop& stop) {
     look_ahead(train, stop);
-    StationStore& store = trains_.trade().store(stop.cell);
+    StationStore& store = *store_;
     const double most = train.engine->pull;
     Rooms found = rooms(train, stop);
     double tonnes = pulled(train, found);
@@ -304,7 +304,7 @@ void Calls::load(Train& train, const Stop& stop) {
             }
         }
         if (!boards(train, stop, car.good)) continue;
-        double left = held(stop, car.good);
+        double left = held(car.good);
         if (left <= 0) continue;
         left -= ahead(car.good);
         for (Goods* from : {&store.reserved, &store.stockpile}) {
@@ -316,8 +316,7 @@ void Calls::load(Train& train, const Stop& stop) {
             store.moved().loaded.add(car.good, take);
             weigh();
         }
-        const double spare = store.brought[car.good] - trains_.trade().demand(stop.cell).monthly_want(car.good);
-        const double transfer = std::min({room(tonnes, car, most), spare, left});
+        const double transfer = std::min({room(tonnes, car, most), unwanted(car.good), left});
         if (transfer > 0) {
             car.fill(store.release(car.good, transfer));
             store.moved().loaded.add(car.good, transfer);
@@ -355,6 +354,8 @@ double Calls::size(const Train& train, const Car& car, Good good) const {
 void Calls::look_ahead(const Train& train, const Stop& stop) {
     looking_ = &train;
     looking_at_ = stop.cell;
+    store_ = &trains_.trade().store(stop.cell);
+    want_ = By<Good, double>(-1.0);
     found_waiting_ = false;
 }
 
@@ -399,18 +400,21 @@ double Calls::takes(const Waiting& waiting, const Stop& stop, Good good) const {
     return std::min(more, std::max(0.0, train.engine->pull - waiting.tonnes) / unit_tonnes(good));
 }
 
-double Calls::spare(const Stop& stop, Good good) {
-    const double there = held(stop, good);
+double Calls::spare(Good good) {
+    const double there = held(good);
     return there > 0 ? std::max(0.0, there - ahead(good)) : 0.0;
+}
+
+// How much of what trains brought the buildings around the stop have no use for this month.
+double Calls::unwanted(Good good) {
+    double& want = want_[good];
+    if (want < 0) want = trains_.trade().demand(looking_at_).monthly_want(good);
+    return store_->brought[good] - want;
 }
 
 // How much of a good trains can take at a stop: the goods reserved for trains there, its stockpile,
 // and what trains brought that the buildings around it have no use for this month.
-double Calls::held(const Stop& stop, Good good) {
-    const StationStore& store = trains_.trade().store(stop.cell);
-    const double brought = store.brought[good] - trains_.trade().demand(stop.cell).monthly_want(good);
-    return store.reserved[good] + store.stockpile[good] + std::max(0.0, brought);
-}
+double Calls::held(Good good) { return store_->reserved[good] + store_->stockpile[good] + std::max(0.0, unwanted(good)); }
 
 // Sets an empty car of several to the good a full car of would earn the most at the next stop; if
 // none would earn anything there, the one there is most of here. For a car the train waits to fill
@@ -422,7 +426,7 @@ bool Calls::pick_load(Train& train, const Stop& stop, Car& car, bool full, const
     using Rank = std::tuple<int, double, double>;
     std::optional<std::pair<Rank, Good>> best;
     for (const Good good : goods) {
-        const double capacity = size(train, car, good), there = spare(stop, good);
+        const double capacity = size(train, car, good), there = spare(good);
         const double amount = std::min(capacity, there);
         if (amount <= EPSILON || (full && amount < capacity - EPSILON)) continue;
         double worth = 0.0;
@@ -430,7 +434,7 @@ bool Calls::pick_load(Train& train, const Stop& stop, Car& car, bool full, const
             worth = trains_.trade().worth_at(*destination, {{good, amount}}).front();
         int pressing = 0;
         if (full) {
-            const double limit = trains_.trade().store(stop.cell).limit(good);
+            const double limit = store_->limit(good);
             pressing = (there >= limit * NEARLY_FULL - EPSILON) + (there >= limit - EPSILON);
         }
         const Rank rank = {pressing, worth, amount};

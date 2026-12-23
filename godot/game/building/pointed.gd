@@ -21,6 +21,11 @@ const UNDER_BOARD := 100.0
 const PADDING := 10.0
 const ICON := 16.0
 const PREVIEW_WIDE := 390.0
+const STATION_WIDE := 560.0
+const GOOD := 20.0
+const APART := 8.0
+## The room kept at the end of a line for how many more there are than fit.
+const MORE := 28.0
 ## How faint the amounts of a station that stands already are, which no first month is worked out for.
 const UNCOUNTED := 0.45
 ## How long the pointer rests on a station before the card tells of it, and how often a card is filled anew, in
@@ -177,17 +182,39 @@ func _fill_station(ui: Rows, station: Vector2i) -> bool:
 	ui.line()
 	var held: Array = told.supply.filter(func(flow: Dictionary) -> bool: return flow.good not in RIDERS)
 	var waiting: Array = told.supply.filter(func(flow: Dictionary) -> bool: return flow.good in RIDERS)
-	_amounts(ui, "Its stockpile: up to %d cars of each good" % told.cars, held, "empty")
-	_amounts(ui, "Waiting: up to %d coaches of passengers and as many vans of mail" % told.cars, waiting, "nobody")
-	_amounts(ui, "What the buildings around are still short of", told.demand, "none")
+	_amounts(ui, "Its stockpile: up to %d cars of each good" % told.cars, held, "empty", {"wide": STATION_WIDE})
+	_amounts(ui, "Waiting: up to %d coaches of passengers and as many vans of mail" % told.cars, waiting, "nobody", {"wide": STATION_WIDE})
+	ui.section("What the buildings around are still short of")
+	_wants(ui, told.demand)
 	return true
+
+
+## All the buildings around want, what they have enough of too, on one line as far as it goes.
+func _wants(ui: Rows, flows: Array) -> void:
+	if flows.is_empty():
+		ui.text("none", "muted")
+		return
+	var line := ui.row({"gap": APART})
+	var left := STATION_WIDE
+	for number in flows.size():
+		var amount := Words.number(flows[number].amount)
+		left -= GOOD + 3.0 + _wide(amount)
+		if left < (0.0 if number == flows.size() - 1 else MORE):
+			line.text("+%d" % (flows.size() - number), "muted", {"stand": "middle"})
+			return
+		_amount(line, flows[number].good, amount)
+		left -= APART
+
+
+func _wide(words: String) -> float:
+	return _line.get_theme_font("font").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, _line.get_theme_font_size("font_size")).x
 
 
 func _fill_preview(ui: Rows) -> bool:
 	var told: Dictionary = Core.ask("station_preview", {"cell": cell})
 	ui.text("Its first month, joined to another station", "muted", {"width": PREVIEW_WIDE})
-	_amounts(ui, "Supply", told.gathers, "nothing left over around", SUPPLY, not told.counted)
-	_amounts(ui, "Demand", told.short, "nothing wanted", DEMAND, not told.counted)
+	_amounts(ui, "Supply", told.gathers, "nothing left over around", {"mark": SUPPLY, "faint": not told.counted})
+	_amounts(ui, "Demand", told.short, "nothing wanted", {"mark": DEMAND, "faint": not told.counted})
 	ui.section("Hands goods out to")
 	for row: Dictionary in told.reached:
 		var total: int = row.count * row.each
@@ -197,20 +224,24 @@ func _fill_preview(ui: Rows) -> bool:
 	return true
 
 
-static func _amounts(ui: Rows, title: String, flows: Array, none: String, mark := Color.TRANSPARENT, faint := false) -> void:
+## So much of each, the most first, on as many lines as it takes. o: {mark (the colour the map shows it in), faint, wide}
+static func _amounts(ui: Rows, title: String, flows: Array, none: String, o := {}) -> void:
 	var head := ui.row({"gap": 6})
-	if mark != Color.TRANSPARENT:
-		head.dot(mark, 12.0, {"stand": "middle"})
+	if o.has("mark"):
+		head.dot(o.mark, 12.0, {"stand": "middle"})
 	head.section(title, "", {"fill": true})
 	var part := ui.column()
-	part.box.modulate.a = UNCOUNTED if faint else 1.0
+	part.box.modulate.a = UNCOUNTED if o.get("faint", false) else 1.0
 	var shown := flows.filter(func(flow: Dictionary) -> bool: return flow.amount >= 0.5)
 	if shown.is_empty():
 		part.text(none, "muted")
 		return
-	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.amount > b.amount)
-	var line := part.flow({"gap": 8, "width": PREVIEW_WIDE})
+	var line := part.flow({"gap": APART, "width": o.get("wide", PREVIEW_WIDE)})
 	for flow: Dictionary in shown:
-		var one := line.row({"gap": 3})
-		one.good(flow.good, 20.0)
-		one.text(Words.number(flow.amount), "", {"stand": "middle"})
+		_amount(line, flow.good, Words.number(flow.amount))
+
+
+static func _amount(line: Rows, good: String, amount: String) -> void:
+	var one := line.row({"gap": 3})
+	one.good(good, GOOD)
+	one.text(amount, "", {"stand": "middle"})
