@@ -60,6 +60,20 @@ func under(pixel: Vector2) -> Vector3:
 	return from - way * (from.y / way.y)
 
 
+## From metres on the plain, x east and y south, to points of the window.
+func onto_window() -> Transform2D:
+	const FAR := 1000.0
+	var here := unproject_position(_target_now)
+	var x := (unproject_position(_target_now + Vector3(FAR, 0, 0)) - here) / FAR
+	var y := (unproject_position(_target_now + Vector3(0, 0, FAR)) - here) / FAR
+	return Transform2D(x, y, here - x * _target_now.x - y * _target_now.z)
+
+
+## How many points of the window up a metre of height shows.
+func rise() -> float:
+	return dots() / density() * cos(PITCH)
+
+
 func _stand() -> void:
 	size = _span_now
 	# as shallow as what is seen lets it be: the shadows are as fine as the picture is shallow

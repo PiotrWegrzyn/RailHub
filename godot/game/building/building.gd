@@ -32,10 +32,10 @@ const PLACING := ["station", "move_station", "platform"]
 const SELECTED := Color(1.0, 0.85, 0.2, 0.95)
 const PLANNED := Color(1.0, 0.95, 0.82, 0.75)
 const LEAVING := Color(0.86, 0.28, 0.2, 0.95)
-const HANDS_OUT := Color(0.98, 0.78, 0.36, 0.34)
-const OTHERS := Color(0.92, 0.6, 0.65, 0.27)
-const SHARED := Color(0.86, 0.9, 0.86, 0.32)
-const GATHERS := Color(0.24, 0.5, 1.0, 0.24)
+const HANDS_OUT := Color(0.98, 0.78, 0.36, 0.6)
+const OTHERS := Color(0.92, 0.6, 0.65, 0.5)
+const SHARED := Color(0.82, 0.86, 0.82, 0.6)
+const GATHERS := Color(0.24, 0.5, 1.0, 0.46)
 const RING := Color(0.56, 0.74, 1.0, 0.95)
 const STATIONS := Color(0.98, 0.95, 0.88, 1.0)
 
@@ -257,14 +257,11 @@ func _show_reach() -> void:
 	_reach_of = wanted
 	if wanted == null:
 		_map.tints.clear("reach")
-		for mark: String in ["ring", "stations"]:
-			_map.marks.clear(mark)
+		_map.marks.clear("ring")
 		return
 	var reach: Dictionary = Core.ask("reach", {"cell": focus, "all": placed})
-	# the stations' own cells stay clear, so that what stands there shows
-	_map.tints.wash("reach", {HANDS_OUT: reach.hands_out, SHARED: reach.shared, OTHERS: reach.others, GATHERS: reach.gathers, Color(0, 0, 0, 0): reach.stations})
+	_map.tints.wash("reach", {HANDS_OUT: reach.hands_out, SHARED: reach.shared, OTHERS: reach.others, GATHERS: reach.gathers}, reach.stations, STATIONS)
 	_map.marks.cells("ring", reach.ring, RING, 0.0, 1.5)
-	_map.marks.each("stations", reach.stations, STATIONS, 1.0)
 
 
 ## The station a cell belongs to, by its platforms and, unless left out, its facilities too.

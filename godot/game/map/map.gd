@@ -31,6 +31,8 @@ var tints := MapTints.new()
 var lenses := MapLenses.new()
 ## The cell under the pointer, or null.
 var hovered: Variant = null
+## Over the picture, in metres on the plain.
+var _plain := Node2D.new()
 var _sun := MapLook.sunlight()
 var _air := MapLook.environment()
 var _land_seen := -1
@@ -59,17 +61,19 @@ func _ready() -> void:
 	lenses.tints = tints
 	add_child(land)
 	add_child(woods)
-	add_child(tints)
 	add_child(lenses)
-	add_child(marks)
 	var over := CanvasLayer.new()
 	add_child(over)
+	over.add_child(_plain)
+	_plain.add_child(tints)
+	_plain.add_child(marks)
 	names.view = view
 	names.stations = stations
 	names.buildings = buildings
 	names.land = land
 	over.add_child(names)
 	view.moved.connect(_look)
+	get_viewport().size_changed.connect(_look)
 	view.clicked.connect(func(at: Vector2, button: MouseButton) -> void: clicked.emit(cell_at(at), button))
 	_open()
 
@@ -238,8 +242,9 @@ func _along(one: Dictionary) -> Array:
 func _look() -> void:
 	var dots := view.dots()
 	var trees := dots > TREES_FROM
-	for part: Node3D in [marks, tints, lenses]:
+	for part: Node in [marks, lenses]:
 		part.density = view.density()
+	_plain.transform = view.onto_window()
 	var seen := MapLayers.seen_at(dots)
 	view.cull_mask = seen
 	_sun.shadow_caster_mask = seen
