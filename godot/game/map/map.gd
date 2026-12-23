@@ -352,12 +352,12 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 				cleared[one.cell] = true
 				var whole := land.centres[land.index_of(one.cell)]
 				here[one.cell].append(Vector3(whole.x, whole.y, land.reach))
-			beside_water.get_or_add(one.cell, []).append_array(buildings.feet(one.kind, middle, int(one.space)))
+			beside_water.get_or_add(one.cell, PackedVector3Array()).append_array(buildings.feet(one.kind, middle, int(one.space)))
 		else:
 			here[one.cell].append(Vector3(middle.x, middle.y, 30.0))
 	var stale := {}
 	for cell: Vector2i in changed:
-		land.bend_round(land.index_of(cell), beside_water.get(cell, []))
+		land.bend_round(land.index_of(cell), beside_water.get(cell, PackedVector3Array()))
 		var stands: bool = here.has(cell) and not only_under_rock.get(cell, false)
 		if here.has(cell):
 			woods.kept_free[cell] = here[cell]
