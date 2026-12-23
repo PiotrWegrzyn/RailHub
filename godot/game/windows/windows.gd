@@ -4,6 +4,7 @@ extends "stage.gd"
 const Saves := preload("saves.gd")
 const Buildings := preload("buildings.gd")
 const Guide := preload("tutorial/guide.gd")
+const BuyingLand := preload("buying_land.gd")
 const Palette := preload("kit/palette.gd")
 
 ## How often the game is asked whether something happened, in seconds.
@@ -32,8 +33,9 @@ func _ready() -> void:
 	if Saves.game == "":
 		Saves.begin_game()
 	_take_up(_flags().get("kept", {}))
-	if _flags().has("tutorial"):
+	if guide == null and _flags().has("tutorial"):
 		_lead({"step": _flags().tutorial, "start": _flags().tutorial})
+	land_wanted.connect(_buy_land, CONNECT_DEFERRED)
 	var parts: Variant = get_parent().get("parts")
 	if parts is Dictionary:
 		_map = parts.get("map")
@@ -114,14 +116,21 @@ func _pick(cell: Vector2i) -> void:
 		open(name_, {"cell": cell})
 
 
-## Asks whether to buy the land clicked past the map's edge, once some is for sale.
-func _pick_land(cell: Vector2i) -> void:
-	if not Answers.knows("land_offers"):
-		return
-	var offers: Dictionary = Answers.ask("land_offers")
-	for each in offers.lots:
-		if cell in each.cells:
-			open("land", {"lot": each.lot, "price": offers.price})
+## Asks whether to buy the lot clicked past the map's edge: {lot, price}
+func _pick_land(lot: Variant) -> void:
+	if lot is Dictionary and not Spotlight.locked("land"):
+		open("land", lot)
+
+
+## The bigger map takes the place of this one, and with it all that is over it, so what the last month brought
+## is seen to first.
+func _buy_land(lot: Variant) -> void:
+	_watch()
+	var buying := BuyingLand.new()
+	buying.game = get_parent()
+	buying.lot = lot
+	buying.kept = _keep()
+	get_tree().root.add_child(buying)
 
 
 ## Shows on the map which place the windows tell of: a station's reach, or a cell with where its goods go. What
@@ -142,7 +151,7 @@ func _mark_shown() -> void:
 	_map.select(cell)
 	# The boards and the search step through what they show with the arrow keys.
 	_map.view.arrows_held = is_open("boards") or is_open("search") and not outlined_now.is_empty()
-	_tools.quiet = any_stands([KitWindow.Stands.WHOLE])
+	_tools.quiet = any_stands([KitWindow.Stands.WHOLE, KitWindow.Stands.DIALOG])
 	_tools.side_taken = any_stands([KitWindow.Stands.SIDE, KitWindow.Stands.MIDDLE])
 	_tools.strip_ends = bar.board_left()
 
