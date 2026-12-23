@@ -79,6 +79,8 @@ var build: Control
 var corner: Control
 ## The cards at the right edge telling what happened.
 var notes: Control
+## Where the bar hangs what the player is told, over the windows.
+var plates: Control
 ## The good the goods lens shows, and whether where it is left over and short of or all made and wanted.
 var good_shown := ""
 var gaps_shown := true
@@ -114,6 +116,7 @@ func _ready() -> void:
 	_windows = _layer(root)
 	_dialogs = _layer(root)
 	_guided = _layer(root)
+	plates = _layer(root)
 	_over = _layer(root)
 	_tips = Tips.new()
 	root.add_child(_tips)
@@ -296,6 +299,11 @@ func close_all(but: Array = []) -> bool:
 			there.close()
 			any = true
 	return any
+
+
+## Whether a window lies over the whole map.
+func covers_map() -> bool:
+	return _open.keys().any(func(name_: String) -> bool: return is_open(name_) and window(name_).stands == KitWindow.Stands.WHOLE)
 
 
 ## The list, card or dialog on top of the windows, or null.
