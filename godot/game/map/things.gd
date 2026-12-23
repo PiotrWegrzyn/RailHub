@@ -8,6 +8,8 @@ const WHOLE := 12.0
 
 ## How far it all shows through, for what is only planned: 0 for what stands.
 var see_through := 0.0
+## What shows of the models here from afar; without it they stand themselves at any zoom.
+var pictures: MapPictures
 var _by_cell := {}
 var _world: RID
 
@@ -23,6 +25,8 @@ func _exit_tree() -> void:
 
 
 func clear(cell: Variant) -> void:
+	if pictures != null:
+		pictures.clear(cell)
 	if _by_cell.has(cell):
 		_free(_by_cell[cell])
 		_by_cell.erase(cell)
@@ -52,6 +56,21 @@ func put(cell: Variant, base: Resource, where: Transform3D, layer: int, shade :=
 	# the renderer keeps no hold of what it is given, so it is kept here as long as it stands
 	_by_cell.get_or_add(cell, []).append([one, base, material])
 	return one
+
+
+## Stands a model, and what shows of it only from close by.
+func put_model(cell: Variant, body: Mesh, where: Transform3D, fine: Mesh = null) -> void:
+	put(cell, body, where, MapLayers.MODELS if pictures != null else MapLayers.BODIES)
+	if fine != null:
+		put(cell, fine, where, MapLayers.FINE, false)
+	if pictures != null:
+		pictures.add(cell, body, where)
+
+
+## Has pictures of its models taken for when they are small.
+func take_pictures() -> void:
+	pictures = MapPictures.new()
+	add_child(pictures)
 
 
 func _free(all: Array) -> void:

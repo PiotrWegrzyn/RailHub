@@ -15,6 +15,8 @@ var _bands := {}
 var _asked := {}
 var _wanted := {}
 var _order := []
+## Whether some track may still be laid ahead.
+var _ahead := false
 var _jobs := MapJobs.new()
 var _band := ShaderMaterial.new()
 var _bed := ShaderMaterial.new()
@@ -29,7 +31,9 @@ func _init() -> void:
 	_bed.shader = BAND
 	_bed.render_priority = 2
 	_bed.set_shader_parameter("colour", Color(0.62, 0.57, 0.48))
+	_bed.set_shader_parameter("near_colour", Color(0.45, 0.41, 0.35))
 	_bed.set_shader_parameter("more", 1.0)
+	_bed.set_shader_parameter("wider", 0.9)
 	_stone.albedo_color = Color(0.56, 0.53, 0.48)
 	_stone.roughness = 1.0
 	_hollow.albedo_color = Color(0.03, 0.03, 0.03)
@@ -63,6 +67,7 @@ func lay(one: Dictionary) -> void:
 	var shape := "%s%s" % [one.shape, "e" if electric else ""]
 	_shape_of[cell] = shape
 	var laid := _parts.has(shape)
+	_ahead = _ahead or not laid
 	var band := _band_of(one.pieces)
 	for paint: Material in [_bed, _band]:
 		var shown := put(cell, band, where, MapLayers.TRACK_BAND if laid else MapLayers.TRACK_BAND | MapLayers.TRACK_BED, false, paint)
@@ -91,6 +96,21 @@ func look_at_part(part: Rect2) -> void:
 	_order.sort_custom(func(a: String, b: String) -> bool: return far[a] > far[b])
 
 
+func _ask(shape: String, pieces: Array) -> void:
+	_asked[shape] = true
+	_jobs.start(_lay_shape.bind(shape, pieces))
+
+
+## While there is nothing else to do lays what has not been looked at yet, one shape after another.
+func _lay_ahead() -> void:
+	for cell: Vector2i in _shape_of:
+		var shape: String = _shape_of[cell]
+		if not _parts.has(shape) and not _asked.has(shape):
+			_ask(shape, lines[cell])
+			return
+	_ahead = false
+
+
 func _lay_shape(shape: String, pieces: Array) -> Array:
 	var model := TrackModel.new()
 	model.lay_cell(pieces)
@@ -110,8 +130,9 @@ func _stand(cell: Vector2i, shape: String) -> void:
 func _process(_delta: float) -> void:
 	while not _order.is_empty() and _jobs.room() > 0:
 		var next: String = _order.pop_back()
-		_asked[next] = true
-		_jobs.start(_lay_shape.bind(next, _wanted[next]))
+		_ask(next, _wanted[next])
+	if _ahead and _order.is_empty() and MapJobs.under_way == 0:
+		_lay_ahead()
 	if not _jobs.busy():
 		return
 	for one: Array in _jobs.taken():

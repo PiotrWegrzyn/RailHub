@@ -15,6 +15,7 @@ const TREES_FROM := 0.22
 const FLAT_TO := 0.6
 const SHADOWS_FROM := 0.7
 const HOVERED := Color(1.0, 1.0, 1.0, 0.9)
+const FOUND := Color(0.3, 0.95, 1.0, 1.0)
 
 var view: GameView
 var land := MapLand.new()
@@ -27,9 +28,11 @@ var stations := MapStations.new()
 var marks := MapMarks.new()
 var names := MapNames.new()
 var tints := MapTints.new()
+var lenses := MapLenses.new()
 ## The cell under the pointer, or null.
 var hovered: Variant = null
 var _sun := MapLook.sunlight()
+var _air := MapLook.environment()
 var _land_seen := -1
 var _built_seen := -1
 var _ready_now := false
@@ -39,7 +42,7 @@ var _mouse := Vector2.INF
 
 func _ready() -> void:
 	var world := WorldEnvironment.new()
-	world.environment = MapLook.environment()
+	world.environment = _air
 	add_child(world)
 	add_child(_sun)
 	view = GameView.new()
@@ -47,12 +50,17 @@ func _ready() -> void:
 	buildings.cards = cards
 	for part: MapThings in [buildings, lines, crossings, stations]:
 		add_child(part)
+	for part: MapThings in [buildings, stations]:
+		part.take_pictures()
 	buildings.land = land
 	marks.land = land
 	tints.land = land
+	lenses.land = land
+	lenses.tints = tints
 	add_child(land)
 	add_child(woods)
 	add_child(tints)
+	add_child(lenses)
 	add_child(marks)
 	var over := CanvasLayer.new()
 	add_child(over)
@@ -86,6 +94,16 @@ func _open() -> void:
 	tints.prepare()
 	_ready_now = true
 	_look()
+
+
+## Shows the map through a lens (lenses.gd), or as it is for "".
+func lens(wanted: String, good := "", gaps := true) -> void:
+	lenses.look(wanted, good, gaps)
+
+
+## Draws a line round each of these cells, until the next time; none takes them away.
+func outline(cells: Array, colour := FOUND) -> void:
+	marks.each("outlined", cells, colour)
 
 
 ## The cell under a point of the window, or null off the map.
@@ -220,11 +238,16 @@ func _along(one: Dictionary) -> Array:
 func _look() -> void:
 	var dots := view.dots()
 	var trees := dots > TREES_FROM
+	for part: Node3D in [marks, tints, lenses]:
+		part.density = view.density()
 	var seen := MapLayers.seen_at(dots)
 	view.cull_mask = seen
 	_sun.shadow_caster_mask = seen
 	get_viewport().mesh_lod_threshold = 1.0 if dots > 4.0 else 4.0 if dots > 1.0 else 10.0
 	_sun.shadow_enabled = dots > SHADOWS_FROM
+	_air.ssao_enabled = dots > MapPictures.UP_TO
+	# on a screen as fine as this the cheaper way looks as good
+	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if view.density() > 1.5 else Viewport.SCREEN_SPACE_AA_SMAA
 	_sun.directional_shadow_max_distance = view.far
 	land.ground.set_shader_parameter("woods_flat", 1.0 - smoothstep(FLAT_TO, SHADE_FROM, dots))
 	woods.visible = trees
