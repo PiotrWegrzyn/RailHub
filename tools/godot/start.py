@@ -2,7 +2,7 @@
 on it, the date, and what each part of the rules needs to go on from there.
 
     uv run python tools/godot/start.py SAVE.save godot/data/starts/poland-1868.json
-    uv run python tools/godot/start.py --new poland --year 1850 --seed 7 godot/data/starts/poland-1850.json
+    uv run python tools/godot/start.py --new poland --year 1850 --seed 7 godot/data/starts/new-poland-1850.json
 
 Every file in tools/godot/parts/ writes one key of the start, named after it, from its
 `part(saved)`: a session adds what its rules need as a file of its own there. Land is for sale round a

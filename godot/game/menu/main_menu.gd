@@ -29,6 +29,11 @@ const TALL := 42.0
 const SPACE := 0.4
 const FILLED_EVERY := 0.15
 const CASH_STEP := 10000.0
+## How many of those at once with Ctrl or Cmd held.
+const STRIDE := 10.0
+## How long a step's button is held before it goes on by itself, and how often from then on, in seconds.
+const HELD_FOR := 0.275
+const HELD_EVERY := 0.05
 ## What is chosen for a new game, which lasts while the program runs (menu.gd).
 const KEEPS: Array[String] = ["map", "seed_", "start_year", "difficulty", "cash", "stand_in_years", "show_map_growing", "unfolded"]
 
@@ -57,6 +62,11 @@ var _scroll: ScrollContainer
 var _since := 0.0
 var _tall := 0.0
 var _hung := 0.0
+## The buttons stepping the cash up and down, each with its way, how long one of them is held by now and whether
+## it has gone on by itself.
+var _steps := {}
+var _held_for := 0.0
+var _went_on := false
 
 
 func _init() -> void:
@@ -114,6 +124,32 @@ func _process(delta: float) -> void:
 	if _since >= FILLED_EVERY:
 		refresh()
 	_lay(delta)
+	_go_on(delta)
+
+
+## Steps the cash again and again while one of its buttons is held.
+func _go_on(delta: float) -> void:
+	for button: Button in _steps:
+		if is_instance_valid(button) and button.button_pressed:
+			_held_for += delta
+			while _held_for >= HELD_FOR + HELD_EVERY:
+				_held_for -= HELD_EVERY
+				_went_on = true
+				_step(_steps[button])
+			return
+	_held_for = 0.0
+
+
+func _step(way: float) -> void:
+	var many := STRIDE if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META) else 1.0
+	cash = clampf(cash + way * many * CASH_STEP, 0.0, Told.words().new_game.most_cash)
+
+
+## A button let go of after going on by itself doesn't step once more.
+func _step_once(way: float) -> void:
+	if not _went_on:
+		_step(way)
+	_went_on = false
 
 
 ## Hangs the menu from where its first page is centred, growing or shrinking smoothly to what it holds.
@@ -277,10 +313,11 @@ func _build_ready(ui: Rows) -> void:
 		return
 	if not years.has(start_year):
 		start_year = years[0]
-	var row := ui.row({"gap": 14})
-	row.text("Play begins in")
-	for year: int in years:
-		row.radio(str(year), start_year == year, func() -> void: start_year = year)
+	var row := ui.row()
+	row.text("Play begins in", "", {"fill": true})
+	row.text(str(start_year), "bold")
+	ui.slider(years.find(start_year), 0, years.size() - 1, func(to: float) -> void: start_year = years[int(to)])
+	ui.text("%d is suggested." % Told.words().new_game.years.start, "bronze")
 
 
 func _ready_years() -> Array:
@@ -318,8 +355,10 @@ func _build_cheats(ui: Rows, told: Dictionary) -> void:
 	ui.text("Starting money")
 	var row := ui.row()
 	_number(row, int(cash), 0, told.most_cash, func(to: int) -> void: cash = to)
-	row.button(Icons.MINUS, func() -> void: cash = maxf(cash - CASH_STEP, 0.0), {"width": 40.0})
-	row.button(Icons.PLUS, func() -> void: cash = minf(cash + CASH_STEP, told.most_cash), {"width": 40.0})
+	_steps = {
+		row.button(Icons.MINUS, _step_once.bind(-1.0), {"width": 40.0}): -1.0,
+		row.button(Icons.PLUS, _step_once.bind(1.0), {"width": 40.0}): 1.0,
+	}
 	ui.text("%s; the usual %s start is %s." % [Words.dollars(cash), difficulty, Words.dollars(_difficulty().cash)], "muted")
 	if not ready_games.is_empty():
 		return
