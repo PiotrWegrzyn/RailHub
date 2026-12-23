@@ -32,11 +32,10 @@ from engine_parts import (
     seat,
 )
 from old_drawing import Old
-from steam_parts import clad_cylinder
+from steam_parts import boxpok, clad_cylinder, jacket
 from train_kit import (
     BRASS,
     REST,
-    Outline,
     Paint,
     Point,
     Train,
@@ -1141,49 +1140,10 @@ def _steam_ways(t: Train) -> None:
     )
 
 
-def jacket(
-    ends: tuple[float, float, float], chest: tuple[float, float, float], more: float
-) -> Outline:
-    """The outline round a cylinder and the valve over it, (y, z), as its sheet iron runs."""
-    (y0, z0, r0), (y1, z1, r1) = ends, chest
-    r0, r1 = r0 + more, r1 + more
-    far = math.hypot(y1 - y0, z1 - z0)
-    way = math.atan2(z1 - z0, y1 - y0)
-    open_ = math.acos((r0 - r1) / far)
-    low = [way + open_ + (math.tau - 2 * open_) * k / 26 for k in range(27)]
-    high = [way - open_ + 2 * open_ * k / 16 for k in range(17)]
-    line = [(y0 + r0 * math.cos(a), z0 + r0 * math.sin(a)) for a in low]
-    return line + [(y1 + r1 * math.cos(a), z1 + r1 * math.sin(a)) for a in high]
-
-
 def engines(t: Train) -> None:
     """Both engines: the Boxpok wheels, rods, crossheads, valve gear, the cylinders in their jackets, brakes, frames and trucks."""
 
-    def disc() -> None:
-        holes = []
-        for k in range(12):
-            a = math.tau * (k + 0.5) / 12
-            size = (0.095, 0.062) if k % 2 else (0.075, 0.055)
-            middle = (0.56 * math.cos(a), 0.56 * math.sin(a))
-            holes.append(
-                [
-                    (
-                        middle[0]
-                        + size[0] * math.cos(b) * math.cos(a)
-                        - size[1] * math.sin(b) * math.sin(a),
-                        middle[1]
-                        + size[0] * math.cos(b) * math.sin(a)
-                        + size[1] * math.sin(b) * math.cos(a),
-                    )
-                    for b in [math.tau * n / 12 for n in range(12)]
-                ]
-            )
-        ring = [
-            (0.755 * math.cos(a), 0.755 * math.sin(a))
-            for a in [math.tau * n / 48 for n in range(48)]
-        ]
-        t.sheet("side", ring, (0.05, 0.112), WHEEL, holes)
-
+    disc = lambda: boxpok(t, 0.755, 0.56, WHEEL, 12, (0.095, 0.062), (0.075, 0.055))
     for xs, back in ((FRONT, 9.4), (REAR, -0.58)):
         driven = xs[1]
         for x in xs:

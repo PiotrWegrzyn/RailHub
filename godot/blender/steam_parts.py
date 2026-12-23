@@ -127,6 +127,56 @@ def clad_cylinder(
         t.turned((a, y, z), (a - 1, y, z), back, cover.shaded(0.8), 32, caps=False)
 
 
+def jacket(
+    bore: tuple[float, float, float], chest: tuple[float, float, float], more: float = 0.0
+) -> Outline:
+    """The outline of the sheet iron round a cylinder at `bore` (y, z, r) and the valve over it at `chest`, for `clad_cylinder`."""
+    (y0, z0, r0), (y1, z1, r1) = bore, chest
+    r0, r1 = r0 + more, r1 + more
+    far = math.hypot(y1 - y0, z1 - z0)
+    way = math.atan2(z1 - z0, y1 - y0)
+    open_ = math.acos((r0 - r1) / far)
+    low = [way + open_ + (math.tau - 2 * open_) * k / 26 for k in range(27)]
+    high = [way - open_ + 2 * open_ * k / 16 for k in range(17)]
+    line = [(y0 + r0 * math.cos(a), z0 + r0 * math.sin(a)) for a in low]
+    return line + [(y1 + r1 * math.cos(a), z1 + r1 * math.sin(a)) for a in high]
+
+
+def boxpok(
+    t: Train,
+    r: float,
+    at: float,
+    paint: Paint,
+    n: int = 12,
+    big: tuple[float, float] = (0.095, 0.062),
+    small: tuple[float, float] | None = None,
+    y: tuple[float, float] = (0.05, 0.112),
+) -> None:
+    """The face of a cast disc wheel with oval holes round it, for `dress` of `Train.wheels`: `r` is how far out it goes, `at` how
+    far out the holes lie, `big` and `small` how long and wide every other one is, half of each."""
+    holes = []
+    for k in range(n):
+        a = math.tau * (k + 0.5) / n
+        long, wide = big if k % 2 or small is None else small
+        c, s = math.cos(a), math.sin(a)
+        oval = [
+            (long * math.cos(b), wide * math.sin(b)) for b in [math.tau * m / 12 for m in range(12)]
+        ]
+        holes.append([(at * c + u * c - v * s, at * s + u * s + v * c) for u, v in oval])
+    ring = [(r * math.cos(a), r * math.sin(a)) for a in [math.tau * m / 48 for m in range(48)]]
+    t.sheet("side", ring, y, paint, holes)
+
+
+def flute(
+    t: Train, p: Vector, q: Vector, y: float, clear: float, high: float, paint: Paint
+) -> None:
+    """The painted bottom of a rod's flute between two pins (x, z), on the left at `y`, ending `clear` short of either."""
+    way = (q - p).normalized()
+    a, b, n = p + way * clear, q - way * clear, Vector((-way.y, way.x)) * high / 2
+    corners = [tuple(a - n), tuple(b - n), tuple(b + n), tuple(a + n)]
+    t.sheet("side", corners, (y - 0.02, y + 0.0015), paint)
+
+
 def steam_pipe(t: Train, foot: Point, top: Point, r: float, paint: Paint) -> None:
     """A thick pipe from a smokebox's side down to a cylinder, between two bolted flanges."""
     a, b = Vector(foot), Vector(top)

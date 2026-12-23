@@ -28,7 +28,7 @@ from engine_parts import (
     seat,
 )
 from old_drawing import Old
-from steam_parts import clad_cylinder
+from steam_parts import clad_cylinder, flute
 from train_kit import COAL, REST, Paint, Point, Train, around, rect, rounded, spaced
 from train_parts import heads, leaf_spring, nut, screw_coupling, side
 
@@ -92,8 +92,8 @@ def motion(t: Train) -> None:
         pins = [pin_of(x, R, THROW, turn) for x in AXLES]
         with side(t, s):
             for p, q in pairwise(pins):
-                _flute(t, p, q, 0.913, 0.15, 0.066)
-            _flute(t, pins[2], m.head(s), 1.066, 0.22, 0.09)
+                flute(t, p, q, 0.913, 0.15, 0.066, RED)
+            flute(t, pins[2], m.head(s), 1.066, 0.22, 0.09, RED)
     brakes(t, AXLES, R, hung=0.4, pull=0.26, paint=RED)
     for x in (AXLES[4], AXLES[2]):
         sand_pipe(t, x, 1.6, R)
@@ -128,18 +128,6 @@ def motion(t: Train) -> None:
         with t.fine():
             heads(t, spaced((1.4, 1.24, 1.81), (3.2, 1.24, 1.81), 0.18), (0, 1, 0), RED, 0.015)
             heads(t, [(1.12, 1.225, z) for z in (1.38, 1.5, 1.62, 1.74)], (0, 1, 0), RED, 0.015)
-
-
-def _flute(t: Train, p: Vector, q: Vector, y: float, clear: float, high: float) -> None:
-    """The red bottom of a rod's flute between two pins."""
-    way = (q - p).normalized()
-    a, b, n = p + way * clear, q - way * clear, Vector((-way.y, way.x)) * high / 2
-    t.sheet(
-        "side",
-        [tuple(a - n), tuple(b - n), tuple(b + n), tuple(a + n)],
-        (y - 0.02, y + 0.0015),
-        RED,
-    )
 
 
 def cylinders(t: Train) -> None:
