@@ -305,7 +305,7 @@ def machine_room(t: Train) -> None:
                         )
                         for u in (x - 0.018, x + 0.018):
                             heads(t, [(u, y, z)], (0, math.cos(a), math.sin(a)), RIVET, 0.0095)
-    for x, way in ((BACK, -1), (FRONT, 1)):
+    for x in (BACK, FRONT):
         y1 = CAB - 0.02
         for s in (1, -1):
             step = [
@@ -1805,7 +1805,7 @@ def marks(t: Train) -> None:
                     words,
                     name,
                     at + s * 0.001,
-                    (back + way * 0.18, 1.675 - 0.07 * k),
+                    (back + way * (0.17 + 0.03 * k), 1.675 - 0.07 * k),
                     0.045,
                     MARK,
                     "narrow",
