@@ -67,22 +67,21 @@ std::vector<End> ends_in(const Game& game, const Market& market, Cell cell, cons
 
 void Trade::enter_lenses(Api& api) {
     api.question("satisfaction", [this](const Args&) -> Value {
-        struct Mood {
+        const std::vector<Group>& groups = economy_.market().groups;
+        List cells;
+        for (auto group = groups.begin(); group != groups.end();) {
+            const Cell cell = group->cell;
             double wanted = 0.0, got = 0.0;
             bool starving = false;
-        };
-        std::map<Cell, Mood> cells;
-        for (const Group& group : economy_.market().groups) {
-            if (!group.traded || !group.satisfaction) continue;
-            Mood& mood = cells[group.cell];
-            mood.wanted += group.wanted;
-            mood.got += group.wanted * *group.satisfaction;
-            mood.starving |= *group.satisfaction <= 0;
+            for (; group != groups.end() && group->cell == cell; ++group) {
+                if (!group->traded || !group->satisfaction) continue;
+                wanted += group->wanted;
+                got += group->wanted * *group->satisfaction;
+                starving |= *group->satisfaction <= 0;
+            }
+            if (wanted > 0) cells.push_back(Dict{{"cell", cell}, {"share", got / wanted}, {"starving", starving}});
         }
-        return listed(cells, [](const auto& one) {
-            const auto& [cell, mood] = one;
-            return Dict{{"cell", cell}, {"share", mood.got / mood.wanted}, {"starving", mood.starving}};
-        });
+        return cells;
     });
     api.question("towns", [this](const Args&) -> Value {
         return listed(towns_.all(), [](const auto& one) {
