@@ -147,7 +147,7 @@ void Works::enter_building(Api& api) {
         const Kinds& kinds = game_.module<Trade>().kinds();
         Dict bonus;
         for (const Building& one : game_.built.buildings_at(cell)) {
-            const KindYear& rules = kinds.of(one.kind, game_.clock.year());
+            const KindYear& rules = kinds.of(one.kind, game_.clock.year_of(game_.months()));
             List needs;
             for (const auto& [need, amount] : rules.demands)
                 if (find(rules.parts, need) != nullptr) needs.push_back(name_of(need));
