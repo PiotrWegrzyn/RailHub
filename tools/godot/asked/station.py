@@ -5,7 +5,7 @@ from typing import Any
 
 from asked.base import Asked, key
 from railroads.sim.facilities import USES
-from railroads.sim.goods import WIRED, Good, freight_of
+from railroads.sim.goods import FREIGHT_SHARE, WIRED, Good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import MAX_LEVEL
 from railroads.ui.station_stock import Flow, demand_flows, supply_flows, with_travellers
@@ -109,7 +109,9 @@ def prices(asked: Asked) -> dict[str, Any]:
         "": {
             good.value: {
                 "price": asked.railway.market_price(good),
-                "freight": 0.0 if good in WIRED else freight_of(good),
+                "freight": 0.0
+                if good in WIRED
+                else FREIGHT_SHARE * asked.railway.market_price(good),
             }
             for good in Good
         }

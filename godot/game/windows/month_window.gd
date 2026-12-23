@@ -1,0 +1,62 @@
+## One of the cards at the right edge opened (notes.gd): what came up and went near each station in a month,
+## outlined on the map, or a piece of news with its story and what it changes.
+extends "kit/window.gd"
+
+const BuildingTile := preload("building_tile.gd")
+const BESIDE := 290.0
+
+var note: Dictionary = {}
+
+
+func _init() -> void:
+	stands = Stands.FREE
+	wanted = Vector2(380, 0)
+
+
+func place(screen: Vector2, box: Vector2) -> Vector2:
+	return Vector2(maxf(screen.x - BESIDE - box.x, 8.0), 78.0)
+
+
+func refresh() -> void:
+	super()
+	stage.outline(note.told.stations.reduce(func(cells: Array, one: Dictionary) -> Array: return cells + one.cells, []) if note.kind == "month" else [])
+
+
+func close() -> void:
+	stage.outline([])
+	super()
+
+
+func head() -> Dictionary:
+	if note.kind == "month":
+		return {"title": "Near your stations", "icon": Icons.HOME, "subtitle": note.told.date}
+	return {"title": note.told.title, "icon": Icons.NEWSPAPER, "subtitle": note.told.date}
+
+
+func build(ui: Rows) -> void:
+	if note.kind != "month":
+		ui.text(note.told.story, "", {"wrap": true})
+		if not note.told.changes.is_empty():
+			ui.section("What it changes")
+		for line in note.told.changes:
+			var row := ui.row({"gap": 6})
+			row.text("•", "bronze", {"stand": "top"})
+			row.text(line, "", {"wrap": true})
+		return
+	ui.text("Outlined on the map. What changed within reach of:", "muted small")
+	for number in note.told.stations.size():
+		var station: Dictionary = note.told.stations[number]
+		if number > 0:
+			ui.line()
+		var top := ui.row({"gap": 8})
+		top.text(station.name, "bold", {"stand": "middle"})
+		top.push()
+		top.knob(Icons.CROSSHAIRS, stage.look_at.bind(station.station), {"tip": "Look at it on the map", "size": 26.0})
+		var kinds: Array = station.changes.keys()
+		kinds.sort_custom(func(a: String, b: String) -> bool: return station.changes[a] > station.changes[b])
+		for kind in kinds:
+			var count := int(station.changes[kind])
+			var row := ui.row({"gap": 10})
+			row.draw(BuildingTile, {"kind": kind, "box": Vector2(58, 45), "gone": count < 0})
+			row.text("%+d" % count, "gain bold" if count > 0 else "loss bold", {"stand": "middle", "width": 26, "text": "right"})
+			row.text(Words.capital(kind), "", {"stand": "middle"})

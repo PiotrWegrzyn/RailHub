@@ -1,12 +1,29 @@
-## The clicks and bells of the windows and the map, played by name from game/windows/sounds.
+## The game's sounds, played by name from game/windows/sounds (tools/godot/window_sounds.py): the clicks of
+## the windows, and what is heard on the map from where it stands on the screen.
 extends Node
 
 const KEPT := "user://sound.cfg"
+## How loud each sound is, at least how many seconds apart it plays, and by how much its pitch may stray, so
+## that a sound heard often is never quite the same.
+const CUES := {
+	"open": [0.45, 0.05, 0.03],
+	"close": [0.3, 0.05, 0.03],
+	"press": [0.3, 0.04, 0.05],
+	"track": [0.55, 0.1, 0.04],
+	"station": [0.45, 0.5, 0.0],
+	"bulldoze": [0.6, 0.12, 0.06],
+	"grow": [0.35, 0.6, 0.15],
+	"whistle": [0.3, 1.5, 0.04],
+	"clink": [0.3, 0.3, 0.05],
+}
+## A sound past so many playing at once is left out.
+const MOST := 8
 
 static var volume := 0.35
 static var muted := false
 static var _node: Node
 static var _heard: Dictionary = {}
+static var _last: Dictionary = {}
 
 
 ## Sets how loud the game is and keeps it for the games to come.
@@ -19,17 +36,29 @@ static func set_loudness(to: float, mute: bool) -> void:
 	kept.save(KEPT)
 
 
-static func play(sound: String, loudness := 1.0) -> void:
-	if muted or volume <= 0.0 or DisplayServer.get_name() == "headless":
+## Plays a sound of CUES. `at` is where on the screen the thing making it stands, heard from its side of it;
+## with none it comes from the middle.
+static func play(sound: String, loudness := 1.0, at: Variant = null) -> void:
+	if muted or volume <= 0.0 or loudness <= 0.0 or DisplayServer.get_name() == "headless" or not is_instance_valid(_node):
+		return
+	var cue: Array = CUES[sound]
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _last.get(sound, -1.0) < cue[1] or _node.get_child_count() >= MOST:
+		return
+	var screen := _node.get_viewport().get_visible_rect()
+	if at != null and not screen.has_point(at):
 		return
 	if not _heard.has(sound):
-		var path := "res://game/windows/sounds/%s.wav" % sound
-		_heard[sound] = load(path) if ResourceLoader.exists(path) else null
-	if _heard[sound] == null or not is_instance_valid(_node):
-		return
-	var player := AudioStreamPlayer.new()
+		_heard[sound] = load("res://game/windows/sounds/%s.wav" % sound)
+	_last[sound] = now
+	var player := AudioStreamPlayer2D.new()
 	player.stream = _heard[sound]
-	player.volume_db = linear_to_db(volume * loudness)
+	player.volume_db = linear_to_db(volume * loudness * cue[0])
+	player.pitch_scale = 1.0 + cue[2] * randf_range(-1.0, 1.0)
+	player.attenuation = 0.0
+	player.max_distance = 1000000.0
+	player.panning_strength = 0.7
+	player.position = screen.get_center() if at == null else at
 	player.finished.connect(player.queue_free)
 	_node.add_child(player)
 	player.play()

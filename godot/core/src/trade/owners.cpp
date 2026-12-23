@@ -87,6 +87,7 @@ Problem Owners::reserve(Place place, bool on) {
         return "Control " + percent(control()) + " of a " + name_of(place.first) + " to reserve its goods";
     if (on) reserved_.insert(place);
     else reserved_.erase(place);
+    ++version_;
     return std::nullopt;
 }
 
@@ -144,6 +145,7 @@ Problem Owners::buy(Place place, int shares) {
     lots.push_back({game_.months() + HELD, shares});
     lots_[place] = std::move(lots);
     game_.module<Works>().shares().own(place.second, place.first, shares);
+    ++version_;
     return std::nullopt;
 }
 
@@ -155,6 +157,7 @@ Problem Owners::sell(Place place, int shares) {
     const int sold = std::min(shares, free);
     game_.module<Money>().earn(*price * sold / lot(), "shares sold");
     game_.module<Works>().shares().sell(place.second, place.first, sold);
+    ++version_;
     return std::nullopt;
 }
 
