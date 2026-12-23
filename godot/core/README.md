@@ -43,6 +43,7 @@ godot/bin/railcore godot/data/starts/poland-1868.json --months 12 --time --ask g
 | `src/api.*` | questions and actions by name |
 | `src/binding.cpp`, `src/main.cpp` | the way in from Godot and from the command line |
 | `src/money/boards.*`, `src/money/goods.*` | what goods are worth, eras and what is open; `src/money/by.hpp` has an array by good, need or kind |
+| `src/streets/` | the streets of towns and what stands and goes along them, for the map to draw; it follows from what is built |
 | `src/money/`, `src/trade/`, `src/building/`, `src/trains/` | the parts, each with an owner (the shared plan); `money/money.*` with `tools/godot/parts/money.py` is an example of one that is whole |
 
 ## Putting a rule behind a name

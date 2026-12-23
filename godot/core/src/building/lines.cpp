@@ -26,8 +26,10 @@ constexpr double TURNOUT_RADIUS = 0.6;
 constexpr double CROSSOVER = 4.0;
 constexpr double STEP = 1.0 / 24;
 constexpr int ARC_STEPS = 16;
-// How far from the edge of its cell track that nothing joins stops, in metres.
+// How far from every edge of its cell track that nothing joins stops, with the ground strewn on either side of it, and
+// how far that reaches from its rails' middle, in metres.
 constexpr double OPEN_SHORT = 9.0;
+constexpr double STREWN = 3.2;
 // How high a bridge carries its track over a river and a flyover over other track, in metres; how far
 // inside its cell a bridge's ramp begins to fall and how far it runs out into the next one.
 constexpr double BRIDGE_HIGH = 10.0;
@@ -245,6 +247,19 @@ Lines::Meets Lines::meets(const Track& piece, int point) const {
 
 bool Lines::is_open(const Track& piece, int point) const {
     return piece.bed != TrackBed::TUNNEL && meets(piece, point) == Meets::NOTHING;
+}
+
+// How far before it would leave its cell by a point track stops that nothing joins there, in metres: by a corner it would
+// run on between the cells on either side.
+double Lines::short_by(const Track& piece, int point) const {
+    const Point leaves = grid_.track_steps()[static_cast<std::size_t>(point)] * 0.5;
+    const double whole = length(leaves);
+    const double wide = (static_cast<int>(piece.width) - 1) * APART / 2 + STREWN / CELL_METRES;
+    double reach = whole;
+    for (const Point& out : grid_.edge_normals())
+        if (const double ahead = dot(leaves, out) / whole; ahead > 1e-6)
+            reach = std::min(reach, (0.5 - OPEN_SHORT / CELL_METRES - std::abs(cross(leaves, out)) / whole * wide) / ahead);
+    return (whole - reach) * CELL_METRES;
 }
 
 bool Lines::wired_on(const Track& piece, int point) const {
@@ -491,8 +506,8 @@ std::vector<Lanes> Lines::at(Cell cell) {
                 spots.push_back({path[i].x * CELL_METRES, path[i].y * CELL_METRES, up + (guideways_ ? GUIDEWAY_HIGH : 0.0)});
             }
             if (lanes.open[0] || lanes.open[1])
-                spots = cut(spots, lanes.open[0] ? OPEN_SHORT : 0.0, whole - (lanes.open[1] ? OPEN_SHORT : 0.0), between,
-                            apart);
+                spots = cut(spots, lanes.open[0] ? short_by(piece, piece.ends[0]) : 0.0,
+                            whole - (lanes.open[1] ? short_by(piece, piece.ends[1]) : 0.0), between, apart);
             lanes.paths.push_back(std::move(spots));
         }
         found.push_back(std::move(lanes));
