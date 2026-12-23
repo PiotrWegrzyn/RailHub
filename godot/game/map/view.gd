@@ -111,6 +111,12 @@ func dots() -> float:
 	return get_viewport().get_visible_rect().size.y * density() / size
 
 
+## How many of them are drawn, fewer where the picture is enlarged to the window (quality.gd): by this goes what of the
+## map shows.
+func drawn_dots() -> float:
+	return dots() * get_viewport().scaling_3d_scale
+
+
 func _process(delta: float) -> void:
 	if not arrows_held and get_viewport().gui_get_focus_owner() == null and get_window().has_focus():
 		var pushed := Vector2.ZERO
@@ -155,11 +161,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var notch := maxf(event.factor, 0.05) if event.factor > 0.0 else 1.0
 		if wheel_held and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			_wheel += notch if event.button_index == MOUSE_BUTTON_WHEEL_UP else -notch
-			var whole := int(_wheel)
-			_wheel -= whole
-			if whole != 0:
-				wheeled.emit(whole)
+			_turn(notch if event.button_index == MOUSE_BUTTON_WHEEL_UP else -notch)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 			_zoom(pow(0.94, notch), event.position)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
@@ -174,8 +176,19 @@ func _unhandled_input(event: InputEvent) -> void:
 				clicked.emit(event.position, event.button_index)
 	elif event is InputEventMagnifyGesture:
 		_zoom(1.0 / event.factor, event.position)
+	elif event is InputEventPanGesture and wheel_held:
+		_turn(-event.delta.y)
 	elif event is InputEventPanGesture:
 		target += under(event.position + event.delta * 3.0) - under(event.position)
+
+
+## Adds up what the wheel, or fingers on a trackpad, have turned, and tells of every whole notch.
+func _turn(by: float) -> void:
+	_wheel += by
+	var whole := int(_wheel)
+	_wheel -= whole
+	if whole != 0:
+		wheeled.emit(whole)
 
 
 func _zoom(by: float, at: Vector2) -> void:

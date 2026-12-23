@@ -81,7 +81,9 @@ void Works::enter_building(Api& api) {
                                        })},
                     {"anger", anger_},
                     {"anger_each", table("anger", "ANGER_PER_BUILDING")},
-                    {"dearer", surcharge(anger_)}};
+                    {"dearer", surcharge(anger_)},
+                    {"cools_to", cooled(anger_)},
+                    {"cools_in", cooling_year(boards.year() + 1)}};
     });
     api.question("way_found", [this](const Args& args) -> Value {
         return plan_on(args.cell("from"), args.cell("to"), wish_of(args), args.real("ms"));
