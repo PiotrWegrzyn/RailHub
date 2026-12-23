@@ -6,6 +6,7 @@ const BuildingTile := preload("building_tile.gd")
 const BESIDE := 290.0
 
 var note: Dictionary = {}
+var _outlined: Array = []
 
 
 func _init() -> void:
@@ -19,7 +20,10 @@ func place(screen: Vector2, box: Vector2) -> Vector2:
 
 func refresh() -> void:
 	super()
-	stage.outline(note.told.stations.reduce(func(cells: Array, one: Dictionary) -> Array: return cells + one.cells, []) if note.kind == "month" else [], false)
+	var cells: Array = note.told.stations.reduce(func(all: Array, one: Dictionary) -> Array: return all + one.cells, []) if note.kind == "month" else []
+	if cells != _outlined:
+		_outlined = cells
+		stage.outline(cells, false)
 
 
 func close() -> void:

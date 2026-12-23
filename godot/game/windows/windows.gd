@@ -56,12 +56,12 @@ func _join(tools: Node) -> void:
 	tools.refuses = func(tool: String, cell: Vector2i, button: MouseButton) -> String: return "" if guide == null else guide.refuses(tool, cell, button)
 
 
-## What the search found stands out from what a month's card tells of.
+## What the search found stands out from what a month's card tells of, and either stays while the other goes.
 func _outline(cells: Array, found: bool) -> void:
 	if found:
 		_map.outline(cells)
 	else:
-		_map.outline(cells, Palette.BRONZE_LIGHT)
+		_map.marks.each("month", cells, Palette.BRONZE_LIGHT)
 
 
 ## Has the tutorial lead the player, from a step on or as far as a save says it had got.

@@ -163,6 +163,9 @@ func _fill_head() -> void:
 	var words := ui.column({"gap": 1, "stand": "middle"})
 	var title: Label = words.text(told.title.to_upper(), "bone", {"cut": true, "size": 19})
 	title.add_theme_font_override("font", Look.spaced(2, true))
+	if title.get_theme_font("font").get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x > title.size.x and title.size.x > 0.0:
+		title.set_meta("tip", told.title)
+		title.mouse_filter = Control.MOUSE_FILTER_PASS
 	if told.has("lamps") or told.get("subtitle", "") != "":
 		var second := words.row({"gap": 8})
 		if told.has("lamps"):
