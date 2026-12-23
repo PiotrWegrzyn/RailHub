@@ -84,12 +84,14 @@ private:
         Rooms rooms;
         double tonnes;
     };
-    void look_ahead(const Train& train, const Stop& stop);  // from now on, for `ahead`
+    // Looks at a train about to load at a stop: what `held`, `ahead` and `spare` tell from now on is of it.
+    void look_ahead(const Train& train, const Stop& stop);
     void find_waiting();
     double ahead(Good good);
     double takes(const Waiting& waiting, const Stop& stop, Good good) const;
-    double held(const Stop& stop, Good good);
-    double spare(const Stop& stop, Good good);
+    double unwanted(Good good);
+    double held(Good good);
+    double spare(Good good);
     bool pick_load(Train& train, const Stop& stop, Car& car, bool full, const Few& goods);
     // The wanted cars, each the fullest car of its cargo and generation or else a new one, and those
     // left over.
@@ -99,6 +101,8 @@ private:
     Trains& trains_;
     const Train* looking_ = nullptr;
     Cell looking_at_;
+    StationStore* store_ = nullptr;
+    By<Good, double> want_;  // what the buildings around want of each good a month, once asked for
     bool found_waiting_ = false;
     std::vector<Waiting> ahead_;  // those waiting since before the train looked at last
     By<Good, double> ahead_of_;   // what they can take of each good, once asked for
