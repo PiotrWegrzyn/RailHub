@@ -246,6 +246,14 @@ def _(b):
     return got
 
 
+@H("_smooth_skin")
+def _(b):
+    return [
+        lathe((0, 0, b.middle), AX[0], [(u[0], r[0]), (u[1], r[1])], color)
+        for u, r, color, _down in b.lengths
+    ]
+
+
 @H("_banded_barrel")
 def _(b):
     z, r = b.barrel
@@ -567,6 +575,7 @@ def letters(b, where):
                 "m": [R(m[0]), R(m[1])],
                 "h": R(b.dot * 7),
                 "c": col(b.color),
+                **({"sh": col(b.shadow)} if getattr(b, "shadow", None) else {}),
             },
         )
         for w, on, m in where
@@ -633,15 +642,10 @@ def helper(name, f):
             depth -= 1
         e = len(m.faces)
         if name == "_half_turned":
-            s0 = args.get("start", 0)
-            for p in [p for p in prims if p["i"][0] >= s0]:
-                q = json.loads(json.dumps(p))
-                q["i"] = tuple(q["i"])
-                q["turn"] = 1 - q.get("turn", 0)
-                prims.append(q)
             return got
         if name in WHEELS:
-            put("wheels", n, e, f=name, v={q: plain(v) for q, v in args.items() if q != first})
+            sizes = {q: plain(v) for q, v in args.items() if q != first}
+            put("wheels", n, e, f=name, v=sizes, model=m, own=m.faces[n:e])
             return got
         made = None
         if name in HANDLE:
@@ -651,13 +655,63 @@ def helper(name, f):
                 print("  handler", name, type(x).__name__, x, file=sys.stderr)
         if made is None:
             if e > n:
-                put("faces", n, e, f=name)
+                put("faces", n, e, f=name, model=m, own=m.faces[n:e])
         else:
             for kind, q in made:
-                put(kind, n, e, f=name, **q)
+                own = m.faces[n:e]
+                if kind == "text" and q["w"] in ("left", "right"):
+                    own = [x for x in own if (x.normal[1] > 0) == (q["w"] == "right")]
+                put(kind, n, e, f=name, model=m, own=own, **q)
         return got
 
     return run
+
+
+def gather(m, n, before, here):
+    """Ends a method: finds the parts drawn on a model of their own that ended up on this one and those that stand on it once
+    more turned half round, and keeps what is left of its faces from `n` on as laid by hand."""
+    inside = set()
+    for p in prims[before:]:
+        if p["model"] is m:
+            inside.update(range(*p["i"]))
+    left = {}
+    for i in range(n, len(m.faces)):
+        if i not in inside:
+            left.setdefault(_spot(m.faces[i], 1.0), []).append(i)
+    for p in prims[before:]:
+        if p["model"] is not m:
+            spots = [_spot(x, 1.0) for x in p["own"]]
+            if spots and all(q in left for q in spots):
+                at = [left.pop(q)[0] for q in dict.fromkeys(spots)]
+                p["model"], p["i"] = m, (min(at), max(at) + 1)
+            else:
+                p["gone"] = 1
+    for p in prims[before:]:
+        if "gone" not in p and "both" not in p:
+            spots = [_spot(x, -1.0) for x in p["own"]]
+            if spots and all(q in left for q in spots):
+                p["both"] = 1
+                for q in dict.fromkeys(spots):
+                    left.pop(q)
+    prims[before:] = [p for p in prims[before:] if "gone" not in p]
+    runs = []
+    for i in sorted(i for some in left.values() for i in some):
+        if runs and i == runs[-1][1]:
+            runs[-1][1] = i + 1
+        else:
+            runs.append([i, i + 1])
+    for a, b in runs:
+        prims.append(
+            {
+                "k": "faces",
+                "at": here,
+                "i": (a, b),
+                "off": [0.0, 0.0],
+                "f": "by hand",
+                "model": m,
+                "own": m.faces[a:b],
+            }
+        )
 
 
 def method(name, f):
@@ -668,26 +722,13 @@ def method(name, f):
             return f(self, *a, **k)
         stack.append(name)
         n = len(m.faces)
-        len(prims)
+        before = len(prims)
         try:
             got = f(self, *a, **k)
         finally:
             here = list(stack)
             stack.pop()
-        inside = set()
-        for p in prims:
-            inside.update(range(*p["i"]))
-        loose = [i for i in range(n, len(m.faces)) if i not in inside]
-        run_ = []
-        for i in loose:
-            if run_ and i == run_[-1][1]:
-                run_[-1][1] = i + 1
-            else:
-                run_.append([i, i + 1])
-        for a_, b_ in run_:
-            prims.append(
-                {"k": "faces", "at": here, "i": (a_, b_), "off": [0.0, 0.0], "f": "by hand"}
-            )
+        gather(m, n, before, here)
         return got
 
     return run
@@ -710,7 +751,7 @@ def coarse(self):
 def move(self, start, u, v):
     old_move(self, start, u, v)
     for p in prims:
-        if p["i"][0] >= start:
+        if p["model"] is self and p["i"][0] >= start:
             p["off"][0] += R(u)
             p["off"][1] -= R(v)
 
@@ -743,6 +784,16 @@ for mod in (P, T):
 done = {}
 
 
+def _spot(face, way):
+    """Where a face lies, whichever corner it begins with, or where it would lie turned half round (`way` -1)."""
+    return tuple(
+        sorted(
+            (round(way * x, 4) + 0.0, round(way * y, 4) + 0.0, round(z, 4))
+            for x, y, z in face.corners
+        )
+    )
+
+
 def whole(f):
     @functools.wraps(f)
     def run(self, *a, **k):
@@ -755,27 +806,31 @@ def whole(f):
             m = f(self, *a, **k)
         finally:
             stack.pop()
-        inside = set()
-        for p in prims:
-            inside.update(range(*p["i"]))
+        gather(m, 0, 0, ["model"])
+        there = {_spot(x, 1.0) for x in m.faces}
+        prims[:] = [
+            p
+            for p in prims
+            if p["k"] != "text" or any(p["off"]) or any(_spot(x, 1.0) in there for x in p["own"])
+        ]
         out = []
-        loose = [i for i in range(len(m.faces)) if i not in inside]
-        for i in loose:
-            prims.append(
-                {"k": "faces", "at": ["model"], "i": (i, i + 1), "off": [0.0, 0.0], "f": "by hand"}
-            )
         for p in prims:
-            faces = [x for x in m.faces[p["i"][0] : p["i"][1]] if not x.coarse]
+            own = p["own"] if p["k"] in ("faces", "text") else m.faces[p["i"][0] : p["i"][1]]
+            faces = [x for x in own if not x.coarse]
             if not faces and p["k"] != "wheels":
                 continue
-            q = {a_: b_ for a_, b_ in p.items() if a_ not in ("i", "off")}
+            q = {a_: b_ for a_, b_ in p.items() if a_ not in ("i", "off", "model", "own")}
             q["at"] = "/".join(x for x in p["at"] if x != "model")
             if faces:
                 pol = [x.polish for x in faces]
                 q["s"] = round(sum(pol) / len(pol), 2)
             if p["k"] == "faces":
+                aside = [*p["off"], 0.0]
                 q["g"] = [
-                    [[R(c) if j != 1 else R(-c) for j, c in enumerate(pt)] for pt in x.corners]
+                    [
+                        [round(R(-c if j == 1 else c) + aside[j], 4) for j, c in enumerate(pt)]
+                        for pt in x.corners
+                    ]
                     for x in faces
                 ]
                 q["cs"] = [[int(c) for c in x.color] for x in faces]
@@ -823,17 +878,16 @@ def bound(f, deep=0):
     return None
 
 
+KINDS = {T.Look.ENGINE: "eng", T.Look.TENDER: "tnd", T.Look.UNIT: "unit", T.Look.TAIL: "tail"}
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 for key in sys.argv[2:]:
     for look in T.MODELS:
-        if look[0] in (T.Look.ENGINE, T.Look.TENDER) and look[1] == key:
+        if look[0] in KINDS and look[1] == key:
             done.clear()
             own = bound(T.MODELS[look])
             own.model()
-            tag = ("eng_" if look[0] is T.Look.ENGINE else "tnd_") + "_".join(
-                [key, *map(str, look[2:])]
-            )
+            tag = "_".join([KINDS[look[0]], key, *map(str, look[2:])])
             for cls, got in done.items():
                 (out / f"{tag}.json").write_text(json.dumps(got, separators=(",", ":")))
                 kinds = {}

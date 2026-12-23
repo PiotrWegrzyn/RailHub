@@ -27,16 +27,49 @@ def _parts(name: str) -> list[dict]:
     spot = KEPT / f"{name}.json"
     if not spot.exists():
         root, key = HERE.parents[1], name.split("_", 1)[1]
+        key = key.rsplit("_", 1)[0] if name.startswith("unit_") else key
         subprocess.run(
             ["uv", "run", "python", HERE / "record_old.py", KEPT, key], cwd=root, check=True
         )
     return json.loads(spot.read_text())
 
 
-def finish_of(rgb: tuple[int, int, int], shine: float) -> str:
-    """How a colour of the old drawing looks: bright steel and brass as metal, dark iron dull, paint as it shone there."""
+def _stretched(p: dict, by: tuple[float, float, float]) -> dict:
+    """A part with its places taken further apart: some of the old drawings were shorter and narrower than the real thing. What
+    is round or written keeps its shape."""
+    kx, ky, kz = by
+
+    def at(q: list[float]) -> list[float]:
+        return [q[0] * kx, q[1] * ky, q[2] * kz]
+
+    p = dict(p)
+    kind = p["k"]
+    if kind == "box":
+        p["x"], p["y"], p["z"] = ([c * k for c in p[a]] for a, k in zip("xyz", by, strict=True))
+    elif kind == "lathe":
+        p["a"] = at(p["a"])
+        along = sum(abs(d) * k for d, k in zip(p["d"], by, strict=True))
+        p["l"] = [[u * along, r] for u, r in p["l"]]
+    elif kind == "faces":
+        p["g"] = [[at(q) for q in corners] for corners in p["g"]]
+    elif kind == "text":
+        wide = ky if p["w"] in ("front", "back") else kx
+        p["on"] *= kx if p["w"] in ("front", "back") else ky
+        p["m"] = [p["m"][0] * wide, p["m"][1] * kz]
+    elif "p" in p:
+        p["p"] = [at(q) for q in p["p"]]
+    if "off" in p:
+        p["off"] = [p["off"][0] * kx, p["off"][1] * ky]
+    return p
+
+
+def finish_of(rgb: tuple[int, int, int], shine: float, broad: bool = False) -> str:
+    """How a colour of the old drawing looks: bright steel and brass as metal, dark iron dull, paint as it shone there. What is
+    `broad`, such as a wall, is painted even if it is silver."""
     r, g, b = rgb
     spread = max(rgb) - min(rgb)
+    if broad:
+        return "gloss" if shine > 0.55 else "matte" if shine < -0.2 else "paint"
     if spread < 36 and b >= r and 95 < g < 235 and max(rgb) - g < 26:
         return "metal"
     if r > 150 and 60 < r - b and 0.5 < g / r < 0.86 and r - g > 20 and g > b:
@@ -48,11 +81,19 @@ def finish_of(rgb: tuple[int, int, int], shine: float) -> str:
     return "gloss" if shine > 0.55 else "paint"
 
 
+def glassy(rgb: tuple[int, int, int], look: Paint) -> Paint:
+    """The same paint, or glass where the old drawing painted a dark blue pane: for the `paint` of `Old.draw`."""
+    r, _, b = rgb
+    return look.as_("glass") if 14 <= b - r <= 46 and b < 125 else look
+
+
 class Old:
     """One vehicle of the old game, part by part."""
 
-    def __init__(self, name: str) -> None:
+    def __init__(self, name: str, stretch: tuple[float, float, float] = (1.0, 1.0, 1.0)) -> None:
         self.parts = _parts(name)
+        if stretch != (1.0, 1.0, 1.0):
+            self.parts = [_stretched(p, stretch) for p in self.parts]
 
     def names(self) -> list[str]:
         return sorted({p["at"].split("/")[-1] for p in self.parts})
@@ -63,15 +104,21 @@ class Old:
         skip: Iterable[str] = (),
         only: Iterable[str] = (),
         kinds: Iterable[str] = (),
+        made: Iterable[str] = (),
         paint: Callable[[tuple[int, int, int], Paint], Paint] | None = None,
         where: Callable[[Vector, Vector], bool] | None = None,
     ) -> None:
         """Lays the parts down but those of the methods to `skip`, or `only` some; `kinds` leaves out kinds of parts, such as
-        text. `paint` may change a colour, and `where` says of a part's lowest and highest corner whether it is wanted."""
-        skip, only, kinds = set(skip), set(only), set(kinds)
+        text, and `made` what some of the old helpers made, such as `_diamond_pan`. `paint` may change a colour, and `where` says of a part's lowest and highest corner whether it is wanted."""
+        skip, only, kinds, made = set(skip), set(only), set(kinds), set(made)
         for p in self.parts:
             path = p["at"].split("/")
-            if (only and not only & set(path)) or skip & set(path) or p["k"] in kinds:
+            if (
+                (only and not only & set(path))
+                or skip & set(path)
+                or p["k"] in kinds
+                or p.get("f") in made
+            ):
                 continue
             start = len(t.faces)
             self._lay(t, p, paint)
@@ -84,14 +131,22 @@ class Old:
 
     def _lay(self, t: Train, p: dict, change: Callable | None) -> None:
         def paint(rgb: list[int]) -> Paint:
-            look = Paint(tuple(rgb), finish_of(tuple(rgb), p.get("s", 0.0)))
+            broad = p["k"] in ("faces", "flat") or (
+                p["k"] == "box" and max(p["x"][1] - p["x"][0], p["z"][1] - p["z"][0]) > 0.6
+            )
+            look = Paint(tuple(rgb), finish_of(tuple(rgb), p.get("s", 0.0), broad))
             return change(tuple(rgb), look) if change else look
 
         kind = p["k"]
         lay = getattr(self, f"_{kind}", None)
         if lay is None:
             return
-        if "turn" in p or "off" in p:
+        if p.get("both"):
+            rest = {k: v for k, v in p.items() if k != "both"}
+            self._lay(t, rest, change)
+            with t.moved(turn=180.0):
+                self._lay(t, rest, change)
+        elif "turn" in p or "off" in p:
             off = p.get("off", [0.0, 0.0])
             with t.moved(off[0], off[1], 0.0, 180.0 * p.get("turn", 0)):
                 lay(t, p, paint)
@@ -160,12 +215,18 @@ class Old:
             heads(t, [at], way, look, 0.014)
 
     def _text(self, t: Train, p: dict, paint: Callable) -> None:
+        look = Paint(tuple(p["c"]))
+        shade = Paint(tuple(p["sh"])) if p.get("sh") else None
         with t.fine():
-            t.lettering(p["t"], p["w"], p["on"], p["m"], p["h"], paint(p["c"]), "gill")
+            t.lettering(p["t"], p["w"], p["on"], p["m"], p["h"], look, "gill", shade=shade)
 
     def _flat(self, t: Train, p: dict, paint: Callable) -> None:
         points = [Vector(q) for q in p["p"]]
         spans = sorted(max(q[i] for q in points) - min(q[i] for q in points) for i in range(3))
+        if spans[2] < 0.045:
+            middle = sum(points, Vector()) / len(points)
+            heads(t, [middle - Vector(p["n"]) * 0.006], p["n"], paint(p["c"]), spans[2] * 0.55)
+            return
         with _seen(t, spans[1]):
             t.face(points, paint(p["c"]), p["n"])
 
