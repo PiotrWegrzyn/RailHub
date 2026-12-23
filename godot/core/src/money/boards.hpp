@@ -113,6 +113,8 @@ private:
     Game& game_;
     Levels supply_, demand_, supply_entry_, demand_entry_;
     std::map<int, YearBoards> years_;
+    // The year asked for last, as rules ask for the same one many thousand times a frame.
+    mutable std::pair<int, const YearBoards*> asked_ = {0, nullptr};
     std::map<int, int> era_years_;
     std::array<std::vector<GoodsTile>, 2> picks_;
     std::vector<std::string> news_;

@@ -43,6 +43,21 @@ WORKED_OUT = {
 }
 
 
+# What the windows count as too little to show, which the answers for them leave out.
+SHOWN = {
+    "station_stock": ("SHOWN_AMOUNT",),
+    "route_map": ("LEAST_MADE", "LEAST_WANTED"),
+}
+
+
+def shown() -> dict[str, object]:
+    return {
+        name: plain(getattr(importlib.import_module(f"railroads.ui.{module}"), name))
+        for module, names in SHOWN.items()
+        for name in names
+    }
+
+
 def table(module: object, name: str) -> dict[str, object]:
     own = own_names(module)
     found: dict[str, object] = {}
@@ -120,6 +135,7 @@ def main() -> None:
                 for k, v in found.items()
             ) + "\n}\n"
             (OUT / f"{name.rpartition('.')[2]}.json").write_text(text)
+    (OUT / "windows.json").write_text(json.dumps(shown(), indent=0) + "\n")
     sizes = {p.stem: p.stat().st_size for p in OUT.glob("*.json")}
     print(f"{len(sizes)} tables, {sum(sizes.values()) / 1e3:.0f} KB:", sizes)
 
