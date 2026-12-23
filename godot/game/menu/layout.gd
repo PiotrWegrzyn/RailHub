@@ -7,6 +7,7 @@ const START := Core.STARTS + "/poland-1968.json"
 ## Where the map is looked at (map/map.gd reads them of its parent).
 var flags := {"at": "57,58", "metres": "520"}
 var parts := {}
+var quality := Quality.new()
 
 
 func _ready() -> void:
@@ -15,6 +16,7 @@ func _ready() -> void:
 	for part in ["map", "trains"]:
 		parts[part] = (load("res://game/%s/%s.tscn" % [part, part]) as PackedScene).instantiate()
 		add_child(parts[part])
+	add_child(quality)
 	Sound.on_map = false
 	for compass: Control in parts.map.find_children("*", "MapCompass", true, false):
 		compass.hide()

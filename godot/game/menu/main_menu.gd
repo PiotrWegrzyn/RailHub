@@ -14,6 +14,7 @@ const Answers := preload("../windows/answers.gd")
 const Told := preload("../windows/data/told.gd")
 const SaveList := preload("../windows/save_list.gd")
 const SoundControls := preload("../windows/sound_controls.gd")
+const PictureControls := preload("../windows/picture_controls.gd")
 const WaitingScreen := preload("../windows/waiting_screen.gd")
 
 ## A new game was chosen: {map, seed, start_year, cash, stand_in_years, difficulty, show_map_growing}
@@ -186,6 +187,7 @@ func _build_main(ui: Rows) -> void:
 		_button(ui, "Quit", Icons.POWER_OFF, quit_wanted.emit)
 	ui.space(2)
 	SoundControls.show(ui)
+	PictureControls.show(ui, stage.quality if stage != null else null)
 
 
 func _build_tutorial(ui: Rows, foot: Rows) -> void:

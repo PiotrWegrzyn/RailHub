@@ -21,7 +21,8 @@ var _button := MOUSE_BUTTON_LEFT
 
 
 func _ready() -> void:
-	get_window().content_scale_factor = DisplayServer.screen_get_scale(get_window().current_screen)
+	_fit()
+	get_window().dpi_changed.connect(_fit)
 	super()
 	Answers.begin()
 	# A game saved while the schedule of some trains was being changed had them wait.
@@ -37,6 +38,10 @@ func _ready() -> void:
 	if parts is Dictionary:
 		_map = parts.get("map")
 		_join(parts.get("building"))
+
+
+func _fit() -> void:
+	fit(get_window())
 
 
 ## Joins the windows to the tools building on the map.

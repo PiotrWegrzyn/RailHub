@@ -1,8 +1,9 @@
 ## The menu the last button of the bar opens, and Escape once it has nothing left to close: the saves,
-## the sound and the way back to the main menu.
+## the sound, how finely the map is drawn and the way back to the main menu.
 extends "kit/window.gd"
 
 const SoundControls := preload("sound_controls.gd")
+const PictureControls := preload("picture_controls.gd")
 
 
 func _init() -> void:
@@ -26,6 +27,8 @@ func build(ui: Rows) -> void:
 		close())
 	ui.space(1)
 	SoundControls.show(ui)
+	ui.space(1)
+	PictureControls.show(ui, stage.quality)
 	ui.space(1)
 	_entry(ui, Icons.HOME, "Main menu", "", func() -> void:
 		stage.open("leave")
