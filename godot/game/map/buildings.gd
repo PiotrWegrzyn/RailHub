@@ -22,6 +22,8 @@ var _boxes := {}
 var _dots := {}
 var _far := MultiMeshInstance3D.new()
 var _far_stale := false
+## Whether buildings are so far that only their dots show.
+var from_afar := false
 
 
 func _ready() -> void:
@@ -117,10 +119,12 @@ func _box(kind: String, size: Vector3) -> Mesh:
 
 func _sow(cell: Vector2i, kind: String) -> void:
 	var field: Dictionary = MapKinds.FIELDS[kind]
-	if not _fields.has(kind):
-		_fields[kind] = _field(field)
+	var i := land.index_of(cell)
+	var key: Variant = [kind, i, land.bends[i]] if land.streams[i] != 0 else kind
+	if not _fields.has(key):
+		_fields[key] = _field(field, land.brooks_of(i))
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
-	var made: Dictionary = _fields[kind]
+	var made: Dictionary = _fields[key]
 	put(cell, made.ground, where, MapLayers.ALWAYS, false)
 	if made.has("trees"):
 		put(cell, made.trees, where, MapLayers.BODIES, false, cards.orchard)
@@ -128,19 +132,73 @@ func _sow(cell: Vector2i, kind: String) -> void:
 		RenderingServer.instance_geometry_set_cast_shadows_setting(shade, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 	if made.has("rows"):
 		put(cell, made.rows, where, MapLayers.PLANTS, false)
+	var way := _stead_way(field)
+	var stead := way * _dry_stead(i, field)
 	if Models.has(field.stead):
-		var way := _stead_way(field)
-		_model(cell, kind, field.stead, where * Transform3D(way, way * STEAD_AT))
+		_model(cell, kind, field.stead, where * Transform3D(way, stead))
 	if field.stead == "barn":
-		named.get_or_add(cell, []).append([kind, where.origin + STEAD_AT + Vector3(0, 14, 0)])
+		named.get_or_add(cell, []).append([kind, where.origin + stead + Vector3(0, 14, 0)])
+
+
+## Circles over what a building stands on, [middle, how far] in metres, for a minor river to keep off: a farmyard
+## is long.
+func feet(kind: String, middle: Vector2, space: int) -> Array:
+	var dry: float = MapKinds.DRY[space]
+	if not MapKinds.FIELDS.has(kind):
+		return [[middle, dry]]
+	var field: Dictionary = MapKinds.FIELDS[kind]
+	var found := []
+	for spot in _yard(field):
+		found.append([middle + spot, dry])
+	return found
+
+
+## Places along the yard of a farmstead where it stands by itself, from the middle of its cell.
+static func _yard(field: Dictionary) -> PackedVector2Array:
+	var way := _stead_way(field)
+	var found := PackedVector2Array()
+	var foot := Models.mesh(field.stead).get_aabb() if Models.has(field.stead) else AABB(Vector3(-8, 0, -6), Vector3(16, 8, 12))
+	var many := maxi(1, roundi(foot.size.x / 14.0))
+	for k in many:
+		var at := way * (STEAD_AT + Vector3(foot.position.x + foot.size.x * (k + 0.5) / many, 0.0, foot.get_center().z))
+		found.append(Vector2(at.x, at.z))
+	return found
+
+
+## Where along the back of its field a farmstead stands: where the least of its yard is in a minor river, and as near
+## to its own place as that lets it.
+func _dry_stead(i: int, field: Dictionary) -> Vector3:
+	var best := STEAD_AT
+	if land.streams[i] == 0:
+		return best
+	var way := _stead_way(field)
+	var yard := _yard(field)
+	var least := INF
+	for aside: float in [0.0, 5.0, -5.0, 10.0, -10.0, 15.0, -15.0, 20.0, -20.0]:
+		var by := way * Vector3(aside, 0.0, 0.0)
+		var wet := absf(aside) * 0.01
+		for spot in yard:
+			var at := spot + Vector2(by.x, by.z)
+			if not Geometry2D.is_point_in_polygon(at * 1.15, land.corners):
+				wet += 2.0
+			for pair: Array in land.brooks_of(i):
+				var room := INF
+				for n in pair[0].size():
+					room = minf(room, at.distance_to((pair[0][n] + pair[1][n]) / 2.0))
+				wet += maxf(1.0 - room / 13.0, 0.0)
+		if wet < least:
+			least = wet
+			best = STEAD_AT + Vector3(aside, 0.0, 0.0)
+	return best
 
 
 static func _stead_way(field: Dictionary) -> Basis:
 	return Basis(Vector3.UP, PI / 2.0) if field.stead in SIDEWAYS else Basis.IDENTITY
 
 
-## What a field of a kind is made of; every cell with one shows the same.
-func _field(field: Dictionary) -> Dictionary:
+## What a field of a kind is made of, up to the banks of the minor rivers through it; every cell with none shows
+## the same.
+func _field(field: Dictionary, brooks: Array[Array]) -> Dictionary:
 	var outline := PackedVector2Array()
 	for corner in land.corners:
 		outline.append(corner * FIELD_SHARE)
@@ -150,13 +208,23 @@ func _field(field: Dictionary) -> Dictionary:
 		var turned: Vector3 = _stead_way(field) * corner
 		before.append(Vector2(turned.x, turned.z))
 	outline = Geometry2D.intersect_polygons(outline, before)[0]
+	var lands: Array[PackedVector2Array] = [outline]
+	for pair: Array in brooks:
+		var water: PackedVector2Array = pair[0].duplicate()
+		var back: PackedVector2Array = pair[1].duplicate()
+		back.reverse()
+		water.append_array(back)
+		var dry: Array[PackedVector2Array] = []
+		for one in lands:
+			dry.append_array(Geometry2D.clip_polygons(one, water))
+		lands = dry
 	var paint := ShaderMaterial.new()
 	paint.shader = FIELD
 	paint.set_shader_parameter("crop", Color.html(field.crop))
 	paint.set_shader_parameter("soil", Color.html(field.soil))
 	paint.set_shader_parameter("apart", field.apart)
 	paint.set_shader_parameter("covers", field.get("covers", 0.6))
-	var made := {"ground": _raised(outline, field.get("high", 0.08), paint)}
+	var made := {"ground": _raised(lands, field.get("high", 0.08), paint)}
 	if field.has("trees"):
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(field.trees)
@@ -169,7 +237,7 @@ func _field(field: Dictionary) -> Dictionary:
 		for x in range(int(box.size.x / apart) + 1):
 			for z in range(int(box.size.y / apart) + 1):
 				var spot := box.position + Vector2(x + 0.5 * (z % 2) + 0.3, z + 0.5) * apart
-				if not Geometry2D.is_point_in_polygon(spot * 1.08, outline):
+				if not Geometry2D.is_point_in_polygon(spot * 1.08, outline) or not lands.any(func(one: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(spot, one)):
 					continue
 				var tone := rng.randf_range(0.46, 0.54)
 				var tree := {"kind": field.trees[(x + 2 * z) % field.trees.size()], "s": rng.randf_range(0.78, 0.95), "at": Vector3(spot.x, 0.0, spot.y), "tint": Color(tone, tone, tone, 0.15)}
@@ -179,53 +247,58 @@ func _field(field: Dictionary) -> Dictionary:
 		made.trees = Cards.patch(trees, cards)
 		made.shade = MapWoods.crown_shade(shades)
 	if Models.has(field.get("row", "")):
-		made.rows = _rows(outline, field)
+		made.rows = _rows(lands, field)
 	return made
 
 
-## A low prism over an outline, its sides leaning in a little.
-func _raised(outline: PackedVector2Array, high: float, paint: Material) -> ArrayMesh:
+## A low prism over each outline, its sides leaning in a little.
+func _raised(outlines: Array[PackedVector2Array], high: float, paint: Material) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var index := PackedInt32Array()
-	var many := outline.size()
-	for corner in outline:
-		verts.append(Vector3(corner.x, high, corner.y))
-	for corner in outline:
-		verts.append(Vector3(corner.x, 0.0, corner.y) * 1.005)
-	for k in 2 * many:
-		normals.append(Vector3.UP)
-		uvs.append(Vector2.ZERO)
-	index.append_array(Geometry2D.triangulate_polygon(outline))
-	for k in many:
-		var n := (k + 1) % many
-		index.append_array([k, n, many + k, n, many + n, many + k])
+	for outline in outlines:
+		var first := verts.size()
+		var many := outline.size()
+		for corner in outline:
+			verts.append(Vector3(corner.x, high, corner.y))
+		for corner in outline:
+			verts.append(Vector3(corner.x, 0.0, corner.y) * 1.005)
+		for k in 2 * many:
+			normals.append(Vector3.UP)
+			uvs.append(Vector2.ZERO)
+		for k in Geometry2D.triangulate_polygon(outline):
+			index.append(first + k)
+		for k in many:
+			var n := (k + 1) % many
+			index.append_array([first + k, first + n, first + many + k, first + n, first + many + n, first + many + k])
 	var mesh := MapLand._mesh(verts, normals, uvs, index)
 	mesh.surface_set_material(0, paint)
 	return mesh
 
 
 ## The crop plant by plant, in rows of pieces ten metres long.
-func _rows(outline: PackedVector2Array, field: Dictionary) -> MultiMesh:
+func _rows(outlines: Array[PackedVector2Array], field: Dictionary) -> MultiMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var places: Array[Transform3D] = []
 	var lo := INF
 	var hi := -INF
-	for corner in outline:
-		lo = minf(lo, corner.y)
-		hi = maxf(hi, corner.y)
+	for outline in outlines:
+		for corner in outline:
+			lo = minf(lo, corner.y)
+			hi = maxf(hi, corner.y)
 	var z: float = lo + field.rows
 	while z < hi - field.rows:
-		var cut := Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(-200, z), Vector2(200, z)]), outline)
-		if not cut.is_empty():
-			var from := minf(cut[0][0].x, cut[0][-1].x)
-			var long := absf(cut[0][0].x - cut[0][-1].x)
-			var pieces := maxi(1, roundi(long / 10.0))
-			for k in pieces:
-				var turn := Basis(Vector3.UP, PI if rng.randf() < 0.5 else 0.0) * Basis.from_scale(Vector3(long / pieces / 10.0, 1.0, 1.0))
-				places.append(Transform3D(turn, Vector3(from + (k + 0.5) * long / pieces, 0.05, z)))
+		var across := PackedVector2Array([Vector2(-200, z), Vector2(200, z)])
+		for outline in outlines:
+			for cut in Geometry2D.intersect_polyline_with_polygon(across, outline):
+				var from := minf(cut[0].x, cut[-1].x)
+				var long := absf(cut[0].x - cut[-1].x)
+				var pieces := maxi(1, roundi(long / 10.0))
+				for k in pieces:
+					var turn := Basis(Vector3.UP, PI if rng.randf() < 0.5 else 0.0) * Basis.from_scale(Vector3(long / pieces / 10.0, 1.0, 1.0))
+					places.append(Transform3D(turn, Vector3(from + (k + 0.5) * long / pieces, 0.05, z)))
 		z += field.rows
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
@@ -237,7 +310,7 @@ func _rows(outline: PackedVector2Array, field: Dictionary) -> MultiMesh:
 
 
 func _process(_delta: float) -> void:
-	if not _far_stale:
+	if not _far_stale or not from_afar:
 		return
 	_far_stale = false
 	var buffer := PackedFloat32Array()

@@ -40,11 +40,12 @@ func _draw() -> void:
 			if frame.has_point(at):
 				_tag(one.name, at, SIZE if dots > 0.6 else SIZE - 2, TAG, taken)
 	if dots > KINDS_FROM:
-		for cell: Vector2i in buildings.named:
-			for one: Array in buildings.named[cell]:
-				var at := view.unproject_position(one[1])
-				if frame.has_point(at):
-					_tag(one[0], at, KIND_SIZE, Color(TAG, 0.55), taken)
+		for named: Dictionary in [stations.named, buildings.named]:
+			for cell: Vector2i in named:
+				for one: Array in named[cell]:
+					var at := view.unproject_position(one[1])
+					if frame.has_point(at):
+						_tag(one[0], at, KIND_SIZE, Color(TAG, 0.55), taken)
 
 
 func _tag(text: String, foot: Vector2, size_: int, back: Color, taken: Array[Rect2]) -> void:

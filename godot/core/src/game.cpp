@@ -62,6 +62,11 @@ Game::~Game() {
     while (!modules_.empty()) modules_.pop_back();
 }
 
+std::size_t Game::next_kind() {
+    static std::size_t known = 0;
+    return known++;
+}
+
 Value Game::save() const {
     Dict start = {{"title", title}, {"land", land.start()}, {"built", built.start()}, {"clock", clock.start()}};
     start.set("waiting", listed(due_, [](int month) { return month; }));
@@ -123,7 +128,7 @@ void Game::enter() {
         return Dict{{"land", land.version},
                     {"built", built.version()},
                     {"railway", built.railway_version()},
-                    {"months", clock.months}};
+                    {"months", clock.months - static_cast<int>(due_.size())}};
     });
     // The whole land for drawing it. Centres are x and y of every cell in cell units, row by row;
     // corners, edge normals, track points and the steps to the cells beyond them are from a cell's
