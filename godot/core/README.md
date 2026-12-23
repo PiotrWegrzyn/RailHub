@@ -37,10 +37,11 @@ godot/bin/railcore godot/data/starts/poland-1868.json --months 12 --time --ask g
 | `src/tables.*` | the numbers of the rules: `table("finance", "TRACK_PRICE").real()` |
 | `src/grid.*` | hexagons or squares; the only file that knows how many sides a cell has |
 | `src/land.*`, `src/constructions.*`, `src/track_rules.*` | the land, everything built on it and the rules for building |
+| `src/words.*` | amounts as the player reads them: `dollars(1500)`, `share_of(0.5)` |
 | `src/clock.*`, `src/game.*` | time, and the parts of the rules a game is made of (`Module`) |
 | `src/api.*` | questions and actions by name |
 | `src/binding.cpp`, `src/main.cpp` | the way in from Godot and from the command line |
-| `src/money/`, `src/trade/`, `src/building/`, `src/trains/` | the parts, each with an owner (the shared plan) |
+| `src/money/`, `src/trade/`, `src/building/`, `src/trains/` | the parts, each with an owner (the shared plan); `money/money.*` with `tools/godot/parts/money.py` is an example of one that is whole |
 
 ## Putting a rule behind a name
 

@@ -28,6 +28,11 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 
 ## Money, companies and shares
 
+| Name | Takes | Gives |
+|---|---|---|
+| `money` | | `cash`, `month` and `last_month`: money in (above 0) and out by what it was for |
+| `books` | `months`: 1, 3 or 12 (12 unless given) | every period that long so far, oldest first, the running one last: [{`year`, `index` from 0 in its year, `books`}] |
+
 ## Goods, buildings and stations
 
 ## Building and clearing
