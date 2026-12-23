@@ -24,6 +24,7 @@ def part(saved: SavedGame) -> dict[str, object]:
 
 
 def schedule_of(schedule: Schedule) -> dict[str, object]:
+    shaped = schedule.shape == shape_of(schedule.stops)
     return {
         "name": schedule.name,
         "stops": [stop_of(stop) for stop in schedule.stops],
@@ -32,11 +33,11 @@ def schedule_of(schedule: Schedule) -> dict[str, object]:
         "version": schedule.version,
         "problem": schedule.problem,
         "tank": schedule.tank,
-        "shaped": schedule.shape == shape_of(schedule.stops),
+        "shaped": shaped,
         "loaded": schedule.loading == loading_of(schedule.stops),
         "rides": schedule.rides,
         "rides_version": schedule.rides_version,
-    }
+    } | ({} if shaped else {"shape": schedule.shape})
 
 
 def train_of(train: Train, version: int) -> dict[str, object]:
