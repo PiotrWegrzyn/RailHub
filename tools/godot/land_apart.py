@@ -22,20 +22,25 @@ from typing import Any
 HERE = Path(__file__).parent
 sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE)]
 
+import numpy as np
 from compare import RAILCORE
-from places import lots_within
 from plain import plain
 
 from railroads.mapgen.place_map import PIECE, PlaceMap
+from railroads.mapgen.streams import StreamLines
+from railroads.mapgen.world_files import World
 from railroads.maps import START_MAPS
 from railroads.newgame import place_map
 from railroads.places import Places
 from railroads.settings import MapChoice, Settings
-from railroads.sim.lots import Lots
+from railroads.sim.geo import Bounds
+from railroads.sim.lots import Lot, Lots
 from railroads.sim.tilemap import LAYERS, TileMap
 
 RINGS = 4
 SHOWN = 5
+# How far past a map a reach still counts as on it, in degrees: cells stick out of its box by less than one.
+PAST_DEG = 0.1
 
 
 def land(tile_map: TileMap) -> dict[str, Any]:
@@ -54,11 +59,34 @@ def land(tile_map: TileMap) -> dict[str, Any]:
     }
 
 
+def lots_within(steps: int) -> set[Lot]:
+    side = range(-steps, steps + 1)
+    return {(q, r) for q in side for r in side if abs(q + r) <= steps}
+
+
 def leave_out_own(place: PlaceMap) -> None:
     """Has none of the pieces of the world made that lie wholly on the place's own map: they take the most time,
     and no window shows any of them."""
     rows, cols = place.grid.shape
     place._pieces |= dict.fromkeys(product(range(rows // PIECE), range(cols // PIECE)))
+
+
+ALL_STREAMS = World.streams
+
+
+def streams_near(world: World, bounds: Bounds) -> StreamLines:
+    """World.streams with nothing drained by the reaches that run past a map: Python walks along every one in the
+    squares round it, which takes it most of its time and marks no cell."""
+    lines = ALL_STREAMS(world, bounds)
+    if not len(lines):
+        return lines
+    starts = np.concatenate([[0], lines.ends[:-1]])
+    least = np.minimum.reduceat(lines.points, starts)
+    most = np.maximum.reduceat(lines.points, starts)
+    southwest = np.array([bounds.west, bounds.south]) - PAST_DEG
+    northeast = np.array([bounds.east, bounds.north]) + PAST_DEG
+    near = ((most >= southwest) & (least <= northeast)).all(axis=1)
+    return replace(lines, upland_km2=np.where(near, lines.upland_km2, 0.0))
 
 
 def told(asked: str) -> dict[str, Any]:
@@ -69,6 +97,7 @@ def told(asked: str) -> dict[str, Any]:
         if baked is None
         else Settings(0, MapChoice(baked.title))
     )
+    World.streams = streams_near
     place = place_map(settings)
     leave_out_own(place)
     lots = (
@@ -85,7 +114,7 @@ def told(asked: str) -> dict[str, Any]:
         "radius": lots.radius,
         "middle": list(lots.middle),
         "start": land(start),
-        "around": land(place.window(*lots.window_of(set(lots_within(1 + RINGS))))),
+        "around": land(place.window(*lots.window_of(lots_within(1 + RINGS)))),
         "offers": [list(lot) for lot in lots.offers],
         "places": [
             list(one)

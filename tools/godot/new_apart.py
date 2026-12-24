@@ -60,23 +60,35 @@ def main() -> None:
         month(saved, saved.clock.months)
         lines.append((saved.clock.date, noted()))
 
-    begun = {"map": asked.map, "seed": asked.seed, "start_year": asked.year, "difficulty": asked.difficulty}
+    begun = {
+        "map": asked.map,
+        "seed": asked.seed,
+        "start_year": asked.year,
+        "difficulty": asked.difficulty,
+    }
     questions = [part for name in NOTES for part in ("--ask", f"note_{name}")]
     each = ["--frames", "1", "--months", "1", *questions]
     with tempfile.TemporaryDirectory() as folder:
         start = Path(folder) / "start.json"
-        played = run(RAILCORE, "--new", json.dumps(begun), "--save", start, *questions, *each * asked.months)
+        played = run(
+            RAILCORE, "--new", json.dumps(begun), "--save", start, *questions, *each * asked.months
+        )
         theirs = json.loads(start.read_text())
     told = [json.loads(line) for line in played.splitlines()]
     who = f"{asked.map}, seed {asked.seed}, {asked.year}"
     found = [
-        one for key in ours if key not in NOT_COMPARED for one in parted(ours[key], theirs.get(key), key)
+        one
+        for key in ours
+        if key not in NOT_COMPARED
+        for one in parted(ours[key], theirs.get(key), key)
     ]
     for at, one, other in found[:12]:
         print(f"{who}: {at}: {str(one)[:100]} in Python, {str(other)[:100]} in the core")
     wrong = len(found)
     for number, (when, line) in enumerate(lines):
-        if wrong := wrong + tell_apart(f"{who}, {when}", line, told[number * len(NOTES) :][: len(NOTES)], NOTES):
+        if wrong := wrong + tell_apart(
+            f"{who}, {when}", line, told[number * len(NOTES) :][: len(NOTES)], NOTES
+        ):
             sys.exit(1)
     print(f"{who}: the same as it begins and for {asked.months} months")
 

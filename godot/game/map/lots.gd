@@ -164,7 +164,7 @@ func whose(place: Vector2) -> Whose:
 func closed_for(lot: Vector2i) -> String:
 	for step: Vector2i in [Vector2i(1, 0), Vector2i(1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(-1, 1), Vector2i(0, 1)]:
 		if _whose.get(lot + step) == Whose.PLAYER:
-			return "This land isn't for sale yet."
+			return "There is hardly any land there."
 	return "Only land beside yours is for sale."
 
 

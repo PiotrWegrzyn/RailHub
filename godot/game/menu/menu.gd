@@ -8,7 +8,6 @@ extends Node
 
 const MainMenu := preload("main_menu.gd")
 const Layout := preload("layout.gd")
-const ReadyGames := preload("ready_games.gd")
 const WaitingScreen := preload("../windows/waiting_screen.gd")
 const Saves := preload("../windows/saves.gd")
 const Buildings := preload("../windows/buildings.gd")
@@ -18,12 +17,17 @@ const Progress := preload("../windows/tutorial/progress.gd")
 const Edges := preload("edges.gd")
 
 const GAME := "res://game/game.tscn"
+## What the core calls a random place in the world.
+const ANYWHERE := "world"
 const PICTURE := "res://game/menu/layout.webp"
 const FADES := 0.8
 ## How big the window opens, in points.
 const OPENS := Vector2(1280, 800)
-## How much of the waiting bar is full once the game's pictures and models are read.
+## How much of the waiting bar is full once a new game's map is grown, and once the pictures and models are read.
+const GROWN := 0.3
 const READ := 0.5
+## How much of a frame goes to growing a map, in milliseconds, the rest being for the waiting screen.
+const GROWS := 12.0
 
 var game: Node
 var menu: Control
@@ -74,7 +78,6 @@ func open_menu(wrong := "") -> void:
 	for each: String in _chosen:
 		menu.set(each, _chosen[each])
 	menu.stage = _held
-	menu.ready_games = ReadyGames.found()
 	menu.error = wrong
 	menu.start_wanted.connect(_start, CONNECT_DEFERRED)
 	menu.load_wanted.connect(_load, CONNECT_DEFERRED)
@@ -102,11 +105,15 @@ func _run_layout() -> void:
 
 
 func _start(settings: Dictionary) -> void:
-	for each: Dictionary in menu.ready_games:
-		if each.map == settings.map and each.year == settings.start_year:
-			Saves.begin_game()
-			_begin("Setting up a new game" if settings.show_map_growing else "", ReadyGames.with_settings(each.path, settings), {},
-				settings.map == Told.words().new_game.random_map)
+	var told: Dictionary = Told.words().new_game
+	var random: bool = settings.map == told.random_map
+	var key := ANYWHERE
+	for group: Dictionary in told.maps:
+		for each: Dictionary in group.maps:
+			if each.title == settings.map:
+				key = each.key
+	Saves.begin_game()
+	_begin("", "", {"grows": settings.merged({"map": key}, true)}, random)
 
 
 ## The tutorial from the first step of a chapter on, over the start made for it.
@@ -122,9 +129,9 @@ func _load(name_: String) -> void:
 	_begin("Loading '%s'" % name_, Saves.path_of(name_), {"save": name_})
 
 
-## Opens a start or a save behind the waiting screen, in place of what is on now; one that can't be opened
-## leaves that as it was, with what is wrong said there. The screen says what it is `doing` or, given
-## nothing, the make-believe work of a new game.
+## Opens a start or a save behind the waiting screen, or grows a new game there with what `more` has it grow by, in place
+## of what is on now; one that can't be opened leaves that as it was, with what is wrong said there. The screen says
+## what it is `doing` or, given nothing, the make-believe work of a new game.
 func _begin(doing: String, path: String, more: Dictionary, random_place := false) -> void:
 	if _waiting != null:
 		return
@@ -138,7 +145,9 @@ func _begin(doing: String, path: String, more: Dictionary, random_place := false
 			each.process_mode = Node.PROCESS_MODE_DISABLED
 	await _frames(2)
 	var wrong: String = Saves.about(more.save).problem if more.has("save") else ""
-	if wrong == "":
+	if more.has("grows"):
+		wrong = await _grow(more.grows)
+	elif wrong == "":
 		wrong = Core.open(path)
 		if wrong != "" and more.has("save"):
 			wrong = "'%s' is damaged and can't be loaded." % more.save
@@ -154,7 +163,7 @@ func _begin(doing: String, path: String, more: Dictionary, random_place := false
 	_put_away()
 	await _read(GAME)
 	game = (load(GAME) as PackedScene).instantiate()
-	game.flags = {"start": path}.merged(more)
+	game.flags = {"opened": true}.merged(more)
 	game.child_entered_tree.connect(_hear)
 	add_child(game)
 	# No time passes behind the screen; the game has only now opened its start.
@@ -166,6 +175,19 @@ func _begin(doing: String, path: String, more: Dictionary, random_place := false
 	_waiting.finish()
 	_waiting = null
 	Core.act("pause", {"paused": stood})
+
+
+## Grows a new game a few years a frame; returns what went wrong, if anything.
+func _grow(settings: Dictionary) -> String:
+	Core.begin(settings)
+	while true:
+		var told := Core.grow(GROWS)
+		_waiting.progress = told.says
+		_waiting.share = GROWN * told.share
+		if told.over or told.wrong != "":
+			return told.wrong
+		await get_tree().process_frame
+	return ""
 
 
 ## Listens to the windows of the game in play, which are put up anew once land was bought.
@@ -194,8 +216,9 @@ func _biggest_town() -> String:
 func _read(path: String) -> void:
 	ResourceLoader.load_threaded_request(path, "", true)
 	var far := []
+	var from: float = _waiting.share
 	while ResourceLoader.load_threaded_get_status(path, far) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		_waiting.share = READ * far[0]
+		_waiting.share = lerpf(from, READ, far[0])
 		await get_tree().process_frame
 	_waiting.share = READ
 	await _frames(2)

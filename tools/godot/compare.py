@@ -75,7 +75,9 @@ def shown(ours: Any, theirs: Any) -> tuple[str, str]:
     return str(ours), str(theirs)
 
 
-def tell_apart(when: str, ours: dict[str, Any], told: list[Any], names: list[str]) -> int:
+def tell_apart(
+    when: str, ours: dict[str, Any], told: list[Any], names: list[str], close: float = CLOSE
+) -> int:
     """Prints where the notes of one moment part, what the core `told` in the order of the names; how many
     places."""
     wrong = 0
@@ -83,7 +85,7 @@ def tell_apart(when: str, ours: dict[str, Any], told: list[Any], names: list[str
         both = [ours[name], theirs]
         if name == "growth":
             both = [by_cell(one) for one in both]
-        found = list(parted(*both, name, small=SMALLER.get(name, SMALL)))
+        found = list(parted(*both, name, close, SMALLER.get(name, SMALL)))
         wrong += len(found)
         if found:
             print(f"{when}: {name} parts in {len(found)} places")

@@ -23,7 +23,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		var both := arg.trim_prefix("--").split("=", true, 1)
 		flags[both[0]] = both[1] if both.size() > 1 else ""
-	var wrong := Core.open(_start_path())
+	# the menu opens the game itself
+	var wrong := "" if flags.has("opened") else Core.open(_start_path())
 	if not wrong.is_empty():
 		push_error(wrong)
 	if flags.has("months"):

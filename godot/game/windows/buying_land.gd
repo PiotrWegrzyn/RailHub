@@ -14,7 +14,7 @@ var kept: Dictionary
 
 func _ready() -> void:
 	doing = "Buying land"
-	progress = "Joining the land to the map"
+	progress = "Growing the land bought from year %d to %d" % [Told.words().new_game.years.history, Answers.ask("game").year]
 	share = 0.0
 	super()
 	_buy()
@@ -33,6 +33,7 @@ func _buy() -> void:
 		game.parts.windows.tell(done.message, true)
 		queue_free()
 		return
+	progress = "Joining the land to the map"
 	var near: float = kept.view[2]
 	_move(Vector2i(done.moved[1], done.moved[0]))
 	game.start_again({"at": "%d,%d" % [done.middle_cell.x, done.middle_cell.y], "metres": str(near), "kept": kept})

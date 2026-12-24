@@ -5,6 +5,7 @@
 #include <map>
 #include <numbers>
 #include <span>
+#include <utility>
 
 #include "../sums.hpp"
 #include "../tables.hpp"

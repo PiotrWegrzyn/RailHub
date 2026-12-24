@@ -123,7 +123,7 @@ std::optional<std::string> read_file(const std::string& name) {
 
 Bounds::Bounds(double west, double east, double south, double north, std::optional<double> mid_lat)
     : west(west), east(east), south(south), north(north), mid_lat(mid_lat),
-      km_per_degree_lon(km_per_degree() * std::cos(radians(mid_lat.value_or((south + north) / 2)))) {}
+      km_per_degree_lon(km_per_degree() * std::cos(radians(projection_lat()))) {}
 
 double Bounds::height_km() const { return (north - south) * km_per_degree(); }
 
@@ -146,8 +146,6 @@ Bounds bounds_from(const Value& read) {
     return {read["west"].real(), read["east"].real(), read["south"].real(), read["north"].real(),
             middle ? std::optional(middle->real()) : std::nullopt};
 }
-
-Value as_value(const Place& place) { return List{place.name, place.lon, place.lat, place.people}; }
 
 // ---- heights
 

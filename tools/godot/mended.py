@@ -17,11 +17,17 @@ from railroads.sim.facilities import Facility
 from railroads.sim.goods import Good, Need
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth
+from railroads.sim.happenings import st_peters_town
 from railroads.sim.ladders import GROWTH
+from railroads.sim.move import Move
+from railroads.sim.ownership import Owners
+from railroads.sim.ports import _MONTHS, Ports
 from railroads.sim.railway import Railway
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.station_trade import StationTrade
+from railroads.sim.tilemap import TileMap
 from railroads.sim.towns import Towns
+from railroads.sim.trains import Train
 from railroads.sim.year_caches import year_cached
 from railroads.sim.yearly import bonus_part
 
@@ -44,10 +50,58 @@ def mend() -> None:
     )
     growth.inputs_of = makers_in_order(growth.inputs_of)
     # What rounding leaves of a stock used up feeds nobody.
-    Growth._stocked = rewritten(Growth._stocked, growth, {"stock[cells] > 0": "stock[cells] > 1e-9"})
+    Growth._stocked = rewritten(
+        Growth._stocked, growth, {"stock[cells] > 0": "stock[cells] > 1e-9"}
+    )
     true_lengths.mend()
     Towns.add, Towns._paint_around = add_passengers, paint_around
     Railway.new_year = begun_at_once(Railway.new_year)
+
+
+def mend_buying() -> None:
+    """What the Python game loses as land is bought, though it goes on: history and pilgrims, the books of buildings,
+    what supply levels ordered, how long shares are held, what the ports trade this month, the way the last stop was
+    reached by, and that schedules are as they were."""
+    moved, take_moved, move_ports = Growth.moved, Owners.take_moved, Ports.moved
+    move_onto, move_train = Railway.move_onto, Train.move
+    kept = ("happenings", "ledger", "died_out", "_ordered_year", "_known", "_ordering_tiles")
+
+    def growth_moved(self: Growth, move: Move) -> Growth:
+        found = moved(self, move)
+        for name in kept:
+            setattr(found, name, getattr(self, name))
+        for books in found.ledger._books.values():
+            books.cells = move.flats(books.cells)
+        if found.happenings is not None:
+            found.happenings.gun_factories = [
+                move.cell(cell) for cell in found.happenings.gun_factories
+            ]
+        return found
+
+    def owners_moved(self: Owners, old: Owners, move: Move) -> None:
+        take_moved(self, old, move)
+        self._held = {(kind, move.cell(cell)): lots for (kind, cell), lots in old._held.items()}
+
+    def ports_moved(self: Ports, growth: Growth, move: Move) -> Ports:
+        found = move_ports(self, growth, move)
+        if (month := _MONTHS.get(self)) is not None:
+            _MONTHS[found] = replace(month, cells=move.flats(month.cells))
+        return found
+
+    def railway_moved(self: Railway, tile_map: TileMap, growth: Growth, move: Move) -> None:
+        for schedule in self.schedules.all:
+            schedule.shape = tuple((move.cell(cell), only) for cell, only in schedule.shape)
+        move_onto(self, tile_map, growth, move)
+        if self.happenings is not None and self.happenings.pilgrim_months:
+            self.happenings.pilgrim_town = st_peters_town(growth)
+
+    def train_moved(self: Train, move: Move) -> None:
+        move_train(self, move)
+        points, length = self.came_by
+        self.came_by = [move.point(point) for point in points], length
+
+    Growth.moved, Owners.take_moved, Ports.moved = growth_moved, owners_moved, ports_moved
+    Railway.move_onto, Train.move = railway_moved, train_moved
 
 
 def renew(growth: Growth) -> None:
@@ -136,7 +190,9 @@ def shared_stations(planner: routes._Planner) -> tuple[list[int], list[int]]:
     them, unless they come to it from opposite sides: one it starts or ends at to that end, and one beside both to
     its end where its start joins something else too, or else to its start."""
     grid, start, end = planner.constructions.tile_map.grid, planner.start, planner.end
-    from_station, to_station = (routes._is_station(planner.constructions, cell) for cell in (start, end))
+    from_station, to_station = (
+        routes._is_station(planner.constructions, cell) for cell in (start, end)
+    )
     seeds = [*planner._ways_out] if from_station else planner._joins(start)
     joins = [] if to_station else planner._joins(end)
     if from_station:
@@ -146,7 +202,9 @@ def shared_stations(planner: routes._Planner) -> tuple[list[int], list[int]]:
     half = len(grid.track_points()) // 2
     for out in [*joins]:
         beyond, side = grid.track_exit(end, out)
-        beside = next((point for point in seeds if grid.track_exit(start, point)[0] == beyond), None)
+        beside = next(
+            (point for point in seeds if grid.track_exit(start, point)[0] == beyond), None
+        )
         if beside is None or not routes._is_station(planner.constructions, beyond):
             continue
         if grid.track_exit(start, beside)[1] == (side + half) % (2 * half):

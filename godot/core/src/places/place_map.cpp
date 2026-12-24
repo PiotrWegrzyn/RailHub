@@ -119,7 +119,7 @@ Bounds PlaceMap::bounds_of(Window window) const {
     const Point from = {window.left * km, window.top * step * km};
     const Degrees first = place.to_degrees(from);
     const Degrees last = place.to_degrees({from.x + window.cols * km, from.y + window.rows * step * km});
-    return {first.lon, last.lon, last.lat, first.lat, place.mid_lat.value_or((place.south + place.north) / 2)};
+    return {first.lon, last.lon, last.lat, first.lat, place.projection_lat()};
 }
 
 Land PlaceMap::window(Window window) const {
