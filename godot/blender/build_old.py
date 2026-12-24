@@ -24,6 +24,7 @@ import bmesh
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import delaunay_2d_cdt
 
 HERE = Path(__file__).resolve().parent
 TEXTURES = "../textures/{}.png"
@@ -61,6 +62,18 @@ ROUGH = {
     "pane": (0.05, 0.0),
 }
 SEE_THROUGH = {"pane": 0.22}
+GLOW = 1.25
+"""How many times brighter than its paint what glows of itself is: molten metal, a fire, a lamp."""
+HOT = ((38, 8, 4), (118, 26, 12), (186, 58, 30), (240, 122, 34), (255, 206, 92), (255, 246, 214))
+BLUE = (
+    (6, 14, 44),
+    (16, 50, 130),
+    (44, 108, 226),
+    (92, 160, 250),
+    (164, 212, 255),
+    (238, 248, 255),
+)
+"""The colours of fire and of burning gas from dim to bright, as they lie along `glow.png`, one above the other."""
 ROOFS = {
     "plain": "tiles",
     "pantile": "pantiles",
@@ -172,6 +185,22 @@ def shaded(rgb: tuple, k: float) -> tuple:
     return tuple(min(255.0, c * k) for c in rgb)
 
 
+def in_glow(rgb: tuple) -> tuple[float, float]:
+    """Where in `glow.png` a colour that glows of itself lies."""
+    best = None
+    for row, ramp in enumerate((HOT, BLUE)):
+        for k, (a, b) in enumerate(pairwise(ramp)):
+            way = [q - p for p, q in zip(a, b, strict=True)]
+            t = sum((c - p) * w for c, p, w in zip(rgb, a, way, strict=True)) / sum(
+                w * w for w in way
+            )
+            t = min(1.0, max(0.0, t))
+            off = sum((c - p - w * t) ** 2 for c, p, w in zip(rgb, a, way, strict=True))
+            if best is None or off < best[0]:
+                best = off, (k + t) / (len(ramp) - 1), 0.75 - 0.5 * row
+    return best[1] * 0.99 + 0.005, best[2]
+
+
 OVER_GROUND = 0.06
 """How high everything stands, so that a yard lies over the paving of a town and what lies in the yard over that."""
 
@@ -205,13 +234,15 @@ def _faces_of(old: dict) -> list[Face]:
         face = Face(f["at"], f["rgb"], finish, f["fine"], f["soft"], f["uv"])
         if finish in COVERS and face.uv is None:
             face.uv = (on_roof if finish in ROOFS.values() else by_place)(face.at, finish)
+        if finish == "glow":
+            face.uv = [in_glow(face.rgb)] * len(face.at)
         size = max((p - face.at[0]).length for p in face.at)
         face.shades = size > 0.5 and not f["fine"]
         found.append(face)
     for laid in old["laid"]:
         found += roof(laid) if laid["op"] == "tiles" else caps(laid)
     for number, ground in enumerate(old["ground"]):
-        found.append(yard(ground, number))
+        found += yard(ground, number)
     return found
 
 
@@ -253,7 +284,7 @@ def caps(laid: dict) -> list[Face]:
     return found
 
 
-def yard(ground: dict, number: int) -> Face:
+def yard(ground: dict, number: int) -> list[Face]:
     """The ground of a yard, which goes into a mesh of its own. What is loose, or laid without a kerb, frays into the grass."""
     finish, colour = SURFACES.get(ground["surface"], SURFACES["earth"])
     finish, colour = ground.get("finish", finish), ground.get("rgb", colour)
@@ -262,10 +293,33 @@ def yard(ground: dict, number: int) -> Face:
         at.reverse()
     if not ground.get("kerb"):
         at = frayed(at, number)
-    at = [Vector((p.x, p.y, 0.042 + 0.0012 * min(number, 14))) for p in at]
-    face = Face(at, colour, finish, uv=by_place(at, finish), shades=False)
-    face.ground = True
-    return face
+    high = 0.042 + 0.0012 * min(number, 14)
+    found = []
+    for piece in uncrossed(at):
+        spots = [Vector((p.x, p.y, high)) for p in piece]
+        face = Face(spots, colour, finish, uv=by_place(spots, finish), shades=False)
+        face.ground = True
+        found.append(face)
+    return found
+
+
+def uncrossed(at: list[Vector]) -> list[list[Vector]]:
+    """An outline as it is, or in triangles if it runs across itself, which would turn a part of it upside down."""
+
+    def across(a, b, c, d) -> bool:
+        def side(p, q, r) -> float:
+            return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)
+
+        return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+
+    n = len(at)
+    edges = [(at[k], at[(k + 1) % n]) for k in range(n)]
+    if not any(across(*edges[i], *edges[j]) for i in range(n) for j in range(i + 2, n)):
+        return [at]
+    high = sum(p.z for p in at) / n
+    flat = [Vector((p.x, p.y)) for p in at]
+    verts, _, faces, *_ = delaunay_2d_cdt(flat, [], [list(range(n))], 1, 1e-4)
+    return [[Vector((verts[k].x, verts[k].y, high)) for k in face] for face in faces]
 
 
 def frayed(at: list[Vector], seed: int, step: float = 0.9, far: float = 0.42) -> list[Vector]:
@@ -294,6 +348,8 @@ def _sky_ways(n: int = 16) -> list[tuple[float, float]]:
 
 SKY_WAYS = _sky_ways()
 REACH = 2.5
+SHUT = 1.4
+"""How much darker what sees less of the sky is; the game's own shading of corners comes on top."""
 
 
 class Sky:
@@ -334,12 +390,19 @@ def cut_up(faces: list[Face], step: float = 3.0) -> list[Face]:
     found = []
     for face in faces:
         long = max((p - q).length for p, q in zip(face.at, face.at[1:] + face.at[:1], strict=True))
-        if len(face.at) != 4 or face.fine or long < 1.6 * step or face.soft:
+        if len(face.at) != 4 or face.fine or long < 1.4:
             found.append(face)
             continue
         a, b, c, d = face.at
-        across = max(1, round(max((b - a).length, (c - d).length) / step))
-        up = max(1, round(max((d - a).length, (c - b).length) / step))
+        wide, high = max((b - a).length, (c - d).length), max((d - a).length, (c - b).length)
+        thin = min(wide, high) < 0.5 and not face.soft
+        """A post or a rail, whose ends lie in the shade of what they hold and whose middle does not."""
+        if long < 1.6 * step and not thin:
+            found.append(face)
+            continue
+        stride = 1.0 if thin else step
+        across = 1 if face.soft else max(1, round(wide / stride))
+        up = max(1, round(high / stride))
 
         def at(s: float, t: float, a=a, b=b, c=c, d=d) -> Vector:
             return a.lerp(b, s).lerp(d.lerp(c, s), t)
@@ -350,7 +413,11 @@ def cut_up(faces: list[Face], step: float = 3.0) -> list[Face]:
                 spots = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
                 spots = [(s / across, t / up) for s, t in spots]
                 piece = Face(
-                    [at(s, t) for s, t in spots], face.rgb, face.finish, shades=face.shades
+                    [at(s, t) for s, t in spots],
+                    face.rgb,
+                    face.finish,
+                    soft=face.soft,
+                    shades=face.shades,
                 )
                 if uv:
                     piece.uv = [tuple(at(s, t, *uv))[:2] for s, t in spots]
@@ -388,8 +455,13 @@ def mesh_of(name: str, faces: list[Face], sky: Sky) -> None:
         points += face.at
         way = normal(face.at)
         rgb = paint_of(face.rgb, face.finish)
+        middle = sum(face.at, Vector()) / len(face.at)
         for k, p in enumerate(face.at):
-            light = 1.0 if face.ground else sky.open(p, way) ** 2.2
+            light = 1.0
+            if not face.ground:
+                # looked at from a little inside the face: its very corner may lie in a pilaster or another wall
+                far = (middle - p).length
+                light = sky.open(p.lerp(middle, min(0.4, 0.35 / far) if far else 0.0), way) ** SHUT
             colours += [c * light for c in rgb] + [1.0]
             uvs += face.uv[k] if face.uv else (0.0, 0.0)
     mesh.from_pydata(points, [], polys)
@@ -425,13 +497,20 @@ def share_textures(path: Path) -> None:
     data = path.read_bytes()
     long = struct.unpack_from("<I", data, 12)[0]
     model, rest = json.loads(data[20 : 20 + long]), data[20 + long :]
-    used = [m for m in model.get("materials", []) if m["name"].removeprefix("old_") in COVERS]
+    pictured = {*COVERS, "glow"}
+    used = [m for m in model.get("materials", []) if m["name"].removeprefix("old_") in pictured]
     if used:
         model["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
         model["images"] = [{"uri": TEXTURES.format(m["name"].removeprefix("old_"))} for m in used]
         model["textures"] = [{"source": k, "sampler": 0} for k in range(len(used))]
         for k, m in enumerate(used):
             m["pbrMetallicRoughness"]["baseColorTexture"] = {"index": k}
+            if m["name"] == "old_glow":
+                m["emissiveTexture"] = m["pbrMetallicRoughness"].pop("baseColorTexture")
+                m["emissiveFactor"] = [1.0, 1.0, 1.0]
+                m["pbrMetallicRoughness"]["baseColorFactor"] = [0.0, 0.0, 0.0, 1.0]
+                m["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": GLOW}}
+                model.setdefault("extensionsUsed", []).append("KHR_materials_emissive_strength")
     head = json.dumps(model, separators=(",", ":")).encode()
     head += b" " * (-len(head) % 4)
     size = 20 + len(head) + len(rest)
