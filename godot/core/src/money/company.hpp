@@ -42,6 +42,8 @@ public:
     void enter(Api& api) override;
     void roll(double months) override;
     bool holds() const override { return !news_.empty() || !bankrupt_.empty(); }
+    // Closes the year gone by, before anything grows in the new one.
+    void begins(const Turn& turn) override;
     void month(const Turn& turn) override;
 
     CompanyValue value() const;

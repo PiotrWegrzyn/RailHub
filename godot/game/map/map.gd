@@ -159,8 +159,8 @@ func _lot_at(cell: Variant, pixel: Vector2) -> Variant:
 
 
 ## Shows the map through a lens (lenses.gd), or as it is for "".
-func lens(wanted: String, good := "", gaps := true) -> void:
-	lenses.look(wanted, good, gaps)
+func lens(wanted: String, picked := "", gaps := true) -> void:
+	lenses.look(wanted, picked, gaps)
 
 
 ## Draws a line round each of these cells, until the next time; none takes them away.

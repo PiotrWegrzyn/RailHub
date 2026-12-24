@@ -12,6 +12,7 @@ const Minimap := preload("minimap.gd")
 const Told := preload("data/told.gd")
 const Words := preload("kit/words.gd")
 const Answers := preload("answers.gd")
+const GrowthWindow := preload("growth_window.gd")
 
 const MARGIN := 10.0
 const GAP := 8.0
@@ -88,11 +89,15 @@ func left() -> float:
 	return _keys.position.x
 
 
+## Turns a lens on, or off if it is on, with the window it takes its choice from: the growth lens's opens and
+## closes with it.
 func _pick(wanted: String) -> void:
 	lens = "" if lens == wanted else wanted
 	stage.lens_picked.emit(lens)
 	if lens == "goods" and stage.good_shown == "":
 		stage.open("search", {"tab": 1})
+	if wanted == "growth" and stage.is_open("growth") != (lens == "growth"):
+		stage.toggle("growth")
 
 
 func put_away_lens() -> void:
@@ -103,6 +108,13 @@ func put_away_lens() -> void:
 ## Turns the goods lens on for the good the search picked, or off.
 func show_goods(on: bool) -> void:
 	lens = "goods" if on else "" if lens == "goods" else lens
+	stage.lens_picked.emit(lens)
+	refresh()
+
+
+## Turns the growth lens on for the kind its window picked; with none picked it tints nothing.
+func show_growth() -> void:
+	lens = "growth" if stage.growth_shown != "" else lens
 	stage.lens_picked.emit(lens)
 	refresh()
 
@@ -128,8 +140,7 @@ func refresh() -> void:
 	var ui := Rows.of(_keys.get_child(0))
 	_keys.get_child(0).columns = 5
 	for each in working:
-		ui.button("%s  %s" % [each[0], each[1]] if named else each[0], each[3], {"look": "Wood", "tip": each[2], "on": each[4], "name": each[5], "lock": each[5] != "", "width": floorf(across), "height": 30.0,
-			"off": each[5] == "lens:growth" and not Answers.knows("growth")})
+		ui.button("%s  %s" % [each[0], each[1]] if named else each[0], each[3], {"look": "Wood", "tip": each[2], "on": each[4], "name": each[5], "lock": each[5] != "", "width": floorf(across), "height": 30.0})
 	ui.done()
 	_explain(lenses)
 	_lay(bar)
@@ -140,6 +151,9 @@ func _explain(lenses: Dictionary) -> void:
 	_since = 0.0
 	if _explained == "goods" and stage.good_shown != "":
 		_explain_goods()
+		return
+	if _explained == "growth" and stage.growth_shown != "":
+		_explain_growth()
 		return
 	var told: Dictionary = lenses.get(_explained, {})
 	_legend.visible = not told.is_empty()
@@ -177,6 +191,40 @@ func _explain_goods() -> void:
 		ui.text("%s: up to %s in a cell" % [side[1], Words.number(side[2], 0 if side[2] >= 100.0 else 1)], "dim small")
 	ui.text("Right-click a cell to see its part.", "dim small")
 	ui.done()
+
+
+func _explain_growth() -> void:
+	_legend.visible = true
+	var top_: float = Answers.counted("growth_lens", {"kind": stage.growth_shown}).top
+	var ui := Rows.of(_legend.get_child(0))
+	ui.text("%s: chance a year" % Words.capital(stage.growth_shown), "bone")
+	ui.draw(Likely, true)
+	if top_ > 0.0:
+		var least := GrowthWindow.percent(top_ / MapLenses.LIKELY_SPAN)
+		var ends := ui.row()
+		ends.text(least if least.begins_with("under") else "%s or less" % least, "dim small")
+		ends.push()
+		ends.text(GrowthWindow.percent(top_), "dim small")
+	else:
+		ui.text("No cell has any chance now.", "dim small")
+	ui.draw(Legend, {"entries": [{"colour": MapLenses.LACKING, "name": "suits the land, but can't come up now", "edge": false}], "most": 270.0})
+	ui.text("Right-click a cell to see why.", "dim small")
+	ui.done()
+
+
+## The colours of the growth lens, from the least likely to the likeliest.
+class Likely extends Bit:
+	func room() -> Vector2:
+		return Vector2(260, 12)
+
+	func _draw() -> void:
+		var parts := MapLenses.LIKELY.size() - 1
+		var across := size.x / parts
+		for i in parts:
+			var from := Color(MapLenses.LIKELY[i], 1.0)
+			var to := Color(MapLenses.LIKELY[i + 1], 1.0)
+			var points := PackedVector2Array([Vector2(i * across, 0), Vector2((i + 1) * across, 0), Vector2((i + 1) * across, size.y), Vector2(i * across, size.y)])
+			draw_polygon(points, PackedColorArray([from, to, to, from]))
 
 
 ## How strongly the lens tints the least and the most of an amount, from left to right.

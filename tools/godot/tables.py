@@ -1,7 +1,8 @@
 """Writes every number and list the Python game's rules are made of into godot/data/tables/, a file
-for each module of railroads.sim and for railroads.places: its constants in capitals, and its enums in their order. The enums
-also go into godot/core/src/names.gen.hpp, for the core to name goods, kinds and needs by. What the streets of
-towns go by is a file of its own (street_tables.py).
+for each module of railroads.sim, for railroads.land and for railroads.places: its constants in
+capitals, and its enums in their order. The enums also go into godot/core/src/names.gen.hpp, for the
+core to name goods, kinds and needs by. What the streets of towns go by is a file of its own
+(street_tables.py).
 
     uv run python tools/godot/tables.py
 
@@ -24,8 +25,10 @@ import street_tables  # noqa: E402
 from plain import NotPlain, plain  # noqa: E402
 from true_lengths import APART, model_ends  # noqa: E402
 
+import railroads.land  # noqa: E402
 import railroads.places  # noqa: E402
 import railroads.sim  # noqa: E402
+from railroads.sim.novelties import NOVELTIES, ByTown, Novelty  # noqa: E402
 from railroads.sim.track_rules import BRIDGES  # noqa: E402
 from railroads.sim.trains import ENGINE_LENGTHS, ENGINES, Train  # noqa: E402
 from railroads.ui.pixel.art.lit_scene import CELL_METRES  # noqa: E402
@@ -44,9 +47,27 @@ def own_names(module: object) -> set[str]:
     return names
 
 
+def novelties() -> list[dict[str, object]]:
+    """The one-off buildings a game may get: from when, until when if they ever stop, where in words, and
+    how many people the biggest town has around it for those that go up by it. The core has the rules of the
+    others."""
+    always = Novelty.__dataclass_fields__["until_year"].default
+    return [
+        {
+            "kind": plain(one.kind),
+            "from_year": one.from_year,
+            "until_year": None if one.until_year == always else one.until_year,
+            "where": one.where,
+            "least": int(one.place.least) if isinstance(one.place, ByTown) else None,
+        }
+        for one in NOVELTIES
+    ]
+
+
 # What Python works out as it is asked, put with the constants of its module.
 WORKED_OUT = {
-    "track_rules": {"BRIDGE_RULES": plain({kind: each.rules for kind, each in BRIDGES.items()})}
+    "novelties": {"NOVELTIES": novelties()},
+    "track_rules": {"BRIDGE_RULES": plain({kind: each.rules for kind, each in BRIDGES.items()})},
 }
 
 
@@ -149,6 +170,7 @@ def liveries() -> dict[str, list[tuple[str, float]]]:
 
 def table(module: object, name: str) -> dict[str, object]:
     own = own_names(module)
+    worked_out = WORKED_OUT.get(name, {})
     found: dict[str, object] = {}
     for title, value in vars(module).items():
         if inspect.isclass(value) and value.__module__ == module.__name__:
@@ -161,8 +183,9 @@ def table(module: object, name: str) -> dict[str, object]:
         try:
             found[title] = plain(value)
         except NotPlain as problem:
-            print(f"{name}.{title} left out: {problem}")
-    return found | WORKED_OUT.get(name, {})
+            if title not in worked_out:
+                print(f"{name}.{title} left out: {problem}")
+    return found | worked_out
 
 
 def enums() -> list[type[Enum]]:
@@ -219,7 +242,7 @@ def main() -> None:
     for old in OUT.glob("*.json"):
         old.unlink()
     names = [f"railroads.sim.{info.name}" for info in pkgutil.iter_modules(railroads.sim.__path__)]
-    for name in sorted([*names, "railroads.places"]):
+    for name in sorted([*names, "railroads.land", "railroads.places"]):
         found = table(importlib.import_module(name), name.rpartition(".")[2])
         if found:
             # A line for each constant, so that a change shows in git as what changed.

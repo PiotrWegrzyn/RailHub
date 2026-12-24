@@ -160,7 +160,6 @@ void Trade::month(const Turn& turn) {
                 if ((one.*part)[good] > 0) sell_own(good, (one.*part)[good]);
     for (const StationMonth& one : stations)
         for (const auto& [taken, amount] : one.handed_for) earn_freight(one.station, taken.second, amount);
-    lead_pilgrims(turn);
 }
 
 std::vector<StationMonth> Trade::orders() {

@@ -50,5 +50,6 @@ std::vector<std::pair<Need, double>> added_needs(BuildingKind kind, int year);
 double make_factor(const Boards& boards, Good good, int year);
 double history_price(Good good, int year);
 double travel_factor(const Boards& boards, Good good, int year);
+int military_growth(int year);  // how many times as fast the military grows
 
 }  // namespace rail

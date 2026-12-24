@@ -134,12 +134,23 @@ void Game::enter() {
             for (const Cell cell : built.cells()) add(cell);
         return found;
     });
-    // The cells something was built or removed in since a version ("versions"), or null when that is
-    // too far back to know and everything has to be looked at again.
+    // The cells something was built or removed in since a version ("versions"), or something else than a building
+    // alone, or null when that is too far back to know and everything has to be looked at again.
     api.question("built_since", [this](const Args& args) -> Value {
-        const auto changed = built.changed_since(args.integer("version"));
+        const auto changes = built.changes_since(args.integer("version"));
+        if (!changes) return {};
+        std::set<Cell> found;
+        for (const auto& [version, cell, building, many] : *changes)
+            if (!building || !args.truth("but_buildings")) found.insert(cell);
+        return listed(found, [](Cell cell) { return cell; });
+    });
+    // The same for what grows in the cells, as forests come and go: which kind of vegetation grows there now.
+    api.question("land_since", [this](const Args& args) -> Value {
+        const auto changed = land.planted_since(args.integer("version"));
         if (!changed) return {};
-        return listed(*changed, [](Cell cell) { return cell; });
+        return listed(*changed, [this](Cell cell) {
+            return Dict{{"cell", cell}, {"vegetation", static_cast<int>(land.ground(cell).vegetation)}};
+        });
     });
     // Why each of these things, written as "built" gives them, can't be built as they are, or null.
     api.question("why_not", [this](const Args& args) -> Value {

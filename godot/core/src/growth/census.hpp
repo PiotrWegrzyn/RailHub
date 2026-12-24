@@ -11,9 +11,9 @@
 
 namespace rail {
 
-class Tally {
+class Census {
 public:
-    explicit Tally(const Land& land);
+    explicit Census(const Land& land);
 
     void clear();
     void add(int flat, BuildingKind kind, int many);

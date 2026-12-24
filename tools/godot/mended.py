@@ -3,17 +3,20 @@ right here, so that both games can be compared to the last unit."""
 
 import inspect
 import textwrap
+from dataclasses import replace
 
 import numpy as np
 import numpy.typing as npt
 import true_lengths
 
-from railroads.sim import economy, railway, routes, signals
+from railroads.sim import economy, power_plants, railway, routes, signals
 from railroads.sim.constructions import BuildingKind, Track
 from railroads.sim.economy import MonthOfTrade
 from railroads.sim.facilities import Facility
 from railroads.sim.goods import Good, Need
 from railroads.sim.grids import Cell, FloatArray
+from railroads.sim.growth import Growth
+from railroads.sim.ladders import GROWTH
 from railroads.sim.railway import Railway
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.station_trade import StationTrade
@@ -31,7 +34,32 @@ def mend() -> None:
     StationTrade.measure_demand = measure_all(StationTrade.measure_demand)
     railway.supply = unreserved(railway.supply)
     Railway.facility_cost = cost_unreserved(Railway.facility_cost)
+    # Towns with as many people around them: the last on the map first, whatever numpy sorts them by.
+    stable = {"np.argsort(near, axis=None)": 'np.argsort(near, axis=None, kind="stable")'}
+    power_plants._towns_without_plant = rewritten(
+        power_plants._towns_without_plant, power_plants, stable
+    )
     true_lengths.mend()
+
+
+def renew(growth: Growth) -> None:
+    """Has a saved game grow by today's lines of buildings: a save brings back copies of those it was made with,
+    older ones if the game is, and a war, which looks for today's own, no longer raises its military."""
+    if growth.rule.ladders is GROWTH.ladders:
+        return
+    older = growth.rule != GROWTH
+    growth.rule = GROWTH
+    if older:
+        growth._places = Growth(growth.constructions, replace(GROWTH, trades=False))._places
+        growth._follow_channels()
+    else:
+        for place, ladder in zip(growth._places, GROWTH.ladders, strict=True):
+            place.ladder = ladder
+    growth._stack()
+    growth._reckon_everywhere()
+    if older:
+        for place in growth._places:
+            place.highest = float(place.chances.max())
 
 
 def rewritten(function, module, changes: dict[str, str]):

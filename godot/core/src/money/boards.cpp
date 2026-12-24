@@ -5,7 +5,7 @@
 
 #include "../sums.hpp"
 #include "../tables.hpp"
-#include "../trade/trade.hpp"
+#include "../growth/growth.hpp"
 #include "../words.hpp"
 #include "goods.hpp"
 #include "level_perks.hpp"
@@ -62,16 +62,16 @@ const Opening* unlock_of(BuildingKind kind, Need need) {
     return found == UNLOCKS.end() ? nullptr : &found->second;
 }
 
-struct Growth {
+struct Climb {
     int base[2] = {0, 0};  // the level of either board it makes and is wanted its base at, 0 for its first
     double before[2] = {0, 0};
     std::vector<double> supply_steps;
     double demand_step = 0;
 };
 
-const Growth& growth_of(GoodsTile tile) {
-    static const By<GoodsTile, Growth> GROWTH = [] {
-        By<GoodsTile, Growth> found;
+const Climb& climb_of(GoodsTile tile) {
+    static const By<GoodsTile, Climb> CLIMBS = [] {
+        By<GoodsTile, Climb> found;
         for (const GoodsTile one : all_tiles()) {
             const std::string name = name_of(one);
             if (const Value* base = rule("BASE_LEVELS").find(name)) {
@@ -85,7 +85,7 @@ const Growth& growth_of(GoodsTile tile) {
         }
         return found;
     }();
-    return GROWTH[tile];
+    return CLIMBS[tile];
 }
 
 double price_for(double supply, double demand) {
@@ -192,7 +192,7 @@ double level_step(Board board, GoodsTile tile, int level) {
         for (const Value& one : rule("PERIODS").list()) found.push_back(whole(one));
         return found;
     }();
-    const Growth& growth = growth_of(tile);
+    const Climb& growth = climb_of(tile);
     const int step = level + 1;
     const auto at = static_cast<std::size_t>(board);
     if (growth.base[at] != 0 && step <= growth.base[at]) return growth.before[at];
@@ -204,7 +204,7 @@ double level_step(Board board, GoodsTile tile, int level) {
 }
 
 double level_factor(Board board, GoodsTile tile, int entry, int level) {
-    const int own = growth_of(tile).base[static_cast<std::size_t>(board)];
+    const int own = climb_of(tile).base[static_cast<std::size_t>(board)];
     const int base = own != 0 ? own : entry;
     Sum added, taken;
     for (int each = base; each < level; ++each) added += level_step(board, tile, each);
@@ -493,7 +493,7 @@ Value Boards::cards(Board board) const {
     const auto at = static_cast<std::size_t>(board);
     const int last_mark = highest_of(planned) + MARKS_AHEAD[at];
     const int first_mark = std::max(era_start(board), last_mark - MARKS_MOST[at] + 1);
-    const By<BuildingKind, bool> orderable = game_.module<Trade>().orderable();
+    const By<BuildingKind, bool> orderable = game_.module<Growth>().orderable();
     List cards;
     for (const GoodsTile tile : all_tiles()) {
         if (levels(board)[tile] == 0) continue;

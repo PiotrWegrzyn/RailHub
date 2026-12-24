@@ -3,10 +3,9 @@
 // one-off buildings do their part. How likely each comes up where is Odds; this is what is done with it.
 #pragma once
 
-#include <memory>
+#include <map>
 #include <optional>
 #include <set>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -17,7 +16,7 @@
 #include "luck.hpp"
 #include "novelties.hpp"
 #include "odds.hpp"
-#include "tally.hpp"
+#include "census.hpp"
 
 namespace rail {
 
@@ -46,7 +45,7 @@ public:
     GrowthRule rule;
 
     // Everything as it stands, whoever built or cleared something since it last looked.
-    const Tally& tally() const;
+    const Census& tally() const;
     const Odds& odds() const;
     const Land& land() const { return land_; }
     const Constructions& built() const { return built_; }
@@ -102,7 +101,7 @@ private:
     void follow() const;
     void count_all();
     void changed(int flat, BuildingKind kind, int many);
-    void grow(int first, int months);
+    void grow(int months);
     std::vector<int> hits(const Line& line, std::optional<int> tries, int months, bool owned);
     bool stands(BuildingKind kind) const;  // on the map, as it was when first asked this month
 
@@ -171,7 +170,7 @@ private:
     Game& game_;
     Land& land_;
     Constructions& built_;
-    mutable Tally tally_;
+    mutable Census tally_;
     mutable Odds odds_;
     Room room_;
     Luck luck_;
@@ -183,7 +182,7 @@ private:
     struct Starved {
         int months = 0, fewest = 0;
     };
-    mutable By<BuildingKind, std::unordered_map<int, Starved>> starving_;
+    mutable By<BuildingKind, std::map<int, Starved>> starving_;
     int died_out_ = 0;
     std::optional<int> ordered_year_;
     std::set<BuildingKind> known_;

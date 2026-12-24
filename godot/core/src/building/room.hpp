@@ -11,10 +11,6 @@
 
 namespace rail {
 
-// How well the land of a cell suits the line of buildings a kind belongs to, 0 where it can't be; and
-// nothing for a kind of no line, which never goes up again.
-std::optional<double> suits(BuildingKind kind, const Land& land, Cell cell);
-
 class Room {
 public:
     Room(Constructions& built, const Land& land, Shares& shares) : built_(built), land_(land), shares_(shares) {}
