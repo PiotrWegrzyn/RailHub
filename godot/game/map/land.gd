@@ -31,6 +31,9 @@ const DRY_LAND := 0
 const WOODED := 2
 const HILLS := 1
 const MOUNTAINS := 2
+## How much water there is in the cell of a port, for it to come up to its quays on every side it lies on and to stay out of the
+## streets along the others, which its yard stands between.
+const BY_QUAYS := 0.8
 
 ## The first cell of the land here, up and left of the player's own map where land for sale lies around it.
 var first := Vector2i.ZERO
@@ -329,6 +332,15 @@ func plant(cell: Vector2i, vegetation: int) -> bool:
 	lands[i] = own
 	_lay_round(i)
 	return true
+
+
+## Lets the water in as far as the quays of a port, or back out once that is gone.
+func moor(cell: Vector2i, port: bool) -> void:
+	var i := index_of(cell)
+	var wet := BY_QUAYS if port and wet_sides(i) != 0 else float(terrain[i] != 0)
+	if not is_equal_approx(lands[i].a, wet):
+		lands[i].a = wet
+		_lay_round(i)
 
 
 ## Has the ground of a cell laid anew, and that of the chunks round it, as lands run into each other where they meet.
