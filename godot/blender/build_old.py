@@ -152,7 +152,7 @@ def linear(c: float) -> float:
 
 
 class Face:
-    __slots__ = ("at", "bare", "fine", "finish", "ground", "rgb", "shades", "soft", "uv")
+    __slots__ = ("at", "bare", "fine", "finish", "ground", "rgb", "shades", "soft", "uv", "whole")
 
     def __init__(
         self, at, rgb, finish="matte", fine=False, soft=False, uv=None, shades=True
@@ -165,6 +165,8 @@ class Face:
         self.ground = False
         self.bare = [1.0] * len(self.at)
         """How much of the grass it hides at each corner."""
+        self.whole = False
+        """Whether it belongs to a yard that fills its cell and keeps to it, wherever its works stands."""
 
 
 def by_place(at: list[Vector], finish: str) -> list[tuple[float, float]]:
@@ -226,7 +228,7 @@ def faces_of(old: dict) -> list[Face]:
     x, y = old.get("shift", (0.0, 0.0))
     move, still = Vector((x, y, 0.0)), Vector((0.0, 0.0, 0.0))
     for face in found:
-        by = still if face.ground and fills_cell(face.at) else move
+        by = still if face.whole else move
         up = Vector((0.0, 0.0, 0.0 if face.ground else OVER_GROUND))
         face.at = [p + by + up for p in face.at]
         if face.uv and face.ground:
@@ -299,6 +301,7 @@ def yard(ground: dict, number: int) -> list[Face]:
     if normal(at).z < 0:
         at.reverse()
     high = 0.042 + 0.0012 * min(number, 14)
+    whole = fills_cell(at)
     found = []
 
     def lay(points: list[Vector], bare: list[float]) -> None:
@@ -308,7 +311,7 @@ def yard(ground: dict, number: int) -> list[Face]:
             face = Face(
                 spots, colour, finish + FADING * seen, uv=by_place(spots, finish), shades=False
             )
-            face.ground = True
+            face.ground, face.whole = True, whole
             face.bare = bare if len(piece) == len(bare) else [bare[0]] * len(piece)
             found.append(face)
 
@@ -428,18 +431,23 @@ def cut_up(faces: list[Face], step: float = 3.0) -> list[Face]:
         if long < 1.6 * step and not thin:
             found.append(face)
             continue
-        stride = 1.0 if thin else step
-        across = 1 if face.soft else max(1, round(wide / stride))
-        up = max(1, round(high / stride))
+
+        def stops(size: float, thin: bool = thin) -> list[float]:
+            """Where it is cut along a side: evenly, but for a long rail only a metre from either end."""
+            if thin and size > 3.0:
+                return [0.0, 1.0 / size, 1.0 - 1.0 / size, 1.0]
+            many = max(1, round(size / (1.0 if thin else step)))
+            return [k / many for k in range(many + 1)]
+
+        across, up = [0.0, 1.0] if face.soft else stops(wide), stops(high)
 
         def at(s: float, t: float, a=a, b=b, c=c, d=d) -> Vector:
             return a.lerp(b, s).lerp(d.lerp(c, s), t)
 
         uv = [Vector((*q, 0)) for q in face.uv] if face.uv else None
-        for i in range(across):
-            for j in range(up):
-                spots = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-                spots = [(s / across, t / up) for s, t in spots]
+        for s0, s1 in pairwise(across):
+            for t0, t1 in pairwise(up):
+                spots = [(s0, t0), (s1, t0), (s1, t1), (s0, t1)]
                 piece = Face(
                     [at(s, t) for s, t in spots],
                     face.rgb,
