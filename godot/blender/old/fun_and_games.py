@@ -5,6 +5,7 @@ import math
 
 import numpy as np
 import old_art as o
+
 from railroads.ui.pixel.art import fun_and_games as fun
 
 ROOT2 = math.sqrt(2.0)
@@ -23,7 +24,9 @@ fun._fg_at = _at
 def _paved(p, shapes, surface, seed=0) -> None:
     for shape in shapes:
         if len(shape) >= 3:
-            o.note("ground", at=[o.place(*_at(x, y))[0] for x, y in shape], surface=surface, kerb=True)
+            o.note(
+                "ground", at=[o.place(*_at(x, y))[0] for x, y in shape], surface=surface, kerb=True
+            )
 
 
 @o.catches(fun._fg_painted)
@@ -35,7 +38,9 @@ def _painted(p, shape, paint, z=0.0) -> None:
     x, y = np.meshgrid(cols, rows)
     colours = np.clip(np.asarray(paint(x.astype(np.float32), y.astype(np.float32))), 0, 255)
     inside = np.ones(x.shape, bool)
-    twice = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(shape, [*shape[1:], shape[0]], strict=True))
+    twice = sum(
+        a[0] * b[1] - b[0] * a[1] for a, b in zip(shape, [*shape[1:], shape[0]], strict=True)
+    )
     for (x0, y0), (x1, y1) in zip(shape, [*shape[1:], shape[0]], strict=True):
         inside &= ((x1 - x0) * (y - y0) - (y1 - y0) * (x - x0)) * (1 if twice > 0 else -1) >= 0
     for j, row in enumerate(rows):
@@ -45,13 +50,23 @@ def _painted(p, shape, paint, z=0.0) -> None:
                 k += 1
                 continue
             end = k + 1
-            while end < len(cols) and inside[j, end] and np.abs(colours[j, end] - colours[j, k]).max() < 9:
+            while (
+                end < len(cols)
+                and inside[j, end]
+                and np.abs(colours[j, end] - colours[j, k]).max() < 9
+            ):
                 end += 1
             left, right = cols[k] - SPOT / 2, cols[end - 1] + SPOT / 2
             low, high = row - SPOT / 2, row + SPOT / 2
             corners = [(left, low), (right, low), (right, high), (left, high)]
             shade = [int(c) for c in colours[j, k:end].mean(axis=0)]
-            o.note("poly", at=[o.place(*_at(a, b, z))[0] for a, b in corners], known=True, rgb=shade, fine=False)
+            o.note(
+                "poly",
+                at=[o.place(*_at(a, b, z))[0] for a, b in corners],
+                known=True,
+                rgb=shade,
+                fine=False,
+            )
             k = end
 
 
