@@ -317,3 +317,28 @@ def _distilled(name: str, parts: list) -> list:
 
 
 o.mends("distillery")(_distilled)
+
+
+@o.catches(industry._shoe_stack)
+def _shoe_stack(p, x, y, tall) -> None:
+    """A square stack of brick: a plinth with a cream band, a tapering shaft banded alike and a black cap."""
+    at = kit.ground(x, y)
+    brick, trim = industry.SHOE_BRICK, industry.SHOE_TRIM
+    high = tall * industry.CHIMNEY_SHARE / M
+
+    def ring(half: float, z: float) -> np.ndarray:
+        return at + np.array(
+            [(-half, -half, z), (half, -half, z), (half, half, z), (-half, half, z)]
+        )
+
+    def side(z: float) -> float:
+        return 1.0 - 0.3 * (z - 2.6) / (high - 2.6)
+
+    found = o.hexahedron(ring(1.3, 0.0), ring(1.3, 2.6), brick, None, finish="brick")
+    found += o.hexahedron(ring(1.38, 2.3), ring(1.38, 2.62), trim, None)
+    found += o.hexahedron(ring(1.0, 2.6), ring(0.7, high), brick, None, finish="brick")
+    for up in (0.35, 0.7, 0.93):
+        z = 2.6 + (high - 2.6) * up
+        found += o.hexahedron(ring(side(z) + 0.05, z), ring(side(z) + 0.05, z + 0.3), trim, None)
+    found += o.hexahedron(ring(0.9, high - 0.7), ring(0.9, high + 0.05), (60, 52, 50), (30, 28, 30))
+    kit.made(found, still=True)

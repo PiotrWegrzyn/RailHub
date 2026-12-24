@@ -480,6 +480,16 @@ def siding(
 # Putting right what was caught --------------------------------------------------------------------------
 
 
+def instead(original: Callable) -> Callable:
+    """Marks what builds a thing of a lit scene, or draws one, in the place of `original`."""
+
+    def mark(built: Callable) -> Callable:
+        o.CAUGHT[original] = built
+        return built
+
+    return mark
+
+
 def changed(
     *originals: Callable,
     leave: Callable[[str, dict], bool] | None = None,
@@ -515,6 +525,54 @@ def changed(
         o.CAUGHT[original] = noting(original)
 
 
+def near(most: float, *originals: Callable) -> None:
+    """Has nothing of what these functions draw be brought forward by more than `most` metres: what the old picture painted over
+    something that stands before it goes behind that instead."""
+
+    def turn(kind: str, what: dict) -> None:
+        what.setdefault("still", most or True)
+
+    changed(*originals, turn=turn)
+
+
+def brought(
+    by: float,
+    *originals: Callable,
+    most: float = 0.3,
+    leave: Callable[[str, dict], bool] | None = None,
+) -> None:
+    """Has all that these functions draw stand `by` metres nearer to the viewer, as one thing: what the old picture painted over
+    all that stands round it. Nothing of it is brought further forward on its own by more than `most`."""
+    move = o.TOWARDS * by
+
+    def turn(kind: str, what: dict) -> None:
+        what.setdefault("still", most)
+        for key in ("a", "b", "at", "foot"):
+            if what.get(key) is not None:
+                what[key] = (np.asarray(what[key], dtype=float) + move).tolist()
+
+    changed(*originals, leave=leave, turn=turn)
+
+
+def room(
+    at: Callable[[float, float, float], tuple[float, float]],
+    u: tuple[float, float],
+    v: tuple[float, float],
+    z: tuple[float, float],
+    walls: Sequence[float],
+    floor: Sequence[float],
+) -> list[o.Part]:
+    """The inside of a room as it is seen through a door in its front wall: its floor, the wall at its back and the one on its
+    left, `at(u, v, z)` giving where a place in it lies on the picture."""
+    (u0, u1), (v0, v1), (z0, z1) = u, v, z
+    seen = (
+        (((u0, v0, z0), (u1, v0, z0), (u1, v1, z0), (u0, v1, z0)), floor, Z),
+        (((u0, v1, z0), (u1, v1, z0), (u1, v1, z1), (u0, v1, z1)), walls, -Y),
+        (((u0, v0, z0), (u0, v1, z0), (u0, v1, z1), (u0, v0, z1)), shade(walls, 0.8), X),
+    )
+    return [o.Part([spot(*at(*q)) for q in q4], colour, out=out) for q4, colour, out in seen]
+
+
 def like(colour: Sequence[float], other: Sequence[float], by: float = 3.0) -> bool:
     return max(abs(a - b) for a, b in zip(colour[:3], other[:3], strict=True)) <= by
 
@@ -538,14 +596,17 @@ def reworded(
     weight: float = 0.17,
     ink: Sequence[float] | None = None,
     raised: float = 0.0,
+    small: float = 1.4,
 ) -> list[o.Part]:
-    """The faces with the strokes of `colour` that only look like writing, those whose middle `where` takes, made one row of
-    real words as long as they were and `taller` times as high."""
+    """The faces with the strokes of `colour` that only look like writing, those no bigger than `small` whose middle `where`
+    takes, made one row of real words as long as they were and `taller` times as high."""
     along, out = WALLS[wall]
     old = [
         part
         for part in parts
-        if like(part.rgb, colour) and (where is None or where(part.at.mean(axis=0)))
+        if like(part.rgb, colour)
+        and np.ptp(part.at, axis=0).max() < small
+        and (where is None or where(part.at.mean(axis=0)))
     ]
     if not old:
         print("      no strokes for", text)
