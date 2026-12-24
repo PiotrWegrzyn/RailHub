@@ -59,12 +59,19 @@ def _flare(p, f, u, v, tall) -> None:
 @o.mends("mega_refinery")
 def _burning(name: str, parts: list) -> list:
     u, v = oil_crackers.FLARE_AT
-    return parts + kit.flame((u, -v, oil_crackers.FLARE_HIGH + 3.2), 9.0, 1.5, (2.6, 0.9))
+    return kit.slim(parts) + kit.flame((u, -v, oil_crackers.FLARE_HIGH + 3.2), 9.0, 1.5, (2.6, 0.9))
 
 
 @o.mends("refinery", "big_refinery")
 def _stills(name: str, parts: list) -> list:
-    return kit.glow(parts, (252, 164, 62), (216, 88, 26))
+    return kit.slim(kit.glow(parts, (252, 164, 62), (216, 88, 26)))
+
+
+@o.mends(
+    "plastics_works", "big_plastics_works", "mega_plastics_works", "mega_chemical_works", "mega_porcelain_works",
+)  # fmt: skip
+def _great(name: str, parts: list) -> list:
+    return kit.slim(parts)
 
 
 @o.mends("oil_well")

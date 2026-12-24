@@ -9,7 +9,7 @@ import old_art as o
 from old import works_kit as kit
 
 from railroads.ui.pixel.art import collieries, mines
-from railroads.ui.pixel.art.painter import PINES, TRUNK, shade
+from railroads.ui.pixel.art.painter import shade
 
 M = kit.M
 
@@ -118,25 +118,7 @@ def _dug(p, rims, depths, slopes, colours, ground) -> None:
 
 @o.catches(collieries._fir)
 def _fir(p, u, v, z, high) -> None:
-    """A fir of four tiers of boughs, round, darker the lower they hang."""
-    at = np.array([u, v, z], dtype=float)
-    dark, mid, _ = PINES[0]
-    found = kit.lathe(at, [(-0.4, 0.11), (0.25 * high, 0.09)], TRUNK, sides=6)
-    for k in range(4):
-        foot = (0.15 + 0.2 * k) * high
-        half = (0.3 - 0.06 * k) * high * 0.72
-        tier = [
-            (foot + 0.05 * high, half * 0.35),
-            (foot, half),
-            (foot + (0.42 - 0.04 * k) * high, 0.0),
-        ]
-        found += kit.lathe(
-            at,
-            tier,
-            mid if k % 2 else [(a + b) / 2 for a, b in zip(dark, mid, strict=True)],
-            sides=9,
-        )
-    kit.made(part for part in found if part.n @ o.TOWARDS > -0.4)
+    kit.made(kit.fir((u, v, z), high))
 
 
 @o.catches(collieries._cone)
@@ -195,6 +177,8 @@ def _mended(name: str, parts: list) -> list:
     if name in ("iron_mine", "copper_mine"):
         kit.glow(parts, *FIRES)
         kit.clad(parts, "brick", collieries.MILL_BRICK)
+    if name == "limestone_quarry":
+        parts += kit.heap((-2.6, -12.7, 0.0), 1.4, 0.95, (248, 246, 240), "gravel", 3, 6)
     if name == "iron_mine":
         kit.clad(parts, "ribbed", (98, 102, 110), least=2)
         kit.clad(parts, "boards", (118, 70, 58), collieries.PLANKS, least=2)

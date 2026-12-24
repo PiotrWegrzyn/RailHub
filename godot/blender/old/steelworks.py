@@ -88,9 +88,53 @@ def _tall_chimney(p, x, y, tall, girth=1.0) -> None:
     )
 
 
+@o.catches(industry._steel_incline)
+def _incline(p, foot, under, rise, side) -> None:
+    """The skip incline: two lattice girders on trestles from the bins up to the furnace's top, and a skip on its way."""
+    low, base = kit.spot(*foot), kit.ground(*under)
+    head = base + kit.Z * float(rise) / M
+    apart = np.array([float(side[0]) / M, 0.0, 0.0])
+    frame = industry.STEEL_FRAME
+
+    def on(t: float, off: float, down: float = 0.0) -> np.ndarray:
+        return low + (head - low) * t + apart * off - kit.Z * down * min(1.0, t * 5)
+
+    def bar(a, b, wide: float, tone: float) -> None:
+        found.extend(
+            q
+            for q in kit.rod(a, b, wide * 0.42, [c * tone for c in frame], sides=4)
+            if q.n @ o.TOWARDS > -0.05
+        )
+
+    found = []
+    for off, tone in ((-1, 0.85), (0, 1.0)):
+        bar(on(0, off), on(1, off), 0.32, tone)
+        bar(on(0, off, 1.4), on(1, off, 1.4), 0.22, tone)
+        for t in (0.3, 0.55, 0.8):
+            post = on(t, off, 1.4)
+            bar(post, post * (1, 1, 0), 0.3, tone * 0.9)
+        for k in range(10):
+            bar(on(k / 10, off), on((k + 1) / 10, off, 1.4), 0.13, tone)
+            bar(on((k + 1) / 10, off, 1.4), on((k + 1) / 10, off), 0.13, tone)
+    for k in range(11):
+        bar(on(k / 10, -1), on(k / 10, 0), 0.18, 0.92)
+    a, b = on(0.6, -1), on(0.67, 0)
+    corner, far = np.minimum(a, b), np.maximum(a, b)
+    foot_ = np.array(
+        [
+            (corner[0], corner[1], a[2]),
+            (far[0], corner[1], a[2]),
+            (far[0], far[1], b[2]),
+            (corner[0], far[1], b[2]),
+        ]
+    )
+    found += o.hexahedron(foot_, foot_ + kit.Z * 1.0, [c * 1.2 for c in frame], industry.STEEL_ORE)
+    kit.made(found)
+
+
 @o.mends("steel_mill", "big_steel_mill", "mega_steel_mill")
 def _steel(name: str, parts: list) -> list:
     kit.glow(parts, *HOT)
     kit.cover(parts, "seams", industry.STEEL_ROOF, upright=False)
     kit.cover(parts, "ribbed", industry.STEEL_CLAD)
-    return parts
+    return kit.slim(parts)

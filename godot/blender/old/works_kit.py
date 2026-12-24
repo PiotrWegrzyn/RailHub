@@ -197,11 +197,12 @@ def stone(at, size: float, colour, rng: random.Random) -> list[o.Part]:
 
 
 def flame(at, high: float, r: float, lean: Sequence[float] = (0.0, 0.0), blue: bool = False):
-    """A flame standing on `at`: a drop of orange round one of yellow and one nearly white, which show on the viewer's side."""
+    """A flame standing on `at`: a drop of red-hot orange round one of orange and one of yellow, which show on the viewer's side."""
     at = np.asarray(at, dtype=float)
     lean = np.array([*lean, 0.0])
     found = []
-    paints = ((92, 160, 250), (164, 212, 255), (238, 248, 255)) if blue else FIRE[2::-1]
+    burning = ((206, 84, 30), (244, 132, 40), (255, 206, 92))
+    paints = ((92, 160, 250), (164, 212, 255), (238, 248, 255)) if blue else burning
     for k, colour in enumerate(paints):
         size = 1.0 - 0.3 * k
         foot = at + o.TOWARDS * r * 0.75 * k + Z * high * 0.03 * k
@@ -396,6 +397,21 @@ def back_to_ground(parts: list[o.Part], chosen: Callable[[o.Part], bool]) -> lis
         for part in some:
             part.at = part.at - o.TOWARDS * low / o.TOWARDS[2]
     return parts
+
+
+def slim(parts: list[o.Part], least: float = 0.006) -> list[o.Part]:
+    """A great works without what nobody ever sees: the far sides of things, as the map is looked at from one side alone, and
+    specks smaller than `least` square metres. Its rails and posts are left whole rather than cut up for their shade."""
+    found = []
+    for part in parts:
+        if part.n @ o.TOWARDS < -0.05 or (not part.fine and o._area(part.at) < least):
+            continue
+        if len(part.at) == 4:
+            a, b, c, _ = part.at
+            if min(np.linalg.norm(b - a), np.linalg.norm(c - b)) < 0.5:
+                part.soft = True
+        found.append(part)
+    return found
 
 
 # Things several works have ----------------------------------------------------------------------------
@@ -616,8 +632,19 @@ def round_hole(at: Sequence[Sequence[float]], hole: Sequence[Sequence[float]]) -
     if area(rim) * area(gap) < 0:
         gap = gap[::-1]
 
+    def clear(p, q) -> bool:
+        def side(a, b, c) -> float:
+            return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+        return not any(
+            side(p, q, a) * side(p, q, b) < 0 and side(a, b, p) * side(a, b, q) < 0
+            for a, b in pairwise([*gap, gap[0]])
+        )
+
     def nearest(q) -> int:
-        return min(range(len(rim)), key=lambda i: np.linalg.norm(rim[i] - q))
+        """The nearest corner outside that can be reached without crossing the hole."""
+        order = sorted(range(len(rim)), key=lambda i: np.linalg.norm(rim[i] - q))
+        return next((i for i in order if clear(rim[i], q)), order[0])
 
     def along(loop: list, i: int, j: int) -> list:
         return loop[i : j + 1] if i <= j else [*loop[i:], *loop[: j + 1]]
@@ -642,11 +669,19 @@ def inside_of(at: Sequence[Sequence[float]], q: Sequence[float]) -> bool:
 def lift_ground(hole: Sequence[Sequence[float]], seed: int = 0) -> None:
     """Takes all ground laid so far away inside an outline, so that the grass of the map shows there."""
     gap = wavy(hole, seed, far=0.12)
+    round_ = np.array([(q[0], q[1], 0.0) for q in hole[:: max(1, len(hole) // 12)]])
     found = []
     for op in o.OPS:
-        if op["op"] == "ground" and all(inside_of(op["at"], q) for q in gap):
+        if op["op"] != "ground":
+            found.append(op)
+            continue
+        within = [inside_of(op["at"], q) for q in gap]
+        if all(within):
             rim = op["at"] if op.get("kerb") else wavy(op["at"], seed + 1)
             found += [op | {"at": half, "kerb": True} for half in round_hole(rim, gap)]
+        elif any(within):
+            rest = o.outside(o.Part(op["at"], (0, 0, 0), out=Z), round_, Z)
+            found += [op | {"at": [tuple(q) for q in piece.at]} for piece in rest]
         else:
             found.append(op)
     o.OPS[:] = found
@@ -728,3 +763,52 @@ def in_the_ground(
         finish = part.finish if part.finish == "glow" else "matte"
         found.append(o.Part(at, rgb, finish, fine=part.fine, out=o.TOWARDS))
     return found
+
+
+# Trees ---------------------------------------------------------------------------------------------
+
+BARK, NEEDLES, NEEDLES_LIT = (92, 72, 52), (34, 62, 46), (50, 84, 60)
+LEAVES = ((62, 92, 44), (80, 112, 52), (98, 130, 60))
+
+
+def fir(at, high: float) -> list[o.Part]:
+    """A fir of five tiers of boughs, each darker underneath, its foot a little in the ground."""
+    at = np.asarray(at, dtype=float)
+    found = lathe(at, [(-0.4, 0.016 * high + 0.04), (0.24 * high, 0.05)], BARK, sides=6)
+    for k in range(5):
+        foot = (0.12 + 0.165 * k) * high
+        half = (0.235 - 0.04 * k) * high
+        tier = [
+            (foot + 0.05 * high, half * 0.4),
+            (foot, half),
+            (foot + (0.33 - 0.025 * k) * high, 0.0),
+        ]
+        paint_ = NEEDLES_LIT if k % 2 else NEEDLES
+        found += lathe(at, tier, paint_, "leaves", 9, turn=0.35 * k)
+    return [part for part in found if part.n @ o.TOWARDS > -0.45]
+
+
+def leafy(at, high: float, trunk: float, seed: int = 0) -> list[o.Part]:
+    """A broadleaved tree, or a bush if it has no `trunk`: tufts of leaves heaped into a crown."""
+    at, rng = np.asarray(at, dtype=float), random.Random(seed)
+    found = (
+        lathe(at, [(-0.3, 0.04 * high), (trunk + 0.3 * high, 0.02 * high)], BARK, sides=7)
+        if trunk
+        else []
+    )
+    r = (high - trunk) / 2
+    heart = at + Z * (trunk + r * 0.96)
+    tufts = [(0.0, 0.0, 0.15, 0.78)]
+    for k in range(9):
+        t, lift = 2.4 * k + rng.uniform(-0.3, 0.3), rng.uniform(-0.45, 0.6)
+        out = 0.62 * math.sqrt(1 - lift * lift * 0.8)
+        tufts.append((out * math.cos(t), out * math.sin(t), lift, rng.uniform(0.4, 0.52)))
+    for k, (x, y, z, size) in enumerate(tufts):
+        middle = heart + np.array([x, y, z]) * r
+        shape = [
+            (size * r * math.sin(t), max(0.0, size * r * math.cos(t)))
+            for t in np.linspace(-1.35, math.pi / 2, 6)
+        ]
+        tone = LEAVES[min(2, max(0, round(1 + z * 1.6 + rng.uniform(-0.3, 0.3))))]
+        found += lathe(middle, shape, tone, "leaves", 9, turn=k)
+    return [part for part in found if part.n @ o.TOWARDS > -0.3]
