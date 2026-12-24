@@ -31,12 +31,11 @@ func head() -> Dictionary:
 
 func build(ui: Rows) -> void:
 	var held: Array = told.supply.filter(func(flow: Dictionary) -> bool: return flow.amount >= 0.5 and flow.good not in RIDERS)
-	var waiting: Array = told.supply.filter(func(flow: Dictionary) -> bool: return flow.amount >= 0.5 and flow.good in RIDERS)
+	held.append_array(told.supply.filter(func(flow: Dictionary) -> bool: return flow.amount >= 0.5 and flow.good in RIDERS))
 	var wants: Array = told.demand.duplicate()
 	wants.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.amount > b.amount)
-	_goods(ui, "In its stockpile", "Up to %d cars of each good" % told.cars, held, "empty")
-	_goods(ui, "Waiting", "Up to %d coaches of passengers and as many vans of mail" % told.cars, waiting, "nobody")
-	_goods(ui, "Still wanted", "What the buildings around are still short of", wants, "nothing")
+	_goods(ui, "Supply", "What waits here for your trains: up to %d cars of each good, of passengers and of mail" % told.cars, held, "nothing")
+	_goods(ui, "Demand", "What the buildings around are still short of", wants, "nothing")
 	ui.space(4)
 	ui.button("Open the station", stage.open.bind("station", {"station": station}), {"look": "Main", "fill": true, "tip": "Its level, storage, facilities and trains; a right click on it opens this too"})
 

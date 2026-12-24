@@ -171,8 +171,8 @@ func _explain_goods() -> void:
 	var top_ := ui.row({"gap": 7})
 	top_.good(stage.good_shown, 22.0)
 	top_.text("%s: %s a month" % [Words.capital(stage.good_shown), "gaps" if gaps else "made and wanted"], "bone", {"stand": "middle"})
-	for side in [[Palette.MAKERS, "left over" if gaps else "made", shown.tops.left if gaps else shown.tops.made],
-			[Palette.BUYERS, "short of" if gaps else "wanted", shown.tops.short if gaps else shown.tops.wanted]]:
+	for side in [[Palette.MAKERS, "left over" if gaps else "supply", shown.tops.left if gaps else shown.tops.made],
+			[Palette.BUYERS, "short of" if gaps else "demand", shown.tops.short if gaps else shown.tops.wanted]]:
 		ui.draw(Scale, side[0])
 		ui.text("%s: up to %s in a cell" % [side[1], Words.number(side[2], 0 if side[2] >= 100.0 else 1)], "dim small")
 	ui.text("Right-click a cell to see its part.", "dim small")

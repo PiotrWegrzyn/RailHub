@@ -131,17 +131,17 @@ func _building(ui: Rows, row: Dictionary) -> void:
 		line.button("Shares", stage.open.bind("shares", {"cell": cell, "kind": row.kind}), {"name": "shares", "lock": true})
 
 
-## What they must have on the left and what they make of it on the right, how much of each came and went last month on
-## bars, a works' recipes under one another.
+## Their supply on the left, what they make, and on the right their demand, what they must have for it, as in a station's
+## window: how much of each went and came last month on bars, a works' recipes under one another.
 func _trades(ui: Rows, row: Dictionary) -> void:
 	var several: bool = row.recipes.size() > 1
 	var halves := _halves(ui, several)
-	halves[0].section("Takes", GOT_HELP)
-	halves[1].section("Makes", MADE_HELP)
+	halves[0].section("Supply", MADE_HELP)
+	halves[1].section("Demand", GOT_HELP)
 	if row.recipes.is_empty():
 		_recipe(ui, {"inputs": row.got, "outputs": row.gave}, "")
 	for number in row.recipes.size():
-		_recipe(ui, row.recipes[number], str(number + 1) if several else "", Icons.ARROW_RIGHT, "It makes by this first, as far as its inputs allow" if number == 0 else "It makes by this in the time the ones above leave")
+		_recipe(ui, row.recipes[number], str(number + 1) if several else "", Icons.ARROW_LEFT, "It makes by this first, as far as its inputs allow" if number == 0 else "It makes by this in the time the ones above leave")
 
 
 ## The left and the right half of a line, with a number before them if there are several and an arrow between them.
@@ -156,7 +156,7 @@ static func _halves(ui: Rows, several: bool, stand := "middle", number := "", ar
 
 func _recipe(ui: Rows, recipe: Dictionary, number: String, arrow := "", tip := "") -> void:
 	var halves := _halves(ui, number != "", "top" if arrow == "" else "middle", number, arrow, tip)
-	for each in [[halves[0], recipe.inputs, Palette.MET_FILL], [halves[1], recipe.outputs, Palette.MADE_FILL]]:
+	for each in [[halves[0], recipe.outputs, Palette.MADE_FILL], [halves[1], recipe.inputs, Palette.MET_FILL]]:
 		var column := _badged(each[1])
 		for part in each[1]:
 			_part(each[0], part, each[2], column)
@@ -187,18 +187,18 @@ static func _bonus_of(row: Dictionary) -> Array:
 	return flows
 
 
-## The bonus goods they can do without, each over a small bar of how much of it came, and on the right, under what
-## they make, the work they make besides.
+## The bonus goods they can do without, each over a small bar of how much of it came, under their demand, and under
+## their supply the work they make besides.
 static func bonuses(ui: Rows, flows: Array, work: Variant = null, several := false) -> void:
 	if flows.is_empty() and work == null:
 		return
 	ui.section("Bonus", BONUS_HELP)
-	var left := ui
+	var side := ui
 	if work != null:
 		var halves := _halves(ui, several, "top")
-		left = halves[0]
-		halves[1].draw(Under, work.merged({"made": true}))
-	var line := left.flow({"gap": 12})
+		side = halves[1]
+		halves[0].draw(Under, work.merged({"made": true}))
+	var line := side.flow({"gap": 12})
 	for flow in flows:
 		line.draw(Under, flow)
 
