@@ -101,11 +101,11 @@ def _tanks(name: str, parts: list) -> list:
     big = [part for part in parts if part.at[:, 2].max() > 3.2]
     kit.clad(big, "ribbed", *camouflage)
     kit.clad(big, "seams", *camouflage, upright=False)
-    return parts
+    return kit.slim(parts)
 
 
 @o.mends("car_factory", "big_car_factory", "mega_car_factory")
 def _cars(name: str, parts: list) -> list:
     kit.clad(parts, "brick", cars.CAR_BRICK, cars.CAR_BLUE_BRICK)
     kit.clad(parts, "slates", cars.CAR_SLATE, upright=False, least=3)
-    return kit.glow(parts, cars.CAR_LAMP)
+    return kit.slim(kit.glow(parts, cars.CAR_LAMP))

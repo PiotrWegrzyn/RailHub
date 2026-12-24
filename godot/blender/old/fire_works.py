@@ -306,4 +306,6 @@ def _fired(name: str, parts_: list) -> list:
     kit.cover(
         parts_, "brick", industry.BRICK_KILN, crafts.KILN_BRICK, grand_fire.STACK_BRICK, least=0.3
     )
+    if name == "mega_potter":
+        return kit.slim(parts_)
     return lit_within(parts_) if "foundry" in name or "glass" in name else parts_

@@ -22,7 +22,7 @@ def _dome(p, f, u, v, r, z, rise, colour, rings=9, sectors=36) -> None:
     """The crown of a gasholder in one smooth sheet with two seams round it."""
     at = kit.spot(*f.at(u, v, z))
     shape = [(rise * (1 - rho * rho), r * rho) for rho in (1.0, 0.8, 0.55, 0.28, 0.0)]
-    found = kit.lathe(at, shape, colour, "metal", 28)
+    found = kit.lathe(at, shape, colour, sides=28)
     for rho in (0.45, 0.78):
         lift = rise * (1 - rho * rho) + 0.02
         found += kit.lathe(
@@ -135,21 +135,14 @@ FIRE = (gas_works.GAS_RETORT_GLOW, gas_works.GAS_WHITE_HEAT)
 BLUE = (gas_works.GAS_FLAME, gas_works.GAS_FLAME_CORE)
 
 
-def _slimmed(parts: list) -> list:
-    """Without the far sides of what is as thin as a lattice's bars, which nobody ever sees."""
-    return kit.without(
-        parts, lambda q: q.n @ o.TOWARDS < -0.05 and min(np.sort(np.ptp(q.at, axis=0))[1:]) < 0.35
-    )
-
-
 @o.mends("gasworks", "big_gasworks", "mega_gasworks")
 def _gas(name: str, parts: list) -> list:
     kit.glow(parts, *FIRE, *BLUE)
     kit.clad(parts, "brick", gas_works.GAS_TANK_BRICK, least=0.3)
-    return _slimmed(parts)
+    return kit.slim(parts)
 
 
 @o.mends("power_plant", "gas_power_plant", "diesel_power_plant")
 def _power(name: str, parts: list) -> list:
     kit.clad(parts, "brick", power_plants.PW_COAL_BRICK, least=0.6)
-    return _slimmed(parts)
+    return kit.slim(parts)
