@@ -93,10 +93,21 @@ func dress(land: MapLand) -> void:
 
 
 func _paint_in(cell: Vector2i, paint: Material) -> Material:
+	if grey and paint == TrackModel.shared.ballast:
+		return TrackModel.shared.ballast_in_town
 	if _land == null or paint != TrackModel.shared.ballast:
 		return paint
 	var i := _land.index_of(cell)
 	return TrackModel.shared.ballast_in_town if _land.streets[i] != 0 else TrackModel.shared.ballast_in_wood if _land.lands[i].r > 0.5 else paint
+
+
+## Planned track shows through trees, crops and buildings, which make way for it: first its bed, then sleepers and rails.
+func _over(material: Material) -> int:
+	if material in [_bed, TrackModel.shared.ballast_in_town]:
+		return MapGrey.BED
+	if material in [TrackModel.shared.rail, TrackModel.shared.rail_line, TrackModel.shared.head, TrackModel.shared.mast]:
+		return MapGrey.RAILS
+	return MapGrey.SLEEPERS
 
 
 ## Lays a cell's track anew as what grows round it changed.
