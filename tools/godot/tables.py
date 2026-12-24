@@ -31,7 +31,7 @@ import railroads.sim  # noqa: E402
 from railroads.mapgen import noise, start, strategies, terrain_tiles  # noqa: E402
 from railroads.sim.novelties import NOVELTIES, ByTown, Novelty  # noqa: E402
 from railroads.sim.track_rules import BRIDGES  # noqa: E402
-from railroads.sim.trains import ENGINE_LENGTHS, ENGINES, Train  # noqa: E402
+from railroads.sim.trains import COACH_LENGTHS, ENGINE_LENGTHS, ENGINES, Train  # noqa: E402
 from railroads.tutorial.place import place_map  # noqa: E402
 from railroads.ui.pixel.art.lit_scene import CELL_METRES  # noqa: E402
 from railroads.ui.pixel.train_scale import COUPLING, MODEL_METRES  # noqa: E402
@@ -160,6 +160,13 @@ def train_parts() -> dict[str, dict[str, Any]]:
     return found
 
 
+def ordinary_coach_lengths() -> list[float]:
+    """How long the coaches of each generation are on the map, in cells, those for mail and dining cars too."""
+    ends = model_ends()
+    reach = [ends[f"car_passengers_{age + 1}"] for age in range(len(COACH_LENGTHS))]
+    return [round((front - back + APART) / CELL_METRES, 4) for front, back in reach]
+
+
 def engine_lengths() -> dict[str, float]:
     """How long each engine is on the map, in cells, all its parts coupled."""
     parts = train_parts()
@@ -265,6 +272,7 @@ def main() -> None:
     write_names()
     WORKED_OUT["trains"] = {
         "ENGINE_LENGTHS": engine_lengths(),
+        "COACH_LENGTHS": ordinary_coach_lengths(),
         "OWN_COACH_LENGTHS": coach_lengths(),
     }
     OUT.mkdir(parents=True, exist_ok=True)
