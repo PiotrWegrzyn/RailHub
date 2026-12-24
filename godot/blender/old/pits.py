@@ -189,6 +189,15 @@ def _mended(name: str, parts: list) -> list:
     return parts
 
 
+@o.mends("mine_1")
+def _colliery(name: str, parts: list) -> list:
+    """Its brick as dark as it was drawn."""
+    for part in parts:
+        if part.finish == "brick":
+            part.rgb = [c * k for c, k in zip(part.rgb, (0.78, 0.86, 0.9), strict=True)]
+    return parts
+
+
 @o.mends("salt_works")
 def _salt(name: str, parts: list) -> list:
     """Without the steam, which was drawn as balls."""

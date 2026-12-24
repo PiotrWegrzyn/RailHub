@@ -79,23 +79,18 @@ def _well(name: str, parts: list) -> list:
     """Its ground in rounds that run into each other, darker where crude soaked in."""
     soaked = (64, 51, 42)
     parts = kit.without(parts, lambda q: q.at[:, 2].max() < 0.2 and kit.near(q.rgb, soaked))
-    turns = np.linspace(0, 2 * math.pi, 25)[:-1]
+    turns = np.linspace(0, 2 * math.pi, 17)[:-1]
 
-    def round_(u: float, v: float, a: float, b: float, colour, z: float) -> o.Part:
+    def round_(u: float, v: float, a: float, b: float, colour) -> None:
         rim = [(u + a * math.cos(t), -v + b * math.sin(t), 0.0) for t in turns]
-        rim = kit.wavy(rim, round(u * 9 + v), 0.8, 0.3)
-        return o.Part([(x, y, z) for x, y, _ in rim], colour, "earth", out=kit.Z)
+        o.note("ground", at=rim, surface="earth", rgb=list(colour))
 
-    laid = [
-        round_(u, v, r * 1.15, r * 1.15, (142, 118, 84), 0.04 + 0.002 * k)
-        for k, (u, v, r) in enumerate(oil_field.TRODDEN)
-    ]
-    laid += [
-        round_(u, v, long * 0.5, wide * 0.5, (92, 72, 50), 0.062 + 0.002 * k)
-        for k, (u, v, long, wide) in enumerate(oil_field.SOAKED_AT)
-    ]
+    for u, v, r in oil_field.TRODDEN:
+        round_(u, v, r * 1.12, r * 1.12, (142, 118, 84))
+    for u, v, long, wide in oil_field.SOAKED_AT:
+        round_(u, v, long * 0.55, wide * 0.55, (88, 68, 48))
     kit.glow(parts, (244, 128, 40), (255, 226, 130))
-    return laid + parts
+    return parts
 
 
 WALL, ROOF, SIGN = (210, 190, 146), (140, 124, 92), (238, 232, 214)
