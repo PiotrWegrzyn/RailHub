@@ -15,18 +15,33 @@ const THIN_TO := 24.0
 const LONG := 5.0
 ## For how many seconds things without a picture gather before theirs are taken, all on one sheet.
 const GATHERED_FOR := 0.3
+## After how many lots all pictures are taken again at once: a chunk is drawn sheet by sheet.
+const MOST_LOTS := 20
 
-## Tells that pictures some chunk had to do without are there now.
-signal taken
+## Tells that pictures some chunk had to do without are there now; `anew` once all of them are in another album.
+signal taken(anew: bool)
 
-## Where each picture is, by the name of its thing and the way it is turned: never changed once given to a thread; and
-## how many lots of them have been taken.
-var known := {}
+
+## Pictures taken since all were taken at once.
+class Album:
+	## Where each is, by the name of its thing and the way it is turned: never changed once given to a thread.
+	var known := {}
+	var paints: Array[ShaderMaterial] = []
+	## Which sheets hold what is too thin.
+	var thin := {}
+
+
+## What chunks are shown from, and how many lots of pictures have been taken in all.
+var album := Album.new()
 var lots := 0
-var _paints: Array[ShaderMaterial] = []
-## Which sheets hold what is too thin.
-var _thin := {}
+## Whether more is about to be asked for, which an album begun anew waits for.
+var more_to_come := false
+## The album all pictures are being taken for anew, or null.
+var _next: Album = null
+## How many lots were added to the album since all were taken for it at once.
+var _lots_here := 0
 var _untaken: Array[Array] = []
+## What is taken or to be, by its name and the way it is turned, as `_untaken` has it.
 var _asked := {}
 var _taking := false
 var _gathered := 0.0
@@ -56,9 +71,22 @@ func done() -> bool:
 func has_or_wants(name_: String, turn: int) -> bool:
 	var key := [name_, turn]
 	if not _asked.has(key):
-		_asked[key] = true
-		_untaken.append([StreetModels.mesh(name_), basis_of(turn), StreetModels.paint(name_), key])
-	return known.has(key)
+		_asked[key] = [StreetModels.mesh(name_), basis_of(turn), StreetModels.paint(name_), key]
+		_untaken.append(_asked[key])
+	return album.known.has(key)
+
+
+## Other things stand in the streets from now on: only what is asked for from here on is taken into another album, and
+## the one there is shows until then.
+func begin_anew() -> void:
+	_next = Album.new()
+	_asked.clear()
+	_untaken.clear()
+
+
+## Whether a chunk that lacks pictures of an album goes on showing what it showed, as all are taken anew or just were.
+func keeps(chunk: Vector2i, from: Album) -> bool:
+	return _shown.has(chunk) and (_next != null or from != album)
 
 
 ## A model looks along x and has z to its right.
@@ -70,7 +98,8 @@ func _process(delta: float) -> void:
 	if _taking or _untaken.is_empty():
 		return
 	_gathered += delta
-	if _gathered > GATHERED_FOR:
+	var gathered := _gathered > GATHERED_FOR if _next == null else not more_to_come
+	if gathered:
 		_gathered = 0.0
 		_take()
 
@@ -81,6 +110,7 @@ static func is_thin(name_: String) -> bool:
 
 func _take() -> void:
 	_taking = true
+	var into := album if _next == null else _next
 	var thin := is_thin(_untaken[0][3][0])
 	var keys := _untaken.filter(func(one: Array) -> bool: return is_thin(one[3][0]) == thin)
 	_untaken = _untaken.filter(func(one: Array) -> bool: return is_thin(one[3][0]) != thin)
@@ -91,10 +121,10 @@ func _take() -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = THIN if thin else CROWD
 	if thin:
-		_thin[_paints.size()] = true
+		into.thin[into.paints.size()] = true
 	for told: Array in [["sheet", all.sheet], ["bright", 1.0 / MapStudio.EXPOSED], ["across", view.x], ["nearer", -MapStudio.away()], ["shows", Vector2(cos(GameView.PITCH), sin(GameView.PITCH))]]:
 		paint.set_shader_parameter(told[0], told[1])
-	var more := known.duplicate()
+	var more := into.known.duplicate()
 	for key: Array in all.spots:
 		var seen: Rect2 = all.frames[key]
 		var size := seen.size * dots
@@ -102,13 +132,23 @@ func _take() -> void:
 		var whole := Vector2(all.whole)
 		var runs: Vector3 = key[1].z
 		var further := runs.dot(MapStudio.away()) / runs.dot(view.x) / cos(GameView.PITCH) if key[0].get_aabb().size.z > LONG else 0.0
-		more[key[3]] = PackedFloat32Array([_paints.size(), -seen.position.x, seen.end.x, seen.end.y, -seen.position.y,
+		more[key[3]] = PackedFloat32Array([into.paints.size(), -seen.position.x, seen.end.x, seen.end.y, -seen.position.y,
 			corner.x / whole.x, corner.y / whole.y, size.x / whole.x, size.y / whole.y, further])
-	known = more
+	into.known = more
+	into.paints.append(paint)
 	lots += 1
-	_paints.append(paint)
 	_taking = false
-	taken.emit()
+	if into == album:
+		_lots_here += 1
+		if _lots_here > MOST_LOTS and _next == null:
+			_next = Album.new()
+			_untaken.assign(_asked.values())
+		taken.emit(false)
+	elif into == _next and _untaken.is_empty():
+		album = _next
+		_next = null
+		_lots_here = 0
+		taken.emit(true)
 
 
 ## The pictures of a chunk's things, those further off first, sheet by sheet: {sheet: what its multimesh holds}. With
@@ -131,10 +171,22 @@ static func arranged(things: Dictionary, pictures: Dictionary) -> Dictionary:
 	return found
 
 
-## Shows what `arranged` made of a chunk in place of what was shown of it.
-func show_chunk(chunk: Vector2i, sheets: Dictionary, room: AABB) -> void:
+## Takes away what is shown of all chunks but some.
+func keep_only(chunks: Array[Vector2i]) -> void:
+	for chunk: Vector2i in _shown.keys():
+		if chunk not in chunks:
+			_clear(chunk)
+
+
+func _clear(chunk: Vector2i) -> void:
 	for old: Node in _shown.get(chunk, []):
 		old.queue_free()
+	_shown.erase(chunk)
+
+
+## Shows what `arranged` made of a chunk with the pictures of an album in place of what was shown of it.
+func show_chunk(chunk: Vector2i, sheets: Dictionary, from: Album, room: AABB) -> void:
+	_clear(chunk)
 	var now := []
 	for sheet: int in sheets:
 		var one := MultiMeshInstance3D.new()
@@ -145,9 +197,9 @@ func show_chunk(chunk: Vector2i, sheets: Dictionary, room: AABB) -> void:
 		@warning_ignore("integer_division")
 		one.multimesh.instance_count = sheets[sheet].size() / FLOATS
 		one.multimesh.buffer = sheets[sheet]
-		one.material_override = _paints[sheet]
+		one.material_override = from.paints[sheet]
 		one.custom_aabb = room
-		one.layers = MapLayers.THIN if _thin.has(sheet) else MapLayers.CROWD
+		one.layers = MapLayers.THIN if from.thin.has(sheet) else MapLayers.CROWD
 		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(one)
 		now.append(one)

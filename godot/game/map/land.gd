@@ -306,19 +306,21 @@ func _chunk_size() -> Vector2:
 
 ## Tells which cells have something built on them, so that they lie level, which have their wood cleared and
 ## which short grass all over.
-## Gives whether that changed.
+## Gives whether trees may stand otherwise there now.
 func build_on(cell: Vector2i, stands: bool, cleared: bool, short := false) -> bool:
 	var i := index_of(cell)
-	if mown[i] != int(short):
-		mown[i] = int(short)
-		_dirty[chunk_of(cell)] = true
+	var was := trodden(i)
 	var wood := float(wooded[i] != 0 and not cleared)
-	if level[i] == int(stands) and lands[i].r == wood:
-		return false
+	# flat land lies the same whatever stands on it
+	var changed := lands[i].r != wood or level[i] != int(stands) and relief[i] != 0
 	level[i] = int(stands)
+	mown[i] = int(short)
 	lands[i].r = wood
-	_lay_round(i)
-	return true
+	if changed:
+		_lay_round(i)
+	elif was != trodden(i):
+		_dirty[chunk_of(cell)] = true
+	return changed
 
 
 ## Tells what grows in a cell of land now, by its number, as forests come and go: only where nothing that clears them
@@ -334,13 +336,15 @@ func plant(cell: Vector2i, vegetation: int) -> bool:
 	return true
 
 
-## Lets the water in as far as the quays of a port, or back out once that is gone.
-func moor(cell: Vector2i, port: bool) -> void:
+## Lets the water in as far as the quays of a port, or back out once that is gone. Gives whether that changed.
+func moor(cell: Vector2i, port: bool) -> bool:
 	var i := index_of(cell)
 	var wet := BY_QUAYS if port and wet_sides(i) != 0 else float(terrain[i] != 0)
-	if not is_equal_approx(lands[i].a, wet):
-		lands[i].a = wet
-		_lay_round(i)
+	if is_equal_approx(lands[i].a, wet):
+		return false
+	lands[i].a = wet
+	_lay_round(i)
+	return true
 
 
 ## Has the ground of a cell laid anew, and that of the chunks round it, as lands run into each other where they meet.

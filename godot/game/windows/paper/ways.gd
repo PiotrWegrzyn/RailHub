@@ -34,7 +34,7 @@ static func _read() -> void:
 	var now: int = Core.ask("versions").built
 	if now == _built:
 		return
-	var cells: Variant = null if _built < 0 else Core.ask("built_since", {"version": _built})
+	var cells: Variant = null if _built < 0 else Core.ask("built_since", {"version": _built, "but_buildings": true})
 	_built = now
 	var changed: bool = cells == null
 	if changed:

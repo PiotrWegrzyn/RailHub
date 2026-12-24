@@ -149,6 +149,7 @@ func _open() -> void:
 
 
 func _read_land() -> void:
+	_land_seen = Core.ask("versions").land
 	lots.read()
 	land.read()
 	view.bounds = land.bounds()
@@ -244,9 +245,8 @@ func _process(_delta: float) -> void:
 		_look()
 	var now: Dictionary = Core.ask("versions")
 	if now.land != _land_seen:
-		if _land_seen >= 0:
-			_plant(Core.ask("land_since", {"version": _land_seen}))
-			_look()
+		_plant(Core.ask("land_since", {"version": _land_seen}))
+		_look()
 		_land_seen = now.land
 	if now.built != _built_seen:
 		var along: Array = _run_streets()
@@ -419,16 +419,11 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 			ports[one.cell] = true
 	var stale := {}
 	for cell: Vector2i in changed:
-		land.moor(cell, ports.has(cell))
+		var moored := land.moor(cell, ports.has(cell))
 		land.bend_round(land.index_of(cell), beside_water.get(cell, PackedVector3Array()))
 		var stands: bool = here.has(cell) and not only_under_rock.get(cell, false)
-		var room: PackedVector3Array = here.get(cell, PackedVector3Array())
-		var kept_free: bool = room != woods.kept_free.get(cell, PackedVector3Array())
-		if room.is_empty():
-			woods.kept_free.erase(cell)
-		else:
-			woods.kept_free[cell] = room
-		if land.build_on(cell, stands, cleared.has(cell), short.has(cell)) or kept_free and woods.grow_near(cell):
+		woods.keep_off(cell, here.get(cell, PackedVector3Array()))
+		if land.build_on(cell, stands, cleared.has(cell), short.has(cell)) or moored:
 			_go_stale(stale, cell)
 	for cell: Vector2i in beside_streets:
 		if woods.grow_near(cell):
