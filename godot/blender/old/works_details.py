@@ -75,6 +75,59 @@ def _tree(p, f, u, v, look, trunk=None) -> None:
         kit.made(kit.leafy(at, 4.6 * radius, 1.6, seed), still=True)
 
 
+ROLLING = ("_fire_brick_wagon", "_tub", "_wagon", "_chem_wagon", "_works_wagon", "_glassm_wagon")
+"""The drawings of wagons whose wheels are plain round blots, two and two."""
+IN_ORDER = o.in_order
+
+
+def _on_wheels(ops: list[dict]) -> tuple:
+    """Wheels for the blots under a wagon, which would else be balls: discs standing on the rails, square to the line they
+    stand in."""
+    rows: dict[tuple, list[dict]] = {}
+    for op in ops:
+        plain = op["op"] == "ball" and op["rise"] > 0.15 and max(op["rgb"]) < 60
+        if plain and o.KEPT[op["calls"][-1]].f_code.co_name in ROLLING:
+            rows.setdefault((op["calls"], round(op["r"], 2)), []).append(op)
+    for wheels in rows.values():
+        if len(wheels) < 2:
+            continue
+        along = np.array(wheels[1]["at"]) - np.array(wheels[0]["at"])
+        out = np.array([0.0, -1.0, 0.0] if abs(along[0]) > abs(along[1]) else [1.0, 0.0, 0.0])
+        for op in wheels:
+            at, r, iron = np.array(op["at"], dtype=float), op["rise"], op["rgb"]
+            at += o.TOWARDS * max(0.0, r - at[2]) / o.TOWARDS[2]
+            tread = [c * 1.5 for c in iron]
+            found = o.round_body([(at - out * 0.1, r), (at + out * 0.06, r)], out, tread, tread, 14)
+            found += o.round_body([(at, r * 0.8), (at + out * 0.08, r * 0.78)], out, iron, iron, 14)
+            found += o.round_body(
+                [(at, r * 0.26), (at + out * 0.16, r * 0.2)], out, tread, tread, 8
+            )
+            op |= {"op": "made", "parts": [q for q in found if q.n @ o.TOWARDS > -0.05]}
+    return IN_ORDER(ops)
+
+
+o.in_order = _on_wheels
+
+
+@o.catches(mines._patches)
+def _patches(p, f, spots, colour, alpha) -> None:
+    """The floor of the clearing where it is trodden: rounds of thin earth, and one strip along a path."""
+    at = [kit.spot(*f.at(u, v)) for u, v, *_ in spots]
+    if len(spots) < 9:
+        turns = np.linspace(0, 2 * np.pi, 15)[:-1]
+        for (_, _, ru, rv), middle in zip(spots, at, strict=True):
+            rim = [tuple(middle + (ru * np.cos(t), rv * np.sin(t), 0)) for t in turns]
+            o.note("ground", at=rim, surface="earth", rgb=o.rgb(colour), bare=0.8 * alpha)
+        return
+    left, right = [], []
+    for k, middle in enumerate(at):
+        way = at[min(k + 1, len(at) - 1)] - at[max(k - 1, 0)]
+        side = np.array([-way[1], way[0], 0.0]) / (np.linalg.norm(way) or 1.0) * spots[k][2]
+        left.append(tuple(middle + side))
+        right.append(tuple(middle - side))
+    o.note("ground", at=[*left, *right[::-1]], surface="earth", rgb=o.rgb(colour), bare=0.6 * alpha)
+
+
 FORGE = (
     (210, 107, 33),
     (255, 218, 130),
