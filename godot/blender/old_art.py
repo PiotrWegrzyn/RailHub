@@ -40,6 +40,7 @@ from typing import Self
 import numpy as np
 from PIL import Image, ImageDraw
 
+from railroads.sim.constructions import BUILDING_RULES, CELL_SPACE, PORT_KINDS
 from railroads.ui.pixel import art
 from railroads.ui.pixel.art import (
     aircraft,
@@ -55,6 +56,7 @@ from railroads.ui.pixel.art import (
 )
 from railroads.ui.pixel.art.painter import Painter
 from railroads.ui.pixel.art.parts import METRE
+from railroads.ui.pixel.ground_palette import GROWN_FROM_LAND
 
 type Vec = tuple[float, float, float]
 
@@ -495,6 +497,67 @@ def _worn_ground(layers, room, seed=5) -> None:
             note("ground", at=at, surface="", finish=finish, rgb=rgb(worn.paint.colour), kerb=False)
 
 
+# The cell's hexagon --------------------------------------------------------------------------------
+
+HEX_TURN = 15.0
+"""How far round the cell's hexagon lies from where the old drawings have it, against the clock as seen from above: a cell of the
+new game has a corner straight before every building's front."""
+
+
+def turned(u: float, v: float, degrees: float = HEX_TURN) -> tuple[float, float]:
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return u * c - v * s, u * s + v * c
+
+
+def turned_on_picture(
+    points: Sequence[Sequence[float]], degrees: float = HEX_TURN
+) -> list[tuple[float, float]]:
+    """Points of the picture turned on the ground about its middle."""
+    return [shown((*turned(*on_ground(*q)[:2], degrees), 0.0)) for q in points]
+
+
+def _along_hex(corners, middle=(0.0, 0.0)) -> list[tuple[float, float]]:
+    spots = [turned(u - middle[0], v - middle[1]) for u, v in corners]
+    return [(middle[0] + u, middle[1] + v) for u, v in spots]
+
+
+def _turned_hexagons(module: ModuleType) -> None:
+    """Has a module's own hexagons lie as the new game's do: those it gives as points of the picture, and the tests whether
+    a spot is inside."""
+    for name in ("_rw_hexagon", "_el_hexagon", "_shipyard_hexagon", "_air_yard"):
+        made = getattr(module, name, None)
+        if made is not None and made.__module__ == module.__name__:
+            setattr(
+                module,
+                name,
+                wraps(made)(lambda *a, made=made, **k: turned_on_picture(made(*a, **k))),
+            )
+    for name in ("_pw_inside", "_sg_inside"):
+        inside = getattr(module, name, None)
+        if inside is not None and inside.__module__ == module.__name__:
+            setattr(
+                module,
+                name,
+                wraps(inside)(
+                    lambda u, v, *a, inside=inside, **k: inside(*turned(u, v, -HEX_TURN), *a, **k)
+                ),
+            )
+
+
+def centred(parts: list[Part], reach: float = 31.0) -> tuple[float, float]:
+    """How far to move a works that takes its whole cell for it to stand as far from every side of it as it can."""
+    solid = np.concatenate([part.at for part in parts])
+    solid = solid[solid[:, 2] > 0.35][:, :2]
+    ways = np.array(
+        [[math.cos(math.radians(60 * k)), math.sin(math.radians(60 * k))] for k in range(6)]
+    )
+    far = (solid @ ways.T).max(axis=0)
+    spots = np.array(np.meshgrid(np.arange(-9, 9.1, 0.5), np.arange(-9, 9.1, 0.5))).reshape(2, -1).T
+    worst = np.maximum((far[None] + spots @ ways.T).max(axis=1), reach)
+    best = spots[np.argmin(worst + 0.02 * np.hypot(*spots.T))]
+    return float(best[0]), float(best[1])
+
+
 # The light the drawings paint on -------------------------------------------------------------------
 
 
@@ -550,6 +613,7 @@ def catch_all() -> None:
     first = {
         Painter: Recorder,
         painter.turned_about: turned_about,
+        painter.along_hex: _along_hex,
         lit_scene.lit: _lit,
         lit_scene.drawn: _not_painted,
         arms_and_rails._seen_through: _seen_through,
@@ -562,6 +626,7 @@ def catch_all() -> None:
                 setattr(module, name, first[value])
             elif value in CAUGHT:
                 setattr(module, name, CAUGHT[value])
+        _turned_hexagons(module)
     undo_light(modules)
     built.draw_model = _model_drawn(built.draw_model)
 
@@ -592,6 +657,8 @@ def _model_drawn(original: Callable) -> Callable:
 
 # Setting what was caught in order ------------------------------------------------------------------
 
+DOT = 0.07
+"""How big the smallest thing showed in the old picture, whose pixels were that wide in metres: a petal, a bar in a window."""
 THIN = 0.075
 """A bar thinner than this, or a blot smaller, shows only up close."""
 OFF = 0.006
@@ -830,11 +897,12 @@ def parts_of(op: dict) -> list[Part]:
         at = np.array(op["at"])
         return hexahedron(at[:4], at[4:], colour, op["top"])
     if kind == "bar":
-        return bar(np.array(op["a"]), np.array(op["b"]), op["wide"], colour)
+        return bar(np.array(op["a"]), np.array(op["b"]), op["wide"] + 0.4 * DOT, colour)
     if kind == "strip":
         return [Part(op["at"], colour, fine=op["wide"] < THIN, out=op["n"])]
     if kind == "ball":
-        return ball(np.array(op["at"]), op["r"], op["rise"], colour, op["r"] < THIN)
+        grown = 1.0 + DOT / (2.0 * op["r"] + 1e-6)
+        return ball(np.array(op["at"]), op["r"] * grown, op["rise"] * grown, colour, op["r"] < THIN)
     if kind == "tube":
         a, b = np.array(op["a"]), np.array(op["b"])
         axis = b - a
@@ -1471,6 +1539,15 @@ def main() -> None:
             traceback.print_exc()
 
 
+WHOLE = {
+    sprite
+    for kind, rules in BUILDING_RULES.items()
+    if rules.space == CELL_SPACE and kind not in GROWN_FROM_LAND | set(PORT_KINDS)
+    for sprite in (kind.name.lower(),)
+}
+"""The works that take a whole cell, but for farms and ports."""
+
+
 def take(name: str, out: Path) -> None:
     """Takes one drawing apart into OUT/NAME.json."""
     OPS.clear()
@@ -1491,6 +1568,7 @@ def take(name: str, out: Path) -> None:
     faces = {
         "name": name,
         "lit": bool(SCENES),
+        "shift": centred(made) if name in WHOLE else (0.0, 0.0),
         "faces": [
             {
                 "at": np.round(part.at, 4).tolist(),
