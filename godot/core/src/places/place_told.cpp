@@ -1,5 +1,4 @@
 // A new game's place in whole, for tools/godot/land_apart.py.
-#include <algorithm>
 #include <cstdlib>
 
 #include "lot_plan.hpp"
@@ -8,11 +7,6 @@
 namespace rail::places {
 
 namespace {
-
-template <class T>
-Value as(const T& one) {
-    return as_value(one);
-}
 
 std::set<Lot> lots_within(int steps) {
     std::set<Lot> found;
@@ -45,7 +39,7 @@ Value place_told(const std::string& map, std::int64_t seed, int rings) {
                 {"middle", plan.middle()},
                 {"start", start.start()},
                 {"around", place->window(plan.window_of(lots_within(1 + rings))).start()},
-                {"offers", listed(plan.offers(start_lots(), *place), as<Lot>)},
+                {"offers", listed(plan.offers(start_lots(), *place), [](Lot lot) { return as_value(lot); })},
                 {"places", places},
                 {"names", names_of(start, places)}};
 }

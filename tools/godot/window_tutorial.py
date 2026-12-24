@@ -1,7 +1,6 @@
 """Writes the tutorial for the Godot version: its chapters and steps in words, with the cells and
-numbers their rules go by, into godot/game/windows/data/tutorial.json, the games its chapters
-start from into godot/data/starts/tutorial-*.json and the land round them into
-godot/data/places/tutorial.json. What each step asks for and when it is done is in
+numbers their rules go by, into godot/game/windows/data/tutorial.json, and the games its chapters
+start from into godot/data/starts/tutorial-*.json. What each step asks for and when it is done is in
 godot/game/windows/tutorial/steps.gd, by the step's title.
 
     uv run python tools/godot/window_tutorial.py"""
@@ -13,8 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(Path(__file__).parent)]
 
-from places import place_of
-from start import PLACES, start_of
+from start import start_of
 
 from railroads.sim.grids import Cell
 from railroads.sim.ownership import LOT, PAYBACK_YEARS, SHARES
@@ -29,7 +27,6 @@ OUR_WORDS = {
     "buildings want.": "Supply is how much of it is made, Demand how much of it buildings want.",
 }
 STARTS = ROOT / "godot" / "data" / "starts"
-PLACE = "tutorial"
 CELLS = {
     "ashford": place.ASHFORD_STATION,
     "brookby": place.BROOKBY_STATION,
@@ -91,10 +88,9 @@ def written(path: Path, value: dict[str, object]) -> None:
 
 
 def main() -> None:
-    written(PLACES / f"{PLACE}.json", place_of(make_tutorial()))
     names = {start_name(number): number for number in reversed(range(len(CHAPTERS)))}
     for name, number in names.items():
-        start = start_of(make_tutorial(number), PLACE)
+        start = start_of(make_tutorial(number))
         # Unlike a new game, the tutorial runs from its first step.
         start["clock"] |= {"paused": False}
         written(STARTS / f"{name}.json", start)

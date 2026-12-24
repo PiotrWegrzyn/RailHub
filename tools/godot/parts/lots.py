@@ -16,6 +16,10 @@ def part(saved: SavedGame) -> dict[str, object] | None:
         "middle": lots.middle,
         "owned": sorted(lots.owned),
         "bought": lots.bought,
-        "map": "tutorial" if settings.map == MapChoice.TUTORIAL else baked.key if baked else "world",
+        "map": "tutorial"
+        if settings.map == MapChoice.TUTORIAL
+        else baked.key
+        if baked
+        else "world",
         "seed": settings.seed,
     }

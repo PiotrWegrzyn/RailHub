@@ -17,7 +17,7 @@ const SoundControls := preload("../windows/sound_controls.gd")
 const PictureControls := preload("../windows/picture_controls.gd")
 const WaitingScreen := preload("../windows/waiting_screen.gd")
 
-## A new game was chosen: {map, seed, start_year, cash, stand_in_years, difficulty, show_map_growing}
+## A new game was chosen: {map, seed, start_year, cash, difficulty}, the map by its title.
 signal start_wanted(settings: Dictionary)
 ## The tutorial from a chapter on, counted from 0.
 signal tutorial_wanted(chapter: int)
@@ -35,7 +35,7 @@ const STRIDE := 10.0
 const HELD_FOR := 0.275
 const HELD_EVERY := 0.05
 ## What is chosen for a new game, which lasts while the program runs (menu.gd).
-const KEEPS: Array[String] = ["map", "seed_", "start_year", "difficulty", "cash", "stand_in_years", "show_map_growing", "unfolded"]
+const KEEPS: Array[String] = ["map", "seed_", "start_year", "difficulty", "cash", "unfolded"]
 
 var stage: Node
 var page := "main"
@@ -44,13 +44,9 @@ var seed_ := 0
 var start_year := 0
 var difficulty := "Normal"
 var cash := 0.0
-var stand_in_years := 0
-var show_map_growing := false
 var unfolded: Dictionary = {}
 var selected := ""
 var note := ""
-## The games that can be begun ([{map, year}]) while maps aren't grown yet; none where any can.
-var ready_games: Array = []
 ## What went wrong with the last game started or loaded, if anything.
 var error := ""
 
@@ -261,8 +257,7 @@ func _map_note() -> String:
 
 
 func settings(on: String) -> Dictionary:
-	return {"map": on, "seed": seed_, "start_year": start_year, "cash": cash, "stand_in_years": stand_in_years,
-		"difficulty": difficulty, "show_map_growing": show_map_growing}
+	return {"map": on, "seed": seed_, "start_year": start_year, "cash": cash, "difficulty": difficulty}
 
 
 func _build_new(ui: Rows, foot: Rows) -> void:
@@ -275,13 +270,8 @@ func _build_new(ui: Rows, foot: Rows) -> void:
 			list.append({"text": each.title, "value": each.title})
 	ui.pick(map, list, map, func(to: String) -> void: map = to, {"fill": true})
 	ui.text(_map_note(), "muted", {"wrap": true})
-	if ready_games.is_empty():
-		ui.text("If you don't like any of these:")
-		ui.button("%s  Yolo! random map" % Icons.RANDOM, func() -> void: start_wanted.emit(settings(told.random_map)), {"fill": true})
-		ui.check("Show map generation", show_map_growing, func() -> void: show_map_growing = not show_map_growing)
-		ui.text("Shows the map as its towns grow; loading takes about a minute longer.", "bronze", {"wrap": true})
-	else:
-		_build_ready(ui)
+	ui.text("If you don't like any of these:")
+	ui.button("%s  Yolo! random map" % Icons.RANDOM, func() -> void: start_wanted.emit(settings(told.random_map)), {"fill": true})
 	ui.section("Difficulty")
 	var choices := ui.row({"gap": 14})
 	for each in told.difficulties:
@@ -293,39 +283,12 @@ func _build_new(ui: Rows, foot: Rows) -> void:
 		var figure: Dictionary = figures[number]
 		tiles.stat(icons[number], figure.label, figure.value, {"what": figure.what})
 	ui.text(told.bankruptcy, "muted", {"wrap": true})
-	if ready_games.is_empty() and _fold(ui, "Advanced options"):
+	if _fold(ui, "Advanced options"):
 		_build_advanced(ui, told)
 	if _fold(ui, "Cheats"):
 		_build_cheats(ui, told)
-	_button(foot, "Start", Icons.PLAY, func() -> void: start_wanted.emit(settings(map)), {"look": "Main", "off": not ready_games.is_empty() and _ready_years().is_empty()})
+	_button(foot, "Start", Icons.PLAY, func() -> void: start_wanted.emit(settings(map)), {"look": "Main"})
 	_button(foot, "Back", Icons.ARROW_LEFT, go_to.bind("main"))
-
-
-## The years a map is ready in, to pick one of.
-func _build_ready(ui: Rows) -> void:
-	var years := _ready_years()
-	if years.is_empty():
-		var maps: Array = []
-		for each: Dictionary in ready_games:
-			if not maps.has(each.map):
-				maps.append(each.map)
-		ui.text("Not ready yet in this version. What can be played: %s." % ", ".join(maps), "loss", {"wrap": true})
-		return
-	if not years.has(start_year):
-		start_year = years[0]
-	var row := ui.row()
-	row.text("Play begins in", "", {"fill": true})
-	row.text(str(start_year), "bold")
-	ui.slider(years.find(start_year), 0, years.size() - 1, func(to: float) -> void: start_year = years[int(to)])
-	ui.text("%d is suggested." % Told.words().new_game.years.start, "bronze")
-
-
-func _ready_years() -> Array:
-	var years: Array = []
-	for each: Dictionary in ready_games:
-		if each.map == map:
-			years.append(each.year)
-	return years
 
 
 func _fold(ui: Rows, name_: String) -> bool:
@@ -360,12 +323,6 @@ func _build_cheats(ui: Rows, told: Dictionary) -> void:
 		row.button(Icons.PLUS, _step_once.bind(1.0), {"width": 40.0}): 1.0,
 	}
 	ui.text("%s; the usual %s start is %s." % [Words.dollars(cash), difficulty, Words.dollars(_difficulty().cash)], "muted")
-	if not ready_games.is_empty():
-		return
-	row = ui.row()
-	row.text("A stand-in player runs the railway first for (years)", "", {"fill": true})
-	row.text(str(stand_in_years), "bold")
-	ui.slider(stand_in_years, 0, int(told.years.end) - start_year, func(to: float) -> void: stand_in_years = int(to))
 
 
 ## A field for a whole number, kept between `low` and `high`.

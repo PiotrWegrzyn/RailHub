@@ -5,8 +5,7 @@ on it, the date, and what each part of the rules needs to go on from there.
     uv run python tools/godot/start.py --new poland --year 1850 --seed 7 godot/data/starts/new-poland-1850.json
 
 Every file in tools/godot/parts/ writes one key of the start, named after it, from its
-`part(saved)`: a session adds what its rules need as a file of its own there. Land is for sale round a
-start where places.py wrote a file of the start's name into godot/data/places before."""
+`part(saved)`: a session adds what its rules need as a file of its own there."""
 
 import argparse
 import importlib
@@ -25,8 +24,6 @@ from railroads import saves  # noqa: E402
 from railroads.newgame import make_game  # noqa: E402
 from railroads.settings import MapChoice, Settings  # noqa: E402
 
-PLACES = ROOT / "godot" / "data" / "places"
-
 
 def opened(path: Path) -> saves.SavedGame:
     header, packed = path.read_bytes()[len(saves.MAGIC) :].split(b"\n", 1)
@@ -38,15 +35,11 @@ def opened(path: Path) -> saves.SavedGame:
     return saved
 
 
-def start_of(saved: saves.SavedGame, place: str = "") -> dict[str, object]:
-    """The start, with land for sale round it if there is a `place` of that name."""
+def start_of(saved: saves.SavedGame) -> dict[str, object]:
     found: dict[str, object] = {"title": saved.title}
     for path in sorted((Path(__file__).parent / "parts").glob("*.py")):
         module = importlib.import_module(f"parts.{path.stem}")
         found[path.stem] = plain(module.part(saved))
-    lots = found["lots"]
-    if isinstance(lots, dict) and (PLACES / f"{place}.json").exists():
-        lots["place"] = place
     return found
 
 
@@ -78,7 +71,7 @@ def written(path: Path, value: dict[str, object]) -> float:
 def main() -> None:
     began = time.time()
     saved, asked = game_asked_for(argparse.ArgumentParser())
-    size = written(asked.out, start_of(saved, asked.out.stem))
+    size = written(asked.out, start_of(saved))
     print(f"{saved.title}, {saved.clock.date}: {size:.1f} MB in {time.time() - began:.0f} s")
 
 

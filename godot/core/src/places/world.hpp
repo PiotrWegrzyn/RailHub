@@ -29,8 +29,9 @@ struct Bounds {
 
     double west, east, south, north;
     std::optional<double> mid_lat;  // of the whole map, for a part cut from one
-    double km_per_degree_lon;       // at that latitude, or at its own middle one
+    double km_per_degree_lon;
 
+    double projection_lat() const { return mid_lat.value_or((south + north) / 2); }  // at which it is laid flat
     double width_km() const { return (east - west) * km_per_degree_lon; }
     double height_km() const;
     Point to_km(Degrees at) const;
@@ -39,7 +40,6 @@ struct Bounds {
 };
 Value as_value(const Bounds& bounds);
 Bounds bounds_from(const Value& read);
-Value as_value(const Place& place);
 
 // Rings that outline a polygon, or lines; their points are longitudes and latitudes.
 struct Shape {

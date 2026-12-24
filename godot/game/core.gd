@@ -9,7 +9,9 @@ extends RefCounted
 const METRES := 73.0
 const TABLES := "res://data/tables"
 const STARTS := "res://data/starts"
-const PLACES := "res://data/places"
+## Where the land of the world and of the start maps lies, beside the project.
+const WORLD := "res://../world"
+const MAPS := "res://../src/railroads/maps"
 const FIRST_START := STARTS + "/poland-1868.json"
 
 static var _rail: RefCounted
@@ -23,18 +25,21 @@ static func open(path := FIRST_START) -> String:
 	if text.is_empty():
 		return "Can't read " + path
 	_land = {}
-	var wrong: String = rail.open(text)
-	if wrong.is_empty():
-		_bring_place()
-	return wrong
+	return rail.open(text)
 
 
-## Hands the core the land around the game's map, which is kept apart as it is big.
-static func _bring_place() -> void:
-	var name: String = ask("place_file")
-	var path := PLACES.path_join(name + ".json")
-	if name != "" and FileAccess.file_exists(path):
-		_rail.add_table("places/" + name, FileAccess.get_file_as_string(path))
+## Starts making a new game: {map, seed, start_year, difficulty, cash}, `map` the key of a start map or "world" for the
+## random place of the seed. The one that is open stays until it is made.
+static func begin(settings: Dictionary) -> void:
+	_loaded().begin(settings)
+
+
+## Goes on making the new game for about so long: {over, share, says, year, wrong}. Once it is over it is the one open.
+static func grow(milliseconds: float) -> Dictionary:
+	var told: Dictionary = _core().grow(milliseconds)
+	if told.over:
+		_land = {}
+	return told
 
 
 static func save(path: String) -> String:
@@ -127,4 +132,5 @@ static func _loaded() -> RefCounted:
 		for file in DirAccess.get_files_at(TABLES):
 			if file.get_extension() == "json":
 				_rail.add_table(file.get_basename(), FileAccess.get_file_as_string(TABLES.path_join(file)))
+		_rail.find_places(ProjectSettings.globalize_path(WORLD).simplify_path(), ProjectSettings.globalize_path(MAPS).simplify_path())
 	return _rail

@@ -1,6 +1,7 @@
 // The rules as a class Godot scripts can use, RailCore, on Godot's own C interface. Everything goes
 // through a handful of methods; a new rule never touches this file (see api.hpp).
 #include <array>
+#include <chrono>
 #include <cstring>
 #include <memory>
 #include <set>
@@ -10,6 +11,8 @@
 
 #include "../godot/gdextension_interface.h"
 #include "game.hpp"
+#include "newgame.hpp"
+#include "places/world.hpp"
 #include "tables.hpp"
 
 namespace {
@@ -268,6 +271,7 @@ void write(const Value& value, GDExtensionUninitializedVariantPtr into) {
 
 struct RailCore {
     std::unique_ptr<rail::Game> game;
+    std::unique_ptr<rail::NewGame> beginning;  // a new game while it is made
     // What went wrong before, each said once: a window may ask the same every frame.
     std::set<std::string> told;
 
@@ -312,6 +316,37 @@ const std::vector<Method>& methods() {
              } catch (const std::exception& wrong) {
                  return std::string(wrong.what());
              }
+         }},
+        // The folders the land of the world and of the start maps is read from.
+        {"find_places", {"world", "maps"}, false, false,
+         [](RailCore&, const Given& given) -> Value {
+             rail::places::find_places_in(given[0].text(), given[1].text());
+             return {};
+         }},
+        // Starts making a new game (NewGameSettings); the one open stays till then.
+        {"begin", {"settings"}, false, false,
+         [](RailCore& core, const Given& given) -> Value {
+             core.beginning = std::make_unique<rail::NewGame>(rail::NewGameSettings::from(given[0]));
+             return {};
+         }},
+        // Goes on making it for so many milliseconds and tells how far it is; once it is `over` it is the one open.
+        {"grow", {"milliseconds"}, false, true,
+         [](RailCore& core, const Given& given) -> Value {
+             if (core.beginning == nullptr) throw rail::Wrong("No new game was begun");
+             rail::NewGame& made = *core.beginning;
+             std::string wrong;
+             const auto until = std::chrono::steady_clock::now() + std::chrono::duration<double, std::milli>(given[0].real());
+             const std::string said = made.says();
+             try {
+                 do made.step();
+                 while (!made.over() && made.says() == said && std::chrono::steady_clock::now() < until);
+             } catch (const std::exception& trouble) {
+                 wrong = trouble.what();
+             }
+             const rail::Dict told = {{"over", made.over()}, {"share", made.share()}, {"says", made.says()}, {"year", made.year()}, {"wrong", wrong}};
+             if (made.over()) core.game = made.take();
+             if (told.at("over").truth() || !wrong.empty()) core.beginning.reset();
+             return told;
          }},
         {"save", {}, false, true, [](RailCore& core, const Given&) -> Value { return core.open().save().json(); }},
         {"ask", {"name", "args"}, true, true,

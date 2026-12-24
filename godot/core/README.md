@@ -43,6 +43,7 @@ godot/bin/railcore godot/data/starts/poland-1868.json --months 12 --time --ask g
 | `src/api.*` | questions and actions by name |
 | `src/binding.cpp`, `src/main.cpp` | the way in from Godot and from the command line |
 | `src/money/boards.*`, `src/money/goods.*` | what goods are worth, eras and what is open; `src/money/by.hpp` has an array by good, need or kind |
+| `src/places/`, `src/newgame.*` | the land of any place of the world, and a new game on it |
 | `src/growth/` | how the world grows: `odds.*` is how likely what comes up where, and nothing else knows it; `growth.*`, `putting.cpp`, `orders.cpp` and the rest are what is done with that; all draws come from one `Luck`, the same as numpy's |
 | `src/streets/` | the streets of towns and what stands and goes along them, for the map to draw; it follows from what is built |
 | `src/money/`, `src/trade/`, `src/building/`, `src/trains/` | the parts, each with an owner (the shared plan); `money/money.*` with `tools/godot/parts/money.py` is an example of one that is whole |
@@ -74,8 +75,15 @@ list of numbers can be handed over packed: return `Ints` or `Floats`.
 What a part keeps of a game it reads from the start in `load` and writes back in `save`, under keys of its
 own; `tools/godot/parts/<key>.py` writes the same key from a Python game. A start and a save are one format.
 When the player buys land, the game goes on from its own save with every cell in it moved; a part that keeps
-points or numbers of cells moves those in `moved`. What lies around a start, and each lot as it comes when
-bought, is in `data/places`, written by `tools/godot/places.py`, as the world doesn't grow here.
+points or numbers of cells moves those in `moved`.
+
+A new game is made by `newgame.*`: `src/places/` makes the land of its place from the files the Python game has
+(`world/` and `src/railroads/maps/` in the repository, read as they are), and `growth/before_play.*` grows it from
+the start of history to the year play begins. Land bought comes the same way. `railcore --new` begins one:
+
+```
+godot/bin/railcore --new '{"map":"poland","seed":7,"start_year":1850}' --months 12 --ask game
+```
 
 ## Checking against the Python game
 
@@ -86,4 +94,6 @@ uv run --project /Users/peter/PycharmProjects/Railroads --no-sync python tools/g
 plays a Python save month by month, its world growing (or not, with `--no-growth`), the trains in 300 steps a month, and writes what
 `tools/godot/notes/*.py` note of it. `railcore START --months 1 --ask … --months 1 …` plays the same start
 the same way. `tools/godot/compare.py SAVE 12 --only tiles` plays both and says where they part: the core
-answers `note_tiles` with what `tools/godot/notes/tiles.py` writes. Sums are not merged by the compiler (`-ffp-contract=off`), so equal rules give equal numbers.
+answers `note_tiles` with what `tools/godot/notes/tiles.py` writes. Growth draws the same lots in both, so every
+building has to come up in the same cell. `odds_apart.py` compares its chances cell by cell, `new_apart.py` new games
+on any map, `lots_apart.py` land bought, `land_apart.py` the land itself and `luck_apart.py` the draws. Sums are not merged by the compiler (`-ffp-contract=off`), so equal rules give equal numbers.
