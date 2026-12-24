@@ -73,5 +73,19 @@ def _jeweller(name, parts):
         for part in parts
         if not (kit.like(part.rgb, commerce.SPARK) and part.at[:, 2].min() > 11.0)
     ]
+    roof = max(
+        (part for part in parts if part.n[2] > 0.9 and part.at[:, 2].min() > 10.5),
+        key=lambda part: o._area(part.at),
+    ).at
+    (x0, y0, z), (x1, y1, _) = roof.min(axis=0), roof.max(axis=0)
+    for (a0, b0), (a1, b1) in (
+        ((x0, y0), (x1, y0)),
+        ((x1, y0), (x1, y1)),
+        ((x0, y1), (x1, y1)),
+        ((x0, y0), (x0, y1)),
+    ):
+        parts = parts + kit.block(
+            (a0 - 0.09, b0 - 0.09, z - 0.12), (a1 + 0.09, b1 + 0.09, z + 0.16), commerce.GOLD
+        )
     where = kit.box_of((-3.3, 3.3), (-4.4, -3.9), (4.6, 5.3))
     return kit.reworded(parts, commerce.GOLD, "JEWELLER", taller=1.3, where=where)
