@@ -70,6 +70,7 @@ from railroads.ui.theme import (
     good_icon,
     rarity_rgba,
     tip,
+    window_size,
     window_top,
 )
 from railroads.words import counted, dollars, share_of, tonnes_text
@@ -270,7 +271,7 @@ class HelpWindow:
         imgui.set_next_window_pos(
             (display.x / 2, window_top()), imgui.Cond_.first_use_ever.value, (0.5, 0.0)
         )
-        imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.first_use_ever.value)
+        imgui.set_next_window_size(window_size(WINDOW_SIZE), imgui.Cond_.first_use_ever.value)
         title = f"{fa.ICON_FA_QUESTION_CIRCLE}  Buildings, goods and engines###help"
         expanded, self.open = begin_ornate(title)
         if expanded:

@@ -9,8 +9,10 @@ A `Train` gathers faces and saves them as one glTF model of two meshes: `body`, 
 
 from __future__ import annotations
 
+import json
 import math
 import random
+import struct
 import sys
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
@@ -53,6 +55,11 @@ Polish is for big bright copper, brass and steel, such as a dome, which mirror t
 through, for small panes such as a lamp's; a window can, so what is behind it has to be there."""
 SEE_THROUGH = {"window": 0.36}
 """How much of what lies behind them the finishes that let light through cover."""
+PICTURE = "picture:"
+"""How the finish of a face with a picture on it begins; what follows is the picture's name."""
+PICTURED = (0.6, 0.0)
+PICTURES = "../textures/goods/"
+"""Where the pictures lie, as seen from a model. Every model points at the same ones, so none is stored twice."""
 
 FONTS = {
     "block": "Arial Bold.ttf",
@@ -78,6 +85,8 @@ class Paint(NamedTuple):
     """The colour of what the paint lies on, and how much of it shows at each corner of a face, as `Train.worn` has it."""
     soft: bool = False
     """Whether a face runs smoothly into the soft ones beside it, however few of them go round, as in `Train.soft`."""
+    spots: tuple[tuple[float, float], ...] = ()
+    """Where on its picture each corner of a face lies, (0, 0) the picture's lower left, as `Train.picture` lays it on."""
 
     def shaded(self, by: float) -> Paint:
         """The same paint lighter (over 1) or darker."""
@@ -385,7 +394,9 @@ class Train:
         self.faces += [
             (
                 [Vector((p.x, -p.y, p.z)) for p in reversed(points)],
-                paint._replace(tints=paint.tints[::-1], bare=paint.bare[::-1]),
+                paint._replace(
+                    tints=paint.tints[::-1], bare=paint.bare[::-1], spots=paint.spots[::-1]
+                ),
                 fine,
             )
             for points, paint, fine in self.faces[start:]
@@ -1083,6 +1094,33 @@ class Train:
                         place(middle[0] + reading * p.x, middle[1] + p.y, at + way * proud)
                     )
                 self.face(points, colour, out)
+
+    def picture(
+        self,
+        name: str,
+        side: str,
+        outline: Sequence[tuple[float, float]],
+        at: float | Callable[[float, float], float],
+        box: tuple[float, float, float, float],
+        rgb: tuple[float, float, float] = (255, 255, 255),
+    ) -> None:
+        """A picture painted on a face, `textures/goods/NAME.webp`, cut to an outline in the face's plane and laid over the
+        `box` (u0, u1, v0, v1) there, the right way round on every side. `at` is where the face stands or, on a ribbed wall,
+        a function of the place on it. A colour other than white darkens it, as years on the line do."""
+        plane, way = FACES[side]
+        place = PLANES[plane]
+        reading = -1 if side in ("left", "back") else 1
+        u0, u1, v0, v1 = box
+        corners, spots = [], []
+        for u, v in outline:
+            deep = at(u, v) if callable(at) else at
+            corners.append(place(u, v, deep))
+            run = (u - u0) / (u1 - u0)
+            spots.append((run if reading > 0 else 1.0 - run, (v - v0) / (v1 - v0)))
+        if normal(corners).dot(place(0, 0, way) - place(0, 0, 0)) < 0:
+            corners.reverse()
+            spots.reverse()
+        self.face(corners, Paint(rgb, f"{PICTURE}{name}", spots=tuple(spots)))
 
     # Wheels and motion. Every wheel, crank and rod goes through these, so that they can be made to turn one day.
 
@@ -2091,10 +2129,29 @@ class Train:
             use_selection=True,
             export_apply=True,
         )
+        _hang(OUT / f"{name}.glb")
         size = " x ".join(f"{b - a:.2f}" for a, b in zip(low, high, strict=True))
         print(
             f"KIT {name}: {size} m, x {low[0]:.2f} to {high[0]:.2f}, triangles {', '.join(counts)}"
         )
+
+    def shown(self, corners: list[Vector], paint: Paint) -> list[tuple[float, ...]]:
+        """The colour of a face at each of its corners as it is seen: worn, tinted and dirty."""
+        way = normal(corners)
+        tinted = paint.tints or [1.0] * len(corners)
+        bared = paint.bare or [0.0] * len(corners)
+        out = []
+        for p, tint, bare in zip(corners, tinted, bared, strict=True):
+            rgb = paint.rgb
+            if paint.under and bare:
+                rgb = tuple(c + (d - c) * bare for c, d in zip(rgb, paint.under, strict=True))
+            rgb = tuple(c * tint for c in rgb)
+            out.append(self._grime(p, way, rgb) if self._grime else rgb)
+        return out
+
+    def _told(self, corners: list[Vector], paint: Paint) -> list[float]:
+        """What a model keeps of a face's colour at each of its corners, four numbers a corner: the colour itself."""
+        return [c for rgb in self.shown(corners, paint) for c in (*(_linear(c) for c in rgb), 1.0)]
 
     def _mesh(self, name: str, faces: list[tuple[list[Vector], Paint, bool]]) -> None:
         finishes = sorted({paint.finish for _, paint, _ in faces})
@@ -2103,16 +2160,7 @@ class Train:
         for corners, paint, _ in faces:
             polys.append(range(len(points), len(points) + len(corners)))
             points += corners
-            way = normal(corners)
-            tinted = paint.tints or [1.0] * len(corners)
-            bared = paint.bare or [0.0] * len(corners)
-            for p, tint, bare in zip(corners, tinted, bared, strict=True):
-                rgb = paint.rgb
-                if paint.under and bare:
-                    rgb = tuple(c + (d - c) * bare for c, d in zip(rgb, paint.under, strict=True))
-                rgb = tuple(c * tint for c in rgb)
-                rgb = self._grime(p, way, rgb) if self._grime else rgb
-                tints += [*(_linear(c) for c in rgb), 1.0]
+            tints += self._told(corners, paint)
         mesh.from_pydata(points, [], polys)
         for finish in finishes:
             mesh.materials.append(_material(finish))
@@ -2120,6 +2168,14 @@ class Train:
             "material_index", [finishes.index(paint.finish) for _, paint, _ in faces]
         )
         mesh.color_attributes.new("Color", "FLOAT_COLOR", "CORNER").data.foreach_set("color", tints)
+        if any(paint.spots for _, paint, _ in faces):
+            lies = [
+                c
+                for corners, paint, _ in faces
+                for spot in (paint.spots or [(0.0, 0.0)] * len(corners))
+                for c in spot
+            ]
+            mesh.uv_layers.new(name="Picture").data.foreach_set("uv", lies)
         mesh.attributes.new("soft", "INT", "FACE").data.foreach_set(
             "value", [int(paint.soft) for _, paint, _ in faces]
         )
@@ -2204,11 +2260,33 @@ def _material(finish: str) -> bpy.types.Material:
     colour = nodes.new("ShaderNodeVertexColor")
     colour.layer_name = "Color"
     material.node_tree.links.new(colour.outputs["Color"], surface.inputs["Base Color"])
-    surface.inputs["Roughness"].default_value, surface.inputs["Metallic"].default_value = FINISHES[
-        finish
-    ]
+    surface.inputs["Roughness"].default_value, surface.inputs["Metallic"].default_value = (
+        PICTURED if finish.startswith(PICTURE) else FINISHES[finish]
+    )
     surface.inputs["Alpha"].default_value = SEE_THROUGH.get(finish, 1.0)
     return material
+
+
+def _hang(path: Path) -> None:
+    """Names in a written model the picture of each of its finishes that has one. A picture stays a file of its own, which
+    the exporter can't leave it."""
+    data = path.read_bytes()
+    long = struct.unpack_from("<I", data, 12)[0]
+    told, rest = json.loads(data[20 : 20 + long]), data[20 + long :]
+    pictured = [m for m in told.get("materials", []) if m["name"].startswith(f"train_{PICTURE}")]
+    if not pictured:
+        return
+    told["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071}]
+    told["images"] = [
+        {"uri": f"{PICTURES}{m['name'].removeprefix(f'train_{PICTURE}')}.webp"} for m in pictured
+    ]
+    told["textures"] = [{"sampler": 0, "source": i} for i in range(len(pictured))]
+    for i, material in enumerate(pictured):
+        material.setdefault("pbrMetallicRoughness", {})["baseColorTexture"] = {"index": i}
+    text = json.dumps(told, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    head = struct.pack("<4sII", b"glTF", 2, 20 + len(text) + len(rest))
+    path.write_bytes(head + struct.pack("<I4s", len(text), b"JSON") + text + rest)
 
 
 def _glyphs(

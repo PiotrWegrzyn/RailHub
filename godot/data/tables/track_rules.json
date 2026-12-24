@@ -1,0 +1,12 @@
+{
+"TrackBed":[["GROUND","ground",0],["BRIDGE","bridge",1],["TUNNEL","tunnel",2]],
+"NO_TRACK":{"can_build":false,"cost_factor":"inf","speed_factor":0.0,"price_factor":0.0,"burn_factor":1.0},
+"RELIEF_RULES":{"flat":{"can_build":true,"cost_factor":1.0,"speed_factor":1.0,"price_factor":1.0,"burn_factor":1.0},"hills":{"can_build":true,"cost_factor":2.0,"speed_factor":0.7,"price_factor":1.5,"burn_factor":1.5},"mountains":{"can_build":false,"cost_factor":"inf","speed_factor":0.0,"price_factor":0.0,"burn_factor":1.0}},
+"TUNNEL_RULES":{"can_build":true,"cost_factor":8.0,"speed_factor":0.8,"price_factor":70.0,"burn_factor":1.0},
+"Bridge":[["WOOD","wood",0],["STONE","stone",1],["STEEL","steel",2],["CONCRETE","concrete",3]],
+"BRIDGES":{"wood":{"name":"wooden","tracks":1,"price_factor":25.0,"speed_factor":0.3,"over_track":false,"electric":false,"maglev":false},"stone":{"name":"stone","tracks":2,"price_factor":50.0,"speed_factor":0.4,"over_track":false,"electric":false,"maglev":false},"steel":{"name":"steel","tracks":4,"price_factor":75.0,"speed_factor":0.8,"over_track":true,"electric":true,"maglev":false},"concrete":{"name":"concrete","tracks":4,"price_factor":125.0,"speed_factor":1.0,"over_track":true,"electric":true,"maglev":true}},
+"RAMP_RULES":{"can_build":true,"cost_factor":2.0,"speed_factor":0.7,"price_factor":1.5,"burn_factor":1.0},
+"RAMP_PRICE_FACTOR":1.0,
+"STREAM_FACTOR":2.0,
+"BRIDGE_RULES":{"wood":{"can_build":true,"cost_factor":5.0,"speed_factor":0.3,"price_factor":25.0,"burn_factor":1.0},"stone":{"can_build":true,"cost_factor":5.0,"speed_factor":0.4,"price_factor":50.0,"burn_factor":1.0},"steel":{"can_build":true,"cost_factor":5.0,"speed_factor":0.8,"price_factor":75.0,"burn_factor":1.0},"concrete":{"can_build":true,"cost_factor":5.0,"speed_factor":1.0,"price_factor":125.0,"burn_factor":1.0}}
+}

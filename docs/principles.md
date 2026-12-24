@@ -514,9 +514,14 @@ The ideas every change to the game should follow.
   beds of vegetables, fruit trees, wells, beehives, washing and a pond inside a fence of their
   own, in parks walks, old trees and a bandstand, on squares cafes, kiosks and limes, and on
   markets stalls, each a model after a real one, with people of the age at work and at rest among
-  them. No cell has the same corner twice, cells beside each other differ, and a cell has one
-  grand thing at most, such as a fountain, a market hall or a bandstand. Nothing there hides a
-  building of its cell or turns its back to the viewer.
+  them. Most of it is plain, so that what is striking stays rare: long grass under two trees, one
+  crop from end to end, a cow at grass, a hedge and a bench, and on squares lawns, strips of grass
+  and rows of trees rather than bare paving. In some cells a fence parts one garden from the next.
+  It goes with the age as the roads do: hay carts and pigsties give way to garages, greenhouses,
+  lawns with a paddling pool, playgrounds, car parks and bus stops. No cell has the same corner
+  twice, cells beside each other differ, and a cell has one grand thing at most, such as a
+  fountain, a market hall or a bandstand. Nothing there hides a building of its cell or turns its
+  back to the viewer.
 - The roads of a town are laid stone by stone, as sharp as its buildings: setts in courses across
   them between kerbs. Where a minor river runs under one, it crosses on a low stone bridge.
 - Villages and towns are alive, and their roads tell where and when one is: who walks them, what
@@ -649,6 +654,10 @@ The ideas every change to the game should follow.
 - Choosing a cargo shows only what the station has, without scrolling, and what the next stop
   needs.
 - A window shows no numbers that tell the player nothing at that moment.
+- The bar along the top holds what is looked at all the time: the date and the speeds at its left,
+  the company's money, larger than anything else, on a board in its middle, and at its right the
+  buttons opening windows, with their names where there is room. What works the map stands at the
+  minimap, and what is wanted only now and then in one menu in the corner.
 - A pause always shows, readably, at the top in the middle of the screen.
 - The game says why something stands still: a train waiting for a way says so.
 - Windows are furniture of the layout's control room, in one palette: fluted walnut (#4E3324)

@@ -586,7 +586,7 @@ def flatten(t: Train) -> None:
                 cut, three = cut[::-1], three[::-1]
             told = {
                 k: tuple(getattr(paint, k)[i] for i in cut)
-                for k in ("tints", "bare")
+                for k in ("tints", "bare", "spots")
                 if getattr(paint, k)
             }
             faces.append((three, paint._replace(**told), fine))

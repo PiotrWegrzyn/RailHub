@@ -1,0 +1,18 @@
+{
+"NOVELTIES_PER_GAME":[2,3],
+"RAILWAY_WORKS_PER_GAME":[2,3],
+"RAILWAY_WORKS_YEAR":1855,
+"YEARLY_CHANCE":0.15,
+"OLYMPIC_CHANCE":0.05,
+"MOST_OLYMPIC_CHANCE":0.5,
+"PAST_OLYMPIC_YEARS":[1896,1900,1904,1908,1912,1920,1924,1928,1932,1936,1948,1952,1956,1960,1964,1968,1972,1976,1980,1984,1988,1992,1996,2000,2004,2008,2012,2016,2021],
+"FUTURE_OLYMPICS":2024,
+"TOWN_STEPS":8,
+"HOSTS_APART":10,
+"STATION_PULL":5.0,
+"STATION_REACH":3,
+"NEAR_MILITARY":20.0,
+"MILITARY_STEPS":10,
+"SPACE_CENTER_TRIES":200,
+"NOVELTIES":[{"kind":"royal palace","from_year":1850,"until_year":null,"where":"by the biggest town","least":null},{"kind":"salt mine cathedral","from_year":1850,"until_year":null,"where":"in hills or mountains","least":null},{"kind":"spa resort","from_year":1850,"until_year":null,"where":"in hills beside a river or a lake","least":null},{"kind":"World's Fair hall","from_year":1880,"until_year":1940,"where":"by the biggest town, once it is a metropolis (100 population points nearby)","least":100},{"kind":"film studio","from_year":1920,"until_year":null,"where":"by the biggest town, once it is a metropolis (100 population points nearby)","least":100},{"kind":"amusement park","from_year":1950,"until_year":null,"where":"by the biggest town, once it is a metropolis (100 population points nearby)","least":100},{"kind":"space center","from_year":1960,"until_year":null,"where":"on flat land","least":null},{"kind":"Pear Company headquarters","from_year":1980,"until_year":null,"where":"by a skyscraper","least":null},{"kind":"battery gigafactory","from_year":2030,"until_year":null,"where":"by the biggest town, once it is a metropolis (100 population points nearby)","least":100}]
+}

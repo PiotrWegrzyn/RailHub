@@ -564,12 +564,18 @@ def _construction_name(construction: Construction, constructions: Constructions)
             return f"{construction.width.name.lower()}{kind} track{bed}"
 
 
-def draw_status(draw_list: imgui.ImDrawList, top_left: Vec2, bottom_right: Vec2, text: str) -> Vec2:
+def draw_status(
+    draw_list: imgui.ImDrawList,
+    top_left: Vec2,
+    bottom_right: Vec2,
+    text: str,
+    end: float = math.inf,
+) -> Vec2:
     """The status text on a strip of walnut along the top of the map, running on to more lines where it
-    is wider than the map leaves room for beside the compass; returns where the space below it
-    starts."""
+    is wider than there is room for before `end` and beside the compass; returns where the space
+    below it starts."""
     x, y = top_left[0] + STATUS_MARGIN, top_left[1] + STATUS_MARGIN
-    room = max(40.0, bottom_right[0] - STATUS_COMPASS_ROOM - x - 2 * STATUS_PADDING)
+    room = max(40.0, min(bottom_right[0] - STATUS_COMPASS_ROOM, end) - x - 2 * STATUS_PADDING)
     size = imgui.calc_text_size(text, wrap_width=room)
     right = x + size.x + 2 * STATUS_PADDING
     kit.wood_rect(draw_list, (x, y), (right, y + size.y + 2 * STATUS_PADDING * 0.6), 6.0, fill=True)

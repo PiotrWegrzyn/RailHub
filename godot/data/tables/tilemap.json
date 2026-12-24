@@ -1,0 +1,10 @@
+{
+"FORMAT_VERSION":3,
+"LAYERS":["terrain","vegetation","temperature","height_m","relief","stream"],
+"START_SHARE":0.25,
+"REFERENCE_LAND":121000,
+"Terrain":[["LAND","land",0],["SEA","sea",1],["LAKE","lake",2],["RIVER","river",3]],
+"Vegetation":[["BARREN","barren",0],["GRASS","grass",1],["FOREST","forest",2]],
+"Temperature":[["COLD","cold",0],["NORMAL","normal",1],["HOT","hot",2]],
+"Relief":[["FLAT","flat",0],["HILLS","hills",1],["MOUNTAINS","mountains",2]]
+}

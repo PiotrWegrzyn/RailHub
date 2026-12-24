@@ -1,0 +1,14 @@
+{
+"SAND_TOWER_PICKUP":0.5,
+"REACH":2,
+"DELIVERED_SHARE":0.5,
+"PRICE_MONTHS":12,
+"BY_SHED":["sand tower"],
+"PLACED":["engine shed"],
+"USES":{"engine shed":["coal",15.0],"sand tower":["sand",4.5],"post office":["paper",3.0],"refreshment room":["coffee",2.0],"cattle pens":["wheat",10.0]},
+"LEVEL":{"engine shed":3,"sand tower":1,"post office":1,"refreshment room":1,"cattle pens":1},
+"SHED_STALLS":3,
+"SHED_PRICES":[200000.0,800000.0],
+"SHED_LEVELS":3,
+"PAYS_MORE":{"post office":[["mail"],1.5],"refreshment room":[["passengers"],1.25],"cattle pens":[["cattle","chickens","pigs","sheep"],1.3]}
+}

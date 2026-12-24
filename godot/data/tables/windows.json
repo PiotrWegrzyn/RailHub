@@ -1,0 +1,1012 @@
+{
+"SHOWN_AMOUNT": 0.5,
+"LEAST_MADE": 30.0,
+"LEAST_WANTED": 0.5,
+"WANTED_LEFT": 0.5,
+"WATER_BIOMES": {
+"sea": "sea",
+"lake": "lake",
+"river": "river"
+},
+"LAND_BIOMES": {
+"cold|barren": "tundra",
+"cold|grass": "tundra",
+"cold|forest": "taiga",
+"normal|barren": "badlands",
+"normal|grass": "grassland",
+"normal|forest": "forest",
+"hot|barren": "desert",
+"hot|grass": "savanna",
+"hot|forest": "jungle"
+},
+"COACHES": [
+"shinkansen",
+"tgv",
+"n700",
+"hst",
+"impuls",
+"budd_rdc",
+"lint",
+"flirt"
+],
+"COACHES_FROM": 5,
+"LIVERIES": {
+"sm42": [
+[
+"yellow",
+0.25
+]
+],
+"kiha40": [
+[
+"ribbons",
+0.3333333333333333
+],
+[
+"cream",
+0.3333333333333333
+]
+],
+"general": [
+[
+"jupiter",
+0.5
+]
+],
+"n700": [
+[
+"pink",
+0.25
+]
+]
+},
+"TRAIN_COUPLING": 0.5760000000000001,
+"TRAIN_PARTS": {
+"penydarren": {
+"parts": [
+[
+"engine",
+2.98
+],
+[
+"tender",
+1.474
+]
+],
+"chimney": [
+-2.097,
+3.66
+]
+},
+"catch_me": {
+"parts": [
+[
+"engine",
+3.012
+]
+],
+"chimney": [
+1.07,
+3.95
+]
+},
+"salamanca": {
+"parts": [
+[
+"engine",
+3.902
+]
+],
+"chimney": [
+1.863,
+4.23
+]
+},
+"puffing_billy": {
+"parts": [
+[
+"engine",
+3.159
+],
+[
+"tender",
+2.684
+]
+],
+"chimney": [
+-2.226,
+4.5
+]
+},
+"locomotion": {
+"parts": [
+[
+"engine",
+3.433
+],
+[
+"tender",
+2.684
+]
+],
+"chimney": [
+1.577,
+3.95
+]
+},
+"rocket": {
+"parts": [
+[
+"engine",
+3.494
+],
+[
+"tender",
+2.334
+]
+],
+"chimney": [
+1.289,
+4.4
+]
+},
+"lion": {
+"parts": [
+[
+"engine",
+5.924
+],
+[
+"tender",
+3.554
+]
+],
+"chimney": [
+2.496,
+4.032
+]
+},
+"novelty": {
+"parts": [
+[
+"engine",
+4.012
+]
+],
+"chimney": [
+-1.97,
+2.72
+]
+},
+"adler": {
+"parts": [
+[
+"engine",
+3.741
+],
+[
+"tender",
+2.944
+]
+],
+"chimney": [
+1.337,
+3.82
+]
+},
+"coppernob": {
+"parts": [
+[
+"engine",
+6.455
+],
+[
+"tender",
+4.27
+]
+],
+"chimney": [
+2.213,
+3.99
+]
+},
+"met_a": {
+"parts": [
+[
+"engine",
+9.912
+]
+],
+"chimney": [
+3.462,
+3.924
+]
+},
+"prussian_t3": {
+"parts": [
+[
+"engine",
+7.844
+]
+],
+"chimney": [
+2.692,
+3.578
+]
+},
+"lbscr_e2": {
+"parts": [
+[
+"engine",
+9.582
+]
+],
+"chimney": [
+3.375,
+3.889
+]
+},
+"pannier": {
+"parts": [
+[
+"engine",
+9.556
+]
+],
+"chimney": [
+3.528,
+3.828
+]
+},
+"ge44": {
+"parts": [
+[
+"engine",
+10.016
+]
+],
+"chimney": null
+},
+"class08": {
+"parts": [
+[
+"engine",
+8.444
+]
+],
+"chimney": null
+},
+"sm42": {
+"parts": [
+[
+"engine",
+13.764
+]
+],
+"chimney": null
+},
+"de10": {
+"parts": [
+[
+"engine",
+13.696
+]
+],
+"chimney": null
+},
+"mp15": {
+"parts": [
+[
+"engine",
+14.496
+]
+],
+"chimney": null
+},
+"df7": {
+"parts": [
+[
+"engine",
+18.376
+]
+],
+"chimney": null
+},
+"dg6": {
+"parts": [
+[
+"engine",
+13.764
+]
+],
+"chimney": null
+},
+"railmotor": {
+"parts": [
+[
+"engine",
+18.82
+]
+],
+"chimney": [
+5.944,
+4.1
+]
+},
+"red_car": {
+"parts": [
+[
+"engine",
+12.044
+]
+],
+"chimney": null
+},
+"aec_railcar": {
+"parts": [
+[
+"engine",
+19.504
+]
+],
+"chimney": null
+},
+"et167": {
+"parts": [
+[
+"engine",
+17.204
+],
+[
+"tail",
+17.204
+]
+],
+"chimney": null
+},
+"vt98": {
+"parts": [
+[
+"engine",
+13.444
+],
+[
+"tail",
+13.444
+]
+],
+"chimney": null
+},
+"budd_rdc": {
+"parts": [
+[
+"engine",
+21.456
+]
+],
+"chimney": null
+},
+"en57": {
+"parts": [
+[
+"engine",
+21.654
+],
+[
+"unit",
+20.024
+],
+[
+"tail",
+21.654
+]
+],
+"chimney": null
+},
+"kiha40": {
+"parts": [
+[
+"engine",
+21.016
+],
+[
+"unit",
+12.874
+],
+[
+"tail",
+21.016
+]
+],
+"chimney": null
+},
+"lint": {
+"parts": [
+[
+"engine",
+20.378
+],
+[
+"tail",
+20.378
+]
+],
+"chimney": null
+},
+"flirt": {
+"parts": [
+[
+"engine",
+20.514
+],
+[
+"tail",
+20.514
+]
+],
+"chimney": null
+},
+"impuls": {
+"parts": [
+[
+"engine",
+21.054
+],
+[
+"tail",
+21.054
+]
+],
+"chimney": null
+},
+"planet": {
+"parts": [
+[
+"engine",
+4.849
+],
+[
+"tender",
+3.004
+]
+],
+"chimney": [
+1.295,
+4.24
+]
+},
+"general": {
+"parts": [
+[
+"engine",
+9.084
+],
+[
+"tender",
+5.434
+]
+],
+"chimney": [
+1.46,
+3.92
+]
+},
+"midland_158a": {
+"parts": [
+[
+"engine",
+7.631
+],
+[
+"tender",
+6.792
+]
+],
+"chimney": [
+2.681,
+3.857
+]
+},
+"gladstone": {
+"parts": [
+[
+"engine",
+7.833
+],
+[
+"tender",
+6.943
+]
+],
+"chimney": [
+2.396,
+3.99
+]
+},
+"sierra3": {
+"parts": [
+[
+"engine",
+9.599
+],
+[
+"tender",
+6.39
+]
+],
+"chimney": [
+2.923,
+4.43
+]
+},
+"gwr_4300": {
+"parts": [
+[
+"engine",
+10.784
+],
+[
+"tender",
+6.335
+]
+],
+"chimney": [
+3.503,
+4.009
+]
+},
+"flying_scotsman": {
+"parts": [
+[
+"engine",
+13.749
+],
+[
+"tender",
+6.749
+]
+],
+"chimney": [
+4.216,
+4.223
+]
+},
+"ae36": {
+"parts": [
+[
+"engine",
+13.566
+]
+],
+"chimney": null
+},
+"p5a": {
+"parts": [
+[
+"engine",
+18.666
+]
+],
+"chimney": null
+},
+"sncf_141r": {
+"parts": [
+[
+"engine",
+13.604
+],
+[
+"tender",
+8.194
+]
+],
+"chimney": [
+5.176,
+4.696
+]
+},
+"f7": {
+"parts": [
+[
+"engine",
+15.096
+]
+],
+"chimney": null
+},
+"eu07": {
+"parts": [
+[
+"engine",
+15.474
+]
+],
+"chimney": null
+},
+"su46": {
+"parts": [
+[
+"engine",
+18.514
+]
+],
+"chimney": null
+},
+"e60": {
+"parts": [
+[
+"engine",
+21.266
+]
+],
+"chimney": null
+},
+"db103": {
+"parts": [
+[
+"engine",
+19.02
+]
+],
+"chimney": null
+},
+"db101": {
+"parts": [
+[
+"engine",
+18.604
+]
+],
+"chimney": null
+},
+"eurorunner": {
+"parts": [
+[
+"engine",
+18.794
+]
+],
+"chimney": null
+},
+"eu44": {
+"parts": [
+[
+"engine",
+19.106
+]
+],
+"chimney": null
+},
+"dx_goods": {
+"parts": [
+[
+"engine",
+7.208
+],
+[
+"tender",
+5.874
+]
+],
+"chimney": [
+2.179,
+3.9
+]
+},
+"empire": {
+"parts": [
+[
+"engine",
+8.974
+],
+[
+"tender",
+5.314
+]
+],
+"chimney": [
+1.44,
+4.46
+]
+},
+"consolidation": {
+"parts": [
+[
+"engine",
+10.178
+],
+[
+"tender",
+5.589
+]
+],
+"chimney": [
+3.709,
+3.283
+]
+},
+"old_maud": {
+"parts": [
+[
+"engine",
+15.233
+],
+[
+"tender",
+8.127
+]
+],
+"chimney": [
+4.301,
+4.702
+]
+},
+"ty2": {
+"parts": [
+[
+"engine",
+13.576
+],
+[
+"tender",
+8.162
+]
+],
+"chimney": [
+4.107,
+4.462
+]
+},
+"big_boy": {
+"parts": [
+[
+"engine",
+25.812
+],
+[
+"tender",
+13.359
+]
+],
+"chimney": [
+7.387,
+4.925
+]
+},
+"sd24": {
+"parts": [
+[
+"engine",
+18.256
+]
+],
+"chimney": null
+},
+"gtel": {
+"parts": [
+[
+"engine",
+20.726
+],
+[
+"unit",
+20.696
+],
+[
+"unit",
+10.756
+]
+],
+"chimney": null
+},
+"et22": {
+"parts": [
+[
+"engine",
+18.78
+]
+],
+"chimney": null
+},
+"centennial": {
+"parts": [
+[
+"engine",
+30.016
+]
+],
+"chimney": null
+},
+"ac6000cw": {
+"parts": [
+[
+"engine",
+22.776
+]
+],
+"chimney": null
+},
+"iore": {
+"parts": [
+[
+"engine",
+21.775
+],
+[
+"unit",
+21.775
+]
+],
+"chimney": null
+},
+"sd70ace_t4": {
+"parts": [
+[
+"engine",
+22.976
+]
+],
+"chimney": null
+},
+"shen24": {
+"parts": [
+[
+"engine",
+17.277
+],
+[
+"unit",
+17.288
+],
+[
+"unit",
+17.288
+],
+[
+"unit",
+17.288
+],
+[
+"unit",
+17.288
+],
+[
+"unit",
+17.277
+]
+],
+"chimney": null
+},
+"stirling": {
+"parts": [
+[
+"engine",
+8.749
+],
+[
+"tender",
+6.192
+]
+],
+"chimney": [
+2.375,
+4.07
+]
+},
+"gcr_8b": {
+"parts": [
+[
+"engine",
+11.719
+],
+[
+"tender",
+6.088
+]
+],
+"chimney": [
+3.364,
+4.07
+]
+},
+"a4": {
+"parts": [
+[
+"engine",
+14.175
+],
+[
+"tender",
+7.849
+]
+],
+"chimney": [
+4.216,
+4.181
+]
+},
+"gg1": {
+"parts": [
+[
+"engine",
+24.266
+]
+],
+"chimney": null
+},
+"e8": {
+"parts": [
+[
+"engine",
+21.546
+]
+],
+"chimney": null
+},
+"shinkansen": {
+"parts": [
+[
+"engine",
+24.427
+],
+[
+"tail",
+24.427
+]
+],
+"chimney": null
+},
+"hst": {
+"parts": [
+[
+"engine",
+17.408
+],
+[
+"tail",
+17.408
+]
+],
+"chimney": null
+},
+"tgv": {
+"parts": [
+[
+"engine",
+21.859
+],
+[
+"tail",
+21.859
+]
+],
+"chimney": null
+},
+"n700": {
+"parts": [
+[
+"engine",
+26.954
+],
+[
+"tail",
+26.954
+]
+],
+"chimney": null
+},
+"transrapid": {
+"parts": [
+[
+"engine",
+26.123
+],
+[
+"tail",
+26.123
+]
+],
+"chimney": null
+}
+}
+}

@@ -86,6 +86,10 @@ var train_names := PackedStringArray()
 const Trains := preload("res://trains.gd")
 var train_time := -1.0
 var moving: Trains = null
+var semaphores: Node3D = null
+## Which set of trains runs, `--trains=N`: there are more engines than the line has room for (train_sets.gd).
+const TrainSets := preload("res://train_sets.gd")
+var train_set := TrainSets.TODAY
 var train_flipped := false
 var train_size := 16.0
 var train_at := Vector3.ZERO
@@ -179,6 +183,8 @@ func _ready() -> void:
 			layout_path = arg.substr(9)
 		elif arg.begins_with("--train="):
 			train_names = arg.substr(8).split(",")
+		elif arg.begins_with("--trains="):
+			train_set = int(arg.substr(9))
 		elif arg == "--flip":
 			train_flipped = true
 		elif arg.begins_with("--size="):
@@ -275,15 +281,7 @@ func _ready() -> void:
 		for stop: Array in stops:
 			_place(stop[0], stop[1] + Basis(Vector3.UP, stop[2]) * Vector3(0, 0, -7.6), stop[2])
 		if not lines.is_empty():
-			if train_names.is_empty() and (shot == "" or train_time >= 0.0):
-				moving = Trains.new()
-				add_child(moving)
-			_layout_trains(lines)
-			if moving != null:
-				moving.start(self, track, stops, cm)
-				moving.run_for(maxf(train_time, 0.0))
-				moving.running = shot == "" or bench or OS.has_feature("movie")
-			_stand_signals(track, lines)
+			_run_trains(track, lines)
 	elif squares:
 		_fine_town()
 		_place("station_1850", station_at + Basis(Vector3.UP, station_yaw) * Vector3(0, 0, -7.6), station_yaw)
@@ -325,6 +323,8 @@ func _ready() -> void:
 		_window()
 	if shot == "" and not scaled:
 		add_child(preload("res://quality_panel.gd").new(quality))
+	if shot == "" and moving != null:
+		add_child(TrainSets.new(self, _run_trains.bind(track, lines)))
 	if bench:
 		_bench()
 	elif shot != "" and not OS.has_feature("movie"):
@@ -2466,10 +2466,36 @@ func _stop_cells(stop: Array) -> Array:
 	return cells
 
 
+## Sets the trains of the picked set off, in place of any that ran before, with the semaphores they need, and lets go of the
+## engines no train has any more.
+func _run_trains(track: Node3D, lines: Array[Curve3D]) -> void:
+	for old: Node in [moving, semaphores]:
+		if old != null:
+			old.free()
+	moving = null
+	semaphores = null
+	for key: String in meshes.keys():
+		if key.get_slice("_", 0) in ["eng", "tnd", "unit", "tail"]:
+			meshes.erase(key)
+	if train_names.is_empty() and (shot == "" or train_time >= 0.0 or train_set != TrainSets.TODAY):
+		moving = Trains.new()
+		add_child(moving)
+	_layout_trains(lines)
+	if moving != null:
+		moving.start(self, track, stops, cm)
+		moving.run_for(maxf(train_time, 0.0))
+		moving.running = shot == "" or bench or OS.has_feature("movie")
+	_stand_signals(track, lines)
+	get_tree().set_group("fine", "visible", fine_shown)
+
+
 ## The trains of the first years on the line: expresses and locals standing at the stations or running
 ## between them, goods trains out on the main line and the American train on the branch.
 func _layout_trains(lines: Array[Curve3D]) -> void:
 	layout_tracks = lines
+	if train_names.is_empty() and train_set != TrainSets.TODAY:
+		TrainSets.send(self, train_set)
+		return
 	var near := lines[0]
 	var far := lines[1]
 	var at := func(x_cells: float) -> float:
@@ -2513,9 +2539,9 @@ func _stand_signals(track: Node3D, lines: Array[Curve3D]) -> void:
 		_layout_trains(lines)
 		moving.start(self, track, stops, cm)
 		moving.running = false
-	var signals := preload("res://signals.gd").new()
-	add_child(signals)
-	signals.stand(self, moving, stops)
+	semaphores = preload("res://signals.gd").new()
+	add_child(semaphores)
+	semaphores.stand(self, moving, stops)
 	if trains == null:
 		moving.free()
 		moving = null

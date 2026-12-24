@@ -1,0 +1,7 @@
+{
+"EARLIEST_START_YEAR":1804,
+"START_REGION":{"west":-180.0,"east":180.0,"south":-55.0,"north":65.0,"min_land_share":0.6},
+"MAP_WIDTH_KM":537.0,
+"MAP_HEIGHT_KM":537.0,
+"START_DAY":30
+}

@@ -1,0 +1,4 @@
+{
+"WHOLE_WORLD":{"west":-180.0,"east":180.0,"south":-90.0,"north":90.0,"mid_lat":null},
+"LAND_CHECK_KM_PER_CELL":20.0
+}

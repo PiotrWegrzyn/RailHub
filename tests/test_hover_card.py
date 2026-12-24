@@ -87,6 +87,15 @@ def test_a_status_too_long_for_the_map_runs_on_to_more_lines_short_of_the_compas
     assert below[1] > short[1]
 
 
+def test_a_status_runs_on_to_more_lines_where_the_board_with_the_money_begins(frame: None) -> None:
+    draw_list, text = imgui.get_window_draw_list(), f"Zoom 5/8. River. {map_overlays.MOODS_LEGEND}"
+    free = map_overlays.draw_status(draw_list, (0, 0), (1000, 700), text)
+
+    beside_the_board = map_overlays.draw_status(draw_list, (0, 0), (1000, 700), text, end=300)
+
+    assert beside_the_board[1] > free[1]
+
+
 def test_a_station_preview_names_each_kind_of_building_with_the_points_it_gives(
     frame: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
