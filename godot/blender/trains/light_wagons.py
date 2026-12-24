@@ -8,7 +8,7 @@ wears and how light, worn and dusty it is at its corners.
 
 The coaches are here too, each a kind of its own: nothing is shared but by the full and the empty one.
 
-Run with a folder and kinds after it: `-- OUT open_5 wooden_3`, or nothing for all. `godot/blender/pack_wagons.gd` makes the
+Run with a folder and kinds after it: `-- OUT open_5 wooden_3`, or nothing for all. `godot/blender/pack_wagons/` makes the
 game's files of what this writes: for every kind `KIND.json` and `KIND.bin`.
 """
 
