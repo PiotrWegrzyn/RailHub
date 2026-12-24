@@ -171,7 +171,7 @@ func _buildings() -> Array:
 			continue
 		if each.group != group:
 			group = each.group
-			rows.append({"look": "head", "words": group, "columns": [[300, "Makes a month"], [300, "Wants a month", HelpList.WANTS]]})
+			rows.append({"look": "head", "words": group, "columns": [[300, "Supply a month"], [300, "Demand a month", HelpList.WANTS]]})
 		rows.append({"look": "building", "told": each, "names": [each.kind]})
 	return rows
 
@@ -195,7 +195,7 @@ func _goods() -> Array:
 	var rows: Array = [{"look": "note", "words": [told().goods.note]}]
 	var found: Array = told().goods.rows.filter(func(each: Dictionary) -> bool: return _fits([each.good] + each.needs + each.made_by + each.wanted_by))
 	if not found.is_empty():
-		rows.append({"look": "head", "words": "Good", "columns": [[190, "Price, freight"], [296, "Made by"], [296, "Wanted by", HelpList.WANTED]]})
+		rows.append({"look": "head", "words": "Good", "columns": [[190, "Price, freight"], [296, "Supplied by"], [296, "Demanded by", HelpList.WANTED]]})
 	rows.append_array(found.map(func(each: Dictionary) -> Dictionary: return {"look": "good", "told": each, "names": [each.good]}))
 	return rows
 
