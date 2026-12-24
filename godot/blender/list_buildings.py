@@ -5,7 +5,9 @@
 writes `godot/models/buildings.json`: `models`, the looks of each kind by the kind's name; `steads`, by the kind of farm, its
 farmstead as `model` (and `mild`, the one it has where it is not hot), where the middle of its yard lies from the cell's as `at`
 (x, z) and how far its buildings reach round where they stand there as `feet` (x, z and reach), all in metres and by the
-model's name. Only what there is a model of is listed."""
+model's name; and `ports`, by the kind of port, the model of it for each way the water may lie from it as `facing`, against the
+clock from the way x runs, the `quay` along a side with water past it and the `corner` between two such, both made for the side
+x runs to and the corner clockwise from it. Only what there is a model of is listed."""
 
 import json
 import math
@@ -14,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from railroads.sim.constructions import BUILDING_RULES, CELL_SPACE, BuildingKind
+from railroads.sim.constructions import BUILDING_RULES, CELL_SPACE, PORT_KINDS, BuildingKind
 from railroads.ui.pixel.ground_palette import FIELD_KINDS, HERD_KINDS
 from railroads.ui.pixel.scenery import BUILDING_SPRITES, VARIED_SPRITES
 
@@ -26,10 +28,21 @@ BACK = math.radians(150)
 """Which corner that is, against the clock from the way x runs."""
 WHOLE = {*HERD_KINDS, BuildingKind.MINK_FARM}
 """Farms whose model fills their cell, animals and all."""
-HOMES = {BuildingKind.HOUSE, BuildingKind.TENEMENT, BuildingKind.FLATS}
-"""Homes were drawn anew (`build_homes.py`, `build_blocks.py`)."""
-NEW = ("club", "juice works", "big juice works", "mega juice works")
-"""Kinds the game has got since this branch was cut."""
+ANEW = {
+    BuildingKind.HOUSE,
+    BuildingKind.TENEMENT,
+    BuildingKind.FLATS,
+    BuildingKind.FARM,
+    BuildingKind.ORCHARD,
+}
+"""Homes, wheat farms and orchards were drawn anew for the look trial (`build_homes.py`, `build_blocks.py`, `build_farms.py`)."""
+NEW = {
+    "club": "tavern",
+    "juice works": "winery",
+    "big juice works": "big_winery",
+    "mega juice works": "mega_winery",
+}
+"""Kinds the game has got since this tool's own copy of it was cut, and what the old game shows for them."""
 
 
 def solid(name: str) -> np.ndarray:
@@ -70,9 +83,18 @@ def feet(name: str, many: int = 4) -> list[list[float]]:
 
 def main() -> None:
     there = {path.stem for path in MODELS.glob("*.glb")}
-    models, steads = {}, {}
+    models, steads, ports = {}, {}, {}
+    for kind in PORT_KINDS:
+        name = BUILDING_SPRITES[kind]
+        facing = {str(way): f"{name}_{(60 - way) % 360}" for way in range(0, 360, 60)}
+        if set(facing.values()) <= there:
+            ports[kind.value] = {
+                "facing": facing,
+                "quay": f"{name}_quay",
+                "corner": f"{name}_corner",
+            }
     for kind in BuildingKind:
-        if kind in HOMES or kind not in BUILDING_SPRITES and kind not in VARIED_SPRITES:
+        if kind in ANEW or kind not in BUILDING_SPRITES and kind not in VARIED_SPRITES:
             continue
         name = VARIED_SPRITES.get(kind) or BUILDING_SPRITES[kind]
         looks = [f"{name}_{k}" for k in range(30)] if kind in VARIED_SPRITES else [name]
@@ -97,21 +119,16 @@ def main() -> None:
                 steads[kind.value]["feet"][f"{name}_beet"] = feet(f"{name}_beet")
         else:
             models[kind.value] = looks
-    for kind in NEW:
-        if (name := kind.replace(" ", "_")) in there:
-            models[kind] = [name]
-    found = {"models": models, "steads": steads}
+    models |= {kind: [name] for kind, name in NEW.items() if name in there}
+    found = {"models": models, "steads": steads, "ports": ports}
     (MODELS / "buildings.json").write_text(json.dumps(found, indent=1) + "\n")
     whole = sum(
         rules.space == CELL_SPACE for kind, rules in BUILDING_RULES.items() if kind.value in models
     )
-    missing = [
-        k.value
-        for k in BuildingKind
-        if k.value not in models and k.value not in steads and k not in HOMES
-    ]
+    drawn = {*models, *steads, *ports, *(kind.value for kind in ANEW)}
+    missing = [kind.value for kind in BuildingKind if kind.value not in drawn] or ["none"]
     print(
-        f"{len(models)} kinds, {whole} of them over a whole cell, and {len(steads)} farms; no model of: {', '.join(missing)}"
+        f"{len(models)} kinds, {whole} of them over a whole cell, {len(steads)} farms and {len(ports)} ports; no model of: {', '.join(missing)}"
     )
 
 
