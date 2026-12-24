@@ -21,6 +21,7 @@ from railroads.sim.finance import (
 from railroads.sim.goods import MAKES, Good, Need, freight_of
 from railroads.sim.grids import Cell
 from railroads.sim.growth import Growth
+from railroads.sim.ladders import PASSENGERS_PER_POINT, POINTS
 from railroads.sim.railway import CELLS_PER_MONTH, NO_TRACK_ON, Railway, trip_price
 from railroads.sim.routes import build_station, lay_route, plan_route
 from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, StationGoods
@@ -476,21 +477,24 @@ def test_station_demand_is_twice_the_needs_of_buildings_in_its_inner_ring_but_no
 
 def test_stations_send_passengers_by_the_points_around_them_and_half_as_much_mail() -> None:
     growth, railway = joined_stations()
-    for cell, kind in [
+    built = [
         ((6, 21), BuildingKind.HOUSE),
         ((6, 21), BuildingKind.HOUSE),
         ((5, 20), BuildingKind.FACTORY),
         ((7, 19), BuildingKind.FARM),
-    ]:
+    ]
+    for cell, kind in built:
         growth.build(Building(cell, kind))
+    given = [POINTS[kind] for _, kind in built]
+    sent = sum(PASSENGERS_PER_POINT[points] * value for points, value in given)
 
     growth.trade_goods()
 
     goods = railway.station_goods((6, 20))
     demand = railway.station_demand((6, 20))
-    assert goods.stockpile[Good.PASSENGERS] == pytest.approx(2 * 0.6 + 6 + 3)
-    assert goods.stockpile[Good.MAIL] == 5
-    assert demand.capacity[Need.PASSENGERS] == pytest.approx(10.2)
+    assert goods.stockpile[Good.PASSENGERS] == pytest.approx(sent)
+    assert goods.stockpile[Good.MAIL] == sent // 2
+    assert demand.capacity[Need.PASSENGERS] == pytest.approx(sent)
 
 
 def test_waiting_passengers_have_their_own_room_and_leave_freight_its_stockpile() -> None:

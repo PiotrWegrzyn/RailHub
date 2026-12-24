@@ -14,7 +14,7 @@ from railroads.ui import kit
 from railroads.ui.ornate import begin_ornate, end_ornate
 from railroads.ui.palette import BRONZE, FACE, HAIRLINE, INK, MUTED
 from railroads.ui.save_files import BrowserFiles, DesktopFiles, draw_file_buttons, save_files
-from railroads.ui.theme import DOT, GONE, GROWN, colored, rgba_u32, tip, window_top
+from railroads.ui.theme import DOT, GONE, GROWN, colored, rgba_u32, tip, window_size, window_top
 
 WINDOW_SIZE = (560.0, 460.0)
 LIST_HEIGHT = 240.0
@@ -139,7 +139,7 @@ class SavesWindow:
         imgui.set_next_window_pos(
             ((width - WINDOW_SIZE[0]) / 2, window_top()), imgui.Cond_.appearing.value
         )
-        imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.appearing.value)
+        imgui.set_next_window_size(window_size(WINDOW_SIZE), imgui.Cond_.appearing.value)
         expanded, self.open = begin_ornate(
             f"{fa.ICON_FA_SAVE}  Save and load###Save and load",
             imgui.WindowFlags_.no_scrollbar.value,

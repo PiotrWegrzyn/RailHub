@@ -1,0 +1,8 @@
+{
+"BOOK_SHARE":0.5,
+"BANKRUPT_MONTHS":6,
+"Difficulty":[["EASY","Easy","Easy"],["NORMAL","Normal","Normal"],["HARD","Hard","Hard"]],
+"TARGETS":{"Easy":50000000.0,"Normal":100000000.0,"Hard":150000000.0},
+"PRICE_FACTORS":{"Easy":1.25,"Normal":1.0,"Hard":0.75},
+"START_CASHES":{"Easy":150000.0,"Normal":100000.0,"Hard":80000.0}
+}

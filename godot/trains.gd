@@ -10,8 +10,14 @@ extends Node3D
 
 ## How far an engine of speed 1 runs in a second of play, in cells: 24 cells a month of 150 seconds.
 const CELLS_A_SECOND := 24.0 / 150.0
+## How many seconds an engine stands taking on fuel at every stop, and how many more for each car. An electric takes on
+## none and stands only as long as it takes to change ends.
+const STEAM := [5.0, 1.0]
+const DIESEL := [2.0, 0.5]
+const ELECTRIC := [1.0, 0.0]
 ## From sim/trains.py: speed, seconds to pick it up, tonnes it pulls, how much slower it runs pulling all of them,
-## whether it is an express; and where its chimney's mouth is, ahead of its middle and over the rails, in metres.
+## whether it is an express; where its chimney's mouth is, ahead of its middle and over the rails, in metres, if it has
+## one; and what it stands for where that is not water and coal.
 const ENGINES := {
 	"stirling": [135.0 / 60.0, 12.0, 75.0, 0.3, true, Vector2(2.37, 4.07)],
 	"adler": [50.0 / 60.0, 3.0, 11.0, 0.6, false, Vector2(1.34, 3.82)],
@@ -23,6 +29,70 @@ const ENGINES := {
 	"empire": [60.0 / 60.0, 45.0, 65.0, 0.3, false, Vector2(1.44, 4.47)],
 	"consolidation": [65.0 / 60.0, 42.0, 125.0, 0.3, false, Vector2(3.71, 3.28)],
 	"general": [90.0 / 60.0, 11.0, 35.0, 0.5, false, Vector2(1.46, 3.92)],
+	"penydarren": [15.0 / 60.0, 45.0, 7.0, 0.5, false, Vector2(-2.10, 3.66)],
+	"catch_me": [12.0 / 60.0, 43.0, 7.0, 0.5, false, Vector2(1.07, 3.95)],
+	"salamanca": [12.0 / 60.0, 42.0, 7.0, 0.5, false, Vector2(1.86, 4.23)],
+	"puffing_billy": [15.0 / 60.0, 40.0, 7.0, 0.5, false, Vector2(-2.23, 4.50)],
+	"locomotion": [18.0 / 60.0, 38.0, 14.0, 0.5, false, Vector2(1.58, 3.95)],
+	"rocket": [24.0 / 60.0, 36.0, 8.0, 0.5, false, Vector2(1.29, 4.40)],
+	"novelty": [45.0 / 60.0, 3.0, 6.0, 0.6, false, Vector2(-1.97, 2.72)],
+	"lion": [27.0 / 60.0, 35.0, 14.0, 0.5, false, Vector2(2.16, 4.13)],
+	"prussian_t3": [40.0 / 60.0, 3.0, 50.0, 0.6, false, Vector2(2.69, 3.59)],
+	"gladstone": [90.0 / 60.0, 10.0, 48.0, 0.5, false, Vector2(2.40, 3.99)],
+	"sierra3": [80.0 / 60.0, 10.0, 65.0, 0.5, false, Vector2(2.92, 4.43)],
+	"red_car": [65.0 / 60.0, 1.5, 37.0, 0.6, false, null, ELECTRIC],
+	"railmotor": [55.0 / 60.0, 2.5, 23.0, 0.6, false, Vector2(5.94, 4.11)],
+	"gcr_8b": [140.0 / 60.0, 10.0, 135.0, 0.3, true, Vector2(3.36, 4.07)],
+	"old_maud": [50.0 / 60.0, 40.0, 250.0, 0.3, false, Vector2(4.30, 4.70)],
+	"gwr_4300": [100.0 / 60.0, 9.5, 85.0, 0.5, false, Vector2(3.50, 4.01)],
+	"lbscr_e2": [55.0 / 60.0, 3.0, 60.0, 0.6, false, Vector2(3.37, 3.89)],
+	"ae36": [100.0 / 60.0, 6.0, 150.0, 0.5, false, null, ELECTRIC],
+	"flying_scotsman": [130.0 / 60.0, 9.0, 100.0, 0.5, false, Vector2(4.22, 4.22)],
+	"pannier": [65.0 / 60.0, 3.0, 70.0, 0.6, false, Vector2(3.53, 3.83)],
+	"p5a": [145.0 / 60.0, 5.0, 150.0, 0.5, false, null, ELECTRIC],
+	"a4": [160.0 / 60.0, 8.0, 335.0, 0.3, true, Vector2(4.29, 4.20)],
+	"gg1": [160.0 / 60.0, 5.0, 335.0, 0.3, true, null, ELECTRIC],
+	"et167": [80.0 / 60.0, 1.5, 101.0, 0.6, false, null, ELECTRIC],
+	"ge44": [56.0 / 60.0, 2.0, 80.0, 0.6, false, null, DIESEL],
+	"aec_railcar": [120.0 / 60.0, 2.0, 51.0, 0.6, false, null, DIESEL],
+	"big_boy": [110.0 / 60.0, 35.0, 365.0, 0.3, false, Vector2(7.39, 4.95)],
+	"ty2": [80.0 / 60.0, 38.0, 313.0, 0.3, false, Vector2(4.11, 4.46)],
+	"sncf_141r": [100.0 / 60.0, 8.0, 215.0, 0.5, false, Vector2(5.18, 4.70)],
+	"budd_rdc": [137.0 / 60.0, 2.0, 101.0, 0.6, false, null, DIESEL],
+	"f7": [120.0 / 60.0, 7.0, 220.0, 0.5, false, null, DIESEL],
+	"e8": [150.0 / 60.0, 7.0, 335.0, 0.3, true, null, DIESEL],
+	"class08": [32.0 / 60.0, 2.0, 150.0, 0.6, false, null, DIESEL],
+	"vt98": [90.0 / 60.0, 2.0, 101.0, 0.6, false, null, DIESEL],
+	"sd24": [105.0 / 60.0, 30.0, 640.0, 0.3, false, null, DIESEL],
+	"gtel": [105.0 / 60.0, 30.0, 1000.0, 0.3, false, null, DIESEL],
+	"en57": [110.0 / 60.0, 1.2, 217.0, 0.6, false, null, ELECTRIC],
+	"sm42": [90.0 / 60.0, 2.0, 185.0, 0.6, false, null, DIESEL],
+	"shinkansen": [210.0 / 60.0, 7.0, 550.0, 0.3, true, null, ELECTRIC],
+	"eu07": [125.0 / 60.0, 5.0, 335.0, 0.5, false, null, ELECTRIC],
+	"de10": [85.0 / 60.0, 2.0, 220.0, 0.6, false, null, DIESEL],
+	"et22": [125.0 / 60.0, 8.0, 585.0, 0.3, false, null, ELECTRIC],
+	"centennial": [145.0 / 60.0, 28.0, 800.0, 0.3, false, null, DIESEL],
+	"db103": [200.0 / 60.0, 4.5, 400.0, 0.5, false, null, ELECTRIC],
+	"e60": [145.0 / 60.0, 5.0, 430.0, 0.5, false, null, ELECTRIC],
+	"mp15": [105.0 / 60.0, 2.0, 245.0, 0.6, false, null, DIESEL],
+	"su46": [120.0 / 60.0, 6.0, 400.0, 0.5, false, null, DIESEL],
+	"hst": [200.0 / 60.0, 5.0, 550.0, 0.3, true, null, DIESEL],
+	"kiha40": [95.0 / 60.0, 2.0, 217.0, 0.6, false, null, DIESEL],
+	"tgv": [270.0 / 60.0, 6.0, 620.0, 0.3, true, null, ELECTRIC],
+	"df7": [100.0 / 60.0, 2.0, 260.0, 0.6, false, null, DIESEL],
+	"ac6000cw": [120.0 / 60.0, 25.0, 1150.0, 0.3, false, null, DIESEL],
+	"db101": [220.0 / 60.0, 4.0, 480.0, 0.5, false, null, ELECTRIC],
+	"lint": [120.0 / 60.0, 1.5, 217.0, 0.6, false, null, DIESEL],
+	"iore": [80.0 / 60.0, 15.0, 1870.0, 0.3, false, null, ELECTRIC],
+	"eurorunner": [140.0 / 60.0, 5.0, 700.0, 0.5, false, null, DIESEL],
+	"flirt": [160.0 / 60.0, 1.0, 217.0, 0.6, false, null, ELECTRIC],
+	"transrapid": [431.0 / 60.0, 5.0, 765.0, 0.0, true, null, ELECTRIC],
+	"n700": [300.0 / 60.0, 4.0, 692.0, 0.3, true, null, ELECTRIC],
+	"eu44": [230.0 / 60.0, 3.0, 600.0, 0.5, false, null, ELECTRIC],
+	"dg6": [90.0 / 60.0, 1.5, 290.0, 0.6, false, null, DIESEL],
+	"impuls": [160.0 / 60.0, 1.2, 225.0, 0.6, false, null, ELECTRIC],
+	"sd70ace_t4": [113.0 / 60.0, 22.0, 1325.0, 0.3, false, null, DIESEL],
+	"shen24": [120.0 / 60.0, 12.0, 1780.0, 0.3, false, null, ELECTRIC],
 }
 const FIRST_ENGINE := "planet"
 ## What a full car of the second generation weighs in the game, in tonnes, and an empty one.
@@ -32,8 +102,6 @@ const CAR_TONNES := {
 }
 const EMPTY_TONNES := {"passengers": 7.0, "mail": 5.0}
 const EMPTY := 4.0
-## A steam engine takes on water and coal this many seconds at every stop, and one more for each car.
-const REFUEL := 5.0
 ## How long before a stop a train starts to brake: as long as it takes to get going, at most this many seconds. The
 ## game's trains stop dead.
 const LONGEST_BRAKING := 12.0
@@ -48,6 +116,9 @@ const CLEAR := 4.0
 const BEHIND := 1.0
 ## Between one vehicle's buffers and the next one's, as `_consist` in main.gd stands them.
 const COUPLING := 0.1
+## A maglev hangs down round its guideway. Until it has one it is lifted, so that nothing of it is further under the rails
+## than this, in metres.
+const UNDER := 0.05
 ## A track this near a station's own is one of its platforms, in metres.
 const BESIDE := 6.0
 ## How far a train standing at a station may reach from the station's middle: no turnout comes nearer.
@@ -172,6 +243,7 @@ class Vehicle:
 	## The two places it stands on the rails, ahead of its middle and behind it.
 	var pivots: Vector2
 	var axles := PackedFloat32Array()
+	var lift := 0.0
 	## Whether its front leads.
 	var forward := true
 	## How far its leading end is behind the train's front.
@@ -197,7 +269,11 @@ class Train:
 	var pickup := 0.0
 	var braking := 0.0
 	var express := false
-	var chimney := Vector2.ZERO
+	## Whether it ends in a car with a cab and red lamps of its own, so that either end of it can lead.
+	var alike := false
+	var fuel := STEAM
+	## Where its chimney's mouth is, or null.
+	var chimney: Variant = Vector2.ZERO
 	## The ways it knows, out and back; those to the next end of its line, one for each platform there, and the one taken.
 	var known := {}
 	var ways: Array[Way] = []
@@ -223,6 +299,10 @@ class Train:
 
 	func brake() -> float:
 		return top / braking
+
+	## How long it stands at a stop.
+	func stands() -> float:
+		return fuel[0] + fuel[1] * (vehicles.size() - leading)
 
 
 ## The crossovers the main line needs so that trains turning round can change to the track on their right, at whichever
@@ -676,20 +756,24 @@ func _calls(train: Train, way: Way) -> PackedFloat32Array:
 	return out
 
 
-## A train made of models of the scene, with its engine's numbers and what its cars weigh.
+## A train made of models of the scene, with its engine's numbers and what its cars weigh. A model named with a minus
+## stands in it turned round.
 func _made(scene: Node3D, names: Array) -> Train:
 	var train := Train.new()
 	train.name = names[0]
 	var tonnes := 0.0
 	var cars := 0
 	var off := 0.0
-	for name: String in names:
+	for named: String in names:
+		var name := named.trim_prefix("-")
 		var mesh: Mesh = scene._model_mesh(name)
 		if mesh == null:
 			continue
 		var v := Vehicle.new()
+		v.forward = name == named
 		v.ends = scene._ends(name)
 		_find_axles(v, mesh)
+		v.lift = maxf(-mesh.get_aabb().position.y - UNDER, 0.0)
 		v.off = off
 		off += v.length() + COUPLING
 		v.node = MeshInstance3D.new()
@@ -713,9 +797,7 @@ func _made(scene: Node3D, names: Array) -> Train:
 			tonnes += EMPTY_TONNES.get(good, EMPTY) if name.ends_with("_empty") else CAR_TONNES.get(good, EMPTY)
 		train.vehicles.append(v)
 	train.length = off - COUPLING
-	if cars == 0:
-		train.leading = train.vehicles.size()
-		train.cars_at = train.length
+	train.alike = names[-1].begins_with("tail_")
 	var key := train.name.trim_prefix("eng_")
 	while not ENGINES.has(key) and key.contains("_"):
 		key = key.rsplit("_", true, 1)[0]
@@ -725,6 +807,11 @@ func _made(scene: Node3D, names: Array) -> Train:
 	train.braking = minf(engine[1], LONGEST_BRAKING)
 	train.express = engine[4]
 	train.chimney = engine[5]
+	train.fuel = engine[6] if engine.size() > 6 else STEAM
+	if cars == 0:
+		# A unit, or an electric or diesel engine alone, goes back the way it came; a steam engine turns round.
+		train.leading = train.vehicles.size() if train.fuel == STEAM else 0
+		train.cars_at = train.length if train.fuel == STEAM else 0.0
 	return train
 
 
@@ -794,7 +881,7 @@ func _stand(train: Train, outward: bool) -> void:
 	for way in _ways_of(train, outward):
 		if not _taken(way, 0.0, train.length):
 			_take_way(train, outward, way.pieces[0][0], train.length)
-			train.wait = REFUEL / 2.0 - FADE
+			train.wait = train.stands() / 2.0 - FADE
 			train.turned = true
 			return
 	push_warning("no platform free for " + train.name)
@@ -894,20 +981,21 @@ func _stand_still(train: Train, dt: float) -> void:
 	train.wait -= dt
 	if train.turned or train.head < train.way.length - 0.01:
 		return
-	if train.wait < (REFUEL + train.vehicles.size() - train.leading) / 2.0:
+	if train.wait < train.stands() / 2.0:
 		_turn(train)
 
 
 func _turn(train: Train) -> void:
 	var run: int = train.way.pieces[-1][0]
-	var cars := train.vehicles.slice(train.leading)
-	cars.reverse()
-	var off := train.cars_at
-	for v: Vehicle in cars:
-		v.forward = not v.forward
-		v.off = off
-		off += v.length() + COUPLING
-	train.vehicles = train.vehicles.slice(0, train.leading) + cars
+	if not train.alike:
+		var cars := train.vehicles.slice(train.leading)
+		cars.reverse()
+		var off := train.cars_at
+		for v: Vehicle in cars:
+			v.forward = not v.forward
+			v.off = off
+			off += v.length() + COUPLING
+		train.vehicles = train.vehicles.slice(0, train.leading) + cars
 	_take_way(train, not train.outward, run, train.length)
 	train.turned = true
 
@@ -993,7 +1081,7 @@ func _move(train: Train, dt: float) -> void:
 	if limit == call and train.head >= call - 0.001:
 		train.made += 1
 		train.head = call
-		train.wait = REFUEL + train.vehicles.size() - train.leading
+		train.wait = train.stands()
 		train.turned = false
 		train.arrivals += 1
 
@@ -1009,8 +1097,12 @@ func _show(seconds: float) -> void:
 			var fade := 1.0 - seen if i < train.leading else 0.0
 			if v.node.transparency != fade:
 				v.node.transparency = fade
+				v.node.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if fade > 0.5
+						else GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 				if v.fine != null:
 					v.fine.transparency = fade
+		if train.chimney == null:
+			continue
 		train.run += SIMMER * PUFF_EVERY * seconds if train.speed == 0.0 else 0.0
 		var engine := train.vehicles[0].node.transform
 		var phase := fposmod(train.run / PUFF_EVERY, 1.0)
@@ -1026,7 +1118,7 @@ func _show(seconds: float) -> void:
 func _faded(train: Train) -> float:
 	if train.wait <= 0.0 or train.head < train.way.length - 0.01 and not train.turned:
 		return 1.0
-	var half := (REFUEL + train.vehicles.size() - train.leading) / 2.0
+	var half := train.stands() / 2.0
 	return smoothstep(0.0, FADE, absf(train.wait - half))
 
 
@@ -1041,7 +1133,7 @@ func placed(train: Train, v: Vehicle) -> Transform3D:
 	var x := (at - behind).normalized()
 	var side := x.cross(Vector3.UP).normalized()
 	var middle := (at + behind) / 2.0 - x * (v.pivots.x + v.pivots.y) / 2.0
-	return Transform3D(Basis(x, side.cross(x), side), middle + Vector3.UP * track.TOP)
+	return Transform3D(Basis(x, side.cross(x), side), middle + Vector3.UP * (track.TOP + v.lift))
 
 
 func _lay_smoke() -> void:
@@ -1054,7 +1146,7 @@ func _lay_smoke() -> void:
 	mat.shader = preload("res://shaders/smoke.gdshader")
 	quad.material = mat
 	smoke.mesh = quad
-	smoke.instance_count = trains.size() * PUFFS
+	smoke.instance_count = trains.filter(func(t: Train) -> bool: return t.chimney != null).size() * PUFFS
 	smoke.custom_aabb = AABB(Vector3(-1e4, -10.0, -1e4), Vector3(2e4, 60.0, 2e4))
 	var puffs := MultiMeshInstance3D.new()
 	puffs.multimesh = smoke

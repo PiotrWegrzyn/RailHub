@@ -46,13 +46,13 @@ $100,000,000 and Hard $150,000,000. Each also sets the starting cash and marks e
 up or down for the whole game (`START_CASHES` and `PRICE_FACTORS`): Normal starts with $100,000
 and goods pay the boards' price, x1.00, Easy $150,000 and a quarter more, x1.25 (+0.25), and Hard
 $80,000 and a quarter less, x0.75 (-0.25). The page lists the difficulties by name and shows the one
-picked in three tiles: what goods pay against a normal game, the start cash and the goal for 2050. The top bar shows the worth against the target, with what
+picked in three tiles: what goods pay against a normal game, the start cash and the goal for 2050. The board in the middle of the top bar shows the worth over the target, with what
 it is made of on hover, and the Reports window charts it at the start of every month. The game
 says when the company is first worth the target, and on 1 January 2050 whether it still is, the
 clock waiting while the window is open; play goes on after that.
 
 The cash can go below nothing, since upkeep is charged whatever it is. The moment it does, a
-window warns the player and the top bar counts down the months left: if six months in a row
+window warns the player and the cash on the board turns red over the months left: if six months in a row
 begin with the cash below nothing, the company goes bankrupt and the game ends, leaving the main
 menu or a save to load. A month begun above nothing starts the count again.
 
@@ -169,9 +169,9 @@ A new game is set up first with:
 Towns grow away from the window, which shows how far they have got: on a thread of its own on
 the desktop, and in a web worker in the browser (`railroads.ui.web_setup`).
 
-In play, the floppy-disk button in the top bar (or F5) opens the saves window. Save the game under
-a name of your own, or over an older save, and load any save. The house button goes back to the
-main menu, after asking. At the start of every year the game saves itself as "autosave 1", behind the
+In play, Save and load in the Menu at the right end of the top bar (or F5) opens the saves window.
+Save the game under a name of your own, or over an older save, and load any save. Main menu, in the
+same Menu, goes back to the main menu, after asking. At the start of every year the game saves itself as "autosave 1", behind the
 screen the year's supply and demand tiles are picked on, which a game loaded from it opens on. The
 autosave before it moves to "autosave 2", keeping the last 2 (`AUTOSAVES` in
 `src/railroads/saves.py`), so one bad save can't lose the game. Autosaves are written on a
@@ -238,8 +238,9 @@ three hexes out, in 1950. It lays no track and runs no trains; every cell a stat
 served in full, and grows and glows as if trains brought it all it needs. Only the hexagon map is grown.
 
 Drag the map or hold the arrow keys to move round it. Esc cancels track, a station move or a
-facility being placed; with none half built it puts away the tool in hand, and with no tool in hand it closes every open window. The tutorial
-stays, and an open question keeps Esc for itself.
+facility being placed; with none half built it puts away the tool in hand, with no tool in hand it
+closes every open window, and with none open it opens the Menu, which another Esc closes. The
+tutorial stays, and an open question keeps Esc for itself.
 
 In the corner of the view, a minimap (M to show or hide) printed on paper shows the whole map: its
 land, with what you have not bought fainter, your track and stations, and the part on screen in a
@@ -372,11 +373,14 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
   - **Gardens, parks, squares and markets** (`town_fillers`, `plots`, `plot_layouts`): what
     fills the empty sixths of town cells, by the people round them. A layout says what stands
     where, in metres, on one sixth of a cell, on two side by side or in the middle of a cell with
-    room for it, and in which ages of the streets; what it leaves to chance, such as what grows in
-    a bed, comes out different for every bed of a cell. Each cell takes its layouts in an order of
-    its own, and their things, every one a sprite, are set down a chunk at a time as it is drawn,
-    like the trees of the woods. To add a thing, build it in one of the modules
-    `art.plot_things` names and list it there; to add a layout, write it into `plot_layouts`.
+    room for it, how often, and in which ages of the streets; what it leaves to chance, such as
+    what grows in a bed, comes out different for every bed of a cell. Each cell takes its layouts
+    in an order of its own, the commoner ones likeliest first, and fences run along the road and
+    between some gardens. All the layouts are kept ready in one table for each age
+    (`plots.PlotLooks.table`), from which the things of a chunk, every one a sprite, are set down
+    at once as it is drawn, like the trees of the woods. To add a thing, build it in one of the
+    modules `art.plot_things` names and list it there; to add a layout, write it into
+    `plot_layouts`.
   - **Farmsteads** (`farmsteads`): each stands in the corner at the back of its field, or, where a
     minor river would run through it there, on the nearest dry ground, with nothing growing under
     it. Where it is not hot a sugar field grows beet rather than cane, before a farmstead of its
@@ -483,7 +487,9 @@ fine as the screen (`railroads.ui.pixel.trains.FinePainter`).
   `map_input` (mouse and keys), `map_tools` (what clicks do with each build tool), `map_overlays`
   (outlines, grid lines, station names, compass, search marks, the status strip, hover card and
   the Shift satisfaction tint), `supply_lines` (what the building looked at traded with whom last
-  month) and `top_bar`.
+  month) and `map_corner` (the buttons above the minimap).
+- `railroads.ui.top_bar`: the bar along the top, with the board of the company's money
+  (`money_board`) and the Menu (`game_menu`).
 - `railroads.ui.minimap`: the world with the map marked on it, from a quarter-degree picture of
   the world's land baked into `src/railroads/maps/world-land.npz`, next to the whole map with the
   railway, on the same paper as the map beside a schedule.
@@ -1067,8 +1073,8 @@ A port the player controls can ship goods to another port they control: an ordin
 good, a big port two, a mega port four, of any tier. The sending port buys each from trains into
 its store, and every month a ship carries two wagons of the era's worth of it, free, to the other
 port, which gives it to trains. Ports that merge keep what they shipped and held, ships bound for
-them sail to the merged port, and the player keeps their biggest stake in any of them. A port sends 11 passengers a month, about as many as a block of flats, a big
-port 22 and a mega port 44; from 1910 ports burn diesel in their boats like fisheries.
+them sail to the merged port, and the player keeps their biggest stake in any of them. A port sends 5 passengers a month, about half as many as a block of flats, a big
+port 10 and a mega port 20; from 1910 ports burn diesel in their boats like fisheries.
 
 Steel mills, canneries, factories, shipyards and every works are processors: each keeps a stockpile of three
 months of every input it uses at most for every building, takes in what reaches it even while it
@@ -1240,8 +1246,8 @@ game that begins after 1800 starts with one base and two outposts on each patch 
 (`muster_garrisons` in `src/railroads/mapgen/seeding.py`). Three outposts in
 a neighbourhood become a base and two bases a headquarters. They are
 judged on what they get like any other building, so a garrison that is kept supplied grows far
-faster than one left alone, though one left without supplies never dies out. Each military point sends and wants 12 passengers and 6 pieces of mail
-(outpost 3, base 9, headquarters 18), as much as a small town. Soldiers want guns, food, heating and common
+faster than one left alone, though one left without supplies never dies out. Each military point sends and wants 2 passengers and a piece of mail
+(outpost 3, base 9, headquarters 18). Soldiers want guns, food, heating and common
 goods (outposts 35, 36, 6 and 24 a month, bases 110, 108, 18 and 72, headquarters 300, 324, 54
 and 200), cars from the fourth era, tanks from the fifth and planes from the seventh (outposts 3
 tanks and no planes).
@@ -1263,21 +1269,21 @@ picks under its buildings, each with its chance and, where none can come up now,
 
 | Novelty | From | Where | Wants each month | Sends |
 |---|---|---|---|---|
-| Royal palace | 1850 | by the biggest town, best on a hill or a river | 200 food, 50 wine, 20 porcelain, 20 furniture, 20 wax | 300 passengers |
-| Salt mine cathedral | 1850 | in hills or mountains | | 200 salt, 200 passengers |
-| Spa resort | 1850 | hills beside a river or lake | 100 food, 20 wine, 20 beer, 20 newspapers | 300 passengers |
-| World's Fair hall | 1880 to 1940 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 goods, 100 glass, 100 steel | 1,000 passengers |
-| Film studio | 1920 | by the biggest town, once it is a metropolis (100 population points nearby) | 50 chemicals, 50 clothes, 30 electronics (from 1960) | 200 passengers |
-| Amusement park | 1950 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 food, 100 beer, 50 fuel | 800 passengers |
-| Space center | 1960 | anywhere on flat land, 20 times likelier within 10 hexes of military ground | 300 electronics, 1,000 fuel, 300 food | 500 passengers |
-| Pear Company headquarters | 1980 | once a skyscraper stands, as near as it can to the one with most people around | 500 electronics, 1,000 food | 1,000 passengers |
-| Battery gigafactory | 2030 | by the biggest town, once it is a metropolis (100 population points nearby) | 300 copper, 300 chemicals, 200 electronics, 200 steel | 400 passengers |
+| Royal palace | 1850 | by the biggest town, best on a hill or a river | 200 food, 50 wine, 20 porcelain, 20 furniture, 20 wax | 45 passengers |
+| Salt mine cathedral | 1850 | in hills or mountains | | 200 salt, 120 passengers |
+| Spa resort | 1850 | hills beside a river or lake | 100 food, 20 wine, 20 beer, 20 newspapers | 60 passengers |
+| World's Fair hall | 1880 to 1940 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 goods, 100 glass, 100 steel | 150 passengers |
+| Film studio | 1920 | by the biggest town, once it is a metropolis (100 population points nearby) | 50 chemicals, 50 clothes, 30 electronics (from 1960) | 40 passengers |
+| Amusement park | 1950 | by the biggest town, once it is a metropolis (100 population points nearby) | 200 food, 100 beer, 50 fuel | 160 passengers |
+| Space center | 1960 | anywhere on flat land, 20 times likelier within 10 hexes of military ground | 300 electronics, 1,000 fuel, 300 food | 75 passengers |
+| Pear Company headquarters | 1980 | once a skyscraper stands, as near as it can to the one with most people around | 500 electronics, 1,000 food | 150 passengers |
+| Battery gigafactory | 2030 | by the biggest town, once it is a metropolis (100 population points nearby) | 300 copper, 300 chemicals, 200 electronics, 200 steel | 40 passengers |
 
 Olympic stadiums are apart from the pick. In every real Summer Games year (1896 to 1912, 1920 to
 1936, 1948 to 2016, 2021, then every four years) a map hosts one with a 5% chance on Poland's land,
 scaled by the place's whole land up to 50%. The stadium goes up on the free hex nearest the biggest town
 that has not hosted yet, at least 10 hexes from every earlier host, and wants 300 food and 120 beer
-and sends 1,200 passengers.
+and sends 400 passengers.
 
 Railway works are apart from the pick too: from 1855 a map gets two or three, scaled by its land,
 one a year at most with a 15% chance, each by the biggest town no other stands near, a town within
@@ -1677,16 +1683,16 @@ shoe works make up to a quarter more with it.
 
 ### Finding things
 
-The search button in the top bar (or F) opens a list of every kind of building; type part of a
+The magnifier above the minimap (or F) opens a list of every kind of building; type part of a
 name, or a good it makes or wants. Picking one outlines every one on the map and marks them on the
 overview, and the arrow buttons or the left and right keys step from one to the next, nearest the
-view first. The help button in the top right corner (or H) lists every building with what it makes
+view first. Help in the top bar (or H) lists every building with what it makes
 and wants in a month, every good with its market price, its freight and who makes and wants it, and every
 engine with the engine table above, its Wikipedia links clickable.
 
 ### Reports
 
-The chart button in the top right corner (or G) opens the reports. At the top, a line shows the
+Reports in the top bar (or G) opens the reports. At the top, a line shows the
 company's worth at the start of every month against its target, drawn on to 1 January 2050. Under
 it, Monthly, Quarterly
 and Yearly pick how the money is shown: a table of what it went in and out on in the last period and
@@ -1752,7 +1758,7 @@ a year at level 1 and $5,000 at level 3 in 1850. Every month each cell of track 
 twice as much where it is double and 4 times where it is quadruple, $50 more for each track where
 it is electric and $600 more for each beam of a maglev guideway, charged once a cell for
 the dearest track in it (`track_upkeep`). Building needs the cash for it, but upkeep is charged
-anyway and can run into debt, which bankrupts the company after six months (see The goal). The top bar shows the cash, with this month's and last month's books on hover, the Reports window the last and this month's, quarter's or year's books by what the money went on, and the
+anyway and can run into debt, which bankrupts the company after six months (see The goal). The top bar shows the cash over what last month left, with this month's and last month's books on hover, the Reports window the last and this month's, quarter's or year's books by what the money went on, and the
 build bar shows what the track under the mouse would cost. Route planning still weighs hills,
 bridges and tunnels lightly, so it stays quick; click a point in between to steer track round a
 river.
@@ -1801,8 +1807,9 @@ building wants it.
 
 Stations also send and want passengers and mail. Every month each building in a station's inner
 ring sends passengers by its points, the same number it wants to receive: 0.6 per population or worship point,
-3 per food or timber point, 6 per ore, oil or industry point, 11 per trade point, 12 per corporate,
-entertainment or military point and 120 per air point. Half as many pieces of mail go with them, rounded down for the station as a whole. As many
+0.3 per food or timber point, 1 per ore, oil or industry point, 2 per military point, 3 per corporate
+point, 4 per entertainment point, 5 per trade point and 120 per air point, so that most of a town's
+passengers come from its homes, shops and venues rather than from the fields round it. Half as many pieces of mail go with them, rounded down for the station as a whole. As many
 coaches of passengers and vans of mail as it holds cars of each good wait at a station, and only
 for a month: those no train took are gone when the next month's come. They ride
 in passenger coaches of 34 and mail vans of 21 and earn money where they get off just like cargo,
@@ -2018,14 +2025,21 @@ Buildings grow as each month turns over. Whenever that changes something within 
 station (3 cells), a card for the month appears along the right edge of the map
 (`railroads.sim.summaries`): how many buildings went up and came down near how many stations.
 Clicking a card opens what changed, station by station, and outlines those cells on the map;
-a right click dismisses it. The newest five cards show.
+a right click dismisses it. As many of the newest show, five at most, as there is room for over the
+buttons above the minimap, and a line counts the older ones.
 
-The top bar shows the date and runs the game at x1, x2, x3, x6 or x10 speed (`SPEEDS`), - and = stepping
-down and up; the pause button or Space stops time while you build. It also zooms, and toggles the map
-overview (M) and the world map (W); in a window narrower than 1,100 pixels it leaves out the target
-and the view's buttons, whose keys and the mouse wheel still work. What is under the mouse shows in a strip at the top of the map, and
-below it a small card lists the buildings in that cell, one to a line, each with how satisfied it
-is and the icons of what it makes and needs.
+The top bar shows the date over the era and runs the game at x1, x2, x3, x6 or x10 speed (`SPEEDS`),
+- and = stepping down and up; the pause button or Space stops time while you build. From its middle
+hangs a board with the cash over what last month left, or in debt over the months left, and the
+company's worth over its goal. At its right end are the supply and demand boards (Y), the reports
+(G), the help (H) and the Menu (Esc with nothing open), which holds the saves (F5), the sound and the
+way back to the main menu. In a narrower window its buttons show their icons alone, then the goal
+leaves out its year, and in one under about 700 pixels the board hangs below the bar. The buttons
+that work the map stand above the minimap in the corner: finding buildings (F), zooming, the map
+overview (M) and the world map (W), over those of the lenses. What just happened, such as an
+autosave, shows on a plate under the board for a few seconds. What is under the mouse shows in a
+strip at the top of the map, and below it a small card lists the buildings in that cell, one to a
+line, each with how satisfied it is and the icons of what it makes and needs.
 
 Chances are kept up to date as buildings come and go, and cells are drawn by thinning, so a
 month costs about as much as what grows in it.
@@ -2046,7 +2060,7 @@ click as they open and close and buttons as they are pressed; laying track taps 
 station rings a bell and bulldozing thuds. On the map a building coming up ticks, a train sets off
 with a whistle and is paid with coins, each heard only while it is on screen, quieter zoomed out,
 and none more often than it allows, so ten times the speed never becomes a din. Sound starts on
-and quiet; the speaker on the top bar and the main menu mute it and set its volume, kept between
+and quiet; the speaker in the Menu and in the main menu mutes it and sets its volume, kept between
 games. A browser lets the game sound only after the first click or key.
 
 ## Map data
