@@ -41,21 +41,26 @@ def in_its_look(train: Train, car: Car) -> bool:
 
 
 def coach_lengths(train: Train) -> list[float | None]:
-    """How long each car behind a train's engine is if it runs in the engine's look, in cells, as long as its model."""
-    lengths = table("trains", "OWN_COACH_LENGTHS").get(train.engine)
+    """How long each car behind a train's engine is, in cells, as long as its model: one in the engine's look, or an
+    ordinary coach, car for mail or dining car; none for wagons, which keep the Python game's length."""
+    engine = ENGINES[train.engine]
+    own = table("trains", "OWN_COACH_LENGTHS").get(train.engine)
+    ordinary = table("trains", "COACH_LENGTHS")
     behind = train.behind
-    if lengths is None:
-        return [None] * len(behind)
-    places = [0 if k == 0 else 2 if k + 1 == len(behind) else 1 for k in range(len(behind))]
-    return [
-        lengths[place] if in_its_look(train, car) else None
-        for car, place in zip(behind, places, strict=True)
-    ]
+    found: list[float | None] = []
+    for k, car in enumerate(behind):
+        if own is not None and in_its_look(train, car):
+            found.append(own[0 if k == 0 else 2 if k + 1 == len(behind) else 1])
+        elif car.good in (Good.PASSENGERS, Good.MAIL) and not engine.maglev:
+            found.append(ordinary[car.built_as(engine) - 1])
+        else:
+            found.append(None)
+    return found
 
 
 def cars_length(train: Train) -> float:
-    """How long the cars behind a train's engine are, as they were reckoned when they were coupled, but for those in
-    the engine's look, which are as long as their models."""
+    """How long the cars behind a train's engine are, as they were reckoned when they were coupled, but for coaches,
+    which are as long as their models."""
     assert _reckoned is not None
     engine = ENGINES[train.engine]
     longer = sum(
