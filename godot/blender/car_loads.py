@@ -860,8 +860,8 @@ def field_gun(t: Train, x: float, z: float, paint: Paint, way: int = 1, long: fl
 def guns(t: Train, bed: Bed, n: int, rng: random.Random) -> None:
     """Field guns in a row, and boxes of shells at the end."""
     olive = Paint((96, 104, 66), "matte")
-    many = {3: 2, 4: 2, 5: 3, 6: 4, 7: 5}[n]
     x0, x1 = bed.span
+    many = {3: 2, 4: 2, 5: 3, 6: 4, 7: 5}[n] if x1 - x0 > 5 else 1
     step = (x1 - x0 - 0.9) / many
     for k in range(many):
         field_gun(

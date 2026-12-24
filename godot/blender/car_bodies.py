@@ -1313,7 +1313,7 @@ def sliding_van(t: Train, e: Era, look: Look) -> None:
                 for v in (foot + 0.05, top - 0.19):
                     t.box((a, b), (y - 0.01, y + 0.014), (v - 0.04, v + 0.04), silver, 0.006)
                 with t.fine():
-                    t.box(((a + b) / 2 - 0.08, (a + b) / 2 + 0.08), (y, y + 0.05), (foot + 0.5, foot + 0.8), BLACK, 0.01)  # fmt: skip
+                    t.box(((a + b) / 2 - 0.08, (a + b) / 2 + 0.08), (y, y + 0.05), (foot + 0.12, foot + 0.36), BLACK, 0.01)  # fmt: skip
     with t.both_sides():
         t.box((-x1, x1), (at - 0.12, e.wide + 0.03), (top - 0.12, top), silver, 0.012)
         t.box((-x1, x1), (at - 0.12, e.wide + 0.03), (foot - 0.09, foot - 0.02), BLACK, 0.01)
