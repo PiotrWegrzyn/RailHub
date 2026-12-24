@@ -38,7 +38,40 @@ def _street_clock(p, x, y) -> None:
     kit.made(found)
 
 
+@o.catches(commerce._diamond)
+def _diamond(p, x, y, wide) -> None:
+    """The great cut diamond on its gilt stand over the roof: a table, a crown of facets, a girdle and a pavilion to a point."""
+    at = Z * (9.0 + 2.2)
+    stone = commerce.DIAMOND
+    r = wide / kit.M / 2 / o.ROUND * 1.12
+    levels = ((1.4, 0.0), (4.13, r), (4.45, r), (5.36, 0.58 * r))
+    turns = [np.pi * (2 * k + 1) / 8 for k in range(8)]
+    rims = [
+        [at + Z * h + q * np.array([np.cos(t), np.sin(t), 0.0]) for t in turns] for h, q in levels
+    ]
+    found = [o.Part(rims[-1], kit.shade(stone, 1.0), "paint", out=Z)]
+    for low, top, tone in zip(rims, rims[1:], (0.86, 0.97, 0.93), strict=False):
+        for k in range(8):
+            j = (k + 1) % 8
+            quad = [low[k], low[j], top[j], top[k]]
+            quad = quad[1:] if np.allclose(low[k], low[j]) else quad
+            middle = sum(quad) / len(quad) - at
+            shade = tone * (1.0 if k % 2 else 0.9)
+            found.append(o.Part(quad, kit.shade(stone, shade), "paint", out=middle * (1, 1, 0) - Z))
+    for part in found:
+        part.at = part.at.copy()
+    kit.made([part for part in found if part.n @ o.TOWARDS > 0], still=True)
+    for u, v in ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0)):
+        foot, head = at + (u, v, 0.0), at + (0.12 * u, 0.12 * v, 1.75)
+        o.note("bar", a=tuple(foot), b=tuple(head), wide=0.24, rgb=list(commerce.GOLD), still=True)
+
+
 @o.mends("jeweller")
 def _jeweller(name, parts):
-    where = kit.box_of((-5, 5), (-5, 5), (4.6, 5.3))
-    return kit.reworded(parts, commerce.GOLD, "JEWELLER", taller=1.7, where=where)
+    parts = [
+        part
+        for part in parts
+        if not (kit.like(part.rgb, commerce.SPARK) and part.at[:, 2].min() > 11.0)
+    ]
+    where = kit.box_of((-3.3, 3.3), (-4.4, -3.9), (4.6, 5.3))
+    return kit.reworded(parts, commerce.GOLD, "JEWELLER", taller=1.3, where=where)
