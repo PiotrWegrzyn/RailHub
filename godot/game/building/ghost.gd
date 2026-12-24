@@ -2,6 +2,7 @@ extends Node3D
 ## What the player is about to lay or build, standing see-through where it would stand.
 
 const SEE_THROUGH := 0.38
+const TRACK_SEE_THROUGH := 0.46
 const AHEAD := 250.0
 
 var map: Node
@@ -18,6 +19,9 @@ func _ready() -> void:
 	_lines.share(map.lines)
 	_guideways.share(map.guideways)
 	_crossings.share(map.crossings)
+	for part: MapThings in [_lines, _guideways, _crossings]:
+		part.grey = true
+		part.see_through = TRACK_SEE_THROUGH
 	map.view.moved.connect(_look)
 
 

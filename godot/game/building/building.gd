@@ -34,7 +34,6 @@ const SHED := "engine shed"
 const PLACING := ["station", "move_station", "platform"]
 
 const SELECTED := Color(1.0, 0.85, 0.2, 0.95)
-const PLANNED := Color(1.0, 0.95, 0.82, 0.75)
 const LEAVING := Color(0.86, 0.28, 0.2, 0.95)
 const HANDS_OUT := Color(0.98, 0.78, 0.36, 0.6)
 const OTHERS := Color(0.92, 0.6, 0.65, 0.5)
@@ -179,10 +178,8 @@ func _preview() -> void:
 		plan = Core.ask("planned", _asked().merged({"what": "station" if tool == "move_station" else tool}))
 	if plan == null:
 		_ghost.clear()
-		_map.marks.clear("plan")
 		return
 	_ghost.show_plan(plan)
-	_map.marks.ways("plan", _middles(plan.lines) if tool == "track" else [], PLANNED, 1.5)
 
 
 ## What the tool in hand would cost there; nothing without a tool or a cell to use it in.
@@ -262,21 +259,6 @@ func _ends(cell: Vector2i) -> Array:
 	if turned != null:
 		return _ways()[turned]
 	return Core.ask("platform_quote", {"cell": cell}).ends
-
-
-## The middle of every track the plan lays.
-static func _middles(lines: Array) -> Array:
-	var found := []
-	for one: Dictionary in lines:
-		var middle := Core.place(one.cell)
-		for piece: Dictionary in one.pieces:
-			for k in int(piece.width):
-				var way := PackedVector3Array()
-				for i in range(0, piece.paths[k].size(), 3):
-					way.append(middle + Vector3(piece.paths[k][i], piece.paths[k][i + 2], piece.paths[k][i + 1]))
-				found.append(way)
-	return found
-
 
 ## Washes how far the station under the pointer or in hand reaches, among all the others while one is
 ## being placed.
