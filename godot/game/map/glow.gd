@@ -57,7 +57,7 @@ func look(points: float) -> void:
 
 ## Looks anew where the buildings that glow stand.
 func find() -> void:
-	_stale = not marked.is_empty()
+	_stale = _stale or not marked.is_empty()
 
 
 func done() -> bool:
@@ -145,6 +145,7 @@ func _show(key: Array, covers: Rect2, away: Image) -> void:
 	paint.shader = LIGHT
 	paint.render_priority = 4
 	paint.set_shader_parameter("away", ImageTexture.create_from_image(away))
+	paint.set_shader_parameter("pixel", 1.0 / DOTS)
 	paint.set_shader_parameter("covers", Vector4(covers.position.x, covers.position.y, covers.end.x, covers.end.y))
 	paint.set_shader_parameter("reach", _reach)
 	var one := MultiMeshInstance3D.new()
@@ -179,8 +180,8 @@ func _measure(key: Array, covers: Rect2, covered: PackedByteArray, wide: int) ->
 	var slack := SLACK * DOTS
 	for at in away.size():
 		if away[at] < gap:
-			var closer := maxf(gap - out[at], -0.5)
-			away[at] = lerpf(away[at], closer, smoothstep(slack, 2.0 * slack, away[at] - closer))
+			var closer := gap - out[at]
+			away[at] = maxf(lerpf(away[at], closer, smoothstep(slack, 2.0 * slack, away[at] - closer)), -0.5)
 		away[at] /= DOTS
 	@warning_ignore("integer_division")
 	var tall := away.size() / wide

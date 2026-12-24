@@ -43,6 +43,7 @@ godot/bin/railcore godot/data/starts/poland-1868.json --months 12 --time --ask g
 | `src/api.*` | questions and actions by name |
 | `src/binding.cpp`, `src/main.cpp` | the way in from Godot and from the command line |
 | `src/money/boards.*`, `src/money/goods.*` | what goods are worth, eras and what is open; `src/money/by.hpp` has an array by good, need or kind |
+| `src/growth/` | how the world grows: `odds.*` is how likely what comes up where, and nothing else knows it; `growth.*`, `putting.cpp`, `orders.cpp` and the rest are what is done with that; all draws come from one `Luck`, the same as numpy's |
 | `src/streets/` | the streets of towns and what stands and goes along them, for the map to draw; it follows from what is built |
 | `src/money/`, `src/trade/`, `src/building/`, `src/trains/` | the parts, each with an owner (the shared plan); `money/money.*` with `tools/godot/parts/money.py` is an example of one that is whole |
 
@@ -82,7 +83,7 @@ bought, is in `data/places`, written by `tools/godot/places.py`, as the world do
 uv run --project /Users/peter/PycharmProjects/Railroads --no-sync python tools/godot/play.py SAVE 12 out.jsonl
 ```
 
-plays a Python save month by month with growth off, the trains in 300 steps a month, and writes what
+plays a Python save month by month, its world growing (or not, with `--no-growth`), the trains in 300 steps a month, and writes what
 `tools/godot/notes/*.py` note of it. `railcore START --months 1 --ask … --months 1 …` plays the same start
 the same way. `tools/godot/compare.py SAVE 12 --only tiles` plays both and says where they part: the core
 answers `note_tiles` with what `tools/godot/notes/tiles.py` writes. Sums are not merged by the compiler (`-ffp-contract=off`), so equal rules give equal numbers.

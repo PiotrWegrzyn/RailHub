@@ -52,7 +52,7 @@ double BeforePlay::share() const { return months_ == 0 ? 1.0 : 1.0 - static_cast
 
 void BeforePlay::step() {
     const int months = std::min(history_step(), left_);
-    const int people = growth().tally().population(), before = game_->clock.year();
+    const int people = growth().census().population(), before = game_->clock.year();
     growth().live_through(months);
     for (int ended = before; ended < game_->clock.year(); ++ended) people_.emplace_back(ended, people);
     left_ -= months;

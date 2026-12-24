@@ -44,13 +44,13 @@ const std::vector<Plant>& all_plants() {
 const Plant& plant_of(BuildingKind kind) { return *std::ranges::find(all_plants(), kind, &Plant::kind); }
 
 // What the map's homes and factories want of electricity a month in a year.
-double electricity_wanted(const Census& tally, int year) {
+double electricity_wanted(const Census& census, int year) {
     static const double PER_POINT = rule("ELECTRICITY_PER_POINT").real();
     static const double FIRST = rule("ELECTRIFICATION")[0].real(), LAST = rule("ELECTRIFICATION")[1].real();
     double total = 0.0;
     for (const BuildingKind kind : all_of<BuildingKind>()) {
         const auto [points, value] = points_of(kind);
-        if (points == Points::POPULATION || points == Points::INDUSTRY) total += static_cast<double>(tally.standing(kind)) * value;
+        if (points == Points::POPULATION || points == Points::INDUSTRY) total += static_cast<double>(census.standing(kind)) * value;
     }
     return PER_POINT * total * std::clamp((year - FIRST) / (LAST - FIRST), 0.0, 1.0);
 }
@@ -60,7 +60,7 @@ std::vector<Cell> biggest_towns(const Growth& growth, const std::vector<Cell>& a
     static const int APART = number("PLANT_APART");
     static const auto MOST = static_cast<std::size_t>(number("PLANT_TOWNS"));
     const Grid& grid = growth.grid();
-    const Census& tally = growth.tally();
+    const Census& census = growth.census();
     std::vector<bool> taken(static_cast<std::size_t>(grid.count()));
     const auto take = [&](Cell cell) {
         for (const Near& near : grid.within(cell, APART)) taken[static_cast<std::size_t>(grid.flat(near.cell))] = true;
@@ -68,7 +68,7 @@ std::vector<Cell> biggest_towns(const Growth& growth, const std::vector<Cell>& a
     for (const Cell cell : away_from) take(cell);
     std::vector<std::pair<int, int>> places;  // people, and the cell, of which the last goes first where as many live
     for (int flat = 0; flat < grid.count(); ++flat)
-        if (const int people = tally.nearby(Points::POPULATION, flat); people > 0 && !taken[static_cast<std::size_t>(flat)])
+        if (const int people = census.nearby(Points::POPULATION, flat); people > 0 && !taken[static_cast<std::size_t>(flat)])
             places.emplace_back(people, flat);
     std::ranges::sort(places, std::ranges::greater());
     std::vector<Cell> towns;
@@ -84,7 +84,7 @@ std::vector<Cell> biggest_towns(const Growth& growth, const std::vector<Cell>& a
 std::vector<Cell> towns_without_plant(const Growth& growth) {
     std::vector<Cell> standing;
     for (const Plant& plant : all_plants())
-        for (const int flat : growth.tally().cells_with(plant.kind)) standing.push_back(growth.grid().cell(flat));
+        for (const int flat : growth.census().cells_with(plant.kind)) standing.push_back(growth.grid().cell(flat));
     return biggest_towns(growth, standing);
 }
 
@@ -92,10 +92,10 @@ std::vector<Cell> towns_without_plant(const Growth& growth) {
 double fuel_near(const Growth& growth, Cell town, const Plant& plant) {
     static const int REACH = number("FUEL_REACH");
     const std::vector<Near> reach = growth.grid().within(town, REACH);
-    const Census& tally = growth.tally();
+    const Census& census = growth.census();
     return sum_of(plant.fuel, [&](const auto& made) {
         int makers = 0;
-        for (const Near& near : reach) makers += tally.in(near.cell, made.first);
+        for (const Near& near : reach) makers += census.in(near.cell, made.first);
         return makers * made.second;
     });
 }
@@ -124,15 +124,15 @@ void Growth::build_power_plants() {
         if (boards.era_come(kind_era(plant.kind), year())) open.push_back(&plant);
     if (open.empty()) return;
     std::vector<Cell> towns = towns_without_plant(*this);
-    const auto missing = std::ranges::find_if(open, [&](const Plant* plant) { return tally_.standing(plant->kind) == 0; });
+    const auto missing = std::ranges::find_if(open, [&](const Plant* plant) { return census_.standing(plant->kind) == 0; });
     if (missing != open.end()) {
         if (towns.empty()) towns = biggest_towns(*this, {});
         const BuildingKind kind = (*missing)->kind;
         if (const auto cell = site_among(*this, towns, kind)) build({*cell, kind});
         return;
     }
-    const double made = sum_of(all_plants(), [&](const Plant& plant) { return tally_.standing(plant.kind) * plant.makes; });
-    if (made >= electricity_wanted(tally_, year()) || towns.empty()) return;
+    const double made = sum_of(all_plants(), [&](const Plant& plant) { return census_.standing(plant.kind) * plant.makes; });
+    if (made >= electricity_wanted(census_, year()) || towns.empty()) return;
     Cell town = towns.front();
     BuildingKind kind = BuildingKind::POWER_PLANT;
     double most = 0.0;
@@ -149,7 +149,7 @@ void Growth::build_power_plants() {
 // Once it has opened and something on the map makes its fuel.
 bool Growth::is_plant_orderable(BuildingKind kind) const {
     if (!game_.module<Boards>().era_come(kind_era(kind), year())) return false;
-    return std::ranges::any_of(plant_of(kind).fuel, [&](const auto& made) { return tally().standing(made.first) > 0; });
+    return std::ranges::any_of(plant_of(kind).fuel, [&](const auto& made) { return census().standing(made.first) > 0; });
 }
 
 std::optional<Cell> Growth::site_of_plant(BuildingKind kind) const { return site_among(*this, towns_without_plant(*this), kind); }

@@ -29,8 +29,8 @@ void Growth::change_forests(int months) {
     };
     const auto sum_beside = [&](int flat, auto amount) {
         decltype(amount(flat)) sum = 0;
-        for (int side = 0; side < tally_.sides(); ++side)
-            if (const int near = tally_.beside(flat)[side]; near >= 0) sum += amount(near);
+        for (int side = 0; side < census_.sides(); ++side)
+            if (const int near = census_.beside(flat)[side]; near >= 0) sum += amount(near);
         return sum;
     };
     const auto forest = [&](int flat) { return static_cast<int>(grown_with(flat, Vegetation::FOREST)); };
@@ -39,7 +39,7 @@ void Growth::change_forests(int months) {
     std::vector<int> cleared, grown;
     for (int flat = 0; flat < grid().count(); ++flat) {
         if (!forest(flat)) continue;
-        const double people = tally_.nearby(Points::POPULATION, flat) / PEOPLE + tally_.nearby(Points::INDUSTRY, flat);
+        const double people = census_.nearby(Points::POPULATION, flat) / PEOPLE + census_.nearby(Points::INDUSTRY, flat);
         const double felling = camps(flat) + sum_beside(flat, camps);
         if (people <= 0 && felling <= 0) continue;
         if (luck_.next() < over(BY_POINT * people + BY_CAMP * felling, months)) cleared.push_back(flat);
@@ -54,10 +54,10 @@ void Growth::change_forests(int months) {
     for (const int flat : grown) land_.plant(grid().cell(flat), Vegetation::FOREST);
 
     std::vector<Cell> closed;
-    for (const int flat : tally_.cells_with(BuildingKind::LOGGING_CAMP)) {
+    for (const int flat : census_.cells_with(BuildingKind::LOGGING_CAMP)) {
         if (forest(flat) + sum_beside(flat, forest) >= CAMPS_CLOSE_BELOW) continue;
         const Cell cell = grid().cell(flat);
-        for (int left = tally_.in(flat, BuildingKind::LOGGING_CAMP); left > 0; --left) {
+        for (int left = census_.in(flat, BuildingKind::LOGGING_CAMP); left > 0; --left) {
             take_down({cell, BuildingKind::LOGGING_CAMP});
             closed.push_back(cell);
         }

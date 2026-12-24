@@ -25,7 +25,7 @@ double weight_in(const Weights& weights, int row) {
 
 }  // namespace
 
-Odds::Odds(const Land& land, Census& tally) : land_(land), tally_(tally) {
+Odds::Odds(const Land& land, Census& census) : land_(land), census_(census) {
     const std::vector<Line>& every = lines();
     touched_.resize(static_cast<std::size_t>(point_rows()));
     bred_.resize(static_cast<std::size_t>(POINTS) + every.size());
@@ -50,9 +50,9 @@ Odds::Odds(const Land& land, Census& tally) : land_(land), tally_(tally) {
     }
     const auto cells = static_cast<std::size_t>(land.grid().count());
     chances_.assign(every.size(), std::vector<double>(cells, 0.0));
-    served_.assign(static_cast<std::size_t>(POINTS) + every.size(), std::vector<double>(cells, 0.0));
-    served_cells_.resize(served_.size());
+    served_.resize(cells);
     highest_.assign(every.size(), 0.0);
+    tops_.resize(every.size());
     kept_.assign(ways_.size(), 0.0);
     kept_at_.assign(ways_.size(), 0);
 }
@@ -83,7 +83,7 @@ int Odds::way_of(const Weights& near, const Weights& far) {
 double Odds::weighed(int way, int flat) const {
     double sum = 0.0;
     for (const auto& [kind, row, weight] : ways_[static_cast<std::size_t>(way)]) {
-        const double whole = tally_.whole(row, flat), close = tally_.close(row, flat);
+        const double whole = census_.whole(row, flat), close = census_.close(row, flat);
         sum += weight * (kind == Term::WHOLE ? whole : kind == Term::CLOSE ? close : (1 - far_share()) * close + far_share() * whole);
     }
     return sum;
@@ -129,19 +129,25 @@ void Odds::reckon(int flat, const std::vector<int>& lines, bool raises) {
         const Chances& rule = rules_[at];
         const double land = grounds_[static_cast<std::size_t>(rule.ground)].weights[here];
         double& chance = chances_[at][here];
+        Top& top = tops_[at];
         chance = 0.0;
-        if (land <= 0) continue;
+        if (land <= 0) {
+            top.fell |= top.flat == flat;
+            continue;
+        }
         const double drawn = known(rule.drawn);
-        const double served = rule.each_served * served_[static_cast<std::size_t>(rule.served)][here];
+        const double served = rule.each_served * served_in(rule.served, flat);
         const double breeding = rule.pull * served * (rule.homes ? drawn : 1.0);
         const double kept_away = rule.shunned < 0 ? 1.0 : 1.0 + known(rule.shunned);
         chance = (rule.spawn * (1 + drawn) * land + breeding) / kept_away;
+        if (chance >= top.chance) top = {chance, flat};
+        else top.fell |= top.flat == flat;
         if (raises) highest_[at] = std::max(highest_[at], chance);
     }
 }
 
 void Odds::built(int flat, BuildingKind kind, int many) {
-    const Census::Around near = tally_.around(flat);
+    const Census::Around near = census_.around(flat);
     const auto touch = [&](int row) {
         const std::vector<int>& lines = touched_[static_cast<std::size_t>(row)];
         if (!lines.empty())
@@ -157,60 +163,70 @@ double Odds::coming_up(const Line& line, int flat) const {
     return rule.spawn * (1 + doublings(rule.drawn, flat)) * land(line, flat) / kept_away;
 }
 
+double Odds::served_in(int row, int flat) const { return weight_in(served_[static_cast<std::size_t>(flat)], row); }
+
+// The buildings come cell by cell.
 void Odds::serve(const std::vector<Served>& month) {
-    std::vector<std::vector<std::pair<int, double>>> now(served_.size());  // by cell, for each row
-    const auto count = [&](std::size_t row, int flat, double points) {
-        now[row].emplace_back(flat, points);
+    std::vector<int> cells, bred;
+    Weights now;
+    const auto count = [&](int row, double points) {
+        for (auto& [held, sum] : now)
+            if (held == row) {
+                sum += points;
+                return;
+            }
+        now.emplace_back(row, points);
     };
-    for (const auto& [flat, kind, share] : month) {
-        const int standing = tally_.in(flat, kind);
-        if (standing == 0 || share <= 0) continue;
-        const Line* line = line_of(kind);
-        bool own = true;
-        for (const auto& [points, value] : given_by(kind)) {
-            const double served = share * share * value * standing;
-            count(static_cast<std::size_t>(points), flat, served);
-            if (own && line != nullptr && !breeding_of(*line).homes) count(static_cast<std::size_t>(POINTS + line->number), flat, served);
-            own = false;
-        }
-    }
-    std::vector<std::vector<int>> changed(static_cast<std::size_t>(land_.grid().count()));  // the lines, by cell
-    for (std::size_t row = 0; row < served_.size(); ++row) {
-        std::vector<double>& held = served_[row];
-        std::vector<std::pair<int, double>>& come = now[row];
-        std::ranges::stable_sort(come, {}, &std::pair<int, double>::first);
-        std::vector<std::pair<int, double>> sums;
-        for (const auto& [flat, points] : come)
-            if (!sums.empty() && sums.back().first == flat) sums.back().second += points;
-            else sums.emplace_back(flat, points);
-        std::vector<int>& cells = served_cells_[row];
-        const std::vector<int>& lines = bred_[row];
-        const auto set = [&](int flat, double points) {
-            double& one = held[static_cast<std::size_t>(flat)];
-            if (one == points) return;
-            one = points;
-            std::vector<int>& here = changed[static_cast<std::size_t>(flat)];
-            here.insert(here.end(), lines.begin(), lines.end());
+    const auto set = [&](int flat) {
+        Weights& held = served_[static_cast<std::size_t>(flat)];
+        bred.clear();
+        const auto breeds = [&](int row) {
+            const std::vector<int>& lines = bred_[static_cast<std::size_t>(row)];
+            bred.insert(bred.end(), lines.begin(), lines.end());
         };
-        std::size_t next = 0;
-        for (const int flat : cells) {
-            while (next < sums.size() && sums[next].first < flat) ++next;
-            if (next == sums.size() || sums[next].first != flat) set(flat, 0.0);
+        for (const auto& [row, points] : now)
+            if (weight_in(held, row) != points) breeds(row);
+        for (const auto& [row, points] : held)
+            if (std::ranges::find(now, row, &std::pair<int, double>::first) == now.end()) breeds(row);
+        held = now;
+        if (!now.empty()) cells.push_back(flat);
+        if (!bred.empty()) reckon(flat, bred, false);
+        now.clear();
+    };
+    auto before = served_cells_.begin();
+    const auto clear_up_to = [&](int flat) {
+        for (; before != served_cells_.end() && *before < flat; ++before) set(*before);
+        if (before != served_cells_.end() && *before == flat) ++before;
+    };
+    for (std::size_t i = 0; i < month.size(); ++i) {
+        const auto& [flat, kind, share] = month[i];
+        if (i == 0 || month[i - 1].flat != flat) clear_up_to(flat);
+        if (const int standing = census_.in(flat, kind); standing > 0 && share > 0) {
+            const Line* line = line_of(kind);
+            bool own = true;
+            for (const auto& [points, value] : given_by(kind)) {
+                const double served = share * share * value * standing;
+                count(static_cast<int>(points), served);
+                if (own && line != nullptr && !breeding_of(*line).homes) count(POINTS + line->number, served);
+                own = false;
+            }
         }
-        cells.clear();
-        for (const auto& [flat, points] : sums) {
-            set(flat, points);
-            cells.push_back(flat);
-        }
+        if (i + 1 == month.size() || month[i + 1].flat != flat) set(flat);
     }
-    for (std::size_t flat = 0; flat < changed.size(); ++flat)
-        if (!changed[flat].empty()) reckon(static_cast<int>(flat), changed[flat], false);
+    clear_up_to(land_.grid().count());
+    served_cells_ = std::move(cells);
     find_highest();
 }
 
 void Odds::find_highest() {
-    for (std::size_t line = 0; line < chances_.size(); ++line)
-        highest_[line] = chances_[line].empty() ? 0.0 : std::ranges::max(chances_[line]);
+    for (std::size_t line = 0; line < chances_.size(); ++line) {
+        Top& top = tops_[line];
+        if (top.fell) {
+            const auto most = std::ranges::max_element(chances_[line]);
+            top = {*most, static_cast<int>(most - chances_[line].begin())};
+        }
+        highest_[line] = top.chance;
+    }
 }
 
 // Cells that opened are put in their place; those that closed stay in until they are a tenth of the rest, harmless
@@ -218,8 +234,8 @@ void Odds::find_highest() {
 void Odds::forests_changed(const std::vector<int>& changed) {
     std::vector<int> touched = changed;
     for (const int flat : changed)
-        for (int side = 0; side < tally_.sides(); ++side)
-            if (const int near = tally_.beside(flat)[side]; near >= 0) touched.push_back(near);
+        for (int side = 0; side < census_.sides(); ++side)
+            if (const int near = census_.beside(flat)[side]; near >= 0) touched.push_back(near);
     std::ranges::sort(touched);
     touched.erase(std::ranges::unique(touched).begin(), touched.end());
     std::vector<std::vector<int>> by_ground(grounds_.size());
@@ -250,13 +266,11 @@ void Odds::forests_changed(const std::vector<int>& changed) {
 void Odds::load(const Value& read) {
     for (const auto& [name, cells] : read["served"].dict()) {
         const auto points = find_named<Points>(name);
-        const std::size_t row = static_cast<std::size_t>(points ? static_cast<int>(*points) : POINTS + line_of(named<BuildingKind>(name))->number);
-        for (const Value& one : cells.list()) {
-            const int flat = land_.grid().flat(one[0].cell());
-            served_[row][static_cast<std::size_t>(flat)] = one[1].real();
-            served_cells_[row].push_back(flat);
-        }
+        const int row = points ? static_cast<int>(*points) : POINTS + line_of(named<BuildingKind>(name))->number;
+        for (const Value& one : cells.list()) served_[static_cast<std::size_t>(land_.grid().flat(one[0].cell()))].emplace_back(row, one[1].real());
     }
+    for (int flat = 0; flat < land_.grid().count(); ++flat)
+        if (!served_[static_cast<std::size_t>(flat)].empty()) served_cells_.push_back(flat);
     for (const auto& [name, cells] : read["shut"].dict()) {
         std::vector<int>& listed = grounds_[static_cast<std::size_t>(line_of(named<BuildingKind>(name))->ground)].cells;
         for (const Value& one : cells.list()) listed.push_back(land_.grid().flat(one.cell()));
@@ -270,15 +284,14 @@ void Odds::load(const Value& read) {
 Value Odds::value() const {
     const Grid& grid = land_.grid();
     Dict served, shut, highest;
-    for (std::size_t row = 0; row < served_.size(); ++row) {
-        List cells;
-        for (const int flat : served_cells_[row])
-            if (const double points = served_[row][static_cast<std::size_t>(flat)]; points > 0) cells.push_back(List{grid.cell(flat), points});
-        if (!cells.empty())
-            served.set(row < static_cast<std::size_t>(POINTS) ? name_of(static_cast<Points>(row))
-                                                               : name_of(lines()[row - static_cast<std::size_t>(POINTS)].first()),
+    std::vector<List> by_row(bred_.size());
+    for (const int flat : served_cells_)
+        for (const auto& [row, points] : served_[static_cast<std::size_t>(flat)])
+            by_row[static_cast<std::size_t>(row)].push_back(List{grid.cell(flat), points});
+    for (int row = 0; row < static_cast<int>(by_row.size()); ++row)
+        if (List& cells = by_row[static_cast<std::size_t>(row)]; !cells.empty())
+            served.set(row < POINTS ? name_of(static_cast<Points>(row)) : name_of(lines()[static_cast<std::size_t>(row - POINTS)].first()),
                        std::move(cells));
-    }
     std::vector<bool> told(grounds_.size(), false);
     for (const Line& line : lines()) {
         highest.set(name_of(line.first()), highest_[at(line)]);

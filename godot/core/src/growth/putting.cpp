@@ -8,6 +8,7 @@
 #include "../building/clearing.hpp"
 #include "../sums.hpp"
 #include "../tables.hpp"
+#include "../trade/amounts.hpp"
 #include "../trade/points.hpp"
 #include "../trade/trade.hpp"
 #include "growth.hpp"
@@ -41,9 +42,9 @@ int Growth::pull_down(Cell cell, BuildingKind kind, int many) {
 void Growth::crowd_out() {
     for (const Line& line : lines()) {
         if (!line.crowded_at) continue;
-        for (const int flat : tally_.cells_with(line.first()))
-            if (tally_.nearby(Points::POPULATION, flat) >= *line.crowded_at)
-                pull_down(grid().cell(flat), line.first(), tally_.in(flat, line.first()));
+        for (const int flat : census_.cells_with(line.first()))
+            if (census_.nearby(Points::POPULATION, flat) >= *line.crowded_at)
+                pull_down(grid().cell(flat), line.first(), census_.in(flat, line.first()));
     }
 }
 
@@ -107,8 +108,8 @@ bool Growth::merge_step(Cell& cell, const Line*& line, BuildingKind& kind) {
     if (around(kind, area) < needed) return false;
     if (into->one_per_cell) {
         int held = 0;
-        for (const BuildingKind one : into->kinds) held += tally_.in(cell, one);
-        if (into->has(kind)) held -= std::min(tally_.in(cell, kind), pulled_down);
+        for (const BuildingKind one : into->kinds) held += census_.in(cell, one);
+        if (into->has(kind)) held -= std::min(census_.in(cell, kind), pulled_down);
         if (held > 0) return false;
     }
     if (home) {
@@ -120,7 +121,7 @@ bool Growth::merge_step(Cell& cell, const Line*& line, BuildingKind& kind) {
     }
     std::vector<Cell> sites;
     for (const Cell one : area)
-        if (tally_.in(one, kind) > 0) sites.push_back(one);
+        if (census_.in(one, kind) > 0) sites.push_back(one);
     for (const Cell site : best_suited(*into, std::move(sites))) {
         std::vector<Cell> from = {site};
         std::ranges::copy_if(area, std::back_inserter(from), [&](Cell one) { return one != site; });
@@ -144,7 +145,7 @@ std::vector<Cell> Growth::best_suited(const Line& line, std::vector<Cell> cells)
 }
 
 int Growth::around(BuildingKind kind, const std::vector<Cell>& cells) const {
-    return std::accumulate(cells.begin(), cells.end(), 0, [&](int sum, Cell one) { return sum + tally_.in(one, kind); });
+    return std::accumulate(cells.begin(), cells.end(), 0, [&](int sum, Cell one) { return sum + census_.in(one, kind); });
 }
 
 std::vector<Cell> Growth::cells_within(Cell cell, int steps) const {
@@ -164,7 +165,7 @@ bool Growth::gather_into(Cell cell, const std::vector<BuildingKind>& homes, Buil
         const int each = people_in(kind);
         for (const Cell one : near) {
             if (wanted <= 0) break;
-            const int take = std::min(tally_.in(one, kind), (wanted + each - 1) / each);
+            const int take = std::min(census_.in(one, kind), (wanted + each - 1) / each);
             if (take == 0) continue;
             plan.push_back({one, kind, take});
             wanted -= take * each;
@@ -178,10 +179,10 @@ bool Growth::gather_into(Cell cell, const std::vector<BuildingKind>& homes, Buil
 bool Growth::replace(Cell cell, const std::vector<Cell>& area, BuildingKind kind, int wanted, BuildingKind into) {
     if (built_.site_problem(Building{cell, into}) || around(kind, area) < wanted) return false;
     std::vector<Cell> from = area;
-    std::stable_sort(from.begin() + 1, from.end(), [&](Cell one, Cell other) { return tally_.in(one, kind) > tally_.in(other, kind); });
+    std::stable_sort(from.begin() + 1, from.end(), [&](Cell one, Cell other) { return census_.in(one, kind) > census_.in(other, kind); });
     std::vector<Taken> plan;
     for (const Cell one : from) {
-        const int take = std::min(wanted, tally_.in(one, kind));
+        const int take = std::min(wanted, census_.in(one, kind));
         if (take > 0) plan.push_back({one, kind, take});
         wanted -= take;
         if (wanted == 0) break;
@@ -246,10 +247,10 @@ void Growth::raise_buildings() {
             const auto rise = line.rises.find(*small);
             if (rise == line.rises.end()) continue;
             const auto [big, people, only_one] = rise->second;
-            if (only_one && tally_.standing(big) > 0) continue;
+            if (only_one && census_.standing(big) > 0) continue;
             std::vector<std::pair<int, int>> ready;
-            for (const int flat : tally_.cells_with(*small))
-                if (const int near = tally_.nearby(Points::POPULATION, flat); near >= people) ready.emplace_back(-near, flat);
+            for (const int flat : census_.cells_with(*small))
+                if (const int near = census_.nearby(Points::POPULATION, flat); near >= people) ready.emplace_back(-near, flat);
             std::ranges::stable_sort(ready, {}, &std::pair<int, int>::first);
             if (only_one && ready.size() > 1) ready.resize(1);
             for (const auto& [near, flat] : ready) replace(grid().cell(flat), cells_within(grid().cell(flat), 1), *small, 1, big);
@@ -272,7 +273,7 @@ std::vector<Growth::Traded> Growth::traded() const {
         }
         one.starving = std::ranges::none_of(*stocked, [&](Need need) {
             const Want* want = market.want_of(group, need);
-            return want != nullptr && want->stock > 0;
+            return want != nullptr && want->stock > EPSILON;
         });
     }
     return found;
@@ -288,7 +289,7 @@ void Growth::die_out(const std::vector<Traded>& month) {
             starving_[kind].erase(flat);
             continue;
         }
-        const int here = tally_.in(flat, kind);
+        const int here = census_.in(flat, kind);
         Starved& starved = starving_[kind][flat];
         starved.fewest = starved.months > 0 ? std::min(starved.fewest, here) : here;
         starved.months += rule.trade_every;

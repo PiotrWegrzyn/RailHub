@@ -69,9 +69,9 @@ bool is_olympic(int year) {
 
 // How many people live around each cell.
 std::vector<double> people_around(const Growth& growth) {
-    const Census& tally = growth.tally();
+    const Census& census = growth.census();
     std::vector<double> found;
-    for (int flat = 0; flat < growth.grid().count(); ++flat) found.push_back(tally.nearby(Points::POPULATION, flat));
+    for (int flat = 0; flat < growth.grid().count(); ++flat) found.push_back(census.nearby(Points::POPULATION, flat));
     return found;
 }
 
@@ -96,14 +96,14 @@ std::vector<int> cells_where(const Growth& growth, Is is) {
 
 // Marks the cells at most so many steps from any of these.
 std::vector<bool> spread(const Growth& growth, std::vector<int> edge, int steps) {
-    const Census& tally = growth.tally();
+    const Census& census = growth.census();
     std::vector<bool> found(static_cast<std::size_t>(growth.grid().count()));
     for (const int flat : edge) found[static_cast<std::size_t>(flat)] = true;
     for (int step = 0; step < steps; ++step) {
         std::vector<int> next;
         for (const int flat : edge)
-            for (int side = 0; side < tally.sides(); ++side) {
-                const int beside = tally.beside(flat)[side];
+            for (int side = 0; side < census.sides(); ++side) {
+                const int beside = census.beside(flat)[side];
                 if (beside < 0 || found[static_cast<std::size_t>(beside)]) continue;
                 found[static_cast<std::size_t>(beside)] = true;
                 next.push_back(beside);
@@ -152,10 +152,10 @@ std::optional<Cell> place_space_center(const Growth& growth, BuildingKind kind, 
 
 // Only once a skyscraper stands: as near as it can to the one with most people around.
 std::optional<Cell> place_pear_hq(const Growth& growth, BuildingKind kind) {
-    const Census& tally = growth.tally();
-    const std::vector<int> towers = tally.cells_with(BuildingKind::SKYSCRAPER);
+    const Census& census = growth.census();
+    const std::vector<int> towers = census.cells_with(BuildingKind::SKYSCRAPER);
     if (towers.empty()) return std::nullopt;
-    const int best = *std::ranges::max_element(towers, {}, [&](int flat) { return tally.nearby(Points::POPULATION, flat); });
+    const int best = *std::ranges::max_element(towers, {}, [&](int flat) { return census.nearby(Points::POPULATION, flat); });
     return growth.built().nearest_free(kind, growth.grid().cell(best), town_steps());
 }
 

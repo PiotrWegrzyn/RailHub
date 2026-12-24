@@ -134,7 +134,7 @@ void Growth::disband() {
 // The skyscrapers with the most people around first.
 void Growth::fell_towers(int count) {
     std::vector<Building> towers = standing_of(built_, {BuildingKind::SKYSCRAPER});
-    std::ranges::stable_sort(towers, std::greater(), [&](const Building& one) { return tally_.nearby(Points::POPULATION, one.cell); });
+    std::ranges::stable_sort(towers, std::greater(), [&](const Building& one) { return census_.nearby(Points::POPULATION, one.cell); });
     if (towers.size() > static_cast<std::size_t>(count)) towers.resize(static_cast<std::size_t>(count));
     for (const Building& tower : towers) take_down(tower);
 }
@@ -143,7 +143,7 @@ void Growth::fell_towers(int count) {
 void Growth::open_gun_factories() {
     static const int MANY = whole(rules("WAR_GUN_FACTORIES"));
     static const auto PORTS = names_in<BuildingKind>(table("constructions", "PORT_KINDS"));
-    const bool port = std::ranges::any_of(PORTS, [&](BuildingKind kind) { return tally_.standing(kind) > 0; });
+    const bool port = std::ranges::any_of(PORTS, [&](BuildingKind kind) { return census_.standing(kind) > 0; });
     for (int left = port ? MANY : 2 * MANY; left > 0; --left) {
         const auto built = by_biggest_town(*this, BuildingKind::GUN_FACTORY, gun_factories_);
         if (!built) return;
