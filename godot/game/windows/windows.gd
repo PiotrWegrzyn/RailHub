@@ -94,10 +94,11 @@ func _lead(from: Dictionary) -> void:
 	add_child(guide)
 
 
-## A right click with the goods or the growth lens on is after what that tells of the cell, whatever stands there.
+## A right click with the goods or the growth lens on is after what that tells of the cell, whatever stands there and
+## however often it is clicked.
 func _pick_station(station: Vector2i, name_: String) -> void:
 	if name_ == "station" and _button == MOUSE_BUTTON_RIGHT and corner.lens in OF_CELLS and _clicked != null:
-		_toggle_place("cell", {"cell": _clicked})
+		open("cell", {"cell": _clicked})
 	else:
 		_toggle_place(name_, {"station": station})
 
@@ -120,7 +121,7 @@ func _toggle_place(name_: String, args: Dictionary) -> void:
 func _pick(cell: Vector2i) -> void:
 	var kinds: Array = Core.ask("built", {"cell": cell}).filter(func(one: Dictionary) -> bool: return one.what == "building")
 	var name_ := "port" if corner.lens not in OF_CELLS and kinds.any(func(one: Dictionary) -> bool: return Buildings.kinds()[one.kind].port) else "cell"
-	if _button == MOUSE_BUTTON_RIGHT:
+	if _button == MOUSE_BUTTON_RIGHT and corner.lens not in OF_CELLS:
 		_toggle_place(name_, {"cell": cell})
 	else:
 		open(name_, {"cell": cell})
@@ -173,6 +174,7 @@ func _flags() -> Dictionary:
 ## What a save keeps besides the game itself: where the map is looked at, from how close, and the cards at
 ## its edge.
 func _keep() -> Dictionary:
+	_tell_of_month()
 	var found := {"notes": JSON.from_native(notes.notes)}
 	var view := camera()
 	if view != null:
@@ -213,6 +215,7 @@ func _watch() -> void:
 			guide.turn_the_year()
 		elif not is_open("boards") and not is_open("leave"):
 			open("boards")
+	_tell_of_month()
 	if now.months != _months:
 		if _months >= 0 and int(now.month) == 0:
 			Saves.autosave()
@@ -220,7 +223,6 @@ func _watch() -> void:
 	var saved := Saves.autosaved()
 	if not saved.is_empty():
 		tell(saved.message, not saved.ok)
-	_tell_of_month()
 	if _map != null:
 		_map.glow.marked = notes.glowing(now.months + now.gone)
 

@@ -45,6 +45,8 @@ public:
     virtual void begins(const Turn&) {}
     virtual void month(const Turn&) {}
 
+    // The player did something, which may have built or cleared a lot.
+    virtual void acted() {}
     // The player built a station, raised one a level, moved one to another cell or pulled one down, which is
     // so already.
     virtual void station_built(Cell) {}

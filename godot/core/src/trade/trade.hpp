@@ -26,6 +26,11 @@ public:
     void save(Dict& start) const override;
     void enter(Api& api) override;
     void month(const Turn& turn) override;
+    // Towns and ports go by each change in its turn, and only so many of those are kept.
+    void acted() override {
+        towns_.follow();
+        ports_.follow();
+    }
     void station_built(Cell station) override;
     void station_raised(Cell station) override { station_built(station); }
     void station_moved(Cell from, Cell to) override;

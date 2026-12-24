@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <ranges>
 
 #include "../money/boards.hpp"
 #include "../tables.hpp"
@@ -288,13 +289,15 @@ Dict told(const Game& game, const Line& line) {
 }  // namespace
 
 void Growth::enter_odds(Api& api) {
-    api.question("growth", [this](const Args&) -> Value {
+    // Every line, or `many` of them `from` one on.
+    api.question("growth", [this](const Args& args) -> Value {
         follow();
         List one_offs;
         if (novelties_.any())
             for (const auto& [kind, chance, when, why] : novelties_.odds(*this))
                 one_offs.push_back(Dict{{"kind", name_of(kind)}, {"chance", chance}, {"when", when}, {"why_none", why ? Value(*why) : Value()}});
-        return Dict{{"lines", listed(lines(), [this](const Line& line) { return told(game_, line); })}, {"one_offs", std::move(one_offs)}};
+        const auto wanted = lines() | std::views::drop(args.integer("from", 0)) | std::views::take(args.integer("many", static_cast<int>(lines().size())));
+        return Dict{{"lines", listed(wanted, [this](const Line& line) { return told(game_, line); })}, {"one_offs", std::move(one_offs)}};
     });
     api.question("growth_lens", [this](const Args& args) -> Value {
         follow();

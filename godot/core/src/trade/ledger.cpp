@@ -71,6 +71,7 @@ void Ledger::record(const std::vector<std::pair<Place, Month>>& trade, int month
             books.last = books.year;
             books.year = {};
         }
+        std::erase_if(books_, [](const auto& one) { return one.second.empty(); });
     }
     year_ = year;
     ++months_;
@@ -93,7 +94,6 @@ void Ledger::record(const std::vector<std::pair<Place, Month>>& trade, int month
         books.recent.back() = one;
     }
     if (books_.size() > known) std::ranges::sort(books_, {}, &std::pair<Place, Books>::first);
-    std::erase_if(books_, [](const auto& one) { return one.second.empty(); });
 }
 
 const Ledger::Books* Ledger::find(Place place) const {

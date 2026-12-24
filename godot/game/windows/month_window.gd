@@ -29,6 +29,7 @@ func refresh() -> void:
 func close() -> void:
 	stage.outline([], false)
 	super()
+	stage.notes.refresh.call_deferred()
 
 
 func head() -> Dictionary:
