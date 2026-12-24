@@ -68,6 +68,8 @@ class Era:
     timber: bool = False
     couple: tuple[float, float] = (0.875, 1.055)
     """How far out and how high the buffers are."""
+    dumb: bool = False
+    """Whether the buffers are plain blocks of timber, as they were before springs."""
 
     @property
     def whole(self) -> float:
@@ -75,6 +77,7 @@ class Era:
 
 
 ERAS = {
+    1: Era(3, 2.285, 1.02, 1.04, 0.43, (-1.08, 1.08), 0.3, (0.78, 1.0), 2.42, 0.3, spokes=8, timber=True, couple=(0.8, 0.89), dumb=True),
     2: Era(3, 2.485, 1.13, 1.14, 0.46, (-1.32, 1.32), 0.53, (0.86, 1.1), 2.72, 0.36, spokes=8, timber=True, couple=(0.86, 0.99)),
     3: Era(3, 2.885, 1.225, 1.2, 0.47, (-1.5, 1.5), 0.58, (0.9, 1.16), 3.0, 0.4, spokes=8, timber=True),
     4: Era(4, 3.29, 1.3, 1.22, 0.49, (-1.85, 1.85), 0.6, (0.94, 1.18), 3.12, 0.44, spokes=9),
@@ -82,7 +85,7 @@ ERAS = {
     6: Era(6, 5.43, 1.4, 1.235, 0.46, (-3.55, 3.55), 0.62, (0.92, 1.2), 3.36, 0.5, bogies=True),
     7: Era(7, 6.445, 1.45, 1.235, 0.46, (-4.5, 4.5), 0.62, (0.9, 1.2), 3.45, 0.55, bogies=True),
 }  # fmt: skip
-"""Over the buffers they are 6.03, 6.93, 7.78, 9.22, 12.10 and 14.13 metres long: a car of each generation as the game counts it, and
+"""Over the buffers they are 5.17, 6.03, 6.93, 7.78, 9.22, 12.10 and 14.13 metres long: a car of each generation as the game counts it, and
 what real wagons of their years were."""
 
 
@@ -435,6 +438,12 @@ def buffer(
     sleeves of steel tube."""
     y, z = e.couple
     reach, sides = e.reach, 20
+    if e.dumb:
+        block = tuple(sorted((x, x + way * reach)))
+        t.timber(block, (y - 0.11, y + 0.11), (z - 0.13, z + 0.13), stock, 0.014, 0.2, 4.0 + way, 0.15)  # fmt: skip
+        for u in (0.07, reach - 0.05):
+            t.box(tuple(sorted((x + way * u, x + way * (u + 0.035)))), (y - 0.117, y + 0.117), (z - 0.137, z + 0.137), IRONWORK, 0.004)  # fmt: skip
+        return
     a, b = (x, y, z), (x + way, y, z)
     t.box(tuple(sorted((x, x + way * 0.025))), (y - 0.18, y + 0.18), (z - 0.18, z + 0.18), stock, 0.006)  # fmt: skip
     if e.n < 5:
@@ -535,7 +544,7 @@ def two_axled(
     if e.n >= 5:
         t.turned((-0.55, 0.5, 0.78), (1, 0.5, 0.78), [(0, 0.0), (0, 0.15), (0.03, 0.17), (0.32, 0.17), (0.35, 0.15), (0.35, 0.0)], SOOTY, 16, caps=False)  # fmt: skip
         t.turned((0.5, -0.45, 0.76), (1.5, -0.45, 0.76), [(0, 0.0), (0, 0.13), (0.04, 0.16), (0.76, 0.16), (0.8, 0.13), (0.8, 0.0)], SOOTY, 16, caps=False)  # fmt: skip
-    ends(t, e, stock or (paint if steel else CAST))
+    ends(t, e, stock or (paint if steel or e.dumb else CAST))
 
 
 def ends(t: Train, e: Era, stock: Paint = BLACK) -> None:
