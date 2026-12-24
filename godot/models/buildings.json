@@ -1,0 +1,1390 @@
+{
+ "models": {
+  "mine": [
+   "mine_0",
+   "mine_1",
+   "mine_2",
+   "mine_3"
+  ],
+  "factory": [
+   "factory"
+  ],
+  "big factory": [
+   "big_factory"
+  ],
+  "mega factory": [
+   "mega_factory"
+  ],
+  "skyscraper": [
+   "skyscraper_0",
+   "skyscraper_1",
+   "skyscraper_2",
+   "skyscraper_3",
+   "skyscraper_4",
+   "skyscraper_5",
+   "skyscraper_6",
+   "skyscraper_7",
+   "skyscraper_8",
+   "skyscraper_9",
+   "skyscraper_10",
+   "skyscraper_11",
+   "skyscraper_12",
+   "skyscraper_13",
+   "skyscraper_14"
+  ],
+  "cannery": [
+   "food_plant"
+  ],
+  "bakery": [
+   "bakery"
+  ],
+  "fishery": [
+   "fishery_0",
+   "fishery_1",
+   "fishery_2"
+  ],
+  "iron mine": [
+   "iron_mine"
+  ],
+  "copper mine": [
+   "copper_mine"
+  ],
+  "gold mine": [
+   "gold_mine"
+  ],
+  "diamond mine": [
+   "diamond_mine"
+  ],
+  "silver mine": [
+   "silver_mine"
+  ],
+  "oil well": [
+   "oil_well"
+  ],
+  "salt works": [
+   "salt_works"
+  ],
+  "textile mill": [
+   "textile_mill"
+  ],
+  "furniture maker": [
+   "furniture_maker"
+  ],
+  "tool works": [
+   "tool_works"
+  ],
+  "winery": [
+   "winery"
+  ],
+  "barrel maker": [
+   "barrel_maker"
+  ],
+  "beekeeper": [
+   "beekeeper"
+  ],
+  "incense grove": [
+   "incense_grove"
+  ],
+  "church": [
+   "church"
+  ],
+  "basilica": [
+   "basilica"
+  ],
+  "cathedral": [
+   "cathedral"
+  ],
+  "St. Peter's Basilica": [
+   "st_peters"
+  ],
+  "refinery": [
+   "refinery"
+  ],
+  "chemical works": [
+   "chemical_works"
+  ],
+  "nitrogen works": [
+   "nitrogen_works"
+  ],
+  "electronics plant": [
+   "electronics_plant"
+  ],
+  "car factory": [
+   "car_factory"
+  ],
+  "car dealer": [
+   "car_dealer"
+  ],
+  "jeweller": [
+   "jeweller"
+  ],
+  "mint": [
+   "mint"
+  ],
+  "sculptor": [
+   "sculptor"
+  ],
+  "crystal glassworks": [
+   "crystal_glassworks"
+  ],
+  "piano factory": [
+   "piano_factory"
+  ],
+  "fashion house": [
+   "fashion_house"
+  ],
+  "trapper": [
+   "trapper"
+  ],
+  "perfumery": [
+   "perfumery"
+  ],
+  "chocolate factory": [
+   "chocolate_factory"
+  ],
+  "military outpost": [
+   "outpost"
+  ],
+  "military base": [
+   "base"
+  ],
+  "headquarters": [
+   "headquarters"
+  ],
+  "gun factory": [
+   "gun_factory"
+  ],
+  "tank factory": [
+   "tank_factory"
+  ],
+  "aircraft factory": [
+   "plane_factory"
+  ],
+  "airport": [
+   "airport"
+  ],
+  "steel mill": [
+   "steel_mill"
+  ],
+  "shipyard": [
+   "shipyard"
+  ],
+  "logging camp": [
+   "logging_camp"
+  ],
+  "sawmill": [
+   "sawmill"
+  ],
+  "clay pit": [
+   "clay_pit"
+  ],
+  "limestone quarry": [
+   "limestone_quarry"
+  ],
+  "sand pit": [
+   "sand_pit"
+  ],
+  "soy sauce brewery": [
+   "soy_sauce_brewery"
+  ],
+  "tofu maker": [
+   "tofu_maker"
+  ],
+  "miso maker": [
+   "miso_maker"
+  ],
+  "fish drying shed": [
+   "fish_dryer"
+  ],
+  "gasworks": [
+   "gasworks"
+  ],
+  "potter": [
+   "potter"
+  ],
+  "tile works": [
+   "tile_works"
+  ],
+  "foundry": [
+   "foundry"
+  ],
+  "dairy": [
+   "dairy"
+  ],
+  "sausage maker": [
+   "sausage_maker"
+  ],
+  "carpet weaver": [
+   "carpet_weaver"
+  ],
+  "clock maker": [
+   "clock_maker"
+  ],
+  "mirror maker": [
+   "mirror_maker"
+  ],
+  "saddler": [
+   "saddler"
+  ],
+  "manor": [
+   "manor"
+  ],
+  "theatre": [
+   "theatre"
+  ],
+  "hospital": [
+   "hospital"
+  ],
+  "railway works": [
+   "railway_works"
+  ],
+  "machine works": [
+   "machine_works"
+  ],
+  "brickworks": [
+   "brickworks"
+  ],
+  "cement works": [
+   "cement_works"
+  ],
+  "glassworks": [
+   "glassworks"
+  ],
+  "brewery": [
+   "brewery"
+  ],
+  "distillery": [
+   "distillery"
+  ],
+  "sake brewery": [
+   "sake_brewery"
+  ],
+  "tannery": [
+   "tannery"
+  ],
+  "shoe factory": [
+   "shoe_factory"
+  ],
+  "plastics works": [
+   "plastics_works"
+  ],
+  "appliance factory": [
+   "appliance_factory"
+  ],
+  "paper mill": [
+   "paper_mill"
+  ],
+  "printing works": [
+   "printing_works"
+  ],
+  "sugar refinery": [
+   "sugar_refinery"
+  ],
+  "porcelain works": [
+   "porcelain_works"
+  ],
+  "butcher": [
+   "meat_factory"
+  ],
+  "power plant": [
+   "power_plant"
+  ],
+  "diesel power plant": [
+   "diesel_power_plant"
+  ],
+  "gas power plant": [
+   "gas_power_plant"
+  ],
+  "space center": [
+   "space_center"
+  ],
+  "Pear Company headquarters": [
+   "pear_hq"
+  ],
+  "battery gigafactory": [
+   "gigafactory"
+  ],
+  "royal palace": [
+   "royal_palace"
+  ],
+  "salt mine cathedral": [
+   "salt_cathedral"
+  ],
+  "spa resort": [
+   "spa_resort"
+  ],
+  "World's Fair hall": [
+   "worlds_fair"
+  ],
+  "film studio": [
+   "film_studio"
+  ],
+  "amusement park": [
+   "amusement_park"
+  ],
+  "Olympic stadium": [
+   "olympic_stadium"
+  ],
+  "tavern": [
+   "tavern"
+  ],
+  "hotel": [
+   "hotel"
+  ],
+  "club": [
+   "tavern"
+  ],
+  "sushi hut": [
+   "sushi_hut"
+  ],
+  "juice works": [
+   "winery"
+  ],
+  "big juice works": [
+   "big_winery"
+  ],
+  "mega juice works": [
+   "mega_winery"
+  ],
+  "cola bottling plant": [
+   "cola_bottler"
+  ],
+  "big steel mill": [
+   "big_steel_mill"
+  ],
+  "mega steel mill": [
+   "mega_steel_mill"
+  ],
+  "big potter": [
+   "big_potter"
+  ],
+  "mega potter": [
+   "mega_potter"
+  ],
+  "big tile works": [
+   "big_tile_works"
+  ],
+  "mega tile works": [
+   "mega_tile_works"
+  ],
+  "big foundry": [
+   "big_foundry"
+  ],
+  "mega foundry": [
+   "mega_foundry"
+  ],
+  "big dairy": [
+   "big_dairy"
+  ],
+  "mega dairy": [
+   "mega_dairy"
+  ],
+  "big sausage maker": [
+   "big_sausage_maker"
+  ],
+  "mega sausage maker": [
+   "mega_sausage_maker"
+  ],
+  "big carpet weaver": [
+   "big_carpet_weaver"
+  ],
+  "mega carpet weaver": [
+   "mega_carpet_weaver"
+  ],
+  "big clock maker": [
+   "big_clock_maker"
+  ],
+  "mega clock maker": [
+   "mega_clock_maker"
+  ],
+  "big mirror maker": [
+   "big_mirror_maker"
+  ],
+  "mega mirror maker": [
+   "mega_mirror_maker"
+  ],
+  "big saddler": [
+   "big_saddler"
+  ],
+  "mega saddler": [
+   "mega_saddler"
+  ],
+  "big gun factory": [
+   "big_gun_factory"
+  ],
+  "mega gun factory": [
+   "mega_gun_factory"
+  ],
+  "big tank factory": [
+   "big_tank_factory"
+  ],
+  "mega tank factory": [
+   "mega_tank_factory"
+  ],
+  "big aircraft factory": [
+   "big_plane_factory"
+  ],
+  "mega aircraft factory": [
+   "mega_plane_factory"
+  ],
+  "big cannery": [
+   "big_food_plant"
+  ],
+  "mega cannery": [
+   "mega_food_plant"
+  ],
+  "big bakery": [
+   "big_bakery"
+  ],
+  "mega bakery": [
+   "mega_bakery"
+  ],
+  "big textile mill": [
+   "big_textile_mill"
+  ],
+  "mega textile mill": [
+   "mega_textile_mill"
+  ],
+  "big furniture maker": [
+   "big_furniture_maker"
+  ],
+  "mega furniture maker": [
+   "mega_furniture_maker"
+  ],
+  "big tool works": [
+   "big_tool_works"
+  ],
+  "mega tool works": [
+   "mega_tool_works"
+  ],
+  "big barrel maker": [
+   "big_barrel_maker"
+  ],
+  "mega barrel maker": [
+   "mega_barrel_maker"
+  ],
+  "big winery": [
+   "big_winery"
+  ],
+  "mega winery": [
+   "mega_winery"
+  ],
+  "big refinery": [
+   "big_refinery"
+  ],
+  "mega refinery": [
+   "mega_refinery"
+  ],
+  "big chemical works": [
+   "big_chemical_works"
+  ],
+  "mega chemical works": [
+   "mega_chemical_works"
+  ],
+  "big electronics plant": [
+   "big_electronics_plant"
+  ],
+  "mega electronics plant": [
+   "mega_electronics_plant"
+  ],
+  "big car factory": [
+   "big_car_factory"
+  ],
+  "mega car factory": [
+   "mega_car_factory"
+  ],
+  "big machine works": [
+   "big_machine_works"
+  ],
+  "mega machine works": [
+   "mega_machine_works"
+  ],
+  "big brickworks": [
+   "big_brickworks"
+  ],
+  "mega brickworks": [
+   "mega_brickworks"
+  ],
+  "big cement works": [
+   "big_cement_works"
+  ],
+  "mega cement works": [
+   "mega_cement_works"
+  ],
+  "big glassworks": [
+   "big_glassworks"
+  ],
+  "mega glassworks": [
+   "mega_glassworks"
+  ],
+  "big brewery": [
+   "big_brewery"
+  ],
+  "mega brewery": [
+   "mega_brewery"
+  ],
+  "big distillery": [
+   "big_distillery"
+  ],
+  "mega distillery": [
+   "mega_distillery"
+  ],
+  "big sake brewery": [
+   "big_sake_brewery"
+  ],
+  "mega sake brewery": [
+   "mega_sake_brewery"
+  ],
+  "big soy sauce brewery": [
+   "big_soy_sauce_brewery"
+  ],
+  "mega soy sauce brewery": [
+   "mega_soy_sauce_brewery"
+  ],
+  "big tofu maker": [
+   "big_tofu_maker"
+  ],
+  "mega tofu maker": [
+   "mega_tofu_maker"
+  ],
+  "big miso maker": [
+   "big_miso_maker"
+  ],
+  "mega miso maker": [
+   "mega_miso_maker"
+  ],
+  "big fish drying shed": [
+   "big_fish_dryer"
+  ],
+  "mega fish drying shed": [
+   "mega_fish_dryer"
+  ],
+  "big tannery": [
+   "big_tannery"
+  ],
+  "mega tannery": [
+   "mega_tannery"
+  ],
+  "big butcher": [
+   "big_meat_factory"
+  ],
+  "mega butcher": [
+   "mega_meat_factory"
+  ],
+  "big shoe factory": [
+   "big_shoe_factory"
+  ],
+  "mega shoe factory": [
+   "mega_shoe_factory"
+  ],
+  "big plastics works": [
+   "big_plastics_works"
+  ],
+  "mega plastics works": [
+   "mega_plastics_works"
+  ],
+  "big appliance factory": [
+   "big_appliance_factory"
+  ],
+  "mega appliance factory": [
+   "mega_appliance_factory"
+  ],
+  "big paper mill": [
+   "big_paper_mill"
+  ],
+  "mega paper mill": [
+   "mega_paper_mill"
+  ],
+  "big printing works": [
+   "big_printing_works"
+  ],
+  "mega printing works": [
+   "mega_printing_works"
+  ],
+  "big sugar refinery": [
+   "big_sugar_refinery"
+  ],
+  "mega sugar refinery": [
+   "mega_sugar_refinery"
+  ],
+  "big gasworks": [
+   "big_gasworks"
+  ],
+  "mega gasworks": [
+   "mega_gasworks"
+  ],
+  "big porcelain works": [
+   "big_porcelain_works"
+  ],
+  "mega porcelain works": [
+   "mega_porcelain_works"
+  ]
+ },
+ "steads": {
+  "date palms": {
+   "model": "date_palms",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "date_palms": [
+     [
+      -0.6,
+      0.3,
+      6.0
+     ],
+     [
+      14.6,
+      -9.3,
+      4.0
+     ],
+     [
+      -0.9,
+      8.4,
+      4.1
+     ],
+     [
+      6.7,
+      -6.1,
+      4.3
+     ]
+    ]
+   }
+  },
+  "orange farm": {
+   "model": "orange_farm",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "orange_farm": [
+     [
+      -1.0,
+      -2.3,
+      4.0
+     ],
+     [
+      -0.9,
+      14.1,
+      5.2
+     ],
+     [
+      7.0,
+      -2.5,
+      6.0
+     ],
+     [
+      1.4,
+      4.0,
+      5.0
+     ]
+    ]
+   }
+  },
+  "banana plantation": {
+   "model": "bananas",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "bananas": [
+     [
+      0.4,
+      -4.2,
+      3.4
+     ],
+     [
+      7.9,
+      -3.0,
+      2.5
+     ],
+     [
+      3.3,
+      -0.8,
+      2.8
+     ],
+     [
+      7.5,
+      -7.8,
+      2.8
+     ]
+    ]
+   }
+  },
+  "sugar field": {
+   "model": "sugar",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "sugar": [
+     [
+      0.4,
+      11.9,
+      5.7
+     ],
+     [
+      13.3,
+      -9.2,
+      4.9
+     ],
+     [
+      6.4,
+      -3.6,
+      5.8
+     ],
+     [
+      -0.2,
+      3.5,
+      6.5
+     ]
+    ],
+    "sugar_beet": [
+     [
+      1.7,
+      -1.7,
+      6.8
+     ],
+     [
+      10.7,
+      -7.0,
+      5.7
+     ],
+     [
+      -0.9,
+      13.8,
+      3.3
+     ],
+     [
+      -0.4,
+      5.9,
+      6.2
+     ]
+    ]
+   },
+   "mild": "sugar_beet"
+  },
+  "sheep farm": {
+   "model": "sheep_farm",
+   "at": [
+    0.0,
+    0.0
+   ],
+   "fills": true,
+   "feet": {
+    "sheep_farm": [
+     [
+      -14.4,
+      -6.7,
+      11.2
+     ],
+     [
+      13.5,
+      5.1,
+      11.3
+     ],
+     [
+      3.9,
+      -16.9,
+      9.4
+     ],
+     [
+      -3.8,
+      13.9,
+      12.7
+     ]
+    ]
+   }
+  },
+  "cotton field": {
+   "model": "cotton_field",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "cotton_field": [
+     [
+      -0.7,
+      1.1,
+      5.8
+     ],
+     [
+      -0.3,
+      15.8,
+      5.0
+     ],
+     [
+      5.6,
+      -1.9,
+      5.9
+     ],
+     [
+      2.8,
+      7.5,
+      5.0
+     ]
+    ]
+   }
+  },
+  "vineyard": {
+   "model": "vineyard",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "vineyard": [
+     [
+      -2.0,
+      2.7,
+      5.2
+     ],
+     [
+      3.9,
+      11.8,
+      5.5
+     ],
+     [
+      11.8,
+      -6.1,
+      5.5
+     ],
+     [
+      5.0,
+      -1.7,
+      5.7
+     ]
+    ]
+   }
+  },
+  "coffee plantation": {
+   "model": "coffee_plantation",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "coffee_plantation": [
+     [
+      -1.2,
+      16.8,
+      5.6
+     ],
+     [
+      13.9,
+      -12.1,
+      3.7
+     ],
+     [
+      0.6,
+      3.0,
+      7.5
+     ],
+     [
+      6.7,
+      -3.8,
+      5.3
+     ]
+    ]
+   }
+  },
+  "rubber plantation": {
+   "model": "rubber_plantation",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "rubber_plantation": [
+     [
+      4.2,
+      -2.2,
+      4.9
+     ],
+     [
+      0.1,
+      15.4,
+      3.1
+     ],
+     [
+      10.6,
+      -6.4,
+      4.7
+     ],
+     [
+      -0.7,
+      3.8,
+      5.4
+     ]
+    ]
+   }
+  },
+  "mink farm": {
+   "model": "mink_farm",
+   "at": [
+    0.0,
+    0.0
+   ],
+   "fills": true,
+   "feet": {
+    "mink_farm": [
+     [
+      -23.3,
+      2.5,
+      15.7
+     ],
+     [
+      18.8,
+      -12.8,
+      12.9
+     ],
+     [
+      9.0,
+      14.5,
+      16.1
+     ],
+     [
+      -3.7,
+      -16.9,
+      17.1
+     ]
+    ]
+   }
+  },
+  "silk farm": {
+   "model": "silk_farm",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "silk_farm": [
+     [
+      -4.1,
+      13.1,
+      4.7
+     ],
+     [
+      10.1,
+      -0.1,
+      4.5
+     ],
+     [
+      2.2,
+      1.7,
+      6.2
+     ],
+     [
+      2.9,
+      11.2,
+      2.1
+     ]
+    ]
+   }
+  },
+  "cocoa plantation": {
+   "model": "cocoa_plantation",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "cocoa_plantation": [
+     [
+      -1.0,
+      9.3,
+      6.9
+     ],
+     [
+      9.7,
+      -6.5,
+      4.2
+     ],
+     [
+      1.8,
+      1.6,
+      6.6
+     ],
+     [
+      8.0,
+      -0.0,
+      4.1
+     ]
+    ]
+   }
+  },
+  "potato farm": {
+   "model": "potato_farm",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "potato_farm": [
+     [
+      -2.6,
+      1.8,
+      5.5
+     ],
+     [
+      7.3,
+      -4.4,
+      6.4
+     ],
+     [
+      -0.2,
+      11.2,
+      4.9
+     ],
+     [
+      2.3,
+      2.2,
+      4.5
+     ]
+    ]
+   }
+  },
+  "rice paddy": {
+   "model": "rice_paddy",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "rice_paddy": [
+     [
+      0.6,
+      -0.7,
+      5.0
+     ],
+     [
+      7.1,
+      5.6,
+      5.5
+     ],
+     [
+      9.0,
+      -6.3,
+      4.7
+     ],
+     [
+      -0.1,
+      6.1,
+      5.0
+     ]
+    ]
+   }
+  },
+  "soy field": {
+   "model": "soy_field",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "soy_field": [
+     [
+      4.3,
+      -3.3,
+      6.0
+     ],
+     [
+      -1.4,
+      16.5,
+      4.9
+     ],
+     [
+      10.8,
+      -2.4,
+      4.9
+     ],
+     [
+      -0.9,
+      5.7,
+      5.6
+     ]
+    ]
+   }
+  },
+  "maize field": {
+   "model": "maize_field",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "maize_field": [
+     [
+      -2.6,
+      15.9,
+      5.4
+     ],
+     [
+      6.8,
+      -5.5,
+      4.2
+     ],
+     [
+      -1.6,
+      3.3,
+      6.3
+     ],
+     [
+      4.6,
+      0.7,
+      4.2
+     ]
+    ]
+   }
+  },
+  "tea plantation": {
+   "model": "tea_plantation",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "tea_plantation": [
+     [
+      0.5,
+      0.3,
+      6.3
+     ],
+     [
+      -1.1,
+      13.2,
+      3.9
+     ],
+     [
+      6.4,
+      -4.0,
+      4.5
+     ],
+     [
+      -0.7,
+      8.2,
+      3.3
+     ]
+    ]
+   }
+  },
+  "cattle ranch": {
+   "model": "cattle_ranch",
+   "at": [
+    0.0,
+    0.0
+   ],
+   "fills": true,
+   "feet": {
+    "cattle_ranch": [
+     [
+      -22.9,
+      -12.8,
+      12.0
+     ],
+     [
+      14.9,
+      1.9,
+      19.8
+     ],
+     [
+      -1.1,
+      -20.9,
+      11.1
+     ],
+     [
+      -9.8,
+      19.6,
+      17.1
+     ]
+    ]
+   }
+  },
+  "pig farm": {
+   "model": "pig_farm",
+   "at": [
+    0.0,
+    0.0
+   ],
+   "fills": true,
+   "feet": {
+    "pig_farm": [
+     [
+      -19.5,
+      -4.4,
+      10.1
+     ],
+     [
+      13.3,
+      9.7,
+      21.1
+     ],
+     [
+      1.4,
+      -19.9,
+      10.2
+     ],
+     [
+      -18.0,
+      12.7,
+      12.7
+     ]
+    ]
+   }
+  },
+  "chicken farm": {
+   "model": "chicken_farm",
+   "at": [
+    0.0,
+    0.0
+   ],
+   "fills": true,
+   "feet": {
+    "chicken_farm": [
+     [
+      -10.3,
+      -0.1,
+      19.1
+     ],
+     [
+      9.6,
+      -5.6,
+      18.7
+     ],
+     [
+      -7.9,
+      16.7,
+      14.6
+     ],
+     [
+      -6.8,
+      -22.7,
+      8.0
+     ]
+    ]
+   }
+  },
+  "flax field": {
+   "model": "flax_field",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "flax_field": [
+     [
+      0.0,
+      7.9,
+      5.2
+     ],
+     [
+      6.0,
+      -3.9,
+      4.3
+     ],
+     [
+      -1.0,
+      14.9,
+      4.1
+     ],
+     [
+      0.9,
+      -1.0,
+      4.9
+     ]
+    ]
+   }
+  },
+  "hop garden": {
+   "model": "hop_garden",
+   "at": [
+    -26.55,
+    -15.33
+   ],
+   "fills": false,
+   "feet": {
+    "hop_garden": [
+     [
+      -0.5,
+      7.7,
+      5.2
+     ],
+     [
+      10.5,
+      -7.2,
+      4.7
+     ],
+     [
+      2.8,
+      -1.5,
+      6.9
+     ],
+     [
+      -1.3,
+      14.3,
+      4.1
+     ]
+    ]
+   }
+  }
+ },
+ "ports": {
+  "port": {
+   "facing": {
+    "0": "port_60",
+    "60": "port_0",
+    "120": "port_300",
+    "180": "port_240",
+    "240": "port_180",
+    "300": "port_120"
+   },
+   "quay": "port_quay",
+   "corner": "port_corner"
+  },
+  "big port": {
+   "facing": {
+    "0": "big_port_60",
+    "60": "big_port_0",
+    "120": "big_port_300",
+    "180": "big_port_240",
+    "240": "big_port_180",
+    "300": "big_port_120"
+   },
+   "quay": "big_port_quay",
+   "corner": "big_port_corner"
+  },
+  "mega port": {
+   "facing": {
+    "0": "mega_port_60",
+    "60": "mega_port_0",
+    "120": "mega_port_300",
+    "180": "mega_port_240",
+    "240": "mega_port_180",
+    "300": "mega_port_120"
+   },
+   "quay": "mega_port_quay",
+   "corner": "mega_port_corner"
+  }
+ }
+}

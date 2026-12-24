@@ -1,0 +1,462 @@
+{
+ "farms": {
+  "farm": [
+   "wheat",
+   "wheat"
+  ],
+  "sugar field": [
+   "cane",
+   "beet"
+  ],
+  "cotton field": [
+   "cotton",
+   "cotton"
+  ],
+  "potato farm": [
+   "potato",
+   "potato"
+  ],
+  "rice paddy": [
+   "rice",
+   "rice"
+  ],
+  "soy field": [
+   "soy",
+   "soy"
+  ],
+  "maize field": [
+   "maize",
+   "maize"
+  ],
+  "flax field": [
+   "flax",
+   "flax"
+  ],
+  "orchard": [
+   "apple_tree",
+   "apple_tree"
+  ],
+  "date palms": [
+   "date_palm",
+   "date_palm"
+  ],
+  "banana plantation": [
+   "banana_plant",
+   "banana_plant"
+  ],
+  "orange farm": [
+   "orange_tree",
+   "orange_tree"
+  ],
+  "vineyard": [
+   "vine_row",
+   "vine_row"
+  ],
+  "coffee plantation": [
+   "coffee_row",
+   "coffee_row"
+  ],
+  "rubber plantation": [
+   "rubber_tree",
+   "rubber_tree"
+  ],
+  "hop garden": [
+   "hop_row",
+   "hop_row"
+  ],
+  "tea plantation": [
+   "tea_row",
+   "tea_row"
+  ],
+  "cocoa plantation": [
+   "cocoa_tree",
+   "cocoa_tree"
+  ],
+  "silk farm": [
+   "mulberry",
+   "mulberry"
+  ]
+ },
+ "rows": {
+  "wheat": {
+   "top": 0.00346,
+   "bottom": 0.07439,
+   "tall": 2.929,
+   "long": 36.982,
+   "apart": 2.055
+  },
+  "cane": {
+   "top": 0.07785,
+   "bottom": 0.1808,
+   "tall": 4.25,
+   "long": 36.982,
+   "apart": 4.109
+  },
+  "cotton": {
+   "top": 0.18426,
+   "bottom": 0.23702,
+   "tall": 2.179,
+   "long": 36.982,
+   "apart": 2.739
+  },
+  "potato": {
+   "top": 0.24048,
+   "bottom": 0.2846,
+   "tall": 1.821,
+   "long": 36.982,
+   "apart": 2.739
+  },
+  "rice": {
+   "top": 0.28806,
+   "bottom": 0.34083,
+   "tall": 2.179,
+   "long": 36.982,
+   "apart": 1.37
+  },
+  "soy": {
+   "top": 0.34429,
+   "bottom": 0.39273,
+   "tall": 2.0,
+   "long": 36.982,
+   "apart": 2.739
+  },
+  "maize": {
+   "top": 0.39619,
+   "bottom": 0.50779,
+   "tall": 4.607,
+   "long": 36.982,
+   "apart": 4.109
+  },
+  "flax": {
+   "top": 0.51125,
+   "bottom": 0.57612,
+   "tall": 2.679,
+   "long": 36.982,
+   "apart": 2.055
+  },
+  "beet": {
+   "top": 0.57958,
+   "bottom": 0.6263,
+   "tall": 1.929,
+   "long": 36.982,
+   "apart": 2.739
+  },
+  "vine_row": {
+   "top": 0.62976,
+   "bottom": 0.69118,
+   "tall": 2.536,
+   "long": 35.612,
+   "apart": 5.14
+  },
+  "coffee_row": {
+   "top": 0.69464,
+   "bottom": 0.7699,
+   "tall": 3.107,
+   "long": 35.612,
+   "apart": 5.14
+  },
+  "hop_row": {
+   "top": 0.77336,
+   "bottom": 0.94204,
+   "tall": 6.964,
+   "long": 33.786,
+   "apart": 7.315
+  },
+  "tea_row": {
+   "top": 0.9455,
+   "bottom": 0.99567,
+   "tall": 2.071,
+   "long": 35.612,
+   "apart": 5.14
+  }
+ },
+ "plants": {
+  "date_palm": {
+   "looks": [
+    {
+     "left": -5.921,
+     "right": 5.16,
+     "low": -0.034,
+     "high": 19.37,
+     "place": [
+      0.00391,
+      0.00282,
+      0.30371,
+      0.38418
+     ]
+    },
+    {
+     "left": -5.897,
+     "right": 4.494,
+     "low": -0.034,
+     "high": 18.462,
+     "place": [
+      0.31152,
+      0.00282,
+      0.28418,
+      0.36582
+     ]
+    },
+    {
+     "left": -6.563,
+     "right": 3.757,
+     "low": -0.034,
+     "high": 17.386,
+     "place": [
+      0.59961,
+      0.00282,
+      0.28223,
+      0.34463
+     ]
+    }
+   ],
+   "apart": 12.556
+  },
+  "rubber_tree": {
+   "looks": [
+    {
+     "left": -3.02,
+     "right": 2.64,
+     "low": -0.034,
+     "high": 13.687,
+     "place": [
+      0.00391,
+      0.38983,
+      0.15527,
+      0.27189
+     ]
+    },
+    {
+     "left": -2.949,
+     "right": 2.211,
+     "low": -0.034,
+     "high": 13.485,
+     "place": [
+      0.16309,
+      0.38983,
+      0.1416,
+      0.26766
+     ]
+    },
+    {
+     "left": -2.711,
+     "right": 2.497,
+     "low": -0.034,
+     "high": 13.452,
+     "place": [
+      0.30859,
+      0.38983,
+      0.14258,
+      0.26695
+     ]
+    }
+   ],
+   "apart": 9.816
+  },
+  "apple_tree": {
+   "looks": [
+    {
+     "left": -3.02,
+     "right": 3.305,
+     "low": -0.034,
+     "high": 9.584,
+     "place": [
+      0.45508,
+      0.38983,
+      0.17383,
+      0.19068
+     ]
+    },
+    {
+     "left": -2.735,
+     "right": 3.139,
+     "low": -0.034,
+     "high": 9.147,
+     "place": [
+      0.63281,
+      0.38983,
+      0.16113,
+      0.1822
+     ]
+    },
+    {
+     "left": -2.64,
+     "right": 2.972,
+     "low": -0.034,
+     "high": 8.744,
+     "place": [
+      0.00391,
+      0.66455,
+      0.1543,
+      0.17373
+     ]
+    }
+   ],
+   "apart": 9.816
+  },
+  "mulberry": {
+   "looks": [
+    {
+     "left": -2.83,
+     "right": 2.687,
+     "low": -0.034,
+     "high": 8.979,
+     "place": [
+      0.79785,
+      0.38983,
+      0.15137,
+      0.17867
+     ]
+    },
+    {
+     "left": -2.616,
+     "right": 2.616,
+     "low": -0.034,
+     "high": 8.643,
+     "place": [
+      0.16211,
+      0.66455,
+      0.14355,
+      0.17161
+     ]
+    },
+    {
+     "left": -2.568,
+     "right": 2.711,
+     "low": -0.034,
+     "high": 8.206,
+     "place": [
+      0.30957,
+      0.66455,
+      0.14453,
+      0.16314
+     ]
+    }
+   ],
+   "apart": 9.816
+  },
+  "cocoa_tree": {
+   "looks": [
+    {
+     "left": -2.972,
+     "right": 2.996,
+     "low": -0.034,
+     "high": 8.105,
+     "place": [
+      0.45801,
+      0.66455,
+      0.16406,
+      0.16102
+     ]
+    },
+    {
+     "left": -2.901,
+     "right": 2.949,
+     "low": -0.034,
+     "high": 8.071,
+     "place": [
+      0.62598,
+      0.66455,
+      0.16016,
+      0.16031
+     ]
+    },
+    {
+     "left": -2.925,
+     "right": 2.354,
+     "low": -0.034,
+     "high": 8.004,
+     "place": [
+      0.79004,
+      0.66455,
+      0.14453,
+      0.1596
+     ]
+    }
+   ],
+   "apart": 9.816
+  },
+  "orange_tree": {
+   "looks": [
+    {
+     "left": -2.402,
+     "right": 2.426,
+     "low": -0.034,
+     "high": 7.802,
+     "place": [
+      0.00391,
+      0.8411,
+      0.13281,
+      0.15537
+     ]
+    },
+    {
+     "left": -2.544,
+     "right": 2.592,
+     "low": -0.034,
+     "high": 7.533,
+     "place": [
+      0.14062,
+      0.8411,
+      0.14062,
+      0.14972
+     ]
+    },
+    {
+     "left": -2.497,
+     "right": 2.235,
+     "low": -0.034,
+     "high": 7.23,
+     "place": [
+      0.41895,
+      0.8411,
+      0.12988,
+      0.14407
+     ]
+    }
+   ],
+   "apart": 8.675
+  },
+  "banana_plant": {
+   "looks": [
+    {
+     "left": -2.211,
+     "right": 2.521,
+     "low": -0.404,
+     "high": 7.029,
+     "place": [
+      0.28516,
+      0.8411,
+      0.12988,
+      0.1476
+     ]
+    },
+    {
+     "left": -2.235,
+     "right": 2.521,
+     "low": -0.471,
+     "high": 6.726,
+     "place": [
+      0.55273,
+      0.8411,
+      0.13086,
+      0.14266
+     ]
+    },
+    {
+     "left": -2.663,
+     "right": 2.83,
+     "low": -0.067,
+     "high": 6.457,
+     "place": [
+      0.6875,
+      0.8411,
+      0.15039,
+      0.12924
+     ]
+    }
+   ],
+   "apart": 8.675
+  }
+ }
+}
