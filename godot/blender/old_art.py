@@ -530,6 +530,7 @@ for unwanted in (
     homes._shadow,
     homes._verge_shadow,
     aircraft._air_cast,
+    homes._foot,
 ):
     catches(unwanted)(_nothing)
 
