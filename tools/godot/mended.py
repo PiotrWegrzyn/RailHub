@@ -9,7 +9,7 @@ import numpy as np
 import numpy.typing as npt
 import true_lengths
 
-from railroads.sim import economy, power_plants, railway, routes, signals
+from railroads.sim import economy, growth, power_plants, railway, routes, signals
 from railroads.sim.amounts import EPSILON
 from railroads.sim.constructions import BuildingKind, Track
 from railroads.sim.economy import MonthOfTrade
@@ -22,6 +22,7 @@ from railroads.sim.railway import Railway
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.station_trade import StationTrade
 from railroads.sim.towns import Towns
+from railroads.sim.year_caches import year_cached
 from railroads.sim.yearly import bonus_part
 
 
@@ -41,6 +42,7 @@ def mend() -> None:
     power_plants._towns_without_plant = rewritten(
         power_plants._towns_without_plant, power_plants, stable
     )
+    growth.inputs_of = makers_in_order(growth.inputs_of)
     true_lengths.mend()
     Towns.add, Towns._paint_around = add_passengers, paint_around
     Railway.new_year = begun_at_once(Railway.new_year)
@@ -64,6 +66,19 @@ def renew(growth: Growth) -> None:
     if older:
         for place in growth._places:
             place.highest = float(place.chances.max())
+
+
+def makers_in_order(inputs_of):
+    """Growth remembers all month whether a kind stood as it was first asked, and asks for the makers of a good
+    until it finds one: as sets, in an order that differs from one run to the next, and so does what comes up."""
+
+    @year_cached
+    def ordered(kind: BuildingKind, year: int) -> tuple[tuple[BuildingKind, ...], ...]:
+        return tuple(
+            tuple(one for one in BuildingKind if one in makers) for makers in inputs_of(kind, year)
+        )
+
+    return ordered
 
 
 def rewritten(function, module, changes: dict[str, str]):

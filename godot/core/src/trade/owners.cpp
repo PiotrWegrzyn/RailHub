@@ -52,6 +52,8 @@ double satisfaction_price(double satisfaction) {
 
 void Owners::load(const Value& read) {
     game_.module<Works>().shares().when_lost = [this](Cell cell, BuildingKind kind, int left) { hold_at_most({kind, cell}, left); };
+    company_ = rule("COMPANY").text();
+    if (!read) return;
     for (const Value& one : read["lots"].list()) {
         std::vector<Lot>& lots = lots_[{named<BuildingKind>(one[0].text()), one[1].cell()}];
         for (const Value& lot : one[2].list())
