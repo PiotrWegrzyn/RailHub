@@ -8,6 +8,7 @@ from old import crafts_kit as kit
 from railroads.ui.pixel.art import homes, mega_soy_factory, soy_and_miso
 
 kit.near(1.5, soy_and_miso._miso_workshop)
+kit.brought(0.15, soy_and_miso._sm_roof, most=1.6)
 
 
 def _ledge(p, face, s0, s1, z, out, thick, colour) -> None:
