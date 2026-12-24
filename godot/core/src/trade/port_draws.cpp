@@ -107,6 +107,7 @@ void Ports::merge(Cell cell, BuildingKind kind, const std::vector<std::pair<Cell
     Dice dice{std::span<const std::uint32_t>(seed)};
     Port port;
     for (const auto& [at, part] : parts) {
+        if (at == cell) port.month = part.month;
         for (const Slot& slot : part.slots)
             if (!slot.picked && !trades_in(port.slots, slot.good)) port.slots.push_back(slot);
         std::vector<std::pair<Good, Cell>> ships = part.ships;  // where both ship a good, the first to where it did

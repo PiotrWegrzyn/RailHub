@@ -127,7 +127,8 @@ public:
     };
     void lay_out_again(const Constructions& built, const Kinds& kinds, const Ports& ports, int year, const std::vector<Had>& had);
     // Holds what is new in a cell where others traded last month back from what trains bring until the month
-    // turns, as nothing was wanted for it there; where nobody traded it takes all it has room for.
+    // turns, as nothing was wanted for it there; where nobody traded, or none of its kind anywhere, it takes all it
+    // has room for.
     void hold_back_new();
     const Post& post(Cell station, Reach reach, const Constructions& built);
     // The buildings of some cells, given in order, apart from all others with what they hold and had: to try

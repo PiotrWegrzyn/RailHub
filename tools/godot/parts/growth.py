@@ -29,7 +29,6 @@ def part(saved: SavedGame) -> dict[str, object]:
         "known": [kind for kind in BuildingKind if kind in growth._known],
         "ordering": [tile for tile in Tile if tile in growth._ordering_tiles],
         "novelties": novelties(growth.novelties),
-        "history": growth.happenings is not None,
         # The towns they opened by.
         "gun_factories": [] if growth.happenings is None else growth.happenings.gun_factories,
         "garrisons": garrisons(growth),

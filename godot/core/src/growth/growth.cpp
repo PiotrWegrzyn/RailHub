@@ -32,6 +32,7 @@ void Growth::load(const Dict& start) {
     odds_.begin();
     const Value* read = start.find("growth");
     if (read == nullptr) return;
+    grows_ = true;
     luck_ = Luck((*read)["luck"]);
     odds_.load((*read)["odds"]);
     for (const Value& one : (*read)["starving"].list())
@@ -42,13 +43,13 @@ void Growth::load(const Dict& start) {
     for (const Value& one : (*read)["known"].list()) known_.insert(named<BuildingKind>(one.text()));
     for (const Value& one : (*read)["ordering"].list()) ordering_.insert(named<GoodsTile>(one.text()));
     novelties_.load((*read)["novelties"]);
-    history_ = (*read)["history"].truth();
     for (const Value& one : (*read)["gun_factories"].list()) gun_factories_.push_back(one.cell());
     if (const Value* ground = read->find("garrisons"))
         for (const Value& one : ground->list()) garrisons_.insert(one.cell());
 }
 
 void Growth::save(Dict& start) const {
+    if (!grows_) return;
     follow();
     List starving;
     for (const BuildingKind kind : all_of<BuildingKind>())
@@ -63,13 +64,13 @@ void Growth::save(Dict& start) const {
                               {"known", listed(known_, name_of<BuildingKind>)},
                               {"ordering", listed(ordering_, name_of<GoodsTile>)},
                               {"novelties", novelties_.value()},
-                              {"history", history_},
                               {"gun_factories", listed(gun_factories_, as_it_is)},
                               {"garrisons", listed(garrisons_, as_it_is)}});
 }
 
 // Every cell in what was saved has moved; on a bigger map the highest chances are looked for anew.
 void Growth::moved(Dict& saved, const Move&) const {
+    if (!grows_) return;
     Dict& odds = saved["growth"].dict()["odds"].dict();
     odds.set("highest", Dict());
     odds.set("shut", Dict());
@@ -285,6 +286,7 @@ double Growth::chance(const Line& line, int flat) const {
 }
 
 void Growth::begins(const Turn&) {
+    if (!grows_) return;
     follow();
     noting_ = true;
     changes_.clear();
@@ -294,6 +296,7 @@ void Growth::begins(const Turn&) {
 }
 
 void Growth::month(const Turn& turn) {
+    if (!grows_) return game_.module<Trade>().lead_pilgrims(turn);
     const std::vector<Traded> month = traded();
     die_out(month);
     raise_buildings();
@@ -304,7 +307,7 @@ void Growth::month(const Turn& turn) {
         order();
         top_up();
     }
-    if (history_) happen(turn);
+    if (rule.history) happen(turn);
     change_forests(1);
     grow(1);
     noting_ = false;

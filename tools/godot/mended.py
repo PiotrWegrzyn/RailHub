@@ -43,6 +43,7 @@ def mend() -> None:
     )
     true_lengths.mend()
     Towns.add, Towns._paint_around = add_passengers, paint_around
+    Railway.new_year = begun_at_once(Railway.new_year)
 
 
 def renew(growth: Growth) -> None:
@@ -217,6 +218,16 @@ def gather_again(gather):
             del self.owned_made[key]
 
     return gathered
+
+
+def begun_at_once(new_year):
+    """A new era's cars make room in the stations as it begins, not only after its first month's trade."""
+
+    def begun(self: Railway, year: int) -> None:
+        new_year(self, year)
+        self.year = year
+
+    return begun
 
 
 def add_passengers(self: Towns, cell: Cell, passengers: float) -> None:

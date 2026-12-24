@@ -28,6 +28,7 @@ struct GrowthRule {
     int trade_every = 1, forests_every = 1;  // months
     std::optional<std::set<BuildingKind>> top_ups;  // the first kinds the map keeps a few of, nothing for all
     double orders_share = 1.0;                      // of what supply levels put up that comes up
+    bool history = true;                            // whether wars and the like do their part
 };
 
 class Growth final : public Module {
@@ -86,7 +87,6 @@ public:
     bool is_plant_orderable(BuildingKind kind) const;
 
     const Novelties& novelties() const { return novelties_; }
-    bool has_history() const { return history_; }
     int disbanded() const { return disbanded_; }  // military buildings pulled down as a war ended this month
     const std::set<Cell>& garrisons() const { return garrisons_; }  // military ground
 
@@ -175,7 +175,7 @@ private:
     Room room_;
     Luck luck_;
     Novelties novelties_;
-    bool history_ = true;
+    bool grows_ = false;  // a map that came without what growth keeps stands still
     int land_cells_ = 0;
     mutable int version_ = -1;  // of what is built, as it last looked
 

@@ -58,8 +58,8 @@ void Growth::order() {
             const Orders& orders = orders_of(tile);
             for (int level = before + 1; level <= after; ++level) {
                 const int closing = orders.closing(level);
-                if (closing > 0) close(tile, closing);
-                else put_up(tile, orders.each, orders.big);
+                put_up(tile, closing > 0 ? 0 : orders.each, orders.big);
+                close(tile, closing);
             }
         }
 }
