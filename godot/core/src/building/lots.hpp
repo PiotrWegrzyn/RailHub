@@ -1,33 +1,25 @@
-// The land around the map, sold a lot at a time (railroads.sim.lots). Lots are big hexagons laid over the map
-// of the game's place, point up like its cells and numbered by axial steps from the one in its middle; any
-// that shares a side with the player's land can be bought. The game's map covers the smallest rectangle of
-// cells round the player's lots, and its cells in other lots are locked. The place itself, and each lot as it
-// comes when it is bought, are read from a file (tools/godot/places.py), as the world doesn't grow here.
+// The land around the map, sold a lot at a time (railroads.sim.lots). Any lot that shares a side with the player's land
+// and has land enough can be bought. The game's map covers the smallest rectangle of cells round the player's lots, and
+// its cells in other lots are locked. What lies round it is the land of the game's place (places/).
 #pragma once
 
-#include <compare>
+#include <cstdint>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "../constructions.hpp"
-#include "place_names.hpp"
+#include "../land.hpp"
+#include "lot.hpp"
 
 namespace rail {
 
-struct Lot {
-    int q = 0, r = 0;
-    auto operator<=>(const Lot&) const = default;
-};
-Value as_value(Lot lot);
-Lot lot_from(const Value& read);
-
-// A part of the place's map: its top row and left column there, and how many of each.
-struct Window {
-    int top = 0, left = 0, rows = 0, cols = 0;
-};
+namespace places {
+class LotPlan;
+class PlaceMap;
+}  // namespace places
 
 class Lots {
 public:
@@ -35,13 +27,11 @@ public:
     void load(const Value& read);  // nothing for a game on a map of its own
     Value start() const;
 
-    bool any() const { return radius_ > 0; }
+    bool any() const { return plan_ != nullptr; }
     int bought() const { return bought_; }
     double price() const;  // of the next lot
-    const std::string& place() const { return place_; }  // the name of its file
-    bool known() const;    // whether the file is there
 
-    // The lots shown around the map and in its gaps, and whether each is for sale; none without the file.
+    // The lots shown around the map and in its gaps, and whether each is for sale.
     const std::vector<std::pair<Lot, bool>>& shown() const;
     bool for_sale(Lot lot) const;
 
@@ -60,35 +50,32 @@ public:
     };
     Around around() const;
 
-    // The game's land with a lot more on it, how far down and right the map it has now lies there, what comes up
-    // on the lot and the places stations there are named after.
+    // A lot as nobody lives on it, on the smallest map of its own with the rest of that locked.
+    Land bare(Lot lot) const;
+    // The game's land with a lot more on it, as it has grown on that map: how far down and right the map the game has
+    // now lies there and how far the lot's, and which cells there are the lot's.
     struct Bought {
         Land land;
         int rows = 0, cols = 0;
-        std::vector<Building> buildings;
-        std::vector<Place> names;
+        int lot_rows = 0, lot_cols = 0;
+        std::set<Cell> cells;
     };
-    Bought buy(Lot lot);
+    Bought buy(Lot lot, const Land& grown);
 
 private:
-    Point centre(Lot lot) const;  // on the plane of the place's map, as the next three
-    std::vector<Point> outline(Lot lot) const;
-    Lot lot_at(Point point) const;
-    // The smallest holding every cell of these lots, from an even row; the game's map is that of the player's.
-    Window window_of(const std::set<Lot>& lots) const;
-    std::vector<Lot> lots_in(Window window) const;  // of each of its cells
-    Point on_map(Point point) const;
-    const Value* in_file(Lot lot) const;
-    // A window of the place: the game's map as it is now, the rest as nobody lives on it, but for a lot that is
-    // `fresh`, as that comes; what is not the player's `own` is locked.
-    Land laid_out(Window window, const std::set<Lot>& own, const Lot* fresh = nullptr) const;
+    Point on_map(Point point) const;  // from the plane of the place's map
+    const places::PlaceMap& place() const;
+    // A window of the place: the game's map as it is now, the rest as nobody lives on it; what is not the player's
+    // `own` is locked.
+    Land laid_out(Window window, const std::set<Lot>& own) const;
 
     const Land& land_;
-    double radius_ = 0.0;  // of each lot, from its middle to a corner, in cell units
-    Cell middle_;          // of the place's map, that the lot in the middle is centred on
+    std::shared_ptr<const places::LotPlan> plan_;
     std::set<Lot> owned_;
     int bought_ = 0;
-    std::string place_;
+    std::string map_;
+    std::int64_t seed_ = 0;
+    mutable std::shared_ptr<const places::PlaceMap> place_;
     mutable std::optional<std::vector<std::pair<Lot, bool>>> shown_;
 };
 

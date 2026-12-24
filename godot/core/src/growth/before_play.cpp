@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../building/clearing.hpp"
 #include "../money/boards.hpp"
+#include "../sums.hpp"
 #include "../tables.hpp"
 #include "../trade/trade.hpp"
 
@@ -36,7 +38,34 @@ Value empty_start(const Value& land, const Value& boards, const Luck& luck) {
     return start;
 }
 
+// The kinds every map keeps a few of that land bought keeps too, picked at random.
+std::set<BuildingKind> some_top_ups(Luck& luck) {
+    static const double SHARE = table("land", "TOP_UP_SHARE").real();
+    std::vector<BuildingKind> kinds;
+    for (const Line& line : lines())
+        if (is_key(line.first()) || ((line.from_year > 0 || kind_era(line.first()) > 1) && !is_one_off(line.first()))) kinds.push_back(line.first());
+    std::ranges::sort(kinds, {}, name_of<BuildingKind>);
+    std::set<BuildingKind> found;
+    for (const int at : luck.some_of(static_cast<int>(kinds.size()), static_cast<int>(whole(static_cast<double>(kinds.size()) * SHARE))))
+        found.insert(kinds[static_cast<std::size_t>(at)]);
+    return found;
+}
+
 }  // namespace
+
+NewLand grow_new_land(Game& game, const Land& bare) {
+    Growth& growth = game.module<Growth>();
+    Luck luck = growth.luck();
+    GrowthRule rule;
+    rule.top_ups = some_top_ups(luck);
+    rule.orders_share = table("land", "TOP_UP_SHARE").real();
+    Dict boards;
+    game.module<Boards>().save(boards);
+    NewLand found{std::make_unique<BeforePlay>(bare.start(), boards.at("tiles"), luck, growth.year(), std::move(rule)), growth.novelties()};
+    while (!found.history->over()) found.history->step();
+    found.novelties.on_new_land(found.history->growth(), growth.year(), game.clock.first_year, found.history->growth().luck());
+    return found;
+}
 
 BeforePlay::BeforePlay(const Value& land, const Value& boards, Luck luck, int until, GrowthRule rule)
     : game_(std::make_unique<Game>(empty_start(land, boards, luck))), months_((until - history_start()) * 12), left_(months_) {

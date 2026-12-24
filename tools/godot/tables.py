@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(Path(__file__).parent)]
 
 import street_tables  # noqa: E402
+from parts.land import land_part  # noqa: E402
 from plain import NotPlain, plain  # noqa: E402
 from true_lengths import APART, model_ends  # noqa: E402
 
@@ -30,6 +31,7 @@ import railroads.sim  # noqa: E402
 from railroads.mapgen import noise, start, strategies, terrain_tiles  # noqa: E402
 from railroads.sim.novelties import NOVELTIES, ByTown, Novelty  # noqa: E402
 from railroads.sim.track_rules import BRIDGES  # noqa: E402
+from railroads.tutorial.place import place_map  # noqa: E402
 from railroads.sim.trains import ENGINE_LENGTHS, ENGINES, Train  # noqa: E402
 from railroads.ui.pixel.art.lit_scene import CELL_METRES  # noqa: E402
 from railroads.ui.pixel.train_scale import COUPLING, MODEL_METRES  # noqa: E402
@@ -284,6 +286,7 @@ def main() -> None:
             (OUT / f"{name.rpartition('.')[2]}.json").write_text(text)
     (OUT / "windows.json").write_text(json.dumps(shown(), indent=0) + "\n")
     (OUT / "streets.json").write_text(street_tables.text())
+    (OUT / "tutorial.json").write_text(json.dumps({"PLACE": plain(land_part(place_map()))}, separators=(",", ":")) + "\n")
     sizes = {p.stem: p.stat().st_size for p in OUT.glob("*.json")}
     print(f"{len(sizes)} tables, {sum(sizes.values()) / 1e3:.0f} KB:", sizes)
 

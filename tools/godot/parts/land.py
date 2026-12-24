@@ -2,11 +2,14 @@
 in the world."""
 
 from railroads.saves import SavedGame
-from railroads.sim.tilemap import LAYERS
+from railroads.sim.tilemap import LAYERS, TileMap
 
 
 def part(saved: SavedGame) -> dict[str, object]:
-    land = saved.game.tile_map
+    return land_part(saved.game.tile_map)
+
+
+def land_part(land: TileMap) -> dict[str, object]:
     grid = land.grid
     return {
         "name": land.name,
