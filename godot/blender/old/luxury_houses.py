@@ -3,6 +3,9 @@ standing whole on its corner, before the mansard."""
 
 from __future__ import annotations
 
+import math
+
+import old_art as o
 from old import crafts_kit as kit
 
 from railroads.ui.pixel.art import luxury_houses
@@ -26,10 +29,26 @@ def _roasting_room(p, f, rng) -> None:
 kit.changed(luxury_houses._choc_roaster, add=_roasting_room)
 
 
-def _edge_window(kind: str, what: dict) -> bool:
-    """The round window of the drum that is only seen from its edge."""
-    left = luxury_houses.FASHION_DOME[0] - luxury_houses.FASHION_U / 2 - 0.8 - 2.2
-    return kind == "ball" and what["r"] > 0.3 and what["at"][0] < left
+BEFORE = 1.9
+"""How much nearer to the viewer the couture house's dome stands than its middle, for the mansard not to cut into its drum."""
 
 
-kit.brought(1.9, luxury_houses._fashion_dome, leave=_edge_window)
+def _round_window(kind: str, what: dict) -> bool:
+    return kind == "ball" and what["r"] > 0.25
+
+
+def _round_windows(p, f) -> None:
+    """The round windows of the drum, each flat on it in its gilt ring."""
+    cu, cv, r = luxury_houses.FASHION_DOME
+    found = []
+    for turn in (255, 315, 370):
+        way = math.radians(turn)
+        out = (math.cos(way), math.sin(way), 0.0)
+        spot = f.at(cu + r * out[0], cv + r * out[1], luxury_houses.FASHION_CORNICE + 2.8)
+        at = kit.spot(*spot) + o.TOWARDS * BEFORE
+        found += kit.disc(at, 0.58, luxury_houses.FASHION_GOLD, out, 0.14, 18)
+        found += kit.disc(at, 0.43, luxury_houses.FASHION_GLASS, out, 0.16, 18, "glass")
+    kit.made(found)
+
+
+kit.brought(BEFORE, luxury_houses._fashion_dome, leave=_round_window, add=_round_windows)

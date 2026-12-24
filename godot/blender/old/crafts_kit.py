@@ -540,6 +540,7 @@ def brought(
     *originals: Callable,
     most: float = 0.3,
     leave: Callable[[str, dict], bool] | None = None,
+    add: Callable[..., None] | None = None,
 ) -> None:
     """Has all that these functions draw stand `by` metres nearer to the viewer, as one thing: what the old picture painted over
     all that stands round it. Nothing of it is brought further forward on its own by more than `most`."""
@@ -551,7 +552,7 @@ def brought(
             if what.get(key) is not None:
                 what[key] = (np.asarray(what[key], dtype=float) + move).tolist()
 
-    changed(*originals, leave=leave, turn=turn)
+    changed(*originals, leave=leave, turn=turn, add=add)
 
 
 def room(
