@@ -6,9 +6,11 @@ render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;
 /// ground, and hides behind what stands before it. VERTEX: 0 or 1 across the sheet; 0 at its foot, 1 where it bends and 2
 /// at its top. COLOR: the light's.
 
-/// How far every spot of the picture is from the building, in metres, below 0 on it; what the picture covers, in metres
-/// from the building's own middle as the map is seen: its left lower corner and its right upper one.
+/// How far every spot of the picture is from the building, in metres, and on it half a pixel of the picture below 0; how
+/// many metres such a pixel is; and what the picture covers, in metres from the building's own middle as the map is seen:
+/// its left lower corner and its right upper one.
 uniform sampler2D away : filter_linear, repeat_disable;
+uniform float pixel;
 uniform vec4 covers;
 /// How far the light reaches and how wide its edge is, in metres.
 uniform vec2 reach = vec2(10.0, 1.0);
@@ -17,7 +19,7 @@ uniform vec2 reach = vec2(10.0, 1.0);
 const float UP = 0.9;
 /// How much whiter than the light its edge is, and how dense the light is beside it and how fast it fades.
 const float WHITER = 0.25;
-const float DENSE = 0.6;
+const float DENSE = 0.7;
 const float FADES = 2.0;
 
 varying vec2 seen;
@@ -40,5 +42,5 @@ void fragment() {
 	float line = 1.0 - smoothstep(0.3 * reach.y, 1.2 * reach.y, gap);
 	float light = DENSE * pow(max(1.0 - gap / reach.x, 0.0), FADES);
 	ALBEDO = mix(COLOR.rgb, vec3(1.0), WHITER * line);
-	ALPHA = COLOR.a * max(line, light) * clamp(gap / fwidth(seen.x) + 0.5, 0.0, 1.0);
+	ALPHA = COLOR.a * max(line, light) * clamp(gap / min(fwidth(seen.x), pixel) + 0.5, 0.0, 1.0);
 }

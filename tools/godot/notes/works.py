@@ -18,7 +18,8 @@ def note(saved: SavedGame) -> object:
             for cell in trade.cells[at].tolist()
         ]
         for place, share in zip(places[kind], satisfied[at].tolist(), strict=True):
-            place["satisfied"] = None if np.isnan(share) else share
+            if not np.isnan(share):
+                place["satisfied"] = share
         places[kind] = list(zip(at.tolist(), places[kind], strict=True))
     for (kind, need), (received, wanted) in trade.goods_got.items():
         for at, place in places[kind]:

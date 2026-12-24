@@ -16,7 +16,7 @@ def note(saved: SavedGame) -> object:
                 "date": one.date,
                 "title": one.title,
                 "story": one.story,
-                "changes": [] if one.title == "Peace" else one.changes,
+                "changes": one.changes,
                 "big": one.big,
             }
             for one in getattr(saved.game, "headlines", [])

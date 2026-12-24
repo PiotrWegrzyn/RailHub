@@ -66,7 +66,8 @@ void Land::plant(Cell cell, Vegetation grows) {
 
 std::optional<std::set<Cell>> Land::planted_since(int since) const {
     if (since == version) return std::set<Cell>();
-    if (since < 0 || planted_.empty() || planted_.front().first > since + 1 || planted_.back().first != version) return std::nullopt;
+    if (since < 0 || planted_.empty() || planted_.front().first > since + 1 || planted_.back().first != version)
+        return std::nullopt;
     std::set<Cell> found;
     for (const auto& [came_with, cell] : planted_)
         if (came_with > since) found.insert(cell);

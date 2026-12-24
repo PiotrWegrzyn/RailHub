@@ -23,7 +23,7 @@ double thinning_up_to() {
 }  // namespace
 
 Growth::Growth(Game& game)
-    : game_(game), land_(game.land), built_(game.built), tally_(game.land), odds_(game.land, tally_),
+    : game_(game), land_(game.land), built_(game.built), census_(game.land), odds_(game.land, census_),
       room_(game.built, game.land, game.module<Works>().shares()), luck_(0u) {}
 
 Value Growth::begun(const Luck& luck, const Value& novelties, const std::set<Cell>& garrisons) {
@@ -119,7 +119,7 @@ void Growth::enter(Api& api) {
             if (!here.empty()) cells.set(std::to_string(cell.row) + "|" + std::to_string(cell.col), std::move(here));
         }
         for (const BuildingKind kind : all_of<BuildingKind>())
-            if (tally_.standing(kind) > 0) kinds.set(name_of(kind), tally_.standing(kind));
+            if (census_.standing(kind) > 0) kinds.set(name_of(kind), census_.standing(kind));
         for (int flat = 0; flat < grid().count(); ++flat)
             if (land_.vegetation[static_cast<std::size_t>(flat)] == static_cast<int>(Vegetation::FOREST)) forests.push_back(flat);
         return Dict{{"cells", std::move(cells)}, {"kinds", std::move(kinds)}, {"forests", std::move(forests)}};
@@ -128,9 +128,9 @@ void Growth::enter(Api& api) {
 
 int Growth::year() const { return game_.module<Boards>().year(); }
 
-const Census& Growth::tally() const {
+const Census& Growth::census() const {
     follow();
-    return tally_;
+    return census_;
 }
 
 const Odds& Growth::odds() const {
@@ -139,9 +139,9 @@ const Odds& Growth::odds() const {
 }
 
 void Growth::count_all() {
-    tally_.clear();
+    census_.clear();
     for (const Cell cell : built_.cells())
-        for (const Building& one : built_.buildings_at(cell)) tally_.add(grid().flat(cell), one.kind, 1);
+        for (const Building& one : built_.buildings_at(cell)) census_.add(grid().flat(cell), one.kind, 1);
     version_ = built_.version();
 }
 
@@ -159,13 +159,13 @@ void Growth::follow() const {
     self.count_all();
     self.odds_.begin();
     for (const BuildingKind kind : all_of<BuildingKind>())
-        std::erase_if(starving_[kind], [&](const auto& one) { return tally_.in(one.first, kind) == 0; });
+        std::erase_if(starving_[kind], [&](const auto& one) { return census_.in(one.first, kind) == 0; });
 }
 
 void Growth::changed(int flat, BuildingKind kind, int many) {
-    tally_.add(flat, kind, many);
+    census_.add(flat, kind, many);
     odds_.built(flat, kind, many);
-    if (tally_.in(flat, kind) == 0) starving_[kind].erase(flat);
+    if (census_.in(flat, kind) == 0) starving_[kind].erase(flat);
     if (!noting_) return;
     const Building what = {grid().cell(flat), kind};
     const auto [at, fresh] = noted_.try_emplace({what.cell, kind}, changes_.size());
@@ -219,7 +219,7 @@ bool Growth::stands(BuildingKind kind) const {
         stood_month_ = game_.months();
         stood_ = {};
     }
-    if (!stood_[kind]) stood_[kind] = tally_.standing(kind) > 0;
+    if (!stood_[kind]) stood_[kind] = census_.standing(kind) > 0;
     return *stood_[kind];
 }
 
@@ -232,7 +232,7 @@ bool Growth::has_inputs(const Line& line) const {
 int Growth::as_many_as_first(const Line& line) const {
     int stands_for = 1, total = 0;
     for (const BuildingKind kind : line.kinds) {
-        total += stands_for * tally_.standing(kind);
+        total += stands_for * census_.standing(kind);
         const auto merge = line.merges.find(kind);
         stands_for *= merge == line.merges.end() ? 1 : merge->second.pulled_down;
     }
@@ -241,15 +241,15 @@ int Growth::as_many_as_first(const Line& line) const {
 
 bool Growth::meets_needs(const Line& line, int flat) const {
     for (const auto& [points, needed] : line.needs)
-        if (tally_.nearby(points, flat) < needed) return false;
-    return !line.crowded_at || tally_.nearby(Points::POPULATION, flat) < *line.crowded_at;
+        if (census_.nearby(points, flat) < needed) return false;
+    return !line.crowded_at || census_.nearby(Points::POPULATION, flat) < *line.crowded_at;
 }
 
 bool Growth::allows(const Line& line, Cell cell) const {
     if (line.most_per_cell) {
         int held = 0;
         for (const BuildingKind kind : line.kinds)
-            if (line.one_per_cell || kind == line.first()) held += tally_.in(cell, kind);
+            if (line.one_per_cell || kind == line.first()) held += census_.in(cell, kind);
         if (held >= *line.most_per_cell) return false;
     }
     return allows_around(line, cell);
@@ -257,17 +257,17 @@ bool Growth::allows(const Line& line, Cell cell) const {
 
 bool Growth::allows_around(const Line& line, Cell cell) const {
     const int flat = grid().flat(cell);
-    if (line.crowded_at && tally_.nearby(Points::POPULATION, flat) >= *line.crowded_at) return false;
+    if (line.crowded_at && census_.nearby(Points::POPULATION, flat) >= *line.crowded_at) return false;
     if (line.most_nearby) {
         int near = 0;
-        for (const int one : tally_.around(flat)) near += tally_.in(one, line.first());
+        for (const int one : census_.around(flat)) near += census_.in(one, line.first());
         if (near >= *line.most_nearby) return false;
     }
     if (!line.apart) return true;
-    if (std::ranges::none_of(line.kinds, [&](BuildingKind kind) { return tally_.standing(kind) > 0; })) return true;
+    if (std::ranges::none_of(line.kinds, [&](BuildingKind kind) { return census_.standing(kind) > 0; })) return true;
     for (const Near& near : grid().within(cell, *line.apart))
         for (const BuildingKind kind : line.kinds)
-            if (tally_.in(near.cell, kind) > 0) return false;
+            if (census_.in(near.cell, kind) > 0) return false;
     return true;
 }
 
@@ -275,9 +275,11 @@ bool Growth::fits(const Line& line, Cell cell, std::optional<BuildingKind> kind)
     return allows(line, cell) && !built_.why_not(Building{cell, kind.value_or(line.first())});
 }
 
-bool Growth::owns_any(const Line& line) const {
-    const auto places = game_.module<Works>().shares().places();
-    return std::ranges::any_of(places, [&](const auto& place) { return line.has(place.first); });
+Growth::OwnerFactors Growth::owner_factors(const Line& line) const {
+    OwnerFactors found;
+    for (const auto& [kind, cell] : game_.module<Works>().shares().places())
+        if (line.has(kind)) found[grid().flat(cell)] = owner_factor(line, grid().flat(cell));
+    return found;
 }
 
 double Growth::owner_factor(const Line& line, int flat) const {
@@ -287,7 +289,7 @@ double Growth::owner_factor(const Line& line, int flat) const {
     int standing = 0;
     for (const BuildingKind kind : line.kinds) {
         owned += static_cast<double>(shares.of(grid().cell(flat), kind)) / Shares::in_one();
-        standing += tally_.in(flat, kind);
+        standing += census_.in(flat, kind);
     }
     return 1.0 + MORE * std::min(owned / std::max(standing, 1), 1.0);
 }
@@ -347,11 +349,11 @@ void Growth::grow(int months) {
     std::vector<std::pair<int, const Line*>> turns;
     for (const Line* line : growing) {
         const auto drawn = tries[static_cast<std::size_t>(line->number)];
-        const bool at_war = war > 1 && line == MILITARY, owned = !at_war && owns_any(*line);
+        const OwnerFactors factors = owner_factors(*line);
         std::vector<int> cells;
-        if (at_war) cells = hits(*line, std::nullopt, months * war, false);
-        else if (owned) cells = hits(*line, std::nullopt, months, true);
-        else if (drawn != 0) cells = hits(*line, drawn, months, false);
+        if (war > 1 && line == MILITARY) cells = hits(*line, std::nullopt, months * war);
+        else if (!factors.empty()) cells = hits(*line, std::nullopt, months, factors);
+        else if (drawn != 0) cells = hits(*line, drawn, months);
         for (const int flat : cells) turns.emplace_back(flat, line);
     }
     for (const int at : luck_.permutation(static_cast<int>(turns.size()))) {
@@ -363,17 +365,18 @@ void Growth::grow(int months) {
 // The cells that take a turn on the line. With small chances cells are drawn as if all had the highest one and each
 // is kept by how its own compares: so many `tries`, if drawn already. Over many months a cell is drawn as many times
 // as it takes turns, on average its chance times the months.
-std::vector<int> Growth::hits(const Line& line, std::optional<int> tries, int months, bool owned) {
+std::vector<int> Growth::hits(const Line& line, std::optional<int> tries, int months, const OwnerFactors& owned) {
     const std::vector<int>& cells = odds_.cells(line);
     std::vector<int> found;
     if (cells.empty()) return found;
-    const auto chance = [&](int flat) { return odds_.chance(line, flat) * (owned ? owner_factor(line, flat) : 1.0); };
-    double highest = odds_.highest(line);
-    if (owned) {
-        double most = 0.0;
-        for (const int flat : cells) most = std::max(most, owner_factor(line, flat));
-        highest *= most;
-    }
+    const auto chance = [&](int flat) {
+        const auto factor = owned.find(flat);
+        return factor == owned.end() ? odds_.chance(line, flat) : odds_.chance(line, flat) * factor->second;
+    };
+    double most = 1.0;
+    for (const auto& [flat, factor] : owned)
+        if (std::ranges::binary_search(cells, flat)) most = std::max(most, factor);
+    const double highest = odds_.highest(line) * most;
     if (highest <= 0) return found;
     const auto count = static_cast<std::uint32_t>(cells.size());
     const auto keep = [&](const std::vector<int>& tried) {

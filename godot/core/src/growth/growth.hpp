@@ -48,7 +48,7 @@ public:
     GrowthRule rule;
 
     // Everything as it stands, whoever built or cleared something since it last looked.
-    const Census& tally() const;
+    const Census& census() const;
     const Odds& odds() const;
     const Land& land() const { return land_; }
     const Constructions& built() const { return built_; }
@@ -77,8 +77,9 @@ public:
     bool allows(const Line& line, Cell cell) const;
     bool allows_around(const Line& line, Cell cell) const;
     bool fits(const Line& line, Cell cell, std::optional<BuildingKind> kind = std::nullopt) const;
-    // What the player's part of a line's buildings in a cell multiplies its chances there by; whether they own any.
-    bool owns_any(const Line& line) const;
+    // What the player's part of a line's buildings multiplies its chances by, in each cell they own any in.
+    using OwnerFactors = std::map<int, double>;
+    OwnerFactors owner_factors(const Line& line) const;
     double owner_factor(const Line& line, int flat) const;
     // The chance of a turn on the line in a cell this month: nothing where it lacks what it needs around it.
     double chance(const Line& line, int flat) const;
@@ -112,7 +113,7 @@ private:
     void count_all();
     void changed(int flat, BuildingKind kind, int many);
     void grow(int months);
-    std::vector<int> hits(const Line& line, std::optional<int> tries, int months, bool owned);
+    std::vector<int> hits(const Line& line, std::optional<int> tries, int months, const OwnerFactors& owned = {});
     bool stands(BuildingKind kind) const;  // on the map, as it was when first asked this month
 
     // putting.cpp: coming up, merging, rising, being crowded out, starving
@@ -180,7 +181,7 @@ private:
     Game& game_;
     Land& land_;
     Constructions& built_;
-    mutable Census tally_;
+    mutable Census census_;
     mutable Odds odds_;
     Room room_;
     Luck luck_;

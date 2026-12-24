@@ -43,6 +43,8 @@ def mend() -> None:
         power_plants._towns_without_plant, power_plants, stable
     )
     growth.inputs_of = makers_in_order(growth.inputs_of)
+    # What rounding leaves of a stock used up feeds nobody.
+    Growth._stocked = rewritten(Growth._stocked, growth, {"stock[cells] > 0": "stock[cells] > 1e-9"})
     true_lengths.mend()
     Towns.add, Towns._paint_around = add_passengers, paint_around
     Railway.new_year = begun_at_once(Railway.new_year)

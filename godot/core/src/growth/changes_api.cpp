@@ -25,7 +25,8 @@ struct NearStation {
     }
 };
 
-std::vector<NearStation> near_stations(const Growth::Changes& changes, const Constructions& built, const Stations& stations, const Grid& grid) {
+std::vector<NearStation> near_stations(const Growth::Changes& changes, const Constructions& built, const Stations& stations,
+                                       const Grid& grid) {
     std::map<Cell, std::vector<std::pair<BuildingKind, int>>> moved;
     for (const auto& [what, many] : changes)
         if (many != 0) moved[what.cell].emplace_back(what.kind, many);
@@ -67,8 +68,11 @@ void Growth::enter_changes(Api& api) {
                 fresh.push_back(Dict{{"cell", what.cell},
                                      {"kind", name_of(what.kind)},
                                      {"count", many},
-                                     {"stood", tally().in(what.cell, what.kind) - many}});
-        return Dict{{"date", game_.clock.date_of(game_.months())}, {"months", game_.months()}, {"stations", std::move(told)}, {"built", std::move(fresh)}};
+                                     {"stood", census().in(what.cell, what.kind) - many}});
+        return Dict{{"date", game_.clock.date_of(game_.months())},
+                    {"months", game_.months()},
+                    {"stations", std::move(told)},
+                    {"built", std::move(fresh)}};
     });
 }
 

@@ -25,7 +25,7 @@ public:
     int in(Cell cell, BuildingKind kind) const { return in(grid_.flat(cell), kind); }
     int standing(BuildingKind kind) const { return standing_[kind]; }
     int buildings(int flat) const { return occupied_[static_cast<std::size_t>(flat)]; }
-    std::vector<int> cells_with(BuildingKind kind) const;  // in order
+    std::vector<int> cells_with(BuildingKind kind) const { return cells_[kind]; }  // in order
 
     // The points in a cell and those up to NEIGHBOURHOOD_STEPS away, and in it and those beside it only, by row
     // (point_rows).
@@ -53,6 +53,7 @@ private:
     int sides_ = 0;
     std::vector<int> beside_, around_, starts_, closes_;
     By<BuildingKind, std::vector<std::int16_t>> counts_;
+    By<BuildingKind, std::vector<int>> cells_;
     By<BuildingKind, int> standing_;
     std::vector<int> occupied_;
     std::vector<std::vector<int>> whole_, close_;

@@ -44,6 +44,7 @@ Census::Census(const Land& land) : grid_(land.grid()), sides_(static_cast<int>(g
 void Census::clear() {
     const auto cells = static_cast<std::size_t>(grid_.count());
     counts_ = {};
+    cells_ = {};
     standing_ = By<BuildingKind, int>(0);
     occupied_.assign(cells, 0);
     whole_.assign(static_cast<std::size_t>(point_rows()), std::vector<int>(cells, 0));
@@ -59,7 +60,15 @@ Census::Around Census::around(int flat) const {
 void Census::add(int flat, BuildingKind kind, int many) {
     std::vector<std::int16_t>& counts = counts_[kind];
     if (counts.empty()) counts.assign(static_cast<std::size_t>(grid_.count()), 0);
-    counts[static_cast<std::size_t>(flat)] = static_cast<std::int16_t>(counts[static_cast<std::size_t>(flat)] + many);
+    std::int16_t& here = counts[static_cast<std::size_t>(flat)];
+    const bool stood = here > 0;
+    here = static_cast<std::int16_t>(here + many);
+    if (stood != here > 0) {
+        std::vector<int>& cells = cells_[kind];
+        const auto at = std::ranges::lower_bound(cells, flat);
+        if (stood) cells.erase(at);
+        else cells.insert(at, flat);
+    }
     standing_[kind] += many;
     occupied_[static_cast<std::size_t>(flat)] += many;
     const Around near = around(flat);
@@ -71,14 +80,6 @@ void Census::add(int flat, BuildingKind kind, int many) {
             if (one < near.close_end) close[static_cast<std::size_t>(*one)] += many * value;
         }
     }
-}
-
-std::vector<int> Census::cells_with(BuildingKind kind) const {
-    std::vector<int> found;
-    const std::vector<std::int16_t>& counts = counts_[kind];
-    for (std::size_t flat = 0; flat < counts.size(); ++flat)
-        if (counts[flat] > 0) found.push_back(static_cast<int>(flat));
-    return found;
 }
 
 int Census::population() const {

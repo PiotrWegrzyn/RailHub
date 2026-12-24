@@ -149,7 +149,7 @@ void Growth::close(GoodsTile tile, int many) {
     for (; many > 0; --many) {
         std::vector<std::pair<BuildingKind, int>> standing;
         for (const auto& [kind, odds] : orders_of(tile).odds)
-            for (const int flat : tally_.cells_with(kind)) standing.emplace_back(kind, flat);
+            for (const int flat : census_.cells_with(kind)) standing.emplace_back(kind, flat);
         if (standing.empty()) return;
         const auto [kind, flat] = standing[luck_.below(static_cast<std::uint32_t>(standing.size()))];
         pull_down(grid().cell(flat), kind, 1);

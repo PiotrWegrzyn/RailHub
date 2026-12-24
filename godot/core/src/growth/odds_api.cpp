@@ -52,7 +52,7 @@ double yearly(double monthly) { return 1.0 - std::pow(1.0 - monthly, YEAR); }
 
 int standing_nearby(const Growth& growth, BuildingKind kind, int flat) {
     int found = 0;
-    for (const int near : growth.tally().around(flat)) found += growth.tally().in(near, kind);
+    for (const int near : growth.census().around(flat)) found += growth.census().in(near, kind);
     return found;
 }
 
@@ -72,7 +72,7 @@ Reasons map_reasons(const Game& game, const Line& line) {
     }
     if (!growth.is_open(line)) return found;
     for (const std::vector<BuildingKind>& makers : growth.inputs_of(first)) {
-        if (std::ranges::any_of(makers, [&](BuildingKind maker) { return growth.tally().standing(maker) > 0; })) continue;
+        if (std::ranges::any_of(makers, [&](BuildingKind maker) { return growth.census().standing(maker) > 0; })) continue;
         Reasons names;
         for (const BuildingKind maker : makers) names.push_back(name_of(maker));
         std::ranges::sort(names);
@@ -140,25 +140,25 @@ Reasons land_reasons(const Land& land, const Line& line, Cell cell) {
 // Every reason one more of the line's first kind can't come up in a cell; none if it can.
 Reasons why_not_here(const Game& game, const Line& line, Cell cell) {
     const Growth& growth = game.module<Growth>();
-    const Census& tally = growth.tally();
+    const Census& census = growth.census();
     const int flat = growth.grid().flat(cell);
     Reasons found = map_reasons(game, line);
     if (growth.odds().land(line, flat) <= 0) std::ranges::move(land_reasons(growth.land(), line, cell), std::back_inserter(found));
     for (const auto& [points, needed] : line.needs)
-        if (const int have = tally.nearby(points, flat); have < needed)
+        if (const int have = census.nearby(points, flat); have < needed)
             found.push_back("Needs " + town_needed(points, needed) + "; there are " + std::to_string(have) + ".");
-    if (const int people = tally.nearby(Points::POPULATION, flat); line.crowded_at && people >= *line.crowded_at)
+    if (const int people = census.nearby(Points::POPULATION, flat); line.crowded_at && people >= *line.crowded_at)
         found.push_back("Too many people nearby: " + std::to_string(people) + " population points, it grows only under " +
                         std::to_string(*line.crowded_at) + ".");
     int here = 0;
     for (const BuildingKind kind : line.kinds)
-        if (line.one_per_cell || kind == line.first()) here += tally.in(flat, kind);
+        if (line.one_per_cell || kind == line.first()) here += census.in(flat, kind);
     if (line.most_per_cell && here >= *line.most_per_cell)
         found.push_back(std::to_string(here) + " stand here already, the most a cell holds.");
     if (const int nearby = standing_nearby(growth, line.first(), flat); line.most_nearby && nearby >= *line.most_nearby)
         found.push_back(std::to_string(nearby) + " stand nearby already, the most a neighbourhood holds.");
     if (line.apart && std::ranges::any_of(growth.grid().within(cell, *line.apart), [&](const Near& near) {
-            return std::ranges::any_of(line.kinds, [&](BuildingKind kind) { return tally.in(near.cell, kind) > 0; });
+            return std::ranges::any_of(line.kinds, [&](BuildingKind kind) { return census.in(near.cell, kind) > 0; });
         }))
         found.push_back("Another stands within " + std::to_string(*line.apart) + " cells.");
     return found;
@@ -174,12 +174,12 @@ std::string why_none(const Game& game, const Line& line) {
     if (suits.empty()) return "No land on this map suits it.";
     std::vector<int> met = suits;
     for (const auto& [points, needed] : line.needs) {
-        const auto lacks = [&](int flat) { return growth.tally().nearby(points, flat) < needed; };
+        const auto lacks = [&](int flat) { return growth.census().nearby(points, flat) < needed; };
         if (std::ranges::all_of(suits, lacks)) return "Needs " + town_needed(points, needed) + ", and no land that suits it has them.";
         std::erase_if(met, lacks);
     }
     if (met.empty()) return "No land that suits it has all it needs nearby.";
-    if (line.crowded_at && std::ranges::none_of(met, [&](int flat) { return growth.tally().nearby(Points::POPULATION, flat) < *line.crowded_at; }))
+    if (line.crowded_at && std::ranges::none_of(met, [&](int flat) { return growth.census().nearby(Points::POPULATION, flat) < *line.crowded_at; }))
         return "Too many people live everywhere it could grow.";
     return "Everywhere it could grow is full, or too close to another.";
 }
@@ -221,19 +221,19 @@ double faster(const Growth& growth, const Line& line) {
 
 // The cells the line's own caps leave no room in for one more of its first kind.
 std::vector<char> full_cells(const Growth& growth, const Line& line) {
-    const Census& tally = growth.tally();
+    const Census& census = growth.census();
     const Grid& grid = growth.grid();
     std::vector<char> full(at(grid.count()), false);
     if (!line.most_per_cell && !line.most_nearby && !line.apart) return full;
     std::vector<int> nearby(line.most_nearby ? full.size() : 0, 0), held(line.most_per_cell ? full.size() : 0, 0);
     for (const BuildingKind kind : line.kinds) {
-        if (tally.standing(kind) == 0) continue;
+        if (census.standing(kind) == 0) continue;
         const bool first = kind == line.first();
-        for (const int flat : tally.cells_with(kind)) {
-            const int many = tally.in(flat, kind);
+        for (const int flat : census.cells_with(kind)) {
+            const int many = census.in(flat, kind);
             if (line.most_per_cell && (first || line.one_per_cell)) full[at(flat)] |= (held[at(flat)] += many) >= *line.most_per_cell;
             if (line.most_nearby && first)
-                for (const int near : tally.around(flat)) full[at(near)] |= (nearby[at(near)] += many) >= *line.most_nearby;
+                for (const int near : census.around(flat)) full[at(near)] |= (nearby[at(near)] += many) >= *line.most_nearby;
             if (line.apart)
                 for (const Near& near : grid.within(grid.cell(flat), *line.apart)) full[at(grid.flat(near.cell))] = true;
         }
@@ -247,7 +247,7 @@ template <class Visit>
 void go_through(const Game& game, const Line& line, Visit visit) {
     const Growth& growth = game.module<Growth>();
     const Odds& odds = growth.odds();
-    const bool none = !map_reasons(game, line).empty(), owned = growth.owns_any(line);
+    const bool none = !map_reasons(game, line).empty(), owned = !growth.owner_factors(line).empty();
     const std::vector<char> full = full_cells(growth, line);
     const double times = faster(growth, line);
     for (const int flat : odds.cells(line)) {
@@ -276,7 +276,7 @@ Dict told(const Game& game, const Line& line) {
             best = flat;
         }
     });
-    for (const BuildingKind kind : line.kinds) standing += growth.tally().standing(kind);
+    for (const BuildingKind kind : line.kinds) standing += growth.census().standing(kind);
     return Dict{{"kind", name_of(line.first())},
                 {"standing", standing},
                 {"per_year", sum * YEAR},
