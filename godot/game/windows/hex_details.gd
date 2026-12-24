@@ -11,6 +11,8 @@ const Search := preload("search_window.gd")
 
 const NONE := 0.5
 const HANDED := 8
+## How wide the name of a good is for the bar beside it.
+const NAME_WIDE := 1.35
 const POINTS_HELP := "Points here, of those in the neighbourhood: buildings draw more of their kind to come up where the points they want stand"
 const MADE_HELP := "Last month: how much of each good it makes buildings and stations took, of the most it can make"
 const GOT_HELP := "Last month: how much it got of each good it must have, of what it needs"
@@ -31,7 +33,7 @@ var _shares: Dictionary = {}
 
 func _init() -> void:
 	stands = Stands.SIDE
-	wanted = Vector2(500, 0)
+	wanted = Vector2(560, 0)
 	most = 640.0
 	keeps = ["books"]
 
@@ -114,16 +116,9 @@ func _building(ui: Rows, row: Dictionary) -> void:
 	var top := ui.row({"gap": 10})
 	top.draw(BuildingTile, {"kind": row.kind, "box": Vector2(78, 60)})
 	standing(top.column({"gap": 4, "fill": true, "stand": "middle"}), row)
-	var boosts := {}
-	if row.recipes.is_empty():
-		_goods(ui, "Makes", MADE_HELP, row.gave + ([] if row.work == null else [row.work]), Palette.MADE_FILL)
-		_goods(ui, "Needs", GOT_HELP, row.got, Palette.MET_FILL)
-	else:
-		_recipes(ui, row)
-		for recipe in row.recipes:
-			for part in recipe.boosts:
-				boosts[part.good] = true
-	bonuses(ui, row.bonus.filter(func(flow: Dictionary) -> bool: return not boosts.has(flow.good)))
+	_trades(ui, row)
+	bonuses(ui, _bonus_of(row), row.work, row.recipes.size() > 1)
+	_told_of_recipes(ui, row)
 	_held(ui, row.stock.filter(func(each: Dictionary) -> bool: return each.amount >= NONE))
 	var shares: Variant = _shares.get(row.kind)
 	if shares != null and shares.lot_price != null:
@@ -136,19 +131,37 @@ func _building(ui: Rows, row: Dictionary) -> void:
 		line.button("Shares", stage.open.bind("shares", {"cell": cell, "kind": row.kind}), {"name": "shares", "lock": true})
 
 
-## Goods with how much of each went or came last month on bars, two to a row.
-func _goods(ui: Rows, title: String, help: String, flows: Array, fill: Color) -> void:
-	if flows.is_empty():
-		return
-	ui.section(title, help)
-	var column := _badged(flows)
-	var grid := ui.grid(2, {"gap": 8, "fill": true})
-	for flow in flows:
-		var half := grid.row({"gap": 5, "fill": true})
-		half.good(flow.good, 22.0, {"column": column})
-		half.bar(flow.done, flow.wanted, fill, {"fill": true, "tip": "%s: %s a month" % [flow.good, of_all(flow)] + (
-			"\nWeighs %s of its satisfaction" % Words.percent(flow.weight) if flow.get("weight") != null else "") + ("\n" + WORK_HELP if flow.good == "work" else "")})
-		half.text(Words.percent(flow.weight) if flow.get("weight") != null else "", "muted small", {"width": 32})
+## What they must have on the left and what they make of it on the right, how much of each came and went last month on
+## bars, a works' recipes under one another.
+func _trades(ui: Rows, row: Dictionary) -> void:
+	var several: bool = row.recipes.size() > 1
+	var halves := _halves(ui, several)
+	halves[0].section("Takes", GOT_HELP)
+	halves[1].section("Makes", MADE_HELP)
+	if row.recipes.is_empty():
+		_recipe(ui, {"inputs": row.got, "outputs": row.gave}, "")
+	for number in row.recipes.size():
+		_recipe(ui, row.recipes[number], str(number + 1) if several else "", Icons.ARROW_RIGHT, "It makes by this first, as far as its inputs allow" if number == 0 else "It makes by this in the time the ones above leave")
+
+
+## The left and the right half of a line, with a number before them if there are several and an arrow between them.
+static func _halves(ui: Rows, several: bool, stand := "middle", number := "", arrow := "", tip := "") -> Array[Rows]:
+	var line := ui.row({"gap": 6})
+	if several:
+		line.text(number, "muted", {"stand": "middle", "width": 10, "tip": tip})
+	var left := line.column({"gap": 3, "stand": stand})
+	line.text(arrow, "bronze", {"stand": "middle", "width": 14})
+	return [left, line.column({"gap": 3, "stand": stand})]
+
+
+func _recipe(ui: Rows, recipe: Dictionary, number: String, arrow := "", tip := "") -> void:
+	var halves := _halves(ui, number != "", "top" if arrow == "" else "middle", number, arrow, tip)
+	for each in [[halves[0], recipe.inputs, Palette.MET_FILL], [halves[1], recipe.outputs, Palette.MADE_FILL]]:
+		var column := _badged(each[1])
+		for part in each[1]:
+			_part(each[0], part, each[2], column)
+		if each[1].is_empty():
+			each[0].text("nothing", "muted small")
 
 
 ## Whether a category stands beside the icon of any of these goods, for which all of them then leave room.
@@ -164,12 +177,28 @@ static func of_all(flow: Dictionary) -> String:
 	return "%s of %s" % [_amount(flow.done), _amount(flow.wanted)]
 
 
-## The bonus goods they can do without, each over a small bar of how much of it came.
-static func bonuses(ui: Rows, flows: Array) -> void:
-	if flows.is_empty():
+## The bonus goods of a building, with those its recipes make more by before its first month of trade too.
+static func _bonus_of(row: Dictionary) -> Array:
+	var flows: Array = row.bonus.duplicate()
+	for recipe in row.recipes:
+		for part in recipe.boosts:
+			if not flows.any(func(flow: Dictionary) -> bool: return flow.good == part.good):
+				flows.append({"good": part.good, "done": 0.0, "wanted": part.amount})
+	return flows
+
+
+## The bonus goods they can do without, each over a small bar of how much of it came, and on the right, under what
+## they make, the work they make besides.
+static func bonuses(ui: Rows, flows: Array, work: Variant = null, several := false) -> void:
+	if flows.is_empty() and work == null:
 		return
 	ui.section("Bonus", BONUS_HELP)
-	var line := ui.flow({"gap": 8})
+	var left := ui
+	if work != null:
+		var halves := _halves(ui, several, "top")
+		left = halves[0]
+		halves[1].draw(Under, work.merged({"made": true}))
+	var line := left.flow({"gap": 12})
 	for flow in flows:
 		line.draw(Under, flow)
 
@@ -188,30 +217,13 @@ func _held(ui: Rows, stock: Array) -> void:
 # --- recipes --------------------------------------------------------------------------------------------
 
 
-func _recipes(ui: Rows, row: Dictionary) -> void:
-	ui.section("Takes and makes", "%s\n%s" % [GOT_HELP, MADE_HELP])
-	var notes: Array = []
-	for number in row.recipes.size():
-		var recipe: Dictionary = row.recipes[number]
-		var line := ui.row({"gap": 6})
-		if row.recipes.size() > 1:
-			line.text(str(number + 1), "muted", {"stand": "middle", "tip": "It makes by this first, as far as its inputs allow" if number == 0 else "It makes by this in the time the ones above leave"})
-		var takes := line.column({"gap": 3, "fill": true, "stand": "middle"})
-		var column := _badged(recipe.inputs + recipe.boosts)
-		for part in recipe.inputs:
-			_part(takes, part, false, Palette.MET_FILL, column)
-		for part in recipe.boosts:
-			_part(takes, part, true, Palette.OLIVE, column)
-		line.text(Icons.ARROW_RIGHT, "bronze", {"stand": "middle"})
-		var makes := line.column({"gap": 3, "fill": true, "stand": "middle"})
-		column = _badged(recipe.outputs)
-		for part in recipe.outputs:
-			_part(makes, part, false, Palette.MADE_FILL, column)
-		if number == row.recipes.size() - 1 and row.work != null:
-			_part(makes, {"good": "work", "amount": row.work.wanted, "done": row.work.done, "wanted": row.work.wanted, "instead": false, "held": 0.0, "unsold": 0.0}, true, Palette.OLIVE, column)
-		notes.append_array(_notes(recipe))
-	for note in notes:
-		ui.text("%s  %s" % [Icons.EXCLAMATION_TRIANGLE, note], "loss small", {"wrap": true})
+## Why recipes made or sold nothing last month, and a button writing each of them out.
+func _told_of_recipes(ui: Rows, row: Dictionary) -> void:
+	if row.recipes.is_empty():
+		return
+	for recipe in row.recipes:
+		for note in _notes(recipe):
+			ui.text("%s  %s" % [Icons.EXCLAMATION_TRIANGLE, note], "loss small", {"wrap": true})
 	var shown: bool = books.has(row.kind)
 	ui.button("Hide recipes" if shown else "Show recipes", func() -> void:
 		if shown: books.erase(row.kind)
@@ -221,27 +233,27 @@ func _recipes(ui: Rows, row: Dictionary) -> void:
 		RecipeBook.fill(ui, row.formulas)
 
 
-func _part(ui: Rows, part: Dictionary, bonus: bool, fill: Color, column: bool) -> void:
+func _part(ui: Rows, part: Dictionary, fill: Color, column: bool) -> void:
 	var line := ui.row({"gap": 5, "fill": true})
-	if part.instead:
-		line.text("or", "muted small", {"stand": "middle"})
 	line.good(part.good, 22.0, {"column": column})
 	var tip: String = part.good
-	if bonus:
-		tip += " (bonus): " + (WORK_HELP if part.good == "work" else "it can do without this; with it, it makes more")
+	line.text(("or " if part.get("instead", false) else "") + part.good, "loss small" if fill == Palette.MET_FILL and _starved(part) else "small",
+		{"stand": "middle", "cut": true, "fill": true, "weight": NAME_WIDE, "tip": tip})
+	if part.get("weight") != null:
+		line.text(Words.percent(part.weight), "muted small", {"stand": "middle", "width": 27, "text": "right", "tip": "Weighs %s of its satisfaction" % Words.percent(part.weight)})
 	if part.done == null:
 		line.text("%s a month" % _amount(part.amount), "muted small", {"stand": "middle", "tip": tip})
 		return
 	tip += "\n%s last month" % of_all(part)
-	if part.held >= NONE:
+	if part.get("held", 0.0) >= NONE:
 		tip += "\n%s held, waiting to be used" % Words.number(part.held)
-	elif part.unsold >= NONE:
+	elif part.get("unsold", 0.0) >= NONE:
 		tip += "\nMade %s; %s of it nobody took" % [Words.number(part.done + part.unsold), Words.number(part.unsold)]
-	line.bar(part.done, part.wanted, fill, {"fill": true, "tip": tip})
+	line.bar(part.done, part.wanted, fill, {"tip": tip})
 
 
 static func _starved(part: Dictionary) -> bool:
-	return part.done != null and part.done < NONE and part.held < NONE
+	return part.done != null and part.done < NONE and part.get("held", 0.0) < NONE
 
 
 static func _made(part: Dictionary) -> float:
@@ -300,15 +312,19 @@ func _good_here(ui: Rows) -> void:
 		ui.text("%s: %s from sellers nearby, %s from stations" % [each.need, Search.amount(each.nearby), Search.amount(maxf(each.got - each.nearby, 0.0))], "muted small", {"wrap": true})
 
 
-## A bonus good over a small bar filled by how much of it came: {good, done, wanted}
+## A bonus good over a small bar filled by how much of it came, its name beside it: {good, done, wanted, made}
 class Under extends Bit:
-	const ICON := 26.0
+	const ICON := 24.0
+	const APART := 5.0
 
 	func _init() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 	func room() -> Vector2:
-		return Vector2(ceilf(Goods.wide(data.good, ICON)), ICON + 7.0)
+		return Vector2(_name_from() + ceilf(wide(data.good, Look.SMALL)), ICON + 7.0)
+
+	func _name_from() -> float:
+		return ceilf(Goods.wide(data.good, ICON)) + APART
 
 	func _draw() -> void:
 		var share: float = clampf(data.done / data.wanted, 0.0, 1.0) if data.wanted > 0.0 else 0.0
@@ -316,7 +332,9 @@ class Under extends Bit:
 		box(Rect2(0, ICON + 2.0, ICON, 4.0), Palette.TRACK, 2.0, Color("CDBCA3"), 1)
 		if share > 0.0:
 			box(Rect2(0, ICON + 2.0, maxf(ICON * share, 3.0), 4.0), Palette.OLIVE, 2.0)
+		write(Vector2(_name_from(), ICON / 2.0 + 1.0), data.good, Palette.INK if share > 0.0 else Palette.MUTED, Look.SMALL)
 
 	func tip_at(where: Vector2) -> String:
-		var good := Goods.at_place(data.good, ICON, where)
-		return "%s\n%s a month" % [Words.good_label(good), load("res://game/windows/hex_details.gd").of_all(data)]
+		var page: GDScript = load("res://game/windows/hex_details.gd")
+		var says := "%s\n%s a month" % [Words.good_label(Goods.at_place(data.good, ICON, where)), page.of_all(data)]
+		return says + "\n" + page.WORK_HELP if data.get("made", false) else says
