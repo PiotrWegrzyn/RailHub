@@ -72,11 +72,17 @@ static func play_months(months: int) -> void:
 	_core().play_months(months)
 
 
-## The land as "land" gives it, asked for once for each version of it.
+## The land as "land" gives it, asked for once and then only for what grows elsewhere now.
 static func land() -> Dictionary:
-	if _land.is_empty() or _land.version != ask("versions").land:
-		_land = ask("land")
-		_land.version = ask("versions").land
+	var version: int = ask("versions").land
+	if _land.is_empty() or _land.version != version:
+		var changed: Variant = null if _land.is_empty() else ask("land_since", {"version": _land.version})
+		if changed == null:
+			_land = ask("land")
+		else:
+			for one: Dictionary in changed:
+				_land.layers.vegetation[one.cell.y * int(_land.grid.cols) + one.cell.x] = one.vegetation
+		_land.version = version
 	return _land
 
 

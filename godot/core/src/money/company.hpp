@@ -1,6 +1,6 @@
 // What the player's company is worth, the target set for 1 January of END_YEAR, going bankrupt
 // (railroads.sim.company), what happened each year (railroads.sim.stats) and the news of history
-// (railroads.sim.happenings). What history puts up and pulls down on the map is not here.
+// (railroads.sim.happenings). What history puts up and pulls down on the map is Growth's.
 #pragma once
 
 #include <map>

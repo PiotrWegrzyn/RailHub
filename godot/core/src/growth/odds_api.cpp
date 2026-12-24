@@ -223,8 +223,8 @@ std::vector<char> full_cells(const Growth& growth, const Line& line) {
     const Census& tally = growth.tally();
     const Grid& grid = growth.grid();
     std::vector<char> full(at(grid.count()), false);
-    std::vector<int> nearby(line.most_nearby ? full.size() : 0, 0), held(line.most_per_cell ? full.size() : 0, 0);
     if (!line.most_per_cell && !line.most_nearby && !line.apart) return full;
+    std::vector<int> nearby(line.most_nearby ? full.size() : 0, 0), held(line.most_per_cell ? full.size() : 0, 0);
     for (const BuildingKind kind : line.kinds) {
         if (tally.standing(kind) == 0) continue;
         const bool first = kind == line.first();
@@ -240,21 +240,21 @@ std::vector<char> full_cells(const Growth& growth, const Line& line) {
     return full;
 }
 
-// Each cell's chance of one more of the line's first kind coming up there this month.
-std::vector<double> monthly_chances(const Game& game, const Line& line) {
+// Goes through the cells whose land suits the line, each with the chance of one more of its first kind coming up there
+// this month: visit(flat, chance).
+template <class Visit>
+void go_through(const Game& game, const Line& line, Visit visit) {
     const Growth& growth = game.module<Growth>();
     const Odds& odds = growth.odds();
-    std::vector<double> found(at(growth.grid().count()), 0.0);
-    if (!map_reasons(game, line).empty()) return found;
+    const bool none = !map_reasons(game, line).empty(), owned = growth.owns_any(line);
     const std::vector<char> full = full_cells(growth, line);
     const double times = faster(growth, line);
-    const bool owned = growth.owns_any(line);
     for (const int flat : odds.cells(line)) {
-        if (full[at(flat)]) continue;
-        const double chance = owned ? growth.chance(line, flat) : growth.meets_needs(line, flat) ? odds.chance(line, flat) : 0.0;
-        found[at(flat)] = std::min(chance * times, 1.0);
+        if (odds.land(line, flat) <= 0) continue;
+        double chance = 0.0;
+        if (!none && !full[at(flat)]) chance = owned ? growth.chance(line, flat) : growth.meets_needs(line, flat) ? odds.chance(line, flat) : 0.0;
+        visit(flat, std::min(chance * times, 1.0));
     }
-    return found;
 }
 
 // The same of one cell.
@@ -266,12 +266,16 @@ double monthly_chance(const Game& game, const Line& line, Cell cell) {
 
 Dict told(const Game& game, const Line& line) {
     const Growth& growth = game.module<Growth>();
-    const std::vector<double> chances = monthly_chances(game, line);
-    double sum = 0.0;
-    for (const double chance : chances) sum += chance;
-    int standing = 0;
+    double sum = 0.0, highest = 0.0;
+    int best = 0, standing = 0;
+    go_through(game, line, [&](int flat, double chance) {
+        sum += chance;
+        if (chance > highest) {
+            highest = chance;
+            best = flat;
+        }
+    });
     for (const BuildingKind kind : line.kinds) standing += growth.tally().standing(kind);
-    const auto best = static_cast<int>(std::ranges::max_element(chances) - chances.begin());
     return Dict{{"kind", name_of(line.first())},
                 {"standing", standing},
                 {"per_year", sum * YEAR},
@@ -293,21 +297,15 @@ void Growth::enter_odds(Api& api) {
     });
     api.question("growth_lens", [this](const Args& args) -> Value {
         follow();
-        const Line& line = line_from(named<BuildingKind>(args.text("kind")));
-        const std::vector<double> chances = monthly_chances(game_, line);
         List cells, missing;
         Floats likely;
         double top = 0.0;
-        for (const int flat : odds_.cells(line)) {
-            const double chance = yearly(chances[at(flat)]);
-            if (chance > 0) {
-                cells.push_back(grid().cell(flat));
-                likely.push_back(static_cast<float>(chance));
-                top = std::max(top, chance);
-            } else if (odds_.land(line, flat) > 0) {
-                missing.push_back(grid().cell(flat));
-            }
-        }
+        go_through(game_, line_from(named<BuildingKind>(args.text("kind"))), [&](int flat, double monthly) {
+            const double chance = yearly(monthly);
+            (chance > 0 ? cells : missing).push_back(grid().cell(flat));
+            if (chance > 0) likely.push_back(static_cast<float>(chance));
+            top = std::max(top, chance);
+        });
         return Dict{{"cells", std::move(cells)}, {"chances", std::move(likely)}, {"top", top}, {"missing", std::move(missing)}};
     });
     api.question("growth_here", [this](const Args& args) -> Value {

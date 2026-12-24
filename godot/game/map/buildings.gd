@@ -34,7 +34,8 @@ var land: MapLand
 var tracks: Array[MapLines] = []
 ## Everything with no model of its own and where its name goes: {cell: [[name, place above it]]}.
 var named := {}
-## Every building by its cell: [[kind, where it stands, or its farmstead, how high it is and what it takes up of the plain]].
+## Every building by its cell, those of a kind in the order they were built: [[kind, where it stands, or its farmstead,
+## how high it is, what it takes up of the plain, its model and the way that is turned]].
 var roofs := {}
 var _fields := {}
 ## Where those stand that don't fit in their place, from the middle of their cell, by what they take up and that place.
@@ -70,6 +71,10 @@ func forget(cell: Vector2i) -> void:
 	roofs.erase(cell)
 	if _dots.erase(cell):
 		_far_stale = true
+
+
+func stands_in(cell: Vector2i) -> bool:
+	return _dots.has(cell)
 
 
 ## Stands one building as the core's "standing" gives it.
@@ -158,7 +163,7 @@ func _model(cell: Vector2i, kind: String, model: String, where: Transform3D) -> 
 
 func _roof_over(cell: Vector2i, kind: String, body: Mesh, where: Transform3D) -> void:
 	var room := where * body.get_aabb()
-	roofs.get_or_add(cell, []).append([kind, where.origin, room.end.y, Rect2(room.position.x, room.position.z, room.size.x, room.size.z)])
+	roofs.get_or_add(cell, []).append([kind, where.origin, room.end.y, Rect2(room.position.x, room.position.z, room.size.x, room.size.z), body, where.basis])
 
 
 ## Where in a cell a building of a kind stands, the nearest to a place on the plain, up so much of its height;

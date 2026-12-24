@@ -178,6 +178,23 @@ func forget_all() -> void:
 	_asked.clear()
 
 
+## Whether trees may stand in a cell or in those beside it, once any do: then what is kept free there matters to them.
+func grow_near(cell: Vector2i) -> bool:
+	if _asked.is_empty():
+		return false
+	var i := land.index_of(cell)
+	for k in range(-1, land.sides):
+		var one := i if k < 0 else land.beside[i * land.sides + k]
+		if one < 0:
+			continue
+		if land.relief[one] != 0 or land.lands[one].r > 0.0:
+			return true
+		for m in range(one * land.sides * 3, (one + 1) * land.sides * 3):
+			if land.mates[m] >= 0 and land.lands[land.mates[m]].r > 0.0:
+				return true
+	return false
+
+
 func throw_shade(on: bool) -> void:
 	if on == _shading:
 		return
@@ -279,7 +296,6 @@ func show_planted(key: Vector2i, planted: Array[PackedFloat32Array]) -> void:
 func _plant(key: Vector2i, circles: Dictionary) -> Array:
 	var groups := {}
 	var rng := RandomNumberGenerator.new()
-	rng.seed = key.x * 4099 + key.y
 	var block := land.block_of(key)
 	for y in range(block.position.y, block.end.y):
 		for x in range(block.position.x, block.end.x):
@@ -287,6 +303,8 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 			var on_rim := land.on_rim(i)
 			if land.terrain[i] != 0 or land.gone[i] != 0 and not on_rim:
 				continue
+			# so that the trees of a cell stay as they are while those round it come and go
+			rng.seed = x * 4099 + y
 			var met := PackedColorArray()
 			var most := land.lands[i].r
 			var least := land.lands[i].r

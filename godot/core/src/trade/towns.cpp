@@ -105,7 +105,7 @@ void Towns::paint_around(Cell cell) const {
     }
     int town = 0;
     for (const auto& [one, sent] : votes)
-        if (town == 0 || sent > votes[town]) town = one;
+        if (town == 0 || sent > votes[town] + EPSILON) town = one;
     if (town == 0) town = next_++;
     for (Place* near : around) near->town = town;
     if (votes.size() > 1)

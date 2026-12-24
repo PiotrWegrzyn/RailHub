@@ -68,7 +68,7 @@ void Growth::enter_changes(Api& api) {
                                      {"kind", name_of(what.kind)},
                                      {"count", many},
                                      {"stood", tally().in(what.cell, what.kind) - many}});
-        return Dict{{"date", game_.clock.date_of(game_.months())}, {"stations", std::move(told)}, {"built", std::move(fresh)}};
+        return Dict{{"date", game_.clock.date_of(game_.months())}, {"months", game_.months()}, {"stations", std::move(told)}, {"built", std::move(fresh)}};
     });
 }
 

@@ -301,11 +301,29 @@ func build_on(cell: Vector2i, stands: bool, cleared: bool) -> bool:
 		return false
 	level[i] = int(stands)
 	lands[i].r = wood
-	_dirty[chunk_of(cell)] = true
+	_lay_round(i)
+	return true
+
+
+## Tells what grows in a cell of land now, by its number, as forests come and go: only where nothing that clears them
+## stands. Gives whether that shows.
+func plant(cell: Vector2i, vegetation: int) -> bool:
+	var i := index_of(cell)
+	wooded[i] = int(vegetation == WOODED and relief[i] != MOUNTAINS)
+	var own := Color(wooded[i], float(vegetation == DRY_LAND), lands[i].b, 0.0)
+	if own == lands[i]:
+		return false
+	lands[i] = own
+	_lay_round(i)
+	return true
+
+
+## Has the ground of a cell laid anew, and that of the chunks round it, as lands run into each other where they meet.
+func _lay_round(i: int) -> void:
+	_dirty[chunk_of(cell_of(i))] = true
 	for k in range(i * sides * 3, (i + 1) * sides * 3):
 		if mates[k] >= 0:
 			_dirty[chunk_of(cell_of(mates[k]))] = true
-	return true
 
 
 ## Tells where streets run along a cell (`streets`), so that its ground is level beside them. Gives whether that changed.

@@ -88,6 +88,7 @@ void Game::enter() {
                     {"month", clock.month()},
                     {"year", clock.year()},
                     {"months", clock.months},
+                    {"gone", clock.seconds / clock.seconds_per_month},
                     {"speed", clock.speed},
                     {"speeds", listed(speeds(), [](int one) { return one; })},
                     {"paused", clock.paused},

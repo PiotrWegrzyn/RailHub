@@ -341,13 +341,13 @@ func _may_come_up(ui: Rows) -> void:
 	if likeliest.is_empty():
 		ui.text("Nothing can come up here now.", "muted")
 	for each: Dictionary in likeliest:
-		ui.text("•  %s: %s a year" % [Words.capital(each.kind), GrowthWindow.percent(each.chance)])
+		GrowthWindow.point(ui, "%s: %s a year" % [Words.capital(each.kind), GrowthWindow.percent(each.chance)])
 	if found.blocked.is_empty():
 		return
 	ui.opener("Can't come up here (%d)" % found.blocked.size(), func() -> void: blocked_open = not blocked_open, {"open": blocked_open, "down_arrow": true})
 	if blocked_open:
 		for each: Dictionary in found.blocked:
-			ui.text("•  %s: %s" % [Words.capital(each.kind), each.why], "", {"wrap": true})
+			GrowthWindow.point(ui, "%s: %s" % [Words.capital(each.kind), each.why])
 
 
 static func _home(chance: float) -> String:
@@ -371,7 +371,7 @@ func _chance(ui: Rows, picked: Dictionary) -> void:
 	else:
 		ui.text("None now:", "bronze")
 		for reason: String in picked.reasons if not picked.reasons.is_empty() else ["Its chance here is too small to count."]:
-			ui.text("•  " + reason, "", {"wrap": true})
+			GrowthWindow.point(ui, reason)
 	if picked.one_more != null:
 		ui.text(picked.one_more, "muted", {"wrap": true})
 

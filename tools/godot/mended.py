@@ -10,6 +10,7 @@ import numpy.typing as npt
 import true_lengths
 
 from railroads.sim import economy, power_plants, railway, routes, signals
+from railroads.sim.amounts import EPSILON
 from railroads.sim.constructions import BuildingKind, Track
 from railroads.sim.economy import MonthOfTrade
 from railroads.sim.facilities import Facility
@@ -20,6 +21,7 @@ from railroads.sim.ladders import GROWTH
 from railroads.sim.railway import Railway
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.station_trade import StationTrade
+from railroads.sim.towns import Towns
 from railroads.sim.yearly import bonus_part
 
 
@@ -40,6 +42,7 @@ def mend() -> None:
         power_plants._towns_without_plant, power_plants, stable
     )
     true_lengths.mend()
+    Towns.add, Towns._paint_around = add_passengers, paint_around
 
 
 def renew(growth: Growth) -> None:
@@ -214,3 +217,28 @@ def gather_again(gather):
             del self.owned_made[key]
 
     return gathered
+
+
+def add_passengers(self: Towns, cell: Cell, passengers: float) -> None:
+    """A cell whose last building goes sends nothing: what rounding leaves of the sum keeps no town there."""
+    self.sending[cell] = max(0.0, self.sending[cell] + passengers)
+    if self.sending[cell] <= EPSILON:
+        self.sending[cell] = 0.0
+        self.town[cell] = 0
+    elif passengers > 0:
+        self._paint_around(cell)
+
+
+def paint_around(self: Towns, cell: Cell) -> None:
+    """Of towns sending as many the first one wins, whichever order their passengers were added up in."""
+    around = [near for near in sorted(self._reach(cell)) if self.sending[near] > 0]
+    votes: dict[int, float] = {}
+    for near in around:
+        if town := int(self.town[near]):
+            votes[town] = votes.get(town, 0.0) + float(self.sending[near])
+    town = min(votes, key=lambda each: (-round(votes[each], 6), each), default=self._next)
+    self._next += not votes
+    for near in around:
+        self.town[near] = town
+    if len(votes) > 1:
+        self.town[np.isin(self.town, list(votes))] = town

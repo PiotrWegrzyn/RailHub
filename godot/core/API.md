@@ -14,7 +14,7 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 
 | Name | Takes | Gives |
 |---|---|---|
-| `game` | | `title`, `date` ("June 1868"), `day`, `month` (0 is January), `year`, `months` since play began, `speed`, `speeds`, `paused`, `waiting` (a new year waits for the player's cards) |
+| `game` | | `title`, `date` ("June 1868"), `day`, `month` (0 is January), `year`, `months` since play began, `gone` (how much of this month has, from 0 to 1), `speed`, `speeds`, `paused`, `waiting` (a new year waits for the player's cards) |
 | `versions` | | `land`, `built` (what is built and how high it is raised), `railway`, `months` (those whose turn is done): numbers that go up when that changes, to ask every frame and draw again only then |
 | `land` | | the whole land once: `name`, `grid` {`kind`, `rows`, `cols`, `km_per_cell`}, `bounds`, `size`, `centres` (x, y of every cell, row by row, in cell units), `corners`, `corner_mates` (for every corner of every cell up to three other cells sharing it, -1 for none), `edge_mates` (for every edge of every cell, from each corner to the next, the cell across it, -1 for none), `edge_normals`, `track_points`, `track_steps` (x, y from a cell's middle), `track_ends`, `layers` {`terrain`, `vegetation`, `temperature`, `height_m`, `relief`, `stream`}, `locked` (or null). `Core.land()` keeps it |
 | `land_offers` | | the land for sale around the map, null in a game with none: `bought` (how many lots so far), `price` (of the next one, whichever it is) and `lots`: [{`lot` [q, r], `offered` (false for one only shown, in a gap of the map), `corners` (x, y of its six corners, clockwise from the upper right one), `middle` [x, y], `middle_cell`}], on the game's map, in cell units |
@@ -25,7 +25,8 @@ Kinds, goods and needs go by the names the player reads ("bakery", "refined suga
 | `around` | `cell`, `steps` | [{`cell`, `away`}], itself first, nearest first |
 | `ground` | `cell` | `terrain`, `vegetation`, `temperature`, `height_m`, `relief`, `stream`, `locked` |
 | `built` | nothing, `cell` or `cells` | [{`what`: "building", `cell`, `kind`, `space`} or "track" {`ends`, `width`, `bed`, `electric`, `maglev`, `bridge`, `rails`, `guideway`} or "station" {`ends`, `main`} or "annex" {`facility`, `station`, `ends`, `level`, `sand_tower`}] |
-| `built_since` | `version` | the cells changed since then, or null when that is too long ago: look at all again |
+| `built_since` | `version`, `but_buildings` (or false) | the cells changed since then, or only those where something else than a building did, or null when that is too long ago: look at all again |
+| `land_since` | `version` | the same for where something else grows now, as forests come and go every month: [{`cell`, `vegetation` (its number, as in the layers of `land`)}] |
 | `standing` | nothing or `cells` | what the map draws of everything built but track: [{`what`: "building", `cell`, `kind`, `x`, `y` (its middle, in cell units), `facing` (radians, out from the cell's middle), `space`, `lies` ("lying", "standing" or ""), `look` (a number to pick a look by)} or "station" {`station` (its main cell), `level`, `name`} or "annex" {`station`, `facility`, `level`, `sand_tower` (beside an engine shed)}; a stop also `runs` (the angle of its track) and `outermost` (metres from its middle to its outermost track)] |
 | `track_lines` | nothing or `cells`, `guideways` | which way every track runs, as trains ride it: [{`cell`, `shape` (cells with the same one look alike), `pieces` [{`ends`, `width` (1, 2 or 4), `bed`, `electric`, `wired_on` (past which ends wires go on), `open` (which ends nothing joins), `stops` (what stands across the rails at each: "sleepers", "rails", "guideway" or "" for nothing), `lifted`, `over` (how many tracks on rails lie under a guideway), `paths` [[x, y, up, …] in metres from the cell's middle, the piece's own tracks first, from right to left of the way from its first end to its second, then what branches off]}]}] |
 | `bridges` | | every bridge from the foot of one slope to the other: [{`cells`, `bridge`, `width`, `flyover` (whether any of it goes over other track), `high` (metres), `line` (x, y, … in metres on the map), `level`, `level_to` (how far along it lies level), `foot_to`}] |
@@ -210,13 +211,11 @@ many cars for one good or for any of up to three.
 | act `swap_engine` | `trains`, `engine` | as many as the cash allows |
 | act `swap_all_engines` | `engine` | every train of its line with an older one |
 
-## Waiting for how the map grows
-
-The window for the first is made and stays shut until the core knows its name.
+## How the map grows
 
 | Name | Takes | Gives |
 |---|---|---|
-| `month_changes` ⏳ | | what the last month built and took down near the stations: `date`, `stations` [{`station` (its cell), `name`, `changes` {kind: how many more, below 0 fewer}, `cells`}], or null for nothing |
+| `month_changes` | | what the last month built and took down near the player's stations, or null for nothing: `date`, `months` (how many since play began), `stations` [{`station` (its cell), `name`, `changes` {kind: how many more, below 0 fewer}, `cells` where that was}] and `built`, those that came up there [{`cell`, `kind`, `count`, `stood` (how many of the kind stood in the cell before them)}] |
 | `growth` | | for the growth window, counted over the whole map, so ask again only once something is built or a month is over: `lines` [{`kind` (the first of a line of buildings), `standing` (all kinds of the line), `per_year` (new ones at most), `best` (the likeliest cell) or null, `why_none` or null, `other_ways` [text]}], `one_offs` [{`kind`, `chance` (in a year it may come up), `when`, `why_none` or null}] |
 | `growth_lens` | `kind` | for the growth lens: `cells` where one more of the kind may come up and `chances`, a float each, the chance in a year, `top`, the highest of them, and `missing`, the cells whose land suits it but where none can come up now |
 | `growth_here` | `cell`, `kind` | what may come up in a cell, for its details: `picked`, of the kind if one is given, {`kind`, `chance` in a year, `reasons` why none, `one_more` (what one more makes with those around) or null}, `likeliest` [{`kind`, `chance`}], the likeliest first, `blocked` [{`kind`, `why`}] whose land suits it but that can't come up now, `home`, the chance of a new home, or null where the land rules homes out |

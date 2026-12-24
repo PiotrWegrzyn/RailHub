@@ -95,11 +95,18 @@ func _picked(ui: Rows, each: Dictionary) -> void:
 	if each.why_none != null:
 		side.text(each.why_none, "bronze small", {"wrap": true})
 	for way: String in each.other_ways:
-		ui.text("•  " + way, "small", {"wrap": true})
+		point(ui, way, "small")
 	var ways := ui.row({"gap": 6})
 	ways.button("%s  Likeliest cell" % Icons.CROSSHAIRS, func() -> void: stage.look_at(each.best), {"off": each.best == null})
 	ways.push()
 	ways.button("%s  Clear" % Icons.TIMES, _pick.bind(each.kind))
+
+
+## One of several things told, its lines standing clear of the bullet before it.
+static func point(ui: Rows, words: String, style := "") -> void:
+	var row := ui.row({"gap": 6})
+	row.text("•", style, {"stand": "top"})
+	row.text(words, style, {"wrap": true})
 
 
 # --- in words -------------------------------------------------------------------------------------------
