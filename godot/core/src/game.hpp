@@ -40,7 +40,9 @@ public:
     virtual bool waits(const Turn&) const { return false; }
     // Whether time stands still until the player has read or done something.
     virtual bool holds() const { return false; }
-    // A month begins; every part does its own in the order of modules.cpp.
+    // A month begins: what a part does before any other plays the month, and then every part its own, both in the
+    // order of modules.cpp.
+    virtual void begins(const Turn&) {}
     virtual void month(const Turn&) {}
 
     // The player built a station, raised one a level, moved one to another cell or pulled one down, which is
