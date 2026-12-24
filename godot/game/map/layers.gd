@@ -24,7 +24,7 @@ const TRACK_BED := 512
 
 ## From how many pixels a metre each shows, and up to how many.
 const FROM := {
-	BODIES: 0.30, PICTURES: 0.30, CROWD: MapStreets.THINGS_FROM, THIN: MapStreets.THINGS_FROM, MODELS: MapPictures.UP_TO, THIN_MODELS: MapCrowd.THIN_TO, FINE: 9.0, PLANTS: 5.0, TRACK_BED: 1.2, TRACK_BARS: 1.2, TRACK_SOLID: 32.0, TRACK_SMALL: 40.0,
+	BODIES: 0.30, PICTURES: 0.30, CROWD: MapStreets.THINGS_FROM, THIN: MapStreets.THINGS_FROM, MODELS: MapPictures.UP_TO, THIN_MODELS: MapCrowd.THIN_TO, FINE: 9.0, PLANTS: 1.5, TRACK_BED: 1.2, TRACK_BARS: 1.2, TRACK_SOLID: 32.0, TRACK_SMALL: 40.0,
 }
 const TO := {DOTS: 0.30, PICTURES: MapPictures.UP_TO, CROWD: MapPictures.UP_TO, THIN: MapCrowd.THIN_TO, TRACK_BAND: 1.2, TRACK_BARS: 32.0}
 

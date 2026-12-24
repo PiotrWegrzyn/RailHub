@@ -413,8 +413,13 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 		else:
 			here[one.cell].append(Vector3(middle.x, middle.y, 30.0))
 			meadow.yards.get_or_add(one.cell, PackedVector3Array()).append(Vector3(middle.x, middle.y, MapMeadow.OFF_STATION))
+	var ports := {}
+	for one: Dictionary in standing:
+		if one.what == "building" and not MapKinds.port(one.kind).is_empty():
+			ports[one.cell] = true
 	var stale := {}
 	for cell: Vector2i in changed:
+		land.moor(cell, ports.has(cell))
 		land.bend_round(land.index_of(cell), beside_water.get(cell, PackedVector3Array()))
 		var stands: bool = here.has(cell) and not only_under_rock.get(cell, false)
 		var room: PackedVector3Array = here.get(cell, PackedVector3Array())
