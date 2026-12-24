@@ -56,10 +56,12 @@ func build(ui: Rows) -> void:
 		top.text(station.name, "bold", {"stand": "middle"})
 		top.push()
 		top.knob(Icons.CROSSHAIRS, stage.look_at.bind(station.station), {"tip": "Look at it on the map", "size": 26.0})
-		var kinds: Array = station.changes.keys()
-		kinds.sort_custom(func(a: String, b: String) -> bool: return station.changes[a] > station.changes[b])
+		var changes: Dictionary = station.changes
+		var in_order: Array = changes.keys()
+		var kinds := in_order.duplicate()
+		kinds.sort_custom(func(a: String, b: String) -> bool: return changes[a] > changes[b] or changes[a] == changes[b] and in_order.find(a) < in_order.find(b))
 		for kind in kinds:
-			var count := int(station.changes[kind])
+			var count := int(changes[kind])
 			var row := ui.row({"gap": 10})
 			row.draw(BuildingTile, {"kind": kind, "box": Vector2(58, 45), "gone": count < 0})
 			row.text("%+d" % count, "gain bold" if count > 0 else "loss bold", {"stand": "middle", "width": 26, "text": "right"})

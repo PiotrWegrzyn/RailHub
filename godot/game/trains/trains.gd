@@ -17,11 +17,6 @@ const THICK := 0.9
 ## How high over the plain a train is pointed at, in metres, and how many pixels beside it still count.
 const POINTED_UP := 2.0
 const SLACK := 4.0
-## From how many metres of map in the picture trains are heard in full, and from how many at their
-## quietest, which is so loud against that.
-const NEAR := 170.0
-const FAR := 8000.0
-const QUIETEST := 0.25
 
 var signals := SignalsOnMap.new()
 ## The train the camera stays with, for looking at one off screen: --follow=ID.
@@ -153,9 +148,8 @@ func _puff(drawn: Dictionary, camera: Camera3D) -> void:
 
 ## Has the trains setting off and paid heard from where they stand, quieter the further away the map is.
 func _sound(camera: Camera3D) -> void:
-	var away := clampf(inverse_lerp(log(NEAR), log(FAR), log(camera.size)), 0.0, 1.0)
 	for one: Dictionary in Core.ask("train_sounds"):
-		Sound.play(one.sound, lerpf(1.0, QUIETEST, away), camera.unproject_position(Vector3(one.x, 0.0, one.y)))
+		Sound.play(one.sound, Sound.from_so_far(camera.size), camera.unproject_position(Vector3(one.x, 0.0, one.y)))
 
 
 ## How many dots of the screen a metre is.

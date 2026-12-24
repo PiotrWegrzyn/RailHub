@@ -18,6 +18,10 @@ const MOST := 5
 const KEPT := 24
 const PLATE := 24.0
 const COMES := 0.35
+## How many months new buildings glow on the map, over how many of the last their glow fades and in what steps.
+const GLOWS_FOR := 12.0
+const FADES_OVER := 3.0
+const FADES_BY := 0.02
 
 var stage: Node
 ## The newest first: {kind: "month" or "news", seen, told: what month_changes or one of headlines gave}
@@ -73,7 +77,28 @@ static func moved(kept: Array, by: Vector2i) -> Array:
 		for station: Dictionary in note.told.stations if note.kind == "month" else []:
 			station.station += by
 			station.cells = station.cells.map(func(cell: Vector2i) -> Vector2i: return cell + by)
+		for one: Dictionary in note.told.built if note.kind == "month" else []:
+			one.cell += by
 	return kept
+
+
+## Keeps the months of a station that moved its own.
+func station_moved(from: Vector2i, to: Vector2i) -> void:
+	for note: Dictionary in notes:
+		for station: Dictionary in note.told.stations if note.kind == "month" else []:
+			if station.station == from:
+				station.station = to
+
+
+## The buildings that glow on the map so many months after play began, month by month, the newest first, and how
+## strongly, from 0 to 1: [[built, shows]].
+func glowing(months: float) -> Array:
+	var found := []
+	for note: Dictionary in notes:
+		var left: float = note.told.months + GLOWS_FOR - months if note.kind == "month" else 0.0
+		if left > 0.0:
+			found.append([note.told.built, snappedf(minf(left / FADES_OVER, 1.0), FADES_BY)])
+	return found
 
 
 func dismiss(note: Dictionary) -> void:

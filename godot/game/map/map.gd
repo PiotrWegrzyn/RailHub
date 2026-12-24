@@ -24,6 +24,8 @@ const SELECTED := Color(1.0, 0.85, 0.2, 1.0)
 const TAKERS := Color(0.8, 1.0, 0.72, 0.5)
 const HAND_OUT := Color(1.0, 0.85, 0.3, 0.95)
 
+const Sound := preload("res://game/windows/kit/sound.gd")
+
 var view: GameView
 var land := MapLand.new()
 var woods := MapWoods.new()
@@ -42,6 +44,7 @@ var supply := MapSupply.new()
 var owned := MapOwned.new()
 var visited := MapVisited.new()
 var lots := MapLots.new()
+var glow := MapGlow.new()
 ## The cell under the pointer, or null; none on land that is not the player's yet.
 var hovered: Variant = null
 ## The lot for sale clicked last, or null when that was a cell of the player's.
@@ -53,6 +56,7 @@ var _plain := Node2D.new()
 var _sun := MapLook.sunlight()
 var _air := MapLook.environment()
 var _months_seen := -1
+var _month_heard := -1
 var _land_seen := -1
 var _built_seen := -1
 var _age_seen := {}
@@ -81,11 +85,13 @@ func _ready() -> void:
 	land.lots = lots
 	streets.buildings = buildings
 	buildings.tracks = [lines, guideways]
+	glow.buildings = buildings
 	lenses.tints = tints
 	add_child(land)
 	add_child(woods)
 	add_child(streets)
 	add_child(lenses)
+	add_child(glow)
 	var over := CanvasLayer.new()
 	add_child(over)
 	over.add_child(_plain)
@@ -220,7 +226,7 @@ func drawn() -> bool:
 	for part: Array in [[lines, MapLayers.TRACK_BED], [guideways, MapLayers.TRACK_BED], [crossings, MapLayers.BODIES]]:
 		if view.drawn_dots() > MapLayers.FROM[part[1]] and not part[0].done(seen):
 			return false
-	return land.done(seen) and woods.done() and streets.done() and buildings.pictures.done() and stations.pictures.done()
+	return land.done(seen) and woods.done() and streets.done() and buildings.pictures.done() and stations.pictures.done() and glow.done()
 
 
 func _process(_delta: float) -> void:
@@ -231,13 +237,15 @@ func _process(_delta: float) -> void:
 	var now: Dictionary = Core.ask("versions")
 	if now.land != _land_seen:
 		if _land_seen >= 0:
-			_read_land()
-			woods.forget_all()
-			_built_seen = -1
+			_plant(Core.ask("land_since", {"version": _land_seen}))
+			_look()
 		_land_seen = now.land
 	if now.built != _built_seen:
 		var along: Array = _run_streets()
-		_draw_built(null if _built_seen < 0 else Core.ask("built_since", {"version": _built_seen}), along)
+		var changed: Variant = null if _built_seen < 0 else Core.ask("built_since", {"version": _built_seen})
+		_draw_built(changed, along)
+		if changed != null and now.months != _month_heard:
+			_hear_growth(changed)
 		_built_seen = now.built
 		_look()
 		_months_seen = -1
@@ -251,6 +259,7 @@ func _process(_delta: float) -> void:
 				streets.forget_all()
 				_look()
 			_age_seen = age
+	_month_heard = now.months
 	_point()
 
 
@@ -275,6 +284,32 @@ func _point() -> void:
 	pointed_at.emit(over)
 
 
+## Takes up what grows now in the cells given, as forests come and go, or reads the whole land anew for null.
+func _plant(changed: Variant) -> void:
+	if changed == null:
+		_read_land()
+		woods.forget_all()
+		_built_seen = -1
+		return
+	var stale := {}
+	for one: Dictionary in changed:
+		if land.plant(one.cell, int(one.vegetation)):
+			lines.paint(one.cell)
+			_go_stale(stale, one.cell)
+	woods.forget(stale.keys())
+
+
+## A soft tock for a building that came up or merged on the screen as a month went by.
+func _hear_growth(changed: Array) -> void:
+	if get_parent().get("flags") != null and get_parent().flags.has("quiet"):
+		return
+	for cell: Vector2i in changed:
+		var at := view.unproject_position(Core.place(cell))
+		if buildings.stands_in(cell) and get_viewport().get_visible_rect().has_point(at):
+			Sound.play("grow", Sound.from_so_far(view.size), at)
+			return
+
+
 ## Takes up where streets run now; gives the cells where that changed.
 func _run_streets() -> Array:
 	var cells: Variant = null if _built_seen < 0 else Core.ask("streets_since", {"version": _built_seen, "age": _age_seen})
@@ -296,7 +331,9 @@ func _draw_built(cells: Variant, beside_streets := []) -> void:
 	var bridges: Array = Core.ask("bridges")
 	if cells != null:
 		for cell: Vector2i in cells:
-			# how track runs depends on what it runs into, a cell on
+			changed[cell] = true
+		# how track runs depends on what it runs into, a cell on
+		for cell: Vector2i in Core.ask("built_since", {"version": _built_seen, "but_buildings": true}):
 			for near: Dictionary in Core.ask("around", {"cell": cell, "steps": 1}):
 				changed[near.cell] = true
 		for cell: Vector2i in beside_streets:
@@ -335,6 +372,7 @@ func _draw_built(cells: Variant, beside_streets := []) -> void:
 		else:
 			stations.stand(one)
 	crossings.stand(bridges, lines.lines, {} if cells == null else changed)
+	glow.find()
 	names.queue_redraw()
 
 
@@ -363,16 +401,24 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 	for cell: Vector2i in changed:
 		land.bend_round(land.index_of(cell), beside_water.get(cell, PackedVector3Array()))
 		var stands: bool = here.has(cell) and not only_under_rock.get(cell, false)
-		if here.has(cell):
-			woods.kept_free[cell] = here[cell]
-		else:
+		var room: PackedVector3Array = here.get(cell, PackedVector3Array())
+		var kept_free: bool = room != woods.kept_free.get(cell, PackedVector3Array())
+		if room.is_empty():
 			woods.kept_free.erase(cell)
-		land.build_on(cell, stands, cleared.has(cell))
-		for near: Vector2i in [cell, cell - Vector2i.ONE, cell + Vector2i.ONE, cell + Vector2i(1, -1), cell + Vector2i(-1, 1)]:
-			stale[near] = true
+		else:
+			woods.kept_free[cell] = room
+		if land.build_on(cell, stands, cleared.has(cell)) or kept_free and woods.grow_near(cell):
+			_go_stale(stale, cell)
 	for cell: Vector2i in beside_streets:
-		stale[cell] = true
+		if woods.grow_near(cell):
+			stale[cell] = true
 	woods.forget(stale.keys())
+
+
+## The trees of a cell and of those round it are to be planted anew.
+static func _go_stale(stale: Dictionary, cell: Vector2i) -> void:
+	for near: Vector2i in [cell, cell - Vector2i.ONE, cell + Vector2i.ONE, cell + Vector2i(1, -1), cell + Vector2i(-1, 1)]:
+		stale[near] = true
 
 
 ## Circles along a cell's track that no tree stands in, as the woods keep them; none for track under a mountain.
@@ -402,6 +448,7 @@ func _look() -> void:
 	marks.rise = view.rise()
 	tints.rise = view.rise()
 	buildings.from_afar = dots < MapLayers.TO[MapLayers.DOTS]
+	glow.look(view.dots() / view.density())
 	supply.look()
 	owned.queue_redraw()
 	lots.queue_redraw()

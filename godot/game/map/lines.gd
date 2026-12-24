@@ -99,6 +99,12 @@ func _paint_in(cell: Vector2i, paint: Material) -> Material:
 	return TrackModel.shared.ballast_in_town if _land.streets[i] != 0 else TrackModel.shared.ballast_in_wood if _land.lands[i].r > 0.5 else paint
 
 
+## Lays a cell's track anew as what grows round it changed.
+func paint(cell: Vector2i) -> void:
+	if lines.has(cell):
+		lay({"cell": cell, "shape": _shape_of[cell], "pieces": lines[cell]})
+
+
 func forget(cell: Vector2i) -> void:
 	clear(cell)
 	lines.erase(cell)

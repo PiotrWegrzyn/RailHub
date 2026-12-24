@@ -66,6 +66,7 @@ func _join(tools: Node) -> void:
 	visited.connect(_map.visit)
 	tool_taken.connect(tools.take)
 	tools.tool_put_down.connect(put_down)
+	tools.station_moved.connect(notes.station_moved)
 	tools.told.connect(func(message: String, ok: bool) -> void: tell(message, not ok, message in Guide.REFUSALS))
 	_map.clicked.connect(func(cell: Variant, button: MouseButton) -> void:
 		_clicked = cell
@@ -201,7 +202,7 @@ func _process(delta: float) -> void:
 
 
 ## Opens what the game waits for the player to see, keeps the game as each year begins, before its cards are
-## picked, and puts up cards of what the month brought.
+## picked, puts up cards of what the month brought and has the buildings they tell of glow on the map.
 func _watch() -> void:
 	var now: Dictionary = Answers.ask("game")
 	var news: Array = Answers.ask("bar").goal.news
@@ -219,6 +220,13 @@ func _watch() -> void:
 	var saved := Saves.autosaved()
 	if not saved.is_empty():
 		tell(saved.message, not saved.ok)
+	_tell_of_month()
+	if _map != null:
+		_map.glow.marked = notes.glowing(now.months + now.gone)
+
+
+## Puts up cards of what the last month brought, once each.
+func _tell_of_month() -> void:
 	var over: int = Answers.ask("versions").months
 	if over == _done:
 		return
@@ -226,9 +234,8 @@ func _watch() -> void:
 	_done = over
 	if first:
 		return
+	var changed: Variant = Answers.ask("month_changes")
+	if changed != null:
+		notes.add("month", changed)
 	for each in Answers.ask("headlines"):
 		notes.add("news", each)
-	if Answers.knows("month_changes"):
-		var changed: Variant = Answers.ask("month_changes")
-		if changed != null:
-			notes.add("month", changed)

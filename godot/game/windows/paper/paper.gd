@@ -23,10 +23,12 @@ var fine := 1.0
 var rounding := 8.0
 
 ## What every cell holds, as the shader reads it: the biome, the relief, the links of its minor river with LOCKED
-## while it is not bought, and how many people live there; of which land that is and which version of what is built.
+## while it is not bought, and how many people live there; of which land that is, and which versions of what grows on it
+## and of what is built.
 static var _cells: ImageTexture
 static var _bytes: PackedByteArray = []
 static var _of: Array = []
+static var _grown := -1
 static var _built := -1
 var _press: SubViewport
 var _sheet: ColorRect
@@ -98,35 +100,47 @@ func _draw() -> void:
 		draw_texture_rect(_press.get_texture(), Rect2(Vector2.ZERO, size), false)
 
 
-## The cells as a picture: painted whole for another land, and else only where something was built since.
+## The cells as a picture: painted whole for another land, and else only where forests came or went and something was
+## built since.
 static func _land() -> ImageTexture:
 	var versions: Dictionary = Core.ask("versions")
 	var land := Core.land()
-	var of := [versions.land, land.name, land.size]
-	if _of == of and _built == versions.built:
+	var of := [land.name, land.size]
+	if _of == of and _grown == versions.land and _built == versions.built:
 		return _cells
-	var cells: Variant = Core.ask("built_since", {"version": _built}) if _of == of else null
+	var grown: Variant = Core.ask("land_since", {"version": _grown}) if _of == of else null
+	var cells: Variant = Core.ask("built_since", {"version": _built}) if grown != null else null
 	_of = of
+	_grown = versions.land
 	_built = versions.built
+	var cols := int(land.grid.cols)
 	if cells == null:
 		_lay_out(land)
-	var cols := int(land.grid.cols)
-	if _settle(cells, cols) or cells == null:
+	else:
+		for one: Dictionary in grown:
+			_lay_cell(land, one.cell.y * cols + one.cell.x)
+	if _settle(cells, cols) or cells == null or not grown.is_empty():
 		@warning_ignore("integer_division")
 		_cells = ImageTexture.create_from_image(Image.create_from_data(cols, _bytes.size() / 4 / cols, false, Image.FORMAT_RGBA8, _bytes))
 	return _cells
 
 
 static func _lay_out(land: Dictionary) -> void:
-	var biomes: Array = Told.words().paper.biomes
 	var layers: Dictionary = land.layers
 	var count: int = layers.terrain.size()
 	_bytes = PackedByteArray()
 	_bytes.resize(count * 4)
 	for i in count:
-		_bytes[4 * i] = int(biomes[layers.vegetation[i] + 3 * (layers.temperature[i] + 3 * (layers.relief[i] + 3 * layers.terrain[i]))])
+		_lay_cell(land, i)
 		_bytes[4 * i + 1] = layers.relief[i]
 		_bytes[4 * i + 2] = (int(layers.stream[i]) & LINKS) | (LOCKED if land.locked != null and land.locked[i] else 0)
+
+
+## What a cell's biome is on paper, by what grows there.
+static func _lay_cell(land: Dictionary, i: int) -> void:
+	var layers: Dictionary = land.layers
+	var biomes: Array = Told.words().paper.biomes
+	_bytes[4 * i] = int(biomes[layers.vegetation[i] + 3 * (layers.temperature[i] + 3 * (layers.relief[i] + 3 * layers.terrain[i]))])
 
 
 ## Counts who lives in the cells given, or everywhere for null; whether that changed anywhere.

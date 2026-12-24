@@ -20,6 +20,7 @@ signal told(message: String, ok: bool)
 ## A left click on a station, for a glance at it, and a right click, to open all of it.
 signal station_glanced(station: Vector2i)
 signal station_picked(station: Vector2i)
+signal station_moved(from: Vector2i, to: Vector2i)
 signal cell_picked(cell: Vector2i)
 ## A left click on land for sale: {lot, price}.
 signal land_picked(lot: Dictionary)
@@ -348,7 +349,9 @@ func _click(cell: Variant, button: MouseButton) -> void:
 		"bulldoze":
 			_do("bulldoze", "bulldoze")
 		"move_station":
+			var from_: Vector2i = args.station
 			if _do("move_station", "station").ok:
+				station_moved.emit(from_, cell)
 				_put_down()
 				station_picked.emit(cell)
 		"platform":

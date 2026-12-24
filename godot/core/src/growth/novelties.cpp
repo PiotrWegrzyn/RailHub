@@ -67,7 +67,7 @@ bool is_olympic(int year) {
     return std::ranges::find(PAST, year) != PAST.end();
 }
 
-// By cell.
+// How many people live around each cell.
 std::vector<double> people_around(const Growth& growth) {
     const Census& tally = growth.tally();
     std::vector<double> found;

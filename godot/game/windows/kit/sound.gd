@@ -18,6 +18,11 @@ const CUES := {
 }
 ## A sound past so many playing at once is left out.
 const MOST := 8
+## From how many metres of map in the picture what stands on it is heard in full, and from how many at its
+## quietest, which is so loud against that.
+const NEAR := 170.0
+const FAR := 8000.0
+const QUIETEST := 0.25
 
 static var volume := 0.35
 static var muted := false
@@ -34,6 +39,11 @@ static func set_loudness(to: float, mute: bool) -> void:
 	kept.set_value("sound", "volume", volume)
 	kept.set_value("sound", "muted", muted)
 	kept.save(KEPT)
+
+
+## How loud something on the map is with so many metres of it in the picture.
+static func from_so_far(metres: float) -> float:
+	return lerpf(1.0, QUIETEST, clampf(inverse_lerp(log(NEAR), log(FAR), log(metres)), 0.0, 1.0))
 
 
 ## Plays a sound of CUES. `at` is where on the screen the thing making it stands, heard from its side of it;

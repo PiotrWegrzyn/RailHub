@@ -17,6 +17,7 @@ const EXPOSED := 0.5
 ## it, in metres; and those there was no room left for.
 class Taken:
 	var sheet: ImageTexture
+	var image: Image
 	var whole := Vector2i.ZERO
 	var spots := {}
 	var frames := {}
@@ -68,6 +69,7 @@ static func photograph(host: Node, keys: Array[Array], dots := DOTS) -> Taken:
 		return null
 	room.queue_free()
 	image.generate_mipmaps()
+	taken.image = image
 	taken.sheet = ImageTexture.create_from_image(image)
 	return taken
 
@@ -97,14 +99,14 @@ static func away() -> Vector3:
 	return -Vector3(back.x, 0.0, back.z).normalized()
 
 
-## What a model and its shade cover in the picture, in metres from its middle, upwards.
-static func frame(box: AABB, turn: Basis, dots := DOTS) -> Rect2:
+## What a model and its shade cover in the picture, in metres from its middle, upwards; or it alone.
+static func frame(box: AABB, turn: Basis, dots := DOTS, shade := true) -> Rect2:
 	var view := MapLook.view_basis()
 	var sun := MapLook.sun_way()
 	var found := Rect2()
 	for k in 8:
 		var corner := turn * box.get_endpoint(k)
-		for spot: Vector3 in [corner, corner - sun * maxf(corner.y, 0.0) / sun.y]:
+		for spot: Vector3 in [corner, corner - sun * maxf(corner.y, 0.0) / sun.y] if shade else [corner]:
 			var seen := Vector2(spot.dot(view.x), spot.dot(view.y))
 			found = Rect2(seen, Vector2.ZERO) if k == 0 and spot == corner else found.expand(seen)
 	return found.grow(1.5 / dots)
