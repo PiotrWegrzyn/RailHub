@@ -75,7 +75,7 @@ def side_name(
 
 def staked_flat(t: Train, e: Era, look: Look, high: float, bolsters: bool = True, ends: bool = False) -> Bed:  # fmt: skip
     """A flat with iron stakes along its sides for timber and steel, and, if it has `ends`, bulkheads that hold a tall load."""
-    seed = random.Random(look.good).randrange(99)
+    seed = look.dice().randrange(99)
     paint = look.paint if e.n < 6 else look.paint.towards(Paint((128, 60, 44)), 0.4)
     z = deck(t, e, paint, seed)
     n = {3: 4, 4: 4, 5: 6, 6: 8, 7: 10}[e.n]
@@ -109,7 +109,7 @@ def staked_flat(t: Train, e: Era, look: Look, high: float, bolsters: bool = True
 
 def low_sided(t: Train, e: Era, look: Look, full: bool, tall: float = 0.42) -> Bed:
     """A wagon with low sides let down on hinges, of boards or of steel, for bricks, castings and machines."""
-    seed = random.Random(look.good).randrange(99)
+    seed = look.dice().randrange(99)
     z = deck(t, e, look.dark, seed)
     top, at = z + tall, e.wide
     n = {3: 3, 4: 3, 5: 4, 6: 5, 7: 6}[e.n]
@@ -156,7 +156,7 @@ def low_sided(t: Train, e: Era, look: Look, full: bool, tall: float = 0.42) -> B
 def stock_van(t: Train, e: Era, look: Look, decks: int) -> tuple[Bed, float]:
     """A roofed pen: slats on posts with air between them, a door in the middle of each side, on two decks for small stock. Gives
     where the animals stand and how far over the bed's edge the upper deck is."""
-    seed = random.Random(look.good).randrange(99)
+    seed = look.dice().randrange(99)
     rng = random.Random(seed)
     foot, top, x1, at = e.floor - 0.04, e.eaves, e.half, e.wide - 0.02
     z = deck(t, e, look.dark, seed)
@@ -233,7 +233,7 @@ def stock_van(t: Train, e: Era, look: Look, decks: int) -> tuple[Bed, float]:
 
 
 def frame_deck(t: Train, e: Era, look: Look) -> float:
-    return deck(t, e, look.dark, random.Random(look.good).randrange(99), e.wide - 0.06)
+    return deck(t, e, look.dark, look.dice().randrange(99), e.wide - 0.06)
 
 
 def round_name(t: Train, words: str, x: float, z: float, r: float, up: float, tall: float, ink: Paint, font: str, most: float) -> None:  # fmt: skip
@@ -246,7 +246,7 @@ def round_name(t: Train, words: str, x: float, z: float, r: float, up: float, ta
 def great_casks(t: Train, e: Era, look: Look) -> None:
     """Two great casks lying along the wagon on cradles, staves in iron hoops, as wine went by rail in France for a hundred
     years, each with the name on its flank."""
-    rng = random.Random(look.good)
+    rng = look.dice()
     z0 = frame_deck(t, e, look)
     r = {3: 0.9, 4: 0.96, 5: 1.04}[e.n]
     long = e.half - 0.2
@@ -277,7 +277,7 @@ def great_casks(t: Train, e: Era, look: Look) -> None:
 
 def vats(t: Train, e: Era, look: Look) -> None:
     """Three upright vats of staves under board lids on a flat, the name round each: how pickles, soy sauce and miso went."""
-    rng = random.Random(look.good)
+    rng = look.dice()
     z0 = frame_deck(t, e, look)
     n = 3
     step = 2 * (e.half - 0.1) / n
@@ -328,7 +328,7 @@ def vats(t: Train, e: Era, look: Look) -> None:
 
 def jars(t: Train, e: Era, look: Look) -> None:
     """Twelve or so big stoneware jars of acid in two rows, held in a frame of beams and crossed irons, a walkway between them."""
-    rng = random.Random(look.good)
+    rng = look.dice()
     z0 = frame_deck(t, e, look)
     n = 5 if e.n == 3 else 6
     step = 2 * (e.half - 0.16) / n
@@ -483,7 +483,7 @@ def removal_van(t: Train, e: Era, look: Look) -> None:
 
 def sheeted(t: Train, e: Era, look: Look, high: float) -> None:
     """An open wagon heaped with bales under a tarpaulin roped down over a ridge, the name on the sheet and its picture."""
-    rng = random.Random(look.good)
+    rng = look.dice()
     open_wagon(t, e, look, high, True, named=False)
     peak = 0.78
     x1, wide = e.half - 0.04, e.wide + 0.02

@@ -1,5 +1,5 @@
-"""The goods wagons from the 1850s to today, one for each good and generation: `car_<good>_2` of 1843 to `car_<good>_7` of our
-days, with `_empty` where a load shows.
+"""The goods wagons from the first railways to today, one for each good and generation: `car_<good>_1` of 1804 to `car_<good>_7` of
+our days, with `_empty` where a load shows.
 
 Each is a real kind of wagon of its years. Ore, timber, cattle, casks and cars ride in sight, as they do on a real line; all
 else goes behind doors or under lids, and the wagon tells it by its colour, a name painted on its side and a picture.
@@ -19,7 +19,7 @@ import car_bodies as body
 import car_decks as decks
 from car_bodies import Look
 from car_loads import LOADS, cars_on, heap, herd, tank
-from car_parts import ERAS, frame
+from car_parts import ERAS, Era, frame
 from train_kit import REST, Paint, Train
 from wagon_kit import deepen, flatten
 
@@ -146,7 +146,7 @@ TRAILERS = {"bread", "cola"}
 SHEETED = {"wool", "cotton", "hops", "flax", "leather", "rubber"}
 STAKED = {"logs": 2.75, "planks": 2.3, "steel": 2.2, "sugar": 2.7}
 """What lies on a flat between stakes, and how high those stand on the first of them; `HIGHER` adds to it later on."""
-HIGHER = {2: -0.1, 3: 0.0, 4: 0.1, 5: 0.25, 6: 0.45, 7: 0.55}
+HIGHER = {1: -0.4, 2: -0.1, 3: 0.0, 4: 0.1, 5: 0.25, 6: 0.45, 7: 0.55}
 LOW = {"bricks", "castings", "barrels", "machinery"}
 STOCK = {"cattle": 1, "pigs": 2, "sheep": 2, "chickens": 2}
 """Animals, and on how many decks they travel."""
@@ -165,117 +165,171 @@ def every() -> list[str]:
     """The wagons there are to draw."""
     return [
         f"{good}_{n}"
-        for n in range(2, 8)
+        for n in range(1, 8)
         for good in GOODS
-        if n >= LATER.get(good, 2) and (n > 2 or good not in SIGHT)
+        if n >= LATER.get(good, 1) and (n != 2 or good not in SIGHT)
     ]
 
 
-def look_of(good: str) -> Look:
+def look_of(good: str, grain: str = "") -> Look:
     name, paint, ink, board = GOODS[good]
-    return Look(
-        good, name, Paint(paint), Paint(ink), Paint(board) if board else None, NUMBERS[good]
-    )
+    stood_on = Paint(board) if board else None
+    return Look(good, name, Paint(paint), Paint(ink), stood_on, NUMBERS[good], grain)
+
+
+def kind_of(good: str, n: int) -> str:
+    """The kind of wagon a good rides in. Those of one kind and generation differ only in their paint, their letters, their
+    picture and their load."""
+    if good in MINERALS:
+        return "open" if n > 1 else "chaldron"
+    if n == 1 and good in SHEETED | GRAIN:
+        return "sheeted"
+    if n == 1 and good == "oil":
+        return "low_casks"
+    if good in STAKED:
+        return "coils" if good == "steel" and n > 5 else f"stakes_{good}"
+    if good in LOW:
+        return "low_casks" if good == "barrels" else "low"
+    if good in STOCK:
+        return f"stock_{STOCK[good]}"
+    if good == "cars":
+        return "car_decks"
+    if good in ("tanks", "planes", "guns"):
+        return "heavy"
+    if good in TANKS and n >= FIRST_TANK.get(good, 3):
+        return "tank"
+    if good in STRONG:
+        return "strong"
+    if good == "beer" and n == 4:
+        return "cold_cab"
+    if good in ("beer", "wine"):
+        return "casks"
+    if good in ("soy_sauce", "miso") and n < 6:
+        return "vats"
+    if good == "chemicals":
+        return "jars"
+    if good == "gas":
+        return "cylinders"
+    if good == "furniture" and n < 5:
+        return "removals"
+    if good in COLD or n >= 5 and good in FRUIT:
+        return "cold"
+    if good in FRUIT or good == "milk":
+        return "airy"
+    if good in GRAIN | LIDDED and n >= 5:
+        return "hopper"
+    if good in LIDDED:
+        return "lidded"
+    if good in SHEETED and n < 5:
+        return "sheeted"
+    if good in TRAILERS and n > 5:
+        return "trailers"
+    if n == 7 and good in SLIDING:
+        return "sliding"
+    if n == 7 or n == 6 and good not in SLIDING:
+        return "containers"
+    if n >= 5:
+        return "steel"
+    return "wooden_cab" if n == 4 and good in CABS else "wooden"
 
 
 def wagon(good: str, n: int, full: bool = True) -> Train:
-    t, e, look = Train(), ERAS[n], look_of(good)
+    return parts(good, n, full)[0]
+
+
+def parts(good: str, n: int, full: bool = True) -> tuple[Train, int]:
+    """A good's wagon, and which of its faces is the first of what lies on it."""
+    kind = kind_of(good, n)
+    t, e, look = Train(), ERAS[n], look_of(good, f"{kind}{n}")
     rng = random.Random(f"{good}{n}")
-    seed = rng.random() * 9
-    if good in MINERALS:
-        frame(t, e, look.paint, seed)
+    rng.random()
+    load: Callable[[], None] | None = None
+    under = look.paint
+    if kind == "tank" and n == 3:
+        under = Paint((112, 78, 56))
+    decked = good in {*STAKED, *LOW, *STOCK} or kind in ("car_decks", "heavy")
+    belly = 0.0 if not e.bogies or kind in ("open", "tank") else 0.14 if decked else 0.16
+    age = max(n, 3)
+    frame(t, e, under, look.dice().random() * 9, belly=belly)
+    if kind == "open":
         high = {2: 1.95, 3: 2.12, 4: 2.3, 5: 2.62, 6: 3.0, 7: 3.12}[n]
         if n < 5:
             bed = body.open_wagon(t, e, look, high, full)
         else:
             bed = body.steel_open(t, e, look, high, full, {5: 0.0, 6: 0.95, 7: 1.25}[n])
-        laden(t, lambda: heap(t, good, bed, n, rng) if full else None)
+        load = lambda: heap(t, good, bed, n, rng)
+    elif kind == "chaldron":
+        bed = body.chaldron(t, e, look)
+        load = lambda: heap(t, good, bed, age, rng)
     elif good in STAKED:
-        frame(t, e, look.paint, seed, belly=0.14 if e.bogies else 0.0)
-        if good == "steel" and n > 5:
+        if kind == "coils":
             bed = decks.coil_flat(t, e, look)
         else:
             bed = decks.staked_flat(t, e, look, STAKED[good] + HIGHER[n], True, n > 5 and good in ("logs", "planks"))  # fmt: skip
-        laden(t, lambda: LOADS[good](t, bed, n, rng) if full else None)
-    elif good in LOW:
-        frame(t, e, look.paint, seed, belly=0.14 if e.bogies else 0.0)
-        bed = decks.low_sided(t, e, look, full, 0.62 if good == "barrels" else 0.42)
+        load = lambda: LOADS[good](t, bed, age, rng)
+    elif kind in ("low", "low_casks"):
+        bed = decks.low_sided(t, e, look, full, 0.62 if kind == "low_casks" else 0.42)
         if good == "bricks" and n > 4:
             bed = decks.Bed(bed.half, bed.wide, bed.floor, bed.floor)
-        laden(t, lambda: LOADS[good](t, bed, n, rng) if full else None)
+        load = lambda: LOADS["barrels" if kind == "low_casks" else good](t, bed, age, rng)
     elif good in STOCK:
-        frame(t, e, look.paint, seed, belly=0.14 if e.bogies else 0.0)
         bed, above = decks.stock_van(t, e, look, STOCK[good])
-        laden(t, lambda: herd(t, good, bed, above, rng) if full else None)
-    elif good in ("cars", "tanks", "planes", "guns"):
-        frame(t, e, look.paint, seed, belly=0.14 if e.bogies else 0.0)
-        if good == "cars":
-            bed, levels = decks.car_flat(t, e, look)
-            laden(t, lambda: cars_on(t, bed, n, levels) if full else None)
+        load = lambda: herd(t, good, bed, above, rng)
+    elif kind == "car_decks":
+        bed, levels = decks.car_flat(t, e, look)
+        load = lambda: cars_on(t, bed, n, levels)
+    elif kind == "heavy":
+        bed = decks.tank_flat(t, e, look)
+        if good == "tanks":
+            load = lambda: tank(t, 0.2, bed.z + 0.01, 1944 if n == 5 else 1965)
         else:
-            bed = decks.tank_flat(t, e, look)
-            if good == "tanks":
-                laden(t, lambda: tank(t, 0.2, bed.z + 0.01, 1944 if n == 5 else 1965) if full else None)  # fmt: skip
-            else:
-                laden(t, lambda: LOADS[good](t, bed, n, rng) if full else None)
+            load = lambda: LOADS[good](t, bed, age, rng)
     else:
-        closed(t, good, n, look, seed)
-        deepen(t, 1.3, 0.92)
+        closed(t, good, n, look, kind)
+    body_ends = deepen(t, 1.3, 0.92)
+    if load and full:
+        load()
+        deepen(t, 1.35, since=body_ends)
     t.grime(0.3, 1.1)
-    return t
+    return t, body_ends
 
 
-def laden(t: Train, load: Callable[[], None]) -> None:
-    """Deepens the paint of a wagon and then that of what lies on it, a little less."""
-    faces = deepen(t, 1.3, 0.92)
-    load()
-    deepen(t, 1.35, since=faces)
-
-
-def closed(t: Train, good: str, n: int, look: Look, seed: float) -> None:
-    """The wagon of a good that rides out of sight."""
+def closed(t: Train, good: str, n: int, look: Look, kind: str) -> None:
+    """The body of a good that rides out of sight."""
     e = ERAS[n]
-    if good in TANKS and n >= FIRST_TANK.get(good, 3):
-        frame(t, e, look.paint if n > 3 else Paint((112, 78, 56)), seed)
+    if kind == "tank":
         shell, band, ink = (Paint(c) for c in TANKS[good])
         body.tank(t, e, look, shell, band, ink)
-        return
-    frame(t, e, look.paint, seed, belly=0.16 if e.bogies else 0.0)
-    if good in STRONG:
-        body.strong_van(t, e, look)
-    elif good == "beer" and n == 4:
+    elif kind == "cold_cab":
         body.cold_van(t, e, look)
         body.brake_cab(t, e, look, Paint((206, 206, 200), "matte"))
-    elif good == "beer" or good == "wine":
-        decks.great_casks(t, e, look)
-    elif good in ("soy_sauce", "miso") and n < 6:
-        decks.vats(t, e, look)
-    elif good == "chemicals":
-        decks.jars(t, e, look)
-    elif good == "gas":
-        decks.cylinders(t, e, look)
-    elif good == "furniture" and n < 5:
-        decks.removal_van(t, e, look)
-    elif good in COLD or n >= 5 and good in FRUIT:
+    elif kind == "cold":
         body.cold_van(t, e, look, good in FRUIT)
-    elif good in FRUIT or good == "milk":
-        body.airy_van(t, e, look)
-    elif good in LIDDED and n < 5:
-        body.lidded(t, e, look, {2: 1.84, 3: 2.0, 4: 2.2}[n])
-    elif good in SHEETED and n < 5:
-        decks.sheeted(t, e, look, {2: 1.76, 3: 1.9, 4: 2.05}[n])
-    elif good in GRAIN | LIDDED and n >= 5:
-        body.covered_hopper(t, e, look)
-    elif good in TRAILERS and n > 5:
-        decks.trailers(t, e, look)
-    elif n == 7 and good in SLIDING:
-        body.sliding_van(t, e, look)
-    elif n == 7 or n == 6 and good not in SLIDING:
+    elif kind == "lidded":
+        body.lidded(t, e, look, {1: 1.7, 2: 1.84, 3: 2.0, 4: 2.2}[n])
+    elif kind == "sheeted":
+        decks.sheeted(t, e, look, {1: 1.6, 2: 1.76, 3: 1.9, 4: 2.05}[n])
+    elif kind == "containers":
         body.container_flat(t, e, look, n == 6)
-    elif n >= 5:
-        body.steel_van(t, e, look)
+    elif kind in ("wooden", "wooden_cab"):
+        body.wooden_van(t, e, look, kind == "wooden_cab")
     else:
-        body.wooden_van(t, e, look, n == 4 and good in CABS)
+        BODIES[kind](t, e, look)
+
+
+BODIES: dict[str, Callable[[Train, Era, Look], None]] = {
+    "strong": body.strong_van,
+    "casks": decks.great_casks,
+    "vats": decks.vats,
+    "jars": decks.jars,
+    "cylinders": decks.cylinders,
+    "removals": decks.removal_van,
+    "airy": body.airy_van,
+    "hopper": body.covered_hopper,
+    "trailers": decks.trailers,
+    "sliding": body.sliding_van,
+    "steel": body.steel_van,
+}
 
 
 if __name__ == "__main__":

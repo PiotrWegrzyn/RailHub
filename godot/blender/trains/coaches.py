@@ -1,26 +1,32 @@
-"""The coaches from the 1870s to today: `car_passengers_3` to `_7`, full and with `_empty`, `car_mail_3` to `_7` and
-`car_dining_3` to `_7`.
+"""The coaches of the first railways and from the 1870s to today (those between are in `carriages_2.py`): `car_passengers_1` and
+`_3` to `_7`, full and with `_empty`, `car_mail_1` and `_3` to `_7` and `car_dining_3` to `_7`.
 
-Each generation is after a coach of its years, at its true length: a six-wheeler with compartments in green and cream, a
+Each generation is after a coach of its years, at its true length: three stagecoach bodies in yellow and black on one frame, as
+on the Liverpool & Manchester of 1834, a six-wheeler with compartments in green and cream, a
 bogie coach in varnished teak, one in crimson and cream, one of fluted stainless steel and one of today in white with a red
 stripe. The mail rides in purple all along and the dining car in umber and cream as long as that was worn.
 
 Run with names after the folder: `-- OUT passengers_4 mail_7 passengers_5/empty`; `/quick` leaves the hidden faces in.
 """
 
+import math
 import random
 import sys
+from collections.abc import Sequence
+from itertools import pairwise
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
 import coach_parts as cp
 from car_parts import BLACK, SOOTY, TREAD, Era, guards, medal, shoes, small_print
+from carriages_2 import luggage, mail_bags, rack
 from coach_parts import Coach, Livery, Opening
 from diesel_parts import flutes
 from train_kit import REST, Paint, Train
 from wagon_kit import deepen, flatten
 
 COACHES = {
+    1: Coach(Era(3, 2.86, 1.08, 1.04, 0.45, (-1.6, 1.6), 0.42, (0.82, 1.04), 0, 0, spokes=10, timber=True, couple=(0.8, 0.92)), 2.86, 1.08, 1.03, 1.74, 2.34, 2.6, 0.16, 3.0, 1.6, 0.0, 0.45),
     3: Coach(Era(3, 4.2, 1.26, 1.2, 0.53, (-2.85, 2.85), 0.5, (0.88, 1.12), 0, 0, spokes=10, timber=True), 4.2, 1.26, 1.1, 1.95, 2.72, 2.94, 0.4, 2.1, 2.85, 0.0, 0.53),
     4: Coach(Era(4, 9.37, 1.4, 1.2, 0.53, (-6.55, 6.55), 0.55, (0.9, 1.1), 0, 0), 9.37, 1.4, 1.06, 2.02, 2.86, 3.06, 0.8, 2.5, 6.55, 2.59, 0.53),
     5: Coach(Era(5, 9.8, 1.41, 1.2, 0.46, (-7.1, 7.1), 0.6, (0.86, 1.06), 0, 0), 9.8, 1.41, 1.0, 1.98, 2.84, 3.0, 0.8, 2.6, 7.1, 2.59, 0.46),
@@ -33,6 +39,7 @@ UMBER, PURPLE, VIOLET = Paint((92, 52, 32)), Paint((84, 46, 116)), Paint((112, 6
 LEAD, STEEL_ROOF = Paint((156, 154, 148), "matte"), Paint((128, 130, 132), "matte")
 BRIGHT = Paint((172, 176, 181), "paint")
 RED, NIGHT = Paint((190, 28, 32)), Paint((46, 50, 56))
+STAGE, LACQUER = Paint((226, 176, 48), "gloss"), Paint((44, 42, 46), "gloss")
 STYLES = {4: "leaf", 5: "leaf", 6: "swing", 7: "frame"}
 
 
@@ -58,6 +65,7 @@ def both(*xs: float) -> list[float]:
 
 
 OPENINGS = {
+    1: compartments(3, 1.88),
     3: compartments(5, 1.66),
     4: [("door", -9.05, -8.4), ("frosted", -8.12, -7.72), *row([-6.6 + 1.886 * k for k in range(8)], 0.66), ("frosted", 7.72, 8.12), ("door", 8.4, 9.05)],
     5: [("door", -9.4, -8.72), ("frosted", -8.4, -7.96), *row(both(1.5, 3.3, 5.1, 6.9), 0.62), ("door", -0.36, 0.36), ("frosted", 7.96, 8.4), ("door", 8.72, 9.4)],
@@ -73,8 +81,13 @@ def carriage(t: Train, n: int, p: Livery, openings: list[Opening], seed: float =
     cp.shell_roof(t, c, p.roof, ribs=n == 6)
     cp.end_walls(t, c, p, n > 3)
     doors = [(a + b) / 2 for kind, a, b in openings if kind in ("door", "blank")]
-    if n == 3:
-        six_wheels(t, c, p.lower.shaded(0.5))
+    if n < 4:
+        on_axles(
+            t,
+            c,
+            p.lower.shaded(0.5),
+            (-c.pivots, c.pivots) if n == 1 else (-c.pivots, 0.0, c.pivots),
+        )
     else:
         for w in (-1, 1):
             cp.coach_bogie(t, w * c.pivots, c, STYLES[n])
@@ -86,20 +99,20 @@ def carriage(t: Train, n: int, p: Livery, openings: list[Opening], seed: float =
     return c
 
 
-def six_wheels(t: Train, c: Coach, wood: Paint) -> None:
-    """The frame of a six-wheeler: timber sills, spoked wheels in guards and boards to step on along both sides."""
+def on_axles(t: Train, c: Coach, wood: Paint, axles: Sequence[float]) -> None:
+    """The frame of a coach without bogies: timber sills, spoked wheels in guards and boards to step on along both sides."""
     e = c.era
     low, high = e.sill
     with t.both_sides():
         t.timber(
             (-c.half + 0.12, c.half - 0.12), (0.93, 1.05), (low, high), wood, 0.008, 0.2, 3.0, 0.8
         )
-        for z, y in ((0.52, 1.36), (0.86, 1.32)):
+        for z, y in ((0.52, c.wide + 0.1), (0.86, c.wide + 0.06)):
             t.box((-c.half + 0.35, c.half - 0.35), (y - 0.26, y), (z, z + 0.035), Paint((122, 98, 74), "matte"), 0.006)  # fmt: skip
-        for x in (-3.6, -2.1, -0.75, 0.75, 2.1, 3.6):
+        for x in (-3.6, -2.1, -0.75, 0.75, 2.1, 3.6) if len(axles) > 2 else (-2.4, -0.8, 0.8, 2.4):
             t.box((x - 0.02, x + 0.02), (1.06, 1.09), (0.5, low + 0.1), BLACK)
-            t.box((x - 0.02, x + 0.02), (1.06, 1.34), (0.5, 0.52), BLACK)
-    for x in (-2.85, 0.0, 2.85):
+            t.box((x - 0.02, x + 0.02), (1.06, c.wide + 0.08), (0.5, 0.52), BLACK)
+    for x in axles:
         t.wheels(x, e.r, Paint((112, 74, 48)), e.spokes, TREAD, spoke=(0.07, 0.05), boss=0.12, sides=28)  # fmt: skip
         with t.both_sides():
             guards(t, e, x)
@@ -112,6 +125,8 @@ def six_wheels(t: Train, c: Coach, wood: Paint) -> None:
 def roof_things(t: Train, n: int, c: Coach, p: Livery) -> None:
     """Lamps and vents along a roof, or the ducts and coolers of a newer one."""
     top = c.eaves + c.rise
+    if n == 1:
+        return
     if n == 3:
         for k in range(5):
             x = (k - 2) * 1.66
@@ -138,10 +153,37 @@ def numbers(t: Train, c: Coach, n: int, told: str, ink: Paint) -> None:
     small_print(t, (told, "TARE 34 T" if n < 6 else "44 t  88 seats"), c.wide + 0.005, x, c.foot + 0.26, 0.075 if n == 3 else 0.09, ink, "gill" if n < 6 else "narrow")  # fmt: skip
 
 
+def three_bodies(t: Train, c: Coach, dark: Paint, line: Paint) -> None:
+    """What makes a side three stagecoaches in a row: black drawn up between their round lower corners, a gilt line along it."""
+    at, up = c.wide + 0.004, 0.5
+    for m, ways in ((-1.5 * 1.88, (1,)), (-0.94, (-1, 1)), (0.94, (-1, 1)), (1.5 * 1.88, (-1,))):
+        for w in ways:
+            curve = [(m + w * 0.42 * (1 - math.sin(a)), c.foot + 0.02 + up * (1 - math.cos(a)) ** 0.8) for a in (math.pi / 2 * k / 8 for k in range(9))]  # fmt: skip
+            with t.both_sides():
+                for (u, z), (v, y) in pairwise(curve):
+                    t.face([(u, at, c.foot + 0.02), (v, at, c.foot + 0.02), (v, at, y), (u, at, z)], dark, (0, 1, 0))  # fmt: skip
+                t.pipe([(u, at, z) for u, z in curve], 0.012, line, 6, 0.0)
+
+
 def passengers(n: int, full: bool = True) -> Train:
     t = Train()
     c, rng = COACHES[n], random.Random(n)
     doors = OPENINGS[n]
+    if n == 1:
+        p = Livery(STAGE, LACQUER, LACQUER, Paint((86, 76, 68), "matte"), GOLD, GOLD, STAGE)
+        carriage(t, n, p, doors)
+        cp.band(t, c, (c.waist - 0.03, c.waist - 0.006), GOLD)
+        three_bodies(t, c, LACQUER, GOLD)
+        for x, words in ((-1.88, "LIVERPOOL"), (0.0, "TRAVELLER"), (1.88, "MANCHESTER")):
+            cp.title(t, words, c, x, c.light + 0.115, 0.085, GOLD, "clarendon", 1.4)
+        cp.saloon(t, c, (-2.82, 2.82), 1.88, Paint((96, 104, 126), "matte"), full, rng, True)
+        deck = rack(t, 1.593, 0.634, c.eaves, c.rise, (-0.52, -0.38, -0.24, 0.24, 0.38, 0.52))
+        if full:
+            luggage(t, deck)
+        seat = Paint((138, 62, 54), "matte")
+        t.box((-2.72, -2.3), (-0.5, 0.5), (deck, deck + 0.18), seat, 0.02)
+        t.box((-2.78, -2.7), (-0.5, 0.5), (deck, deck + 0.46), seat.shaded(0.8), 0.02)
+        return t
     if n == 3:
         p = Livery(Paint((32, 84, 54)), Paint((226, 212, 176)), Paint((226, 212, 176)), LEAD, GOLD, GOLD, Paint((122, 66, 36)))  # fmt: skip
         carriage(t, n, p, doors)
@@ -219,6 +261,20 @@ def mail(n: int) -> Train:
     c = COACHES[n]
     gilt = GOLD if n < 6 else WHITE
     half = c.half
+    if n == 1:
+        p = Livery(PURPLE, LACQUER, LACQUER, Paint((86, 76, 68), "matte"), GOLD, GOLD, GOLD)
+        carriage(t, n, p, [("light", -2.5, -2.1), ("light", -1.75, -1.35), ("blank", -0.5, 0.5), ("light", 1.35, 1.75), ("light", 2.1, 2.5)])  # fmt: skip
+        cp.band(t, c, (c.waist - 0.03, c.waist - 0.006), GOLD)
+        three_bodies(t, c, LACQUER, GOLD)
+        cp.title(t, "ROYAL MAIL", c, 0.0, c.light + 0.115, 0.09, GOLD, "clarendon", 1.6)
+        cp.title(t, "MAIL", c, -1.88, 1.42, 0.26, GOLD, "clarendon", 1.0)
+        medal(t, "mail", c.wide, 1.88, 1.42, 0.27, GOLD.shaded(0.8))
+        t.box((-2.8, 2.8), (-0.12, 0.12), (c.foot + 0.1, c.light), Paint((150, 112, 72), "matte"))
+        mail_bags(
+            t,
+            rack(t, 1.766, 0.732, c.eaves, c.rise, (-0.62, -0.42, -0.22, -0.02, 0.18, 0.38, 0.58)),
+        )
+        return t
     if n == 3:
         doors: list[Opening] = [("light", -3.7, -3.2), ("light", -2.8, -2.3), ("light", -1.9, -1.4), ("blank", -0.62, 0.62), ("light", 1.4, 1.9), ("light", 2.3, 2.8), ("light", 3.2, 3.7)]  # fmt: skip
     else:

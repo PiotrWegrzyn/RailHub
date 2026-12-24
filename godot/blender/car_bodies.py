@@ -43,7 +43,8 @@ from wagon_kit import Bed
 @dataclass(frozen=True)
 class Look:
     """How a good's wagons are painted: the good as its picture is called, the name on them, the body's paint, the letters'
-    and that of the board they stand on, if any, and the wagon's number."""
+    and that of the board they stand on, if any, the wagon's number, and what the lie of its boards and its wear go by, the
+    good itself or what several share."""
 
     good: str
     name: str
@@ -51,6 +52,10 @@ class Look:
     ink: Paint
     board: Paint | None
     number: int
+    grain: str = ""
+
+    def dice(self, more: str = "") -> random.Random:
+        return random.Random((self.grain or self.good) + more)
 
     @property
     def dark(self) -> Paint:
@@ -283,7 +288,7 @@ def ladder(t: Train, x: float, y: float, z: tuple[float, float], way: int, paint
 def wooden_van(t: Train, e: Era, look: Look, cab: bool = False, roofing: Paint = LEAD, picture: bool = True) -> None:  # fmt: skip
     """A covered van of the 1870s to the 1920s: boards inside a frame of timber or, from the 1900s on, of steel sections, a door
     that slides on each side, the name left of it and the picture right of it."""
-    rng = random.Random(look.good)
+    rng = look.dice()
     seed = rng.randrange(99)
     frame = look.dark if e.timber else BLACK.towards(look.paint, 0.35)
     foot, top = e.floor - 0.03, e.eaves
@@ -378,7 +383,7 @@ def brake_cab(t: Train, e: Era, look: Look, roofing: Paint, x: float | None = No
 
 def steel_van(t: Train, e: Era, look: Look, roofing: Paint = LEAD) -> None:
     """A van of the 1930s to the 1960s: sides of ribbed steel or of boards between pressed posts, and a wide sliding door."""
-    rng = random.Random(look.good)
+    rng = look.dice()
     seed = rng.randrange(99)
     foot, top, x1, at = e.floor - 0.02, e.eaves, e.half, e.wide - 0.05
     d = 0.95 if e.n == 5 else 1.35
@@ -457,7 +462,7 @@ def pressed_ends(t: Train, e: Era, paint: Paint, foot: float, wide: float | None
 def cold_van(t: Train, e: Era, look: Look, tinted: bool = False) -> None:
     """A van with thick walls: hatches for ice in its roof, or a cooling engine at one end from the 1970s on, heavy hinged doors,
     a band, the good's name and a picture. It is white, or `tinted` in the good's own colour under a white roof."""
-    rng = random.Random(look.good)
+    rng = look.dice()
     seed = rng.randrange(99)
     white = look.paint if tinted else Paint((226, 224, 214))
     foot, top, x1, at = e.floor - 0.04, e.eaves, e.half, e.wide - 0.03
@@ -529,7 +534,7 @@ def cooler(t: Train, e: Era, paint: Paint) -> None:
 
 def airy_van(t: Train, e: Era, look: Look, roofing: Paint = LEAD) -> None:
     """A van for fruit: boards below, slats with air between them above, a name along the boards and a picture on its door."""
-    rng = random.Random(look.good)
+    rng = look.dice()
     seed = rng.randrange(99)
     foot, top, x1, at = e.floor - 0.03, e.eaves, e.half, e.wide - 0.04
     frame = look.dark if e.timber else BLACK.towards(look.paint, 0.35)
@@ -635,7 +640,7 @@ def strong_van(t: Train, e: Era, look: Look) -> None:
 def open_wagon(t: Train, e: Era, look: Look, high: float, full: bool, picture: bool = False, door: bool = True, named: bool = True) -> Bed:  # fmt: skip
     """An open wagon of boards with a capping of iron, a door let down in the middle of each side, straps and knees, the name in big
     letters spread along it. Gives where its load lies."""
-    rng = random.Random(look.good)
+    rng = look.dice()
     seed = rng.randrange(99)
     foot, top, x1, at = e.floor - 0.04, high, e.half, e.wide
     n = max(2, round((top - foot) / (0.2 if e.n == 3 else 0.17)))
@@ -706,6 +711,45 @@ def open_wagon(t: Train, e: Era, look: Look, high: float, full: bool, picture: b
     return Bed(x1 - thick - 0.02, at - thick - 0.02, top if full else e.floor, e.floor)
 
 
+def chaldron(t: Train, e: Era, look: Look) -> Bed:
+    """A hopper of the first colliery lines: boards leaning in towards a bottom that drops open, strapped with iron, on two beams
+    across the frame, the name on its sides. Gives where its load lies."""
+    seed = look.dice().randrange(99)
+    foot, top, x1, y1 = e.floor + 0.04, 2.1, e.half - 0.05, e.wide + 0.03
+    x0, y0, thick = 0.62 * x1, 0.6 * y1, 0.06
+
+    def lean(p: Vector) -> tuple[float, float, float]:
+        k = (p.z - foot) / (top - foot)
+        return (p.x * (x0 + (x1 - x0) * k) / x1, p.y * (y0 + (y1 - y0) * k) / y1, p.z)
+
+    with t.bent(lean):
+        with t.both_sides():
+            planks(t, "left", y1, (-x1, x1), (foot, top), 6, look.paint, seed)
+            planks(t, "right", y1 - thick, (-x1, x1), (foot, top), 6, look.paint.shaded(0.62), seed + 5, step=1.2)  # fmt: skip
+            t.box((-x1, x1), (y1 - thick, y1 + 0.004), (top - 0.004, top + 0.014), IRONWORK)
+            for u in (-x1 + 0.05, -0.36 * x1, 0.36 * x1, x1 - 0.05):
+                t.box((u - 0.045, u + 0.045), (y1, y1 + 0.014), (foot - 0.03, top - 0.01), IRONWORK)
+                with t.fine():
+                    t.bolts([(u, y1 + 0.014, foot + (top - foot) * (k + 0.5) / 6) for k in range(6)], (0, 1, 0), IRONWORK, 0.014)  # fmt: skip
+        for w, name in ((-1, "back"), (1, "front")):
+            u = w * x1
+            planks(t, name, u, (-y1, y1), (foot, top), 6, look.paint, seed + 9 + w)
+            planks(t, "front" if w < 0 else "back", u - w * thick, (-y1 + thick, y1 - thick), (foot, top), 6, look.paint.shaded(0.62), seed + 7)  # fmt: skip
+            t.box(tuple(sorted((u - w * thick, u + w * 0.004))), (-y1, y1), (top - 0.004, top + 0.014), IRONWORK)  # fmt: skip
+            for y in (-y1 + 0.05, 0.0, y1 - 0.05):
+                t.box(tuple(sorted((u, u + w * 0.014))), (y - 0.045, y + 0.045), (foot - 0.03, top - 0.01), IRONWORK)  # fmt: skip
+        written(
+            t, look.name, y1 + 0.016, 0.0, top - 0.42, 0.34, look.ink, FONT[e.n], most=0.66 * x1
+        )
+        small_print(t, (f"No {look.number}", "53 CWT"), y1 + 0.004, 0.42 * x1, top - 0.3, 0.08, look.print, "slab")  # fmt: skip
+    t.box((-x0, x0), (-y0, y0), (foot - 0.05, foot + 0.01), look.dark)
+    for w in (-1, 1):
+        t.timber((w * x0 - 0.09, w * x0 + 0.09), (-e.wide + 0.08, e.wide - 0.08), (e.sill[1] - 0.02, foot + 0.05), look.dark, 0.01, 0.2, seed + w, 0.4)  # fmt: skip
+        with t.fine():
+            t.pipe([(w * 0.4, -0.95, 0.98), (w * 0.4, 0.95, 0.98)], 0.02, IRONWORK, 6, 0.05)
+    return Bed(x1 - thick - 0.03, y1 - thick - 0.03, top, foot)
+
+
 def spread_name(t: Train, look: Look, e: Era, at: float, half: float, z: float, tall: float, font: str = "") -> None:  # fmt: skip
     """The name's letters spread along the whole of a side, one to a place, as coal merchants had them."""
     n = len(look.name)
@@ -719,7 +763,7 @@ def spread_name(t: Train, look: Look, e: Era, at: float, half: float, z: float, 
 def steel_open(t: Train, e: Era, look: Look, high: float, full: bool, slope: float = 0.0) -> Bed:
     """An open wagon of ribbed steel: a door in each side, a white line across one end of it where it tips, the name in big
     letters. From the 1960s on it is a long one on bogies, and with a `slope` its ends lean over and it lets its load out below."""
-    seed = random.Random(look.good).randrange(99)
+    seed = look.dice().randrange(99)
     foot, top, x1, at = e.floor - 0.02, high, e.half, e.wide - 0.07
     n = 6 if e.n == 5 else 10 if e.n == 6 else 9
     rib = look.paint.shaded(0.9)
@@ -882,7 +926,7 @@ def tank(
 ) -> None:
     """A tank lying on its saddles: riveted and tied down over timber cradles at first, welded later, with a dome, a ladder and a
     walkway, a band round its middle with the name on it and a picture beside that."""
-    seed = random.Random(look.good).randrange(99)
+    seed = look.dice().randrange(99)
     r = {3: 0.86, 4: 0.94, 5: 1.05, 6: 1.2, 7: 1.32}[e.n]
     deck = e.sill[1] + 0.02
     z = deck + r + {3: 0.16, 4: 0.14, 5: 0.1, 6: 0.06, 7: 0.02}[e.n]
@@ -1137,7 +1181,7 @@ def draped(t: Train, start: int, line: Sequence[tuple[float, float]]) -> None:
 def container(t: Train, look: Look, x: tuple[float, float], foot: float, wide: float = 1.219, high: float = 2.59, big: bool = True, code: str = "RHBU") -> None:  # fmt: skip
     """A steel container in the good's colour, its name in big letters across the waves of its sides and its picture beside it."""
     paint, frame = look.paint, look.paint.shaded(0.82)
-    seed = random.Random(f"{look.good}{x[0]:.1f}").uniform(0, 60)
+    seed = look.dice(f"{x[0]:.1f}").uniform(0, 60)
     x0, x1 = x
     z0, z1 = foot, foot + high
     post = 0.13
@@ -1254,7 +1298,7 @@ def sliding_van(t: Train, e: Era, look: Look) -> None:
     paint = look.paint
     foot, top, x1, at = e.floor - 0.06, e.eaves, e.half, e.wide - 0.02
     silver = Paint((186, 188, 190), "metal")
-    seed = random.Random(look.good).uniform(0, 50)
+    seed = look.dice().uniform(0, 50)
     for s in (-1, 1):
         with on_side(t, s):
             for a, b, y in ((-x1 + 0.1, 0.02, at + 0.03), (-0.02, x1 - 0.1, at)):
@@ -1294,7 +1338,7 @@ def covered_hopper(t: Train, e: Era, look: Look) -> None:
     """A hopper under a roof for grain and powders: sides bent in towards the outlets under it, a walkway and round or long hatches on
     top, the name and a picture on its side."""
     paint = look.paint
-    seed = random.Random(look.good).uniform(0, 50)
+    seed = look.dice().uniform(0, 50)
     x1, wide = e.half, e.wide
     slope = 0.9 if e.n == 5 else 1.45 if e.n == 6 else 1.7
     knee, top = 1.72 if e.n > 5 else 1.62, e.eaves + (0.05 if e.n == 5 else 0.2)
