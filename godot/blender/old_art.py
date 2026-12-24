@@ -711,11 +711,12 @@ def catch_all() -> None:
     built.draw_model = _model_drawn(built.draw_model)
 
 
-SCENES: list[lit_scene.Scene] = []
+SCENES: list[tuple[lit_scene.Scene, float, bool]] = []
+"""The lit scenes a building is drawn as: each with how far against the clock it stands turned here, and whether it is mirrored."""
 
 
 def _lit(scene: lit_scene.Scene, heading: float, mirrored: bool = False) -> None:
-    SCENES.append(scene)
+    SCENES.append((scene, 45.0 - heading, mirrored))
 
 
 def _not_painted(lighting: None, part: object, stand: tuple[int, int] = (0, 0)) -> painter.Sprite:
@@ -954,12 +955,22 @@ TAKES_MADE = True
 """Whether `note("made", parts=...)` takes faces ready made; the kits in `old/` ask."""
 
 
+def _level(at: np.ndarray) -> np.ndarray:
+    """An outline as it is, or brought level across the view if it reaches far along it and hardly any way across: nobody ever
+    saw that far end in the old picture, and it stands where it does by mistake."""
+    deep = at @ TOWARDS
+    across = np.linalg.norm(np.ptp(at - deep[:, None] * TOWARDS, axis=0))
+    if np.ptp(deep) < max(8.0, 8.0 * across):
+        return at
+    return at + (np.median(deep) - deep)[:, None] * TOWARDS
+
+
 def parts_of(op: dict) -> list[Part]:
     kind, colour = op["op"], op.get("rgb")
     if kind == "made":
         return [Part(q.at.copy(), q.rgb, q.finish, q.fine, q.soft, q.uv, q.n) for q in op["parts"]]
     if kind == "poly":
-        at = np.array(op["at"])
+        at = _level(np.array(op["at"], dtype=float))
         n = newell(at)
         size = np.linalg.norm(np.ptp(at, axis=0))
         fine = op.get("fine", False) or size < 0.16
@@ -987,7 +998,7 @@ def parts_of(op: dict) -> list[Part]:
     if kind == "bar":
         return bar(np.array(op["a"]), np.array(op["b"]), op["wide"] + 0.4 * DOT, colour)
     if kind == "strip":
-        return [Part(op["at"], colour, fine=op["wide"] < THIN, out=op["n"])]
+        return [Part(_level(np.array(op["at"])), colour, fine=op["wide"] < THIN, out=op["n"])]
     if kind == "ball":
         grown = 1.0 + DOT / (2.0 * op["r"] + 1e-6)
         return ball(np.array(op["at"]), op["r"] * grown, op["rise"] * grown, colour, op["r"] < THIN)
@@ -1632,9 +1643,15 @@ SHINING: set[tuple[int, int, int]] = set()
 """The colours a lit scene paints what gives light of its own."""
 
 
-def scene_parts(scene: lit_scene.Scene) -> list[Part]:
-    """A lit scene's faces, its x along u and its y back from the viewer, each covered with what it is made of."""
-    turn = np.array([[1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]])
+def scene_parts(scene: lit_scene.Scene, degrees: float = 0.0, mirrored: bool = False) -> list[Part]:
+    """A lit scene's faces, its x along u and its y back from the viewer before all is turned so many degrees against the clock,
+    each covered with what it is made of."""
+    c, n, back = (
+        math.cos(math.radians(degrees)),
+        math.sin(math.radians(degrees)),
+        1.0 if mirrored else -1.0,
+    )
+    turn = np.array([[c, n, 0.0], [-n * back, c * back, 0.0], [0.0, 0.0, 1.0]])
     found: list[Part] = []
     start = 0
     for i, count in enumerate(scene.counts):
@@ -1871,17 +1888,18 @@ def take(name: str, out: Path) -> None:
         sprite = draw()
     if not SCENES:
         sprite.image.save(out / f"{name}.png")
+    round_ = STANDS.get(name, 0.0)
     if SCENES:
-        made, laid = shown_only(scene_parts(SCENES[0]), coplanar=True), []
+        scene, turn, mirrored = SCENES[0]
+        made, laid = shown_only(scene_parts(scene, turn + round_, mirrored), coplanar=True), []
     else:
         made, laid = in_order(OPS)
         made = shown_only(made)
     if name in MENDED:
         made = MENDED[name](name, made)
     ground = [_told(op) for op in OPS if op["op"] == "ground"]
-    if name in STANDS:
-        round_ = STANDS[name]
-        for part in made:
+    if round_:
+        for part in made if not SCENES else ():
             part.at = np.array([(*turned(p[0], p[1], round_), p[2]) for p in part.at])
         for op in laid + ground:
             for where in ("at", "a", "b"):
@@ -1916,7 +1934,7 @@ def take(name: str, out: Path) -> None:
         "guessed",
         guessed,
         "scene",
-        len(SCENES[0].counts) if SCENES else 0,
+        len(SCENES[0][0].counts) if SCENES else 0,
         "faces",
         len(made),
         flush=True,
