@@ -37,6 +37,8 @@ var named := {}
 ## Every building by its cell, those of a kind in the order they were built: [[kind, where it stands, or its farmstead,
 ## how high it is, what it takes up of the plain, its model and the way that is turned]].
 var roofs := {}
+## The ground of the field in each cell that has one, from the middle of that.
+var fields_at := {}
 var _fields := {}
 ## Where those stand that don't fit in their place, from the middle of their cell, by what they take up and that place.
 var _fitted := {}
@@ -69,6 +71,7 @@ func forget(cell: Vector2i) -> void:
 	clear(cell)
 	named.erase(cell)
 	roofs.erase(cell)
+	fields_at.erase(cell)
 	if _dots.erase(cell):
 		_far_stale = true
 
@@ -218,6 +221,7 @@ func _sow(cell: Vector2i, kind: String) -> void:
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
 	var made: Dictionary = _fields[key]
 	put(cell, made.ground, where, MapLayers.ALWAYS, false)
+	fields_at[cell] = made.ground
 	if made.has("trees"):
 		put(cell, made.trees, where, MapLayers.BODIES, false, cards.orchard)
 		var shade := put(cell, made.shade, where, MapLayers.BODIES)

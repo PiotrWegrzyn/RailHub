@@ -105,6 +105,13 @@ func paint(cell: Vector2i) -> void:
 		lay({"cell": cell, "shape": _shape_of[cell], "pieces": lines[cell]})
 
 
+## Has the ballast of all track run out into the meadow as that lies.
+func lie_on(meadow: Texture2D) -> void:
+	for name_: String in ["ballast", "ballast_in_wood", "ballast_in_town"]:
+		TrackModel.shared[name_].set_shader_parameter("meadow_lie", meadow)
+		TrackModel.shared[name_].set_shader_parameter("rough", MapLook.noise())
+
+
 func forget(cell: Vector2i) -> void:
 	clear(cell)
 	lines.erase(cell)

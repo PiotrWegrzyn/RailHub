@@ -198,7 +198,7 @@ func _dress() -> void:
 	stony.code = (stuff.ballast.shader as Shader).code.replace(GROUND_OF_ITS_OWN, GROUND_HERE).replace(LAID, "if (lies < 0.02 && bare < 0.02) { discard; }\n\t" + LAID)
 	stuff.ballast.shader = stony
 	stuff.ballast.set_shader_parameter("meadow_nap", load("res://textures/meadow_nap.png"))
-	stuff.ballast.set_shader_parameter("meadow_turn", -GameView.YAW)
+	stuff.ballast.set_shader_parameter("meadow_turn", GameView.YAW)
 	stuff.ballast_in_wood = stuff.ballast.duplicate()
 	stuff.ballast_in_wood.set_shader_parameter("beneath", 1.0)
 	# on a street or a square the last of its stones lie on whatever that is paved with

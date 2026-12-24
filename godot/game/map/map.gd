@@ -29,6 +29,7 @@ const Sound := preload("res://game/windows/kit/sound.gd")
 var view: GameView
 var land := MapLand.new()
 var woods := MapWoods.new()
+var meadow := MapMeadow.new()
 var streets := MapStreets.new()
 var cards := Cards.new()
 var buildings := MapBuildings.new()
@@ -89,6 +90,11 @@ func _ready() -> void:
 	lenses.tints = tints
 	add_child(land)
 	add_child(woods)
+	meadow.land = land
+	meadow.lines = [lines, guideways]
+	meadow.buildings = buildings
+	add_child(meadow)
+	land.laid.connect(meadow.forget)
 	add_child(streets)
 	add_child(lenses)
 	add_child(glow)
@@ -134,6 +140,8 @@ func _open() -> void:
 	_read_land()
 	streets.prepare(land, woods, cards)
 	await cards.photograph(self)
+	await meadow.prepare()
+	lines.lie_on(MapMeadow.lie())
 	woods.prepare(land, cards)
 	tints.prepare()
 	_ready_now = true
@@ -381,6 +389,8 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 	var cleared := {}
 	var only_under_rock := {}
 	var beside_water := {}
+	for cell: Vector2i in changed:
+		meadow.yards.erase(cell)
 	for cell: Vector2i in here:
 		only_under_rock[cell] = here[cell].is_empty()
 	for one: Dictionary in standing:
@@ -394,9 +404,12 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 				cleared[one.cell] = true
 				var whole := land.centres[land.index_of(one.cell)]
 				here[one.cell].append(Vector3(whole.x, whole.y, land.reach))
-			beside_water.get_or_add(one.cell, PackedVector3Array()).append_array(buildings.feet(one.kind, middle, int(one.space)))
+			var feet := buildings.feet(one.kind, middle, int(one.space))
+			beside_water.get_or_add(one.cell, PackedVector3Array()).append_array(feet)
+			meadow.yards.get_or_add(one.cell, PackedVector3Array()).append_array(feet)
 		else:
 			here[one.cell].append(Vector3(middle.x, middle.y, 30.0))
+			meadow.yards.get_or_add(one.cell, PackedVector3Array()).append(Vector3(middle.x, middle.y, MapMeadow.OFF_STATION))
 	var stale := {}
 	for cell: Vector2i in changed:
 		land.bend_round(land.index_of(cell), beside_water.get(cell, PackedVector3Array()))
@@ -413,6 +426,7 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 		if woods.grow_near(cell):
 			stale[cell] = true
 	woods.forget(stale.keys())
+	meadow.forget()
 
 
 ## The trees of a cell and of those round it are to be planted anew.
@@ -469,6 +483,7 @@ func _look() -> void:
 	land.looked_at = Vector2(view.target.x, view.target.z)
 	if not _ready_now:
 		return
+	meadow.look(view, dots)
 	var seen_part := view.seen().grow(AHEAD)
 	if trees:
 		woods.throw_shade(dots > SHADE_FROM)

@@ -11,9 +11,12 @@ uniform sampler2D rough : filter_linear_mipmap, repeat_enable;
 const float CLOUDS = 8.0;
 const float BUMPS = 64.0;
 
+/// How lush and how dry the meadow is, how light and which flowers bloom there (meadow_tile.gdshader), a square of LIE metres.
+uniform sampler2D meadow_lie : filter_linear_mipmap, repeat_enable;
 uniform sampler2D meadow_nap : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float meadow_turn = 0.0;
 
+const float LIE = 1024.0;
 const float NAP = 16.0;
 const float SUNNY = 0.6;
 const float MOST = 2.6;
@@ -45,13 +48,33 @@ float bumps(vec2 p) {
 	return texture(rough, p / BUMPS).g;
 }
 
-/// How lush the grass grows, in soft patches.
-float lushness(vec2 p) {
-	return clamp(1.5 * clouds(p / 95.0) - 0.25 + 0.35 * (bumps(p / 11.0) - 0.5), 0.0, 1.0);
+vec4 broadly(vec4 lie, vec2 p) {
+	float broad = textureLod(rough, p / 95.0 / CLOUDS, 0.0).r - 0.47;
+	lie.rg = clamp(lie.rg + vec2(0.9, -0.7) * broad, 0.0, 1.0);
+	return lie;
 }
 
-vec3 meadow_colour(float lush) {
-	return lush > 0.5 ? mix(GRASS, LUSH, lush * 2.0 - 1.0) : mix(DRY, GRASS, lush * 2.0);
+/// How the meadow lies at a place, as `meadow_lie` has it, but greener here and drier there over whole countrysides, so that
+/// nobody sees it repeat.
+vec4 meadow_lies(vec2 p) {
+	return broadly(textureLod(meadow_lie, p / LIE, 0.0), p);
+}
+
+vec3 meadow_colour(vec4 lie) {
+	vec3 c = sqrt(mix(mix(GRASS, LUSH, lie.r), DRY, 0.8 * lie.g));
+	float light = 2.0 * lie.b - 1.0;
+	c = light < 0.0 ? mix(c, c * vec3(0.46, 0.56, 0.60), -light) : mix(c, c * vec3(1.34, 1.26, 1.12) + 0.015, light);
+	return c * c;
+}
+
+/// How long the grass is there.
+float lushness(vec4 lie) {
+	return lie.r * (1.0 - 0.6 * lie.g);
+}
+
+/// The colour of land that is not the player's.
+vec3 unowned(vec3 colour) {
+	return mix(vec3(dot(colour, vec3(0.3, 0.6, 0.1))), colour, 0.55) * 0.42;
 }
 
 /// Grass of a colour, short where it is not lush.
@@ -76,7 +99,8 @@ vec3 litter(vec2 p) {
 Turf turf(vec2 p) {
 	float wide = clouds(p / 47.0) - 0.47;
 	float fine = bumps(p / 6.0) - 0.5;
-	float lush = lushness(p);
+	vec4 lie = meadow_lies(p);
+	float lush = lushness(lie);
 	float wood = beneath > 0.0 ? woodiness(beneath, wide, fine) : 0.0;
-	return grown(p, mix(meadow_colour(lush), litter(p), wood), mix(lush, 0.1, wood));
+	return grown(p, mix(meadow_colour(lie), litter(p), wood), mix(lush, 0.1, wood));
 }

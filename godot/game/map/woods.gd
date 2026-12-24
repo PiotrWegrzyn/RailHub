@@ -12,6 +12,10 @@ const PATCHES := 5
 const BROAD: Array[String] = ["oak", "lime_1", "maple", "birch", "chestnut", "lime_tall", "lime_2", "hazel"]
 const COMMON: Array[int] = [5, 6, 5, 4, 2, 3, 6, 3]
 const FLOATS := 20
+## Bushes of the meadow by what they are (textures/meadow_bushes.json), and how wide and high their shade is, in metres.
+const BUSH: Shader = preload("res://game/map/bush.gdshader")
+const BUSHES := {"hawthorn": 0.45, "hazel": 0.80, "blackthorn": 1.0}
+const BUSH_SHADE := Vector2(4.2, 3.0)
 ## Of how many chunks trees are kept at least, once they are out of the picture: a chunk of wood is thousands of them.
 const KEPT := 48
 ## For how many microseconds of each frame chunks are sent to be planted, and those planted are put up.
@@ -43,6 +47,11 @@ var _wild := FastNoiseLite.new()
 var _shade_mesh: ArrayMesh
 var _dark := StandardMaterial3D.new()
 var _shading := true
+var _bushes := ShaderMaterial.new()
+var _bush_sheet := QuadMesh.new()
+## Which bushes of the sheet are of each kind.
+var _of_kind := {}
+var _thick := FastNoiseLite.new()
 
 
 func prepare(over: MapLand, pictures: Cards) -> void:
@@ -52,6 +61,18 @@ func prepare(over: MapLand, pictures: Cards) -> void:
 	_wild.frequency = 1.0 / 60.0
 	_wild.fractal_octaves = 3
 	_dark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_thick.seed = 1862
+	_thick.frequency = 1.0 / 33.0
+	var looks: Array = JSON.parse_string(FileAccess.get_file_as_string("res://textures/meadow_bushes.json")).looks
+	for kind: String in BUSHES:
+		_of_kind[kind] = PackedInt32Array(range(looks.size()).filter(func(k: int) -> bool: return looks[k] == kind))
+	_bushes.shader = BUSH
+	_bushes.set_shader_parameter("bushes", load("res://textures/meadow_bushes.png"))
+	_bushes.set_shader_parameter("sun", MapLook.sun_way())
+	_bushes.set_shader_parameter("right", Basis(Vector3.UP, GameView.YAW) * Vector3.RIGHT)
+	_bushes.set_shader_parameter("back", Basis(Vector3.UP, GameView.YAW) * Vector3.BACK)
+	_bushes.set_shader_parameter("stretch", 1.0 / cos(GameView.PITCH))
+	_bushes.set_shader_parameter("deep", 1.0 / sin(GameView.PITCH))
 	_sheet = Cards.sheet()
 	_shade_mesh = crown_shade([])
 	_spots = _scattered()
@@ -178,21 +199,9 @@ func forget_all() -> void:
 	_asked.clear()
 
 
-## Whether trees may stand in a cell or in those beside it, once any do: then what is kept free there matters to them.
+## Whether trees or bushes stand near a cell, once any do: then what is kept free there matters to them.
 func grow_near(cell: Vector2i) -> bool:
-	if _asked.is_empty():
-		return false
-	var i := land.index_of(cell)
-	for k in range(-1, land.sides):
-		var one := i if k < 0 else land.beside[i * land.sides + k]
-		if one < 0:
-			continue
-		if land.relief[one] != 0 or land.lands[one].r > 0.0:
-			return true
-		for m in range(one * land.sides * 3, (one + 1) * land.sides * 3):
-			if land.mates[m] >= 0 and land.lands[land.mates[m]].r > 0.0:
-				return true
-	return false
+	return _asked.has(land.chunk_of(cell))
 
 
 func throw_shade(on: bool) -> void:
@@ -295,6 +304,7 @@ func show_planted(key: Vector2i, planted: Array[PackedFloat32Array]) -> void:
 ## One chunk's trees, on a thread of their own.
 func _plant(key: Vector2i, circles: Dictionary) -> Array:
 	var groups := {}
+	var bushes := []
 	var rng := RandomNumberGenerator.new()
 	var block := land.block_of(key)
 	for y in range(block.position.y, block.end.y):
@@ -313,10 +323,8 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 				most = maxf(most, met[k].r)
 				least = minf(least, met[k].r)
 			var here := land.centres[i]
-			var hilly := land.relief[i] == MapLand.HILLS
 			if most < 0.2:
-				if hilly:
-					_plant_hollows(groups, i, met, circles.get(Vector2i(x, y), PackedVector3Array()), rng)
+				_plant_bushes(bushes, groups, i, met, circles.get(Vector2i(x, y), PackedVector3Array()), rng)
 				continue
 			var free: PackedVector3Array = circles.get(Vector2i(x, y), PackedVector3Array())
 			var tone := UNOWNED if land.locked[i] else Color.WHITE
@@ -365,37 +373,49 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 				var place: Array = cards.kinds[kind].place
 				_put(groups, [_sheet, cards.needles if spruce else cards.leaves], cards.stands(kind, s, at), tint * tone, Color(place[0], place[1], place[2], place[3]))
 				_put(groups, [_shade_mesh, _dark], shading_at(at, cards.crown(kind, s)), Color.WHITE, Color(0, 0, 1, 1))
+	if not bushes.is_empty():
+		# those behind first, as they are seen through at their edges
+		bushes.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for bush: Array in bushes:
+			_put(groups, [_bush_sheet, _bushes], bush[1], bush[2], bush[3])
 	var made := []
 	for group: Array in groups:
 		made.append([group[0], group[1], groups[group]])
 	return [key, made]
 
 
-## Bushes and a small tree here and there at the foot of a hill, where its ground is lush.
-func _plant_hollows(groups: Dictionary, i: int, met: PackedColorArray, free: PackedVector3Array, rng: RandomNumberGenerator) -> void:
+## The bushes of a cell of open meadow, in thickets with hardly any alone, and more of them at the foot of a hill, where its
+## ground is lush. Each goes into `bushes` with how near the camera it stands, and its shade with that of the trees.
+func _plant_bushes(bushes: Array, groups: Dictionary, i: int, met: PackedColorArray, free: PackedVector3Array, rng: RandomNumberGenerator) -> void:
+	if land.lands[i].g > 0.5 or land.lands[i].b > 0.5:
+		return
 	var tint := UNOWNED if land.locked[i] else Color.WHITE
 	var on_rim := land.on_rim(i)
+	var hilly := land.relief[i] == MapLand.HILLS and land.level[i] == 0
 	for spot in _spots:
-		var a := rng.randf()
-		var b := rng.randf()
+		var luck := rng.randf()
+		var which := rng.randf()
+		var one := rng.randf()
+		var size := rng.randf_range(0.72, 1.12)
 		var p := land.centres[i] + spot
-		if _wild.get_noise_2dv(p * 1.6) + 0.3 * a < 0.38 or land.height(i, p) > 1.2 or (land.streams[i] != 0 and spot.length() < 20.0):
+		var up := land.height(i, p) if hilly else 0.0
+		if up > 1.2 or luck > lerpf(0.004, 0.5, smoothstep(0.64, 0.80, 0.5 + 0.6 * _thick.get_noise_2dv(p) + (0.06 if hilly else 0.0))):
 			continue
-		if _wet(i, spot, met) > 0.40 or _within(p, free):
+		if _wet(i, spot, met) > 0.36 or _within(p, free) or land.streams[i] != 0 and spot.length() < 20.0:
 			continue
 		if on_rim:
 			var whose := land.lots.whose(p)
 			if whose == MapLots.Whose.NOBODY:
 				continue
 			tint = UNOWNED if whose == MapLots.Whose.SHOWN else Color.WHITE
-		var tone := 0.42 + 0.12 * b
-		var kind := "hazel" if a > 0.8 else "shrub"
-		var place: Array = cards.kinds[kind].place
-		var s := 0.55 + 0.35 * b
-		var at := Vector3(p.x, land.height(i, p) - 0.15, p.y)
-		var shown := Color(tone, tone, tone * 0.9, 0.2) * tint
-		_put(groups, [_sheet, cards.leaves], cards.stands(kind, s, at), shown, Color(place[0], place[1], place[2], place[3]))
-		_put(groups, [_shade_mesh, _dark], shading_at(at, cards.crown(kind, s)), Color.WHITE, Color(0, 0, 1, 1))
+		var some: PackedInt32Array
+		for kind: String in BUSHES:
+			if which <= BUSHES[kind]:
+				some = _of_kind[kind]
+				break
+		var root := Vector3(p.x, up, p.y)
+		bushes.append([p.x + p.y, Transform3D(Basis.IDENTITY, root), tint, Color(some[int(one * some.size() * 0.999)], size, 0.9 + 0.22 * luck, 0.0)])
+		_put(groups, [_shade_mesh, _dark], shading_at(root, BUSH_SHADE * size), Color.WHITE, Color(0, 0, 1, 1))
 
 
 ## Whether a place on the plain lies in one of some circles, as `kept_free` has them.
