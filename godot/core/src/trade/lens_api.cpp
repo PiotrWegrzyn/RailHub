@@ -67,13 +67,14 @@ std::vector<End> ends_in(const Game& game, const Market& market, Cell cell, cons
 }  // namespace
 
 void Trade::enter_lenses(Api& api) {
-    // How satisfied everything in a cell is, each kind counting by how much it wants; nothing where none
-    // traded last month.
+    // How satisfied everything that traded in a cell last month was, each kind counting by how much it wants, so
+    // that what came up there since tells how what it came from did; nothing where none did or nothing stands now.
     const auto satisfied = [](std::span<const Group> here) -> Value {
         double wanted = 0.0, got = 0.0;
         bool starving = false;
+        if (std::ranges::all_of(here, [](const Group& group) { return group.count == 0; })) return {};
         for (const Group& group : here) {
-            if (!group.traded || group.count == 0 || !group.satisfaction) continue;
+            if (!group.traded || !group.satisfaction) continue;
             wanted += group.wanted;
             got += group.wanted * *group.satisfaction;
             starving |= *group.satisfaction <= 0;

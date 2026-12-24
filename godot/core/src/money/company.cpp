@@ -61,7 +61,6 @@ void Company::load(const Dict& start) {
     bankrupt_ = text("bankrupt");
     if (goal["met"]) met_ = goal["met"].truth();
     warned_ = goal["warned"].truth();
-    below_nothing_ = game_.module<Money>().cash < 0;
     for (const Value& one : goal["news"].list())
         news_.push_back({one["title"].text(), one["text"].text(), one["bad"].truth(), one["ends_game"].truth()});
     for (const Value& one : (*read)["years"].list())
@@ -212,8 +211,7 @@ void Company::deliver(Good good, int cars) { delivered_[game_.module<Boards>().y
 
 // A debt is told of in the frame after it was made, once the month that may have turned with it is counted.
 void Company::roll(double) {
-    const double cash = game_.module<Money>().cash;
-    if (!std::exchange(below_nothing_, cash < 0) || cash >= 0 || warned_ || !bankrupt_.empty()) return;
+    if (game_.module<Money>().at_first() >= 0 || warned_ || !bankrupt_.empty()) return;
     warned_ = true;
     news_.push_back({"Cash below nothing",
                      "If " + std::to_string(bankrupt_months() - months_in_red_) +
@@ -230,7 +228,6 @@ void Company::month(const Turn& turn) {
     begin(turn);
     happen(turn);
     for (const auto& [title, text] : game_.module<Works>().news()) news_.push_back({title, text});
-    below_nothing_ = game_.module<Money>().cash < 0;
     for (const Headline& one : headlines_) {
         if (!one.big) continue;
         std::string text = one.story + "\n";

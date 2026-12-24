@@ -35,8 +35,10 @@ public:
     void load(const Dict& start) override;
     void save(Dict& start) const override;
     void enter(Api& api) override;
+    void roll(double) override { at_first_ = cash; }
 
     double cash = 0.0;
+    double at_first() const { return at_first_; }  // the cash as this frame began
     bool can_afford(double price) const;
     // Why the player can't pay for something: "{what} costs $X; you have $Y."; nothing if they can.
     Problem short_of(double price, std::string_view what) const;
@@ -62,6 +64,7 @@ private:
     int month_number(int year) const;
 
     Game& game_;
+    double at_first_ = 0.0;
     Books month_, last_month_;
     std::vector<Period> months_;  // each month closed, its index the month in its year
     std::vector<std::pair<int, Books>> years_;
