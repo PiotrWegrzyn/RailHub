@@ -1,0 +1,11 @@
+; A project of its own only for its setting: what is packed once for good is worth the slowest compression.
+config_version=5
+
+[application]
+
+config/name="Packs the wagons"
+
+[compression]
+
+formats/zstd/compression_level=19
+formats/zstd/long_distance_matching=true
