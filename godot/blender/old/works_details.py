@@ -80,7 +80,7 @@ ROLLING = ("_fire_brick_wagon", "_tub", "_wagon", "_chem_wagon", "_works_wagon",
 IN_ORDER = o.in_order
 
 
-def _on_wheels(ops: list[dict]) -> tuple:
+def _on_wheels(ops: list[dict], *more: object) -> tuple:
     """Wheels for the blots under a wagon, which would else be balls: discs standing on the rails, square to the line they
     stand in."""
     rows: dict[tuple, list[dict]] = {}
@@ -103,7 +103,7 @@ def _on_wheels(ops: list[dict]) -> tuple:
                 [(at, r * 0.26), (at + out * 0.16, r * 0.2)], out, tread, tread, 8
             )
             op |= {"op": "made", "parts": [q for q in found if q.n @ o.TOWARDS > -0.05]}
-    return IN_ORDER(ops)
+    return IN_ORDER(ops, *more)
 
 
 o.in_order = _on_wheels
