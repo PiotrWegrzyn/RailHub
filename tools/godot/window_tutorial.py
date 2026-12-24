@@ -24,6 +24,10 @@ from railroads.tutorial.game import make_tutorial
 from railroads.tutorial.steps import BOARDS, CHAPTERS, Step
 
 OUT = ROOT / "godot" / "game" / "windows" / "data" / "tutorial.json"
+OUR_WORDS = {
+    "Production is its supply, how much of it is made; Consumption is its demand, how much of it "
+    "buildings want.": "Supply is how much of it is made, Demand how much of it buildings want.",
+}
 STARTS = ROOT / "godot" / "data" / "starts"
 PLACE = "tutorial"
 CELLS = {
@@ -43,10 +47,17 @@ def cell_of(cell: Cell | None) -> list[int] | None:
     return None if cell is None else [cell[1], cell[0]]
 
 
+def in_our_words(text: str) -> str:
+    """A text of the Python game with what is called otherwise in this one: here supply and demand everywhere."""
+    for theirs, ours in OUR_WORDS.items():
+        text = text.replace(theirs, ours)
+    return text
+
+
 def told(step: Step) -> dict[str, object]:
     return {
         "title": step.title,
-        "text": step.text,
+        "text": [in_our_words(line) for line in step.text],
         "task": step.task,
         "station": cell_of(step.station),
         "place": step.place,

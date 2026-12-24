@@ -226,17 +226,17 @@ func _picked(ui: Rows) -> void:
 	top.text(Words.capital(good), "bold", {"stand": "middle"})
 	for each in _totals:
 		if each.good == good:
-			top.text("made %s, wanted %s a month" % [amount(each.made), amount(each.wanted)], "muted small", {"stand": "middle"})
+			top.text("supply %s, demand %s a month" % [amount(each.made), amount(each.wanted)], "muted small", {"stand": "middle"})
 	var ways := ui.row({"gap": 10})
 	ways.radio("Gaps", stage.gaps_shown, _compare.bind(true))
-	ways.radio("All made and wanted", not stage.gaps_shown, _compare.bind(false))
+	ways.radio("All supply and demand", not stage.gaps_shown, _compare.bind(false))
 	ways.push()
 	ways.button("%s  Clear" % Icons.TIMES, _show.bind(""))
 	var shown: Variant = Answers.counted("good_map", {"good": good})
 	if shown == null:
 		return
 	var sides := ui.row({"gap": 12, "fill": true})
-	for side in [["Left over", "most_left", Palette.MAKERS_INK], ["Short of", "most_short", Palette.BUYERS_INK]] if stage.gaps_shown else [["Made", "most_made", Palette.MAKERS_INK], ["Wanted", "most_wanted", Palette.BUYERS_INK]]:
+	for side in [["Left over", "most_left", Palette.MAKERS_INK], ["Short of", "most_short", Palette.BUYERS_INK]] if stage.gaps_shown else [["Supply", "most_made", Palette.MAKERS_INK], ["Demand", "most_wanted", Palette.BUYERS_INK]]:
 		var column := sides.column({"gap": 2, "stand": "top"})
 		column.text(side[0], "bold small", {"colour": side[2]})
 		if shown[side[1]].is_empty():

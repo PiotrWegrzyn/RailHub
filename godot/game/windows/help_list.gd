@@ -240,7 +240,7 @@ func _rare(row: Dictionary, y: float) -> float:
 		var told: Dictionary = row.cells[at]
 		var x: float = at * wide_
 		var picture := Rect2(x + 2, y + 3, 62, 46)
-		var tip := "%s\nWhat %s makes and wants" % [Buildings.rarity_told(told.kind), told.kind]
+		var tip := "%s\nSupply and demand of a %s" % [Buildings.rarity_told(told.kind), told.kind]
 		BuildingTile.paint(self, told.kind, picture)
 		_spots.append([picture, tip, "Buildings", told.kind])
 		_link(Vector2(x + 72, y + 17), cut(told.kind, wide_ - 82.0), Buildings.rarity(told.kind), tip, "Buildings", told.kind)
