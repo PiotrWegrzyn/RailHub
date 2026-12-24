@@ -2135,6 +2135,24 @@ class Train:
             f"KIT {name}: {size} m, x {low[0]:.2f} to {high[0]:.2f}, triangles {', '.join(counts)}"
         )
 
+    def shown(self, corners: list[Vector], paint: Paint) -> list[tuple[float, ...]]:
+        """The colour of a face at each of its corners as it is seen: worn, tinted and dirty."""
+        way = normal(corners)
+        tinted = paint.tints or [1.0] * len(corners)
+        bared = paint.bare or [0.0] * len(corners)
+        out = []
+        for p, tint, bare in zip(corners, tinted, bared, strict=True):
+            rgb = paint.rgb
+            if paint.under and bare:
+                rgb = tuple(c + (d - c) * bare for c, d in zip(rgb, paint.under, strict=True))
+            rgb = tuple(c * tint for c in rgb)
+            out.append(self._grime(p, way, rgb) if self._grime else rgb)
+        return out
+
+    def _told(self, corners: list[Vector], paint: Paint) -> list[float]:
+        """What a model keeps of a face's colour at each of its corners, four numbers a corner: the colour itself."""
+        return [c for rgb in self.shown(corners, paint) for c in (*(_linear(c) for c in rgb), 1.0)]
+
     def _mesh(self, name: str, faces: list[tuple[list[Vector], Paint, bool]]) -> None:
         finishes = sorted({paint.finish for _, paint, _ in faces})
         mesh = bpy.data.meshes.new(name)
@@ -2142,16 +2160,7 @@ class Train:
         for corners, paint, _ in faces:
             polys.append(range(len(points), len(points) + len(corners)))
             points += corners
-            way = normal(corners)
-            tinted = paint.tints or [1.0] * len(corners)
-            bared = paint.bare or [0.0] * len(corners)
-            for p, tint, bare in zip(corners, tinted, bared, strict=True):
-                rgb = paint.rgb
-                if paint.under and bare:
-                    rgb = tuple(c + (d - c) * bare for c, d in zip(rgb, paint.under, strict=True))
-                rgb = tuple(c * tint for c in rgb)
-                rgb = self._grime(p, way, rgb) if self._grime else rgb
-                tints += [*(_linear(c) for c in rgb), 1.0]
+            tints += self._told(corners, paint)
         mesh.from_pydata(points, [], polys)
         for finish in finishes:
             mesh.materials.append(_material(finish))
