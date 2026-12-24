@@ -5,6 +5,9 @@ extends Node3D
 ## How the lands run into each other is worked out where cells meet at their corners, so nothing here
 ## knows how many of them a cell has.
 
+## Some of the ground was laid.
+signal laid
+
 const CHUNK := 16
 const GROUND: Shader = preload("res://game/map/ground.gdshader")
 const STREAM: Shader = preload("res://game/map/stream.gdshader")
@@ -97,7 +100,7 @@ func _init() -> void:
 	for one: ShaderMaterial in [ground, _banks_of_brooks, _brook]:
 		one.set_shader_parameter("meadow_nap", nap)
 		one.set_shader_parameter("rough", rough)
-		one.set_shader_parameter("meadow_turn", -GameView.YAW)
+		one.set_shader_parameter("meadow_turn", GameView.YAW)
 	ground.set_shader_parameter("sun", MapLook.sun_way())
 	ground.set_shader_parameter("nothing", MapLook.NOTHING)
 	# where several meet the water of all lies over the banks of each
@@ -331,10 +334,21 @@ func run_streets(cell: Vector2i, along: int) -> bool:
 	var i := index_of(cell)
 	if streets[i] == along:
 		return false
+	var was := trodden(i)
 	streets[i] = along
-	if _rises(i):
+	if _rises(i) or was != trodden(i):
 		_dirty[chunk_of(cell)] = true
 	return true
+
+
+## How much of the wild grass is missing from a cell: hardly any grows in the gardens of a town, and none where it is paved.
+func trodden(i: int) -> float:
+	if streets[i] >> (2 * sides) & 1:
+		return 1.0
+	var round_ := 0
+	for k in sides:
+		round_ += streets[i] >> k & 1
+	return 0.88 if level[i] != 0 and round_ > 2 else 0.0
 
 
 ## The sides of a cell past which there is water, bit by bit.
@@ -480,6 +494,7 @@ func _process(_delta: float) -> void:
 		_laying[key] = true
 		_jobs.start(_lay.bind(key))
 	for one: Array in _jobs.taken():
+		laid.emit()
 		_laying.erase(one[0])
 		_show(one[0], one[1], one[2])
 		_ups.blit_rect(one[3], Rect2i(Vector2i.ZERO, one[3].get_size()), Vector2i(one[0].x * (sides + 1), one[0].y) * CHUNK)
@@ -515,6 +530,15 @@ func _show(key: Vector2i, land: ArrayMesh, brooks: ArrayMesh) -> void:
 	_chunks[key][1].mesh = brooks
 
 
+## The ground laid in a part of the map, in metres.
+func laid_in(part: Rect2) -> Array[Mesh]:
+	var found: Array[Mesh] = []
+	for key in chunks_in(part):
+		if _chunks.has(key) and _chunks[key][0].mesh != null:
+			found.append(_chunks[key][0].mesh)
+	return found
+
+
 ## One chunk's ground, on a thread of its own.
 func _lay(key: Vector2i) -> Array:
 	var verts := PackedVector3Array()
@@ -537,7 +561,7 @@ func _lay(key: Vector2i) -> Array:
 				continue
 			var own := lands[i]
 			var here := centres[i]
-			var shade := float(locked[i])
+			var shade := Vector2(trodden(i), float(locked[i]))
 			var cuts := 1
 			if _rises(i):
 				cuts = HILL_CUTS if relief[i] == HILLS else ROCK_CUTS
@@ -554,7 +578,7 @@ func _lay(key: Vector2i) -> Array:
 					index.append_array([from, from + 1 + k, from + 1 + (k + 1) % sides])
 				for k in sides + 1:
 					normals.append(Vector3.UP)
-					uvs.append(Vector2(0, shade))
+					uvs.append(shade)
 					heats.append(Vector2(warmth[i], 0))
 			else:
 				var rocky := relief[i] == MOUNTAINS
@@ -589,7 +613,7 @@ func _lay(key: Vector2i) -> Array:
 							heights.append(up)
 							verts.append(Vector3(p.x, up, p.y))
 							colours.append(own * (1.0 - u - v) + met[k] * u + met[(k + 1) % sides] * v)
-							uvs.append(Vector2(0, shade))
+							uvs.append(shade)
 							heats.append(Vector2(warmth[i], 0))
 							var e := 1.5
 							var dx := 0.0
