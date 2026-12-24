@@ -76,6 +76,7 @@ Ends station_way(const Constructions& built, const Grid& grid, Cell cell) {
 }
 
 Problem station_problem(const Constructions& built, const Land& land, Cell cell) {
+    if (!land.grid().contains(cell)) return "that is off the map";
     const Ground ground = land.ground(cell);
     if (built.station_at(cell) != nullptr) return "there is a station here already";
     if (built.annex_at(cell) != nullptr) return "a station facility stands here";

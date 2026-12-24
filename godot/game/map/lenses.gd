@@ -3,6 +3,7 @@ extends Node3D
 ## What the map is shown by, one lens at a time: "satisfaction" (held Shift shows it too), "towns",
 ## "goods", "growth", "wires", or "" for none.
 
+const Answers := preload("res://game/windows/answers.gd")
 const WIRE: Shader = preload("res://game/map/wire.gdshader")
 const DIM: Shader = preload("res://game/map/dim.gdshader")
 const SIGN: Shader = preload("res://game/map/sign.gdshader")
@@ -100,7 +101,7 @@ func _process(_delta: float) -> void:
 	match lens:
 		"satisfaction", "towns": asked = Core.ask(lens)
 		"goods" when _picked != "": asked = Core.ask("good_map", {"good": _picked})
-		"growth" when _picked != "": asked = Core.ask("growth_lens", {"kind": _picked})
+		"growth" when _picked != "": asked = Answers.counted("growth_lens", {"kind": _picked})
 	if asked == null:
 		tints.clear("lens")
 		return

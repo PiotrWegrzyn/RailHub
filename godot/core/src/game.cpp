@@ -81,6 +81,7 @@ void Game::begin_due(bool asking) {
 
 // The questions about the land, what is built and the clock.
 void Game::enter() {
+    api.after = [this] { tell([](Module& module) { module.acted(); }); };
     api.question("game", [this](const Args&) -> Value {
         return Dict{{"title", title},
                     {"date", clock.date()},
@@ -112,6 +113,7 @@ void Game::enter() {
     });
     api.question("ground", [this](const Args& args) -> Value {
         const Cell cell = args.cell("cell");
+        if (!land.grid().contains(cell)) return {};
         const Ground ground = land.ground(cell);
         return Dict{{"terrain", name_of(ground.terrain)},
                     {"vegetation", name_of(ground.vegetation)},

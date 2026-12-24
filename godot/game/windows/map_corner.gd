@@ -142,8 +142,11 @@ func refresh() -> void:
 	for each in working:
 		ui.button("%s  %s" % [each[0], each[1]] if named else each[0], each[3], {"look": "Wood", "tip": each[2], "on": each[4], "name": each[5], "lock": each[5] != "", "width": floorf(across), "height": 30.0})
 	ui.done()
+	var stood := top()
 	_explain(lenses)
 	_lay(bar)
+	if stage.notes != null and top() != stood:
+		stage.notes.refresh()
 
 
 func _explain(lenses: Dictionary) -> void:

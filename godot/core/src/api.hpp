@@ -52,6 +52,8 @@ public:
     Value act(std::string_view name, const Dict& args, std::string& trouble) const;
     List names() const;
 
+    std::function<void()> after;  // every action that went through
+
 private:
     std::map<std::string, Call, std::less<>> questions_, actions_;
 };

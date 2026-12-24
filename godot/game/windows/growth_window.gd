@@ -9,12 +9,17 @@ const SearchList := preload("search_list.gd")
 const NUMBER := 86.0
 ## How faint the name of a kind is that can't come up now.
 const FAINT := 0.6
+## How many lines of buildings are worked out in a frame, the old answers standing till all are.
+const AT_ONCE := 16
 ## Smaller chances read as under this percentage.
 const LEAST_PERCENT := 0.0001
 
 var query := ""
 ## Its lines and one-offs, as "growth" tells of them.
 var told: Dictionary = {}
+## The lines worked out so far of those it will show next, and what they were counted of.
+var _coming: Array = []
+var _counted_of: Array = []
 
 
 func _init() -> void:
@@ -29,8 +34,29 @@ func head() -> Dictionary:
 
 
 func refresh() -> void:
-	told = Answers.counted("growth")
+	if told.is_empty():
+		told = Answers.ask("growth")
+		_counted_of = _now()
 	super()
+
+
+static func _now() -> Array:
+	var now: Dictionary = Answers.ask("versions")
+	return [now.built, now.months]
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if _counted_of == _now() and _coming.is_empty():
+		return
+	if _coming.is_empty():
+		_counted_of = _now()
+	var next: Dictionary = Answers.ask("growth", {"from": _coming.size(), "many": AT_ONCE})
+	_coming += next.lines
+	if _coming.size() == told.lines.size():
+		told = {"lines": _coming, "one_offs": next.one_offs}
+		_coming = []
+		refresh()
 
 
 func build(ui: Rows) -> void:

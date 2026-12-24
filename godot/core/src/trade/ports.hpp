@@ -47,6 +47,9 @@ public:
     void load(const Value& read);
     Value value() const;
 
+    // Forgets the ports pulled down since it last looked, and goes on with those moved aside where they
+    // stand now.
+    void follow() const;
     std::optional<BuildingKind> kind_at(Cell cell) const;
     const Port* at(Cell cell) const;  // none before it draws its goods
     const std::vector<std::pair<Cell, Port>>& all() const;
@@ -90,9 +93,6 @@ public:
     void settle(const Went& went);
 
 private:
-    // Forgets the ports pulled down since it last looked, and goes on with those moved aside where they
-    // stand now.
-    void follow() const;
     Port* find(Cell cell);
     void sail();
     // The goods of a port of a size, as if it had merged from ports that drew theirs in this cell; `made` is what

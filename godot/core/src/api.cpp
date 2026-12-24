@@ -70,7 +70,9 @@ Value Api::act(std::string_view name, const Dict& args, std::string& trouble) co
         return refused("That can't be done yet");
     }
     try {
-        return found->second(Args(args));
+        const Value answer = found->second(Args(args));
+        if (after) after();
+        return answer;
     } catch (const std::exception& wrong) {
         trouble = "act " + std::string(name) + " " + Value(args).json() + ": " + wrong.what();
         return refused(wrong.what());

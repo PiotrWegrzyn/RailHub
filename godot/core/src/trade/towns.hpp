@@ -18,6 +18,7 @@ public:
     void load(const Value& read);
     Value value() const;
 
+    void follow() const;  // counts what went up and came down since it last did
     int at(Cell cell) const;  // 0 for none
     // The town sending the most passengers from these cells, 0 for none.
     int most_in(const std::vector<Near>& cells) const;
@@ -33,7 +34,6 @@ private:
         double sends = 0.0;  // passengers a month
     };
     double sent_from(Cell cell) const;
-    void follow() const;  // counts what went up and came down since it last did
     // Buildings sending so many passengers go up in a cell, or come down with fewer than none.
     void add(Cell cell, double passengers) const;
     void paint_around(Cell cell) const;

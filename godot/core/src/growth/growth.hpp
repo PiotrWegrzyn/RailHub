@@ -44,6 +44,7 @@ public:
     // Fields that towns have grown over go before the month's trade.
     void begins(const Turn& turn) override;
     void month(const Turn& turn) override;
+    void acted() override { follow(); }
 
     GrowthRule rule;
 
