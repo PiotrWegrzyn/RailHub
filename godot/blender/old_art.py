@@ -682,7 +682,8 @@ def stands(*names: str, turned: float) -> None:
 
 
 TURNS_ON_MAP: set[str] = set()
-"""Lit scenes of which nothing is left out for being unseen, as the map stands them whichever way it needs, such as quays."""
+"""Models made as solids all round, of which nothing is left out for being unseen, as the map stands them whichever way it needs,
+such as quays."""
 
 
 def catch_all() -> None:
@@ -1922,6 +1923,8 @@ def take(name: str, out: Path) -> None:
         scene, turn, mirrored = SCENES[0]
         found = scene_parts(scene, turn + round_, mirrored)
         made, laid = found if name in TURNS_ON_MAP else shown_only(found, coplanar=True), []
+    elif name in TURNS_ON_MAP:
+        made, laid = [part for op in OPS for part in parts_of(op)], []
     else:
         made, laid = in_order(OPS, round_)
         made = shown_only(made)
