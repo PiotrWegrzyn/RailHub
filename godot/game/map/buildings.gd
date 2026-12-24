@@ -95,14 +95,21 @@ func stand(one: Dictionary) -> void:
 	var at := Vector3(one.x, 0.0, one.y) * Core.METRES
 	_far_stale = true
 	_dots.get_or_add(cell, []).append([at, MapKinds.colour(kind), MapKinds.dot(kind)])
-	if MapKinds.FIELDS.has(kind):
+	if not MapKinds.stead(kind).is_empty():
+		_farm(cell, kind)
+		return
+	if MapKinds.is_field(kind):
 		_sow(cell, kind)
+		return
+	if not MapKinds.port(kind).is_empty() and land.wet_sides(land.index_of(cell)) != 0:
+		_port(cell, kind, at)
 		return
 	var model := MapKinds.model(kind, int(one.look) + cell.x * 3 + cell.y * 5)
 	var size: Vector3 = MapKinds.BOXES[int(one.space)]
 	var body := Models.mesh(model) if Models.has(model) else _box(kind, size)
 	var room := Transform3D(_front(one), Vector3.ZERO) * body.get_aabb()
-	var spot := _fit(cell, Rect2(room.position.x, room.position.z, room.size.x, room.size.z), Vector2(at.x, at.z))
+	# what takes its whole cell is laid out for it and stands in its very middle
+	var spot := Vector2(at.x, at.z) if int(one.space) == 6 else _fit(cell, Rect2(room.position.x, room.position.z, room.size.x, room.size.z), Vector2(at.x, at.z))
 	at = Vector3(spot.x, 0.0, spot.y)
 	if Models.has(model):
 		_model(cell, kind, model, Transform3D(_front(one), at))
@@ -169,7 +176,68 @@ func _tracks_near(cell: Vector2i) -> Array[PackedVector2Array]:
 func _model(cell: Vector2i, kind: String, model: String, where: Transform3D) -> void:
 	var body := Models.mesh(model)
 	put_model(cell, body, where, Models.mesh(model, "fine"))
+	var ground := Models.mesh(model, "ground")
+	if ground != null:
+		put(cell, ground, where, MapLayers.ALWAYS, false)
 	_roof_over(cell, kind, body, where)
+
+
+## A port faces the side of its cell with the most water on either side of it, and of those as good the one nearest the viewer.
+## A quay runs along every side with water past it, round the corner where there are two.
+func _port(cell: Vector2i, kind: String, at: Vector3) -> void:
+	var made := MapKinds.port(kind)
+	var i := land.index_of(cell)
+	var wet := land.wet_sides(i)
+	var past := {}
+	for k in land.sides:
+		if wet >> k & 1:
+			past[roundi(rad_to_deg(Vector2(land.ways[k].x, -land.ways[k].y).angle()) + 360.0) % 360] = land.ways[k].normalized()
+	var front := -1
+	var most := -INF
+	for way: int in past:
+		var towards: Vector2 = past[way]
+		var room := float(past.has((way + 60) % 360)) + float(past.has((way + 300) % 360)) + 0.28 * towards.dot(Vector2.ONE)
+		if room > most:
+			most = room
+			front = way
+	_model(cell, kind, made.facing[str(front)], Transform3D(Basis.IDENTITY, at))
+	for way: int in past:
+		var turned := Transform3D(Basis(Vector3.UP, deg_to_rad(way)), at)
+		put(cell, Models.mesh(made.quay), turned, MapLayers.BODIES)
+		if past.has((way + 300) % 360):
+			put(cell, Models.mesh(made.corner), turned, MapLayers.BODIES)
+
+
+## A farm of the previous game (MapFarms).
+func _farm(cell: Vector2i, kind: String) -> void:
+	var i := land.index_of(cell)
+	var lines := _tracks_near(cell).filter(func(line: PackedVector2Array) -> bool: return Array(line).any(func(spot: Vector2) -> bool: return spot.distance_to(land.centres[i]) < land.reach + BESIDE_TRACK))
+	var hot := land.warmth[i] > 0.0
+	var stead := MapKinds.stead(kind, hot)
+	var yard := MapFarms.stands(land, i, stead, lines, OFF_TRACK)
+	# rows run one way or the other from cell to cell
+	var way := (cell.x * 7 + cell.y * 13) % 2
+	var key: Array = [kind, land.streets[i], land.wet_sides(i), hot, way]
+	if land.streams[i] != 0 or not lines.is_empty():
+		key.append_array([i, land.bends[i], lines])
+	if not _fields.has(key):
+		var share := FENCED_SHARE if StreetWorks.fenced(kind) else FIELD_SHARE
+		var room := PackedVector2Array()
+		for corner in land.corners:
+			room.append(corner * share)
+		room = Geometry2D.intersect_polygons(room, land.beside_streets(i, BESIDE_STREET, BESIDE_WATER))[0]
+		_fields[key] = MapFarms.field(MapKinds.FIELDS[kind], MapCrops.of(kind, hot), stead, yard, way, room, _through(i, lines))
+	var made: Dictionary = _fields[key]
+	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
+	fields_at[cell] = made.kept
+	put(cell, made.ground, where, MapLayers.ALWAYS, false)
+	if made.get("rows") != null:
+		put(cell, made.rows, where, MapLayers.PLANTS, false)
+	if made.has("trees"):
+		put(cell, made.trees, where, MapLayers.BODIES, false)
+		var shade := put(cell, made.shade, where, MapLayers.BODIES)
+		RenderingServer.instance_geometry_set_cast_shadows_setting(shade, RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
+	_model(cell, kind, stead.model, where.translated(yard))
 
 
 func _roof_over(cell: Vector2i, kind: String, body: Mesh, where: Transform3D) -> void:
@@ -263,10 +331,11 @@ func _sow(cell: Vector2i, kind: String) -> void:
 ## Circles over what a building stands on, the x and y of the middle of each and how far it reaches, in metres, for a
 ## minor river to keep off.
 func feet(kind: String, middle: Vector2, space: int) -> PackedVector3Array:
-	if not MapKinds.FIELDS.has(kind):
+	var stead := MapKinds.stead(kind)
+	if stead.is_empty() and not MapKinds.is_field(kind):
 		return PackedVector3Array([Vector3(middle.x, middle.y, MapKinds.DRY[space])])
 	var found := PackedVector3Array()
-	for one in _yard(MapKinds.FIELDS[kind]):
+	for one in MapFarms.feet(stead, stead.at) if not stead.is_empty() else _yard(MapKinds.FIELDS[kind]):
 		found.append(one + Vector3(middle.x, middle.y, 0.0))
 	return found
 
