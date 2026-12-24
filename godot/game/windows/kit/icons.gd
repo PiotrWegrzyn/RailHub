@@ -1,6 +1,10 @@
 ## The icons of Font Awesome 4 the windows use, as letters the kit's fonts hold.
 extends RefCounted
 
+## The first of them, and how far over the line they stand on their middle is, for their size.
+const FIRST := 0xf000
+const MIDDLE := 0.357
+
 const ANCHOR := "\uf13d"
 const ARCHIVE := "\uf187"
 const ARROWS_ALT := "\uf0b2"

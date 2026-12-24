@@ -17,15 +17,17 @@ static var _theme: Theme
 static var _plates: Dictionary = {}
 
 
+## The game's letters. A size counts from the top of the tallest to the foot of the lowest, as in the Python game
+## (tools/godot/window_fonts.py), not the em Godot counts in other fonts.
 static func regular() -> Font:
 	if _regular == null:
-		_regular = _cut("res://fonts/Bitter-Regular.ttf")
+		_regular = _cut("res://game/windows/fonts/Bitter-Regular.ttf")
 	return _regular
 
 
 static func bold() -> Font:
 	if _bold == null:
-		_bold = _cut("res://fonts/Bitter-Bold.ttf")
+		_bold = _cut("res://game/windows/fonts/Bitter-Bold.ttf")
 	return _bold
 
 

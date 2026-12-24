@@ -3,6 +3,7 @@ extends Node3D
 ## One look of an engine, a tender or a car, with all of the trains on the map that wear it standing where
 ## the core puts them.
 
+const Letters := preload("res://game/windows/kit/look.gd")
 const EVERYWHERE := AABB(Vector3(-1e5, -100.0, -1e5), Vector3(4e5, 400.0, 4e5))
 ## A plain box in place of a model that is still to be made: how wide, how high over the rails and from
 ## where, in metres, and its colours.
@@ -25,6 +26,7 @@ const CALLED := {"iron ore": "iron", "dairy products": "dairy", "luxury goods": 
 ## throw a shade. Seen from further off than the first, which is the look trial's, small parts break into dots.
 const FINE_FROM := 24.0
 const LETTERS_FROM := 5.0
+const INKED := 64  # how tall the letters are drawn on the picture of a name, in pixels
 const SHADE_FROM := 1.1
 ## Up to how many pixels a metre a dark line, a pixel wide, parts trains from the track they would be lost on.
 const EDGED_TO := 2.6
@@ -159,23 +161,41 @@ static func _box(about: Dictionary) -> Mesh:
 
 ## What a box stands for, written on both its sides.
 static func _name(about: Dictionary) -> Mesh:
-	var text: String = about.good if about.part == "car" else about.title
-	var letters := TextMesh.new()
-	letters.text = text.replace("_", " ").capitalize() if about.part == "car" else text
-	letters.font_size = 64
-	letters.pixel_size = 0.012
-	letters.depth = 0.0
-	letters.curve_step = 3.0
+	var picture := _written(about.good.replace("_", " ").capitalize() if about.part == "car" else about.title)
+	picture.generate_mipmaps()
 	var ink := StandardMaterial3D.new()
 	ink.albedo_color = LETTERS
+	ink.albedo_texture = ImageTexture.create_from_image(picture)
+	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var size := Vector2(picture.get_size())
+	var words := QuadMesh.new()
+	words.size = size * minf((about.length - 0.6) / size.x, (HIGH[about.part] - FROM) * 0.6 / size.y)
 	var made := ArrayMesh.new()
-	var size := letters.get_aabb().size
-	var fits := minf((about.length - 0.6) / size.x, (HIGH[about.part] - FROM) * 0.6 / size.y)
 	for side: float in [0.0, PI]:
 		var turned := Basis(Vector3.UP, side)
-		_add(made, letters, Transform3D(turned * Basis.from_scale(Vector3(fits, fits, 1.0)),
-				Vector3(0.0, _half_up(about), 0.0) + turned * Vector3(0.0, 0.0, WIDE / 2.0 + PROUD)), ink)
+		_add(made, words, Transform3D(turned, Vector3(0.0, _half_up(about), 0.0) + turned * Vector3(0.0, 0.0, WIDE / 2.0 + PROUD)), ink)
 	return made
+
+
+## Words in the game's letters as a picture. A TextMesh can't be made of them: their strokes cross.
+static func _written(words: String) -> Image:
+	var font: FontFile = (Letters.bold() as FontVariation).base_font
+	var face: RID = font.get_rids()[0]
+	var server := TextServerManager.get_primary_interface()
+	var inked := Vector2i(INKED, 0)
+	var glyphs := Array(words.to_utf32_buffer().to_int32_array()).map(func(letter: int) -> int:
+		return server.font_get_glyph_index(face, INKED, letter, 0))
+	for glyph: int in glyphs:
+		server.font_render_glyph(face, inked, glyph)
+	var sheets := range(server.font_get_texture_count(face, inked)).map(func(number: int) -> Image:
+		return server.font_get_texture_image(face, inked, number))
+	var picture := Image.create_empty(INKED * (words.length() + 1), 2 * INKED, false, sheets[0].get_format())
+	var across := INKED / 2.0
+	for glyph: int in glyphs:
+		var at := Vector2(across, INKED) + server.font_get_glyph_offset(face, inked, glyph)
+		picture.blit_rect(sheets[maxi(server.font_get_glyph_texture_idx(face, inked, glyph), 0)], Rect2i(server.font_get_glyph_uv_rect(face, inked, glyph)), Vector2i(at.round()))
+		across += server.font_get_glyph_advance(face, INKED, glyph).x
+	return picture.get_region(picture.get_used_rect().grow(2))
 
 
 static func _half_up(about: Dictionary) -> float:

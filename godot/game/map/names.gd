@@ -3,11 +3,14 @@ extends Control
 ## The names over the map: every station's on a dark tag above it, and close up those of buildings that
 ## have no model yet.
 
-const TAG := Color(0.10, 0.09, 0.08, 0.78)
-const INK := Color(0.96, 0.92, 0.85)
-const SIZE := 14
-const KIND_SIZE := 12
-const ROOM := 8.0
+const Look := preload("res://game/windows/kit/look.gd")
+
+const TAG := Color(0.08, 0.07, 0.06, 0.72)
+const INK := Color(0.93, 0.89, 0.82)
+const SIZE := Look.BODY
+const KIND_SIZE := Look.SMALL
+const ROOM := 6.0
+const ROUNDING := 5
 const KIND_TALL := KIND_SIZE + ROOM
 ## From how many points a metre buildings show their names, and stations theirs.
 const KINDS_FROM := 1.9
@@ -17,14 +20,14 @@ var view: GameView
 var stations: MapStations
 var buildings: MapBuildings
 var land: MapLand
-var _font: Font
+var _font := Look.regular()
+var _plate := StyleBoxFlat.new()
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var path := "res://fonts/Bitter-Bold.ttf"
-	_font = load(path)
+	_plate.set_corner_radius_all(ROUNDING)
 
 
 ## No name runs into another: stations have theirs first, the bigger before the smaller.
@@ -50,10 +53,11 @@ func _draw() -> void:
 
 func _tag(text: String, foot: Vector2, size_: int, back: Color, taken: Array[Rect2]) -> void:
 	var wide := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_).x
-	var box := Rect2((foot - Vector2(wide / 2.0 + 6.0, size_ + ROOM)).round(), Vector2(roundf(wide) + 12.0, size_ + ROOM))
+	var box := Rect2((foot - Vector2(wide / 2.0 + ROOM, size_ + ROOM)).round(), Vector2(roundf(wide) + 2.0 * ROOM, size_ + ROOM))
 	for other in taken:
 		if other.intersects(box):
 			return
 	taken.append(box)
-	draw_rect(box, back)
-	draw_string(_font, box.position + Vector2(6.0, size_ + 2.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, INK)
+	_plate.bg_color = back
+	draw_style_box(_plate, box)
+	draw_string(_font, box.position + Vector2(ROOM, roundf(ROOM / 2.0 + _font.get_ascent(size_))), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_, INK)
