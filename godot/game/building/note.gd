@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## The note beside the pointer: what the tool in hand would cost there, what must move for it, or why not.
 
+const Look := preload("res://game/windows/kit/look.gd")
 const Palette := preload("res://game/windows/kit/palette.gd")
 const AWAY := Vector2(20, 18)
 const EDGE := 8.0
@@ -24,8 +25,8 @@ func _ready() -> void:
 	board.content_margin_bottom = 6
 	_plate.add_theme_stylebox_override("panel", board)
 	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_text.add_theme_font_override("font", load("res://fonts/Bitter-Bold.ttf"))
-	_text.add_theme_font_size_override("font_size", 15)
+	_text.add_theme_font_override("font", Look.regular())
+	_text.add_theme_font_size_override("font_size", Look.BODY)
 	_plate.add_child(_text)
 	add_child(_plate)
 	_plate.hide()

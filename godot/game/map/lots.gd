@@ -21,14 +21,16 @@ const STEEL_DARK := Color(0.16, 0.16, 0.17, 0.9)
 const BRASS := Color(0.86, 0.66, 0.32)
 const BRASS_DARK := Color(0.62, 0.45, 0.2)
 const DEAR := Color(0.92, 0.46, 0.36)
-const TAG := Color(0.08, 0.07, 0.06, 0.8)
+const TAG := Color(0.08, 0.07, 0.06, 0.72)
 const LIFTED: Shader = preload("res://game/map/lifted.gdshader")
 ## How big a padlock is, as a share of its lot on the window, and the least and the most it is, in points.
 const LOCK_SHARE := 0.16
 const LOCK_LEAST := 18.0
 const LOCK_MOST := 54.0
-const PRICE_SIZE := 15
+const PRICE_SIZE := Look.BODY
+const PRICE_ROOM := 5.0
 const ASKED_EVERY := 0.5
+const Look := preload("res://game/windows/kit/look.gd")
 const Words := preload("res://game/windows/kit/words.gd")
 
 var view: GameView
@@ -53,7 +55,7 @@ var _picture: ImageTexture
 var _first := Vector2i.ZERO
 var _afforded := true
 var _since := 0.0
-var _font: Font = load("res://fonts/Bitter-Bold.ttf")
+var _font := Look.regular()
 static var _chain := _links()
 var _lifted := Polygon2D.new()
 
@@ -247,9 +249,12 @@ func _draw_padlock(middle: Vector2, size: float) -> void:
 func _draw_price(top: Vector2) -> void:
 	var text := Words.dollars(price)
 	var wide := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, PRICE_SIZE).x
-	var box := Rect2((top - Vector2(wide / 2.0 + 7.0, 0.0)).round(), Vector2(roundf(wide) + 14.0, PRICE_SIZE + 9.0))
-	draw_rect(box, TAG)
-	draw_string(_font, box.position + Vector2(7.0, PRICE_SIZE + 3.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, PRICE_SIZE, BRASS if _afforded else DEAR)
+	var box := Rect2((top - Vector2(wide / 2.0 + PRICE_ROOM, 0.0)).round(), Vector2(roundf(wide) + 2.0 * PRICE_ROOM, PRICE_SIZE + PRICE_ROOM))
+	var tag := StyleBoxFlat.new()
+	tag.bg_color = TAG
+	tag.set_corner_radius_all(4)
+	draw_style_box(tag, box)
+	draw_string(_font, box.position + Vector2(PRICE_ROOM, roundf(PRICE_ROOM / 2.0 + _font.get_ascent(PRICE_SIZE))), text, HORIZONTAL_ALIGNMENT_LEFT, -1, PRICE_SIZE, BRASS if _afforded else DEAR)
 
 
 ## A picture of two links of a chain side by side, one lying flat and one on its edge.
