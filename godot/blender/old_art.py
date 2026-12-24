@@ -904,7 +904,7 @@ def ball(at: np.ndarray, r: float, rise: float, colour, fine: bool) -> list[Part
         ]
         return [Part(ring, colour, fine=fine, out=(0, 0, 1))]
     up = math.sqrt(tall)
-    sides, rows = (10, 6) if r > 0.45 else (8, 4) if r > 0.14 else (5, 3)
+    sides, rows = (10, 6) if r > 0.45 else (8, 4) if r > 0.27 else (6, 3) if r > 0.14 else (5, 3)
     rings = []
     for k in range(rows + 1):
         t = -math.pi / 2 + math.pi * k / rows
@@ -1015,6 +1015,8 @@ ACROSS = np.array([1.0, 1.0, 0.0]) / math.sqrt(2.0)
 UP = np.cross(TOWARDS, ACROSS)
 UP = UP if UP[2] > 0 else -UP
 GROUND = np.zeros(3)
+ACROSS_VIEW = np.array([1.0, -1.0, 0.0]) / math.sqrt(2.0)
+"""The way an upright face looks that stands square to the view."""
 UP_TO_GROUND = UP - TOWARDS * UP[2] / TOWARDS[2]
 """How a spot of the ground moves for each metre up the picture."""
 RIGID = 15.0
@@ -1103,7 +1105,7 @@ class Drawn:
     @property
     def opens(self) -> bool:
         """Whether it may be the dark of an opening, which what is painted on it stands inside of."""
-        if self.op["op"] != "poly" or self.high[2] < 0.3:
+        if self.op["op"] != "poly" or self.op.get("shut") or self.high[2] < 0.3:
             return False
         r, g, b = self.op["rgb"]
         sides = np.sort(self.high - self.low)
@@ -1132,7 +1134,7 @@ class Orderer:
 
     def __init__(self, drawn: list[Drawn]) -> None:
         self.drawn = drawn
-        self.lying = np.array([one.lies for one in drawn] + [True])
+        self.lying = np.array([bool(one.high[2] < 2 * LOW) for one in drawn] + [True])
         """What lies on the ground, by its number, and at last the bare ground: only over that does what lies there go."""
         self.alone: dict[int, Depths | None] = {}
         """What each thing shows by itself, as nothing that is brought forward changes that."""
@@ -1246,6 +1248,8 @@ class Orderer:
                     lift = float(np.quantile(level, 0.9)) + OFF
             elif len(level) > 0.08 * total:
                 lift = max(0.0, float(np.quantile(level, 0.97)) + OFF)
+        if all(one.op.get("still") for one in things):
+            lift = 0.0
         if lift:
             for one in things:
                 one.lift += lift
@@ -1266,27 +1270,48 @@ class Orderer:
         sheet.who[room][nearer] = who[nearer]
 
     def _flattened(self, one: Drawn, sheet: Depths) -> bool:
-        """Lays a round blot painted on a wall flat on it, as a clock's face or a round window: whether it was one."""
+        """Lays what was painted round one spot of a wall flat on it, as a clock's face or a round window, where it would stand
+        across the view and half inside the wall: whether it was such."""
         op = one.op
-        if op["op"] != "ball" or one.flat or op["r"] < 0.2:
+        blot = op["op"] == "ball" and not one.flat and op["r"] >= 0.2
+        across = op["op"] == "poly" and one.first and one.first[0].n @ ACROSS_VIEW > 0.999
+        if not (blot or across):
             return False
-        middle = np.array(op["at"], dtype=float)
+        at = np.array(op["at"], dtype=float)
+        middle = at if blot else (at.min(axis=0) + at.max(axis=0)) / 2
         col, row = np.floor(Depths.spots(middle[None])[0] - sheet.low).astype(int)
         if not (0 <= row < sheet.near.shape[0] and 0 <= col < sheet.near.shape[1]):
             return False
         who = int(sheet.who[row, col])
         if who < 0 or abs(sheet.near[row, col] - middle @ TOWARDS) > 0.2:
             return False
-        wall = self.drawn[who]
-        if not wall.flat or not wall.first or abs(wall.first[0].n[2]) > 0.3:
+        walls = [
+            part.n
+            for part in self.drawn[who].first
+            if abs(part.n[2]) < 0.3
+            and part.n @ TOWARDS > 0
+            and abs((middle - part.at[0]) @ part.n) < 0.25
+        ]
+        if not walls:
             return False
-        n = wall.first[0].n
+        n = walls[0]
+        if n @ ACROSS_VIEW > 0.999:
+            return False
         along = np.array([-n[1], n[0], 0.0]) / math.hypot(n[0], n[1])
-        wide = op["r"] * ROUND
-        high = math.sqrt(max((0.35 * wide) ** 2, op["rise"] ** 2 - wide**2 / 4))
-        turns = np.linspace(0, 2 * math.pi, 21 if wide > 0.5 else 13)[:-1]
-        ring = [middle + along * wide * math.cos(t) + (0, 0, high * math.sin(t)) for t in turns]
-        one.first = [Part(ring, op["rgb"], fine=wide < 0.12, out=n)]
+        if blot:
+            wide = op["r"] * ROUND
+            high = math.sqrt(max((0.35 * wide) ** 2, op["rise"] ** 2 - wide**2 / 4))
+            turns = np.linspace(0, 2 * math.pi, 21 if wide > 0.5 else 13)[:-1]
+            spots = [(wide * math.cos(t), high * math.sin(t)) for t in turns]
+        else:
+            flat = np.c_[(at - middle) @ ACROSS, (at - middle) @ UP]
+            spots = [
+                (x / (along @ ACROSS), (y - x / (along @ ACROSS) * (along @ UP)) / UP[2])
+                for x, y in flat
+            ]
+        ring = [middle + along * s + (0.0, 0.0, z) for s, z in spots]
+        fine = max(abs(c) for q in spots for c in q) < 0.12
+        one.first = in_pieces(Part(ring, op["rgb"], op.get("finish") or "matte", fine=fine, out=n))
         one.flat, one.op = True, op | {"op": "poly", "at": ring}
         self.alone.pop(one.number, None)
         return True
