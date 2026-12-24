@@ -82,7 +82,7 @@ IN_ORDER = o.in_order
 
 def _on_wheels(ops: list[dict], *more: object) -> tuple:
     """Wheels for the blots under a wagon, which would else be balls: discs standing on the rails, square to the line they
-    stand in."""
+    stand in. The wheels over a blast furnace's skip hoist get spokes."""
     rows: dict[tuple, list[dict]] = {}
     for op in ops:
         plain = op["op"] == "ball" and op["rise"] > 0.15 and max(op["rgb"]) < 60
@@ -103,7 +103,19 @@ def _on_wheels(ops: list[dict], *more: object) -> tuple:
                 [(at, r * 0.26), (at + out * 0.16, r * 0.2)], out, tread, tread, 8
             )
             op |= {"op": "made", "parts": [q for q in found if q.n @ o.TOWARDS > -0.05]}
-    return IN_ORDER(ops, *more)
+    kept = []
+    for op in ops:
+        drawn_by = o.KEPT[op["calls"][-1]].f_code.co_name if op["calls"] else ""
+        if op["op"] == "ball" and drawn_by == "_steel_furnace" and op["at"][2] > 15:
+            if op["rise"] < 0.9:
+                continue
+            frame = op["rgb"]
+            wheel = crafts_kit.wheel(
+                op["at"], 1.05, frame, shade(frame, 1.5), 8, (1.0, 0.0, 0.0), 0.12
+            )
+            op = op | {"op": "made", "parts": wheel}
+        kept.append(op)
+    return IN_ORDER(kept, *more)
 
 
 o.in_order = _on_wheels

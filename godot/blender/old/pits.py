@@ -19,6 +19,15 @@ def _p(u: float, v: float, z: float = 0.0):
 
 
 kit.replaced(collieries._p, _p, collieries, mines)
+DIAMOND = collieries._diamond
+
+
+def _gem(p, x, y, size) -> None:
+    """The small sign on the diamond mine's gable, painted flat: not the jeweller's great stone, though it shares his drawing."""
+    DIAMOND(p, x, y, size)
+
+
+kit.replaced(DIAMOND, _gem, collieries)
 
 
 def _grid(a: float, b: float, step: float) -> np.ndarray:
