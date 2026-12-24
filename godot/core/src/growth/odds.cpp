@@ -25,7 +25,7 @@ double weight_in(const Weights& weights, int row) {
 
 }  // namespace
 
-Odds::Odds(const Land& land, Tally& tally) : land_(land), tally_(tally) {
+Odds::Odds(const Land& land, Census& tally) : land_(land), tally_(tally) {
     const std::vector<Line>& every = lines();
     touched_.resize(static_cast<std::size_t>(point_rows()));
     bred_.resize(static_cast<std::size_t>(POINTS) + every.size());
@@ -141,7 +141,7 @@ void Odds::reckon(int flat, const std::vector<int>& lines, bool raises) {
 }
 
 void Odds::built(int flat, BuildingKind kind, int many) {
-    const Tally::Around near = tally_.around(flat);
+    const Census::Around near = tally_.around(flat);
     const auto touch = [&](int row) {
         const std::vector<int>& lines = touched_[static_cast<std::size_t>(row)];
         if (!lines.empty())
@@ -165,11 +165,12 @@ void Odds::serve(const std::vector<Served>& month) {
     for (const auto& [flat, kind, share] : month) {
         const int standing = tally_.in(flat, kind);
         if (standing == 0 || share <= 0) continue;
+        const Line* line = line_of(kind);
         bool own = true;
         for (const auto& [points, value] : given_by(kind)) {
             const double served = share * share * value * standing;
             count(static_cast<std::size_t>(points), flat, served);
-            if (const Line* line = line_of(kind); own && line != nullptr) count(static_cast<std::size_t>(POINTS + line->number), flat, served);
+            if (own && line != nullptr && !breeding_of(*line).homes) count(static_cast<std::size_t>(POINTS + line->number), flat, served);
             own = false;
         }
     }

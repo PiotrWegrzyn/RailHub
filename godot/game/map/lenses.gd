@@ -1,7 +1,7 @@
 class_name MapLenses
 extends Node3D
 ## What the map is shown by, one lens at a time: "satisfaction" (held Shift shows it too), "towns",
-## "goods", "wires", or "" for none.
+## "goods", "growth", "wires", or "" for none.
 
 const WIRE: Shader = preload("res://game/map/wire.gdshader")
 const DIM: Shader = preload("res://game/map/dim.gdshader")
@@ -19,6 +19,12 @@ const BUYERS := Color(0.95, 0.18, 0.16)
 const LEAST := 0.15
 const MOST := 0.75
 const SPAN := 100.0
+## The chance of a kind of building coming up in a year, from a LIKELY_SPAN-th of the likeliest cell's to that, and
+## land that suits it but where it can't come up now.
+const LIKELY: Array[Color] = [Color(0.2, 0.3, 0.75, 0.55), Color(0.1, 0.65, 0.75, 0.55), Color(0.35, 0.85, 0.3, 0.6), Color(0.97, 0.85, 0.2, 0.65), Color(1.0, 0.4, 0.12, 0.7)]
+const LIKELY_SPAN := 1000.0
+const LIKELY_STEPS := 64
+const LACKING := Color(0.55, 0.55, 0.55, 0.45)
 
 var land: MapLand
 var tints: MapTints
@@ -31,7 +37,7 @@ var density := 1.0:
 		_sign.set_shader_parameter("density", to)
 
 var _wanted := ""
-var _good := ""
+var _picked := ""
 var _gaps := true
 var _shown := ""
 var _seen := {}
@@ -67,11 +73,11 @@ func _init() -> void:
 		add_child(one)
 
 
-## Looks through a lens; the goods one at a `good`, where some is left over and short of or, without
-## `gaps`, all that is made and wanted.
-func look(lens: String, good := "", gaps := true) -> void:
+## Looks through a lens; the goods one at the good `picked`, where some is left over and short of or, without
+## `gaps`, all that is made and wanted, and the growth one at a kind of building.
+func look(lens: String, picked := "", gaps := true) -> void:
 	_wanted = lens
-	_good = good
+	_picked = picked
 	_gaps = gaps
 	_seen = {}
 
@@ -84,7 +90,7 @@ func _process(_delta: float) -> void:
 	match lens:
 		"wires": seen = {"railway": now.railway}
 		"towns": seen = {"built": now.built}
-		"satisfaction", "goods": seen = {"built": now.built, "months": now.months}
+		"satisfaction", "goods", "growth": seen = {"built": now.built, "months": now.months}
 	if lens == _shown and seen == _seen:
 		return
 	_shown = lens
@@ -93,7 +99,8 @@ func _process(_delta: float) -> void:
 	var asked: Variant = null
 	match lens:
 		"satisfaction", "towns": asked = Core.ask(lens)
-		"goods" when _good != "": asked = Core.ask("good_map", {"good": _good})
+		"goods" when _picked != "": asked = Core.ask("good_map", {"good": _picked})
+		"growth" when _picked != "": asked = Core.ask("growth_lens", {"kind": _picked})
 	if asked == null:
 		tints.clear("lens")
 		return
@@ -101,6 +108,7 @@ func _process(_delta: float) -> void:
 		"satisfaction": show_moods(asked)
 		"towns": show_towns(asked)
 		"goods": show_good(asked)
+		"growth": show_growth(asked)
 
 
 func show_moods(told: Array) -> void:
@@ -134,8 +142,23 @@ func show_good(told: Dictionary) -> void:
 	tints.wash("lens", colours)
 
 
-static func _place(amount: float, most: float) -> float:
-	return clampf(log(maxf(amount, 1e-12) / most) / log(SPAN) + 1.0, 0.0, 1.0) if most > 0.0 else 0.0
+func show_growth(told: Dictionary) -> void:
+	var colours := {LACKING: told.missing}
+	for i: int in told.cells.size():
+		var place := roundf(_place(told.chances[i], told.top, LIKELY_SPAN) * (LIKELY_STEPS - 1)) / (LIKELY_STEPS - 1)
+		colours.get_or_add(likely_colour(place), []).append(told.cells[i])
+	tints.wash("lens", colours)
+
+
+## The colour so far of the way from the least likely (0) to the likeliest (1).
+static func likely_colour(at: float) -> Color:
+	at *= LIKELY.size() - 1
+	var low := mini(int(at), LIKELY.size() - 2)
+	return LIKELY[low].lerp(LIKELY[low + 1], at - low)
+
+
+static func _place(amount: float, most: float, span := SPAN) -> float:
+	return clampf(log(maxf(amount, 1e-300) / most) / log(span) + 1.0, 0.0, 1.0) if most > 0.0 else 0.0
 
 
 func _show_wires(on: bool) -> void:

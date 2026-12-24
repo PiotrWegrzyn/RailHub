@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "../building/building.hpp"
+#include "../growth/growth.hpp"
 #include "../sums.hpp"
 #include "../tables.hpp"
 #include "../trade/events.hpp"
@@ -220,9 +221,12 @@ void Company::roll(double) {
                      true});
 }
 
+void Company::begins(const Turn& turn) {
+    if (turn.new_year()) years_[turn.year - 1] = standing();
+}
+
 void Company::month(const Turn& turn) {
     headlines_.clear();
-    if (turn.new_year()) years_[turn.year - 1] = standing();
     begin(turn);
     happen(turn);
     for (const auto& [title, text] : game_.module<Works>().news()) news_.push_back({title, text});
@@ -275,11 +279,14 @@ void Company::begin(const Turn& turn) {
 }
 
 void Company::happen(const Turn& turn) {
+    const Growth& growth = game_.module<Growth>();
+    if (!growth.has_history()) return;
     const std::string date = game_.clock.date_of(turn.months);
     const bool east = in_eastern_bloc(game_.land.bounds);
     for (const Event& event : events())
         if (turn.new_year() && event.war && event.year + event.years == turn.year)
-            headlines_.push_back({date, "Peace", event.title + " is over, and the soldiers go home.", {}, false});
+            headlines_.push_back({date, "Peace", event.title + " is over, and the soldiers go home.",
+                                  {std::to_string(growth.disbanded()) + " military buildings pulled down"}, false});
     for (const Event& event : events())
         if (event.year == turn.year && event.month == turn.month && (east || !event.east_only))
             headlines_.push_back({date, event.title, event.story, event.changes(), event.big});

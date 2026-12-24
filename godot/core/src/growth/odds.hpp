@@ -8,13 +8,13 @@
 
 #include "../land.hpp"
 #include "lines.hpp"
-#include "tally.hpp"
+#include "census.hpp"
 
 namespace rail {
 
 class Odds {
 public:
-    Odds(const Land& land, Tally& tally);
+    Odds(const Land& land, Census& tally);
 
     // Works everything out from the land and the tally.
     void begin();
@@ -77,7 +77,7 @@ private:
     void reckon(int flat, const std::vector<int>& lines, bool raises);
 
     const Land& land_;
-    Tally& tally_;
+    Census& tally_;
     std::vector<Way> ways_;
     std::vector<Chances> rules_;             // by line
     std::vector<std::vector<int>> touched_;  // by row of the tally: the lines its points around draw or keep away

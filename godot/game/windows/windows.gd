@@ -10,6 +10,8 @@ const Paper := preload("paper/paper.gd")
 
 ## How often the game is asked whether something happened, in seconds.
 const WATCHED_EVERY := 0.2
+## The lenses telling of every cell, which a right click picks one for whatever stands there.
+const OF_CELLS: Array[String] = ["goods", "growth"]
 
 ## The month the clock stands at and the last one done, which waits for the cards of a new year; -1 before any.
 var _months := -1
@@ -59,7 +61,7 @@ func _join(tools: Node) -> void:
 		return
 	_tools = tools
 	give_up = tools.give_up
-	lens_picked.connect(func(wanted: String) -> void: _map.lens(wanted, good_shown, gaps_shown))
+	lens_picked.connect(func(wanted: String) -> void: _map.lens(wanted, growth_shown if wanted == "growth" else good_shown, gaps_shown))
 	outlined.connect(_outline)
 	visited.connect(_map.visit)
 	tool_taken.connect(tools.take)
@@ -91,9 +93,9 @@ func _lead(from: Dictionary) -> void:
 	add_child(guide)
 
 
-## A right click with the goods lens on is after the good's part in the cell, whatever stands there.
+## A right click with the goods or the growth lens on is after what that tells of the cell, whatever stands there.
 func _pick_station(station: Vector2i, name_: String) -> void:
-	if name_ == "station" and _button == MOUSE_BUTTON_RIGHT and corner.lens == "goods" and _clicked != null:
+	if name_ == "station" and _button == MOUSE_BUTTON_RIGHT and corner.lens in OF_CELLS and _clicked != null:
 		_toggle_place("cell", {"cell": _clicked})
 	else:
 		_toggle_place(name_, {"station": station})
@@ -112,11 +114,11 @@ func _toggle_place(name_: String, args: Dictionary) -> void:
 	refresh_soon()
 
 
-## A port shows its own window unless the goods lens is on, any other cell its details; a left click keeps
-## open what is.
+## A port shows its own window unless the goods or the growth lens is on, any other cell its details; a left click
+## keeps open what is.
 func _pick(cell: Vector2i) -> void:
 	var kinds: Array = Core.ask("built", {"cell": cell}).filter(func(one: Dictionary) -> bool: return one.what == "building")
-	var name_ := "port" if corner.lens != "goods" and kinds.any(func(one: Dictionary) -> bool: return Buildings.kinds()[one.kind].port) else "cell"
+	var name_ := "port" if corner.lens not in OF_CELLS and kinds.any(func(one: Dictionary) -> bool: return Buildings.kinds()[one.kind].port) else "cell"
 	if _button == MOUSE_BUTTON_RIGHT:
 		_toggle_place(name_, {"cell": cell})
 	else:

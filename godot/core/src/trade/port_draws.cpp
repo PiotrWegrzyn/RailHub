@@ -23,6 +23,12 @@ bool trades_in(const std::vector<Slot>& slots, Good good) {
     return std::ranges::find(slots, good, &Slot::good) != slots.end();
 }
 
+void add(Amounts<Good>& amounts, Good good, double amount) {
+    const auto held = std::ranges::find(amounts, good, &std::pair<Good, double>::first);
+    if (held != amounts.end()) held->second += amount;
+    else amounts.emplace_back(good, amount);
+}
+
 // Draws one good of these tiers, to give or to take, into what a port trades in.
 void draw(std::vector<Slot>& slots, const By<Good, double>& made, Dice& dice, const char* tiers, bool gives, const Boards& boards) {
     static const By<Tier, double> VALUES(table("ports", "TIER_VALUES"), 0.0, [](const Value& v) { return v.real(); });
@@ -81,6 +87,44 @@ By<Good, double> Ports::made_near(Cell cell) const {
         if (recipe->other) found[recipe->other->makes] += count[kind] * recipe->other->most;
     }
     return found;
+}
+
+std::optional<Port> Ports::take(Cell cell) {
+    follow();
+    const auto found = std::ranges::find(at_, cell, &std::pair<Cell, Port>::first);
+    if (found == at_.end()) return std::nullopt;
+    Port port = std::move(found->second);
+    at_.erase(found);
+    return port;
+}
+
+void Ports::merge(Cell cell, BuildingKind kind, const std::vector<std::pair<Cell, Port>>& parts) {
+    follow();
+    const auto is_gone = [&](Cell one) { return one == cell || std::ranges::find(parts, one, &std::pair<Cell, Port>::first) != parts.end(); };
+    const auto size = static_cast<std::uint32_t>(std::ranges::find(sizes(), kind) - sizes().begin());
+    const std::array seed = {static_cast<std::uint32_t>(cell.row), static_cast<std::uint32_t>(cell.col),
+                             static_cast<std::uint32_t>(boards_.year()), size, std::uint32_t{0}};
+    Dice dice{std::span<const std::uint32_t>(seed)};
+    Port port;
+    for (const auto& [at, part] : parts) {
+        for (const Slot& slot : part.slots)
+            if (!slot.picked && !trades_in(port.slots, slot.good)) port.slots.push_back(slot);
+        std::vector<std::pair<Good, Cell>> ships = part.ships;  // where both ship a good, the first to where it did
+        for (const auto& [good, to] : port.ships) {
+            const auto same = std::ranges::find(ships, good, &std::pair<Good, Cell>::first);
+            if (same != ships.end()) same->second = to;
+            else ships.emplace_back(good, to);
+        }
+        port.ships = std::move(ships);
+        for (const auto& [good, held] : part.store) add(port.store, good, held);
+        for (const auto& [good, held] : part.landed) add(port.landed, good, held);
+    }
+    std::erase_if(port.ships, [&](const auto& one) { return is_gone(one.second); });
+    for (auto& [at, other] : at_)
+        for (auto& [good, to] : other.ships)
+            if (is_gone(to)) to = cell;
+    draw(port.slots, made_near(cell), dice, "HIGH_TIERS", true, boards_);
+    at_.emplace_back(cell, std::move(port));
 }
 
 void Ports::draw_new() const {

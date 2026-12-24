@@ -203,4 +203,9 @@ double travel_factor(const Boards& boards, Good good, int year) {
     return factor;
 }
 
+int military_growth(int year) {
+    const bool war = std::ranges::any_of(events(), [&](const Event& event) { return event.war && happens(event, year, false); });
+    return war ? static_cast<int>(rule("WAR_GROWTH").integer()) : 1;
+}
+
 }  // namespace rail

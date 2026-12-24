@@ -217,6 +217,8 @@ The window for the first is made and stays shut until the core knows its name.
 | Name | Takes | Gives |
 |---|---|---|
 | `month_changes` ⏳ | | what the last month built and took down near the stations: `date`, `stations` [{`station` (its cell), `name`, `changes` {kind: how many more, below 0 fewer}, `cells`}], or null for nothing |
-| `growth` ⏳ | `kind` | for the growth window and lens: the chance of each cell and why (`growth_window.py`) |
+| `growth` | | for the growth window, counted over the whole map, so ask again only once something is built or a month is over: `lines` [{`kind` (the first of a line of buildings), `standing` (all kinds of the line), `per_year` (new ones at most), `best` (the likeliest cell) or null, `why_none` or null, `other_ways` [text]}], `one_offs` [{`kind`, `chance` (in a year it may come up), `when`, `why_none` or null}] |
+| `growth_lens` | `kind` | for the growth lens: `cells` where one more of the kind may come up and `chances`, a float each, the chance in a year, `top`, the highest of them, and `missing`, the cells whose land suits it but where none can come up now |
+| `growth_here` | `cell`, `kind` | what may come up in a cell, for its details: `picked`, of the kind if one is given, {`kind`, `chance` in a year, `reasons` why none, `one_more` (what one more makes with those around) or null}, `likeliest` [{`kind`, `chance`}], the likeliest first, `blocked` [{`kind`, `why`}] whose land suits it but that can't come up now, `home`, the chance of a new home, or null where the land rules homes out |
 
 A game's saves are the windows' own (`game/windows/saves.gd`): what `save()` writes, with a line about it ahead.

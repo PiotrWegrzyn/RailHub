@@ -8,9 +8,13 @@ const Buildings := preload("buildings.gd")
 const BuildingTile := preload("building_tile.gd")
 const RecipeBook := preload("recipe_book.gd")
 const Search := preload("search_window.gd")
+const GrowthWindow := preload("growth_window.gd")
 
 const NONE := 0.5
 const HANDED := 8
+## How many of the kinds likeliest to come up are listed, and the longest wait for a new home that is put in years.
+const LIKELIEST := 5
+const HOME_YEARS := 1000.0
 ## How wide the name of a good is for the bar beside it.
 const NAME_WIDE := 1.35
 const POINTS_HELP := "Points here, of those in the neighbourhood: buildings draw more of their kind to come up where the points they want stand"
@@ -28,6 +32,9 @@ var cell: Vector2i:
 var told: Dictionary = {}
 ## The kinds of works whose recipes are written out.
 var books: Dictionary = {}
+## Whether the kinds that may come up here are shown, and those that can't.
+var likeliest_open := false
+var blocked_open := false
 var _shares: Dictionary = {}
 
 
@@ -35,7 +42,7 @@ func _init() -> void:
 	stands = Stands.SIDE
 	wanted = Vector2(560, 0)
 	most = 640.0
-	keeps = ["books"]
+	keeps = ["books", "likeliest_open", "blocked_open"]
 
 
 func refresh() -> void:
@@ -77,6 +84,7 @@ func build(ui: Rows) -> void:
 		ui.text("•  " + other, "", {"wrap": true})
 	handed(ui, told.handed)
 	_good_here(ui)
+	_may_come_up(ui)
 
 
 ## The points in a cell and of those around, each kind on a chip.
@@ -310,6 +318,62 @@ func _good_here(ui: Rows) -> void:
 		ui.text("%s wants %s %s, got %s, short of %s" % [each.kind, Search.amount(each.wanted), each.need, Search.amount(each.got), Search.amount(maxf(each.wanted - each.got, 0.0))], "", {"wrap": true, "colour": Palette.BUYERS_INK})
 	for each in found.nearby:
 		ui.text("%s: %s from sellers nearby, %s from stations" % [each.need, Search.amount(each.nearby), Search.amount(maxf(each.got - each.nearby, 0.0))], "muted small", {"wrap": true})
+
+
+# --- what may come up -----------------------------------------------------------------------------------
+
+
+## When a new home can be looked for here, the chance of the kind the growth lens shows with why none, and the kinds
+## likeliest to come up here and those that can't.
+func _may_come_up(ui: Rows) -> void:
+	var args := {"cell": cell}
+	if stage.corner != null and stage.corner.lens == "growth" and stage.growth_shown != "":
+		args.kind = stage.growth_shown
+	var found: Dictionary = Answers.ask("growth_here", args)
+	if found.home != null:
+		ui.text(_home(found.home), "muted", {"wrap": true, "tip": "Once the hex is full, a new home goes up in a hex next to it."})
+	if found.picked != null:
+		_chance(ui, found.picked)
+	var likeliest: Array = found.likeliest.slice(0, LIKELIEST)
+	ui.opener("May come up here (%d)" % likeliest.size(), func() -> void: likeliest_open = not likeliest_open, {"open": likeliest_open, "down_arrow": true})
+	if not likeliest_open:
+		return
+	if likeliest.is_empty():
+		ui.text("Nothing can come up here now.", "muted")
+	for each: Dictionary in likeliest:
+		ui.text("•  %s: %s a year" % [Words.capital(each.kind), GrowthWindow.percent(each.chance)])
+	if found.blocked.is_empty():
+		return
+	ui.opener("Can't come up here (%d)" % found.blocked.size(), func() -> void: blocked_open = not blocked_open, {"open": blocked_open, "down_arrow": true})
+	if blocked_open:
+		for each: Dictionary in found.blocked:
+			ui.text("•  %s: %s" % [Words.capital(each.kind), each.why], "", {"wrap": true})
+
+
+static func _home(chance: float) -> String:
+	if chance <= 0.0:
+		return "No new home can come up here now."
+	var years := 1.0 / chance
+	if years < 1.5:
+		return "A new home here in about a year."
+	if years > HOME_YEARS:
+		return "A new home here is unlikely within %s years." % Words.number(HOME_YEARS)
+	return "A new home here in about %s years." % Words.number(years)
+
+
+func _chance(ui: Rows, picked: Dictionary) -> void:
+	ui.section("Chance of a %s" % picked.kind)
+	if picked.chance > 0.0:
+		var line := ui.row({"gap": 6})
+		line.text("%s a year" % GrowthWindow.percent(picked.chance), "gain")
+		if picked.chance < 0.5:
+			line.text("(once in ~%s years)" % Words.number(1.0 / picked.chance), "muted")
+	else:
+		ui.text("None now:", "bronze")
+		for reason: String in picked.reasons if not picked.reasons.is_empty() else ["Its chance here is too small to count."]:
+			ui.text("•  " + reason, "", {"wrap": true})
+	if picked.one_more != null:
+		ui.text(picked.one_more, "muted", {"wrap": true})
 
 
 ## A bonus good over a small bar filled by how much of it came, its name beside it: {good, done, wanted, made}

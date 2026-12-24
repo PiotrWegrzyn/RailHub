@@ -13,5 +13,6 @@
 "STATION_REACH":3,
 "NEAR_MILITARY":20.0,
 "MILITARY_STEPS":10,
-"SPACE_CENTER_TRIES":200
+"SPACE_CENTER_TRIES":200,
+"NOVELTIES":[{"kind":"royal palace","from_year":1850,"until_year":null,"where":"by the biggest town","least":null},{"kind":"salt mine cathedral","from_year":1850,"until_year":null,"where":"in hills or mountains","least":null},{"kind":"spa resort","from_year":1850,"until_year":null,"where":"in hills beside a river or a lake","least":null},{"kind":"World's Fair hall","from_year":1880,"until_year":1940,"where":"by the biggest town, once it is a metropolis (100 population points nearby)","least":100},{"kind":"film studio","from_year":1920,"until_year":null,"where":"by the biggest town, once it is a metropolis (100 population points nearby)","least":100},{"kind":"amusement park","from_year":1950,"until_year":null,"where":"by the biggest town, once it is a metropolis (100 population points nearby)","least":100},{"kind":"space center","from_year":1960,"until_year":null,"where":"on flat land","least":null},{"kind":"Pear Company headquarters","from_year":1980,"until_year":null,"where":"by a skyscraper","least":null},{"kind":"battery gigafactory","from_year":2030,"until_year":null,"where":"by the biggest town, once it is a metropolis (100 population points nearby)","least":100}]
 }

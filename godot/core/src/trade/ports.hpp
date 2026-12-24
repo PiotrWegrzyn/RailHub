@@ -76,6 +76,11 @@ public:
     Problem ship(Cell cell, Good good, std::optional<Cell> to);
     static int most_ships(BuildingKind kind);
 
+    // The port in a cell as it goes to merge with others, and the one they make there: all their goods, what they
+    // ship and hold, and one more good it gives. Ships sailing to any of them sail to it instead.
+    std::optional<Port> take(Cell cell);
+    void merge(Cell cell, BuildingKind kind, const std::vector<std::pair<Cell, Port>>& parts);
+
     // How much of a need a port got in the month's trade, and how much of a good went out of all it
     // offered.
     struct Went {

@@ -1,6 +1,7 @@
 ## A list of the search window, drawn as one: a row for each thing found with its icons, its name and its
 ## numbers at the right. data: {rows: [{key, name, goods, colour, numbers: [[text, colour], ...], off, tip}],
-## picked, press (called with the key of the row clicked), icons_after (they stand after the names)}
+## picked, press (called with the key of the row clicked), icons_after (they stand after the names), number (how wide
+## the column of each number is)}
 extends "kit/bit.gd"
 
 const Sound := preload("kit/sound.gd")
@@ -37,6 +38,7 @@ func _draw() -> void:
 	for row in data.rows:
 		most_icons = maxi(most_icons, row.goods.size())
 	var slot := ICON + Goods.GAP + ICON * Goods.BADGE + 2.0
+	var column: float = data.get("number", NUMBER)
 	for number: int in data.rows.size():
 		var row: Dictionary = data.rows[number]
 		var y := number * TALL
@@ -47,15 +49,15 @@ func _draw() -> void:
 			box(whole.grow_individual(0, -1, 0, -1), Color(Palette.BEIGE, 0.5), 6.0)
 		var middle := y + TALL / 2.0
 		var after: bool = data.get("icons_after", false)
-		var first: float = size.x - 8.0 - NUMBER * row.numbers.size() - row.goods.size() * slot if after else 5.0
+		var first: float = size.x - 8.0 - column * row.numbers.size() - row.goods.size() * slot if after else 5.0
 		for at in row.goods.size():
 			Goods.draw_badged(self, row.goods[at], Vector2(first + at * slot, middle - ICON / 2.0), ICON, 0.45 if row.off else 1.0)
 		var left := 9.0 + (0.0 if after else most_icons * slot)
 		var right := size.x - 8.0
 		for at in range(row.numbers.size() - 1, -1, -1):
 			write_right(Vector2(right, middle), row.numbers[at][0], row.numbers[at][1])
-			right -= NUMBER
-		write(Vector2(left, middle), cut(row.name, right + NUMBER - left - 40.0), Color(row.colour, 0.5) if row.off else row.colour)
+			right -= column
+		write(Vector2(left, middle), cut(row.name, right + column - left - 40.0), Color(row.colour, 0.5) if row.off else row.colour)
 
 
 func _row_at(where: Vector2) -> int:

@@ -1,4 +1,4 @@
-#include "tally.hpp"
+#include "census.hpp"
 
 #include <algorithm>
 
@@ -24,7 +24,7 @@ const std::vector<std::pair<int, int>>& rows_given_by(BuildingKind kind) {
 
 }  // namespace
 
-Tally::Tally(const Land& land) : grid_(land.grid()), sides_(static_cast<int>(grid_.edge_normals().size())) {
+Census::Census(const Land& land) : grid_(land.grid()), sides_(static_cast<int>(grid_.edge_normals().size())) {
     static const int STEPS = static_cast<int>(table("growth", "NEIGHBOURHOOD_STEPS").integer());
     beside_.assign(static_cast<std::size_t>(grid_.count() * sides_), -1);
     starts_.push_back(0);
@@ -41,7 +41,7 @@ Tally::Tally(const Land& land) : grid_(land.grid()), sides_(static_cast<int>(gri
     clear();
 }
 
-void Tally::clear() {
+void Census::clear() {
     const auto cells = static_cast<std::size_t>(grid_.count());
     counts_ = {};
     standing_ = By<BuildingKind, int>(0);
@@ -50,13 +50,13 @@ void Tally::clear() {
     close_ = whole_;
 }
 
-Tally::Around Tally::around(int flat) const {
+Census::Around Census::around(int flat) const {
     const auto at = static_cast<std::size_t>(flat);
     const int* all = around_.data();
     return {all + starts_[at], all + closes_[at], all + starts_[at + 1]};
 }
 
-void Tally::add(int flat, BuildingKind kind, int many) {
+void Census::add(int flat, BuildingKind kind, int many) {
     std::vector<std::int16_t>& counts = counts_[kind];
     if (counts.empty()) counts.assign(static_cast<std::size_t>(grid_.count()), 0);
     counts[static_cast<std::size_t>(flat)] = static_cast<std::int16_t>(counts[static_cast<std::size_t>(flat)] + many);
@@ -73,7 +73,7 @@ void Tally::add(int flat, BuildingKind kind, int many) {
     }
 }
 
-std::vector<int> Tally::cells_with(BuildingKind kind) const {
+std::vector<int> Census::cells_with(BuildingKind kind) const {
     std::vector<int> found;
     const std::vector<std::int16_t>& counts = counts_[kind];
     for (std::size_t flat = 0; flat < counts.size(); ++flat)
@@ -81,7 +81,7 @@ std::vector<int> Tally::cells_with(BuildingKind kind) const {
     return found;
 }
 
-int Tally::population() const {
+int Census::population() const {
     int found = 0;
     for (const BuildingKind kind : all_of<BuildingKind>()) found += people_in(kind) * standing_[kind];
     return found;

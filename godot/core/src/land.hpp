@@ -2,8 +2,12 @@
 #pragma once
 
 #include <cstdint>
+#include <deque>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "grid.hpp"
@@ -48,10 +52,16 @@ public:
     // Goes up whenever any of it changes.
     int version = 0;
 
+    // Has something else grow in a cell, as forests come and go.
+    void plant(Cell cell, Vegetation grows);
+    // The cells where something else grows since a version, or nothing if that is too far back to know.
+    std::optional<std::set<Cell>> planted_since(int version) const;
+
 private:
     std::size_t at(Cell cell) const { return static_cast<std::size_t>(grid_->flat(cell)); }
 
     std::shared_ptr<const Grid> grid_;
+    std::deque<std::pair<int, Cell>> planted_;  // the version each came with
 };
 
 }  // namespace rail

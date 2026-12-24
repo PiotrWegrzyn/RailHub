@@ -62,7 +62,9 @@ public:
         return static_cast<std::uint32_t>(scaled >> 32);
     }
 
-private:
+protected:
+    Dice() = default;  // for a state read back
+
     __extension__ using Wide = unsigned __int128;
     static Wide wide(std::uint64_t high, std::uint64_t low) { return static_cast<Wide>(high) << 64 | low; }
     void turn() { state_ = state_ * wide(2549297995355413924u, 4865540595714422341u) + step_; }

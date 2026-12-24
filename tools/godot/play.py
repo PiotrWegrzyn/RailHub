@@ -1,14 +1,15 @@
-"""Plays the Python game from a save with its growth switched off, as the core plays the same start,
-and writes down what happened month by month: a line of JSON for each month, for the core's own months
-to be compared with.
+"""Plays the Python game from a save, as the core plays the same start, and writes down what happened
+month by month: a line of JSON for each month, for the core's own months to be compared with.
 
     uv run python tools/godot/play.py SAVE.save MONTHS OUT.jsonl [--frames 300] [--no-trains]
+    [--no-growth]
 
-No building comes up, merges, starves or gives way, history brings only its news and no forest
-changes. Trains run in `--frames` equal steps a month: the core compared with it has to be given the
-same ones (railcore --frames). Every file in tools/godot/notes/ writes one key of each line, named
-after it, from its `note(saved)`: a session adds what it compares as a file of its own there. With
-`--no-trains` every train is gone from the start. tools/godot/compare.py plays both and compares."""
+Trains run in `--frames` equal steps a month: the core compared with it has to be given the same ones
+(railcore --frames). Every file in tools/godot/notes/ writes one key of each line, named after it,
+from its `note(saved)`: a session adds what it compares as a file of its own there. With `--no-trains`
+every train is gone from the start. With `--no-growth` no building comes up, merges, starves or gives
+way, history brings only its news and no forest changes. tools/godot/compare.py plays both and
+compares."""
 
 import argparse
 import importlib
@@ -22,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "src"), str(Path(__file__).parent)]
 
 import numpy as np
-from mended import mend
+from mended import mend, renew
 from plain import plain
 from start import opened
 
@@ -46,7 +47,11 @@ def still_history(saved: SavedGame) -> None:
         saved.game.begin_history()
 
 
-def month(saved: SavedGame) -> None:
+def month(saved: SavedGame, turned: int) -> None:
+    saved.game.headlines = saved.game.month(saved.rng, saved.clock.date_of(turned)).headlines
+
+
+def still_month(saved: SavedGame, turned: int) -> None:
     """A month of Game.month_steps and Growth.month_steps without what makes the world grow."""
     game, growth, railway = saved.game, saved.game.growth, saved.game.railway
     growth._crowd_out = lambda: set()
@@ -86,27 +91,31 @@ def main() -> None:
     args.add_argument("out", type=Path)
     args.add_argument("--frames", type=int, default=300)
     args.add_argument("--no-trains", action="store_true")
+    args.add_argument("--no-growth", action="store_true")
     asked = args.parse_args()
     saved = opened(asked.save)
     if asked.no_trains:
         saved.game.railway.trains.clear()
-    still_history(saved)
+    if asked.no_growth:
+        still_history(saved)
+    renew(saved.game.growth)
     mend()
     # A save from before a building's passengers changed still counts the old ones.
     saved.game.growth.towns.sending[:] = saved.game.growth.sending()
     saved.clock.seconds = 0.0
+    turn = still_month if asked.no_growth else month
     writers = notes()
     began = time.time()
     # A save made while the player picked the cards of a new year: its month has turned already.
-    for _ in saved.waiting:
-        month(saved)
+    for turned in saved.waiting:
+        turn(saved, turned)
     saved.waiting = ()
     with asked.out.open("w") as out:
         for _ in range(asked.months):
             for _ in range(asked.frames):
                 saved.game.time_passed(1 / asked.frames)
             saved.clock.months += 1
-            month(saved)
+            turn(saved, saved.clock.months)
             line = {"date": saved.clock.date} | {k: note(saved) for k, note in writers.items()}
             out.write(json.dumps(plain(line), ensure_ascii=False) + "\n")
     print(f"{asked.months} months to {saved.clock.date} in {time.time() - began:.1f} s")

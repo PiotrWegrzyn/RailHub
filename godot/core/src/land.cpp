@@ -57,6 +57,22 @@ Land::Degrees Land::lonlat(Cell cell) const {
             bounds["north"].real() - at.y * grid_->km_per_cell() / km_per_degree};
 }
 
+void Land::plant(Cell cell, Vegetation grows) {
+    static const auto most = static_cast<std::size_t>(table("constructions", "BUILT_LOG").integer());
+    vegetation[at(cell)] = static_cast<std::uint8_t>(grows);
+    planted_.emplace_back(++version, cell);
+    if (planted_.size() > most) planted_.pop_front();
+}
+
+std::optional<std::set<Cell>> Land::planted_since(int since) const {
+    if (since == version) return std::set<Cell>();
+    if (since < 0 || planted_.empty() || planted_.front().first > since + 1 || planted_.back().first != version) return std::nullopt;
+    std::set<Cell> found;
+    for (const auto& [came_with, cell] : planted_)
+        if (came_with > since) found.insert(cell);
+    return found;
+}
+
 Ground Land::ground(Cell cell) const {
     const std::size_t i = at(cell);
     return {static_cast<Terrain>(terrain[i]),         static_cast<Vegetation>(vegetation[i]),

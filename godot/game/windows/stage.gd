@@ -17,8 +17,8 @@ const Answers := preload("answers.gd")
 signal looked_at(cell: Vector2i)
 ## The player took a tool to build with, or put it away ("" for none), with what it is to build.
 signal tool_taken(tool: String, args: Dictionary)
-## The player wants the map tinted by a lens: "satisfaction", "towns", "goods" (`good_shown`), "wires" or ""
-## for none.
+## The player wants the map tinted by a lens: "satisfaction", "towns", "goods" (`good_shown`), "growth"
+## (`growth_shown`), "wires" or "" for none.
 signal lens_picked(lens: String)
 ## Cells to outline on the map, what a search `found` or a month changed; none to clear them.
 signal outlined(cells: Array, found: bool)
@@ -44,6 +44,7 @@ const WINDOWS := {
 	"reports": "reports_window.gd",
 	"help": "help_window.gd",
 	"search": "search_window.gd",
+	"growth": "growth_window.gd",
 	"cell": "hex_details.gd",
 	"shares": "shares_window.gd",
 	"glance": "glance_window.gd",
@@ -89,6 +90,8 @@ var plates: Control
 ## The good the goods lens shows, and whether where it is left over and short of or all made and wanted.
 var good_shown := ""
 var gaps_shown := true
+## The kind of building whose chance to come up the growth lens shows, "" for none.
+var growth_shown := ""
 ## The tutorial (tutorial/guide.gd) while it leads the player, and how much of the screen it takes at the
 ## left and at the right, which windows keep clear of.
 var guide: Node

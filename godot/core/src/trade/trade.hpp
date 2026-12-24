@@ -39,6 +39,7 @@ public:
     const Owners& owners() const { return owners_; }
     const Ledger& ledger() const { return ledger_; }
     Economy& economy() { return economy_; }
+    const Market& market() const { return economy_.market(); }
 
     // What a station holds, its room as it is now, and what the buildings around want of it.
     StationStore& store(Cell station);
@@ -63,14 +64,12 @@ public:
     void pay_for(Cell station, Need need, Good good, double amount);
     void earn_freight(Cell station, Good good, double amount);
     void sell_own(Good good, double amount);  // of the player's buildings, at the market price
+    // Counts a month off the pilgrims' stay, and sends them to the town of St Peter's when news brings them.
+    void lead_pilgrims(const Turn& turn);
 
     // Every facility takes a month of what it uses from its station and is paid for.
     void supply_facilities();
     double facility_cost(Cell station, Facility facility);
-
-    // Whether a supply level could put up each kind of building on this map now: it has opened, history still
-    // orders it, something here makes each of its main inputs, and some of the land suits it.
-    By<BuildingKind, bool> orderable() const;
 
     // What a station has and gets of each good, and what is wanted of it, as the windows' cards show it.
     List supply(Cell station);
@@ -82,7 +81,6 @@ private:
         int town = 0, months = 0;
         double pay = 1.0;
     };
-    void lead_pilgrims(const Turn& turn);
     int pilgrims_town() const;
     // What each station joined to another brings to a month's trade; and once that is over, puts into the
     // stations what they gathered, takes out what they handed out, and tells the ports and the books.
@@ -94,8 +92,6 @@ private:
     // What the buildings around a station want of it a month: what those around them don't hand them
     // themselves, and passengers and mail.
     Needs wanted_around(Cell station);
-
-    bool has_land_for(BuildingKind kind) const;
 
     int year() const;
     void enter_shares(Api& api);
@@ -122,7 +118,6 @@ private:
     Economy economy_;
     Towns towns_;
     Pilgrims pilgrims_;
-    mutable By<BuildingKind, std::optional<bool>> has_land_;  // once asked for
     std::map<Cell, std::pair<int, int>> towns_of_;  // of each station, and the year it was worked out in
     std::map<Cell, StationStore> stores_;
     std::map<Cell, StationDemand> demands_;
