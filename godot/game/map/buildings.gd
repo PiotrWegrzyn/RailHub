@@ -10,6 +10,10 @@ const STEAD_AT := Vector3(-1.0, 0.0, -14.0)
 ## Farmsteads made only of the sides seen when their front runs away to the upper right; the rest face the lower left.
 const SIDEWAYS: Array[String] = ["farmstead_wheat", "farmstead_orchard"]
 const FIELD_SHARE := 0.93
+const WHEAT := "farm"
+const ORCHARD := "orchard"
+## How far inside the sides of its cell all in a yard keeps, as a share.
+const YARD_WITHIN := 1.22
 ## The same inside a fence of its own.
 const FENCED_SHARE := 0.8
 ## How far from the middle of a street a field beside it ends, from that of a track and from the side of its cell past which
@@ -39,6 +43,9 @@ var named := {}
 var roofs := {}
 ## The ground of the field in each cell that has one, from the middle of that.
 var fields_at := {}
+## The small things that stand in a cell with what is built there, by name x, y and the way each is turned, three each, for
+## the streets to show with their own.
+var things := {}
 var _fields := {}
 ## Where those stand that don't fit in their place, from the middle of their cell, by what they take up and that place.
 var _fitted := {}
@@ -72,6 +79,7 @@ func forget(cell: Vector2i) -> void:
 	named.erase(cell)
 	roofs.erase(cell)
 	fields_at.erase(cell)
+	things.erase(cell)
 	if _dots.erase(cell):
 		_far_stale = true
 
@@ -214,14 +222,23 @@ func _sow(cell: Vector2i, kind: String) -> void:
 	var i := land.index_of(cell)
 	var lines := _tracks_near(cell).filter(func(line: PackedVector2Array) -> bool: return Array(line).any(func(spot: Vector2) -> bool: return spot.distance_to(land.centres[i]) < land.reach + BESIDE_TRACK))
 	var key: Array = [kind, land.streets[i], land.wet_sides(i)]
+	var look := absi(hash(cell)) % 6
+	if kind == WHEAT:
+		key.append(look)
+	elif kind == ORCHARD:
+		key.append(look % MapOrchard.many())
 	if land.streams[i] != 0 or not lines.is_empty():
 		key.append_array([i, land.bends[i], lines])
 	if not _fields.has(key):
-		_fields[key] = _field(field, FENCED_SHARE if StreetWorks.fenced(kind) else FIELD_SHARE, land.beside_streets(i, BESIDE_STREET, BESIDE_WATER), _through(i, lines))
+		var lands := _lands(field, FENCED_SHARE if StreetWorks.fenced(kind) else FIELD_SHARE, land.beside_streets(i, BESIDE_STREET, BESIDE_WATER), _through(i, lines))
+		_fields[key] = _wheat(lands, look) if kind == WHEAT else _orchard(lands, look % MapOrchard.many()) if kind == ORCHARD else _field(field, lands)
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
 	var made: Dictionary = _fields[key]
-	put(cell, made.ground, where, MapLayers.ALWAYS, false)
-	fields_at[cell] = made.ground
+	fields_at[cell] = made.get("kept", made.ground)
+	if kind == WHEAT:
+		_stand_wheat(cell, made, where * Transform3D(_stead_way(field), Vector3.ZERO))
+	else:
+		put(cell, made.ground, where, MapLayers.ALWAYS, false)
 	if made.has("trees"):
 		put(cell, made.trees, where, MapLayers.BODIES, false, cards.orchard)
 		var shade := put(cell, made.shade, where, MapLayers.BODIES)
@@ -232,6 +249,13 @@ func _sow(cell: Vector2i, kind: String) -> void:
 	var stead := way * _clear_stead(i, field, lines)
 	if Models.has(field.stead):
 		_model(cell, kind, field.stead, where * Transform3D(way, stead))
+	if kind == ORCHARD:
+		var turned := way * Vector3(stead.x - STEAD_AT.x, 0.0, 0.0)
+		things[cell] = MapOrchard.things(look % MapOrchard.many(), made.lands, land.centres[i], Vector2(turned.x, turned.z), func(spot: Vector2) -> bool: return _clear_of_all(i, spot, lines))
+	if field.stead == "farmstead_wheat":
+		put(cell, MapWheat.yard(), where * Transform3D(way, stead), MapLayers.BODIES, false)
+		if kind == WHEAT:
+			put(cell, MapWheat.load_(), where * Transform3D(way, stead), MapLayers.BODIES, false)
 	if field.stead == "barn":
 		named.get_or_add(cell, []).append([kind, where.origin + stead + Vector3(0, 14, 0)])
 
@@ -309,9 +333,9 @@ static func _stead_way(field: Dictionary) -> Basis:
 	return Basis(Vector3.UP, PI / 2.0) if field.stead in SIDEWAYS else Basis.IDENTITY
 
 
-## What a field of a kind is made of, up to the streets and the water along its cell and to what runs through it (`_through`);
-## every cell with none of these shows the same.
-func _field(field: Dictionary, share: float, room: PackedVector2Array, through: Array[PackedVector2Array]) -> Dictionary:
+## The outlines of a field, up to the streets and the water along its cell and to what runs through it (`_through`); every
+## cell with none of these has the same.
+func _lands(field: Dictionary, share: float, room: PackedVector2Array, through: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
 	var outline := PackedVector2Array()
 	for corner in land.corners:
 		outline.append(corner * share)
@@ -328,6 +352,47 @@ func _field(field: Dictionary, share: float, room: PackedVector2Array, through: 
 		for one in lands:
 			clear_.append_array(Geometry2D.clip_polygons(one, strip))
 		lands = clear_
+	return lands
+
+
+## Whether a spot in the yard of a cell, from its middle, is clear of its sides, its minor rivers and track.
+func _clear_of_all(i: int, spot: Vector2, lines: Array[PackedVector2Array]) -> bool:
+	return Geometry2D.is_point_in_polygon(spot * YARD_WITHIN, land.corners) and not _through(i, lines).any(func(strip: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(spot, strip))
+
+
+## An orchard in one of a few looks: its trees in rows, and the cart track where one row is left out.
+func _orchard(lands: Array[PackedVector2Array], look: int) -> Dictionary:
+	var trees := MapOrchard.trees(look, lands)
+	var made := {"lands": lands, "ground": MapOrchard.track(look, lands), "kept": _raised(lands, 0.0, null)}
+	if not trees.is_empty():
+		made.merge(_planted(trees))
+	return made
+
+
+## A field of wheat, in two looks of three being reaped, and the ground it keeps the meadow off.
+func _wheat(lands: Array[PackedVector2Array], look: int) -> Dictionary:
+	var turned: Array[PackedVector2Array] = []
+	var kept: Array[PackedVector2Array] = []
+	var into := Transform2D(Vector2(0, 1), Vector2(-1, 0), Vector2.ZERO)
+	for one in lands:
+		turned.append(into * one)
+		kept.append_array(Geometry2D.offset_polygon(one, 1.0))
+	return MapWheat.field(turned, look % 3 != 0, look).merged({"kept": _raised(kept, 0.0, null)})
+
+
+func _stand_wheat(cell: Vector2i, made: Dictionary, where: Transform3D) -> void:
+	for part: String in ["ground", "top"]:
+		if made.get(part) != null:
+			put(cell, made[part], where, MapLayers.ALWAYS, false)
+	for part: String in ["rims", "sheaves"]:
+		if made.get(part) != null:
+			put(cell, made[part], where, MapLayers.BODIES, false)
+	if made.has("reapers"):
+		put(cell, Models.mesh("reapers"), where * Transform3D(Basis.IDENTITY, made.reapers), MapLayers.BODIES)
+
+
+## What a field of a kind is made of.
+func _field(field: Dictionary, lands: Array[PackedVector2Array]) -> Dictionary:
 	var paint := ShaderMaterial.new()
 	paint.shader = FIELD
 	paint.set_shader_parameter("crop", Color.html(field.crop))
@@ -339,26 +404,31 @@ func _field(field: Dictionary, share: float, room: PackedVector2Array, through: 
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(field.trees)
 		var trees := []
-		var shades: Array[Transform3D] = []
-		var box := Rect2(outline[0], Vector2.ZERO)
-		for corner in outline:
-			box = box.expand(corner)
+		var box := Rect2(lands[0][0], Vector2.ZERO)
+		for one in lands:
+			for corner in one:
+				box = box.expand(corner)
 		var apart := 8.2
 		for x in range(int(box.size.x / apart) + 1):
 			for z in range(int(box.size.y / apart) + 1):
 				var spot := box.position + Vector2(x + 0.5 * (z % 2) + 0.3, z + 0.5) * apart
-				if not Geometry2D.is_point_in_polygon(spot * 1.08, outline) or not lands.any(func(one: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(spot, one)):
+				if not lands.any(func(one: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(spot, one) and Geometry2D.is_point_in_polygon(spot * 1.08, one)):
 					continue
 				var tone := rng.randf_range(0.46, 0.54)
-				var tree := {"kind": field.trees[(x + 2 * z) % field.trees.size()], "s": rng.randf_range(0.78, 0.95), "at": Vector3(spot.x, 0.0, spot.y), "tint": Color(tone, tone, tone, 0.15)}
-				trees.append(tree)
-				shades.append(MapWoods.shading_at(tree.at, cards.crown(tree.kind, tree.s)))
-		trees.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.x + a.at.z < b.at.x + b.at.z)
-		made.trees = Cards.patch(trees, cards)
-		made.shade = MapWoods.crown_shade(shades)
+				trees.append({"kind": field.trees[(x + 2 * z) % field.trees.size()], "s": rng.randf_range(0.78, 0.95), "at": Vector3(spot.x, 0.0, spot.y), "tint": Color(tone, tone, tone, 0.15)})
+		made.merge(_planted(trees))
 	if Models.has(field.get("row", "")):
 		made.rows = _rows(lands, field)
 	return made
+
+
+## Trees, each as `Cards.patch` takes them, as one mesh, and what throws their shade.
+func _planted(trees: Array) -> Dictionary:
+	trees.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.x + a.at.z < b.at.x + b.at.z)
+	var shades: Array[Transform3D] = []
+	for tree: Dictionary in trees:
+		shades.append(MapWoods.shading_at(tree.at, cards.crown(tree.kind, tree.s)))
+	return {"trees": Cards.patch(trees, cards), "shade": MapWoods.crown_shade(shades)}
 
 
 ## A low prism over each outline, its sides leaning in a little.

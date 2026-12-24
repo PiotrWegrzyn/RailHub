@@ -25,7 +25,7 @@ const FINE := 4
 const OFF_TRACK := 3.3
 const OFF_BRIDGE := 6.0
 const OFF_STREET := 7.6
-const OFF_BROOK := 7.0
+const OFF_BROOK := 5.6
 const OFF_STATION := 25.0
 
 static var _drawn := {}

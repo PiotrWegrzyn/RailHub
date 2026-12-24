@@ -265,6 +265,11 @@ func _things_in(block: Rect2i) -> Dictionary:
 	var fences := StreetWorks.fences(land, told.fences, told.fences_on_track, buildings.roofs)
 	for name_: String in fences:
 		told.things[name_] = PackedFloat32Array(told.things.get(name_, [])) + fences[name_]
+	for y in range(block.position.y, block.end.y):
+		for x in range(block.position.x, block.end.x):
+			var more: Dictionary = buildings.things.get(Vector2i(x, y), {})
+			for name_: String in more:
+				told.things[name_] = PackedFloat32Array(told.things.get(name_, [])) + more[name_]
 	for name_: String in told.things.keys():
 		if StreetModels.mesh(name_) == null and not StreetWorks.TRODDEN.has(name_):
 			told.things.erase(name_)

@@ -12,8 +12,8 @@ render_mode blend_premul_alpha, depth_draw_never, cull_disabled, specular_disabl
 
 uniform sampler2D tufts : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D flowers : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-/// How much of the ground round the picture is open to grass and how high it lies (kept_off.gdshader), and which square of
-/// the plain that is: its corner and how wide it is.
+/// How much of the ground round the picture is open to grass, how high it lies and how dry the grass is by the water
+/// (kept_off.gdshader), and which square of the plain that is: its corner and how wide it is.
 uniform sampler2D open_ground : filter_linear, repeat_disable;
 uniform vec3 open_square = vec3(0.0, 0.0, 1.0);
 uniform vec3 right = vec3(1.0, 0.0, 0.0);
@@ -44,10 +44,10 @@ void vertex() {
 	float cell = INSTANCE_CUSTOM.g;
 	float size = INSTANCE_CUSTOM.b;
 	vec2 on = (root.xz - open_square.xy) / open_square.z;
-	vec2 lies = textureLod(open_ground, on, 0.0).rg;
+	vec3 lies = textureLod(open_ground, on, 0.0).rgb;
 	float open = on.x > 0.0 && on.y > 0.0 && on.x < 1.0 && on.y < 1.0 ? lies.r : 0.0;
 	vec4 lie = meadow_lies(root.xz);
-	vec3 grows = textureLod(meadow_grows, root.xz / LIE, 0.0).rgb * open;
+	vec3 grows = vec3(max(textureLod(meadow_grows, root.xz / LIE, 0.0).rgb, vec3(lies.b, 0.0, 0.0))) * open;
 	float much = cell < SHORT ? grows.r : cell < TALL ? grows.g : grows.b;
 	float there = smoothstep(0.0, 0.14, much - own);
 	bloom = 0.0;
@@ -71,7 +71,7 @@ void vertex() {
 	root.y = lies.g * 32.0;
 	VERTEX = root + right * (q.x - side) * CARD * size + back * foot * CARD * size * deep + vec3(0.0, (1.0 - q.y) * CARD * size * stretch, 0.0);
 	NORMAL = vec3(0.0, 1.0, 0.0);
-	ground = meadow_colour(lie);
+	ground = mix(meadow_colour(lie), BANK * 1.1, 0.85 * lies.b);
 	seen = there * shown;
 	dim = whose(root.xz, false) == UNOWNED ? 1.0 : 0.0;
 }
