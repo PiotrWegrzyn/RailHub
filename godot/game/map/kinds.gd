@@ -64,6 +64,7 @@ const DRY := {1: 8.0, 2: 11.0, 3: 15.0, 6: 20.0}
 const KEEPS_OFF := {1: 11.0, 2: 15.0, 3: 23.0, 6: 46.0}
 
 static var _looks := {}
+static var _from_old := {}
 
 
 static func colour(kind: String) -> Color:
@@ -75,8 +76,36 @@ static func dot(kind: String) -> float:
 	return float(_look(kind).get("dot", 0.12)) * Core.METRES
 
 
+## The buildings of the previous game as models (godot/blender/list_buildings.py).
+static func _old() -> Dictionary:
+	if _from_old.is_empty():
+		_from_old = JSON.parse_string(FileAccess.get_file_as_string("res://models/buildings.json"))
+	return _from_old
+
+
+## The farmstead of a farm: its model, whether that fills the cell, where from the middle of the cell its yard lies and circles
+## over what stands there, from that: how far along x and z, and how far each reaches. Nothing for what is no such farm.
+static func stead(kind: String, hot := true) -> Dictionary:
+	var one: Dictionary = _old().steads.get(kind, {})
+	if one.is_empty():
+		return {}
+	var name: String = one.model if hot or not one.has("mild") else one.mild
+	var feet: Array = one.feet[name].map(func(foot: Array) -> Vector3: return Vector3(foot[0], foot[1], foot[2]))
+	return {"model": name, "fills": one.fills, "at": Vector3(one.at[0], 0.0, one.at[1]), "feet": feet}
+
+
+## A port: its model by which way its water lies, against the clock from the way x runs, its quay and the corner between two.
+static func port(kind: String) -> Dictionary:
+	return _old().ports.get(kind, {})
+
+
+## Whether a kind is a field of the map's own with a farmstead.
+static func is_field(kind: String) -> bool:
+	return FIELDS.has(kind) and not _old().models.has(kind) and not _old().steads.has(kind)
+
+
 static func model(kind: String, look: int) -> String:
-	var all: Array = MODELS.get(kind, [])
+	var all: Array = _old().models.get(kind, MODELS.get(kind, []))
 	return "" if all.is_empty() else all[look % all.size()]
 
 
