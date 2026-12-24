@@ -66,6 +66,10 @@ def _diamond(p, x, y, wide) -> None:
         o.note("bar", a=tuple(foot), b=tuple(head), wide=0.24, rgb=list(commerce.GOLD), still=True)
 
 
+STEP = ((209, 202, 187), (130, 125, 116))
+"""The slab before the jeweller's door and its riser, which hung in the air over the pavement."""
+
+
 @o.mends("jeweller")
 def _jeweller(name, parts):
     parts = [
@@ -73,7 +77,9 @@ def _jeweller(name, parts):
         for part in parts
         if not (kit.like(part.rgb, commerce.SPARK) and part.at[:, 2].min() > 11.0)
         and part.at[:, 1].max() < 10.0
+        and not any(kit.like(part.rgb, step) for step in STEP)
     ]
+    parts += kit.block((-0.73, -5.2, 0.0), (0.87, -4.05, 0.16), STEP[0])
     roof = max(
         (part for part in parts if part.n[2] > 0.9 and part.at[:, 2].min() > 10.5),
         key=lambda part: o._area(part.at),
