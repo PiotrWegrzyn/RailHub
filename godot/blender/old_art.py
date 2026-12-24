@@ -768,6 +768,10 @@ class Part:
             uv,
         )
 
+    def turn(self, degrees: float) -> None:
+        self.at = np.array([(*turned(x, y, degrees), z) for x, y, z in self.at])
+        self.n = np.array([*turned(self.n[0], self.n[1], degrees), self.n[2]])
+
 
 def newell(points: np.ndarray) -> np.ndarray:
     a, b = points, np.roll(points, -1, axis=0)
@@ -998,7 +1002,11 @@ def parts_of(op: dict) -> list[Part]:
     if kind == "bar":
         return bar(np.array(op["a"]), np.array(op["b"]), op["wide"] + 0.4 * DOT, colour)
     if kind == "strip":
-        return [Part(_level(np.array(op["at"])), colour, fine=op["wide"] < THIN, out=op["n"])]
+        at = np.array(op["at"])
+        if np.ptp(at, axis=0).max() > 40.0:
+            # on a wall seen edgewise, where nobody ever saw it
+            return []
+        return [Part(at, colour, fine=op["wide"] < THIN, out=op["n"])]
     if kind == "ball":
         grown = 1.0 + DOT / (2.0 * op["r"] + 1e-6)
         return ball(np.array(op["at"]), op["r"] * grown, op["rise"] * grown, colour, op["r"] < THIN)
@@ -1318,6 +1326,8 @@ class Orderer:
         if n @ ACROSS_VIEW > 0.999:
             return False
         along = np.array([-n[1], n[0], 0.0]) / math.hypot(n[0], n[1])
+        if abs(along @ ACROSS) < 0.3:
+            return False
         if blot:
             wide = op["r"] * ROUND
             high = math.sqrt(max((0.35 * wide) ** 2, op["rise"] ** 2 - wide**2 / 4))
@@ -1391,14 +1401,18 @@ def _runs(ops: list[dict]) -> list[dict]:
     return found
 
 
-def in_order(ops: list[dict]) -> tuple[list[Part], list[dict]]:
-    """Every face in its place, and what is laid tile by tile, each brought forward as far as what was drawn before it asks."""
+def in_order(ops: list[dict], round_: float = 0.0) -> tuple[list[Part], list[dict]]:
+    """Every face in its place, and what is laid tile by tile, each brought forward as far as what was drawn before it asks, once
+    all of it is turned so far round against the clock."""
     drawn = [Drawn(k, op) for k, op in enumerate(_runs(ops))]
     _set_back(drawn)
     order = Orderer(drawn)
     order.run()
     unseen = _poking_out(drawn)
     drawn = [one for one in drawn if one.number not in unseen]
+    if round_:
+        for part in (part for one in drawn for part in one.first):
+            part.turn(round_)
     made: list[Part] = []
     laid: list[dict] = []
     opened = 0
@@ -1415,7 +1429,7 @@ def in_order(ops: list[dict]) -> tuple[list[Part], list[dict]]:
                 laid.append(_told(one.op) | {"at": (one.first[0].at + move).tolist()})
             continue
         if one.op["op"] == "caps":
-            laid.append(_told(one.op))
+            laid.append(_turned_about(_told(one.op), round_))
             continue
         if one.op["op"] == "ground":
             continue
@@ -1455,6 +1469,17 @@ def _set_back(drawn: list[Drawn]) -> None:
                 elif deep[1:]:
                     break
             plate.back = max(deep) + 0.12
+
+
+def _turned_about(op: dict, degrees: float) -> dict:
+    """What was caught, turned so far round against the clock."""
+    found = dict(op)
+    for where in ("at", "a", "b"):
+        if where in op and degrees:
+            spots = np.atleast_2d(op[where]).tolist()
+            spots = [(*turned(x, y, degrees), z) for x, y, z in spots]
+            found[where] = spots if where == "at" else spots[0]
+    return found
 
 
 def _told(op: dict) -> dict:
@@ -1893,20 +1918,11 @@ def take(name: str, out: Path) -> None:
         scene, turn, mirrored = SCENES[0]
         made, laid = shown_only(scene_parts(scene, turn + round_, mirrored), coplanar=True), []
     else:
-        made, laid = in_order(OPS)
+        made, laid = in_order(OPS, round_)
         made = shown_only(made)
     if name in MENDED:
         made = MENDED[name](name, made)
-    ground = [_told(op) for op in OPS if op["op"] == "ground"]
-    if round_:
-        for part in made if not SCENES else ():
-            part.at = np.array([(*turned(p[0], p[1], round_), p[2]) for p in part.at])
-        for op in laid + ground:
-            for where in ("at", "a", "b"):
-                if where in op:
-                    spots = np.atleast_2d(op[where])
-                    spots = [(*turned(x, y, round_), z) for x, y, z in spots.tolist()]
-                    op[where] = spots if where == "at" else spots[0]
+    ground = [_turned_about(_told(op), round_) for op in OPS if op["op"] == "ground"]
     faces = {
         "name": name,
         "lit": bool(SCENES),
