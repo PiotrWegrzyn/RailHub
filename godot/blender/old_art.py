@@ -16,7 +16,7 @@ x runs along the lit wall, y back from it and z up, as in Blender. The light and
 out (`undo_light`), as the new game has a sun of its own.
 
 What is caught of one building alone is said in `old/MODULE.py`, by the module that draws it: `@catches(function)` over what
-notes down (`note`) what that function draws, and `@mends(NAME, ...)` over what is given a building's faces once they are in
+notes down (`note`) what that function draws, `in_plane("front", function)` for one that draws in one plane round a place, and `@mends(NAME, ...)` over what is given a building's faces once they are in
 order and gives them back put right.
 """
 
@@ -26,6 +26,7 @@ import importlib
 import importlib.util
 import json
 import math
+import os
 import pkgutil
 import re
 import sys
@@ -35,6 +36,7 @@ from contextlib import contextmanager
 from functools import wraps
 from itertools import pairwise
 from pathlib import Path
+from types import ModuleType
 from typing import Self
 
 import numpy as np
@@ -129,6 +131,10 @@ def on_ground(x: float, y: float) -> Vec:
     return (a + b) / 2, (a - b) / 2, 0.0
 
 
+PLANES = [""]
+"""Which plane what is drawn stands in: that of the `front` walls or of the `side` ones, the `ground`, or across the view."""
+
+
 def _whole(c: float) -> bool:
     return isinstance(c, N) and abs(c.w - 1.0) < 1e-6
 
@@ -145,9 +151,14 @@ def place(x: float, y: float, upright: bool = True) -> tuple[Vec, bool]:
     u, v, z = known[0]
     px, py = shown(known[0])
     dx, dy = (float(x) - px) / M, (float(y) - py) / M
-    if upright:
-        return (u + dx / 2, v + dx / 2, z - dy), True
-    return (u + dx / 2 + dy, v + dx / 2 - dy, z), True
+    plane = PLANES[-1] if upright else "ground"
+    if plane == "ground":
+        return (u + dx / 2 + dy, v + dx / 2 - dy, z), True
+    if plane == "front":
+        return (u + dx, v, z + dx / 2 - dy), True
+    if plane == "side":
+        return (u, v + dx, z - dx / 2 - dy), True
+    return (u + dx / 2, v + dx / 2, z - dy), True
 
 
 def pinned(p: Sequence[float]) -> tuple[N, N]:
@@ -193,11 +204,21 @@ def note(kind: str, **what: object) -> None:
         return
     calls = _calls()
     if not any(SMOKE.search(KEPT[c].f_code.co_name) for c in calls):
+        if INSIDE:
+            what["inside"] = [*INSIDE, *what.get("inside", ())]
         OPS.append({"op": kind, "calls": calls, **what})
+
+
+INSIDE: list[np.ndarray] = []
+"""The outlines, in metres, that what is drawn now shows only inside of, as through a door."""
 
 
 def rgb(colour: Sequence[float]) -> list[int]:
     return [int(c) for c in colour[:3]]
+
+
+SHADES = {(62, 84, 40), (92, 74, 54), (96, 80, 60)}
+"""What the shade under a farm animal is painted in."""
 
 
 class Recorder(Painter):
@@ -206,6 +227,7 @@ class Recorder(Painter):
     def layer(self) -> Painter:
         other = super().layer()
         other.__class__ = Recorder
+        other.since = len(OPS)
         return other
 
     def polygon(self, points, fill, outline=None):
@@ -225,6 +247,12 @@ class Recorder(Painter):
             super().line(points, fill)
 
     def _blot(self, left, top, right, bottom, fill) -> None:
+        if tuple(fill[:3]) in SHADES and sys._getframe(2).f_code.co_name in (
+            "_cow",
+            "_pig",
+            "_hen",
+        ):
+            return
         (a, known), (b, _) = place(left, top), place(right, bottom)
         middle = [(c + d) / 2 for c, d in zip(a, b, strict=True)]
         half = abs(float(right) - float(left)) / (2 * ROUND * M)
@@ -324,6 +352,32 @@ def catches(original: Callable) -> Callable:
         return noted
 
     return mark
+
+
+def in_plane(plane: str, *originals: Callable) -> None:
+    """Says that what these functions draw round a place stands in one plane through it: that of the `front` walls or of the
+    `side` ones, or the `ground`."""
+
+    def standing(original: Callable) -> Callable:
+        @wraps(original)
+        def drawn(*args: object, **kwargs: object) -> object:
+            PLANES.append(plane)
+            try:
+                return original(*args, **kwargs)
+            finally:
+                PLANES.pop()
+
+        return drawn
+
+    for original in originals:
+        CAUGHT[original] = standing(original)
+
+
+@catches(parts._legs)
+def _legs(p, x, y, half, low, m, colour) -> None:
+    for dx, dy in ((-0.78, -0.12), (0.62, -0.12), (-0.62, 0.12), (0.78, 0.12)):
+        u, v, z = place(x + dx * half, y + dy * m, upright=False)[0]
+        note("bar", a=(u, v, z), b=(u, v, z + low / M), wide=0.13 * m / M, rgb=rgb(colour))
 
 
 @catches(parts._bar)
@@ -446,14 +500,30 @@ def _nothing(*args: object, **kwargs: object) -> None:
     """Shade and stains are the new sun's and the new ground's business."""
 
 
+SEEN_THROUGH = arms_and_rails._seen_through
+
+
 @contextmanager
 def _seen_through(p: Painter, window: list) -> Iterator[None]:
-    """What is drawn in here stands behind an opening of the wall. The ground of the map has no openings, so what lies in a pit
-    is brought up over it instead."""
-    mouth = [place(*q)[0] for q in window]
-    if max(z for _, _, z in mouth) > 0.3:
-        note("hole", at=mouth, rgb=[0, 0, 0])
-    yield
+    """What is drawn in here stands behind an opening of the wall and shows only through it. The ground of the map has no
+    openings, so what lies in a pit is brought up over it instead."""
+    mouth = np.array([place(*q)[0] for q in window])
+    if mouth[:, 2].max() > 0.3:
+        note("hole", at=mouth.tolist(), rgb=[0, 0, 0])
+    INSIDE.append(mouth)
+    try:
+        with SEEN_THROUGH(p, window):
+            yield
+    finally:
+        INSIDE.pop()
+
+
+def cut_to(layer: Recorder, outline: list) -> None:
+    """Keeps of what was drawn on a layer only what lies inside an outline of the picture: for drawings that lay a layer over
+    the rest through a mask of their own."""
+    mouth = np.array([place(*q)[0] for q in outline])
+    for op in OPS[layer.since :]:
+        op["inside"] = [mouth, *op.get("inside", ())]
 
 
 for unwanted in (
@@ -478,7 +548,7 @@ def _lay_ground(p, f, shape, surface, **how) -> None:
 def _lay(p, points, surface, **how) -> None:
     note(
         "ground",
-        at=[place(*q)[0] for q in points],
+        at=[place(*q, upright=False)[0] for q in points],
         surface=surface if isinstance(surface, str) else getattr(surface, "__name__", "earth"),
         kerb=bool(how.get("kerb")),
     )
@@ -601,6 +671,15 @@ def mends(*names: str) -> Callable:
     return mark
 
 
+STANDS: dict[str, float] = {}
+"""How far round a building is turned as a whole, in degrees, where it is laid out along the sides of its cell."""
+
+
+def stands(*names: str, turned: float) -> None:
+    """Has buildings stand turned so far against the clock, once their faces are in order."""
+    STANDS.update(dict.fromkeys(names, turned))
+
+
 def catch_all() -> None:
     sys.modules.setdefault("old_art", sys.modules[__name__])
     for path in sorted(OWN.glob("*.py")):
@@ -640,7 +719,7 @@ def _lit(scene: lit_scene.Scene, heading: float, mirrored: bool = False) -> None
 
 def _not_painted(lighting: None, part: object, stand: tuple[int, int] = (0, 0)) -> painter.Sprite:
     """What stands in for a scene's picture, which nobody needs once the scene itself is caught."""
-    return painter.Sprite(Image.new("RGBA", (4, 4), (0, 0, 0, 0)), (2, 2))
+    return painter.Sprite(Image.new("RGBA", (4, 4), (90, 90, 90, 255)), (2, 2))
 
 
 def _model_drawn(original: Callable) -> Callable:
@@ -662,6 +741,8 @@ DOT = 0.07
 THIN = 0.075
 """A bar thinner than this, or a blot smaller, shows only up close."""
 OFF = 0.006
+LOW = 0.35
+"""Up to how high, in metres, what lies on the ground reaches, as a track or a puddle."""
 """How far one thing laid on another stands off it, in metres."""
 
 
@@ -868,8 +949,14 @@ def roofing(rgb_: Sequence[float]) -> str:
     return "tiles" if r > 1.45 * b and r > 90 else "slates"
 
 
+TAKES_MADE = True
+"""Whether `note("made", parts=...)` takes faces ready made; the kits in `old/` ask."""
+
+
 def parts_of(op: dict) -> list[Part]:
     kind, colour = op["op"], op.get("rgb")
+    if kind == "made":
+        return [Part(q.at.copy(), q.rgb, q.finish, q.fine, q.soft, q.uv, q.n) for q in op["parts"]]
     if kind == "poly":
         at = np.array(op["at"])
         n = newell(at)
@@ -999,6 +1086,8 @@ class Drawn:
         )
         for more in op.get("more", ()):
             self.first += parts_of(more)
+        for outline in op.get("inside", ()):
+            self.first = [q for part in self.first for q in seen_inside(part, outline)]
         self.lift = 0.0
         self.back = 0.0
         points = (
@@ -1008,6 +1097,8 @@ class Drawn:
         )
         self.low, self.high = points.min(axis=0), points.max(axis=0)
         self.flat = op["op"] in ("poly", "tiles", "hole", "ground") or len(self.first) == 1
+        self.lies = bool(self.high[2] < LOW)
+        """Whether it lies on the ground, where nothing that stands can hide behind it."""
 
     @property
     def opens(self) -> bool:
@@ -1016,7 +1107,8 @@ class Drawn:
             return False
         r, g, b = self.op["rgb"]
         sides = np.sort(self.high - self.low)
-        return self.flat and 0.3 * r + 0.59 * g + 0.11 * b < 112 and sides[1] > 0.7
+        upright = bool(self.first) and abs(self.first[0].n[2]) < 0.3
+        return self.flat and upright and 0.3 * r + 0.59 * g + 0.11 * b < 112 and sides[1] > 0.7
 
 
 def _tree(drawn: list[Drawn]) -> Thing:
@@ -1040,6 +1132,10 @@ class Orderer:
 
     def __init__(self, drawn: list[Drawn]) -> None:
         self.drawn = drawn
+        self.lying = np.array([one.lies for one in drawn] + [True])
+        """What lies on the ground, by its number, and at last the bare ground: only over that does what lies there go."""
+        self.alone: dict[int, Depths | None] = {}
+        """What each thing shows by itself, as nothing that is brought forward changes that."""
         self.changed = False
         self.far: list[tuple[float, int, str]] = []
 
@@ -1091,25 +1187,39 @@ class Orderer:
 
     def one(self, one: Drawn) -> Depths | None:
         """What a single caught thing shows by itself."""
-        faces = [part for part in one.first if part.n @ TOWARDS > 1e-3]
-        if not faces:
+        if one.number not in self.alone:
+            self.alone[one.number] = self._alone(one)
+        own = self.alone[one.number]
+        if own is None:
             return None
-        own = self._sheet(np.concatenate([part.at for part in faces]))
-        for part in faces:
-            covered = own.cover(part.at)
+        own.near = np.full_like(own.front, -np.inf) if one.hole else own.front - one.back
+        own.open = np.isfinite(own.front) & bool(one.hole or one.back)
+        return own
+
+    def _alone(self, one: Drawn) -> Depths | None:
+        seen = [part.at for part in one.first if part.n @ TOWARDS > 1e-3]
+        if one.op["op"] == "ball" and len(one.first) > 1:
+            # a ball is as good as a disc before it
+            middle, r = np.array(one.op["at"]), max(one.op["r"], 0.7 * one.op["rise"])
+            turns = np.linspace(0, 2 * math.pi, 11)[:-1]
+            flat = np.cos(turns)[:, None] * ACROSS * one.op["r"] + np.sin(turns)[:, None] * UP * r
+            seen = [middle + TOWARDS * 0.8 * r + flat]
+        if not seen:
+            return None
+        own = self._sheet(np.concatenate(seen))
+        for at in seen:
+            covered = own.cover(at)
             if covered:
                 where, depth = covered
                 own.front[where] = np.maximum(own.front[where], depth)
                 own.who[where] = one.number
-        own.near = own.front - one.back
-        if one.hole:
-            own.near = np.full_like(own.front, -np.inf)
-        own.open = np.isfinite(own.front) & bool(one.hole or one.back)
         return own
 
     def lay(self, things: list[Drawn], own: Depths | None, sheet: Depths) -> None:
         if own is None:
             return
+        if len(things) == 1 and self._flattened(things[0], sheet):
+            own = self.one(things[0])
         x0, y0 = np.maximum(own.low - sheet.low, 0)
         a, b = np.maximum(sheet.low - own.low, 0)
         high = min(own.near.shape[0] - b, sheet.near.shape[0] - y0)
@@ -1121,6 +1231,8 @@ class Orderer:
         there = sheet.near[room]
         seen = np.isfinite(front)
         both = seen & np.isfinite(there)
+        if all(one.lies for one in things):
+            both &= self.lying[sheet.who[room]]
         lift = 0.0
         if both.any():
             gaps = there[both] - front[both]
@@ -1147,8 +1259,37 @@ class Orderer:
         sheet.open[room][opened] = True
         nearer = seen & (near + lift >= there - 1e-6)
         there[nearer] = near[nearer] + lift
-        sheet.front[room][nearer] = front[nearer] + lift
+        # what shows through an opening leaves its mouth where that was painted
+        mouth = sheet.open[room] & ~opened & (sheet.front[room] > front + lift)
+        painted = nearer & ~mouth
+        sheet.front[room][painted] = front[painted] + lift
         sheet.who[room][nearer] = who[nearer]
+
+    def _flattened(self, one: Drawn, sheet: Depths) -> bool:
+        """Lays a round blot painted on a wall flat on it, as a clock's face or a round window: whether it was one."""
+        op = one.op
+        if op["op"] != "ball" or one.flat or op["r"] < 0.2:
+            return False
+        middle = np.array(op["at"], dtype=float)
+        col, row = np.floor(Depths.spots(middle[None])[0] - sheet.low).astype(int)
+        if not (0 <= row < sheet.near.shape[0] and 0 <= col < sheet.near.shape[1]):
+            return False
+        who = int(sheet.who[row, col])
+        if who < 0 or abs(sheet.near[row, col] - middle @ TOWARDS) > 0.2:
+            return False
+        wall = self.drawn[who]
+        if not wall.flat or not wall.first or abs(wall.first[0].n[2]) > 0.3:
+            return False
+        n = wall.first[0].n
+        along = np.array([-n[1], n[0], 0.0]) / math.hypot(n[0], n[1])
+        wide = op["r"] * ROUND
+        high = math.sqrt(max((0.35 * wide) ** 2, op["rise"] ** 2 - wide**2 / 4))
+        turns = np.linspace(0, 2 * math.pi, 21 if wide > 0.5 else 13)[:-1]
+        ring = [middle + along * wide * math.cos(t) + (0, 0, high * math.sin(t)) for t in turns]
+        one.first = [Part(ring, op["rgb"], fine=wide < 0.12, out=n)]
+        one.flat, one.op = True, op | {"op": "poly", "at": ring}
+        self.alone.pop(one.number, None)
+        return True
 
     def _behind(self, gaps: np.ndarray, names: np.ndarray, things: list[Drawn]) -> float:
         """What to do about a thing drawn over what stands before it: it shows through an opening, or comes forward."""
@@ -1186,7 +1327,7 @@ class Orderer:
         return deep + OFF
 
 
-LOUD = [False]
+LOUD = [bool(os.environ.get("LOUD"))]
 
 
 def _runs(ops: list[dict]) -> list[dict]:
@@ -1195,6 +1336,9 @@ def _runs(ops: list[dict]) -> list[dict]:
     for op in ops:
         last = found[-1] if found else None
         same = op["op"] in ("bar", "strip") and last and last["op"] == op["op"]
+        same = same and [id(o) for o in last.get("inside", ())] == [
+            id(o) for o in op.get("inside", ())
+        ]
         if same and all(last[k] == op[k] for k in ("calls", "rgb", "wide")):
             last.setdefault("more", []).append(op)
             continue
@@ -1205,8 +1349,11 @@ def _runs(ops: list[dict]) -> list[dict]:
 def in_order(ops: list[dict]) -> tuple[list[Part], list[dict]]:
     """Every face in its place, and what is laid tile by tile, each brought forward as far as what was drawn before it asks."""
     drawn = [Drawn(k, op) for k, op in enumerate(_runs(ops))]
+    _set_back(drawn)
     order = Orderer(drawn)
     order.run()
+    unseen = _poking_out(drawn)
+    drawn = [one for one in drawn if one.number not in unseen]
     made: list[Part] = []
     laid: list[dict] = []
     opened = 0
@@ -1219,14 +1366,11 @@ def in_order(ops: list[dict]) -> tuple[list[Part], list[dict]]:
         if one.hole:
             continue
         if one.op["op"] == "tiles":
-            if one.first[0].n @ TOWARDS > 0:
-                laid.append(
-                    {k: v for k, v in one.op.items() if k != "calls"}
-                    | {"at": (one.first[0].at + move).tolist()}
-                )
+            if one.first and one.first[0].n @ TOWARDS > 0:
+                laid.append(_told(one.op) | {"at": (one.first[0].at + move).tolist()})
             continue
         if one.op["op"] == "caps":
-            laid.append({k: v for k, v in one.op.items() if k != "calls"})
+            laid.append(_told(one.op))
             continue
         if one.op["op"] == "ground":
             continue
@@ -1245,6 +1389,79 @@ def in_order(ops: list[dict]) -> tuple[list[Part], list[dict]]:
         "; ".join(f"{who} {len(v)}x {max(v):.1f}" for who, v in ranked[:7]),
     )
     return made, laid
+
+
+def _set_back(drawn: list[Drawn]) -> None:
+    """Sets the dark that is painted over an opening before anything is drawn inside of it back behind all of that."""
+    for k, one in enumerate(drawn):
+        if not one.hole:
+            continue
+        mouth = np.array(one.op["at"])
+        level, n = mouth[0], newell(mouth)
+        for plate in drawn[max(0, k - 4) : k]:
+            at = plate.op.get("at")
+            if plate.op["op"] != "poly" or len(at) != len(mouth) or np.abs(at - mouth).max() > 0.05:
+                continue
+            deep = [0.6]
+            for other in drawn[k + 1 :]:
+                outlines = other.op.get("inside", ())
+                if any(o.shape == mouth.shape and np.allclose(o, mouth) for o in outlines):
+                    deep += [((level - p.at) @ n / (n @ TOWARDS)).max() for p in other.first]
+                elif deep[1:]:
+                    break
+            plate.back = max(deep) + 0.12
+
+
+def _told(op: dict) -> dict:
+    """What of something caught `build_old.py` needs to know."""
+    return {k: v for k, v in op.items() if k not in ("calls", "inside")}
+
+
+def _poking_out(drawn: list[Drawn]) -> set[int]:
+    """The things the old picture hid behind what it drew later that would show all the same, as a moulding through the eaves
+    over it, by their numbers."""
+    faces = [
+        (one.number, part.at + TOWARDS * (one.lift - one.back))
+        for one in drawn
+        if not one.hole
+        for part in one.first
+        if part.n @ TOWARDS > 1e-3
+    ]
+    if not faces:
+        return set()
+    sheet = Orderer._sheet(np.concatenate([at for _, at in faces]))
+    painted = sheet.who.copy()
+    for number, at in faces:
+        covered = sheet.cover(at)
+        if covered is None:
+            continue
+        where, depth = covered
+        painted[where] = number
+        nearer = depth >= sheet.near[where] - 1e-6
+        rows, cols = where
+        sheet.near[rows[nearer], cols[nearer]] = depth[nearer]
+        sheet.who[rows[nearer], cols[nearer]] = number
+    most = len(drawn) + 1
+    was = np.bincount(painted[painted >= 0], minlength=most)
+    now = np.bincount(sheet.who[sheet.who >= 0], minlength=most)
+    if LOUD[0]:
+        for one in drawn:
+            k = one.number
+            if was[k] > 40 and now[k] < 0.5 * was[k]:
+                print(
+                    "      hidden",
+                    _who(one.op["calls"]),
+                    one.op["op"],
+                    one.op.get("rgb"),
+                    was[k],
+                    "->",
+                    now[k],
+                )
+    return {
+        one.number
+        for one in drawn
+        if now[one.number] > 6 and was[one.number] < 0.03 * now[one.number]
+    }
 
 
 def _who(calls: tuple[int, ...]) -> str:
@@ -1313,6 +1530,22 @@ def halves(points: np.ndarray, a: np.ndarray, side: np.ndarray) -> tuple[np.ndar
     out = np.array(out) if len(out) > 2 and max(off) > 1e-4 else np.empty((0, 3))
     back = np.array(back) if len(back) > 2 and min(off) < -1e-4 or flat < 1e-4 else np.empty((0, 3))
     return out, back
+
+
+def seen_inside(face: Part, outline: np.ndarray) -> list[Part]:
+    """What of a flat convex face shows inside a convex outline that stands anywhere before or behind it."""
+    middle = outline.mean(axis=0)
+    left = face.at
+    for a, b in zip(outline, np.roll(outline, -1, axis=0), strict=True):
+        side = np.cross(TOWARDS, b - a)
+        long = np.linalg.norm(side)
+        if long < 1e-6:
+            continue
+        side /= long if (middle - a) @ side > 0 else -long
+        left, _ = halves(left, a, side)
+        if len(left) < 3:
+            return []
+    return [face if left is face.at else _like(face, left)]
 
 
 def _like(face: Part, points: np.ndarray) -> Part:
@@ -1392,8 +1625,9 @@ def _covered(at, out, s, t, size, paint, flags, frame) -> list[Part]:
     how = {"fine": small, "out": out}
     if flags & CLEAR:
         return [Part(at, (190, 208, 218), "pane", **how)]
-    if stuff in ("WINDOW", "LATTICE", "GLAZED") and len(at) == 4:
-        return _window_parts(at, out, size, paint, frame, small)
+    if stuff in ("WINDOW", "LATTICE", "GLAZED"):
+        square = len(at) == 4
+        return (_window_parts if square else _arched_parts)(at, out, size, paint, frame, small)
     if stuff in STUFFS:
         finish, spans = STUFFS[stuff]
         wide, high = spans(paint.wide, paint.high)
@@ -1466,6 +1700,47 @@ def _window_parts(at, out, size, paint, frame, small) -> list[Part]:
                     fine=True,
                 )
             )
+    return face
+
+
+def _arched_parts(at, out, size, paint, frame, small) -> list[Part]:
+    """A window whose head is no straight one: the same frame, glass and bars cut to its outline."""
+    _, along, up = frame
+    face = [Part(at, paint.colour, "matte", fine=small, out=out)]
+    s, t = at @ along, at @ up
+    w, h = np.ptp(s), np.ptp(t)
+    if min(w, h) < 0.2 or bends_in(at, newell(at)):
+        return face
+    middle = (at.max(axis=0) + at.min(axis=0)) / 2
+    edge = min(0.07, 0.16 * min(w, h))
+    glass = middle + (at - middle) @ np.outer(along, along) * (1 - 2 * edge / w)
+    glass = glass + (at - middle) @ np.outer(up, up) * (1 - 2 * edge / h)
+    roof = paint.stuff.name == "GLAZED"
+    shade = (150, 178, 188) if roof else GLASS_RGB
+
+    def between(points, way, lo, hi):
+        """What of the glass lies between two levels along `way`, measured from its middle."""
+        points, _ = halves(points, middle + way * lo, way)
+        return halves(points, middle + way * hi, -way)[0] if len(points) > 2 else points
+
+    def patch(points, rgb_, off, finish="matte", fine=False):
+        if len(points) > 2:
+            face.append(Part(points + out * off, rgb_, finish, fine=fine, out=out))
+
+    line = h * 0.05
+    patch(between(glass, up, -h, line), [c * 0.86 for c in shade], 0.006, "glass", small)
+    patch(between(glass, up, line, h), [min(255, c * 1.22) for c in shade], 0.006, "glass", small)
+    if roof:
+        across, rows = round(w / (paint.wide or 0.62)), round(h / (paint.high or 1.7))
+    else:
+        across, rows = round(paint.wide), round(paint.high)
+    half = 0.03 if roof else 0.026
+    for k in range(1, max(1, across)):
+        spot = w * (k / across - 0.5)
+        patch(between(glass, along, spot - half, spot + half), paint.colour, 0.012, fine=not roof)
+    for k in range(1, max(1, rows)):
+        spot = h * (k / rows - 0.5)
+        patch(between(glass, up, spot - half, spot + half), paint.colour, 0.013, fine=True)
     return face
 
 
@@ -1565,6 +1840,17 @@ def take(name: str, out: Path) -> None:
         made = shown_only(made)
     if name in MENDED:
         made = MENDED[name](name, made)
+    ground = [_told(op) for op in OPS if op["op"] == "ground"]
+    if name in STANDS:
+        round_ = STANDS[name]
+        for part in made:
+            part.at = np.array([(*turned(p[0], p[1], round_), p[2]) for p in part.at])
+        for op in laid + ground:
+            for where in ("at", "a", "b"):
+                if where in op:
+                    spots = np.atleast_2d(op[where])
+                    spots = [(*turned(x, y, round_), z) for x, y, z in spots.tolist()]
+                    op[where] = spots if where == "at" else spots[0]
     faces = {
         "name": name,
         "lit": bool(SCENES),
@@ -1581,9 +1867,7 @@ def take(name: str, out: Path) -> None:
             for part in made
         ],
         "laid": laid,
-        "ground": [
-            {k: v for k, v in op.items() if k != "calls"} for op in OPS if op["op"] == "ground"
-        ],
+        "ground": ground,
     }
     (out / f"{name}.json").write_text(json.dumps(faces))
     guessed = sum(not op.get("known", True) for op in OPS)
