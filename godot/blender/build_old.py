@@ -172,7 +172,33 @@ def shaded(rgb: tuple, k: float) -> tuple:
     return tuple(min(255.0, c * k) for c in rgb)
 
 
+OVER_GROUND = 0.06
+"""How high everything stands, so that a yard lies over the paving of a town and what lies in the yard over that."""
+
+
+def fills_cell(at: list[Vector]) -> bool:
+    """Whether a yard reaches out to all six sides of its cell, which it then keeps to, wherever its works stands."""
+    ways = [
+        Vector((math.cos(math.radians(60 * k)), math.sin(math.radians(60 * k)), 0))
+        for k in range(6)
+    ]
+    return min(max(p.dot(way) for p in at) for way in ways) > 24.0
+
+
 def faces_of(old: dict) -> list[Face]:
+    found = _faces_of(old)
+    x, y = old.get("shift", (0.0, 0.0))
+    move, still = Vector((x, y, 0.0)), Vector((0.0, 0.0, 0.0))
+    for face in found:
+        by = still if face.ground and fills_cell(face.at) else move
+        up = Vector((0.0, 0.0, 0.0 if face.ground else OVER_GROUND))
+        face.at = [p + by + up for p in face.at]
+        if face.uv and face.ground:
+            face.uv = by_place(face.at, face.finish)
+    return found
+
+
+def _faces_of(old: dict) -> list[Face]:
     found = []
     for f in old["faces"]:
         finish = f["finish"]
@@ -236,7 +262,7 @@ def yard(ground: dict, number: int) -> Face:
         at.reverse()
     if not ground.get("kerb"):
         at = frayed(at, number)
-    at = [Vector((p.x, p.y, max(p.z, 0.0) + 0.02 + 0.002 * number)) for p in at]
+    at = [Vector((p.x, p.y, 0.042 + 0.0012 * min(number, 14))) for p in at]
     face = Face(at, colour, finish, uv=by_place(at, finish), shades=False)
     face.ground = True
     return face
