@@ -250,7 +250,7 @@ func _sow(cell: Vector2i, kind: String) -> void:
 	if Models.has(field.stead):
 		_model(cell, kind, field.stead, where * Transform3D(way, stead))
 	if kind == ORCHARD:
-		var turned := way * Vector3(stead.x - STEAD_AT.x, 0.0, 0.0)
+		var turned := stead - way * STEAD_AT
 		things[cell] = MapOrchard.things(look % MapOrchard.many(), made.lands, land.centres[i], Vector2(turned.x, turned.z), func(spot: Vector2) -> bool: return _clear_of_all(i, spot, lines))
 	if field.stead == "farmstead_wheat":
 		put(cell, MapWheat.yard(), where * Transform3D(way, stead), MapLayers.BODIES, false)

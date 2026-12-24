@@ -11,6 +11,10 @@ const MIDDLE := Vector2(37.0, 31.5)
 const FENCE := 52
 ## Where the yard ends in it and the trees begin, how far trees keep inside their field, and how far the rest does.
 const YARD := 29.0
+## The kitchen garden begins so far along the yard, and stands so much nearer to the fruit store than in a square cell, whose
+## corner it fills.
+const GARDEN := 56.0
+const NEARER := 4.4
 const TREES_INSIDE := 1.07
 const THINGS_INSIDE := 1.04
 ## To how many degrees what stands there is turned, as every way it is turned takes a picture of its own.
@@ -53,7 +57,7 @@ static func trees(look: int, lands: Array[PackedVector2Array]) -> Array:
 static func things(look: int, lands: Array[PackedVector2Array], middle: Vector2, aside: Vector2, free: Callable) -> Dictionary:
 	var found := {}
 	for one: Array in _looks[look].things.slice(FENCE):
-		var spot := _spot(one[1], one[2])
+		var spot := _spot(one[1] - (NEARER if one[1] > GARDEN and one[2] < YARD else 0.0), one[2])
 		if one[2] < YARD:
 			spot += aside
 			if not free.call(spot):
