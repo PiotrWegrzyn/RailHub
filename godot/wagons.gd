@@ -38,7 +38,7 @@ static func _wagon(name: String) -> Dictionary:
 		_window.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_window.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_window.roughness = 0.06
-	var told: Dictionary = _told.get(name.trim_prefix("car_").trim_suffix("_empty"), {})
+	var told: Dictionary = _told.get(name.trim_prefix("car_").trim_suffix("_empty"), {}) if name.begins_with("car_") else {}
 	return {} if name.ends_with("_empty") and not told.get("empty", false) else told
 
 
