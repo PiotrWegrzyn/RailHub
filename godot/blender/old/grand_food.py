@@ -16,7 +16,7 @@ X, Y, Z = np.eye(3)
 def _barn_letters(p, x, y, length, depth, high) -> None:
     at = kit.ground(x, y)
     count = max(3, round(length / 2.4))
-    t0, t1 = (count - 2) / count + 0.02, 1.0 - 0.02 - 0.7 / count
+    t0, t1 = (count - 2) / count + 0.044, 1.0 - 0.008 - 0.7 / count
     left = at + X * (t0 - 0.5) * length - Y * (depth / 2 + 0.05)
     right = at + X * (t1 - 0.5) * length - Y * (depth / 2 + 0.05)
     z = high - 3.6
