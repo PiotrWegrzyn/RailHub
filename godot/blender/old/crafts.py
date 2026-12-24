@@ -14,13 +14,6 @@ X, Y, Z = np.eye(3)
 kit.sloping(crafts._weave_hanging)
 
 
-@o.catches(crafts._craft_mound)
-def _craft_mound(p, x, y, half, tall, colour) -> None:
-    lumps = [kit.shade(colour, k) for k in (0.86, 1.06, 0.94)]
-    r = half / kit.M / o.ROUND * 1.1
-    kit.made(kit.heap(kit.ground(x, y), r, tall / kit.M, colour, lumps, 0.13, 16, 3))
-
-
 @o.mends("potter")
 def _potter(name, parts):
     """The left leaf of its blue door, swung out from the wall."""
