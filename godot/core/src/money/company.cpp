@@ -279,14 +279,13 @@ void Company::begin(const Turn& turn) {
 }
 
 void Company::happen(const Turn& turn) {
-    const Growth& growth = game_.module<Growth>();
-    if (!growth.has_history()) return;
+    const int disbanded = game_.module<Growth>().disbanded();
     const std::string date = game_.clock.date_of(turn.months);
     const bool east = in_eastern_bloc(game_.land.bounds);
     for (const Event& event : events())
         if (turn.new_year() && event.war && event.year + event.years == turn.year)
             headlines_.push_back({date, "Peace", event.title + " is over, and the soldiers go home.",
-                                  {std::to_string(growth.disbanded()) + " military buildings pulled down"}, false});
+                                  {std::to_string(disbanded) + " military buildings pulled down"}, false});
     for (const Event& event : events())
         if (event.year == turn.year && event.month == turn.month && (east || !event.east_only))
             headlines_.push_back({date, event.title, event.story, event.changes(), event.big});

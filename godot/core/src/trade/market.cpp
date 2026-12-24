@@ -161,12 +161,14 @@ void Market::lay_out_after(const Rows& before, const Constructions& built, const
 }
 
 void Market::hold_back_new() {
+    By<BuildingKind, bool> knows(false);  // whether any of a kind traded last month
+    for (const Group& group : groups) knows[group.kind] |= group.traded;
     for (std::size_t first = 0, last = 0; first < groups.size(); first = last) {
         bool traded = false;
         while (last < groups.size() && groups[last].spot == groups[first].spot) traded |= groups[last++].traded;
         for (std::size_t g = first; g < last; ++g)
             for (int i = groups[g].wants.first; !groups[g].traded && i < groups[g].wants.last; ++i)
-                wants[i].wanted = traded ? 0.0 : Want().wanted;
+                wants[i].wanted = traded && knows[groups[g].kind] ? 0.0 : Want().wanted;
     }
 }
 

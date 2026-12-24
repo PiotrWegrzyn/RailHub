@@ -259,23 +259,21 @@ void Growth::raise_buildings() {
 std::vector<Growth::Traded> Growth::traded() const {
     const Trade& trade = game_.module<Trade>();
     const Market& market = trade.market();
-    std::vector<BuildingKind> kinds = all_of<BuildingKind>();
-    std::ranges::sort(kinds, {}, place_of);
+    By<BuildingKind, std::optional<std::vector<Need>>> takes;
     std::vector<Traded> found;
-    for (const BuildingKind kind : kinds) {
-        if (market.of_kind[kind].empty()) continue;
-        const Recipe* recipe = recipe_of(kind);
-        const std::vector<Need> takes = recipe == nullptr ? std::vector<Need>() : trade.kinds().takes(kind, *recipe, year());
-        for (const int at : market.of_kind[kind]) {
-            const Group& group = market.groups[static_cast<std::size_t>(at)];
-            if (group.count == 0) continue;
-            const bool holds = std::ranges::any_of(takes, [&](Need need) {
-                const Want* want = market.want_of(group, need);
-                return want != nullptr && want->stock > 0;
-            });
-            found.push_back({grid().flat(group.cell), kind, group.satisfaction.value_or(0.0),
-                             group.satisfaction && *group.satisfaction <= 0 && !holds});
+    for (const Group& group : market.groups) {
+        if (group.count == 0) continue;
+        Traded& one = found.emplace_back(Traded{grid().flat(group.cell), group.kind, group.satisfaction.value_or(0.0)});
+        if (!group.satisfaction || *group.satisfaction > 0) continue;
+        std::optional<std::vector<Need>>& stocked = takes[group.kind];
+        if (!stocked) {
+            const Recipe* recipe = recipe_of(group.kind);
+            stocked = recipe == nullptr ? std::vector<Need>() : trade.kinds().takes(group.kind, *recipe, year());
         }
+        one.starving = std::ranges::none_of(*stocked, [&](Need need) {
+            const Want* want = market.want_of(group, need);
+            return want != nullptr && want->stock > 0;
+        });
     }
     return found;
 }
