@@ -52,7 +52,9 @@ def odds(growth: Growth) -> Iterator[tuple[str, dict[str, npt.NDArray[np.float64
 def told(start: Path, lines: list[str]) -> Iterator[dict[str, list[float]]]:
     """What the core answers for each of these lines, one after another."""
     calls = start.with_suffix(".calls")
-    calls.write_text("".join(json.dumps(["ask", "note_odds", {"line": one}]) + "\n" for one in lines))
+    calls.write_text(
+        "".join(json.dumps(["ask", "note_odds", {"line": one}]) + "\n" for one in lines)
+    )
     with subprocess.Popen(
         [RAILCORE, start, "--each", calls], stdout=subprocess.PIPE, text=True
     ) as core:
@@ -102,7 +104,9 @@ def main() -> None:
                 print(f"{line}: {name} parts in {apart.size} cells")
                 for flat in apart[:SHOWN].tolist():
                     row, col = divmod(flat, growth.grid.cols)
-                    print(f"    {row}|{col}: {here[flat]:.17g} in Python, {there[flat]:.17g} in the core")
+                    print(
+                        f"    {row}|{col}: {here[flat]:.17g} in Python, {there[flat]:.17g} in the core"
+                    )
     if wrong:
         sys.exit(1)
     print(f"{len(ours)} lines the same in {cells} cells, {time.time() - began:.0f} s")

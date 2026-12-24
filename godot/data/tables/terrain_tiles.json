@@ -1,0 +1,8 @@
+{
+"TILE_SIZE":256,
+"ZOOM":6,
+"TILE_URL":"https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png",
+"OPEN_SEA_M":-100,
+"SOURCE":"Elevation: Mapzen terrain tiles on AWS Open Data, from SRTM, GMTED2010, ETOPO1, EU-DEM and others (github.com/tilezen/joerd/blob/master/docs/attribution.md)",
+"elevation_from_tiles":{"zoom":6,"margin_px":2}
+}
