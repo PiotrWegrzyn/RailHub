@@ -272,6 +272,7 @@ void write(const Value& value, GDExtensionUninitializedVariantPtr into) {
 struct RailCore {
     std::unique_ptr<rail::Game> game;
     std::unique_ptr<rail::NewGame> beginning;  // a new game while it is made
+    bool watched = false;                      // whether questions go to its map while that grows
     // What went wrong before, each said once: a window may ask the same every frame.
     std::set<std::string> told;
 
@@ -280,6 +281,7 @@ struct RailCore {
         godot.print_error("RailCore", trouble.c_str(), "RailCore", "godot/core", 0, false);
     }
     rail::Game& open() {
+        if (watched && beginning != nullptr && beginning->growing() != nullptr) return *beginning->growing();
         if (game == nullptr) throw rail::Wrong("No game is open");
         return *game;
     }
@@ -347,6 +349,12 @@ const std::vector<Method>& methods() {
              if (made.over()) core.game = made.take();
              if (told.at("over").truth() || !wrong.empty()) core.beginning.reset();
              return told;
+         }},
+        // Has every question and action go to the map that grows, for a picture of it, or to the game open again.
+        {"watch", {"growing"}, false, false,
+         [](RailCore& core, const Given& given) -> Value {
+             core.watched = given[0].truth();
+             return {};
          }},
         {"save", {}, false, true, [](RailCore& core, const Given&) -> Value { return core.open().save().json(); }},
         {"ask", {"name", "args"}, true, true,

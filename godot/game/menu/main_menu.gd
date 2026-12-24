@@ -17,7 +17,7 @@ const SoundControls := preload("../windows/sound_controls.gd")
 const PictureControls := preload("../windows/picture_controls.gd")
 const WaitingScreen := preload("../windows/waiting_screen.gd")
 
-## A new game was chosen: {map, seed, start_year, cash, difficulty}, the map by its title.
+## A new game was chosen: {map, seed, start_year, cash, difficulty, show_map_growing}, the map by its title.
 signal start_wanted(settings: Dictionary)
 ## The tutorial from a chapter on, counted from 0.
 signal tutorial_wanted(chapter: int)
@@ -35,7 +35,7 @@ const STRIDE := 10.0
 const HELD_FOR := 0.275
 const HELD_EVERY := 0.05
 ## What is chosen for a new game, which lasts while the program runs (menu.gd).
-const KEEPS: Array[String] = ["map", "seed_", "start_year", "difficulty", "cash", "unfolded"]
+const KEEPS: Array[String] = ["map", "seed_", "start_year", "difficulty", "cash", "show_map_growing", "unfolded"]
 
 var stage: Node
 var page := "main"
@@ -44,6 +44,7 @@ var seed_ := 0
 var start_year := 0
 var difficulty := "Normal"
 var cash := 0.0
+var show_map_growing := false
 var unfolded: Dictionary = {}
 var selected := ""
 var note := ""
@@ -257,7 +258,8 @@ func _map_note() -> String:
 
 
 func settings(on: String) -> Dictionary:
-	return {"map": on, "seed": seed_, "start_year": start_year, "cash": cash, "difficulty": difficulty}
+	return {"map": on, "seed": seed_, "start_year": start_year, "cash": cash, "difficulty": difficulty,
+		"show_map_growing": show_map_growing}
 
 
 func _build_new(ui: Rows, foot: Rows) -> void:
@@ -272,6 +274,8 @@ func _build_new(ui: Rows, foot: Rows) -> void:
 	ui.text(_map_note(), "muted", {"wrap": true})
 	ui.text("If you don't like any of these:")
 	ui.button("%s  Yolo! random map" % Icons.RANDOM, func() -> void: start_wanted.emit(settings(told.random_map)), {"fill": true})
+	ui.check("Show map generation", show_map_growing, func() -> void: show_map_growing = not show_map_growing)
+	ui.text("Shows the map as its towns grow; loading takes about half a minute longer.", "bronze", {"wrap": true})
 	ui.section("Difficulty")
 	var choices := ui.row({"gap": 14})
 	for each in told.difficulties:

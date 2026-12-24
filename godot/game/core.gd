@@ -42,6 +42,12 @@ static func grow(milliseconds: float) -> Dictionary:
 	return told
 
 
+## Has everything asked go to the map of the new game while it grows, or to the game that is open again.
+static func watch(growing: bool) -> void:
+	_core().watch(growing)
+	_land = {}
+
+
 static func save(path: String) -> String:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null or not file.store_string(_core().save()):

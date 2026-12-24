@@ -35,7 +35,8 @@ public:
     // What is being done, in the words of the waiting screen, and the year the map has come to.
     const std::string& says() const { return says_; }
     int year() const { return history_ ? history_->year() : 0; }
-    // The game, once it is over.
+    // The map as it grows, once it does; and the game, once it is over.
+    Game* growing() { return history_ ? &history_->game() : nullptr; }
     std::unique_ptr<Game> take() { return std::move(game_); }
 
 private:
