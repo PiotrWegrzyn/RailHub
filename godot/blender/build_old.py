@@ -22,6 +22,7 @@ from pathlib import Path
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
@@ -74,6 +75,8 @@ BLUE = (
     (238, 248, 255),
 )
 """The colours of fire and of burning gas from dim to bright, as they lie along `glow.png`, one above the other."""
+FADING = "_fading"
+"""After the name of what covers loose ground where the grass shows through it: at its rim, and all over where it is only trodden."""
 ROOFS = {
     "plain": "tiles",
     "pantile": "pantiles",
@@ -136,7 +139,9 @@ _paints: dict[tuple, tuple[float, float, float]] = {}
 def paint_of(rgb: tuple, finish: str) -> tuple[float, float, float]:
     key = (*rgb, finish)
     if key not in _paints:
-        light = COVERS[finish][2] if finish in COVERS else 1.0
+        light = (
+            COVERS[finish.removesuffix(FADING)][2] if finish.removesuffix(FADING) in COVERS else 1.0
+        )
         _paints[key] = tuple(linear(min(255.0, c / light)) for c in painted(rgb))
     return _paints[key]
 
@@ -147,7 +152,7 @@ def linear(c: float) -> float:
 
 
 class Face:
-    __slots__ = ("at", "fine", "finish", "ground", "rgb", "shades", "soft", "uv")
+    __slots__ = ("at", "bare", "fine", "finish", "ground", "rgb", "shades", "soft", "uv")
 
     def __init__(
         self, at, rgb, finish="matte", fine=False, soft=False, uv=None, shades=True
@@ -158,11 +163,13 @@ class Face:
         self.shades = shades
         """Whether it keeps the sky off what stands round it."""
         self.ground = False
+        self.bare = [1.0] * len(self.at)
+        """How much of the grass it hides at each corner."""
 
 
 def by_place(at: list[Vector], finish: str) -> list[tuple[float, float]]:
     """How a picture lies over a face by where that stands: level from the ground up on a wall, along whichever way it runs."""
-    wide, high, _ = COVERS[finish]
+    wide, high, _ = COVERS[finish.removesuffix(FADING)]
     out = normal(at)
     flat = abs(out.z) > 0.7
     along = Vector((1, 0, 0)) if flat else Vector((-out.y, out.x, 0.0)).normalized()
@@ -285,22 +292,59 @@ def caps(laid: dict) -> list[Face]:
 
 
 def yard(ground: dict, number: int) -> list[Face]:
-    """The ground of a yard, which goes into a mesh of its own. What is loose, or laid without a kerb, frays into the grass."""
+    """The ground of a yard, which goes into a mesh of its own. What is loose, or laid without a kerb, runs out into the grass."""
     finish, colour = SURFACES.get(ground["surface"], SURFACES["earth"])
     finish, colour = ground.get("finish", finish), ground.get("rgb", colour)
     at = [Vector(p) for p in ground["at"]]
     if normal(at).z < 0:
         at.reverse()
-    if not ground.get("kerb"):
-        at = frayed(at, number)
     high = 0.042 + 0.0012 * min(number, 14)
     found = []
-    for piece in uncrossed(at):
-        spots = [Vector((p.x, p.y, high)) for p in piece]
-        face = Face(spots, colour, finish, uv=by_place(spots, finish), shades=False)
-        face.ground = True
-        found.append(face)
+
+    def lay(points: list[Vector], bare: list[float]) -> None:
+        for piece in uncrossed(points) if len(points) > 4 else [points]:
+            spots = [Vector((p.x, p.y, high)) for p in piece]
+            seen = min(bare) < 1.0
+            face = Face(
+                spots, colour, finish + FADING * seen, uv=by_place(spots, finish), shades=False
+            )
+            face.ground = True
+            face.bare = bare if len(piece) == len(bare) else [bare[0]] * len(piece)
+            found.append(face)
+
+    if ground.get("kerb"):
+        lay(at, [1.0] * len(at))
+        return found
+    bare = ground.get("bare", 1.0)
+    inner, outer = rims(
+        at, number, 0.35 if finish in ("setts", "flags", "concrete", "asphalt") else 0.8
+    )
+    lay(inner, [bare] * len(inner))
+    for k in range(len(inner)):
+        n = (k + 1) % len(inner)
+        lay([outer[k], outer[n], inner[n], inner[k]], [0.0, 0.0, bare, bare])
     return found
+
+
+def rims(
+    at: list[Vector], seed: int, wide: float, step: float = 0.9
+) -> tuple[list[Vector], list[Vector]]:
+    """Where ground begins to thin out inside its outline, and where the last of it lies outside, each a ragged line."""
+    rng = random.Random(seed)
+    edges = [(p, q) for p, q in zip(at, at[1:] + at[:1], strict=True) if (p - q).length > 1e-6]
+    round_ = sum((q - p).length for p, q in edges)
+    area = abs(sum(p.x * q.y - q.x * p.y for p, q in edges)) / 2
+    wide = min(wide, 0.8 * area / round_)
+    outs = [Vector((q.y - p.y, p.x - q.x, 0.0)).normalized() for p, q in edges]
+    inner, outer = [], []
+    for k, (p, q) in enumerate(edges):
+        many = max(1, round((q - p).length / step))
+        for j in range(many):
+            out = outs[k] if j else (outs[k - 1] + outs[k]).normalized() * 1.1
+            spot = p.lerp(q, j / many)
+            inner.append(spot - out * wide * rng.uniform(0.6, 1.0))
+            outer.append(spot + out * wide * rng.uniform(0.3, 1.0))
+    return inner, outer
 
 
 def uncrossed(at: list[Vector]) -> list[list[Vector]]:
@@ -320,22 +364,6 @@ def uncrossed(at: list[Vector]) -> list[list[Vector]]:
     flat = [Vector((p.x, p.y)) for p in at]
     verts, _, faces, *_ = delaunay_2d_cdt(flat, [], [list(range(n))], 1, 1e-4)
     return [[Vector((verts[k].x, verts[k].y, high)) for k in face] for face in faces]
-
-
-def frayed(at: list[Vector], seed: int, step: float = 0.9, far: float = 0.42) -> list[Vector]:
-    rng = random.Random(seed)
-    found = []
-    for p, q in zip(at, at[1:] + at[:1], strict=True):
-        long = (q - p).length
-        if long < 1e-6:
-            continue
-        out = Vector((q.y - p.y, p.x - q.x, 0.0)) / long
-        n = max(1, round(long / step))
-        found += [
-            p.lerp(q, k / n) + out * rng.uniform(-far, far) * (0.4 if k == 0 else 1.0)
-            for k in range(n)
-        ]
-    return found
 
 
 # Light that gets in nowhere -------------------------------------------------------------------------
@@ -462,7 +490,7 @@ def mesh_of(name: str, faces: list[Face], sky: Sky) -> None:
                 # looked at from a little inside the face: its very corner may lie in a pilaster or another wall
                 far = (middle - p).length
                 light = sky.open(p.lerp(middle, min(0.4, 0.35 / far) if far else 0.0), way) ** SHUT
-            colours += [c * light for c in rgb] + [1.0]
+            colours += [c * light for c in rgb] + [face.bare[k]]
             uvs += face.uv[k] if face.uv else (0.0, 0.0)
     mesh.from_pydata(points, [], polys)
     for finish in finishes:
@@ -492,29 +520,119 @@ def mesh_of(name: str, faces: list[Face], sky: Sky) -> None:
     bpy.context.collection.objects.link(bpy.data.objects.new(name, mesh))
 
 
-def share_textures(path: Path) -> None:
+def cover_of(m: dict) -> str:
+    return m["name"].removeprefix("old_").removesuffix(FADING)
+
+
+def share_textures(model: dict) -> None:
     """Points every covered finish at the picture all models share."""
+    pictured = {*COVERS, "glow"}
+    used = [m for m in model.get("materials", []) if cover_of(m) in pictured]
+    if not used:
+        return
+    model["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
+    model["images"] = [{"uri": TEXTURES.format(cover_of(m))} for m in used]
+    model["textures"] = [{"source": k, "sampler": 0} for k in range(len(used))]
+    for k, m in enumerate(used):
+        m["pbrMetallicRoughness"]["baseColorTexture"] = {"index": k}
+        if m["name"].endswith(FADING):
+            m["alphaMode"] = "BLEND"
+        if m["name"] == "old_glow":
+            m["emissiveTexture"] = m["pbrMetallicRoughness"].pop("baseColorTexture")
+            m["emissiveFactor"] = [1.0, 1.0, 1.0]
+            m["pbrMetallicRoughness"]["baseColorFactor"] = [0.0, 0.0, 0.0, 1.0]
+            m["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": GLOW}}
+            model.setdefault("extensionsUsed", []).append("KHR_materials_emissive_strength")
+
+
+FLOAT, BYTE = 5126, 5121
+
+
+def slimmed(model: dict, rest: bytes) -> bytes:
+    """The model's numbers with nothing in them that nobody sees, so that its file packs small: places to a millimetre, colours
+    in a byte each, as the game keeps them anyway, and where a picture lies only on what has one."""
+    pictured = {
+        k
+        for k, m in enumerate(model["materials"])
+        if "baseColorTexture" in str(m) or "emissiveTexture" in m
+    }
+    colours = set()
+    for mesh in model["meshes"]:
+        for piece in mesh["primitives"]:
+            if piece["material"] not in pictured:
+                piece["attributes"].pop("TEXCOORD_0", None)
+            colours.add(piece["attributes"]["COLOR_0"])
+    used = {
+        n
+        for mesh in model["meshes"]
+        for q in mesh["primitives"]
+        for n in (*q["attributes"].values(), q["indices"])
+    }
+    accessors, views, packed, moved = [], [], b"", {}
+    for n in sorted(used):
+        one = model["accessors"][n]
+        view = model["bufferViews"][one["bufferView"]]
+        start = view.get("byteOffset", 0) + one.get("byteOffset", 0)
+        parts = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[one["type"]]
+        size = np.dtype({FLOAT: "<f4", 5125: "<u4", 5123: "<u2", BYTE: "u1"}[one["componentType"]])
+        got = np.frombuffer(rest, size, one["count"] * parts, start).reshape(-1, parts)
+        if one["componentType"] == FLOAT:
+            got = np.round(got * 1024) / 1024
+        if n in colours:
+            got = got / {FLOAT: 1.0, 5123: 65535.0, BYTE: 255.0}[one["componentType"]]
+            if parts == 3:
+                got = np.c_[got, np.ones(len(got))]
+            got = np.clip(np.round(got * 255), 0, 255).astype("u1")
+            one |= {"type": "VEC4", "componentType": BYTE, "normalized": True}
+        elif one["componentType"] == FLOAT:
+            got = got.astype("<f4")
+        if "min" in one:
+            one["min"], one["max"] = got.min(axis=0).tolist(), got.max(axis=0).tolist()
+        moved[n] = len(accessors)
+        accessors.append(
+            {k: v for k, v in one.items() if k != "byteOffset"} | {"bufferView": len(views)}
+        )
+        raw = got.tobytes()
+        views.append(
+            {
+                "buffer": 0,
+                "byteOffset": len(packed),
+                "byteLength": len(raw),
+                "target": view.get("target", 34962),
+            }
+        )
+        packed += raw + b"\0" * (-len(raw) % 4)
+    for mesh in model["meshes"]:
+        for piece in mesh["primitives"]:
+            piece["attributes"] = {k: moved[n] for k, n in piece["attributes"].items()}
+            piece["indices"] = moved[piece["indices"]]
+    model["accessors"], model["bufferViews"], model["buffers"] = (
+        accessors,
+        views,
+        [{"byteLength": len(packed)}],
+    )
+    return packed
+
+
+def finish_file(path: Path) -> None:
     data = path.read_bytes()
     long = struct.unpack_from("<I", data, 12)[0]
-    model, rest = json.loads(data[20 : 20 + long]), data[20 + long :]
-    pictured = {*COVERS, "glow"}
-    used = [m for m in model.get("materials", []) if m["name"].removeprefix("old_") in pictured]
-    if used:
-        model["samplers"] = [{"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497}]
-        model["images"] = [{"uri": TEXTURES.format(m["name"].removeprefix("old_"))} for m in used]
-        model["textures"] = [{"source": k, "sampler": 0} for k in range(len(used))]
-        for k, m in enumerate(used):
-            m["pbrMetallicRoughness"]["baseColorTexture"] = {"index": k}
-            if m["name"] == "old_glow":
-                m["emissiveTexture"] = m["pbrMetallicRoughness"].pop("baseColorTexture")
-                m["emissiveFactor"] = [1.0, 1.0, 1.0]
-                m["pbrMetallicRoughness"]["baseColorFactor"] = [0.0, 0.0, 0.0, 1.0]
-                m["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": GLOW}}
-                model.setdefault("extensionsUsed", []).append("KHR_materials_emissive_strength")
+    model, rest = json.loads(data[20 : 20 + long]), data[28 + long :]
+    share_textures(model)
+    rest = slimmed(model, rest)
     head = json.dumps(model, separators=(",", ":")).encode()
     head += b" " * (-len(head) % 4)
-    size = 20 + len(head) + len(rest)
-    path.write_bytes(data[:8] + struct.pack("<II", size, len(head)) + data[16:20] + head + rest)
+    size = 28 + len(head) + len(rest)
+    parts = [
+        data[:8],
+        struct.pack("<II", size, len(head)),
+        b"JSON",
+        head,
+        struct.pack("<I", len(rest)),
+        b"BIN\0",
+        rest,
+    ]
+    path.write_bytes(b"".join(parts))
 
 
 def save(faces: list[Face], path: Path) -> str:
@@ -537,9 +655,13 @@ def save(faces: list[Face], path: Path) -> str:
     bpy.ops.object.select_all(action="SELECT")
     path.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(
-        filepath=str(path), export_format="GLB", use_selection=True, export_apply=True
+        filepath=str(path),
+        export_format="GLB",
+        use_selection=True,
+        export_apply=True,
+        export_vertex_color="ACTIVE",
     )
-    share_textures(path)
+    finish_file(path)
     spots = [p for face in faces for p in face.at]
     size = " x ".join(
         f"{max(p[i] for p in spots) - min(p[i] for p in spots):.1f}" for i in range(3)

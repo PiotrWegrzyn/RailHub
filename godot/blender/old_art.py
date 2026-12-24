@@ -1229,6 +1229,8 @@ class Orderer:
             return
         if len(things) == 1 and self._flattened(things[0], sheet):
             own = self.one(things[0])
+            if own is None:
+                return
         x0, y0 = np.maximum(own.low - sheet.low, 0)
         a, b = np.maximum(sheet.low - own.low, 0)
         high = min(own.near.shape[0] - b, sheet.near.shape[0] - y0)
