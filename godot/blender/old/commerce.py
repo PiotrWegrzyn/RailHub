@@ -72,6 +72,7 @@ def _jeweller(name, parts):
         part
         for part in parts
         if not (kit.like(part.rgb, commerce.SPARK) and part.at[:, 2].min() > 11.0)
+        and part.at[:, 1].max() < 10.0
     ]
     roof = max(
         (part for part in parts if part.n[2] > 0.9 and part.at[:, 2].min() > 10.5),
