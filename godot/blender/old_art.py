@@ -681,6 +681,10 @@ def stands(*names: str, turned: float) -> None:
     STANDS.update(dict.fromkeys(names, turned))
 
 
+TURNS_ON_MAP: set[str] = set()
+"""Lit scenes of which nothing is left out for being unseen, as the map stands them whichever way it needs, such as quays."""
+
+
 def catch_all() -> None:
     sys.modules.setdefault("old_art", sys.modules[__name__])
     for path in sorted(OWN.glob("*.py")):
@@ -1916,7 +1920,8 @@ def take(name: str, out: Path) -> None:
     round_ = STANDS.get(name, 0.0)
     if SCENES:
         scene, turn, mirrored = SCENES[0]
-        made, laid = shown_only(scene_parts(scene, turn + round_, mirrored), coplanar=True), []
+        found = scene_parts(scene, turn + round_, mirrored)
+        made, laid = found if name in TURNS_ON_MAP else shown_only(found, coplanar=True), []
     else:
         made, laid = in_order(OPS, round_)
         made = shown_only(made)
