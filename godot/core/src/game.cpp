@@ -74,6 +74,7 @@ void Game::begin_due(bool asking) {
         const Turn turn = {months, clock.year_of(months), months % 12};
         if (asking && std::any_of(modules_.begin(), modules_.end(), [&](const auto& one) { return one->waits(turn); })) return;
         due_.erase(due_.begin());
+        for (const auto& module : modules_) module->begins(turn);
         for (const auto& module : modules_) module->month(turn);
     }
 }
