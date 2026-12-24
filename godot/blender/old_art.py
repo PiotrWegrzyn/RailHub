@@ -1099,7 +1099,7 @@ class Drawn:
             else np.array([op.get("a", (0, 0, 0)), op.get("b", (0, 0, 0))])
         )
         self.low, self.high = points.min(axis=0), points.max(axis=0)
-        self.flat = op["op"] in ("poly", "tiles", "hole", "ground") or len(self.first) == 1
+        self.flat = op["op"] in ("poly", "tiles", "hole", "ground", "strip") or len(self.first) == 1
         self.lies = bool(self.high[2] < LOW)
         """Whether it lies on the ground, where nothing that stands can hide behind it."""
 
@@ -1126,6 +1126,12 @@ def _tree(drawn: list[Drawn]) -> Thing:
             known[path[:k]].grow(one.low, one.high)
         known[path].kids.append(one)
     return root
+
+
+def _reach(op: dict) -> float:
+    """How far something may be brought forward: not at all if it stands `still`, or up to so many metres."""
+    still = op.get("still")
+    return math.inf if not still else 0.0 if still is True else float(still)
 
 
 class Orderer:
@@ -1249,7 +1255,7 @@ class Orderer:
                     lift = float(np.quantile(level, 0.9)) + OFF
             elif len(level) > 0.08 * total:
                 lift = max(0.0, float(np.quantile(level, 0.97)) + OFF)
-        if all(one.op.get("still") for one in things):
+        if lift > min((_reach(one.op) for one in things), default=math.inf):
             lift = 0.0
         if lift:
             for one in things:
