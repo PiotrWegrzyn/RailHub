@@ -33,6 +33,8 @@ var share: Variant = null
 var progress := ""
 
 var _held: Control
+var _wall: Control
+var _year_line: Label
 var _card: PanelContainer
 var _work_line: Label
 var _progress_line: Label
@@ -60,11 +62,11 @@ func _ready() -> void:
 	_held.focus_mode = Control.FOCUS_ALL
 	add_child(_held)
 	_held.grab_focus()
-	var wall := Board.wood(0.0, 0.0, 0.0)
+	_wall = Board.wood(0.0, 0.0, 0.0)
 	for part in ["rim_width", "edge", "sunk"]:
-		wall.paint(part, 0.0)
-	wall.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_held.add_child(wall)
+		_wall.paint(part, 0.0)
+	_wall.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_held.add_child(_wall)
 	var middle := CenterContainer.new()
 	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_held.add_child(middle)
@@ -76,6 +78,8 @@ func _ready() -> void:
 	_card.add_child(lines)
 	_work_line = _line(lines, Look.HEAD, Palette.INK)
 	_progress_line = _line(lines, Look.BODY, Palette.MUTED)
+	_year_line = _line(lines, Look.BODY, Palette.INK)
+	_year_line.hide()
 	_bar = Bar.new()
 	_bar.custom_minimum_size.y = 12.0
 	lines.add_child(_bar)
@@ -84,6 +88,13 @@ func _ready() -> void:
 	_tip_line.custom_minimum_size.y = 42.0
 	put_version(_held)
 	_say()
+
+
+## Shows what is behind the screen, the map a new game had in a year, or with 0 the wood again.
+func show_behind(year: int) -> void:
+	_wall.visible = year == 0
+	_year_line.visible = year != 0
+	_year_line.text = "The map in %d" % year
 
 
 static func _line(into: Control, size: int, colour: Color) -> Label:

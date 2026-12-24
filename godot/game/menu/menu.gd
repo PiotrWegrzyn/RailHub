@@ -8,6 +8,7 @@ extends Node
 
 const MainMenu := preload("main_menu.gd")
 const Layout := preload("layout.gd")
+const Growing := preload("growing.gd")
 const WaitingScreen := preload("../windows/waiting_screen.gd")
 const Saves := preload("../windows/saves.gd")
 const Buildings := preload("../windows/buildings.gd")
@@ -26,6 +27,9 @@ const OPENS := Vector2(1280, 800)
 ## How much of the waiting bar is full once a new game's map is grown, and once the pictures and models are read.
 const GROWN := 0.3
 const READ := 0.5
+## With its map shown as it grows, from how many years to how many the map is looked at, and for how many seconds.
+const LOOKS_EVERY := 100
+const LOOKS_FOR := 1.0
 ## How much of a frame goes to growing a map, in milliseconds, the rest being for the waiting screen.
 const GROWS := 12.0
 
@@ -35,6 +39,7 @@ var menu: Control
 var _chosen := {}
 var _held: CanvasLayer
 var _layout: Node3D
+var _growing: Node3D
 var _picture: TextureRect
 var _waiting: CanvasLayer
 ## Goes up whenever what is on is put away, for what was waiting for it to know.
@@ -113,7 +118,7 @@ func _start(settings: Dictionary) -> void:
 			if each.title == settings.map:
 				key = each.key
 	Saves.begin_game()
-	_begin("", "", {"grows": settings.merged({"map": key}, true)}, random)
+	_begin("Setting up a new game" if settings.show_map_growing else "", "", {"grows": settings.merged({"map": key}, true)}, random)
 
 
 ## The tutorial from the first step of a chapter on, over the start made for it.
@@ -162,6 +167,10 @@ func _begin(doing: String, path: String, more: Dictionary, random_place := false
 		more.at = _biggest_town()
 	_put_away()
 	await _read(GAME)
+	if _growing != null:
+		_waiting.show_behind(0)
+		_growing.free()
+		_growing = null
 	game = (load(GAME) as PackedScene).instantiate()
 	game.flags = {"opened": true}.merged(more)
 	game.child_entered_tree.connect(_hear)
@@ -177,17 +186,42 @@ func _begin(doing: String, path: String, more: Dictionary, random_place := false
 	Core.act("pause", {"paused": stood})
 
 
-## Grows a new game a few years a frame; returns what went wrong, if anything.
+## Grows a new game a few years a frame, or a step at a time with its map shown every hundred years; returns what went
+## wrong, if anything.
 func _grow(settings: Dictionary) -> String:
 	Core.begin(settings)
+	var next: int = Told.words().new_game.years.history
 	while true:
-		var told := Core.grow(GROWS)
+		var told := Core.grow(0.0 if settings.show_map_growing else GROWS)
 		_waiting.progress = told.says
 		_waiting.share = GROWN * told.share
 		if told.over or told.wrong != "":
 			return told.wrong
-		await get_tree().process_frame
+		if settings.show_map_growing and told.year >= next:
+			await _show_growing(told.year)
+			next += LOOKS_EVERY
+		else:
+			await get_tree().process_frame
 	return ""
+
+
+## Shows the map as it has grown to a year.
+func _show_growing(year: int) -> void:
+	Core.watch(true)
+	if _growing == null:
+		_held.hide()
+		# work it began on other threads would hold up that of the map that grows
+		if _layout != null:
+			_layout.free()
+			_layout = null
+		_growing = Growing.new()
+		add_child(_growing)
+	_growing.process_mode = Node.PROCESS_MODE_INHERIT
+	await WaitingScreen.drawn(_growing)
+	_waiting.show_behind(year)
+	await get_tree().create_timer(LOOKS_FOR).timeout
+	_growing.process_mode = Node.PROCESS_MODE_DISABLED
+	Core.watch(false)
 
 
 ## Listens to the windows of the game in play, which are put up anew once land was bought.
@@ -227,9 +261,16 @@ func _read(path: String) -> void:
 func _give_up(wrong: String) -> void:
 	_waiting.queue_free()
 	_waiting = null
+	if _growing != null:
+		_growing.free()
+		_growing = null
 	for each in [game, _layout]:
 		if each != null:
 			each.process_mode = Node.PROCESS_MODE_INHERIT
+	if _held != null:
+		_held.show()
+		if _layout == null:
+			_run_layout()
 	if game != null:
 		game.parts.windows.open("saves", {"message": wrong, "failed": true})
 	else:
