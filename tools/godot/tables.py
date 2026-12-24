@@ -1,8 +1,8 @@
 """Writes every number and list the Python game's rules are made of into godot/data/tables/, a file
-for each module of railroads.sim, for railroads.land and for railroads.places: its constants in
-capitals, and its enums in their order. The enums also go into godot/core/src/names.gen.hpp, for the
-core to name goods, kinds and needs by. What the streets of towns go by is a file of its own
-(street_tables.py).
+for each module of railroads.sim and for those of railroads that set up a game and make its land
+(BESIDE_SIM): its constants in capitals, and its enums in their order. The enums of railroads.sim also
+go into godot/core/src/names.gen.hpp, for the core to name goods, kinds and needs by. What the streets
+of towns go by is a file of its own (street_tables.py).
 
     uv run python tools/godot/tables.py
 
@@ -14,6 +14,7 @@ import inspect
 import json
 import pkgutil
 import sys
+from collections.abc import Callable
 from enum import Enum, IntEnum
 from pathlib import Path
 from typing import Any
@@ -25,9 +26,8 @@ import street_tables  # noqa: E402
 from plain import NotPlain, plain  # noqa: E402
 from true_lengths import APART, model_ends  # noqa: E402
 
-import railroads.land  # noqa: E402
-import railroads.places  # noqa: E402
 import railroads.sim  # noqa: E402
+from railroads.mapgen import noise, start, strategies, terrain_tiles  # noqa: E402
 from railroads.sim.novelties import NOVELTIES, ByTown, Novelty  # noqa: E402
 from railroads.sim.track_rules import BRIDGES  # noqa: E402
 from railroads.sim.trains import ENGINE_LENGTHS, ENGINES, Train  # noqa: E402
@@ -36,6 +36,12 @@ from railroads.ui.pixel.train_scale import COUPLING, MODEL_METRES  # noqa: E402
 
 OUT = ROOT / "godot" / "data" / "tables"
 NAMES = ROOT / "godot" / "core" / "src" / "names.gen.hpp"
+BESIDE_SIM = [
+    *("land", "places", "maps", "newgame"),
+    *("mapgen.area", "mapgen.garrisons", "mapgen.noise", "mapgen.place_map", "mapgen.presets"),
+    *("mapgen.seeding", "mapgen.start", "mapgen.strategies", "mapgen.streams"),
+    *("mapgen.terrain_tiles", "mapgen.world", "mapgen.world_files"),
+]
 
 
 def own_names(module: object) -> set[str]:
@@ -64,9 +70,30 @@ def novelties() -> list[dict[str, object]]:
     ]
 
 
-# What Python works out as it is asked, put with the constants of its module.
+def defaults(*calls: Callable[..., object]) -> dict[str, object]:
+    """What each of these classes and functions takes when it is told nothing else, by its name."""
+    return {
+        call.__name__: {
+            name: plain(one.default)
+            for name, one in inspect.signature(call).parameters.items()
+            if one.default is not one.empty
+        }
+        for call in calls
+    }
+
+
+# What Python works out as it is asked or has as defaults, put with the constants of its module.
 WORKED_OUT = {
+    "noise": defaults(noise.fractal_noise),
     "novelties": {"NOVELTIES": novelties()},
+    "start": defaults(start.pick_start_bounds),
+    "strategies": defaults(
+        strategies.WaterFromShapes,
+        strategies.ReliefFromSlopes,
+        strategies.TemperatureFromClimate,
+        strategies.VegetationPlaceholder,
+    ),
+    "terrain_tiles": defaults(terrain_tiles.elevation_from_tiles),
     "track_rules": {"BRIDGE_RULES": plain({kind: each.rules for kind, each in BRIDGES.items()})},
 }
 
@@ -242,7 +269,7 @@ def main() -> None:
     for old in OUT.glob("*.json"):
         old.unlink()
     names = [f"railroads.sim.{info.name}" for info in pkgutil.iter_modules(railroads.sim.__path__)]
-    for name in sorted([*names, "railroads.land", "railroads.places"]):
+    for name in sorted([*names, *(f"railroads.{name}" for name in BESIDE_SIM)]):
         found = table(importlib.import_module(name), name.rpartition(".")[2])
         if found:
             # A line for each constant, so that a change shows in git as what changed.
