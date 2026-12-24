@@ -1,4 +1,4 @@
-## Supply and demand: the cards of both boards, production then consumption, a slide apart. As a year is
+## Supply and demand: the cards of both boards, supply then demand, a slide apart. As a year is
 ## about to turn the game waits for the player to pick here: supply first, then demand, and once both are
 ## confirmed the year begins. Until then the window can't be closed.
 extends "kit/window.gd"
@@ -8,7 +8,7 @@ const Told := preload("data/told.gd")
 const Spotlight := preload("kit/spotlight.gd")
 
 const BOARDS := ["supply", "demand"]
-const TITLES := {"supply": "Production", "demand": "Consumption"}
+const TITLES := {"supply": "Supply", "demand": "Demand"}
 const HINTS := {
 	"supply": "More of a tile's goods made, each unit earning less",
 	"demand": "Buyers take more of a tile's goods, each unit earning more",
@@ -64,7 +64,7 @@ func foot(ui: Rows) -> void:
 		return
 	var line := ui.row({"gap": 10})
 	if board == "demand":
-		line.button("%s  Production" % Icons.ARROW_LEFT, func() -> void: board = "supply", {"tip": "Back to the supply cards, to pick others"})
+		line.button("%s  Supply" % Icons.ARROW_LEFT, func() -> void: board = "supply", {"tip": "Back to the supply cards, to pick others"})
 	line.text("Paused until you pick%spicks go up on 1 January %d%sno tile more than %d levels above the lowest on its board" % [Words.DOT, _told.choosing, Words.DOT, Told.words().most_apart], "muted small", {"stand": "middle", "wrap": true})
 	line.button("Confirm", _confirm, {"look": "Main", "off": not _told[board].can_confirm, "name": "confirm_cards", "width": 170,
 		"tip": "" if _told[board].can_confirm else "Pick your cards first"})
