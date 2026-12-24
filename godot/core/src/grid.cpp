@@ -13,9 +13,23 @@ namespace {
 const double HEX_RADIUS = 1.0 / std::sqrt(3.0);
 const double HEX_ROW_STEP = 1.5 * HEX_RADIUS;
 
+// So many points at even steps across a cell one unit wide, from its middle.
+std::vector<double> spread(int count) {
+    std::vector<double> found;
+    for (int i = 0; i < count; ++i) found.push_back((i + 0.5) / count - 0.5);
+    return found;
+}
+
+int at_least_one(double count) { return std::max(1, static_cast<int>(std::nearbyint(count))); }
+
 class HexGrid final : public Grid {
 public:
     HexGrid(int rows, int cols, double km) : Grid(rows, cols, km) {}
+
+    static std::shared_ptr<const Grid> covering(double width, double height, double km) {
+        const int rows = std::max(1, static_cast<int>(std::nearbyint((height - 2 * HEX_RADIUS) / HEX_ROW_STEP)) + 1);
+        return std::make_shared<HexGrid>(rows, at_least_one(width - 0.5), km);
+    }
 
     std::string_view kind() const override { return "hex"; }
 
@@ -59,6 +73,16 @@ public:
         return found;
     }
 
+    std::vector<Point> samples() const override {
+        std::vector<Point> found;
+        for (const double down : spread(5))
+            for (const double x : spread(5)) {
+                const double y = down * 2 * HEX_RADIUS;
+                if (std::abs(y) < HEX_RADIUS - std::abs(x) / std::sqrt(3.0) - 1e-9) found.push_back({x, y});
+            }
+        return found;
+    }
+
 protected:
     const Ways& ways() const override {
         static const Ways found = [this] {
@@ -83,6 +107,10 @@ class SquareGrid final : public Grid {
 public:
     SquareGrid(int rows, int cols, double km) : Grid(rows, cols, km) {}
 
+    static std::shared_ptr<const Grid> covering(double width, double height, double km) {
+        return std::make_shared<SquareGrid>(at_least_one(height), at_least_one(width), km);
+    }
+
     std::string_view kind() const override { return "square"; }
     Point size() const override { return {static_cast<double>(cols_), static_cast<double>(rows_)}; }
     Point centre(Cell cell) const override { return {cell.col + 0.5, cell.row + 0.5}; }
@@ -96,6 +124,13 @@ public:
     std::vector<Point> corners(Cell cell) const override {
         const double x = cell.col, y = cell.row;
         return {{x, y}, {x + 1, y}, {x + 1, y + 1}, {x, y + 1}};
+    }
+
+    std::vector<Point> samples() const override {
+        std::vector<Point> found;
+        for (const double y : spread(4))
+            for (const double x : spread(4)) found.push_back({x, y});
+        return found;
     }
 
 protected:
@@ -119,6 +154,13 @@ std::shared_ptr<const Grid> Grid::made(const Value& start) {
     if (kind == "hex") return std::make_shared<HexGrid>(rows, cols, km);
     if (kind == "square") return std::make_shared<SquareGrid>(rows, cols, km);
     throw Wrong("There is no grid of kind " + kind);
+}
+
+std::shared_ptr<const Grid> Grid::covering(std::string_view kind, double width_km, double height_km, double km_per_cell) {
+    const double width = width_km / km_per_cell, height = height_km / km_per_cell;
+    if (kind == "hex") return HexGrid::covering(width, height, km_per_cell);
+    if (kind == "square") return SquareGrid::covering(width, height, km_per_cell);
+    throw Wrong("There is no grid of kind " + std::string(kind));
 }
 
 Value Grid::start() const {

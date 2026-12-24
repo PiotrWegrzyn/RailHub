@@ -33,4 +33,13 @@ private:
     std::vector<std::pair<int, int>> people_;
 };
 
+// Land just bought (railroads.land), grown on its own to the year of the game it joins, by the game's boards and with
+// its luck. It keeps only some of the buildings every map is sure to have, and each one-off building of the game's not
+// built yet may have come up there.
+struct NewLand {
+    std::unique_ptr<BeforePlay> history;
+    Novelties novelties;
+};
+NewLand grow_new_land(Game& game, const Land& bare);
+
 }  // namespace rail

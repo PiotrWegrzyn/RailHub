@@ -38,6 +38,8 @@ class Grid {
 public:
     virtual ~Grid() = default;
     static std::shared_ptr<const Grid> made(const Value& start);
+    // The one of a kind that covers so many kilometres best.
+    static std::shared_ptr<const Grid> covering(std::string_view kind, double width_km, double height_km, double km_per_cell);
     Value start() const;
 
     virtual std::string_view kind() const = 0;
@@ -58,6 +60,8 @@ public:
     // The cell under a point; it can lie outside the map.
     virtual Cell cell_at(double x, double y) const = 0;
     virtual std::vector<Point> corners(Cell cell) const = 0;
+    // Points spread evenly over a cell, from its centre, row by row: how much of it something covers.
+    virtual std::vector<Point> samples() const = 0;
 
     // The cells sharing an edge with this one, always in the same order.
     std::vector<Cell> neighbours(Cell cell) const;

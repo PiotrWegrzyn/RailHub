@@ -15,6 +15,7 @@ import time
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
+from itertools import product
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ from compare import RAILCORE
 from places import lots_within
 from plain import plain
 
+from railroads.mapgen.place_map import PIECE, PlaceMap
 from railroads.maps import START_MAPS
 from railroads.newgame import place_map
 from railroads.places import Places
@@ -52,6 +54,13 @@ def land(tile_map: TileMap) -> dict[str, Any]:
     }
 
 
+def leave_out_own(place: PlaceMap) -> None:
+    """Has none of the pieces of the world made that lie wholly on the place's own map: they take the most time,
+    and no window shows any of them."""
+    rows, cols = place.grid.shape
+    place._pieces |= dict.fromkeys(product(range(rows // PIECE), range(cols // PIECE)))
+
+
 def told(asked: str) -> dict[str, Any]:
     """What the core tells of the place, out of the Python game."""
     baked = next((one for one in START_MAPS if one.key == asked), None)
@@ -61,6 +70,7 @@ def told(asked: str) -> dict[str, Any]:
         else Settings(0, MapChoice(baked.title))
     )
     place = place_map(settings)
+    leave_out_own(place)
     lots = (
         Lots.around_middle(place.middle)
         if baked is None
@@ -118,7 +128,7 @@ def main() -> None:
     args.add_argument("--seeds", type=int, default=30)
     asked = args.parse_args()
     began, cells, wrong = time.time(), 0, 0
-    places = [*asked.maps, *map(str, range(asked.seeds))]
+    places = [*map(str, range(asked.seeds)), *asked.maps]  # the longest first
     with ProcessPoolExecutor() as processes:
         for name, looked_at, apart in processes.map(compared, places):
             cells += looked_at

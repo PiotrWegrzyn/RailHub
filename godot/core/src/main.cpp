@@ -11,8 +11,9 @@
 #include <memory>
 #include <sstream>
 
-#include "building/building.hpp"
 #include "game.hpp"
+#include "newgame.hpp"
+#include "places/place_map.hpp"
 #include "tables.hpp"
 
 namespace {
@@ -30,8 +31,11 @@ const char* const HELP = R"(railcore START.json [what to do, in this order]
   --names             lists every question and action
   --save FILE         writes the game as a start
   --time              says how long each of the rest took
-  --tables DIR        where the tables are, before START.json (data/tables beside bin/); the land
-                      round the start is in places/ beside it
+  --tables DIR        where the tables are, before START.json (data/tables beside bin/)
+railcore --new '{"map":"poland","seed":7,"start_year":1850}' [the same]
+                      begins a new game instead, with "difficulty" and "cash" if they are given
+railcore --place MAP  prints the land a new game on a start map has, poland, or on the random place of
+                      a seed, 1234, and that of four rings of lots round it
 )";
 
 std::string read_file(const std::filesystem::path& path) {
@@ -57,16 +61,30 @@ int main(int argc, char** argv) try {
         tables = argv[at + 1];
         at += 2;
     }
-    if (at >= argc || argv[at][0] == '-') {
+    const bool place_asked = at + 1 < argc && std::strcmp(argv[at], "--place") == 0;
+    const bool new_asked = at + 1 < argc && std::strcmp(argv[at], "--new") == 0;
+    if (at >= argc || (argv[at][0] == '-' && !place_asked && !new_asked)) {
         std::fputs(HELP, stderr);
         return 2;
     }
     for (const auto& one : std::filesystem::directory_iterator(tables))
         if (one.path().extension() == ".json") rail::add_table(one.path().stem().string(), read_file(one.path()));
-    auto game = std::make_unique<rail::Game>(rail::read_json(read_file(argv[at])));
-    if (const std::string& place = game->module<rail::Works>().lots().place(); !place.empty())
-        if (const auto file = tables / ".." / "places" / (place + ".json"); std::filesystem::exists(file))
-            rail::add_table("places/" + place, read_file(file));
+    const std::filesystem::path repository = tables / "../../..";
+    rail::places::find_places_in(repository / "world", repository / "src/railroads/maps");
+    if (place_asked) {
+        const std::string map = argv[at + 1];
+        const bool is_seed = map.find_first_not_of("0123456789") == std::string::npos;
+        std::cout << rail::places::place_told(is_seed ? rail::places::ANYWHERE : map, is_seed ? std::stoi(map) : 0, 4).json() << '\n';
+        return 0;
+    }
+    std::unique_ptr<rail::Game> game;
+    if (new_asked) {
+        rail::NewGame made(rail::NewGameSettings::from(rail::read_json(argv[++at])));
+        while (!made.over()) made.step();
+        game = made.take();
+    } else {
+        game = std::make_unique<rail::Game>(rail::read_json(read_file(argv[at])));
+    }
     bool timed = false;
     int frames = 300;
     int problems = 0;

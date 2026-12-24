@@ -75,6 +75,24 @@ def shown(ours: Any, theirs: Any) -> tuple[str, str]:
     return str(ours), str(theirs)
 
 
+def tell_apart(when: str, ours: dict[str, Any], told: list[Any], names: list[str]) -> int:
+    """Prints where the notes of one moment part, what the core `told` in the order of the names; how many
+    places."""
+    wrong = 0
+    for name, theirs in zip(names, told, strict=True):
+        both = [ours[name], theirs]
+        if name == "growth":
+            both = [by_cell(one) for one in both]
+        found = list(parted(*both, name, small=SMALLER.get(name, SMALL)))
+        wrong += len(found)
+        if found:
+            print(f"{when}: {name} parts in {len(found)} places")
+            for at, *apart in found[:SHOWN]:
+                one, other = shown(*apart)
+                print(f"    {at}: {one} in Python, {other} in the core")
+    return wrong
+
+
 def run(*command: str | Path) -> str:
     return subprocess.run(
         [str(one) for one in command], check=True, stdout=subprocess.PIPE, text=True
@@ -116,20 +134,8 @@ def main() -> None:
                 RAILCORE, start, "--frames", str(asked.frames), *month * asked.months
             ).splitlines()
         ]
-    wrong = 0
     for number, line in enumerate(ours):
-        for place, name in enumerate(names):
-            both = [line[name], told[number * len(names) + place]]
-            if name == "growth":
-                both = [by_cell(one) for one in both]
-            found = list(parted(*both, name, small=SMALLER.get(name, SMALL)))
-            wrong += len(found)
-            if found:
-                print(f"{line['date']}: {name} parts in {len(found)} places")
-                for at, *apart in found[:SHOWN]:
-                    one, other = shown(*apart)
-                    print(f"    {at}: {one} in Python, {other} in the core")
-        if wrong:
+        if tell_apart(line["date"], line, told[number * len(names) :][: len(names)], names):
             sys.exit(1)
     print(f"{asked.months} months the same: {', '.join(names)}")
 
