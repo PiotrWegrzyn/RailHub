@@ -741,9 +741,9 @@ DOT = 0.07
 THIN = 0.075
 """A bar thinner than this, or a blot smaller, shows only up close."""
 OFF = 0.006
+"""How far one thing laid on another stands off it, in metres."""
 LOW = 0.35
 """Up to how high, in metres, what lies on the ground reaches, as a track or a puddle."""
-"""How far one thing laid on another stands off it, in metres."""
 
 
 class Part:
@@ -1619,6 +1619,8 @@ STUFFS: dict[str, Laid] = {
 }
 FLAT = {"MIRROR": "paint", "POOL": "glass", "WATER": "glass", "PANE": "pane"}
 GLASS_RGB = (52, 66, 84)
+SHINING: set[tuple[int, int, int]] = set()
+"""The colours a lit scene paints what gives light of its own."""
 
 
 def scene_parts(scene: lit_scene.Scene) -> list[Part]:
@@ -1650,6 +1652,8 @@ def _covered(at, out, s, t, size, paint, flags, frame) -> list[Part]:
     how = {"fine": small, "out": out}
     if flags & CLEAR:
         return [Part(at, (190, 208, 218), "pane", **how)]
+    if tuple(rgb_) in SHINING:
+        return [Part(at, rgb_, "glow", **how)]
     if stuff in ("WINDOW", "LATTICE", "GLAZED"):
         square = len(at) == 4
         return (_window_parts if square else _arched_parts)(at, out, size, paint, frame, small)
