@@ -77,12 +77,16 @@ vec3 unowned(vec3 colour) {
 	return mix(vec3(dot(colour, vec3(0.3, 0.6, 0.1))), colour, 0.55) * 0.42;
 }
 
-/// Grass of a colour, short where it is not lush.
-Turf grown(vec2 p, vec3 land, float lush) {
+/// Where a place is as the camera stands.
+vec2 turned(vec2 p) {
 	float c = cos(meadow_turn);
 	float s = sin(meadow_turn);
-	vec2 q = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
-	vec4 nap = texture(meadow_nap, q / NAP);
+	return vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+}
+
+/// Grass of a colour, short where it is not lush.
+Turf grown(vec2 p, vec3 land, float lush) {
+	vec4 nap = texture(meadow_nap, turned(p) / NAP);
 	vec2 light = mix(nap.rg, nap.ba, smoothstep(0.15, 0.85, lush)) * MOST;
 	return Turf(land * blade_tint(light), light.x, light.y);
 }

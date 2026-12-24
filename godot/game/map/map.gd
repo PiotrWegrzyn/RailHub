@@ -387,6 +387,7 @@ func _draw_built(cells: Variant, beside_streets := []) -> void:
 ## Levels the ground under what is built and keeps trees off it.
 func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, beside_streets: Array) -> void:
 	var cleared := {}
+	var short := {}
 	var only_under_rock := {}
 	var beside_water := {}
 	for cell: Vector2i in changed:
@@ -404,6 +405,8 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 				cleared[one.cell] = true
 				var whole := land.centres[land.index_of(one.cell)]
 				here[one.cell].append(Vector3(whole.x, whole.y, land.reach))
+			if one.kind == MapBuildings.ORCHARD:
+				short[one.cell] = true
 			var feet := buildings.feet(one.kind, middle, int(one.space))
 			beside_water.get_or_add(one.cell, PackedVector3Array()).append_array(feet)
 			meadow.yards.get_or_add(one.cell, PackedVector3Array()).append_array(feet)
@@ -420,7 +423,7 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 			woods.kept_free.erase(cell)
 		else:
 			woods.kept_free[cell] = room
-		if land.build_on(cell, stands, cleared.has(cell)) or kept_free and woods.grow_near(cell):
+		if land.build_on(cell, stands, cleared.has(cell), short.has(cell)) or kept_free and woods.grow_near(cell):
 			_go_stale(stale, cell)
 	for cell: Vector2i in beside_streets:
 		if woods.grow_near(cell):

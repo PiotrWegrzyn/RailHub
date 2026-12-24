@@ -60,7 +60,9 @@ var locked := PackedByteArray()
 var gone := PackedByteArray()
 ## What the land is sold by; its lots cut across the cells at their edge.
 var lots: MapLots
+## Cells that lie level under what is built on them, and those whose grass is kept short.
 var level := PackedByteArray()
+var mown := PackedByteArray()
 ## Where streets run along a cell: a bit for each of its sides, in the order of the core's, then one for each corner
 ## a street leaves away from it, and one more where the ground of a town lies in it.
 var streets := PackedInt32Array()
@@ -76,6 +78,7 @@ var ways := PackedVector2Array()
 var _banks_of_brooks := ShaderMaterial.new()
 var _brook := ShaderMaterial.new()
 var _rough := FastNoiseLite.new()
+var _sunward := Vector2(MapLook.sun_way().x, MapLook.sun_way().z).normalized()
 var _chunks := {}
 ## Chunks to lay anew, those in hand now and the rest in their order, the nearest to `looked_at` last.
 var _dirty := {}
@@ -101,7 +104,9 @@ func _init() -> void:
 		one.set_shader_parameter("meadow_nap", nap)
 		one.set_shader_parameter("rough", rough)
 		one.set_shader_parameter("meadow_turn", GameView.YAW)
-	ground.set_shader_parameter("sun", MapLook.sun_way())
+		one.set_shader_parameter("sun", MapLook.sun_way())
+	_brook.set_shader_parameter("bank", STREAM_BANK)
+	_banks_of_brooks.set_shader_parameter("bank", STREAM_BANK)
 	ground.set_shader_parameter("nothing", MapLook.NOTHING)
 	# where several meet the water of all lies over the banks of each
 	_banks_of_brooks.set_shader_parameter("only_banks", true)
@@ -146,9 +151,10 @@ func read() -> void:
 		var shown := 0 if around == null else int(around.shown[i])
 		locked[i] = int(shown == 1 or around == null and land.locked != null and land.locked[i] != 0)
 		gone[i] = int(shown == 2)
-	for array: PackedByteArray in [level, wooded]:
+	for array: PackedByteArray in [level, wooded, mown]:
 		array.resize(many)
 	level.fill(0)
+	mown.fill(0)
 	streets.resize(many)
 	streets.fill(0)
 	lands.resize(many)
@@ -295,10 +301,14 @@ func _chunk_size() -> Vector2:
 	return (centres[many - 1] - centres[0]) / Vector2(cols, rows) * CHUNK
 
 
-## Tells which cells have something built on them, so that they lie level, and which have their wood cleared.
+## Tells which cells have something built on them, so that they lie level, which have their wood cleared and
+## which short grass all over.
 ## Gives whether that changed.
-func build_on(cell: Vector2i, stands: bool, cleared: bool) -> bool:
+func build_on(cell: Vector2i, stands: bool, cleared: bool, short := false) -> bool:
 	var i := index_of(cell)
+	if mown[i] != int(short):
+		mown[i] = int(short)
+		_dirty[chunk_of(cell)] = true
 	var wood := float(wooded[i] != 0 and not cleared)
 	if level[i] == int(stands) and lands[i].r == wood:
 		return false
@@ -341,14 +351,14 @@ func run_streets(cell: Vector2i, along: int) -> bool:
 	return true
 
 
-## How much of the wild grass is missing from a cell: hardly any grows in the gardens of a town, and none where it is paved.
+## How much of the wild grass is missing from a cell: hardly any grows in orchards and the gardens of a town, and none where it is paved.
 func trodden(i: int) -> float:
 	if streets[i] >> (2 * sides) & 1:
 		return 1.0
 	var round_ := 0
 	for k in sides:
 		round_ += streets[i] >> k & 1
-	return 0.88 if level[i] != 0 and round_ > 2 else 0.0
+	return 0.88 if mown[i] != 0 or level[i] != 0 and round_ > 2 else 0.0
 
 
 ## The sides of a cell past which there is water, bit by bit.
@@ -481,6 +491,23 @@ func corner_lands(i: int, k: int) -> Color:
 	return sum / met
 
 
+## How squarely the land beside the water at a corner of a cell, or in its middle for less than nothing, stands before the
+## sun: from 1 where it lies towards that to -1, and 0 with no water near.
+func _before_sun(i: int, k: int) -> float:
+	var towards := Vector2.ZERO
+	if k < 0:
+		for m in sides:
+			var next := beside[i * sides + m]
+			if next >= 0 and gone[next] == 0:
+				towards += (centres[next] - centres[i]).normalized() * (1.0 - lands[next].a)
+	else:
+		towards = -corners[k].normalized() * (1.0 - lands[i].a)
+		for m in range((i * sides + k) * 3, (i * sides + k) * 3 + 3):
+			if mates[m] >= 0 and gone[mates[m]] == 0:
+				towards += (centres[mates[m]] - centres[i] - corners[k]).normalized() * (1.0 - lands[mates[m]].a)
+	return towards.normalized().dot(_sunward) if towards.length() > 0.01 else 0.0
+
+
 func _process(_delta: float) -> void:
 	if not _dirty.is_empty():
 		var middle := (looked_at - centres[0]) / _chunk_size() - Vector2.ONE / 2.0
@@ -566,20 +593,24 @@ func _lay(key: Vector2i) -> Array:
 			if _rises(i):
 				cuts = HILL_CUTS if relief[i] == HILLS else ROCK_CUTS
 			var met := PackedColorArray()
+			var before := PackedFloat32Array()
 			for k in sides:
 				met.append(corner_lands(i, k))
+				before.append(_before_sun(i, k))
+			before.append(_before_sun(i, -1))
 			if cuts == 1:
 				var from := verts.size()
 				verts.append(Vector3(here.x, 0, here.y))
 				colours.append(own)
+				heats.append(Vector2(warmth[i], before[-1]))
 				for k in sides:
 					verts.append(Vector3(here.x + rim[k].x, 0, here.y + rim[k].y))
 					colours.append(met[k])
+					heats.append(Vector2(warmth[i], before[k]))
 					index.append_array([from, from + 1 + k, from + 1 + (k + 1) % sides])
 				for k in sides + 1:
 					normals.append(Vector3.UP)
 					uvs.append(shade)
-					heats.append(Vector2(warmth[i], 0))
 			else:
 				var rocky := relief[i] == MOUNTAINS
 				var hill := PackedFloat32Array() if rocky else _shape_of_hill(i)
@@ -614,7 +645,7 @@ func _lay(key: Vector2i) -> Array:
 							verts.append(Vector3(p.x, up, p.y))
 							colours.append(own * (1.0 - u - v) + met[k] * u + met[(k + 1) % sides] * v)
 							uvs.append(shade)
-							heats.append(Vector2(warmth[i], 0))
+							heats.append(Vector2(warmth[i], before[-1] * (1.0 - u - v) + before[k] * u + before[(k + 1) % sides] * v))
 							var e := 1.5
 							var dx := 0.0
 							var dz := 0.0
@@ -664,14 +695,16 @@ class Banks:
 
 
 func _run_brook(i: int, brook: Banks) -> void:
-	var tone := Color.BLACK if locked[i] else Color.WHITE
+	var tone := Color(1.0 - locked[i], 0.0, 0.0)
 	for told: Array in brooks_of(i):
 		var both: Array[PackedVector2Array] = [told[0], told[1]]
 		var clear: PackedFloat32Array = told[2]
 		for n in clear.size():
 			tone.a = clear[n]
 			var from := brook.verts.size()
+			var across := (both[1][n] - both[0][n]).normalized().dot(_sunward)
 			for bank in 2:
+				tone.g = 0.5 + 0.5 * across * (2.0 * bank - 1.0)
 				var p := centres[i] + both[bank][n]
 				brook.verts.append(Vector3(p.x, 0.05, p.y))
 				brook.uvs.append(Vector2(2.0 * bank - 1.0, 1.0) * Vector2(STREAM_BANK, STREAM_WIDE))
