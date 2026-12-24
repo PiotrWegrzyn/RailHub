@@ -41,6 +41,9 @@ var named := {}
 ## Every building by its cell, those of a kind in the order they were built: [[kind, where it stands, or its farmstead,
 ## how high it is, what it takes up of the plain, its model and the way that is turned]].
 var roofs := {}
+## What shows of every building from afar, by its cell, those of a kind in the order they were built: [[kind, where it stands,
+## its colour, how far its dot reaches]].
+var dots := {}
 ## The ground of the field in each cell that has one, from the middle of that.
 var fields_at := {}
 ## The small things that stand in a cell with what is built there, by name x, y and the way each is turned, three each, for
@@ -50,7 +53,6 @@ var _fields := {}
 ## Where those stand that don't fit in their place, from the middle of their cell, by what they take up and that place.
 var _fitted := {}
 var _boxes := {}
-var _dots := {}
 var _far := MultiMeshInstance3D.new()
 var _far_stale := false
 ## Whether buildings are so far that only their dots show.
@@ -80,12 +82,12 @@ func forget(cell: Vector2i) -> void:
 	roofs.erase(cell)
 	fields_at.erase(cell)
 	things.erase(cell)
-	if _dots.erase(cell):
+	if dots.erase(cell):
 		_far_stale = true
 
 
 func stands_in(cell: Vector2i) -> bool:
-	return _dots.has(cell)
+	return dots.has(cell)
 
 
 ## Stands one building as the core's "standing" gives it.
@@ -94,7 +96,7 @@ func stand(one: Dictionary) -> void:
 	var kind: String = one.kind
 	var at := Vector3(one.x, 0.0, one.y) * Core.METRES
 	_far_stale = true
-	_dots.get_or_add(cell, []).append([at, MapKinds.colour(kind), MapKinds.dot(kind)])
+	dots.get_or_add(cell, []).append([kind, at, MapKinds.colour(kind), MapKinds.dot(kind)])
 	if not MapKinds.stead(kind).is_empty():
 		_farm(cell, kind)
 		return
@@ -563,11 +565,11 @@ func _process(_delta: float) -> void:
 		return
 	_far_stale = false
 	var buffer := PackedFloat32Array()
-	for cell: Vector2i in _dots:
-		for one: Array in _dots[cell]:
-			var at: Vector3 = one[0]
-			var paint: Color = one[1].srgb_to_linear()
-			buffer.append_array([1.0, 0.0, 0.0, at.x, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, at.z, paint.r, paint.g, paint.b, 1.0, one[2], 0.0, 0.0, 0.0])
+	for cell: Vector2i in dots:
+		for one: Array in dots[cell]:
+			var at: Vector3 = one[1]
+			var paint: Color = one[2].srgb_to_linear()
+			buffer.append_array([1.0, 0.0, 0.0, at.x, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, at.z, paint.r, paint.g, paint.b, 1.0, one[3], 0.0, 0.0, 0.0])
 	@warning_ignore("integer_division")
 	_far.multimesh.instance_count = buffer.size() / 20
 	if not buffer.is_empty():

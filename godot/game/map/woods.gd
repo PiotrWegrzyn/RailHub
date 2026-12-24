@@ -36,6 +36,8 @@ var _patches := {}
 var _shades := {}
 var _chunks := {}
 var _planted := {}
+## Where each tree and bush of a chunk stands, by cell; null for a cell of a ready patch.
+var _grown := {}
 var _asked := {}
 var _wanted: Array[Vector2i] = []
 ## Chunks being planted, so that nothing older comes in after them, and when each was last in the picture.
@@ -186,6 +188,7 @@ func _let_go() -> void:
 		for one: Node in _chunks[key]:
 			one.queue_free()
 		_chunks.erase(key)
+		_grown.erase(key)
 		_asked.erase(key)
 
 
@@ -202,6 +205,54 @@ func forget_all() -> void:
 ## Whether trees or bushes stand near a cell, once any do: then what is kept free there matters to them.
 func grow_near(cell: Vector2i) -> bool:
 	return _asked.has(land.chunk_of(cell))
+
+
+## Keeps trees and bushes out of some circles for what is built in a cell now, as `kept_free` has them. Chunks where some
+## stand in the way, or may grow again, are planted anew when next looked at.
+func keep_off(cell: Vector2i, circles: PackedVector3Array) -> void:
+	var before: PackedVector3Array = kept_free.get(cell, PackedVector3Array())
+	if circles == before:
+		return
+	if circles.is_empty():
+		kept_free.erase(cell)
+	else:
+		kept_free[cell] = circles
+	var gone := _further(before, circles)
+	var come := _further(circles, before)
+	var near: Array[Vector2i] = [cell]
+	var i := land.index_of(cell)
+	for k in range(i * land.sides, (i + 1) * land.sides):
+		if land.beside[k] >= 0:
+			near.append(land.cell_of(land.beside[k]))
+	for one in near:
+		var chunk := land.chunk_of(one)
+		if _asked.has(chunk) and (_in_hand.has(chunk) or not gone.is_empty() or _stand_in(come, one)):
+			_asked.erase(chunk)
+
+
+## Those of some circles that reach out of each of some others.
+static func _further(some: PackedVector3Array, others: PackedVector3Array) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	for one in some:
+		var within := false
+		for other in others:
+			within = within or Vector2(one.x - other.x, one.y - other.y).length() + one.z <= other.z
+		if not within:
+			found.append(one)
+	return found
+
+
+## Whether a tree or bush of a cell stands in one of some circles.
+func _stand_in(circles: PackedVector3Array, cell: Vector2i) -> bool:
+	var grown: Dictionary = _grown[land.chunk_of(cell)]
+	if circles.is_empty() or not grown.has(cell):
+		return false
+	if grown[cell] == null:
+		return true
+	for foot: Vector2 in grown[cell]:
+		if _within(foot, circles):
+			return true
+	return false
 
 
 func throw_shade(on: bool) -> void:
@@ -229,6 +280,7 @@ func _process(_delta: float) -> void:
 			break
 		_in_hand.erase(made[0][0])
 		_show(made[0][0], made[0][1])
+		_grown[made[0][0]] = made[0][2]
 
 
 ## Whether every tree of the part last looked at stands.
@@ -304,6 +356,7 @@ func show_planted(key: Vector2i, planted: Array[PackedFloat32Array]) -> void:
 ## One chunk's trees, on a thread of their own.
 func _plant(key: Vector2i, circles: Dictionary) -> Array:
 	var groups := {}
+	var grown := {}
 	var bushes := []
 	var rng := RandomNumberGenerator.new()
 	var block := land.block_of(key)
@@ -323,8 +376,11 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 				most = maxf(most, met[k].r)
 				least = minf(least, met[k].r)
 			var here := land.centres[i]
+			var feet := PackedVector2Array()
 			if most < 0.2:
-				_plant_bushes(bushes, groups, i, met, circles.get(Vector2i(x, y), PackedVector3Array()), rng)
+				_plant_bushes(bushes, groups, feet, i, met, circles.get(Vector2i(x, y), PackedVector3Array()), rng)
+				if not feet.is_empty():
+					grown[Vector2i(x, y)] = feet
 				continue
 			var free: PackedVector3Array = circles.get(Vector2i(x, y), PackedVector3Array())
 			var tone := UNOWNED if land.locked[i] else Color.WHITE
@@ -339,6 +395,7 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 				var where := Transform3D(Basis.IDENTITY, Vector3(here.x, 0, here.y))
 				_put(groups, [_patches[[spruce, n]], cards.needles if spruce else cards.leaves], where, tone, Color(0, 0, 1, 1))
 				_put(groups, [_shades[[spruce, n]], _dark], where, Color.WHITE, Color(0, 0, 1, 1))
+				grown[Vector2i(x, y)] = null
 				continue
 			for k in _spots.size():
 				var a := rng.randf()
@@ -373,6 +430,9 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 				var place: Array = cards.kinds[kind].place
 				_put(groups, [_sheet, cards.needles if spruce else cards.leaves], cards.stands(kind, s, at), tint * tone, Color(place[0], place[1], place[2], place[3]))
 				_put(groups, [_shade_mesh, _dark], shading_at(at, cards.crown(kind, s)), Color.WHITE, Color(0, 0, 1, 1))
+				feet.append(p)
+			if not feet.is_empty():
+				grown[Vector2i(x, y)] = feet
 	if not bushes.is_empty():
 		# those behind first, as they are seen through at their edges
 		bushes.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -381,12 +441,13 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 	var made := []
 	for group: Array in groups:
 		made.append([group[0], group[1], groups[group]])
-	return [key, made]
+	return [key, made, grown]
 
 
 ## The bushes of a cell of open meadow, in thickets with hardly any alone, and more of them at the foot of a hill, where its
-## ground is lush. Each goes into `bushes` with how near the camera it stands, and its shade with that of the trees.
-func _plant_bushes(bushes: Array, groups: Dictionary, i: int, met: PackedColorArray, free: PackedVector3Array, rng: RandomNumberGenerator) -> void:
+## ground is lush. Each goes into `bushes` with how near the camera it stands, its shade with that of the trees and its place
+## into `feet`.
+func _plant_bushes(bushes: Array, groups: Dictionary, feet: PackedVector2Array, i: int, met: PackedColorArray, free: PackedVector3Array, rng: RandomNumberGenerator) -> void:
 	if land.lands[i].g > 0.5 or land.lands[i].b > 0.5:
 		return
 	var tint := UNOWNED if land.locked[i] else Color.WHITE
@@ -416,6 +477,7 @@ func _plant_bushes(bushes: Array, groups: Dictionary, i: int, met: PackedColorAr
 		var root := Vector3(p.x, up, p.y)
 		bushes.append([p.x + p.y, Transform3D(Basis.IDENTITY, root), tint, Color(some[int(one * some.size() * 0.999)], size, 0.9 + 0.22 * luck, 0.0)])
 		_put(groups, [_shade_mesh, _dark], shading_at(root, BUSH_SHADE * size), Color.WHITE, Color(0, 0, 1, 1))
+		feet.append(p)
 
 
 ## Whether a place on the plain lies in one of some circles, as `kept_free` has them.

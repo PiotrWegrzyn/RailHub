@@ -1,10 +1,12 @@
 class_name MapGlow
 extends Node3D
-## The light round the buildings that came up near a station over the year behind, in the colour of how rare each is.
+## The light round the buildings that came up near a station over the year behind, in the colour of how rare each is: round
+## its shape, or a ring round its dot from afar.
 ## The map is always seen from the same side, so how far every spot of the picture is from a model is worked out once,
 ## on another thread, however many there are of it.
 
 const LIGHT: Shader = preload("res://game/map/glow.gdshader")
+const RING: Shader = preload("res://game/map/ring.gdshader")
 const RARITY: JSON = preload("res://data/tables/rarity.json")
 const PORTS: JSON = preload("res://data/tables/ports.json")
 ## How many pixels a metre takes in the picture a model is measured in.
@@ -18,6 +20,10 @@ const SLACK := 0.5
 const REACH := Vector2(10.0, 24.0)
 const EDGE := Vector2(1.8, 3.0)
 const ACROSS := Vector2(32.0, 384.0)
+## How far the hole of a ring reaches, in points of the window: at no width of a cell and for each point of that, so that the
+## rings of cells side by side stay apart; and from how many points across a cell every building has a ring of its own.
+const HOLE := Vector2(1.0, 0.25)
+const APART_FROM := 16.0
 const FAR := 1.0e6
 ## How much of the edge of a picture is not measured, as past it there is nothing to measure from.
 const EDGES := 2
@@ -38,9 +44,18 @@ var _jobs := MapJobs.new(2)
 var _sheet := _bent()
 var _white := StandardMaterial3D.new()
 var _reach := Vector2.ONE
+var _rings := MultiMesh.new()
+var _ring := ShaderMaterial.new()
 
 
 func _init() -> void:
+	_ring.shader = RING
+	_ring.render_priority = 4
+	_rings.transform_format = MultiMesh.TRANSFORM_3D
+	_rings.use_colors = true
+	_rings.use_custom_data = true
+	_rings.mesh = QuadMesh.new()
+	add_child(_laid(_rings, _ring, MapLayers.DOTS))
 	_white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	# lit so that it comes out white
 	_white.albedo_color = Color(1.4, 1.4, 1.4)
@@ -53,6 +68,8 @@ func look(points: float) -> void:
 	for one: MultiMeshInstance3D in _lights.values():
 		if one != null:
 			one.material_override.set_shader_parameter("reach", _reach)
+	_ring.set_shader_parameter("hole", HOLE.x / points + HOLE.y * Core.METRES)
+	_ring.set_shader_parameter("apart", points * Core.METRES >= APART_FROM)
 
 
 ## Looks anew where the buildings that glow stand.
@@ -83,15 +100,22 @@ func _exit_tree() -> void:
 func _light() -> void:
 	var places := {}
 	var lit := {}
+	var rings: Array[Array] = []
 	for month: Array in marked:
 		for one: Dictionary in month[0]:
-			var here: Array = buildings.roofs.get(one.cell, []).filter(func(roof: Array) -> bool: return roof[0] == one.kind)
-			for n in range(int(one.stood), mini(int(one.stood) + int(one.count), here.size())):
+			var alike := func(each: Array) -> bool: return each[0] == one.kind
+			var here: Array = buildings.roofs.get(one.cell, []).filter(alike)
+			var dots: Array = buildings.dots.get(one.cell, []).filter(alike)
+			var paint := Color(_colour(one.kind), month[1])
+			for n in range(int(one.stood), mini(int(one.stood) + int(one.count), dots.size())):
 				var which := [one.cell, one.kind, n]
 				if lit.has(which):
 					continue
 				lit[which] = true
-				places.get_or_add([here[n][4], here[n][5], _white], []).append([here[n][1], Color(_colour(one.kind), month[1])])
+				rings.append([_rarity(one.kind), -rings.size(), one.cell, dots[n][1], paint])
+				if n < here.size():
+					places.get_or_add([here[n][4], here[n][5], _white], []).append([here[n][1], paint])
+	_ring_round(rings)
 	for key: Array in places:
 		if not _lights.has(key):
 			_lights[key] = null
@@ -101,6 +125,19 @@ func _light() -> void:
 			_place(_lights[key].multimesh, places.get(key, []))
 
 
+## Puts a ring round each of some dots, [how rare its building is, its number, lower the older it is, its cell, where it is,
+## its colour], the rarest over the others.
+func _ring_round(dots: Array[Array]) -> void:
+	dots.sort()
+	_rings.instance_count = dots.size()
+	var crowned := {}
+	for n in range(dots.size() - 1, -1, -1):
+		_rings.set_instance_transform(n, Transform3D(Basis.IDENTITY, dots[n][3]))
+		_rings.set_instance_color(n, dots[n][4])
+		_rings.set_instance_custom_data(n, Color(float(not crowned.has(dots[n][2])), 0.0, 0.0))
+		crowned[dots[n][2]] = true
+
+
 static func _place(many: MultiMesh, places: Array) -> void:
 	many.instance_count = places.size()
 	for n in places.size():
@@ -108,7 +145,12 @@ static func _place(many: MultiMesh, places: Array) -> void:
 		many.set_instance_color(n, places[n][1])
 
 
-## The colour of how rare a building of a kind is, as bright as it goes.
+## How rare a building of a kind is, 0 for a common one.
+static func _rarity(kind: String) -> int:
+	return RARITY.data.TIERS.find(RARITY.data.RARITY[kind])
+
+
+## The colour of that, as bright as it goes.
 static func _colour(kind: String) -> Color:
 	var tier: Array = PORTS.data.TIER_COLOURS[RARITY.data.RARITY[kind]]
 	return (Color(tier[0], tier[1], tier[2]) / float(tier.max())).srgb_to_linear()
@@ -148,18 +190,23 @@ func _show(key: Array, covers: Rect2, away: Image) -> void:
 	paint.set_shader_parameter("pixel", 1.0 / DOTS)
 	paint.set_shader_parameter("covers", Vector4(covers.position.x, covers.position.y, covers.end.x, covers.end.y))
 	paint.set_shader_parameter("reach", _reach)
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true
+	many.mesh = _sheet
+	_lights[key] = _laid(many, paint, MapLayers.BODIES)
+	add_child(_lights[key])
+	_stale = true
+
+
+static func _laid(many: MultiMesh, paint: Material, layer: int) -> MultiMeshInstance3D:
 	var one := MultiMeshInstance3D.new()
-	one.multimesh = MultiMesh.new()
-	one.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	one.multimesh.use_colors = true
-	one.multimesh.mesh = _sheet
+	one.multimesh = many
 	one.material_override = paint
-	one.layers = MapLayers.BODIES
+	one.layers = layer
 	one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	one.extra_cull_margin = 16384.0
-	add_child(one)
-	_lights[key] = one
-	_stale = true
+	return one
 
 
 ## How far every pixel of a picture is from what it shows, in metres, below 0 on it. `covered` is how much of each

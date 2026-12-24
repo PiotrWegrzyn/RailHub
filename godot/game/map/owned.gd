@@ -15,6 +15,7 @@ var buildings: MapBuildings
 ## Over what each hangs, and whether its name stands there too.
 var _hung: Array[Array] = []
 var _since := ASKED_EVERY
+var _built := -1
 
 
 func _init() -> void:
@@ -30,9 +31,11 @@ static func _shrinkable(picture: Texture2D) -> Texture2D:
 
 func _process(delta: float) -> void:
 	_since += delta
-	if _since < ASKED_EVERY:
+	var built: int = Core.ask("versions").built
+	if _since < ASKED_EVERY and built == _built:
 		return
 	_since = 0.0
+	_built = built
 	var hung: Array[Array] = []
 	for one: Dictionary in Core.ask("shares").owned:
 		if not one.controls:

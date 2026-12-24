@@ -65,7 +65,7 @@ func _init() -> void:
 	_sheet.size = Vector2(2.0, 2.0)
 	for part: Node in [_crowd, _models, _works]:
 		add_child(part)
-	_crowd.taken.connect(func() -> void: look_at_part(_seen, _seen_dots))
+	_crowd.taken.connect(_take_up_pictures)
 	StreetModels.ask()
 
 
@@ -194,6 +194,7 @@ func forget(cells: Array) -> void:
 
 
 func forget_all() -> void:
+	_crowd.begin_anew()
 	_laid.clear()
 	_dressed.clear()
 	_planted.clear()
@@ -217,6 +218,7 @@ func _process(_delta: float) -> void:
 			_begin(next[0], next[1])
 	put_off.reverse()
 	_wanted.append_array(put_off)
+	_crowd.more_to_come = not _wanted.is_empty()
 	var began := Time.get_ticks_usec()
 	while Time.get_ticks_usec() - began < SHOWN_FOR:
 		var made := _jobs.taken(1)
@@ -246,10 +248,10 @@ func _begin(key: Vector2i, what: int) -> void:
 		_planted[key] = true
 		_dressed[key] = _standing(told.things)
 		_ask_for_pictures(key)
-		_jobs.start(_dress.bind(key, told, _dressed[key], _crowd.known))
+		_jobs.start(_dress.bind(key, told, _dressed[key], _crowd.album, _crowd.album.known))
 	else:
 		_ask_for_pictures(key)
-		_jobs.start(_arrange.bind(key, _dressed[key], _crowd.known))
+		_jobs.start(_arrange.bind(key, _dressed[key], _crowd.album, _crowd.album.known))
 	_in_hand[[key, what == GROUND]] = true
 
 
@@ -297,11 +299,25 @@ func _ask_for_pictures(key: Vector2i) -> void:
 				_lacking[key] = _crowd.lots
 
 
+## Some pictures were taken. Once all are in another album the chunks in the picture are put up from that, and the rest
+## when next looked at.
+func _take_up_pictures(anew: bool) -> void:
+	if anew:
+		var near := land.chunks_in(_seen)
+		_crowd.keep_only(near)
+		for key: Vector2i in _dressed.keys():
+			if key in near:
+				_lacking[key] = -1
+			else:
+				_dressed.erase(key)
+	look_at_part(_seen, _seen_dots)
+
+
 ## Shows what a thread made of a chunk in place of what was shown of it.
 func _show(made: Dictionary) -> void:
 	var key: Vector2i = made.chunk
-	if made.has("crowd"):
-		_crowd.show_chunk(key, made.crowd, land.room_of(land.block_of(key)))
+	if made.has("crowd") and not (_lacking.has(key) and _crowd.keeps(key, made.album)):
+		_crowd.show_chunk(key, made.crowd, made.album, land.room_of(land.block_of(key)))
 	if made.has("planted"):
 		woods.show_planted(key, made.planted)
 	if made.has("worn"):
@@ -358,20 +374,20 @@ func _stand(patch: Vector2i) -> void:
 			_models.put(patch, body, Transform3D(MapCrowd.basis_of(all[k + 2]), Vector3(all[k], UP, all[k + 1])), layer, true, paint)
 
 
-func _arrange(key: Vector2i, things: Dictionary, pictures: Dictionary) -> Dictionary:
-	return {"chunk": key, "crowd": MapCrowd.arranged(things, pictures)}
+func _arrange(key: Vector2i, things: Dictionary, album: MapCrowd.Album, pictures: Dictionary) -> Dictionary:
+	return {"chunk": key, "crowd": MapCrowd.arranged(things, pictures), "album": album}
 
 
 func _plant(key: Vector2i, trees: Dictionary) -> Dictionary:
 	return {"chunk": key, "planted": Planted.plant(trees, cards)}
 
 
-func _dress(key: Vector2i, told: Dictionary, standing: Dictionary, pictures: Dictionary) -> Dictionary:
+func _dress(key: Vector2i, told: Dictionary, standing: Dictionary, album: MapCrowd.Album, pictures: Dictionary) -> Dictionary:
 	var roads: Array[int] = []
 	var planks: PackedFloat32Array = told.planks
 	for k in range(0, planks.size(), 6):
 		roads.append(_road_at(Vector2(planks[k], planks[k + 1]), told.cells, told.edges))
-	return {"roads": roads, "worn": StreetWorks.worn(land, told), "chunk": key, "crowd": MapCrowd.arranged(standing, pictures), "planted": Planted.plant(told.trees, cards), "planks": told.planks}
+	return {"roads": roads, "worn": StreetWorks.worn(land, told), "chunk": key, "crowd": MapCrowd.arranged(standing, pictures), "album": album, "planted": Planted.plant(told.trees, cards), "planks": told.planks}
 
 
 ## What the road nearest a place on the plain is surfaced with, of those along the cells of a block.
