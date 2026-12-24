@@ -167,6 +167,7 @@ static func _name(about: Dictionary) -> Mesh:
 	ink.albedo_color = LETTERS
 	ink.albedo_texture = ImageTexture.create_from_image(picture)
 	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ink.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var size := Vector2(picture.get_size())
 	var words := QuadMesh.new()
 	words.size = size * minf((about.length - 0.6) / size.x, (HIGH[about.part] - FROM) * 0.6 / size.y)
