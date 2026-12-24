@@ -677,8 +677,8 @@ func _model_mesh(name: String, part := "") -> Mesh:
 	if meshes.has(key):
 		return meshes[key]
 	if not ResourceLoader.exists("res://models/%s.glb" % name):
-		meshes[key] = null
-		return null
+		meshes[key] = Wagons.mesh(name, "body" if part.is_empty() else part)
+		return meshes[key]
 	var scene: PackedScene = load("res://models/%s.glb" % name)
 	var node := scene.instantiate()
 	var found := _find_mesh(node, Transform3D.IDENTITY, part)
