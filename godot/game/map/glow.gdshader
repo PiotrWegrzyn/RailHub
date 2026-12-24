@@ -27,8 +27,8 @@ void vertex() {
 	float steep = back.y;
 	float level = INV_VIEW_MATRIX[1].y;
 	float bend = UP * level;
-	seen.x = mix(covers.x - reach.x, covers.z + reach.x, VERTEX.x);
-	seen.y = VERTEX.y < 0.5 ? covers.y - reach.x : VERTEX.y < 1.5 ? bend : covers.w + reach.x;
+	float up = VERTEX.y < 0.5 ? covers.y - reach.x : VERTEX.y < 1.5 ? bend : covers.w + reach.x;
+	seen = vec2(mix(covers.x - reach.x, covers.z + reach.x, VERTEX.x), up);
 	vec3 at = INV_VIEW_MATRIX[0].xyz * seen.x + vec3(0.0, max(seen.y, bend) / level, 0.0);
 	VERTEX = at + normalize(vec3(back.x, 0.0, back.z)) * max(bend - seen.y, 0.0) / steep;
 }

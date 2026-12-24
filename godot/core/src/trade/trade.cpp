@@ -58,7 +58,11 @@ Trade::Trade(Game& game)
 
 void Trade::load(const Dict& start) {
     const Value* read = start.find("trade");
-    if (read == nullptr) return;
+    if (read == nullptr) {  // a game that begins
+        owners_.load(Value());
+        towns_.load(Value());
+        return;
+    }
     for (const Value& one : (*read)["stores"].list()) stores_.emplace(one[0].cell(), StationStore(one[1]));
     const Boards& boards = game_.module<Boards>();
     for (const Value& one : (*read)["demand"].list()) demands_.emplace(one[0].cell(), StationDemand(boards, one[1]));
@@ -134,16 +138,8 @@ void Trade::enter(Api& api) {
 }
 
 void Trade::month(const Turn& turn) {
-    if (turn.new_year()) {
-        kinds_.forget();
-        economy_.forget();
-    }
-    ports_.draw_new();
-    ports_.begin_month();
-    std::vector<StationMonth> stations = orders();
-    economy_.trade(stations);
-    settle_ports();
-    keep_books();
+    if (turn.new_year()) forget_year();
+    const std::vector<StationMonth> stations = trade_once();
     settle(stations);
     turn_demand(stations);
     Money& money = game_.module<Money>();
@@ -160,6 +156,21 @@ void Trade::month(const Turn& turn) {
                 if ((one.*part)[good] > 0) sell_own(good, (one.*part)[good]);
     for (const StationMonth& one : stations)
         for (const auto& [taken, amount] : one.handed_for) earn_freight(one.station, taken.second, amount);
+}
+
+void Trade::forget_year() {
+    kinds_.forget();
+    economy_.forget();
+}
+
+std::vector<StationMonth> Trade::trade_once() {
+    ports_.draw_new();
+    ports_.begin_month();
+    std::vector<StationMonth> stations = orders();
+    economy_.trade(stations);
+    settle_ports();
+    keep_books();
+    return stations;
 }
 
 std::vector<StationMonth> Trade::orders() {

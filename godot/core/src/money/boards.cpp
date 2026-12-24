@@ -442,6 +442,17 @@ double Boards::planned_price(GoodsTile tile, const Levels& supply, const Levels&
                                level_factor(Board::DEMAND, tile, demand_entry_[tile], demand[tile]));
 }
 
+void Boards::turn_until(int year) {
+    static const int FIRST_YEAR = whole(rule("FIRST_YEAR"));
+    for (int each = years_.empty() ? FIRST_YEAR : years_.rbegin()->first + 1; each <= year; ++each) turn(each);
+    news_.clear();
+}
+
+void Boards::mark_up(double markup) {
+    markup_ = markup;
+    for (auto& [year, boards] : years_) boards.markup = markup;
+}
+
 void Boards::turn(int year) {
     for (const Board board : all_of<Board>()) {
         Levels& now = levels(board);

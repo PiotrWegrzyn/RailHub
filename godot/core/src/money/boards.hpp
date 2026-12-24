@@ -53,13 +53,20 @@ public:
     bool waits(const Turn& turn) const override { return turn.new_year() && turn.year > confirmed_; }
     void month(const Turn& turn) override;
 
-    int year() const { return years_.empty() ? 0 : years_.rbegin()->first; }  // the last year begun
+    // The last year begun, or the one before play that the world has come to (stand_at).
+    int year() const { return standing_ ? *standing_ : years_.empty() ? 0 : years_.rbegin()->first; }
     const YearBoards& now() const { return of_year(year()); }
     const YearBoards& of_year(int year) const;  // the nearest year there is
     int era() const { return now().era; }
     int wagons() const { return now().wagons(); }
     int era_year(int era) const;  // the year an era came, 0 for the first and those to come
     bool era_come(int era, int year) const { return era <= 1 || of_year(year).era >= era; }
+    // The boards as the world grows by itself, every year the lowest tiles, up to a year; and the year among those
+    // it stands at while a map grows.
+    void turn_until(int year);
+    void stand_at(int year) { standing_ = year; }
+    // Has every good fetch so many times its price, in every year so far and to come.
+    void mark_up(double markup);
     // What the boards changed as the year began, in words for the player.
     const std::vector<std::string>& news() const { return news_; }
 
@@ -125,6 +132,7 @@ private:
     double markup_ = 1.0;
     bool all_open_ = false;
     int confirmed_ = 0;
+    std::optional<int> standing_;
 };
 
 }  // namespace rail

@@ -26,6 +26,19 @@ Growth::Growth(Game& game)
     : game_(game), land_(game.land), built_(game.built), tally_(game.land), odds_(game.land, tally_),
       room_(game.built, game.land, game.module<Works>().shares()), luck_(0u) {}
 
+Value Growth::begun(const Luck& luck, const Value& novelties, const std::set<Cell>& garrisons) {
+    return Dict{{"luck", luck.value()},
+                {"odds", Dict{{"served", Dict()}, {"shut", Dict()}, {"highest", Dict()}}},
+                {"starving", List()},
+                {"died_out", 0},
+                {"ordered_year", Value()},
+                {"known", List()},
+                {"ordering", List()},
+                {"novelties", novelties},
+                {"gun_factories", List()},
+                {"garrisons", listed(garrisons, [](Cell cell) { return cell; })}};
+}
+
 void Growth::load(const Dict& start) {
     for (int flat = 0; flat < grid().count(); ++flat) land_cells_ += land_.terrain_at(grid().cell(flat)) == Terrain::LAND;
     count_all();
@@ -297,10 +310,7 @@ void Growth::begins(const Turn&) {
 
 void Growth::month(const Turn& turn) {
     if (!grows_) return game_.module<Trade>().lead_pilgrims(turn);
-    const std::vector<Traded> month = traded();
-    die_out(month);
-    raise_buildings();
-    count_served(month);
+    live_on_trade();
     if (turn.new_year()) {
         novelties_.year(*this);
         build_power_plants();
@@ -311,6 +321,15 @@ void Growth::month(const Turn& turn) {
     change_forests(1);
     grow(1);
     noting_ = false;
+}
+
+// What the month's trade does to the buildings: those starving on end go, those with enough people around rise, and
+// the satisfied ones breed.
+void Growth::live_on_trade() {
+    const std::vector<Traded> month = traded();
+    die_out(month);
+    raise_buildings();
+    count_served(month);
 }
 
 // Each line draws the cells that take a turn on it, and then the turns are taken in any order.

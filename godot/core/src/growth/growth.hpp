@@ -35,6 +35,8 @@ class Growth final : public Module {
 public:
     explicit Growth(Game& game);
 
+    // What a start keeps of growth where it only begins: its luck, one-off buildings and military ground.
+    static Value begun(const Luck& luck, const Value& novelties, const std::set<Cell>& garrisons);
     void load(const Dict& start) override;
     void save(Dict& start) const override;
     void enter(Api& api) override;
@@ -90,6 +92,13 @@ public:
     int disbanded() const { return disbanded_; }  // military buildings pulled down as a war ended this month
     const std::set<Cell>& garrisons() const { return garrisons_; }  // military ground
 
+    // before_play.cpp: a map begun with nothing on it lives through so many months at a step, first with military
+    // ground laid out and last with soldiers on it; and a game that begins has a month of trade behind it.
+    void lay_garrisons();
+    void live_through(int months);
+    void muster_garrisons();
+    void trade_first();
+
     // What the month put up and took down: how many more of a kind in a cell, in the order each first changed.
     using Changes = std::vector<std::pair<Building, int>>;
     const Changes& changes() const { return changes_; }
@@ -98,6 +107,7 @@ private:
     friend class Novelties;
 
     // growth.cpp
+    void live_on_trade();
     void follow() const;
     void count_all();
     void changed(int flat, BuildingKind kind, int many);

@@ -55,6 +55,11 @@ public:
     double price_factor(Good good) const;
     double facility_pay(Cell station, Good good);
 
+    // Lets everything trade for a month, stations with it, and keeps the books of the buildings: what the stations
+    // had to do with it. Growth does so on its own for the years before play.
+    std::vector<StationMonth> trade_once();
+    void forget_year();  // what it worked out of the year's rules, as another begins
+
     // What each load would earn if a train unloaded it at a station now, one after another.
     std::vector<double> worth_at(Cell station, const std::vector<Load>& cargo);
     // Lets the buildings around a station take a good trains have just brought to it, so much of it this
