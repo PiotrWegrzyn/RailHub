@@ -12,7 +12,7 @@ uniform sampler2D cells : filter_nearest, repeat_disable;
 uniform float metres = 73.0;
 uniform ivec2 size = ivec2(1);
 /// How strongly the lines round every cell show, and those of its small squares outside towns.
-uniform float big_lines = 0.3;
+uniform float big_lines = 0.5;
 uniform float small_lines = 0.0;
 
 const float SMALL = 7.0;
@@ -32,7 +32,10 @@ const vec3 ROADWAY = vec3(0.19, 0.185, 0.17);
 const vec3 TAR = vec3(0.075, 0.075, 0.08);
 const vec3 STONE = vec3(0.36, 0.345, 0.31);
 const vec3 FLAGS = vec3(0.285, 0.27, 0.24);
-const vec3 LINE = vec3(0.05, 0.07, 0.02);
+const vec3 LINE = vec3(0.012, 0.018, 0.006);
+/// The footpaths between the places of a town's cell, and how strongly they show.
+const vec3 PATH = vec3(0.30, 0.26, 0.17);
+const float PATHS = 0.8;
 
 varying vec2 place;
 
@@ -111,16 +114,28 @@ void fragment() {
 	float nearest = min(away.x, away.y);
 	bool town = road_of(own) > 0;
 	if (shows < 0.5 && dry) {
-		float lines = big_lines * line(nearest, 0.5, pixel) * (town ? 0.0 : 1.0);
 		vec2 small = abs(fract(within * SMALL) - 0.5) * metres / SMALL;
 		vec2 count = floor(within * SMALL);
 		// every other line parts two places
-		vec2 parts = vec2(mod(count.x, 2.0) < 0.5 ? 1.0 : 0.35, mod(count.y, 2.0) < 0.5 ? 1.0 : 0.35);
-		float fine = max(line(small.x, 0.22, pixel) * parts.x, line(small.y, 0.22, pixel) * parts.y);
-		float inside = step(half_road, nearest);
-		lines = max(lines, fine * inside * (town ? 0.6 : small_lines));
-		colour = LINE;
-		shows = max(shows, lines);
+		bvec2 parting = bvec2(mod(count.x, 2.0) < 0.5, mod(count.y, 2.0) < 0.5);
+		float places = max(parting.x ? line(small.x, 0.55, pixel) : 0.0, parting.y ? line(small.y, 0.55, pixel) : 0.0);
+		float fine = max(line(small.x, 0.3, pixel), line(small.y, 0.3, pixel));
+		float drawn = 0.0;
+		vec3 with = LINE;
+		if (town && nearest >= half_road) {
+			// footpaths between the places of a block, and the small squares faintly
+			drawn = max(PATHS * places, small_lines * 0.5 * fine);
+			with = places > 0.3 ? PATH : LINE;
+		} else if (!town) {
+			drawn = big_lines * line(nearest, 0.6, pixel);
+			if (nearest >= half_road) {
+				drawn = max(drawn, small_lines * fine);
+			}
+		}
+		if (drawn > shows) {
+			colour = with;
+			shows = drawn;
+		}
 	}
 	if (shows < 0.004) {
 		discard;
