@@ -7,6 +7,7 @@ extends Node3D
 ## Off screen, for looking at a change: --shot=FILE.png takes a picture after --after=SECONDS and quits,
 ## --at=COL,ROW looks at a cell from --metres=N away, --months=N plays months first,
 ## --without=windows,trains leaves parts out and --quality=low draws as finely as that (res://quality.gd).
+## --small-squares=0.5 shows the small squares of a map of squares everywhere, so strongly.
 
 const PARTS: Array[String] = ["map", "building", "trains", "windows"]
 ## The most a frame lets pass, so that after a stall the game goes on from where it stood.

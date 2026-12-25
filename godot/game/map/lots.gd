@@ -41,6 +41,8 @@ var price := 0.0
 ## that is not sold.
 var from := Vector2.ZERO
 var reach := 0.0
+## Whether the lots are squares, as on a map of squares, numbered by columns and rows, and not hexagons.
+var square := false
 ## The lot under the pointer, or null.
 var hovered: Variant = null:
 	set(to):
@@ -96,6 +98,7 @@ func read() -> void:
 	if not all.is_empty():
 		var middle := _middle(all[0])
 		reach = middle.distance_to(all[0].outline[0])
+		square = all[0].outline.size() == 4
 		from = middle - _step(Vector2i(all[0].lot[0], all[0].lot[1]))
 	queue_redraw()
 
@@ -106,6 +109,8 @@ static func _middle(lot: Dictionary) -> Vector2:
 
 ## How far a lot lies from the one numbered 0, 0.
 func _step(lot: Vector2i) -> Vector2:
+	if square:
+		return Vector2(lot) * reach * sqrt(2.0)
 	return Vector2(sqrt(3.0) * (lot.x + lot.y / 2.0), 1.5 * lot.y) * reach
 
 
@@ -139,11 +144,14 @@ func tell(paint: ShaderMaterial) -> void:
 	paint.set_shader_parameter("lots", Vector3(from.x, from.y, reach))
 	paint.set_shader_parameter("lots_whose", _picture)
 	paint.set_shader_parameter("lots_first", _first)
+	paint.set_shader_parameter("lots_square", square)
 
 
 ## The number of the lot a place on the plain lies in.
 func number_at(place: Vector2) -> Vector2i:
 	var p := (place - from) / reach
+	if square:
+		return Vector2i((p / sqrt(2.0)).round())
 	var steps := Vector3(p.x * sqrt(3.0) / 3.0 - p.y / 3.0, p.y * 2.0 / 3.0, 0.0)
 	steps.z = -steps.x - steps.y
 	var whole := steps.round()
@@ -162,7 +170,10 @@ func whose(place: Vector2) -> Whose:
 
 ## Why a lot only shown is not for sale, in words.
 func closed_for(lot: Vector2i) -> String:
-	for step: Vector2i in [Vector2i(1, 0), Vector2i(1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(-1, 1), Vector2i(0, 1)]:
+	var beside: Array[Vector2i] = [Vector2i(1, 0), Vector2i(1, -1), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(-1, 1), Vector2i(0, 1)]
+	if square:
+		beside = [Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1)]
+	for step: Vector2i in beside:
 		if _whose.get(lot + step) == Whose.PLAYER:
 			return "There is hardly any land there."
 	return "Only land beside yours is for sale."
