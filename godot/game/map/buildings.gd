@@ -103,7 +103,7 @@ func stand(one: Dictionary) -> void:
 	if not MapKinds.port(kind).is_empty() and land.wet_sides(land.index_of(cell)) != 0:
 		_port(cell, kind, at)
 		return
-	var model := MapKinds.model(kind, int(one.look) + cell.x * 3 + cell.y * 5)
+	var model := MapKinds.model(kind, int(one.look))
 	var size: Vector3 = MapKinds.BOXES[int(one.space)]
 	var body := Models.mesh(model) if Models.has(model) else _box(kind, size)
 	var room := Transform3D(_front(one), Vector3.ZERO) * body.get_aabb()
