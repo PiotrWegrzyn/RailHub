@@ -694,12 +694,14 @@ class Place(Farm, Townhouse):
         eyes = (RIGHT, LEFT) if self.turns else (RIGHT,)
         suns = (SUN, SUN_TURNED) if self.turns else (SUN,)
         for corners, paint, fine in self.faces:
-            if paint.soft:
-                # bent across its corners it may show where its middle says it does not
-                continue
             ways = eyes if fine or paint.finish in (*SHINING, "pane") else (*eyes, *suns)
-            if not any(_seen(corners, trees[fine], way) for way in ways):
-                self._dropped.add(id(corners))
+            if paint.soft:
+                # bent across its corners it may show where its middle is hidden, but never from behind
+                if not all(_from_behind(corners, way) for way in ways):
+                    continue
+            elif any(_seen(corners, trees[fine], way) for way in ways):
+                continue
+            self._dropped.add(id(corners))
 
     def save(self, name: str) -> None:
         """Writes the model as `NAME.glb` and says how big it came out."""
@@ -868,6 +870,14 @@ def _bending(faces: list) -> list[list[Vector] | None]:
             ways.append(way.normalized() if way.length > 1e-9 else out)
         found.append(ways)
     return found
+
+
+def _from_behind(corners: list[Vector], way: Vector) -> bool:
+    """Whether all of a face, bent or not, turns its back to somebody looking against `way`."""
+    return all(
+        (corners[j] - corners[i]).cross(corners[k] - corners[i]).dot(way) < 0
+        for i, j, k in _cut(corners, normal(corners))
+    )
 
 
 def _spots(
