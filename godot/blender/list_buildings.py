@@ -43,10 +43,13 @@ NEW = {
     "mega juice works": "mega_winery",
 }
 """Kinds the game has got since this tool's own copy of it was cut, and what the old game shows for them."""
+TALL = 1.8
+LOWER = {"potato_farm": 1.2}
+"""From how many metres up a farmstead counts as standing there: as high as a man, or lower where heaps and wagons fill its yard."""
 
 
 def solid(name: str) -> np.ndarray:
-    """Where a model stands higher than a man: x and z of its corners."""
+    """Where a model stands higher than `TALL`: x and z of its corners."""
     data = (MODELS / f"{name}.glb").read_bytes()
     long = struct.unpack_from("<I", data, 12)[0]
     model, rest = json.loads(data[20 : 20 + long]), data[28 + long :]
@@ -59,7 +62,7 @@ def solid(name: str) -> np.ndarray:
             start = model["bufferViews"][one["bufferView"]].get("byteOffset", 0)
             found.append(np.frombuffer(rest, "<f4", one["count"] * 3, start).reshape(-1, 3))
     at = np.concatenate(found)
-    return at[at[:, 1] > 1.8][:, [0, 2]]
+    return at[at[:, 1] > LOWER.get(name, TALL)][:, [0, 2]]
 
 
 def feet(name: str, many: int = 4) -> list[list[float]]:

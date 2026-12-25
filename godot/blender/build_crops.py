@@ -13,6 +13,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
+import potato_row
 from PIL import Image
 
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, TILT
@@ -98,6 +99,13 @@ def strip(
     return sheet, long
 
 
+def photographed(name: str) -> np.ndarray:
+    """A strip photographed in Blender, such as `potato_row.py`'s, its colours multiplied by how much a dot covers."""
+    picture = Image.open(Path(__file__).with_name(name)).convert("RGBA")
+    sheet = np.asarray(picture, np.float32) / 255
+    return np.dstack([sheet[..., :3] * sheet[..., 3:], sheet[..., 3]])
+
+
 def cropped(sheet: np.ndarray) -> np.ndarray:
     """A strip without the empty rows over it."""
     used = np.flatnonzero(sheet[..., 3].max(axis=1) > 0.02)
@@ -155,7 +163,15 @@ def main() -> None:
     stands.Stand.lay = no_ground
     groves._on_shadow = lambda tree, radius: tree
     strips: list[tuple[str, np.ndarray, float, float]] = []
+    own = {}
     for crop in (*CROPS.values(), *MILD_CROPS.values()):
+        if crop.name == "potato":
+            # on ridges that the ground of the field draws, `MIDDLE` behind the strip, and plants too big to thin out stalk by stalk
+            strips.append(
+                (crop.name, photographed("potato_row.png"), potato_row.LONG, potato_row.APART)
+            )
+            own[crop.name] = {"tall": round(potato_row.TALL, 3), "ridged": potato_row.MIDDLE}
+            continue
         fine = STALK_FINE if crop.name in STALKS else FINE
         sheet, long = strip(crop.tuft, 6, 6, TUFT_GAP, crop.tall * UP * 1.6 + 1.0, fine)
         strips.append((crop.name, cropped(sheet), long, crop.pitch * ACROSS))
@@ -187,7 +203,7 @@ def main() -> None:
             "tall": round(len(sheet) / DENSE, 3),
             "long": round(long, 3),
             "apart": round(apart, 3),
-        }
+        } | own.get(name, {})
         at += len(sheet) + PAD
     saved(whole, GODOT / "textures" / "crops.webp")
     trees.sort(key=lambda one: -one[1].shape[0])
