@@ -3,6 +3,7 @@ extends Node3D
 ## What stands in each cell, put straight to the renderer: thousands of things without a node each.
 ## Everything of a cell goes at once when it is cleared.
 
+const MapGrey := preload("res://game/map/grey.gd")
 ## How long models keep their full shape as they grow small: what the importer makes of them loses its edges soon.
 const WHOLE := 12.0
 
