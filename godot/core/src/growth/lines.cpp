@@ -257,7 +257,7 @@ double weigh(const LandRules& rules, const Land& land, Cell cell) {
     double best = 0.0;
     bool wet = false, mountains = false, open_flat = false, open_water = false;
     int forests = own.vegetation == Vegetation::FOREST;
-    for (const Cell near : land.grid().neighbours(cell)) {
+    for (const Cell near : land.grid().around(cell)) {
         const Ground beside = land.ground(near);
         mountains |= beside.relief == Relief::MOUNTAINS;
         if (beside.terrain != Terrain::LAND) {
@@ -278,7 +278,7 @@ double weigh(const LandRules& rules, const Land& land, Cell cell) {
     if (mountains) weight *= rules.beside_mountains;
     if (rules.forest_edge && !open_flat) return 0.0;
     if (forests < rules.least_forest_nearby) return 0.0;
-    if (rules.forest_share) weight = weight * forests / static_cast<double>(land.grid().edge_normals().size() + 1);
+    if (rules.forest_share) weight = weight * forests / static_cast<double>(land.grid().around_count() + 1);
     if (own.relief == Relief::FLAT && !open_water) weight *= rules.inland_plain;
     return weight;
 }

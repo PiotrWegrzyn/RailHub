@@ -73,6 +73,20 @@ public:
         return found;
     }
 
+    int places() const override { return 6; }
+    std::vector<int> places_under(const std::set<int>&) const override { return {}; }
+    int track_places(int tracks, const std::set<int>&) const override { return tracks; }
+    std::vector<Run> runs_of(int) const override { return {}; }
+    double place_size() const override { return 0.5; }
+    std::vector<Point> place_points() const override {
+        std::vector<Point> found;
+        for (int i = 0; i < 6; ++i) {
+            const double angle = 60.0 * i * std::numbers::pi / 180;
+            found.push_back({0.25 * std::cos(angle), 0.25 * std::sin(angle)});
+        }
+        return found;
+    }
+
     std::vector<Point> samples() const override {
         std::vector<Point> found;
         for (const double down : spread(5))
@@ -105,6 +119,8 @@ protected:
 
 class SquareGrid final : public Grid {
 public:
+    static constexpr int SIDE = 3, SMALL = 7, MIDDLE = 4;
+
     SquareGrid(int rows, int cols, double km) : Grid(rows, cols, km) {}
 
     static std::shared_ptr<const Grid> covering(double width, double height, double km) {
@@ -118,12 +134,46 @@ public:
     Cell cell_at(double x, double y) const override {
         return {static_cast<int>(std::floor(y)), static_cast<int>(std::floor(x))};
     }
-    int steps_between(Cell one, Cell other) const override {
-        return std::abs(other.row - one.row) + std::abs(other.col - one.col);
-    }
+    int steps_between(Cell one, Cell other) const override { return ring(other.row - one.row, other.col - one.col); }
     std::vector<Point> corners(Cell cell) const override {
         const double x = cell.col, y = cell.row;
         return {{x, y}, {x + 1, y}, {x + 1, y + 1}, {x, y + 1}};
+    }
+
+    // A cell is seven small squares across: half of one along each side for the street it shares with its neighbour,
+    // and a block of six by six between them, which is three rows of three places of two by two. Track is one small
+    // square wide, or two when it is quadruple, and runs through the middle row or column of places, which it takes
+    // whatever its width.
+    int places() const override { return SIDE * SIDE; }
+    // Track runs from the place by the side or corner it comes in at through the middle one to the place it leaves by.
+    std::vector<int> places_under(const std::set<int>& points) const override {
+        static constexpr int BY_POINT[] = {5, 2, 1, 0, 3, 6, 7, 8};
+        if (points.empty()) return {};
+        std::vector<int> found = {MIDDLE};
+        for (const int point : points) found.push_back(BY_POINT[point]);
+        return found;
+    }
+    int track_places(int, const std::set<int>& points) const override { return static_cast<int>(places_under(points).size()); }
+    // Three in a row lie along the north or the south side, or the middle, or stand along the west or the east one; two
+    // lie or stand side by side; one stands by a street before the middle of the block.
+    std::vector<Run> runs_of(int places) const override {
+        if (places == SIDE)
+            return {{"lying", {0, 1, 2}, 0}, {"lying", {6, 7, 8}, 0}, {"standing", {0, 3, 6}, 1}, {"standing", {2, 5, 8}, 1},
+                    {"lying", {3, 4, 5}, 2}, {"standing", {1, 4, 7}, 3}};
+        if (places == 2)
+            return {{"", {0, 1}, 0}, {"", {2, 5}, 0}, {"", {8, 7}, 0}, {"", {6, 3}, 0}, {"", {1, 2}, 0}, {"", {5, 8}, 0},
+                    {"", {7, 6}, 0}, {"", {3, 0}, 0}, {"", {1, 4}, 1}, {"", {5, 4}, 1}, {"", {7, 4}, 1}, {"", {3, 4}, 1}};
+        if (places == 1)
+            return {{"", {0}, 0}, {"", {2}, 0}, {"", {8}, 0}, {"", {6}, 0}, {"", {1}, 0}, {"", {5}, 0}, {"", {7}, 0}, {"", {3}, 0},
+                    {"", {MIDDLE}, 1}};
+        return {};
+    }
+    double place_size() const override { return 2.0 / SMALL; }
+    std::vector<Point> place_points() const override {
+        std::vector<Point> found;
+        for (int row = 0; row < SIDE; ++row)
+            for (int col = 0; col < SIDE; ++col) found.push_back({(col - 1) * place_size(), (row - 1) * place_size()});
+        return found;
     }
 
     std::vector<Point> samples() const override {
@@ -142,6 +192,37 @@ protected:
     std::span<const Cell> steps_of(int) const override {
         static constexpr Cell STEPS[] = {{0, 1}, {-1, 0}, {0, -1}, {1, 0}};
         return STEPS;
+    }
+
+    std::span<const Cell> around_steps(int) const override {
+        static constexpr Cell STEPS[] = {{0, 1}, {-1, 0}, {0, -1}, {1, 0}, {-1, 1}, {-1, -1}, {1, -1}, {1, 1}};
+        return STEPS;
+    }
+
+    // Ring by ring, the nearer first in each: a reach is a disc, as nearly as squares make one.
+    std::vector<Near> find_within(Cell cell, int steps) const override {
+        struct Found {
+            int ring, apart, row, col;
+            auto operator<=>(const Found&) const = default;
+        };
+        std::vector<Found> all;
+        for (int down = -steps; down <= steps; ++down)
+            for (int across = -steps; across <= steps; ++across)
+                if (ring(down, across) <= steps && contains({cell.row + down, cell.col + across}))
+                    all.push_back({ring(down, across), down * down + across * across, cell.row + down, cell.col + across});
+        std::sort(all.begin(), all.end());
+        std::vector<Near> found;
+        for (const Found& one : all) found.push_back({{one.row, one.col}, one.ring});
+        return found;
+    }
+
+private:
+    // How far apart the middles of two cells are, so many rows and columns from each other, to the nearest whole cell.
+    static int ring(int down, int across) {
+        const int twice = 4 * (down * down + across * across);
+        int found = 0;
+        while ((2 * found + 1) * (2 * found + 1) <= twice) ++found;
+        return found;
     }
 };
 
@@ -197,6 +278,15 @@ Grid::Ways Grid::worked_out(const Grid& grid, std::vector<Point> normals, double
 std::vector<Cell> Grid::neighbours(Cell cell) const {
     std::vector<Cell> found;
     for (const Cell step : steps_of(cell.row)) {
+        const Cell near = {cell.row + step.row, cell.col + step.col};
+        if (contains(near)) found.push_back(near);
+    }
+    return found;
+}
+
+std::vector<Cell> Grid::around(Cell cell) const {
+    std::vector<Cell> found;
+    for (const Cell step : around_steps(cell.row)) {
         const Cell near = {cell.row + step.row, cell.col + step.col};
         if (contains(near)) found.push_back(near);
     }

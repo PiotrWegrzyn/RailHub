@@ -33,13 +33,14 @@ List names_of(const Land& land, const List& places) {
 Value place_told(const std::string& map, std::int64_t seed, int rings) {
     const auto place = place_map(map, seed);
     const LotPlan plan = LotPlan::of_new_game(map, *place);
-    const Land start = plan.land_of(start_lots(), *place);
+    const std::set<Lot> first = start_lots(place->middle().grid());
+    const Land start = plan.land_of(first, *place);
     const List places = names_near(start);
     return Dict{{"radius", plan.radius()},
                 {"middle", plan.middle()},
                 {"start", start.start()},
                 {"around", place->window(plan.window_of(lots_within(1 + rings))).start()},
-                {"offers", listed(plan.offers(start_lots(), *place), [](Lot lot) { return as_value(lot); })},
+                {"offers", listed(plan.offers(first, *place), [](Lot lot) { return as_value(lot); })},
                 {"places", places},
                 {"names", names_of(start, places)}};
 }

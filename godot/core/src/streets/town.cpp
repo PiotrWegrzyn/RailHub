@@ -65,7 +65,7 @@ Standings standings_of(const Constructions& built, const Land& land, Cell cell) 
         contents.add(one.index());
         if (const auto* building = std::get_if<Building>(&one)) {
             found.people += rules().people[building->kind];
-            found.used += rules_of(building->kind).space;
+            found.used += built.space_of(building->kind);
             found.built = found.built || !rules().grown[building->kind];
             contents.add(building->kind);
         } else if (const auto* track = std::get_if<Track>(&one)) {
@@ -76,7 +76,7 @@ Standings standings_of(const Constructions& built, const Land& land, Cell cell) 
             found.used += built.room_needed(one);
             found.annex = true;
         } else {
-            found.used += CELL_SPACE;
+            found.used += built.cell_space();
             found.railway = true;
         }
     }
@@ -116,7 +116,7 @@ void Town::fill(const std::vector<Standings>& standing, const std::vector<int>& 
     const auto dense = [&](int cell) { return built_[static_cast<std::size_t>(cell)] >= rules().dense; };
     const auto market_fits = [&](int cell) {
         const Standings& here = at(cell);
-        return here.built && dense(cell) && !here.railway && crowd(cell) >= rules().market && here.used < CELL_SPACE;
+        return here.built && dense(cell) && !here.railway && crowd(cell) >= rules().market && here.used < SIXTHS;
     };
     // A market goes to a cell with room for it busier than every one beside it with room for one, the first of those as busy.
     const auto is_market = [&](int cell) {

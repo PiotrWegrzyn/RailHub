@@ -101,12 +101,9 @@ std::vector<Point> Lots::corners(Lot lot) const {
 Point Lots::middle(Lot lot) const { return on_map(plan_->centre(lot)); }
 
 Cell Lots::middle_cell(Lot lot) const {
-    const Grid& grid = land_.grid();
-    const Point at = plan_->centre(lot);
+    const Cell at = plan_->cell_at(lot);
     const Window here = plan_->window_of(owned_);
-    const int row = static_cast<int>(std::nearbyint((at.y - grid.centre({0, 0}).y) / grid.row_step()));
-    const int col = static_cast<int>(std::nearbyint(at.x - 0.5 - 0.5 * (row & 1)));
-    return {row - here.top, col - here.left};
+    return {at.row - here.top, at.col - here.left};
 }
 
 Land Lots::laid_out(Window window, const std::set<Lot>& own) const {

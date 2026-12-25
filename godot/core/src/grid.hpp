@@ -9,7 +9,9 @@
 #include <array>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -65,7 +67,13 @@ public:
 
     // The cells sharing an edge with this one, always in the same order.
     std::vector<Cell> neighbours(Cell cell) const;
-    virtual int steps_between(Cell one, Cell other) const = 0;  // from cell to neighbouring cell
+    // The cells next to this one as the rules count them, one step away: those sharing an edge, and on squares
+    // those sharing only a corner too.
+    std::vector<Cell> around(Cell cell) const;
+    int around_count() const { return static_cast<int>(around_steps(0).size()); }
+    // How many steps apart two cells are: from cell to neighbouring cell on hexagons, and on squares how far apart
+    // their middles are, to the nearest whole cell.
+    virtual int steps_between(Cell one, Cell other) const = 0;
     // Every cell at most `steps` steps away, itself first, then ring by ring: goods are handed out
     // in this order.
     std::vector<Near> within(Cell cell, int steps) const;
@@ -75,6 +83,27 @@ public:
     // The steps from a cell on an even row, or on an odd one, to every cell at most so many away: rows
     // down and columns across, in the order of `within` clear of the map's edges.
     std::vector<Near> steps_around(bool odd_row, int steps) const;
+
+    // How many places for buildings a cell is divided into: the six sixths of a hexagon, each facing an edge, or three
+    // rows of three in a square, numbered row by row from the north-west one.
+    virtual int places() const = 0;
+    // The places track leaving a cell by these track points runs through, in order; none on a hexagon, whose track
+    // runs past its sixths.
+    virtual std::vector<int> places_under(const std::set<int>& points) const = 0;
+    // How many places all the track of a cell takes, by its widest piece and the track points it leaves by.
+    virtual int track_places(int tracks, const std::set<int>& points) const = 0;
+    // Runs of places a building taking so many of them may stand on, each with the way it lies there: "lying" or
+    // "standing" for one taking half a hexagon or a row of a square, else "". The runs of a lower rank are better, and
+    // those of one rank as good as each other.
+    struct Run {
+        std::string layout;
+        std::vector<int> places;
+        int rank = 0;
+    };
+    virtual std::vector<Run> runs_of(int places) const = 0;
+    // The middle of each place from the cell's middle, and how far across a place is.
+    virtual std::vector<Point> place_points() const = 0;
+    virtual double place_size() const = 0;
 
     // One unit vector for each edge, straight across it to the neighbour's centre.
     const std::vector<Point>& edge_normals() const { return ways().normals; }
@@ -105,8 +134,10 @@ protected:
         std::array<std::vector<Cell>, 2> exits;
     };
     virtual const Ways& ways() const = 0;
-    // Steps to the neighbours of a cell on an even row and on an odd one.
+    // Steps to the neighbours of a cell on an even row and on an odd one, and to the cells around it.
     virtual std::span<const Cell> steps_of(int row) const = 0;
+    virtual std::span<const Cell> around_steps(int row) const { return steps_of(row); }
+    virtual std::vector<Near> find_within(Cell cell, int steps) const;
     static Ways worked_out(const Grid& grid, std::vector<Point> normals, double corner_share, bool only_upright);
 
     int rows_;
@@ -114,8 +145,6 @@ protected:
     double km_per_cell_;
 
 private:
-    std::vector<Near> find_within(Cell cell, int steps) const;
-
     mutable std::mutex kept_;
     // The cells around a cell clear of the map's edges, as rows down and columns across.
     mutable std::array<std::vector<std::shared_ptr<const std::vector<Near>>>, 2> around_;

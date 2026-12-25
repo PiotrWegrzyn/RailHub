@@ -67,7 +67,7 @@ void NewGame::step() {
 void NewGame::find_place() {
     place_ = places::place_map(settings_.map, settings_.seed, settings_.grid);
     plan_ = places::LotPlan::of_new_game(settings_.map, *place_);
-    const Land land = plan_->land_of(places::start_lots(), *place_);
+    const Land land = plan_->land_of(places::start_lots(place_->middle().grid()), *place_);
     history_ = std::make_unique<BeforePlay>(land.start(), Value(), luck_of(settings_.seed), settings_.start_year);
     says_ = "Generating map from year " + std::to_string(history_->year()) + " to " + std::to_string(settings_.start_year);
 }
@@ -118,7 +118,7 @@ void NewGame::begin() {
                           {"shares", List()}}},
         {"lots", Dict{{"radius", plan_->radius()},
                       {"middle", List{plan_->middle().row, plan_->middle().col}},
-                      {"owned", listed(places::start_lots(), [](Lot lot) { return as_value(lot); })},
+                      {"owned", listed(places::start_lots(place_->middle().grid()), [](Lot lot) { return as_value(lot); })},
                       {"bought", 0},
                       {"map", settings_.map},
                       {"seed", settings_.seed}}},

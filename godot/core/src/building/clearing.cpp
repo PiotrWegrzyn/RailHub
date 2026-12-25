@@ -28,7 +28,7 @@ const Kind& of(BuildingKind kind) {
         for (const BuildingKind one : all_of<BuildingKind>()) {
             Kind each;
             each.name = name_of(one);
-            each.half = rules_of(one).space == CELL_SPACE / 2;
+            each.half = takes_half(one);
             for (const Value& name : table(FROM, "UNIQUE").list()) each.one_off |= name.text() == each.name;
             if (const Value* points = table("ladders", "POINTS").find(each.name)) {
                 each.points = static_cast<int>((*points)[1].integer());
@@ -85,20 +85,20 @@ std::optional<Buildings> clearing(const Constructions& built, Cell cell, int uni
     const std::size_t blocked = leaving.size();
     for (const Building& one : leaving) {
         if (is_one_off(one.kind)) return std::nullopt;
-        room += rules_of(one.kind).space;
+        room += built.space_of(one.kind);
     }
     for (const Building& one : leaving_order(built.buildings_at(cell))) {
         if (blocked > 0 && of(one.kind).half) continue;
         if (room >= units) break;
         if (is_one_off(one.kind)) return std::nullopt;
         leaving.push_back(one);
-        room += rules_of(one.kind).space;
+        room += built.space_of(one.kind);
     }
     return leaving;
 }
 
 std::optional<Buildings> station_site(const Constructions& built, Cell cell) {
-    if (built.space_left(cell) + built.track_room(cell) >= CELL_SPACE) return Buildings();
+    if (built.space_left(cell) + built.track_room(cell) >= built.cell_space()) return Buildings();
     Buildings here = built.buildings_at(cell);
     if (std::any_of(here.begin(), here.end(), [](const Building& one) { return is_one_off(one.kind); }))
         return std::nullopt;
