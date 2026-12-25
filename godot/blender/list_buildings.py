@@ -30,12 +30,11 @@ WHOLE = {*HERD_KINDS, BuildingKind.MINK_FARM}
 """Farms whose model fills their cell, animals and all."""
 ANEW = {
     BuildingKind.HOUSE,
-    BuildingKind.TENEMENT,
     BuildingKind.FLATS,
     BuildingKind.FARM,
     BuildingKind.ORCHARD,
 }
-"""Homes, wheat farms and orchards were drawn anew for the look trial (`build_homes.py`, `build_blocks.py`, `build_farms.py`)."""
+"""Houses, blocks of flats, wheat farms and orchards were drawn anew for the look trial (`build_homes.py`, `build_blocks.py`, `build_farms.py`)."""
 NEW = {
     "club": "tavern",
     "juice works": "winery",

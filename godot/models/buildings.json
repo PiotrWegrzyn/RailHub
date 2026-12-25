@@ -1,5 +1,19 @@
 {
  "models": {
+  "tenement": [
+   "tenement_0",
+   "tenement_1",
+   "tenement_2",
+   "tenement_3",
+   "tenement_4",
+   "tenement_5",
+   "tenement_6",
+   "tenement_7",
+   "tenement_8",
+   "tenement_9",
+   "tenement_10",
+   "tenement_11"
+  ],
   "mine": [
    "mine_0",
    "mine_1",

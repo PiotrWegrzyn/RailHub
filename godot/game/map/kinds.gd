@@ -5,7 +5,6 @@ extends RefCounted
 
 const MODELS := {
 	"house": ["home_house", "home_house_2", "home_house_blue", "home_house_ochre", "home_house_white", "home_house_yellow"],
-	"tenement": ["home_tenement", "home_tenement_2", "home_tenement_brown", "home_tenement_buff", "home_tenement_green", "home_tenement_rose"],
 	"block of flats": ["home_flats", "home_flats_2", "home_flats_3", "home_flats_blue", "home_flats_brown", "home_flats_cream", "home_flats_green", "home_flats_yellow"],
 	"skyscraper": ["home_skyscraper"],
 	"bakery": ["bakery"], "big bakery": ["big_bakery"], "barrel maker": ["barrel_maker"], "church": ["church"], "factory": ["factory"],
