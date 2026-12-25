@@ -44,8 +44,6 @@ var roofs := {}
 ## What shows of every building from afar, by its cell, those of a kind in the order they were built: [[kind, where it stands,
 ## its colour, how far its dot reaches]].
 var dots := {}
-## The ground of the field in each cell that has one, from the middle of that.
-var fields_at := {}
 ## The small things that stand in a cell with what is built there, by name x, y and the way each is turned, three each, for
 ## the streets to show with their own.
 var things := {}
@@ -80,7 +78,6 @@ func forget(cell: Vector2i) -> void:
 	clear(cell)
 	named.erase(cell)
 	roofs.erase(cell)
-	fields_at.erase(cell)
 	things.erase(cell)
 	if dots.erase(cell):
 		_far_stale = true
@@ -181,6 +178,7 @@ func _model(cell: Vector2i, kind: String, model: String, where: Transform3D) -> 
 	var ground := Models.mesh(model, "ground")
 	if ground != null:
 		put(cell, ground, where, MapLayers.ALWAYS, false)
+		keep_off(cell, ground, where)
 	_roof_over(cell, kind, body, where)
 
 
@@ -231,7 +229,7 @@ func _farm(cell: Vector2i, kind: String) -> void:
 		_fields[key] = MapFarms.field(MapKinds.FIELDS[kind], MapCrops.of(kind, hot), stead, yard, way, room, _through(i, lines))
 	var made: Dictionary = _fields[key]
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
-	fields_at[cell] = made.kept
+	keep_off(cell, made.kept, where)
 	put(cell, made.ground, where, MapLayers.ALWAYS, false)
 	if made.get("rows") != null:
 		put(cell, made.rows, where, MapLayers.PLANTS, false)
@@ -304,7 +302,7 @@ func _sow(cell: Vector2i, kind: String) -> void:
 		_fields[key] = _wheat(lands, look) if kind == WHEAT else _orchard(lands, look % MapOrchard.many()) if kind == ORCHARD else _field(field, lands)
 	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
 	var made: Dictionary = _fields[key]
-	fields_at[cell] = made.get("kept", made.ground)
+	keep_off(cell, made.get("kept", made.ground), where, TRODDEN if kind == ORCHARD else LIES)
 	if kind == WHEAT:
 		_stand_wheat(cell, made, where * Transform3D(_stead_way(field), Vector3.ZERO))
 	else:
@@ -434,7 +432,7 @@ func _clear_of_all(i: int, spot: Vector2, lines: Array[PackedVector2Array]) -> b
 ## An orchard in one of a few looks: its trees in rows, and the cart track where one row is left out.
 func _orchard(lands: Array[PackedVector2Array], look: int) -> Dictionary:
 	var trees := MapOrchard.trees(look, lands)
-	var made := {"lands": lands, "ground": MapOrchard.track(look, lands), "kept": _raised(lands, 0.0, null)}
+	var made := {"lands": lands, "ground": MapOrchard.track(look, lands)}
 	if not trees.is_empty():
 		made.merge(_planted(trees))
 	return made

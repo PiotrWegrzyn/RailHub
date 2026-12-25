@@ -63,9 +63,8 @@ var locked := PackedByteArray()
 var gone := PackedByteArray()
 ## What the land is sold by; its lots cut across the cells at their edge.
 var lots: MapLots
-## Cells that lie level under what is built on them, and those whose grass is kept short.
+## Cells that lie level under what is built on them.
 var level := PackedByteArray()
-var mown := PackedByteArray()
 ## Where streets run along a cell: a bit for each of its sides, in the order of the core's, then one for each corner
 ## a street leaves away from it, and one more where the ground of a town lies in it.
 var streets := PackedInt32Array()
@@ -154,10 +153,9 @@ func read() -> void:
 		var shown := 0 if around == null else int(around.shown[i])
 		locked[i] = int(shown == 1 or around == null and land.locked != null and land.locked[i] != 0)
 		gone[i] = int(shown == 2)
-	for array: PackedByteArray in [level, wooded, mown]:
+	for array: PackedByteArray in [level, wooded]:
 		array.resize(many)
 	level.fill(0)
-	mown.fill(0)
 	streets.resize(many)
 	streets.fill(0)
 	lands.resize(many)
@@ -304,22 +302,17 @@ func _chunk_size() -> Vector2:
 	return (centres[many - 1] - centres[0]) / Vector2(cols, rows) * CHUNK
 
 
-## Tells which cells have something built on them, so that they lie level, which have their wood cleared and
-## which short grass all over.
+## Tells which cells have something built on them, so that they lie level, and which have their wood cleared.
 ## Gives whether trees may stand otherwise there now.
-func build_on(cell: Vector2i, stands: bool, cleared: bool, short := false) -> bool:
+func build_on(cell: Vector2i, stands: bool, cleared: bool) -> bool:
 	var i := index_of(cell)
-	var was := trodden(i)
 	var wood := float(wooded[i] != 0 and not cleared)
 	# flat land lies the same whatever stands on it
 	var changed := lands[i].r != wood or level[i] != int(stands) and relief[i] != 0
 	level[i] = int(stands)
-	mown[i] = int(short)
 	lands[i].r = wood
 	if changed:
 		_lay_round(i)
-	elif was != trodden(i):
-		_dirty[chunk_of(cell)] = true
 	return changed
 
 
@@ -367,14 +360,10 @@ func run_streets(cell: Vector2i, along: int) -> bool:
 	return true
 
 
-## How much of the wild grass is missing from a cell: hardly any grows in orchards and the gardens of a town, and none where it is paved.
+## How much of the wild grass is missing from a cell: all of it where a town laid a lawn or paving, none in gardens and orchards,
+## which lie on the land's own grass.
 func trodden(i: int) -> float:
-	if streets[i] >> (2 * sides) & 1:
-		return 1.0
-	var round_ := 0
-	for k in sides:
-		round_ += streets[i] >> k & 1
-	return 0.88 if mown[i] != 0 or level[i] != 0 and round_ > 2 else 0.0
+	return float(streets[i] >> (2 * sides) & 1)
 
 
 ## The sides of a cell past which there is water, bit by bit.
