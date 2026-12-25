@@ -17,5 +17,5 @@ void fragment() {
 	float wide = clouds(p / 47.0) - 0.47;
 	float fine = bumps(p / 6.0) - 0.5;
 	float open = open_meadow(p, COLOR, world.y, wide, fine);
-	ALBEDO = vec3(open * (1.0 - UV.x), world.y / 32.0, dried(p, -how_wet(p, COLOR.a, wide, fine)));
+	ALBEDO = vec3(open * (1.0 - UV.x), world.y / HIGHEST, dried(p, -how_wet(p, COLOR.a, wide, fine)));
 }

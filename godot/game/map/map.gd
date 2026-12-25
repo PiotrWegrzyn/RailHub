@@ -92,7 +92,8 @@ func _ready() -> void:
 	add_child(woods)
 	meadow.land = land
 	meadow.lines = [lines, guideways]
-	meadow.buildings = buildings
+	meadow.built = [buildings, stations]
+	meadow.streets = streets
 	add_child(meadow)
 	land.laid.connect(meadow.forget)
 	add_child(streets)
@@ -387,7 +388,6 @@ func _draw_built(cells: Variant, beside_streets := []) -> void:
 ## Levels the ground under what is built and keeps trees off it.
 func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, beside_streets: Array) -> void:
 	var cleared := {}
-	var short := {}
 	var only_under_rock := {}
 	var beside_water := {}
 	for cell: Vector2i in changed:
@@ -405,14 +405,11 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 				cleared[one.cell] = true
 				var whole := land.centres[land.index_of(one.cell)]
 				here[one.cell].append(Vector3(whole.x, whole.y, land.reach))
-			if one.kind == MapBuildings.ORCHARD:
-				short[one.cell] = true
 			var feet := buildings.feet(one.kind, middle, int(one.space))
 			beside_water.get_or_add(one.cell, PackedVector3Array()).append_array(feet)
 			meadow.yards.get_or_add(one.cell, PackedVector3Array()).append_array(feet)
 		else:
 			here[one.cell].append(Vector3(middle.x, middle.y, 30.0))
-			meadow.yards.get_or_add(one.cell, PackedVector3Array()).append(Vector3(middle.x, middle.y, MapMeadow.OFF_STATION))
 	var ports := {}
 	for one: Dictionary in standing:
 		if one.what == "building" and not MapKinds.port(one.kind).is_empty():
@@ -423,7 +420,7 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 		land.bend_round(land.index_of(cell), beside_water.get(cell, PackedVector3Array()))
 		var stands: bool = here.has(cell) and not only_under_rock.get(cell, false)
 		woods.keep_off(cell, here.get(cell, PackedVector3Array()))
-		if land.build_on(cell, stands, cleared.has(cell), short.has(cell)) or moored:
+		if land.build_on(cell, stands, cleared.has(cell)) or moored:
 			_go_stale(stale, cell)
 	for cell: Vector2i in beside_streets:
 		if woods.grow_near(cell):

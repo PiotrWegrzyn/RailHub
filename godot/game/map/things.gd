@@ -6,6 +6,9 @@ extends Node3D
 const MapGrey := preload("res://game/map/grey.gd")
 ## How long models keep their full shape as they grow small: what the importer makes of them loses its edges soon.
 const WHOLE := 12.0
+## How the grass of the meadow keeps off something: off all of it, only where it is trodden bare, or off what stands up and a
+## little before and behind that.
+enum { LIES, TRODDEN, STANDS }
 
 ## How far it all shows through, for what is only planned: 0 for what stands.
 var see_through := 0.0
@@ -13,6 +16,8 @@ var see_through := 0.0
 var grey := false
 ## What shows of the models here from afar; without it they stand themselves at any zoom.
 var pictures: MapPictures
+## What the grass of the meadow keeps off in each cell, where that is and how: {cell: [[mesh, where, one of those]]}.
+var grassless := {}
 var _by_cell := {}
 var _world: RID
 
@@ -28,6 +33,7 @@ func _exit_tree() -> void:
 
 
 func clear(cell: Variant) -> void:
+	grassless.erase(cell)
 	if pictures != null:
 		pictures.clear(cell)
 	if _by_cell.has(cell):
@@ -84,8 +90,14 @@ func put_model(cell: Variant, body: Mesh, where: Transform3D, fine: Mesh = null)
 	put(cell, body, where, MapLayers.MODELS if pictures != null else MapLayers.BODIES)
 	if fine != null:
 		put(cell, fine, where, MapLayers.FINE, false)
+		keep_off(cell, fine, where, STANDS)
 	if pictures != null:
 		pictures.add(cell, body, where)
+	keep_off(cell, body, where, STANDS)
+
+
+func keep_off(cell: Variant, what: Mesh, where: Transform3D, how := LIES) -> void:
+	grassless.get_or_add(cell, []).append([what, where, how])
 
 
 ## Has pictures of its models taken for when they are small.

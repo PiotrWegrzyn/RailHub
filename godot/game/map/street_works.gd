@@ -50,6 +50,7 @@ const TRODDEN := {"trodden_0": Vector2(3.2, 2.6), "trodden_1": Vector2(4.4, 3.4)
 const WORN_UP := 0.035
 ## Kinds of buildings with a fence round them.
 static var _fenced := {}
+static var _rooms := {}
 static var _wall: ArrayMesh
 static var _stone := StandardMaterial3D.new()
 static var _made := {}
@@ -208,6 +209,28 @@ static func open_to_water(land: MapLand, things: Dictionary) -> void:
 		things[name_] = kept
 
 
+## What part of the ground a thing takes up from its middle, or wears bare round it.
+static func room_of(name_: String) -> Rect2:
+	if _rooms.has(name_):
+		return _rooms[name_]
+	var room := Rect2()
+	var body := StreetModels.mesh(name_)
+	if body != null:
+		var box := body.get_aabb()
+		room = Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+	var bare := bare_round(name_)
+	if bare != Vector2.ZERO:
+		var worn_ := Rect2(-bare, 2.0 * bare)
+		room = room.merge(worn_) if room.has_area() else worn_
+	_rooms[name_] = room
+	return room
+
+
+## How far round a thing the grass is worn away, either way, or how far a place trodden bare reaches.
+static func bare_round(name_: String) -> Vector2:
+	return TRODDEN.get(name_, Vector2.ONE * float(WORN.get(name_.substr(0, name_.rfind("_")), 0.0)))
+
+
 ## Whether a length of fence from its middle so far either way comes over a part of the plain.
 static func _runs_into(room: Rect2, middle: Vector2, half: Vector2) -> bool:
 	const STEPS := 6
@@ -229,7 +252,7 @@ static func worn(land: MapLand, told: Dictionary) -> PackedFloat32Array:
 			paved[land.index_of(Vector2i(cells[2 * n + 1], cells[2 * n]))] = true
 	var found := PackedFloat32Array()
 	for name_: String in told.things:
-		var reach: Vector2 = TRODDEN.get(name_, Vector2.ONE * float(WORN.get(name_.substr(0, name_.rfind("_")), 0.0)))
+		var reach := bare_round(name_)
 		if reach == Vector2.ZERO:
 			continue
 		var all: PackedFloat32Array = told.things[name_]
