@@ -244,7 +244,7 @@ func _begin(key: Vector2i, what: int) -> void:
 		_planted[key] = true
 		_jobs.start(_plant.bind(key, trees))
 	elif what == THINGS:
-		var told := _things_in(block)
+		var told := things_in(block)
 		_planted[key] = true
 		_dressed[key] = _standing(told.things)
 		_ask_for_pictures(key)
@@ -260,7 +260,7 @@ func _exit_tree() -> void:
 
 
 ## All that the core says of a block of cells, the fences there among its things, without what there is no model of.
-func _things_in(block: Rect2i) -> Dictionary:
+func things_in(block: Rect2i) -> Dictionary:
 	var told: Dictionary = asks.call([block.position.y, block.end.y], [block.position.x, block.end.x], false)
 	if land.has_shore(block):
 		StreetWorks.open_to_water(land, told.things)
@@ -364,7 +364,7 @@ func _stand(patch: Vector2i) -> void:
 	_models.clear(patch)
 	_stood[patch] = true
 	var block := Rect2i(land.first + patch * PATCH, Vector2i.ONE * PATCH).intersection(Rect2i(land.first, Vector2i(land.cols, land.rows)))
-	var things := _standing(_things_in(block).things)
+	var things := _standing(things_in(block).things)
 	for name_: String in things:
 		var body := StreetModels.mesh(name_)
 		var paint := StreetModels.paint(name_)

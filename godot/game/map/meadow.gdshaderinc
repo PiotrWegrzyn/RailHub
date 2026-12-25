@@ -15,6 +15,9 @@ const vec2 BLOOMING = vec2(1.95, 0.85);
 const vec3 BANK = vec3(0.2950, 0.3480, 0.0770);
 /// How many metres from the middle of a cell of land to that of one of water beside it, nearly.
 const float ACROSS = 62.0;
+/// How high land that grass grows on lies at most, in the picture of it from above; what stands on it is marked as higher.
+const float HIGHEST = 64.0;
+const float STANDS = 0.5;
 
 /// How far from its edge a place lies in the water, in metres, less than nothing on land.
 float how_wet(vec2 p, float share, float wide, float fine) {
