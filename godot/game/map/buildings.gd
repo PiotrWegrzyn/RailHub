@@ -194,13 +194,21 @@ func _port(cell: Vector2i, kind: String, at: Vector3) -> void:
 			past[roundi(rad_to_deg(Vector2(land.ways[k].x, -land.ways[k].y).angle()) + 360.0) % 360] = land.ways[k].normalized()
 	var front := -1
 	var most := -INF
+	@warning_ignore("integer_division")
+	var next := 360 / land.sides
 	for way: int in past:
 		var towards: Vector2 = past[way]
-		var room := float(past.has((way + 60) % 360)) + float(past.has((way + 300) % 360)) + 0.28 * towards.dot(Vector2.ONE)
+		var room := float(past.has((way + next) % 360)) + float(past.has((way + 360 - next) % 360)) + 0.28 * towards.dot(Vector2.ONE)
 		if room > most:
 			most = room
 			front = way
+	if not made.facing.has(str(front)):
+		# on squares, whose sides the models are not made for: the one facing east, turned, and no quays
+		_model(cell, kind, made.facing["0"], Transform3D(Basis(Vector3.UP, deg_to_rad(maxi(front, 0))), at))
+		return
 	_model(cell, kind, made.facing[str(front)], Transform3D(Basis.IDENTITY, at))
+	if land.sides != 6:
+		return
 	for way: int in past:
 		var turned := Transform3D(Basis(Vector3.UP, deg_to_rad(way)), at)
 		put(cell, Models.mesh(made.quay), turned, MapLayers.BODIES)

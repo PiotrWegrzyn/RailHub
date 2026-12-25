@@ -8,6 +8,8 @@ extends Node3D
 ## --at=COL,ROW looks at a cell from --metres=N away, --months=N plays months first,
 ## --without=windows,trains leaves parts out and --quality=low draws as finely as that (res://quality.gd).
 ## --small-squares=0.5 shows the small squares of a map of squares everywhere, so strongly.
+## --new=poland begins a new game on that start map instead of opening a start, on --grid=square or hex, with --seed=N,
+## --year=N and --cash=N if they are given.
 
 const PARTS: Array[String] = ["map", "building", "trains", "windows"]
 ## The most a frame lets pass, so that after a stall the game goes on from where it stood.
@@ -25,7 +27,7 @@ func _ready() -> void:
 		var both := arg.trim_prefix("--").split("=", true, 1)
 		flags[both[0]] = both[1] if both.size() > 1 else ""
 	# the menu opens the game itself
-	var wrong := "" if flags.has("opened") else Core.open(_start_path())
+	var wrong := "" if flags.has("opened") else _begin_new() if flags.has("new") else Core.open(_start_path())
 	if not wrong.is_empty():
 		push_error(wrong)
 	if flags.has("months"):
@@ -66,6 +68,19 @@ func _put_up() -> void:
 
 func _process(delta: float) -> void:
 	Core.advance(minf(delta, MOST_SECONDS_A_FRAME))
+
+
+## Makes a new game as the flags say and waits for it; returns what went wrong, or "".
+func _begin_new() -> String:
+	var settings := {"map": flags.new, "seed": int(flags.get("seed", "7")), "start_year": int(flags.get("year", "1850")), "grid": flags.get("grid", "hex")}
+	if flags.has("cash"):
+		settings.cash = float(flags.cash)
+	Core.begin(settings)
+	while true:
+		var told := Core.grow(200.0)
+		if told.over or told.wrong != "":
+			return told.wrong
+	return ""
 
 
 func _start_path() -> String:
