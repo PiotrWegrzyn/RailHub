@@ -7,6 +7,8 @@ extends MapThings
 const TrackModel := preload("res://game/map/track_model.gd")
 const GuidewayModel := preload("res://game/map/guideway_model.gd")
 const BAND: Shader = preload("res://game/map/band.gdshader")
+## For how many microseconds of each frame what is laid is stood in its cells.
+const STOOD_FOR := 3000
 
 ## What is laid where: {cell: shape}, the parts of each shape, and the lines of each cell.
 var lines := {}
@@ -184,10 +186,9 @@ func _ask(shape: String, pieces: Array) -> void:
 
 ## While there is nothing else to do lays what has not been looked at yet, one shape after another.
 func _lay_ahead() -> void:
-	for cell: Vector2i in _shape_of:
-		var shape: String = _shape_of[cell]
-		if not _parts.has(shape) and not _asked.has(shape):
-			_ask(shape, lines[cell])
+	for shape: String in _unstood:
+		if not _parts.has(shape) and not _asked.has(shape) and not _unstood[shape].is_empty():
+			_ask(shape, lines[_unstood[shape][0]])
 			return
 	_ahead = false
 
@@ -220,11 +221,15 @@ func _process(_delta: float) -> void:
 		for one: Array in _jobs.taken():
 			_parts[one[0]] = one[1]
 	# what another laid is stood here too
+	var began := Time.get_ticks_usec()
 	for shape: String in _unstood.keys():
-		if _parts.has(shape):
-			for cell: Vector2i in _unstood[shape]:
-				_stand(cell, shape)
-			_unstood.erase(shape)
+		if not _parts.has(shape):
+			continue
+		while not _unstood[shape].is_empty():
+			if Time.get_ticks_usec() - began > STOOD_FOR:
+				return
+			_stand(_unstood[shape].pop_back(), shape)
+		_unstood.erase(shape)
 
 
 ## Whether all the track in a part of the map, in metres, stands.
