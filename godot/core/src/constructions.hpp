@@ -78,20 +78,26 @@ Construction as_construction(Cell cell, const Value& read);
 struct BuildingRules {
     std::array<bool, 3> relief{};  // by Relief
     bool by_water = false;
-    int space = 1;  // how much of a cell's CELL_SPACE it takes
+    int space = 1;  // how many sixths of a hexagon it takes, of SIXTHS
 };
 const BuildingRules& rules_of(BuildingKind kind);
+// The tables count room in sixths of a hexagon.
+constexpr int SIXTHS = 6;
+// How many of a cell's places (Grid::places) a building takes: as many as it takes sixths, and every one where that
+// is the whole hexagon.
+int space_of(const Grid& grid, BuildingKind kind);
+// Whether it takes half a hexagon, or a row of three places of a square: track must not run into what it stands on.
+bool takes_half(BuildingKind kind);
 
 // The half of a cell a building of half a cell stands on, and the way it lies there: "lying" on the
-// upper or lower half or "standing" on the right or left one. Sixth i faces edge i of the cell.
+// upper or lower half or "standing" on the right or left one. Sixth i faces edge i of the cell. On a square it is a
+// row of three of its places, lying along the north or south side or standing along the west or east one.
 struct Half {
     std::string layout;
     std::vector<int> sixths;
 };
-// The halves no track leaving the cell by these points runs into; a grid of squares keeps every one.
+// The halves no track leaving the cell by these points runs into.
 std::vector<Half> clear_halves(const Grid& grid, const std::set<int>& points);
-
-constexpr int CELL_SPACE = 6;
 // Why nothing can be built on land the player has not bought.
 const std::string& locked_words();
 
@@ -143,10 +149,15 @@ public:
     // The halves of a cell that track leaving it by these points would not run into.
     std::vector<Half> clear_halves(const std::set<int>& points) const { return rail::clear_halves(land_.grid(), points); }
 
-    // Room in a cell, of its CELL_SPACE: all its track takes as much as its widest piece.
+    // Room in a cell, of its places (Grid::places): on hexagons all its track takes as much as its widest piece, on
+    // squares the places it runs through.
+    int cell_space() const { return land_.grid().places(); }
+    int space_of(BuildingKind kind) const { return rail::space_of(land_.grid(), kind); }
     int space_left(Cell cell) const;
     int track_room(Cell cell) const;
     int room_needed(const Construction& one) const;
+    // About how much room new track so wide takes in a cell, wherever it runs there.
+    int track_needs(Cell cell, TrackWidth width) const;
     std::optional<Cell> nearest_free(BuildingKind kind, Cell centre, int steps) const;
 
     // Why this cannot be built, or nothing when it can.

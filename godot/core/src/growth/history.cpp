@@ -32,7 +32,7 @@ std::vector<bool> spread(const Grid& grid, const std::set<Cell>& cells, int step
     for (; steps > 0; --steps) {
         std::vector<Cell> further;
         for (const Cell cell : edge)
-            for (const Cell near : grid.neighbours(cell))
+            for (const Cell near : grid.around(cell))
                 if (auto here = reached[static_cast<std::size_t>(grid.flat(near))]; !here) {
                     here = true;
                     further.push_back(near);
@@ -55,7 +55,7 @@ std::vector<Cell> patch_from(const Grid& grid, std::vector<bool>& open, Cell sta
         const auto at = edge.begin() + luck.below(static_cast<std::uint32_t>(edge.size()));
         const Cell here = *at;
         edge.erase(at);
-        for (const Cell near : grid.neighbours(here))
+        for (const Cell near : grid.around(here))
             if (open[static_cast<std::size_t>(grid.flat(near))] && static_cast<int>(patch.size()) < size) take(near);
     }
     return patch;

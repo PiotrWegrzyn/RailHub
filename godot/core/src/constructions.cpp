@@ -61,7 +61,7 @@ double point_angle(const Grid& grid, int point) {
 // Whether track leaving at this angle runs into the half: past one of its sixths, not along the line
 // the half is split by.
 bool runs_into(const std::vector<int>& sixths, double angle) {
-    const double width = 360.0 / CELL_SPACE;
+    const double width = 360.0 / SIXTHS;
     const double past = std::fmod(angle - width * sixths.front() + width / 2 + 720, 360);
     return past > 1e-6 && past < width * static_cast<double>(sixths.size()) - 1e-6;
 }
@@ -71,11 +71,13 @@ int annex_space(Facility facility) {
     return held == nullptr ? 0 : static_cast<int>(held->integer());
 }
 
-int space_of(const Construction& one) {
-    if (const auto* track = std::get_if<Track>(&one)) return static_cast<int>(track->width);
-    if (const auto* annex = std::get_if<Annex>(&one)) return annex_space(annex->facility);
-    if (const auto* building = std::get_if<Building>(&one)) return rules_of(building->kind).space;
-    return CELL_SPACE;
+int in_places(const Grid& grid, int sixths) { return sixths == SIXTHS ? grid.places() : sixths; }
+
+// Of what is not track.
+int room_of(const Grid& grid, const Construction& one) {
+    if (const auto* annex = std::get_if<Annex>(&one)) return in_places(grid, annex_space(annex->facility));
+    if (const auto* building = std::get_if<Building>(&one)) return space_of(grid, building->kind);
+    return grid.places();
 }
 
 std::size_t log_length(const char* name) { return static_cast<std::size_t>(table(FROM, name).integer()); }
@@ -176,6 +178,10 @@ const BuildingRules& rules_of(BuildingKind kind) {
     return all[static_cast<std::size_t>(kind)];
 }
 
+int space_of(const Grid& grid, BuildingKind kind) { return in_places(grid, rules_of(kind).space); }
+
+bool takes_half(BuildingKind kind) { return rules_of(kind).space == SIXTHS / 2; }
+
 std::vector<Half> clear_halves(const Grid& grid, const std::set<int>& points) {
     static const auto halves = [] {
         std::vector<Half> found;
@@ -186,7 +192,14 @@ std::vector<Half> clear_halves(const Grid& grid, const std::set<int>& points) {
             }
         return found;
     }();
-    if (grid.kind() != "hex") return halves;
+    if (const std::vector<Grid::Run> rows = grid.runs_of(SIXTHS / 2); !rows.empty()) {
+        const std::vector<int> under = grid.places_under(points);
+        std::vector<Half> found;
+        for (const Grid::Run& row : rows)
+            if (std::ranges::none_of(row.places, [&](int place) { return std::ranges::find(under, place) != under.end(); }))
+                found.push_back({row.layout, row.places});
+        return found;
+    }
     std::vector<Half> found;
     for (const Half& half : halves)
         if (std::none_of(points.begin(), points.end(),
@@ -360,22 +373,40 @@ std::vector<Building> Constructions::buildings_at(Cell cell) const {
 
 int Constructions::track_room(Cell cell) const {
     int widest = 0;
+    std::set<int> points;
     for (const Construction& one : at(cell))
-        if (const auto* track = std::get_if<Track>(&one)) widest = std::max(widest, static_cast<int>(track->width));
-    return widest;
+        if (const auto* track = std::get_if<Track>(&one)) {
+            widest = std::max(widest, static_cast<int>(track->width));
+            points.insert(track->ends.begin(), track->ends.end());
+        }
+    return widest == 0 ? 0 : land_.grid().track_places(widest, points);
 }
 
 int Constructions::space_left(Cell cell) const {
-    int left = CELL_SPACE - track_room(cell);
+    int left = cell_space() - track_room(cell);
     for (const Construction& one : at(cell))
-        if (!std::holds_alternative<Track>(one)) left -= space_of(one);
+        if (!std::holds_alternative<Track>(one)) left -= room_of(land_.grid(), one);
     return left;
 }
 
 int Constructions::room_needed(const Construction& one) const {
-    if (const auto* track = std::get_if<Track>(&one))
-        return std::max(0, static_cast<int>(track->width) - track_room(track->cell));
-    return space_of(one);
+    if (const auto* track = std::get_if<Track>(&one)) {
+        int widest = static_cast<int>(track->width);
+        std::set<int> points(track->ends.begin(), track->ends.end());
+        for (const Track& piece : track_at(track->cell)) {
+            widest = std::max(widest, static_cast<int>(piece.width));
+            points.insert(piece.ends.begin(), piece.ends.end());
+        }
+        return std::max(0, land_.grid().track_places(widest, points) - track_room(track->cell));
+    }
+    return room_of(land_.grid(), one);
+}
+
+int Constructions::track_needs(Cell cell, TrackWidth width) const {
+    const Grid& grid = land_.grid();
+    const int room = track_room(cell);
+    if (room == 0) return grid.track_places(static_cast<int>(width), {0, grid.opposite(0)});
+    return std::max({0, grid.track_places(static_cast<int>(width), {}) - room, grid.places_under({0}).empty() ? 0 : 1});
 }
 
 std::optional<Cell> Constructions::nearest_free(BuildingKind kind, Cell centre, int steps) const {
@@ -408,13 +439,14 @@ Problem Constructions::building_problem(const Building& building) const {
     const std::string name = name_of(building.kind);
     if (Problem problem = on_site(land_.ground(building.cell), rules.relief, name)) return problem;
     if (rules.by_water && !by_water(building.cell)) return "A " + name + " needs water next to it";
-    if (rules.space == CELL_SPACE / 2 && clear_halves(building.cell).empty())
-        return "A " + name + " takes half a cell, and track runs into every half of this one";
+    if (takes_half(building.kind) && clear_halves(building.cell).empty())
+        return land_.grid().runs_of(SIXTHS / 2).empty() ? "A " + name + " takes half a cell, and track runs into every half of this one"
+                                                         : "A " + name + " takes a row of three places, and track runs into every row of this cell";
     return std::nullopt;
 }
 
 bool Constructions::by_water(Cell cell) const {
-    const std::vector<Cell> around = land_.grid().neighbours(cell);
+    const std::vector<Cell> around = land_.grid().around(cell);
     return std::any_of(around.begin(), around.end(),
                        [this](Cell near) { return land_.terrain_at(near) != Terrain::LAND; });
 }

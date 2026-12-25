@@ -138,7 +138,7 @@ void Growth::lay_garrisons() {
         for (int laid = 1; laid < size && !edge.empty();) {
             const auto at = edge.begin() + luck_.below(static_cast<std::uint32_t>(edge.size()));
             std::vector<Cell> open;
-            for (const Cell near : grid().neighbours(*at))
+            for (const Cell near : grid().around(*at))
                 if (allowed(near) && !garrisons_.contains(near)) open.push_back(near);
             if (open.empty()) {
                 edge.erase(at);
@@ -169,7 +169,7 @@ void Growth::muster_garrisons() {
             const Cell here = edge.back();
             edge.pop_back();
             patch.push_back(here);
-            for (const Cell near : grid().neighbours(here))
+            for (const Cell near : grid().around(here))
                 if (garrisons_.contains(near) && seen.insert(near).second) edge.push_back(near);
         }
         std::ranges::sort(patch);

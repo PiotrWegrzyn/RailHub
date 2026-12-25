@@ -120,7 +120,7 @@ Problem facility_problem(const Constructions& built, const Land& land, int level
         return "facilities can't stand on " + name_of(ground.relief);
     if (facility == Facility::ENGINE_SHED) return station_site(built, cell) ? Problem() : CANT_MOVE;
     int room = built.space_left(cell);
-    for (const Building& one : built.buildings_at(cell)) room += rules_of(one.kind).space;
+    for (const Building& one : built.buildings_at(cell)) room += built.space_of(one.kind);
     if (room < space_of(facility)) return "the track leaves no room for it";
     if (!clearing(built, cell, space_of(facility))) return CANT_MOVE;
     return std::nullopt;
@@ -137,7 +137,7 @@ std::optional<std::set<Cell>> build_station(Constructions& built, const Land& la
     if (station_problem(built, land, cell) || (ends && built.way_problem(*ends))) return std::nullopt;
     const Station station = {cell, ends ? *ends : station_way(built, land.grid(), cell), main};
     take_up_track(built, cell);
-    std::set<Cell> changed = room.move_aside(cell, CELL_SPACE);
+    std::set<Cell> changed = room.move_aside(cell, built.cell_space());
     built.build(station);
     changed.insert(cell);
     return changed;
@@ -153,7 +153,7 @@ std::set<Cell> add_facility(Constructions& built, const Grid& grid, Room& room, 
         annex.ends = ends ? *ends : station_way(built, grid, cell);
         take_up_track(built, cell);
     }
-    std::set<Cell> changed = room.move_aside(cell, space_of(facility));
+    std::set<Cell> changed = room.move_aside(cell, built.room_needed(annex));
     built.build(annex);
     changed.insert(cell);
     return changed;

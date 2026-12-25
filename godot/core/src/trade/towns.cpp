@@ -126,13 +126,13 @@ std::vector<Cell> Towns::reached_from(Cell cell) const {
     for (int width = 1; width < SPAN; ++width) {
         std::set<Cell> further;
         for (const Cell near : edge)
-            for (const Cell far : grid.neighbours(near))
+            for (const Cell far : grid.around(near))
                 if (land_.terrain_at(far) == Terrain::RIVER && !crossed.contains(far)) further.insert(far);
         crossed.insert(further.begin(), further.end());
         edge = std::move(further);
     }
     for (const Cell near : crossed)
-        for (const Cell bank : grid.neighbours(near)) reach.insert(bank);
+        for (const Cell bank : grid.around(near)) reach.insert(bank);
     return {reach.begin(), reach.end()};
 }
 

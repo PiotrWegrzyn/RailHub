@@ -198,12 +198,12 @@ bool Growth::put_in(Cell cell, const std::vector<Taken>& plan, BuildingKind into
     if (built_.site_problem(one)) return false;
     int freed = 0;
     if (is_merged_works(into) || is_port(into)) {
-        for (const Building& here : built_.buildings_at(cell)) freed += rules_of(here.kind).space;
+        for (const Building& here : built_.buildings_at(cell)) freed += built_.space_of(here.kind);
     } else {
         for (const auto& [near, kind, many] : plan)
-            if (near == cell) freed += many * rules_of(kind).space;
+            if (near == cell) freed += many * built_.space_of(kind);
     }
-    const int space = rules_of(into).space;
+    const int space = built_.space_of(into);
     if (space > built_.space_left(cell) + freed) return false;
     Ports& ports = game_.module<Trade>().ports();
     std::vector<std::pair<Cell, Port>> merging;

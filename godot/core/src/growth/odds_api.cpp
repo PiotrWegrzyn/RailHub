@@ -121,7 +121,7 @@ Reasons land_reasons(const Land& land, const Line& line, Cell cell) {
     alone(&LandRules::forest_edge, [] { return "Only where a forest meets open flat land."; });
     alone(&LandRules::least_forest_nearby, [&] {
         int forests = own.vegetation == Vegetation::FOREST;
-        for (const Cell near : land.grid().neighbours(cell)) {
+        for (const Cell near : land.grid().around(cell)) {
             const Ground beside = land.ground(near);
             forests += beside.terrain == Terrain::LAND && beside.vegetation == Vegetation::FOREST;
         }

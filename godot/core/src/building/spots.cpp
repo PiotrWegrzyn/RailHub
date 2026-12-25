@@ -23,9 +23,9 @@ constexpr double MAX_TURN = 60.0 - 1e-6;
 // through one counts.
 constexpr int RIVER_PAST = 2;
 
-using Past = std::array<int, CELL_SPACE>;
+using Past = std::array<int, SIXTHS>;
 
-int first_edge(Cell cell) { return (cell.row * 7 + cell.col * 13) % CELL_SPACE; }
+int first_edge(Cell cell) { return (cell.row * 7 + cell.col * 13) % SIXTHS; }
 
 // How hard track runs past each sixth: 2 through it, out by the middle of its edge, 1 along its side,
 // out by a corner, and 1 in the sixth a sharp bend cuts into.
@@ -35,10 +35,10 @@ Past track_past(const Grid& grid, const std::vector<Ends>& pieces) {
     for (const Ends& ends : pieces) points.insert(ends.begin(), ends.end());
     const int count = grid.track_point_count();
     for (const int point : points) {
-        const int half = point * CELL_SPACE * 2 / count, side = half / 2;
+        const int half = point * SIXTHS * 2 / count, side = half / 2;
         if (half % 2 != 0) {
             ++past[static_cast<std::size_t>(side)];
-            ++past[static_cast<std::size_t>((side + 1) % CELL_SPACE)];
+            ++past[static_cast<std::size_t>((side + 1) % SIXTHS)];
         } else {
             past[static_cast<std::size_t>(side)] += 2;
         }
@@ -46,7 +46,7 @@ Past track_past(const Grid& grid, const std::vector<Ends>& pieces) {
     for (const auto& [start, end] : pieces) {
         if (grid.track_turn(start, end) < MAX_TURN) continue;
         const int inside = (start + end) / 2 + (std::abs(end - start) > count / 2 ? count / 2 : 0);
-        const int half = inside % count * CELL_SPACE * 2 / count;
+        const int half = inside % count * SIXTHS * 2 / count;
         if (half % 2 == 0) ++past[static_cast<std::size_t>(half / 2)];
     }
     return past;
@@ -55,12 +55,12 @@ Past track_past(const Grid& grid, const std::vector<Ends>& pieces) {
 std::vector<int> side_by_side(const std::vector<int>& ring, const std::set<int>& taken, const Past& past, int space) {
     std::vector<int> best;
     int least = std::numeric_limits<int>::max();
-    for (int start = 0; start < CELL_SPACE; ++start) {
+    for (int start = 0; start < SIXTHS; ++start) {
         std::vector<int> run;
         int hard = 0;
         bool free = true;
         for (int step = 0; step < space; ++step) {
-            const int side = ring[static_cast<std::size_t>((start + step) % CELL_SPACE)];
+            const int side = ring[static_cast<std::size_t>((start + step) % SIXTHS)];
             run.push_back(side);
             hard += past[static_cast<std::size_t>(side)];
             free = free && !taken.contains(side);
@@ -121,27 +121,83 @@ Point clear_of_track(const Constructions& built, const Grid& grid, Cell cell, Po
     return spot;
 }
 
+// On a grid whose cells have places of their own: every building takes the first run of free places that track does
+// not run through, the driest first, those taking a row of three before the rest. Which run is tried first differs
+// from cell to cell.
+std::vector<Taken> laid_in_places(const Constructions& built, const Land& land, Cell cell) {
+    const Grid& grid = land.grid();
+    const std::vector<Construction>& standing = built.at(cell);
+    std::vector<Taken> found(standing.size());
+    const int places = grid.places();
+    const std::vector<int> under = grid.places_under(built.track_points_at(cell));
+    std::vector<int> hard(static_cast<std::size_t>(places), 0);
+    for (const int place : under) hard[static_cast<std::size_t>(place)] += places;
+    const int links = land.stream[static_cast<std::size_t>(grid.flat(cell))];
+    for (int edge = 0; edge < static_cast<int>(grid.edge_normals().size()); ++edge)
+        if (links >> edge & 1)
+            for (const int place : grid.places_under({2 * edge})) hard[static_cast<std::size_t>(place)] += RIVER_PAST;
+    std::set<int> taken;
+    const auto turn = static_cast<std::size_t>(cell.row * 7 + cell.col * 13);
+    const auto take = [&](std::size_t i, int space) {
+        if (space >= places) {
+            for (int place = 0; place < places; ++place) found[i].sixths.push_back(place);
+            return;
+        }
+        const std::vector<Grid::Run> runs = grid.runs_of(space);
+        const Grid::Run* best = nullptr;
+        int least = std::numeric_limits<int>::max();
+        // Runs as good as each other are tried from a different one in each cell.
+        for (std::size_t from = 0; from < runs.size();) {
+            std::size_t to = from;
+            while (to < runs.size() && runs[to].rank == runs[from].rank) ++to;
+            for (std::size_t n = 0; n < to - from; ++n) {
+                const Grid::Run& run = runs[from + (n + turn) % (to - from)];
+                if (std::ranges::any_of(run.places, [&](int place) { return taken.contains(place); })) continue;
+                int sum = 0;
+                for (const int place : run.places) sum += hard[static_cast<std::size_t>(place)];
+                if (sum < least) {
+                    least = sum;
+                    best = &run;
+                }
+            }
+            from = to;
+        }
+        if (best != nullptr) {
+            found[i] = {best->places, best->layout};
+        } else {
+            for (int place = 0; place < places && static_cast<int>(found[i].sixths.size()) < space; ++place)
+                if (!taken.contains(place) && hard[static_cast<std::size_t>(place)] < places) found[i].sixths.push_back(place);
+            for (int place = 0; place < places && static_cast<int>(found[i].sixths.size()) < space; ++place)
+                if (!taken.contains(place) && hard[static_cast<std::size_t>(place)] >= places) found[i].sixths.push_back(place);
+            for (int place = 0; static_cast<int>(found[i].sixths.size()) < space; ++place) found[i].sixths.push_back(place % places);
+        }
+        taken.insert(found[i].sixths.begin(), found[i].sixths.end());
+    };
+    for (const bool rows : {true, false})
+        for (std::size_t i = 0; i < standing.size(); ++i) {
+            if (std::holds_alternative<Track>(standing[i])) continue;
+            const auto* building = std::get_if<Building>(&standing[i]);
+            if ((building != nullptr && takes_half(building->kind)) == rows) take(i, built.room_needed(standing[i]));
+        }
+    return found;
+}
+
 }  // namespace
 
 std::vector<Taken> laid_out(const Constructions& built, const Land& land, Cell cell) {
     const Grid& grid = land.grid();
     const std::vector<Construction>& standing = built.at(cell);
     std::vector<int> ring;
-    for (int slot = 0; slot < CELL_SPACE; ++slot) ring.push_back((first_edge(cell) + slot) % CELL_SPACE);
+    for (int slot = 0; slot < SIXTHS; ++slot) ring.push_back((first_edge(cell) + slot) % SIXTHS);
     std::vector<Taken> found(standing.size());
-    if (grid.kind() != "hex") {
-        std::size_t slot = 0;
-        for (std::size_t i = 0; i < standing.size(); ++i)
-            for (int n = space_of(built, standing[i]); n > 0; --n) found[i].sixths.push_back(ring[slot++ % CELL_SPACE]);
-        return found;
-    }
+    if (!grid.runs_of(1).empty()) return laid_in_places(built, land, cell);
 
     std::vector<Ends> pieces;
     for (const Track& piece : built.track_at(cell)) pieces.push_back(piece.ends);
     Past past = track_past(grid, pieces);
     const int links = land.stream[static_cast<std::size_t>(grid.flat(cell))];
     const auto wet = [links](int side) { return (links >> side & 1) != 0; };
-    for (int side = 0; side < CELL_SPACE; ++side)
+    for (int side = 0; side < SIXTHS; ++side)
         if (wet(side)) past[static_cast<std::size_t>(side)] += RIVER_PAST;
 
     // Each layout's halves in turn, the one tried first differing from cell to cell, the driest first.
@@ -163,7 +219,7 @@ std::vector<Taken> laid_out(const Constructions& built, const Land& land, Cell c
     std::vector<bool> placed(standing.size(), false);
     for (std::size_t i = 0; i < standing.size(); ++i) {
         const auto* building = std::get_if<Building>(&standing[i]);
-        if (building == nullptr || rules_of(building->kind).space != CELL_SPACE / 2) continue;
+        if (building == nullptr || rules_of(building->kind).space != SIXTHS / 2) continue;
         const Half* best = nullptr;
         bool best_clear = false;
         for (const Half& half : tried) {
@@ -193,6 +249,7 @@ std::vector<Spot> spots(const Constructions& built, const Land& land, Cell cell)
     const std::vector<Construction>& standing = built.at(cell);
     const std::vector<Taken> taken = laid_out(built, land, cell);
     const Point middle = grid.centre(cell);
+    const bool in_places = !grid.runs_of(1).empty();
     std::vector<Spot> found;
     int first = 0;
     for (std::size_t i = 0; i < standing.size(); ++i) {
@@ -202,15 +259,27 @@ std::vector<Spot> spots(const Constructions& built, const Land& land, Cell cell)
         if (building == nullptr) continue;
         Spot spot{.building = *building, .at = {}, .look = cell.row * 7 + cell.col * 13 + start, .layout = taken[i].layout};
         double x = 0.0, y = 0.0;
-        for (const int side : taken[i].sixths) {
-            x += std::cos(2 * std::numbers::pi * side / CELL_SPACE);
-            y += std::sin(2 * std::numbers::pi * side / CELL_SPACE);
-        }
         const auto many = static_cast<double>(taken[i].sixths.size());
+        if (in_places) {
+            // In the middle of the places it takes, and facing the way they lie from the cell's middle.
+            const std::vector<Point> points = grid.place_points();
+            for (const int place : taken[i].sixths) {
+                x += points[static_cast<std::size_t>(place)].x;
+                y += points[static_cast<std::size_t>(place)].y;
+            }
+            spot.facing = std::hypot(x, y) < 1e-6 ? 0.0 : std::atan2(y, x);
+            spot.at = {middle.x + x / many, middle.y + y / many};
+            found.push_back(std::move(spot));
+            continue;
+        }
+        for (const int side : taken[i].sixths) {
+            x += std::cos(2 * std::numbers::pi * side / SIXTHS);
+            y += std::sin(2 * std::numbers::pi * side / SIXTHS);
+        }
         const double radius = taken[i].sixths.size() == 1 ? SIXTH_RADIUS : SLOT_RADIUS;
         spot.facing = std::hypot(x, y) < 1e-6 ? 0.0 : std::atan2(y, x);
         spot.at = {middle.x + radius * x / many, middle.y + radius * y / many};
-        if (static_cast<int>(taken[i].sixths.size()) < CELL_SPACE) spot.at = clear_of_track(built, grid, cell, spot.at);
+        if (static_cast<int>(taken[i].sixths.size()) < SIXTHS) spot.at = clear_of_track(built, grid, cell, spot.at);
         found.push_back(std::move(spot));
     }
     return found;

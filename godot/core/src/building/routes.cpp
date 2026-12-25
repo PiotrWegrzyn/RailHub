@@ -371,12 +371,12 @@ std::optional<double> Planner::cell_cost(Cell cell) const {
     static const double each = number_of("BUILDING_COST"), by_space = number_of("SPACE_COST");
     const Bed& here = ground(number(cell));
     if (!here.factor || (here.bed == TrackBed::BRIDGE && !water_bridge_)) return std::nullopt;
-    const int needed = std::max(0, static_cast<int>(wish_.width) - built_.track_room(cell));
+    const int needed = built_.track_needs(cell, wish_.width);
     double moves = 0.0;
     if (needed > built_.space_left(cell)) {
         const auto leaving = clearing(built_, cell, needed);
         if (!leaving) return std::nullopt;
-        for (const Building& one : *leaving) moves += each + by_space * rules_of(one.kind).space;
+        for (const Building& one : *leaving) moves += each + by_space * built_.space_of(one.kind);
     }
     return *here.factor + moves;
 }
