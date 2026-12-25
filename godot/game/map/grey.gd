@@ -1,4 +1,3 @@
-class_name MapGrey
 extends RefCounted
 ## The materials of what is only planned: the same as of what stands, in light shades of grey.
 
