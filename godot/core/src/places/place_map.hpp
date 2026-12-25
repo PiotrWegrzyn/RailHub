@@ -47,9 +47,10 @@ inline constexpr const char* ANYWHERE = "world";
 // The made-up place of the tutorial, with nothing but the sea round it.
 inline constexpr const char* TUTORIAL = "tutorial";
 Bounds random_place(std::int64_t seed);
-// The place a game is played on: a start map by its key, or ANYWHERE by the game's seed. The last one is kept, so
-// that asking again costs nothing.
-std::shared_ptr<const PlaceMap> place_map(const std::string& map, std::int64_t seed);
+// The place a game is played on: a start map by its key, or ANYWHERE by the game's seed, on a grid of hexagons or of
+// squares (Grid::kind). The last one is kept, so that asking again costs nothing.
+inline constexpr const char* HEXAGONS = "hex";
+std::shared_ptr<const PlaceMap> place_map(const std::string& map, std::int64_t seed, const std::string& kind = HEXAGONS);
 
 // What tools/godot/land_apart.py compares of a new game's place: the land so many rings of lots round it, the lots
 // on offer, and the places near with the one a station in each cell is named after.

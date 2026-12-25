@@ -21,6 +21,7 @@ struct NewGameSettings {
     int start_year = 0;
     std::string difficulty;
     std::optional<double> cash;
+    std::string grid;  // "hex" or "square"
 
     static NewGameSettings from(const Value& read);
 };
