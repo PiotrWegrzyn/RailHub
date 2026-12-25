@@ -36,7 +36,9 @@ TROD = like((188, 134, 104), "earth")
 WET = like((140, 98, 80), "earth")
 CLOD = like((178, 110, 82))
 HEAP = like((178, 112, 86), "clayface")
-POND = like((116, 130, 94), "paint")
+POND = like((112, 104, 78), "paint")
+SKY = like((158, 184, 180), "paint")
+MUDDY = like((132, 92, 72), "paint")
 EARTH = like((160, 128, 102), "earth")
 TUB = like((104, 128, 96))
 """A touch of the green that common goods, such as clay, have everywhere in the game."""
@@ -390,24 +392,43 @@ def lumps(b: Place, reach: tuple[float, float], high: float, seed: int, many: in
 
 
 def pond(b: Place) -> None:
-    """Water in the lowest corner, green over the red clay."""
+    """Water in the lowest corner, muddy at its edge: the sky lies in the half of it nearest the viewer and the wall of clay in the
+    other, as they do in still water."""
     x, y = -4.2, 0.1
-    ring = []
-    for k in range(34):
-        t = math.tau * k / 34
+    middle = Vector((x, y, -DEPTH + 0.09))
+    many, shares = 40, (1.0, 0.93, 0.78, 0.6, 0.4, 0.2)
+
+    def spot(k: int, share: float) -> Vector:
+        t = math.tau * k / many
         way = Vector((math.cos(t), math.sin(t), 0))
         r = (
             1.0
             + 0.26 * noise.noise(way * 1.2 + Vector((0, 0, 9.0)))
             + 0.08 * noise.noise(way * 3.9)
         )
-        ring.append(Vector((x + 3.0 * r * way.x, y + 1.45 * r * way.y, -DEPTH + 0.09)))
-    middle = Vector((x, y, -DEPTH + 0.09))
-    for k in range(34):
-        p, q = ring[k], ring[(k + 1) % 34]
-        inner = [middle.lerp(p, 0.55), middle.lerp(q, 0.55)]
-        b.face([p, q, inner[1], inner[0]], POND, (0, 0, 1))
-        b.face([inner[0], inner[1], middle], POND.shaded(0.86), (0, 0, 1))
+        return middle + Vector((3.0 * way.x, 1.45 * way.y, 0)) * r * share
+
+    def sky(p: Vector) -> float:
+        near = (p.x - x - (p.y - y)) / 2.6
+        ripple = 0.22 * noise.noise(Vector(((p.x + p.y) * 0.5, (p.x - p.y) * 2.4, 5.0)))
+        return max(0.0, min(1.0, 0.42 + 0.5 * near + ripple))
+
+    with b.soft():
+        for k in range(many):
+            for out, in_ in pairwise((*shares, 0.0)):
+                ring = [spot(k, out), spot(k + 1, out), spot(k + 1, in_), spot(k, in_)][
+                    : 4 if in_ else 3
+                ]
+                if out == 1.0:
+                    b.facing(
+                        ring, MUDDY._replace(under=POND.rgb, bare=(0.0, 0.0, 1.0, 1.0)), (0, 0, 1)
+                    )
+                else:
+                    b.facing(
+                        ring,
+                        POND._replace(under=SKY.rgb, bare=tuple(sky(p) for p in ring)),
+                        (0, 0, 1),
+                    )
     # planks to walk on, from the ramp's foot along the water
     rng = random.Random(6)
     for a, c in (((-1.4, 2.3), (0.6, 1.3)), ((-0.9, 1.9), (1.2, 0.6))):
