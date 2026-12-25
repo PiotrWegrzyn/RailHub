@@ -16,7 +16,7 @@ const MODELS := {
 ## then the farmstead, what stands in rows there close up and how far apart, and trees planted there.
 const FIELDS := {
 	"farm": {"crop": "c9a24a", "soil": "8a6f44", "apart": 0.0, "high": 1.3, "stead": "farmstead_wheat"},
-	"potato farm": {"crop": "5f7f3a", "soil": "6b5238", "apart": 2.4, "covers": 0.55, "stead": "farmstead_potato", "row": "row_potato", "rows": 0.85},
+	"potato farm": {"crop": "5f7f3a", "soil": "6b5238", "apart": 2.4, "covers": 0.66, "stead": "farmstead_potato", "row": "row_potato", "rows": 0.85},
 	"maize field": {"crop": "8fa03c", "soil": "6f5a3a", "apart": 2.6, "covers": 0.7, "stead": "farmstead_maize", "row": "row_maize", "rows": 0.95},
 	"sugar field": {"crop": "4f8a43", "soil": "6b5238", "apart": 2.2, "covers": 0.6, "stead": "farmstead_potato", "row": "row_beet", "rows": 0.7},
 	"hop garden": {"crop": "6b8a3a", "soil": "7a6a42", "apart": 4.8, "covers": 0.4, "stead": "farmstead_hops", "row": "row_hops", "rows": 2.4},

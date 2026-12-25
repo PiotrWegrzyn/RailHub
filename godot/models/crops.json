@@ -79,92 +79,94 @@
  },
  "rows": {
   "wheat": {
-   "top": 0.00346,
-   "bottom": 0.07439,
+   "top": 0.00341,
+   "bottom": 0.07338,
    "tall": 2.929,
    "long": 36.982,
    "apart": 2.055
   },
   "cane": {
-   "top": 0.07785,
-   "bottom": 0.1808,
+   "top": 0.07679,
+   "bottom": 0.17833,
    "tall": 4.25,
    "long": 36.982,
    "apart": 4.109
   },
   "cotton": {
-   "top": 0.18426,
-   "bottom": 0.23702,
+   "top": 0.18174,
+   "bottom": 0.23379,
    "tall": 2.179,
    "long": 36.982,
    "apart": 2.739
   },
   "potato": {
-   "top": 0.24048,
-   "bottom": 0.2846,
-   "tall": 1.821,
-   "long": 36.982,
-   "apart": 2.739
+   "top": 0.2372,
+   "bottom": 0.29437,
+   "tall": 1.273,
+   "long": 16.0,
+   "apart": 1.15,
+   "ridged": 0.44,
+   "bushy": true
   },
   "rice": {
-   "top": 0.28806,
-   "bottom": 0.34083,
+   "top": 0.29778,
+   "bottom": 0.34983,
    "tall": 2.179,
    "long": 36.982,
    "apart": 1.37
   },
   "soy": {
-   "top": 0.34429,
-   "bottom": 0.39273,
+   "top": 0.35324,
+   "bottom": 0.40102,
    "tall": 2.0,
    "long": 36.982,
    "apart": 2.739
   },
   "maize": {
-   "top": 0.39619,
-   "bottom": 0.50779,
+   "top": 0.40444,
+   "bottom": 0.51451,
    "tall": 4.607,
    "long": 36.982,
    "apart": 4.109
   },
   "flax": {
-   "top": 0.51125,
-   "bottom": 0.57612,
+   "top": 0.51792,
+   "bottom": 0.58191,
    "tall": 2.679,
    "long": 36.982,
    "apart": 2.055
   },
   "beet": {
-   "top": 0.57958,
-   "bottom": 0.6263,
+   "top": 0.58532,
+   "bottom": 0.6314,
    "tall": 1.929,
    "long": 36.982,
    "apart": 2.739
   },
   "vine_row": {
-   "top": 0.62976,
-   "bottom": 0.69118,
+   "top": 0.63481,
+   "bottom": 0.69539,
    "tall": 2.536,
    "long": 35.612,
    "apart": 5.14
   },
   "coffee_row": {
-   "top": 0.69464,
-   "bottom": 0.7699,
+   "top": 0.69881,
+   "bottom": 0.77304,
    "tall": 3.107,
    "long": 35.612,
    "apart": 5.14
   },
   "hop_row": {
-   "top": 0.77336,
-   "bottom": 0.94204,
+   "top": 0.77645,
+   "bottom": 0.94283,
    "tall": 6.964,
    "long": 33.786,
    "apart": 7.315
   },
   "tea_row": {
-   "top": 0.9455,
-   "bottom": 0.99567,
+   "top": 0.94625,
+   "bottom": 0.99573,
    "tall": 2.071,
    "long": 35.612,
    "apart": 5.14
