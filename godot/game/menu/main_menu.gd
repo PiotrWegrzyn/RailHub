@@ -35,7 +35,7 @@ const STRIDE := 10.0
 const HELD_FOR := 0.275
 const HELD_EVERY := 0.05
 ## What is chosen for a new game, which lasts while the program runs (menu.gd).
-const KEEPS: Array[String] = ["map", "seed_", "start_year", "difficulty", "cash", "show_map_growing", "unfolded"]
+const KEEPS: Array[String] = ["map", "seed_", "start_year", "difficulty", "cash", "show_map_growing", "unfolded", "grid"]
 
 var stage: Node
 var page := "main"
@@ -45,6 +45,8 @@ var start_year := 0
 var difficulty := "Normal"
 var cash := 0.0
 var show_map_growing := false
+## What the map is divided into: "hex" or "square".
+var grid := "hex"
 var unfolded: Dictionary = {}
 var selected := ""
 var note := ""
@@ -259,7 +261,7 @@ func _map_note() -> String:
 
 func settings(on: String) -> Dictionary:
 	return {"map": on, "seed": seed_, "start_year": start_year, "cash": cash, "difficulty": difficulty,
-		"show_map_growing": show_map_growing}
+		"show_map_growing": show_map_growing, "grid": grid}
 
 
 func _build_new(ui: Rows, foot: Rows) -> void:
@@ -276,6 +278,11 @@ func _build_new(ui: Rows, foot: Rows) -> void:
 	ui.button("%s  Yolo! random map" % Icons.RANDOM, func() -> void: start_wanted.emit(settings(told.random_map)), {"fill": true})
 	ui.check("Show map generation", show_map_growing, func() -> void: show_map_growing = not show_map_growing)
 	ui.text("Shows the map as its towns grow; loading takes about half a minute longer.", "bronze", {"wrap": true})
+	ui.section("Cells")
+	var shapes := ui.row({"gap": 14})
+	shapes.radio("Hexagons", grid == "hex", func() -> void: grid = "hex")
+	shapes.radio("Squares", grid == "square", func() -> void: grid = "square")
+	ui.text("Squares are a trial: nine places to a cell, streets along its sides.", "muted", {"wrap": true})
 	ui.section("Difficulty")
 	var choices := ui.row({"gap": 14})
 	for each in told.difficulties:
