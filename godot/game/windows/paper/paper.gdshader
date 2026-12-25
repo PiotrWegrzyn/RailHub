@@ -15,6 +15,8 @@ uniform vec2 origin;
 uniform float ppc = 8.0;
 uniform float density = 2.0;
 uniform vec2 panel;
+// Whether the cells are squares and not hexagons.
+uniform bool squares = false;
 
 uvec4 told(ivec2 cell) {
 	return uvec4(texelFetch(cells, cell, 0) * 255.0 + 0.5);
@@ -24,6 +26,7 @@ const float HEX_RADIUS = 0.5773502691896258;
 const float SQRT3 = 1.7320508075688772;
 
 ivec2 cell_at(vec2 p) {
+	if (squares) return ivec2(floor(p));
 	float px = p.x - 0.5;
 	float py = p.y - HEX_RADIUS;
 	float q = px - py / SQRT3;
@@ -43,6 +46,15 @@ ivec2 cell_at(vec2 p) {
 const ivec2 ROUND[12] = ivec2[12](
 	ivec2(1, 0), ivec2(0, -1), ivec2(-1, -1), ivec2(-1, 0), ivec2(-1, 1), ivec2(0, 1),
 	ivec2(1, 0), ivec2(1, -1), ivec2(0, -1), ivec2(-1, 0), ivec2(0, 1), ivec2(1, 1));
+// On squares: the cells round one, those by its sides first, and the ways across its sides.
+const ivec2 AROUND[8] = ivec2[8](
+	ivec2(1, 0), ivec2(0, -1), ivec2(-1, 0), ivec2(0, 1), ivec2(1, -1), ivec2(-1, -1), ivec2(-1, 1), ivec2(1, 1));
+const vec2 ACROSS[4] = vec2[4](vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(-1.0, 0.0), vec2(0.0, 1.0));
+vec2 middle_of(ivec2 cell) {
+	if (squares) return vec2(cell) + 0.5;
+	return vec2(float(cell.x) + 0.5 + 0.5 * float(cell.y & 1),
+				HEX_RADIUS + float(cell.y) * 1.5 * HEX_RADIUS);
+}
 const vec2 LINKED[6] = vec2[6](
 	vec2(1.0, 0.0), vec2(0.5, 0.866), vec2(-0.5, 0.866), vec2(-1.0, 0.0),
 	vec2(-0.5, -0.866), vec2(0.5, -0.866));
@@ -103,10 +115,9 @@ Land land_at(vec2 p) {
 	Land land = Land(vec3(0.0), vec3(0.0), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
 	ivec2 here = cell_at(p);
 	float total = 0.0;
-	for (int i = 0; i < 7; i++) {
-		ivec2 cell = i == 0 ? here : here + ROUND[(here.y & 1) * 6 + i - 1];
-		vec2 middle = vec2(float(cell.x) + 0.5 + 0.5 * float(cell.y & 1),
-						   HEX_RADIUS + float(cell.y) * 1.5 * HEX_RADIUS);
+	for (int i = 0; i < (squares ? 9 : 7); i++) {
+		ivec2 cell = i == 0 ? here : squares ? here + AROUND[i - 1] : here + ROUND[(here.y & 1) * 6 + min(i, 6) - 1];
+		vec2 middle = middle_of(cell);
 		vec2 v = p - middle;
 		float w = max(0.0, 1.0 - dot(v, v) / (1.15 * 1.15));
 		w *= w * w;
@@ -167,11 +178,6 @@ float height_at(vec2 p) {
 	return height;
 }
 
-vec2 middle_of(ivec2 cell) {
-	return vec2(float(cell.x) + 0.5 + 0.5 * float(cell.y & 1),
-				HEX_RADIUS + float(cell.y) * 1.5 * HEX_RADIUS);
-}
-
 float from_line(vec2 p, vec2 a, vec2 b) {
 	vec2 ab = b - a;
 	return length(p - a - ab * clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0));
@@ -186,9 +192,9 @@ float from_brook(vec2 p) {
 	uint links = told(cell).b & 63u;
 	vec2 middle = middle_of(cell), sides[6];
 	int count = 0;
-	for (int i = 0; i < 6; i++) {
+	for (int i = 0; i < (squares ? 4 : 6); i++) {
 		if (((links >> uint(i)) & 1u) == 0u) continue;
-		sides[count] = middle + 0.5 * LINKED[i];
+		sides[count] = middle + 0.5 * (squares ? ACROSS[i] : LINKED[i]);
 		count++;
 	}
 	if (count < 2) return count < 1 ? 9.0 : from_line(p, middle, sides[0]);
@@ -257,8 +263,7 @@ vec2 houses(vec2 p) {
 	}
 	float people = float(told(cell).a);
 	if (people < 1.0) return vec2(0.0);
-	vec2 v = p - vec2(float(cell.x) + 0.5 + 0.5 * float(cell.y & 1),
-					  HEX_RADIUS + float(cell.y) * 1.5 * HEX_RADIUS);
+	vec2 v = p - middle_of(cell);
 	int count = min(7, 1 + int(people / 2.2 + 0.5));
 	float cover = 0.0;
 	for (int i = 0; i < count; i++) {

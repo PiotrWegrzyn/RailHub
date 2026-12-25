@@ -83,6 +83,7 @@ func show_view(frame: Frame, ways: Array) -> void:
 	ink.set_shader_parameter("ppc", ppc)
 	ink.set_shader_parameter("density", density * fine)
 	ink.set_shader_parameter("panel", Vector2(pixels))
+	ink.set_shader_parameter("squares", Core.land().grid.kind == "square")
 	_ink.ways = ways
 	_ink.origin = origin
 	_ink.ppc = ppc

@@ -189,6 +189,31 @@ void Streets::enter(Api& api) {
         if (!changed) return {};
         return listed(*changed, [&](int cell) { return map_->hexes().cell(cell); });
     });
+    // On a map of squares, where the roads of a town run along the sides of its cells, half in each: for every cell, row
+    // by row, one more than what the road round it is surfaced with (Surface), by how many live in it and the cells
+    // around, and nought for a cell with no road round it.
+    api.question("blocks", [this](const Args&) -> Value {
+        static const int SETTS_FROM = static_cast<int>(table("streets", "road_surfaces")["SETTS_FROM"].integer());
+        static const int STREETS_FROM = static_cast<int>(table("streets", "road_surfaces")["STREETS_FROM"].integer());
+        const Grid& grid = game_.land.grid();
+        Ints roads(static_cast<std::size_t>(grid.count()), 0);
+        if (on_hexagons()) return Dict{{"roads", std::move(roads)}};
+        std::vector<int> people(roads.size(), 0);
+        std::vector<Cell> roaded;
+        for (const Cell cell : game_.built.cells()) {
+            const Standings here = standings_of(game_.built, game_.land, cell);
+            people[static_cast<std::size_t>(grid.flat(cell))] = here.people;
+            if (here.roaded() && game_.land.terrain_at(cell) == Terrain::LAND) roaded.push_back(cell);
+        }
+        const bool motoring = age().motoring;
+        for (const Cell cell : roaded) {
+            int crowd = people[static_cast<std::size_t>(grid.flat(cell))];
+            for (const Cell near : grid.around(cell)) crowd += people[static_cast<std::size_t>(grid.flat(near))];
+            const Surface surface = crowd >= STREETS_FROM ? (motoring ? ASPHALT : STREET) : crowd >= SETTS_FROM ? SETTS : DIRT;
+            roads[static_cast<std::size_t>(grid.flat(cell))] = 1 + surface;
+        }
+        return Dict{{"roads", std::move(roads)}};
+    });
     api.question("streets_age", [this](const Args&) -> Value {
         const Age here = age();
         return Dict{{"age", here.age}, {"motoring", here.motoring}};

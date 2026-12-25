@@ -8,6 +8,8 @@ uniform vec3 lots = vec3(0.0);
 /// shows; and which lot the first dot is.
 uniform sampler2D lots_whose : filter_nearest, repeat_disable;
 uniform ivec2 lots_first = ivec2(0);
+/// Whether the lots are squares, numbered by columns and rows, as on a map of squares.
+uniform bool lots_square = false;
 
 const int OWNED = 0;
 const int UNOWNED = 1;
@@ -27,6 +29,9 @@ int whose(vec2 at, bool locked) {
 		whole.x = -whole.y - whole.z;
 	} else if (off.y > off.z) {
 		whole.y = -whole.x - whole.z;
+	}
+	if (lots_square) {
+		whole.xy = round(p / sqrt(2.0));
 	}
 	ivec2 dot_ = ivec2(whole.xy) - lots_first;
 	ivec2 room = textureSize(lots_whose, 0);
