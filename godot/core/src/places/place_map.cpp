@@ -10,8 +10,8 @@ namespace {
 
 int rule(const char* constant) { return static_cast<int>(table("place_map", constant).integer()); }
 
-// The grid of every map, as the baked ones have it.
-constexpr const char* KIND = "hex";
+// The grid the baked maps have.
+constexpr const char* BAKED = "hex";
 
 Value grid_of(const Grid& like, int rows, int cols) {
     return Dict{{"kind", like.kind()}, {"rows", rows}, {"cols", cols}, {"km_per_cell", like.km_per_cell()}};
@@ -64,12 +64,19 @@ void lay(const From& from, Window held, Layers& onto, Window window) {
     copy(from.height_m, onto.height_m);
 }
 
-Land baked(const std::string& key) {
-    const auto file = read_file("maps/" + key + "-" + KIND + ".npz");
+Land baked(const std::string& key, const std::string& kind, const World* world) {
+    const auto file = read_file("maps/" + key + "-" + BAKED + ".npz");
     if (!file) throw Wrong("There is no map " + key);
     const Arrays arrays = arrays_in(*file);
     const std::u32string letters = arrays.at("meta").texts().at(0);  // JSON, with no other letters than ASCII has
     const Value about = read_json(std::string(letters.begin(), letters.end()));
+    // No map is baked on another grid: the same place is made anew from the world, by the rules the baked one was.
+    if (kind != BAKED) {
+        if (world == nullptr) throw Wrong("There are no files of the world to make " + key + " from on a grid of kind " + kind);
+        const Bounds bounds = bounds_from(about["bounds"]);
+        const auto grid = Grid::covering(kind, bounds.width_km(), bounds.height_km(), about["km_per_cell"].real());
+        return land_from(about["name"].text(), grid->start(), bounds, made(*world, bounds, *grid, table("maps", "BAKE_SEED").integer()));
+    }
     const auto layer = [&](const char* name) { return arrays.at(name).numbers<std::uint8_t>(); };
     const Layers layers = {layer("terrain"), layer("vegetation"), layer("temperature"), layer("relief"), layer("stream"),
                            arrays.at("height_m").numbers<std::int16_t>()};
@@ -79,9 +86,9 @@ Land baked(const std::string& key) {
                      bounds_from(about["bounds"]), layers);
 }
 
-Land random(const World& world, std::int64_t seed) {
+Land random(const World& world, std::int64_t seed, const std::string& kind) {
     const Bounds bounds = random_place(seed);
-    const auto grid = Grid::covering(KIND, bounds.width_km(), bounds.height_km(), table("grids", "KM_PER_CELL").real());
+    const auto grid = Grid::covering(kind, bounds.width_km(), bounds.height_km(), table("grids", "KM_PER_CELL").real());
     return land_from("Seed " + std::to_string(seed), grid->start(), bounds, made(world, bounds, *grid, seed));
 }
 
@@ -94,19 +101,19 @@ const Value& start_map(const std::string& key) {
     return *found;
 }
 
-std::shared_ptr<const PlaceMap> place_map(const std::string& map, std::int64_t seed) {
+std::shared_ptr<const PlaceMap> place_map(const std::string& map, std::int64_t seed, const std::string& kind) {
     static std::string last;
     static std::shared_ptr<const PlaceMap> kept;
-    const std::string name = map == ANYWHERE ? map + " " + std::to_string(seed) : map;
+    const std::string name = (map == ANYWHERE ? map + " " + std::to_string(seed) : map) + " " + kind;
     if (kept && name == last) return kept;
     const World* world = World::found();
     if (map == TUTORIAL) {
         kept = std::make_shared<PlaceMap>(Land(table("tutorial", "PLACE")));
     } else if (map != ANYWHERE) {
-        kept = std::make_shared<PlaceMap>(baked(map), world, table("maps", "BAKE_SEED").integer());
+        kept = std::make_shared<PlaceMap>(baked(map, kind, world), world, table("maps", "BAKE_SEED").integer());
     } else {
         if (world == nullptr) throw Wrong("There are no files of the world to make a place from");
-        kept = std::make_shared<PlaceMap>(random(*world, seed), world, seed);
+        kept = std::make_shared<PlaceMap>(random(*world, seed, kind), world, seed);
     }
     last = name;
     return kept;

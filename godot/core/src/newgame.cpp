@@ -47,6 +47,7 @@ NewGameSettings NewGameSettings::from(const Value& read) {
     found.start_year = std::clamp(whole(read["start_year"]), whole(table("newgame", "EARLIEST_START_YEAR")), whole(table("clock", "END_YEAR")) - 1);
     found.difficulty = text("difficulty", normal());
     if (const Value* cash = read.find("cash")) found.cash = cash->real();
+    found.grid = text("grid", places::HEXAGONS);
     return found;
 }
 
@@ -64,7 +65,7 @@ void NewGame::step() {
 }
 
 void NewGame::find_place() {
-    place_ = places::place_map(settings_.map, settings_.seed);
+    place_ = places::place_map(settings_.map, settings_.seed, settings_.grid);
     plan_ = places::LotPlan::of_new_game(settings_.map, *place_);
     const Land land = plan_->land_of(places::start_lots(), *place_);
     history_ = std::make_unique<BeforePlay>(land.start(), Value(), luck_of(settings_.seed), settings_.start_year);

@@ -58,7 +58,7 @@ Value Lots::start() const {
 }
 
 const places::PlaceMap& Lots::place() const {
-    if (!place_) place_ = places::place_map(map_, seed_);
+    if (!place_) place_ = places::place_map(map_, seed_, std::string(land_.grid().kind()));
     return *place_;
 }
 
