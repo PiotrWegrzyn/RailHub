@@ -28,8 +28,8 @@ static func open(path := FIRST_START) -> String:
 	return rail.open(text)
 
 
-## Starts making a new game: {map, seed, start_year, difficulty, cash}, `map` the key of a start map or "world" for the
-## random place of the seed. The one that is open stays until it is made.
+## Starts making a new game: {map, seed, start_year, difficulty, cash, grid}, `map` the key of a start map or "world" for the
+## random place of the seed, `grid` "hex" unless it is "square". The one that is open stays until it is made.
 static func begin(settings: Dictionary) -> void:
 	_loaded().begin(settings)
 

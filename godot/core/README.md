@@ -85,6 +85,16 @@ the start of history to the year play begins. Land bought comes the same way. `r
 godot/bin/railcore --new '{"map":"poland","seed":7,"start_year":1850}' --months 12 --ask game
 ```
 
+## Squares (a trial, on `claude/godot-squares-game-d1c670` only)
+
+A new game with `"grid":"square"` is played on squares: `railcore --new '{"map":"poland","seed":7,"start_year":1850,"grid":"square"}'`,
+in Godot `-- --new=poland --grid=square`, or Cells: Squares in the new game menu. `grid.*` says what differs: a square has nine
+places for buildings, three rows of three (`places`, `runs_of`, `place_points`), its track takes the places it runs through
+(`places_under`, `track_places`), the cells around it are the eight by its sides and corners (`around`), and steps are counted by the
+distance between cells' middles, rounded (`within`, `steps_between`). Lots are squares (`places/lot_plan.*`), and the land of a start
+map is made anew from the world's files, as none is baked on squares. `streets/` has only the roads round town cells (`blocks`).
+What was chosen, and what is not done, is in the shared notes: `squares-game/open-points.md`.
+
 ## Checking against the Python game
 
 ```
