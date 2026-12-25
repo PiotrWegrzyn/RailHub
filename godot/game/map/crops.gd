@@ -10,6 +10,9 @@ const OVER_GROUND := 0.07
 ## Over how much of either end of it a row thins out into the meadow, and how much lighter or darker than the next one it may be.
 const THINNING := 2.6
 const TONED := 0.07
+## The same for bushy plants, whose rows end in a round one, and how much shorter than its field a row of them may be.
+const ROUNDED := 0.75
+const SHORTER := 0.9
 
 static var _told := {}
 static var _paints := {}
@@ -61,6 +64,8 @@ static func rows(lands: Array[PackedVector2Array], grown: Dictionary, way: int, 
 	var sheets := Sheets.new()
 	# the picture is of a row running down to the right; the other way it is seen in a mirror
 	var runs := (1.0 if way == 0 else -1.0) / float(row.long)
+	var bushy: bool = row.get("bushy", false)
+	var ends_round := 1.0 if bushy else 0.0
 	for n in range(floori(lo / grown.apart), ceili(hi / grown.apart)):
 		var middle: Vector2 = across * (n + 0.5) * grown.apart
 		var shift := rng.randf()
@@ -69,14 +74,18 @@ static func rows(lands: Array[PackedVector2Array], grown: Dictionary, way: int, 
 			for cut in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([middle - along * 200.0, middle + along * 200.0]), land):
 				var ends := [(cut[0] - middle).dot(along), (cut[-1] - middle).dot(along)]
 				for piece: Vector2 in _clear_of(minf(ends[0], ends[1]), maxf(ends[0], ends[1]), middle, along, clear):
-					var thin := minf(THINNING, (piece.y - piece.x) / 2.0)
+					if bushy:
+						piece = Vector2(piece.x + rng.randf() * SHORTER, piece.y - rng.randf() * SHORTER)
+						if piece.y - piece.x < 2.0 * ROUNDED:
+							continue
+					var thin := minf(ROUNDED if bushy else THINNING, (piece.y - piece.x) / 2.0)
 					for part: Array in [[piece.x, piece.x + thin, 0.0, 1.0], [piece.x + thin, piece.y - thin, 1.0, 1.0], [piece.y - thin, piece.y, 1.0, 0.0]]:
 						var a: Vector2 = middle + along * float(part[0])
 						var b: Vector2 = middle + along * float(part[1])
 						sheets.add(
 							[Vector3(a.x, OVER_GROUND, a.y), Vector3(b.x, OVER_GROUND, b.y)], float(row.tall),
 							[Vector2(part[0] * runs + shift, row.bottom), Vector2(part[1] * runs + shift, row.top)],
-							[Color(tone, tone, tone, part[2]), Color(tone, tone, tone, part[3])])
+							[Color(tone, 0.0, ends_round, part[2]), Color(tone, 0.0, ends_round, part[3])])
 	return sheets.mesh(_paint("crops"))
 
 
@@ -136,13 +145,13 @@ class Sheets:
 	var index := PackedInt32Array()
 
 	## One over the two ends of its foot, so high, where on the picture its foot begins and its top ends, and its colour at
-	## either end.
+	## either end, whose green is how far up it a corner is.
 	func add(foot: Array, tall: float, seen: Array, tones: Array) -> void:
 		var first := verts.size()
 		for q: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]:
 			verts.append(foot[q.x] + Vector3.UP * tall * q.y)
 			uvs.append(Vector2(seen[q.x].x, seen[q.y].y))
-			colours.append(tones[q.x])
+			colours.append(Color(tones[q.x].r, q.y, tones[q.x].b, tones[q.x].a))
 		index.append_array([first, first + 1, first + 2, first, first + 2, first + 3])
 
 	func mesh(paint: Material) -> ArrayMesh:
