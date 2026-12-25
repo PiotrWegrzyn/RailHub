@@ -6,6 +6,7 @@ extends Node3D
 
 const FAR := preload("res://meadow_far.gd")
 const KEPT_OFF: Shader = preload("res://game/map/kept_off.gdshader")
+const KEPT_BARE: Shader = preload("res://game/map/kept_bare.gdshader")
 const TUFT: Shader = preload("res://game/map/tuft.gdshader")
 const TILE: Shader = preload("res://game/map/meadow_tile.gdshader")
 const PATCH := 64.0
@@ -21,28 +22,36 @@ const NEAR := Vector2(40.0, 46.0)
 ## How wide the square of ground seen from above is, in metres, and how many pixels a metre it has.
 const SQUARE := 320.0
 const FINE := 4
-## How far from the middle of a track, a track on a bridge, a street and a brook no tuft stands, and round a station.
+## How far from the middle of a track, a track on a bridge and a brook no tuft stands.
 const OFF_TRACK := 3.3
 const OFF_BRIDGE := 6.0
-const OFF_STREET := 7.6
 const OFF_BROOK := 5.6
-const OFF_STATION := 25.0
+## From that of a street by what it is surfaced with, and round what stands in gardens and orchards.
+const OFF_STREET: Array[float] = [0.0, 3.1, 4.9, 6.6, 6.6]
+const OFF_THING := 0.2
 
 static var _drawn := {}
 static var _sown := []
 
 var land: MapLand
 var lines: Array[MapLines] = []
-var buildings: MapBuildings
+var streets: MapStreets
+## All that is built there.
+var built: Array[MapThings] = []
 ## Circles round what stands in each cell, the x and y of the middle of each and how far it reaches, in metres.
 var yards := {}
 var _tuft := ShaderMaterial.new()
 var _patch: MultiMesh
 var _patches: Array[MultiMeshInstance3D] = []
 var _above := SubViewport.new()
+var _laid := MapThings.new()
 var _eye := Camera3D.new()
 var _seen_as := ShaderMaterial.new()
 var _black := StandardMaterial3D.new()
+var _bare := ShaderMaterial.new()
+var _standing := StandardMaterial3D.new()
+## How what stands up leans over onto the ground it hides from the camera.
+var _leaning := Basis(Vector3.RIGHT, Vector3.UP - Basis(Vector3.UP, GameView.YAW) * Vector3.BACK / tan(GameView.PITCH), Vector3.BACK)
 var _square := Rect2()
 var _stale := true
 var _near := -1.0
@@ -54,11 +63,16 @@ func _init() -> void:
 	# before the trees and all else that stands on sheets, whose crowns it must not show through
 	_tuft.render_priority = -1
 	_seen_as.shader = KEPT_OFF
-	_black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for paint: StandardMaterial3D in [_black, _standing]:
+		paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+		paint.no_depth_test = true
 	_black.albedo_color = Color(0.0, 1.0, 1.0)
 	_black.blend_mode = BaseMaterial3D.BLEND_MODE_MUL
-	_black.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_black.no_depth_test = true
+	_standing.albedo_color = Color(0.0, 1.0, 0.0)
+	_standing.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_bare.shader = KEPT_BARE
+	_bare.set_shader_parameter("soft", load("res://textures/orchards.png"))
 	_above.size = Vector2i.ONE * int(SQUARE) * FINE
 	_above.own_world_3d = true
 	_above.use_hdr_2d = true
@@ -69,6 +83,7 @@ func _init() -> void:
 	_eye.far = 400.0
 	_eye.basis = Basis.looking_at(Vector3.DOWN, Vector3.FORWARD)
 	_above.add_child(_eye)
+	_above.add_child(_laid)
 	add_child(_above)
 
 
@@ -232,19 +247,18 @@ func _process(_delta: float) -> void:
 		_look_down(_square.get_center())
 
 
-## Looks at the ground round a place from straight above: the land as it lies, and black over all that keeps grass off.
+## Looks at the ground round a place from straight above: the land as it lies, black over all that keeps grass off, and what
+## stands there as higher than any land.
 func _look_down(middle: Vector2) -> void:
-	_stale = false
 	middle = middle.snapped(Vector2.ONE * 8.0)
 	_square = Rect2(middle - Vector2.ONE * SQUARE / 2.0, Vector2.ONE * SQUARE)
-	for old in _above.get_children():
-		if old != _eye:
-			old.queue_free()
+	# only once their models are read is it known how much room things in gardens take
+	_stale = not StreetModels.ready()
+	if _stale:
+		return
+	_laid.clear(0)
 	for one in land.laid_in(_square):
-		var copy := MeshInstance3D.new()
-		copy.mesh = one
-		copy.material_override = _seen_as
-		_above.add_child(copy)
+		_lay_over(one, Transform3D.IDENTITY, _seen_as)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var any := false
@@ -253,22 +267,24 @@ func _look_down(middle: Vector2) -> void:
 		for x in range(block.position.x, block.end.x):
 			var cell := Vector2i(x, y)
 			any = _keep_off(st, cell) or any
-			var field: Mesh = buildings.fields_at.get(cell)
-			if field != null:
-				_lay_black(field, Vector3(land.centres[land.index_of(cell)].x, 200.0, land.centres[land.index_of(cell)].y))
+			for part in built:
+				for one: Array in part.grassless.get(cell, []):
+					if one[2] == MapThings.STANDS:
+						_lay_over(one[0], Transform3D(_leaning, Vector3.ZERO) * one[1], _standing)
+					else:
+						_lay_over(one[0], one[1], _bare if one[2] == MapThings.TRODDEN else _black)
+	var told := streets.things_in(block)
+	any = _keep_off_streets(st, told) or any
+	_stand_things(told.things)
 	if any:
-		_lay_black(st.commit(), Vector3.ZERO)
+		_lay_over(st.commit(), Transform3D.IDENTITY, _black)
 	_eye.position = Vector3(middle.x, 300.0, middle.y)
 	_above.render_target_update_mode = SubViewport.UPDATE_ONCE
 	_tuft.set_shader_parameter("open_square", Vector3(_square.position.x, _square.position.y, SQUARE))
 
 
-func _lay_black(mesh: Mesh, where: Vector3) -> void:
-	var over := MeshInstance3D.new()
-	over.mesh = mesh
-	over.material_override = _black
-	over.position = where
-	_above.add_child(over)
+func _lay_over(mesh: Mesh, where: Transform3D, paint: Material) -> void:
+	_laid.put(0, mesh, where, 1, false, paint)
 
 
 ## Puts down what keeps grass off a cell besides fields. Gives whether there is any.
@@ -287,13 +303,6 @@ func _keep_off(st: SurfaceTool, cell: Vector2i) -> bool:
 					way.append(here + Vector2(path[k], path[k + 1]))
 				_strip(st, way, OFF_BRIDGE if piece.bed == "bridge" or piece.lifted else OFF_TRACK)
 				any = true
-	var along := land.streets[i]
-	for k in land.sides:
-		if along >> k & 1:
-			var way := land.ways[k]
-			var half := way.normalized().orthogonal() * way.length() / sqrt(3.0)
-			_strip(st, PackedVector2Array([here + way - half, here + way + half]), OFF_STREET)
-			any = true
 	if land.streams[i] != 0 and land.terrain[i] == 0:
 		for banks: Array in land.brooks_of(i):
 			var way := PackedVector2Array()
@@ -302,6 +311,42 @@ func _keep_off(st: SurfaceTool, cell: Vector2i) -> bool:
 			_strip(st, way, OFF_BROOK)
 			any = true
 	return any
+
+
+## Puts down streets, as the core's "streets" tells of them. Gives whether there is any.
+func _keep_off_streets(st: SurfaceTool, told: Dictionary) -> bool:
+	var cells: PackedInt32Array = told.cells
+	@warning_ignore("integer_division")
+	for n in cells.size() / 2:
+		var here := land.centres[land.index_of(Vector2i(cells[2 * n + 1], cells[2 * n]))]
+		for k in land.sides:
+			var road: int = told.edges[land.sides * n + k] % StreetWorks.OVER_WATER
+			if road > 0:
+				var way := land.ways[k]
+				var half := way.normalized().orthogonal() * way.length() / sqrt(3.0)
+				_strip(st, PackedVector2Array([here + way - half, here + way + half]), OFF_STREET[road])
+	return not cells.is_empty()
+
+
+## Marks what stands in gardens, streets and orchards, by name x, y and the way it is turned, three each.
+func _stand_things(things: Dictionary) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any := false
+	for name_: String in things:
+		var room := StreetWorks.room_of(name_)
+		if not room.has_area():
+			continue
+		room = room.grow(OFF_THING)
+		var all: PackedFloat32Array = things[name_]
+		for k in range(0, all.size(), 3):
+			any = true
+			var turn := MapCrowd.basis_of(all[k + 2])
+			var middle := Vector3(all[k], 200.0, all[k + 1])
+			for p: Vector2 in [room.position, Vector2(room.end.x, room.position.y), room.end, room.position, room.end, Vector2(room.position.x, room.end.y)]:
+				st.add_vertex(middle + turn * Vector3(p.x, 0.0, p.y))
+	if any:
+		_lay_over(st.commit(), Transform3D.IDENTITY, _standing)
 
 
 static func _strip(st: SurfaceTool, way: PackedVector2Array, half: float) -> void:

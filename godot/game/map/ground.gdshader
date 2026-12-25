@@ -3,7 +3,7 @@ render_mode specular_disabled;
 
 /// The land of the map. Every corner of every cell knows how much of each land meets there; the noise
 /// here makes their edges wander, so that no wood or shore follows the cells.
-/// COLOR: how much wood, dry land, rock and water there is. UV: how much of the wild grass is missing, as in towns, and whether
+/// COLOR: how much wood, dry land, rock and water there is. UV: how much of the wild grass is missing, as in parks, and whether
 /// the cell is not the player's.
 /// UV2: how hot, less than nothing for how cold, and how squarely the land beside the water there stands before the sun.
 
