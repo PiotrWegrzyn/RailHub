@@ -80,6 +80,7 @@ static func field(look: Dictionary, grown: Dictionary, stead: Dictionary, yard: 
 	paint.set_shader_parameter("soil", Color.html(look.soil))
 	paint.set_shader_parameter("apart", grown.apart if grown.has("row") else 0.0)
 	paint.set_shader_parameter("covers", look.get("covers", 0.6))
+	paint.set_shader_parameter("ridged", float(grown.row.get("ridged", 0.0)) / float(grown.apart) if grown.has("row") else 0.0)
 	paint.set_shader_parameter("along", MapCrops.WAYS[way])
 	paint.set_shader_parameter("sown", 0.0 if grown.is_empty() else 1.0)
 	paint.set_shader_parameter("edges", _edges(outline))

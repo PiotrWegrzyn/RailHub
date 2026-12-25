@@ -11,6 +11,9 @@ uniform vec3 soil : source_color = vec3(0.36, 0.28, 0.2);
 /// How far apart the rows are, nothing where it grows all over, how much of the ground they cover and which way they run.
 uniform float apart = 2.0;
 uniform float covers = 0.6;
+/// How far behind the middle of its strip the ridge lies that a crop is earthed up on, by how far apart the rows are, or nothing where
+/// it stands on level ground.
+uniform float ridged = 0.0;
 uniform vec2 along = vec2(1.0, 0.0);
 /// Whether anything is sown there.
 uniform float sown = 1.0;
@@ -18,6 +21,8 @@ uniform float sown = 1.0;
 uniform vec3 edges[16];
 uniform int sides = 0;
 
+/// How dark a crop on ridges and the shade among it look from so far that only the ground is drawn.
+const float SHADED = 0.76;
 const vec3 BLOOMS[4] = { vec3(0.60, 0.03, 0.02), vec3(0.09, 0.15, 0.55), vec3(0.60, 0.03, 0.02), vec3(0.85, 0.83, 0.74) };
 
 varying vec3 world;
@@ -33,15 +38,24 @@ void vertex() {
 void fragment() {
 	vec2 p = world.xz;
 	float cover = 1.0;
+	float slope = 1.0;
 	if (apart > 0.0) {
 		float row = dot(spot, vec2(-along.y, along.x)) / apart;
 		float wide = fwidth(row);
 		float in_row = abs(fract(row) - 0.5) * 2.0;
 		float rough = 0.35 * (vnoise(p / 0.7) - 0.5);
 		cover = mix(smoothstep(-0.18, 0.18, covers - in_row + rough), covers, smoothstep(0.35, 0.8, wide));
+		if (ridged > 0.0) {
+			float afar = smoothstep(0.3, 0.55, wide);
+			cover = covers * afar;
+			// from the top of a ridge down the side in the light, over the furrow and up the dark side of the next, under the leaves
+			float down = fract(row - 0.5 + ridged + 0.06 * (vnoise(p / 0.35) - 0.5));
+			float shade = 1.0 + 0.26 * sin(6.2832 * down) - 0.34 * smoothstep(0.30, 0.0, abs(fract(down + 0.5) - 0.5));
+			slope = mix(shade, SHADED, afar);
+		}
 	}
-	vec3 grown = crop * tone * (0.78 + 0.44 * vnoise(p / 8.0)) * (0.85 + 0.3 * vnoise(p / 0.45));
-	vec3 bare = soil * (0.8 + 0.4 * vnoise(p / 1.1));
+	vec3 grown = crop * (ridged > 0.0 ? SHADED : 1.0) * tone * (0.78 + 0.44 * vnoise(p / 8.0)) * (0.85 + 0.3 * vnoise(p / 0.45));
+	vec3 bare = soil * slope * (0.8 + 0.4 * vnoise(p / 1.1));
 	float inside = 100.0;
 	for (int k = 0; k < sides; k++) {
 		inside = min(inside, edges[k].z - dot(spot, edges[k].xy));

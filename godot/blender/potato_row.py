@@ -26,6 +26,9 @@ APART = 1.15
 PX = 1024
 MIDDLE = 0.44
 """How far from the front of the picture the middle of the ridge lies."""
+STANDS = {"ridged": MIDDLE, "bushy": True}
+"""On a ridge of earth that the ground of the field draws, so far behind the strip, and in plants too big to thin out stalk by stalk
+where a row ends: it ends in a round one."""
 RIDGE = 0.20
 PICTURE = HERE / "potato_row.png"
 GREENS = np.array([(80, 118, 50), (70, 106, 46), (100, 138, 58), (88, 126, 60)])

@@ -34,6 +34,10 @@ FINE = 96
 STALKS = {"wheat", "rice", "flax"}
 """Crops drawn stalk by stalk, a dot wide each, which only look right at about the size they were drawn for."""
 STALK_FINE = 56
+PHOTOGRAPHED = {"potato": potato_row}
+"""Crops grown leaf by leaf in Blender and photographed, each by a script of its own that says which `PICTURE` it is, `WIDE` dots across,
+how many metres of a row that shows (`LONG`), how high it stands (`TALL`), how far apart its rows are (`APART`) and how else they
+stand (`STANDS`), as `game/map/crops.gd` reads it."""
 WIDE, DENSE = 1024, 28.0
 """How wide the sheet of strips is, and how many dots a metre up takes on either."""
 PAD = 4
@@ -99,9 +103,9 @@ def strip(
     return sheet, long
 
 
-def photographed(name: str) -> np.ndarray:
-    """A strip photographed in Blender, such as `potato_row.py`'s, its colours multiplied by how much a dot covers."""
-    picture = Image.open(Path(__file__).with_name(name)).convert("RGBA")
+def photographed(path: Path) -> np.ndarray:
+    """A strip photographed in Blender, its colours multiplied by how much a dot covers."""
+    picture = Image.open(path).convert("RGBA")
     sheet = np.asarray(picture, np.float32) / 255
     return np.dstack([sheet[..., :3] * sheet[..., 3:], sheet[..., 3]])
 
@@ -165,12 +169,10 @@ def main() -> None:
     strips: list[tuple[str, np.ndarray, float, float]] = []
     own = {}
     for crop in (*CROPS.values(), *MILD_CROPS.values()):
-        if crop.name == "potato":
-            # on ridges that the ground of the field draws, `MIDDLE` behind the strip, and plants too big to thin out stalk by stalk
-            strips.append(
-                (crop.name, photographed("potato_row.png"), potato_row.LONG, potato_row.APART)
-            )
-            own[crop.name] = {"tall": round(potato_row.TALL, 3), "ridged": potato_row.MIDDLE}
+        if crop.name in PHOTOGRAPHED:
+            row = PHOTOGRAPHED[crop.name]
+            strips.append((crop.name, photographed(row.PICTURE), row.LONG, row.APART))
+            own[crop.name] = {"tall": round(row.TALL, 3)} | row.STANDS
             continue
         fine = STALK_FINE if crop.name in STALKS else FINE
         sheet, long = strip(crop.tuft, 6, 6, TUFT_GAP, crop.tall * UP * 1.6 + 1.0, fine)
