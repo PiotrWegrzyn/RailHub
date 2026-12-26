@@ -9,6 +9,7 @@
 #include "../game.hpp"
 #include "passing.hpp"
 #include "plots.hpp"
+#include "squares.hpp"
 #include "town_map.hpp"
 
 namespace rail {
@@ -34,10 +35,15 @@ private:
     void lay_plots(int cell, Shown& shown) const;
     void raise_fences(int cell, Shown& shown) const;
     void line_roads(int cell, Shown& shown) const;
+    // On a map of squares: the town as it stands now, and what lies on the plots of one of its cells.
+    const streets::SquareTown& blocks();
+    void lay_square(Cell cell, Shown& shown) const;
+    void line_square(Cell cell, Shown& shown) const;
     bool is_free(Point at, double room) const;
 
     Game& game_;
     std::unique_ptr<streets::TownMap> map_;
+    std::unique_ptr<streets::SquareTown> squares_;
     std::optional<streets::Plots> plots_;
     std::optional<streets::Traffic> traffic_;
     int dressed_age_ = streets::NONE;

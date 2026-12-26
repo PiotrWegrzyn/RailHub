@@ -6,7 +6,8 @@ render_mode blend_mix, depth_draw_never, specular_disabled, cull_disabled;
 /// of three places of two by two. No lines of the squares show: the land lies whole, as on hexagons.
 
 /// A dot for every cell: in red what the road round it is surfaced with, by fifths (squares.gd), in green whether
-/// it is land, in blue whether it is the player's.
+/// it is land, in blue whether it is the player's, and in alpha what its block is laid with between its buildings, by
+/// halves: the land's own, a mown lawn or paving.
 uniform sampler2D cells : filter_nearest, repeat_disable;
 /// How many metres a cell is across, and how many cells the map is.
 uniform float metres = 73.0;
@@ -29,6 +30,10 @@ const vec3 ROADWAY = vec3(0.19, 0.185, 0.17);
 const vec3 TAR = vec3(0.075, 0.075, 0.08);
 const vec3 STONE = vec3(0.36, 0.345, 0.31);
 const vec3 FLAGS = vec3(0.285, 0.27, 0.24);
+/// A park's lawn, mown in stripes so many metres wide, and the paving of a square or a market.
+const vec3 LAWN = vec3(0.115, 0.215, 0.05);
+const float MOWN = 2.6;
+const vec3 PAVING = vec3(0.23, 0.215, 0.19);
 
 varying vec2 place;
 
@@ -45,6 +50,10 @@ vec4 cell_at(ivec2 cell) {
 
 int road_of(vec4 one) {
 	return int(round(one.r * 5.0));
+}
+
+int floor_of(vec4 one) {
+	return int(round(one.a * 2.0));
 }
 
 /// How much of a line so wide shows so far from its middle, as thin as it may be on the screen.
@@ -103,6 +112,19 @@ void fragment() {
 		shows = 1.0 - smoothstep(half_road - pixel, half_road + pixel, from_middle);
 	}
 
+	// inside the road the block of a park is a lawn, and that of a square or a market paved
+	float inside = min(away.x, away.y) - half_road;
+	int laid = floor_of(own);
+	if (laid > 0 && dry && shows < 0.5 && inside > 0.0) {
+		vec2 at = within * metres;
+		if (laid == 1) {
+			colour = LAWN * (1.0 + 0.07 * sign(sin((at.x + at.y) * 3.14159 / MOWN)) * clamp(MOWN / (4.0 * pixel), 0.0, 1.0));
+		} else {
+			vec2 stone = abs(fract(at / 1.3) - 0.5) * 1.3;
+			colour = PAVING * (1.0 - 0.2 * line(min(stone.x, stone.y), 0.05, pixel));
+		}
+		shows = max(shows, smoothstep(0.0, 0.4 + pixel, inside));
+	}
 	if (shows < 0.004) {
 		discard;
 	}
