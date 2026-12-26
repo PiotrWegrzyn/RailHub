@@ -181,7 +181,13 @@ bool Streets::is_free(Point at, double room) const {
 void Streets::enter(Api& api) {
     api.question("streets", [this](const Args& args) -> Value { return shown(args); });
     api.question("streets_since", [this](const Args& args) -> Value {
-        if (!on_hexagons()) return List{};
+        // On squares nothing of a town is worked out here yet, but what stands in a cell has things of its own beside
+        // it, an orchard its ladders and hives, which go with it: every cell where what is built changed.
+        if (!on_hexagons()) {
+            const auto changed = game_.built.changed_since(args.integer("version"));
+            if (!changed) return {};
+            return listed(*changed, [](Cell cell) { return cell; });
+        }
         std::optional<Age> seen;
         if (const Value* age = args.find("age"); age != nullptr && age->find("age") != nullptr)
             seen = Age{static_cast<int>((*age)["age"].integer()), (*age)["motoring"].truth()};
