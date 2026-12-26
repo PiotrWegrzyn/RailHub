@@ -47,6 +47,8 @@ const WINDOWS := {
 	"search": "search_window.gd",
 	"growth": "growth_window.gd",
 	"cell": "hex_details.gd",
+	"building": "building_window.gd",
+	"train": "train_glance.gd",
 	"shares": "shares_window.gd",
 	"glance": "glance_window.gd",
 	"port": "port_window.gd",
@@ -58,7 +60,7 @@ const WINDOWS := {
 const PLACES_FILE := "user://windows.json"
 
 ## The windows telling of one place on the map, one of them open at a time.
-const PLACES: Array[String] = ["station", "glance", "port", "cell"]
+const PLACES: Array[String] = ["station", "glance", "port", "cell", "building", "train"]
 
 ## The keys opening windows, and those of the windows a step of the tutorial may lock.
 const KEYS := {KEY_H: "help", KEY_Y: "boards", KEY_G: "reports", KEY_F5: "saves", KEY_T: "trains", KEY_S: "stations", KEY_F: "search"}

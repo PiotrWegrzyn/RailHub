@@ -47,7 +47,7 @@ func _init() -> void:
 
 func refresh() -> void:
 	var answer: Variant = Answers.ask("cell", {"cell": cell})
-	if answer == null:
+	if answer == null or not shows(answer):
 		close()
 		return
 	told = answer
@@ -55,6 +55,11 @@ func refresh() -> void:
 	for each in Answers.ask("shares", {"cell": cell}):
 		_shares[each.kind] = each
 	super()
+
+
+## Whether what a cell tells now still holds what the window is about.
+func shows(_answer: Dictionary) -> bool:
+	return true
 
 
 func close() -> void:

@@ -19,8 +19,10 @@ var _done := -1
 var _since := 0.0
 var _map: Node
 var _tools: Node
-## What was clicked on the map last, and by which button.
+var _trains: Node
+## What was clicked on the map last, where on the screen and by which button.
 var _clicked: Variant = null
+var _clicked_at := Vector2.ZERO
 var _button := MOUSE_BUTTON_LEFT
 
 
@@ -43,6 +45,7 @@ func _ready() -> void:
 	var parts: Variant = get_parent().get("parts")
 	if parts is Dictionary:
 		_map = parts.get("map")
+		_trains = parts.get("trains")
 		_join(parts.get("building"))
 
 
@@ -71,6 +74,7 @@ func _join(tools: Node) -> void:
 	_map.clicked.connect(func(cell: Variant, button: MouseButton) -> void:
 		_clicked = cell
 		_button = button)
+	_map.view.clicked.connect(func(at: Vector2, _with: MouseButton) -> void: _clicked_at = at)
 	tools.station_glanced.connect(_pick_station.bind("glance"), CONNECT_DEFERRED)
 	tools.station_picked.connect(_pick_station.bind("station"), CONNECT_DEFERRED)
 	tools.cell_picked.connect(_pick, CONNECT_DEFERRED)
@@ -94,13 +98,39 @@ func _lead(from: Dictionary) -> void:
 	add_child(guide)
 
 
-## A right click with the goods or the growth lens on is after what that tells of the cell, whatever stands there and
-## however often it is clicked.
+## A left click on a station is after the train or the building it lies on, where it lies on one, else after a glance at the
+## station. A right click with the goods or the growth lens on is after what that tells of the cell, whatever stands there
+## and however often it is clicked.
 func _pick_station(station: Vector2i, name_: String) -> void:
+	if name_ == "glance" and (_picks_train() or _picks_building(null)):
+		return
 	if name_ == "station" and _button == MOUSE_BUTTON_RIGHT and corner.lens in OF_CELLS and _clicked != null:
 		open("cell", {"cell": _clicked})
 	else:
 		_toggle_place(name_, {"station": station})
+
+
+## Opens the train under the last click; says whether there was one.
+func _picks_train() -> bool:
+	var train: Variant = null if _trains == null else _trains.train_at(_clicked_at)
+	if train != null:
+		open("train", {"train": train})
+	return train != null
+
+
+## Opens the building the last click lies on, a port in its own window, and where it lies on none the one of the cell
+## nearest to it; says whether there was one.
+func _picks_building(cell: Variant) -> bool:
+	var found: Dictionary = _map.buildings.hit(_map.view, _clicked_at)
+	if found.is_empty() and cell != null:
+		found = {"cell": cell, "kind": _map.buildings.nearest(cell, _map.view.under(_clicked_at))}
+	if found.get("kind", "") == "":
+		return false
+	if Buildings.kinds().get(found.kind, {}).get("port", false):
+		open("port", {"cell": found.cell})
+	else:
+		open("building", found)
+	return true
 
 
 ## Opens the window of a place on the map, or closes it where it shows that place already.
@@ -116,15 +146,17 @@ func _toggle_place(name_: String, args: Dictionary) -> void:
 	refresh_soon()
 
 
-## A port shows its own window unless the goods or the growth lens is on, any other cell its details; a left click
-## keeps open what is.
+## A left click is after the train under it, else the building, else the cell's details where none stands. A right
+## click is after the cell's details whatever stands there, and closes them where they are open; with the goods or the
+## growth lens on it keeps them open.
 func _pick(cell: Vector2i) -> void:
-	var kinds: Array = Core.ask("built", {"cell": cell}).filter(func(one: Dictionary) -> bool: return one.what == "building")
-	var name_ := "port" if corner.lens not in OF_CELLS and kinds.any(func(one: Dictionary) -> bool: return Buildings.kinds()[one.kind].port) else "cell"
-	if _button == MOUSE_BUTTON_RIGHT and corner.lens not in OF_CELLS:
-		_toggle_place(name_, {"cell": cell})
+	if _button == MOUSE_BUTTON_LEFT:
+		if not _picks_train() and not _picks_building(cell):
+			open("cell", {"cell": cell})
+	elif corner.lens in OF_CELLS:
+		open("cell", {"cell": cell})
 	else:
-		open(name_, {"cell": cell})
+		_toggle_place("cell", {"cell": cell})
 
 
 ## Asks whether to buy the lot clicked past the map's edge: {lot, price}
@@ -155,7 +187,7 @@ func _mark_shown() -> void:
 		var there := window(name_)
 		if there != null and "station" in there:
 			station = there.station
-		elif there != null:
+		elif there != null and "cell" in there:
 			cell = there.cell
 	if station != _tools.opened:
 		_tools.opened = station

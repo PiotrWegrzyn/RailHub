@@ -376,13 +376,13 @@ func _train(ui: Rows, room: float) -> void:
 	ui.line()
 	if told.warning != "":
 		ui.text("%s  %s" % [Icons.EXCLAMATION_TRIANGLE, told.warning], "loss", {"wrap": true})
-	_pulling(ui, told)
+	pulling(ui, told)
 	if told.ride != null:
 		_ride(ui, told)
 	var halves := ui.row({"gap": 12, "down": true, "fill": true, "height": LEAST_STOPS})
 	var stops := halves.column({"down": true, "weight": 0.55})
 	stops.section("Its stops")
-	_stops(stops.scroll(), told)
+	its_stops(stops.scroll(), told, point)
 	halves.draw(RouteMap, map_data("train " + told.id, {"train": told.id}, told.stops, false), {"weight": 0.45})
 
 
@@ -433,7 +433,8 @@ func _upgrade(to: Array, id: String) -> void:
 		stage.act("swap_engine", {"trains": [id], "engine": to[0]})
 
 
-func _pulling(ui: Rows, told: Dictionary) -> void:
+## What a train pulls, a chip for every car filled by its load, what that would earn at its next stop and what it weighs.
+static func pulling(ui: Rows, told: Dictionary) -> void:
 	var line := ui.flow({"gap": 5})
 	line.text("Pulling", "muted", {"stand": "middle", "width": 58})
 	if told.cars.is_empty():
@@ -454,7 +455,7 @@ func _pulling(ui: Rows, told: Dictionary) -> void:
 		"tip": "What its cars weigh now, against the most its engine pulls;\nit runs at %s of its top speed, %s pulling the most" % [Words.percent(told.speed_share), Words.percent(told.full_speed_share)]})
 
 
-func _pulled(car: Dictionary, onward: String, waits: bool) -> Dictionary:
+static func _pulled(car: Dictionary, onward: String, waits: bool) -> Dictionary:
 	var made := {"goods": [car.good], "load": car.load, "capacity": car.capacity, "caption": Words.tonnes(car.tonnes) + " t"}
 	if waits:
 		made.lock = null
@@ -504,7 +505,9 @@ func _ride(ui: Rows, told: Dictionary) -> void:
 		bill.text(signed(each[1]), "", {"colour": Palette.money(each[1]), "text": "right", "width": 90})
 
 
-func _stops(ui: Rows, told: Dictionary) -> void:
+## A train's stops in their order, the one it heads for or stands at marked, with what it carries on from each; `pointed`
+## is called with the good under the mouse.
+static func its_stops(ui: Rows, told: Dictionary, pointed := Callable()) -> void:
 	if told.stops.size() < 2:
 		ui.text("Its schedule has no stops yet: open it to give it some.", "muted", {"wrap": true})
 		return
@@ -526,4 +529,4 @@ func _stops(ui: Rows, told: Dictionary) -> void:
 		if stop.refuel_only:
 			line.text("only refuels", "muted")
 		else:
-			line.draw(CargoCounts, {"carries": stop.cars, "hint": "to %s" % stop.onward, "pointed": point})
+			line.draw(CargoCounts, {"carries": stop.cars, "hint": "to %s" % stop.onward}.merged({"pointed": pointed} if pointed.is_valid() else {}))
