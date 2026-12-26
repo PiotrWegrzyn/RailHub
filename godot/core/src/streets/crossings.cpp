@@ -212,4 +212,36 @@ std::vector<Closure> Crossings::closures(int edge, double viewer) const {
     return found;
 }
 
+LevelCrossing level_crossing(Point at, double way, double spread, Surface surface, int age, double viewer) {
+    static const std::string CROSS = "cross";
+    LevelCrossing found;
+    if (rules().pavings.empty() || age < rules().pavings.begin()->first) return found;
+    const auto paving = rules().pavings.find(age);
+    const int made = surface == DIRT || paving == rules().pavings.end() ? SLEEPERS : paving->second;
+    found.planks = Planks{at, way, spread, rules().half(surface) / rules().metres, made};
+    const std::string* closes = nullptr;
+    if (surface == DIRT) {
+        if (age >= rules().crossed_from) closes = &CROSS;
+    } else if (const auto look = rules().looks.find(age); look != rules().looks.end()) {
+        closes = &look->second;
+    }
+    if (closes == nullptr) return found;
+    const bool minded = table_hash(std::llround(at.x * 28), std::llround(at.y * 28), 671) < 0.5;
+    for (const double turn : {90.0, -90.0}) {
+        const double away = std::fmod(way + turn + 360, 360);
+        const Point out = unit(away);
+        double far = spread + rules().closed_at / rules().metres;
+        found.closures.push_back({things().crossings.at(*closes), {at.x + out.x * far, at.y + out.y * far}, away, false});
+        const double nearer = std::cos((away - viewer) * std::numbers::pi / 180);
+        if (surface == DIRT || nearer < 1e-6 || !minded) continue;
+        far += rules().hut_along / rules().metres;
+        const double aside = rules().hut_aside / rules().metres;
+        found.closures.push_back({things().huts.at(*closes),
+                                  {at.x + out.x * far + out.y * aside, at.y + out.y * far - out.x * aside},
+                                  std::fmod(45.0 + 90 * std::round((viewer - 90) / 90) + 720, 360),
+                                  true});
+    }
+    return found;
+}
+
 }  // namespace rail::streets

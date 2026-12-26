@@ -31,6 +31,8 @@ const FENCE_OUT := 29.9
 const FENCED_WITH: Array[String] = ["pickets", "railings", "rails", "hedge", "wattle", "dry_wall", "chains"]
 const BY_WATER := 8.5
 const LENGTHS := 5
+## How many lengths of fence stand along a third of a square's side.
+const SQUARE_THIRD := 3
 ## In the core's number of those that lie on the bed of track, what stands for each of them, from one end to the other.
 const ON_TRACK: Array[int] = [1, 4, 16, 8, 2]
 ## What stands between the name of a thing painted over and the number of its colour.
@@ -178,16 +180,21 @@ static func fences(land: MapLand, told: PackedInt32Array, on_track: PackedInt32A
 		var short := on_track[at / 5]
 		var cell := Vector2i(told[at + 1], told[at])
 		var here := land.centres[land.index_of(cell)]
-		var turn := 360.0 / land.sides * told[at + 2]
+		# on squares a fence runs along a third of a side, three of the nine lengths that close it: the core tells the
+		# side and four times which third
+		var square := land.sides == 4
+		var third := told[at + 2] / 4 if square else 0
+		var turn := 90.0 * (told[at + 2] % 4) if square else 360.0 / land.sides * told[at + 2]
 		var out := Vector2.from_angle(deg_to_rad(turn))
-		for n in LENGTHS:
-			if short & ON_TRACK[n]:
+		for n in SQUARE_THIRD if square else LENGTHS:
+			if not square and short & ON_TRACK[n]:
 				continue
-			var gated: bool = told[at + 4] > 0 and n == LENGTHS / 2
+			var gated: bool = told[at + 4] > 0 and n == (SQUARE_THIRD / 2 if square else LENGTHS / 2)
 			var name_ := FENCES[told[at + 3]]
 			if gated:
 				name_ = "%s_gate_0%s%d" % [name_.get_slice("_0", 0), PAINTED, told[at + 4] - 1]
-			var spot := here + out * FENCE_OUT + out.orthogonal() * -1.0 * LENGTH * (n - LENGTHS / 2)
+			var along := 2.0 * FENCE_OUT / (3 * SQUARE_THIRD) * (third * SQUARE_THIRD + n - 3 * SQUARE_THIRD / 2) if square else LENGTH * (n - LENGTHS / 2)
+			var spot := here + out * FENCE_OUT + out.orthogonal() * -1.0 * along
 			if roofs.get(cell, []).any(func(roof: Array) -> bool: return _runs_into(roof[3], spot, out.orthogonal() * LENGTH / 2.0)):
 				continue
 			var row: PackedFloat32Array = found.get(name_, PackedFloat32Array())

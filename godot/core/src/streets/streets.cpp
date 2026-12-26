@@ -1,6 +1,9 @@
 #include "streets.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <map>
 #include <set>
 
 #include "../building/building.hpp"
@@ -155,14 +158,9 @@ const SquareTown& Streets::blocks() {
 // surfaced of them is told.
 void Streets::ground_square(Cell cell, Shown& shown) const {
     const Grid& grid = game_.land.grid();
-    if (game_.land.terrain_at(cell) != Terrain::LAND) return;
     static constexpr int FOUR = 4;
     static constexpr Cell BESIDE[FOUR] = {{0, 1}, {-1, 0}, {0, -1}, {1, 0}};  // as the grid's sides go
-    const auto road = [&](Cell one, Cell other) {
-        if (!grid.contains(one) || !grid.contains(other)) return 0;
-        if (game_.land.terrain_at(one) != Terrain::LAND || game_.land.terrain_at(other) != Terrain::LAND) return 0;
-        return std::max(squares_->at(one).road, squares_->at(other).road) + 1;
-    };
+    const auto road = [&](Cell one, Cell other) { return squares_->road(one, other) + 1; };
     const auto flowing = [&](Cell one, int side) {
         return grid.contains(one) && (game_.land.stream[static_cast<std::size_t>(grid.flat(one))] >> side & 1) != 0;
     };
@@ -201,24 +199,80 @@ void Streets::lay_square(Cell cell, Shown& shown) const {
     };
     Standing laid;
     plots_->stand(cell, middle, sixths, free, laid);
-    const auto moved = [&](const Floats& all, std::size_t i) {
-        const Point at = SquareTown::onto_square(from_middle(all[i] / CELL_METRES, all[i + 1] / CELL_METRES));
+    // The fence round the plots of a hexagon stands in lengths along each side, so far out; one between two plots
+    // runs out from the middle along the line between two sixths.
+    static const double ring = layouts().all[static_cast<std::size_t>(layouts().fences)].puts.front().out;
+    constexpr int LENGTHS = 9, SIXTHS_ROUND = 6;
+    const double sixth = std::numbers::pi / 3;
+    struct Length {
+        int model;
+        double across, way;
+    };
+    std::array<std::vector<Length>, SIXTHS_ROUND> fenced;
+    const auto moved = [&](Point from) {
+        const Point at = SquareTown::onto_square(from);
         return Point{(middle.x + at.x) * CELL_METRES, (middle.y + at.y) * CELL_METRES};
     };
     for (std::size_t model = 0; model < laid.things.size(); ++model) {
         const Floats& all = laid.things[model];
         for (std::size_t i = 0; i + 2 < all.size(); i += 3) {
-            const Point at = moved(all, i);
-            const double turn = SquareTown::turn_at(from_middle(all[i] / CELL_METRES, all[i + 1] / CELL_METRES));
-            shown.standing.thing(static_cast<int>(model), at.x, at.y, all[i + 2] + turn);
+            const Point from = from_middle(all[i] / CELL_METRES, all[i + 1] / CELL_METRES);
+            const double x = from.x * CELL_METRES, y = from.y * CELL_METRES, way = std::atan2(y, x);
+            const double faces = std::nearbyint(way / sixth) * sixth;
+            const double out = x * std::cos(faces) + y * std::sin(faces), across = y * std::cos(faces) - x * std::sin(faces);
+            if (std::abs(out - ring) < 0.02) {
+                // a length of the fence round the plots: laid anew below, along the square's sides
+                const int side = ((static_cast<int>(std::nearbyint(way / sixth)) % SIXTHS_ROUND) + SIXTHS_ROUND) % SIXTHS_ROUND;
+                fenced[static_cast<std::size_t>(side)].push_back({static_cast<int>(model), across, all[i + 2] - faces * 180 / std::numbers::pi});
+                continue;
+            }
+            const bool between = std::abs(std::abs(way - faces) - sixth / 2) < 0.01;
+            const Point at = moved(from);
+            shown.standing.thing(static_cast<int>(model), at.x, at.y, all[i + 2] + (between ? 0.0 : SquareTown::turn_at(from)));
         }
     }
     for (std::size_t kind = 0; kind < laid.trees.size(); ++kind) {
         const Floats& all = laid.trees[kind];
         for (std::size_t i = 0; i + 2 < all.size(); i += 3) {
-            const Point at = moved(all, i);
+            const Point at = moved(from_middle(all[i] / CELL_METRES, all[i + 1] / CELL_METRES));
             shown.standing.tree(static_cast<int>(kind), at.x, at.y, all[i + 2]);
         }
+    }
+    // Nine lengths close each side of the square where five close a hexagon's: each takes the look of the length of
+    // its sixth nearest to it there, a gate no more than once.
+    const double step = 2 * ring / LENGTHS;
+    std::array<int, SIXTHS_ROUND> plain{};
+    for (std::size_t side = 0; side < fenced.size(); ++side) {
+        std::map<int, int> counted;
+        int most = 0;
+        for (const Length& one : fenced[side])
+            if (++counted[one.model] > most) {
+                most = counted[one.model];
+                plain[side] = one.model;
+            }
+    }
+    std::array<bool, SIXTHS_ROUND> gated{};
+    for (int side = 0; side < 4; ++side) {
+        const double turn = side * std::numbers::pi / 2, c = std::cos(turn), n = std::sin(turn);
+        for (int length = 0; length < LENGTHS; ++length) {
+            const double along = (length - LENGTHS / 2) * step;
+            const Point at = {ring * c - along * n, ring * n + along * c};
+            const double way = std::atan2(at.y, at.x);
+            const auto of = static_cast<std::size_t>(((static_cast<int>(std::nearbyint(way / sixth)) % SIXTHS_ROUND) + SIXTHS_ROUND) % SIXTHS_ROUND);
+            if (fenced[of].empty() || !squares_->is_free(cell, {at.x / CELL_METRES, at.y / CELL_METRES})) continue;
+            const double across = ring * std::tan(way - std::nearbyint(way / sixth) * sixth);
+            const Length& like = *std::ranges::min_element(fenced[of], {}, [&](const Length& one) { return std::abs(one.across - across); });
+            int model = like.model;
+            if (model != plain[of]) {
+                if (gated[of]) model = plain[of];
+                gated[of] = true;
+            }
+            shown.standing.thing(model, (middle.x * CELL_METRES) + at.x, (middle.y * CELL_METRES) + at.y, 90.0 * side + like.way);
+        }
+    }
+    for (const Fence& fence : fences_of_square(game_.built, game_.land, cell, viewer_)) {
+        shown.fences.insert(shown.fences.end(), {cell.row, cell.col, fence.side, fence.style, fence.gate});
+        shown.fences_on_track.push_back(fence.on_track);
     }
 }
 
@@ -226,7 +280,6 @@ void Streets::lay_square(Cell cell, Shown& shown) const {
 // a road runs where land lies on both sides and a town's cell on either, surfaced as the busier of the two has it.
 // Nobody stands on the railway.
 void Streets::line_square(Cell cell, Shown& shown) const {
-    const Grid& grid = game_.land.grid();
     const Grid& small = game_.land.rails().grid();
     const Constructions& rails = game_.built.rails();
     if (game_.land.terrain_at(cell) != Terrain::LAND) return;
@@ -237,8 +290,7 @@ void Streets::line_square(Cell cell, Shown& shown) const {
     };
     for (const Side& side : {Side{{cell.row, cell.col - 1}, {corner.x, corner.y + 1}},
                              Side{{cell.row - 1, cell.col}, {corner.x + 1, corner.y}}}) {
-        if (!grid.contains(side.across) || game_.land.terrain_at(side.across) != Terrain::LAND) continue;
-        const Surface surface = std::max(squares_->at(cell).road, squares_->at(side.across).road);
+        const Surface surface = squares_->road(cell, side.across);
         if (surface == NO_ROAD) continue;
         Road road;
         road.from = {2 * cell.col, 2 * cell.row};
@@ -249,6 +301,32 @@ void Streets::line_square(Cell cell, Shown& shown) const {
             const Cell under = small.cell_at(one.at.x, one.at.y);
             if (!small.contains(under) || !rails.at(under).empty()) continue;
             shown.standing.thing(one.model, one.at.x * CELL_METRES, one.at.y * CELL_METRES, one.way);
+        }
+        // Where track on one of the road's small squares runs across it the road is closed for a train, and
+        // something lies between the rails; track along it lies in the road as a tramway does.
+        const bool down = side.to.x == corner.x;  // the road runs north and south
+        const int fine = small.fine();
+        for (int nth = 1; nth < fine; ++nth) {
+            const Cell under = down ? Cell{cell.row * fine + nth, cell.col * fine} : Cell{cell.row * fine, cell.col * fine + nth};
+            double spread = -1.0, way = 0.0;
+            for (const Track& piece : rails.track_at(under)) {
+                const Point from = small.track_points()[static_cast<std::size_t>(piece.ends[0])];
+                const Point to = small.track_points()[static_cast<std::size_t>(piece.ends[1])];
+                const bool across = down ? from.x * to.x < -1e-12 : from.y * to.y < -1e-12;
+                const double wide = (static_cast<int>(piece.width) - 1) * 2.5 / CELL_METRES;
+                if (!across || wide <= spread) continue;
+                spread = wide;
+                way = std::atan2(to.y - from.y, to.x - from.x) * 180 / std::numbers::pi;
+            }
+            if (spread < 0) continue;
+            const LevelCrossing crossing = level_crossing(small.centre(under), way, spread, surface, age().age, viewer_);
+            for (const Closure& one : crossing.closures)
+                shown.standing.thing(one.model, one.at.x * CELL_METRES, one.at.y * CELL_METRES, one.way);
+            if (!crossing.planks) continue;
+            const Planks& planks = *crossing.planks;
+            for (const double part : {planks.at.x * CELL_METRES, planks.at.y * CELL_METRES, planks.way, planks.spread * CELL_METRES,
+                                      planks.reach * CELL_METRES, planks.made + 1.0})
+                shown.planks.push_back(static_cast<float>(part));
         }
     }
 }
