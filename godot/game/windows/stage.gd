@@ -523,6 +523,7 @@ func _process(_delta: float) -> void:
 func _touch() -> void:
 	if not is_inside_tree():
 		return
+	Core.answer_others()
 	_settles = maxi(_settles - 1, 0)
 	if _touched and _touched_at == mouse() and (_settles == 1 or get_viewport().gui_get_hovered_control() == null):
 		var still := InputEventMouseMotion.new()

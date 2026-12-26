@@ -79,6 +79,12 @@ static func advance(seconds: float) -> void:
 	_core().advance(seconds)
 
 
+## Answers what other programs ask of this one, which macOS else waits for, and the press of the mouse with it
+## (core/src/others.hpp); the windows call it every frame.
+static func answer_others() -> void:
+	_loaded().answer_others()
+
+
 static func play_months(months: int) -> void:
 	_core().play_months(months)
 
