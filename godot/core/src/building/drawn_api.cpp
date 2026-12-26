@@ -82,6 +82,16 @@ Value lines_of(Lines& lines, const Constructions& built, const Land& land, const
             paths.push_back(std::move(spots));
         }
         shape.mix(static_cast<std::uint64_t>(over));
+        // On small squares a tunnel is many pieces long: a portal stands only at an end where the track beyond is
+        // not in the rock too.
+        List portals;
+        if (land.grid().fine() > 1 && one.piece.bed == TrackBed::TUNNEL)
+            for (const int end : one.piece.ends) {
+                const Exit beyond = land.grid().track_exit(cell, end);
+                bool on = false;
+                for (const Track& next : built.track_at(beyond.cell)) on = on || (next.ends_at(beyond.point) && next.bed == TrackBed::TUNNEL);
+                portals.push_back(!on);
+            }
         pieces.push_back(Dict{{"ends", List{one.piece.ends[0], one.piece.ends[1]}},
                               {"width", static_cast<int>(one.piece.width)},
                               {"bed", name_of(one.piece.bed)},
@@ -92,6 +102,7 @@ Value lines_of(Lines& lines, const Constructions& built, const Land& land, const
                               {"lifted", one.lifted},
                               {"over", over},
                               {"paths", paths}});
+        if (!portals.empty()) pieces.back().dict().set("portals", std::move(portals));
     }
     if (pieces.empty()) return {};
     Dict found{{"cell", cell}, {"shape", shape.text()}, {"pieces", pieces}};

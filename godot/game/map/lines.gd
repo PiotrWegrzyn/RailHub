@@ -312,13 +312,17 @@ func _band_of(pieces: Array) -> ArrayMesh:
 	return MapLand._mesh(verts, normals, uvs, index)
 
 
-## Plain stone walls where track goes into the rock.
+## Plain stone walls where track goes into the rock: at both ends of a piece, or on small squares, where a tunnel is
+## many pieces long, at those of its ends the core names in `portals`.
 func _portals(cell: Vector2i, where: Transform3D, piece: Dictionary) -> void:
 	var path: Array = piece.paths[0]
 	var up: float = path[2]
 	var ends := [[0, 3, path.size() - 3], [path.size() - 3, path.size() - 6, 0]]
 	var wide: float = 5.5 * piece.width + 4.0
-	for end: Array in ends:
+	for which in ends.size():
+		if piece.has("portals") and not piece.portals[which]:
+			continue
+		var end: Array = ends[which]
 		var at := Vector3(path[end[0]], 0, path[end[0] + 1])
 		var inward := (Vector3(path[end[1]], 0, path[end[1] + 1]) - at).normalized()
 		var middle := Vector3.ZERO
