@@ -13,7 +13,7 @@ namespace rail::streets {
 
 // What a town cell of a map of squares holds.
 struct Block {
-    Surface road = NO_ROAD;        // what the road round it is surfaced with
+    bool roaded = false;           // a road runs all round it, but along water
     Filler level = Filler::NONE;   // what its free places are: a garden, vegetables, a park, a square or a market
     unsigned taken = 0;            // a bit for each place something stands on or the railway lies on
     unsigned stream = 0;           // the sides a minor river leaves it by, as Land::stream
@@ -30,6 +30,10 @@ public:
     // Brings it up to what stands on the map now, with asphalt on the streets of towns once people drive.
     void follow(bool motoring);
     const Block& at(Cell cell) const { return blocks_[static_cast<std::size_t>(land_.grid().flat(cell))]; }
+    // What the road between two cells sharing a side is surfaced with, by the busier of them; NO_ROAD where none
+    // runs: one runs round every town cell where land lies across the side, and from each loose piece of road to
+    // the nearest other by the shortest way round the cells, as on hexagons.
+    Surface road(Cell one, Cell other) const;
     // Whether a spot of a cell, so far from its middle in cells, lies on a place nothing stands on and inside the
     // road round it.
     bool is_free(Cell cell, Point from_middle) const;
@@ -43,7 +47,11 @@ public:
 private:
     const Constructions& built_;
     const Land& land_;
+    // The side a cell shares with the one west of it (0) or north of it (1), by number, or -1 off the map.
+    int edge(Cell cell, int side) const;
+
     std::vector<Block> blocks_;
+    std::vector<Surface> roads_;  // two to a cell: along its western side and along its northern one
     int version_ = -1;
     bool motoring_ = false;
 };

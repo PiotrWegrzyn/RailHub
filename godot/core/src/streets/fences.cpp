@@ -87,4 +87,42 @@ std::vector<Fence> fences_of(const Constructions& built, const Land& land, const
     return found;
 }
 
+std::vector<Fence> fences_of_square(const Constructions& built, const Land& land, Cell cell, double viewer) {
+    // For each place the thirds of sides it lies by, as side and third; the middle one lies by none.
+    struct By {
+        int side, third;
+    };
+    static const std::vector<By> RIM[9] = {{{2, 2}, {3, 0}}, {{3, 1}}, {{3, 2}, {0, 0}}, {{2, 1}}, {}, {{0, 1}}, {{1, 2}, {2, 0}}, {{1, 1}}, {{0, 2}, {1, 0}}};
+    static constexpr Cell BESIDE[4] = {{0, 1}, {1, 0}, {0, -1}, {-1, 0}};
+    std::vector<Fence> found;
+    const std::vector<Construction>& standing = built.at(cell);
+    if (standing.empty()) return found;
+    const Grid& grid = land.grid();
+    const auto by_land = [&](int side) {
+        const Cell beyond = {cell.row + BESIDE[side].row, cell.col + BESIDE[side].col};
+        return grid.contains(beyond) && land.terrain_at(beyond) == Terrain::LAND;
+    };
+    const auto nearer = [&](By one) {
+        const double turn = (90.0 * one.side - viewer) * std::numbers::pi / 180;
+        return std::pair(std::round(std::cos(turn) * 1e6), std::round(std::sin(turn) * 1e6));
+    };
+    const std::vector<Taken> taken = laid_out(built, land, cell);
+    for (std::size_t i = 0; i < standing.size(); ++i) {
+        const auto* building = std::get_if<Building>(&standing[i]);
+        if (building == nullptr || rules().style[building->kind] == NONE) continue;
+        const int style = rules().style[building->kind], rarity = rules().rarity[building->kind];
+        std::vector<By> along;
+        for (const int place : taken[i].sixths)
+            for (const By one : RIM[place])
+                if (by_land(one.side) && (built.under_rails(cell) >> place & 1) == 0) along.push_back(one);
+        if (along.empty()) continue;
+        const By gate = std::ranges::max(along, {}, nearer);
+        for (const By one : along) {
+            const bool gated = one.side == gate.side && one.third == gate.third && rarity != NONE;
+            found.push_back({one.side + 4 * one.third, style, gated ? rarity + 1 : 0, 0});
+        }
+    }
+    return found;
+}
+
 }  // namespace rail::streets

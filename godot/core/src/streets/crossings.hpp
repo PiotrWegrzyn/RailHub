@@ -73,4 +73,13 @@ private:
     std::unordered_map<int, std::vector<Planks>> planks_;  // by the cell they belong to
 };
 
+// On a map of squares, where track lies on small squares: what stands where track crosses a road at a spot of it, and
+// what lies between the rails there, by the same rules. The spot is in cells, the track's way in degrees and how far
+// from its middle its outermost track lies in cells; nothing lies between the rails before the age that begins in.
+struct LevelCrossing {
+    std::vector<Closure> closures;
+    std::optional<Planks> planks;
+};
+LevelCrossing level_crossing(Point at, double way, double spread, Surface surface, int age, double viewer);
+
 }  // namespace rail::streets

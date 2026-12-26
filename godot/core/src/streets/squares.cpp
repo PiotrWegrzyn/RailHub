@@ -26,8 +26,9 @@ struct Rules {
         const Value& surfaces = table("streets", "road_surfaces");
         setts = static_cast<int>(surfaces["SETTS_FROM"].integer());
         streets = static_cast<int>(surfaces["STREETS_FROM"].integer());
+        join = static_cast<int>(table("streets", "town_roads")["JOIN_STEPS"].integer());
     }
-    int dense, park, square, market, seed, setts, streets;
+    int dense, park, square, market, seed, setts, streets, join;
     double vegetables;
 };
 
@@ -82,6 +83,7 @@ void SquareTown::follow(bool motoring) {
         if (!here.roaded() || land_.terrain_at(cell) != Terrain::LAND) continue;
         town.push_back(cell);
         Block& block = blocks_[at];
+        block.roaded = true;
         block.taken = built_.under_rails(cell);
         const std::vector<Construction>& standing = built_.at(cell);
         const std::vector<Taken> taken = laid_out(built_, land_, cell);
@@ -113,7 +115,6 @@ void SquareTown::follow(bool motoring) {
         const auto at = static_cast<std::size_t>(grid.flat(cell));
         Block& block = blocks_[at];
         const int busy = crowd(cell);
-        block.road = busy >= rules().streets ? (motoring ? ASPHALT : STREET) : busy >= rules().setts ? SETTS : DIRT;
         const bool by_station = annexed[at] != 0 && dense(cell);
         if (built[at] == 0 && !by_station) continue;
         Filler level = Filler::GARDEN;
@@ -129,6 +130,112 @@ void SquareTown::follow(bool motoring) {
         if (level == Filler::GARDEN && table_hash(cell.row, cell.col, rules().seed) < rules().vegetables) level = Filler::VEGETABLES;
         block.level = level;
     }
+
+    // The roads: round every town cell, and from each loose piece to the nearest other. A corner where four cells
+    // meet is numbered by the cell south-east of it, with one more row and column past the map's edge.
+    const int across = grid.cols() + 1;
+    const auto corner = [&](int row, int col) { return row * across + col; };
+    const auto is_land = [&](Cell cell) { return grid.contains(cell) && land_.terrain_at(cell) == Terrain::LAND; };
+    std::vector<char> runs(count * 2, 0);
+    std::vector<int> nearer(static_cast<std::size_t>((grid.rows() + 1) * across), -1), corners;
+    const auto piece_of = [&](int one) {
+        if (nearer[static_cast<std::size_t>(one)] < 0) nearer[static_cast<std::size_t>(one)] = one;
+        while (nearer[static_cast<std::size_t>(one)] != one)
+            one = nearer[static_cast<std::size_t>(one)] = nearer[static_cast<std::size_t>(nearer[static_cast<std::size_t>(one)])];
+        return one;
+    };
+    const auto lay = [&](Cell cell, int side) {
+        const int at = edge(cell, side);
+        if (at < 0 || runs[static_cast<std::size_t>(at)] != 0) return;
+        if (!is_land(cell) || !is_land(side == 0 ? Cell{cell.row, cell.col - 1} : Cell{cell.row - 1, cell.col})) return;
+        runs[static_cast<std::size_t>(at)] = 1;
+        const int a = corner(cell.row, cell.col), b = side == 0 ? corner(cell.row + 1, cell.col) : corner(cell.row, cell.col + 1);
+        for (const int one : {a, b})
+            if (nearer[static_cast<std::size_t>(one)] < 0) corners.push_back(one);
+        nearer[static_cast<std::size_t>(piece_of(a))] = piece_of(b);
+    };
+    for (const Cell cell : town) {
+        lay(cell, 0);
+        lay(cell, 1);
+        lay({cell.row, cell.col + 1}, 0);
+        lay({cell.row + 1, cell.col}, 1);
+    }
+    // The pieces from the smallest on, both from the west and there from the north on.
+    std::ranges::sort(corners, {}, [&](int one) { return std::pair(one % across, one / across); });
+    std::vector<int> number(nearer.size(), -1);
+    std::vector<std::vector<int>> pieces;
+    for (const int one : corners) {
+        int& piece = number[static_cast<std::size_t>(piece_of(one))];
+        if (piece < 0) {
+            piece = static_cast<int>(pieces.size());
+            pieces.emplace_back();
+        }
+        pieces[static_cast<std::size_t>(piece)].push_back(one);
+    }
+    std::ranges::stable_sort(pieces, {}, [](const std::vector<int>& piece) { return piece.size(); });
+    if (pieces.size() > 1)
+        for (const std::vector<int>& piece : pieces) {
+            // From a piece of road to the nearest corner of another, at most so many sides away along those with
+            // land on both sides.
+            std::vector<int> came(nearer.size(), -2), by(nearer.size(), -1);
+            std::vector<std::pair<int, int>> next;
+            for (const int one : piece) {
+                came[static_cast<std::size_t>(one)] = -1;
+                next.emplace_back(one, 0);
+            }
+            int reached = -1;
+            for (std::size_t at = 0; at < next.size() && reached < 0; ++at) {
+                const auto [here, steps] = next[at];
+                if (steps >= rules().join) break;
+                const int row = here / across, col = here % across;
+                // north, south, west and east from the corner: the side run along and the corner at its other end
+                const std::pair<int, int> ways[4] = {{edge({row - 1, col}, 0), corner(row - 1, col)},
+                                                     {edge({row, col}, 0), corner(row + 1, col)},
+                                                     {edge({row, col - 1}, 1), corner(row, col - 1)},
+                                                     {edge({row, col}, 1), corner(row, col + 1)}};
+                for (int way = 0; way < 4 && reached < 0; ++way) {
+                    const auto [along, there] = ways[way];
+                    if (along < 0) continue;
+                    const Cell cell = grid.cell(along / 2);
+                    if (!is_land(cell) || !is_land(along % 2 == 0 ? Cell{cell.row, cell.col - 1} : Cell{cell.row - 1, cell.col})) continue;
+                    if (came[static_cast<std::size_t>(there)] != -2) continue;
+                    came[static_cast<std::size_t>(there)] = here;
+                    by[static_cast<std::size_t>(there)] = along;
+                    if (nearer[static_cast<std::size_t>(there)] >= 0 && piece_of(there) != piece_of(piece.front())) reached = there;
+                    next.emplace_back(there, steps + 1);
+                }
+            }
+            while (reached >= 0 && came[static_cast<std::size_t>(reached)] >= 0) {
+                const int from = came[static_cast<std::size_t>(reached)];
+                runs[static_cast<std::size_t>(by[static_cast<std::size_t>(reached)])] = 1;
+                nearer[static_cast<std::size_t>(piece_of(reached))] = piece_of(from);
+                reached = from;
+            }
+        }
+    roads_.assign(count * 2, NO_ROAD);
+    for (std::size_t at = 0; at < runs.size(); ++at) {
+        if (runs[at] == 0) continue;
+        const Cell cell = grid.cell(static_cast<int>(at / 2));
+        const Cell other = at % 2 == 0 ? Cell{cell.row, cell.col - 1} : Cell{cell.row - 1, cell.col};
+        const int busy = std::max(crowd(cell), crowd(other));
+        roads_[at] = busy >= rules().streets ? (motoring ? ASPHALT : STREET) : busy >= rules().setts ? SETTS : DIRT;
+    }
+}
+
+int SquareTown::edge(Cell cell, int side) const {
+    const Grid& grid = land_.grid();
+    const Cell other = side == 0 ? Cell{cell.row, cell.col - 1} : Cell{cell.row - 1, cell.col};
+    return grid.contains(cell) && grid.contains(other) ? grid.flat(cell) * 2 + side : -1;
+}
+
+Surface SquareTown::road(Cell one, Cell other) const {
+    // the side belongs to the cell further east or south
+    const Cell cell = one.row > other.row || one.col > other.col ? one : other;
+    const Cell beside = cell == one ? other : one;
+    const int side = cell.row == beside.row ? 0 : 1;
+    if (std::abs(cell.row - beside.row) + std::abs(cell.col - beside.col) != 1) return NO_ROAD;
+    const int at = edge(cell, side);
+    return at < 0 ? NO_ROAD : roads_[static_cast<std::size_t>(at)];
 }
 
 bool SquareTown::is_free(Cell cell, Point from_middle) const {

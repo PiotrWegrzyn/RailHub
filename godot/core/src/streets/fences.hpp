@@ -17,5 +17,9 @@ struct Fence {
 };
 
 std::vector<Fence> fences_of(const Constructions& built, const Land& land, const Rails& rails, Cell cell, double viewer);
+// The same in a cell of a map of squares, whose buildings stand on its nine places: a fence along the third of a
+// side each place on the rim of the block lies by. There a fence's `side` is the side, counted from the east round
+// through the south, and four times which third of it, counted the way the lengths of a fence are.
+std::vector<Fence> fences_of_square(const Constructions& built, const Land& land, Cell cell, double viewer);
 
 }  // namespace rail::streets
