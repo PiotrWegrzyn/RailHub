@@ -2,7 +2,8 @@
 
     PYTHONPATH=src uv run python godot/blender/list_buildings.py
 
-writes `godot/models/buildings.json`: `models`, the looks of each kind by the kind's name; `steads`, by the kind of farm, its
+writes `godot/models/buildings.json`: `models`, the looks of each kind by the kind's name, its own model and any further ones of the
+same name with a number from 2 up; `steads`, by the kind of farm, its
 farmstead as `model` (and `mild`, the one it has where it is not hot), where the middle of its yard lies from the cell's as `at`
 (x, z) and how far its buildings reach round where they stand there as `feet` (x, z and reach), all in metres and by the
 model's name; and `ports`, by the kind of port, the model of it for each way the water may lie from it as `facing`, against the
@@ -99,7 +100,9 @@ def main() -> None:
         if kind in ANEW or kind not in BUILDING_SPRITES and kind not in VARIED_SPRITES:
             continue
         name = VARIED_SPRITES.get(kind) or BUILDING_SPRITES[kind]
-        looks = [f"{name}_{k}" for k in range(30)] if kind in VARIED_SPRITES else [name]
+        looks = [name, *(f"{name}_{k}" for k in range(2, 10))]
+        if kind in VARIED_SPRITES:
+            looks = [f"{name}_{k}" for k in range(30)]
         looks = [look for look in looks if look in there]
         if not looks:
             continue
