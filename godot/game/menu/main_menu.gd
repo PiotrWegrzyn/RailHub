@@ -1,6 +1,6 @@
 ## The menu the game opens on: start a new game with its settings chosen first, play a chapter of the
-## tutorial, load a saved one, or quit. It stands over whatever is behind it, the layout's picture until
-## there is a layout.
+## tutorial, load a saved one, change the program's settings, or quit. It stands over whatever is behind it, the
+## layout's picture until there is a layout.
 extends Control
 
 const Rows := preload("../windows/kit/rows.gd")
@@ -13,8 +13,7 @@ const Bit := preload("../windows/kit/bit.gd")
 const Answers := preload("../windows/answers.gd")
 const Told := preload("../windows/data/told.gd")
 const SaveList := preload("../windows/save_list.gd")
-const SoundControls := preload("../windows/sound_controls.gd")
-const PictureControls := preload("../windows/picture_controls.gd")
+const Settings := preload("../windows/settings.gd")
 const WaitingScreen := preload("../windows/waiting_screen.gd")
 
 ## A new game was chosen: {map, seed, start_year, cash, difficulty, show_map_growing}, the map by its title.
@@ -176,6 +175,7 @@ func refresh() -> void:
 		"new": _build_new(ui, foot)
 		"tutorial": _build_tutorial(ui, foot)
 		"load": _build_load(ui, foot)
+		"settings": _build_settings(ui, foot)
 	ui.done()
 	foot.done()
 	_foot.get_parent().visible = _foot.get_child_count() > 0
@@ -214,13 +214,16 @@ func _build_main(ui: Rows) -> void:
 	_button(ui, "New game", Icons.PLAY, go_to.bind("new"), {"look": "Main"})
 	_button(ui, "Tutorial", Icons.GRADUATION_CAP, go_to.bind("tutorial"))
 	_button(ui, "Load game", Icons.FOLDER_OPEN, go_to.bind("load"))
+	_button(ui, "Settings", Icons.COG, go_to.bind("settings"))
 	if OS.has_feature("web"):
 		_button(ui, "Go back", Icons.ARROW_LEFT, quit_wanted.emit)
 	else:
 		_button(ui, "Quit", Icons.POWER_OFF, quit_wanted.emit)
-	ui.space(2)
-	SoundControls.show(ui)
-	PictureControls.show(ui, stage.quality if stage != null else null)
+
+
+func _build_settings(ui: Rows, foot: Rows) -> void:
+	Settings.show(ui, stage.quality if stage != null else null)
+	_button(foot, "Back", Icons.ARROW_LEFT, go_to.bind("main"))
 
 
 func _build_tutorial(ui: Rows, foot: Rows) -> void:
