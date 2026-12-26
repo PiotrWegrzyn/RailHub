@@ -21,7 +21,8 @@
    "mine_3"
   ],
   "factory": [
-   "factory"
+   "factory",
+   "factory_2"
   ],
   "big factory": [
    "big_factory"
@@ -55,7 +56,10 @@
   "fishery": [
    "fishery_0",
    "fishery_1",
-   "fishery_2"
+   "fishery_2",
+   "fishery_3",
+   "fishery_4",
+   "fishery_5"
   ],
   "iron mine": [
    "iron_mine",
@@ -94,19 +98,23 @@
    "tool_works"
   ],
   "winery": [
-   "winery"
+   "winery",
+   "winery_2"
   ],
   "barrel maker": [
-   "barrel_maker"
+   "barrel_maker",
+   "barrel_maker_2"
   ],
   "beekeeper": [
-   "beekeeper"
+   "beekeeper",
+   "beekeeper_2"
   ],
   "incense grove": [
    "incense_grove"
   ],
   "church": [
-   "church"
+   "church",
+   "church_2"
   ],
   "basilica": [
    "basilica"
@@ -144,7 +152,8 @@
    "mint"
   ],
   "sculptor": [
-   "sculptor"
+   "sculptor",
+   "sculptor_2"
   ],
   "crystal glassworks": [
    "crystal_glassworks"
@@ -166,10 +175,13 @@
    "chocolate_factory"
   ],
   "military outpost": [
-   "outpost"
+   "outpost",
+   "outpost_2",
+   "outpost_3"
   ],
   "military base": [
-   "base"
+   "base",
+   "base_2"
   ],
   "headquarters": [
    "headquarters"
@@ -198,7 +210,8 @@
    "logging_camp"
   ],
   "sawmill": [
-   "sawmill"
+   "sawmill",
+   "sawmill_2"
   ],
   "clay pit": [
    "clay_pit",
@@ -224,14 +237,16 @@
    "miso_maker"
   ],
   "fish drying shed": [
-   "fish_dryer"
+   "fish_dryer",
+   "fish_dryer_2"
   ],
   "gasworks": [
    "gasworks",
    "gasworks_2"
   ],
   "potter": [
-   "potter"
+   "potter",
+   "potter_2"
   ],
   "tile works": [
    "tile_works",
@@ -245,7 +260,8 @@
    "dairy"
   ],
   "sausage maker": [
-   "sausage_maker"
+   "sausage_maker",
+   "sausage_maker_2"
   ],
   "carpet weaver": [
    "carpet_weaver",
@@ -288,16 +304,20 @@
    "glassworks"
   ],
   "brewery": [
-   "brewery"
+   "brewery",
+   "brewery_2"
   ],
   "distillery": [
-   "distillery"
+   "distillery",
+   "distillery_2",
+   "distillery_3"
   ],
   "sake brewery": [
    "sake_brewery"
   ],
   "tannery": [
-   "tannery"
+   "tannery",
+   "tannery_2"
   ],
   "shoe factory": [
    "shoe_factory"
@@ -368,25 +388,29 @@
    "olympic_stadium_2"
   ],
   "tavern": [
-   "tavern"
+   "tavern",
+   "tavern_2",
+   "tavern_3"
   ],
   "hotel": [
    "hotel"
   ],
   "club": [
-   "tavern"
+   "club"
   ],
   "sushi hut": [
    "sushi_hut"
   ],
   "juice works": [
-   "winery"
+   "juice_works",
+   "juice_works_2",
+   "juice_works_3"
   ],
   "big juice works": [
-   "big_winery"
+   "big_juice_works"
   ],
   "mega juice works": [
-   "mega_winery"
+   "mega_juice_works"
   ],
   "cola bottling plant": [
    "cola_bottler"
@@ -660,6 +684,17 @@
   ],
   "mega porcelain works": [
    "mega_porcelain_works"
+  ],
+  "block of flats": [
+   "flats_0",
+   "flats_1",
+   "flats_2",
+   "flats_3",
+   "flats_4",
+   "flats_5",
+   "flats_6",
+   "flats_7",
+   "flats_8"
   ]
  },
  "steads": {
