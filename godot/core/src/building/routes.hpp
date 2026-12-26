@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <optional>
 #include <set>
@@ -50,7 +51,8 @@ struct Route {
     std::vector<Piece> changes(const Constructions& built) const;  // those laying it builds
 };
 
-// Keeps its room to search in between plans, so that one can be made for every move of the pointer.
+// Keeps its room to search in between plans, so that one can be made for every move of the pointer. It plans on the
+// railway's own land and cells (Land::rails, Constructions::rails), which on squares are small squares.
 class Planner {
 public:
     Planner(const Land& land, const Constructions& built);
@@ -83,6 +85,18 @@ private:
         int point;
         bool only_along;  // from there it can only run along track already laid
     };
+    // What one plan knows of a cell it came to, made as the search first reaches the cell: on a map of small squares
+    // a plan comes to few of them.
+    struct Site {
+        Bed ground;
+        Leaving leaving;
+        double to_end = 0.0;
+        Bits enters = ~Bits{0};  // the points track may come into it by
+        bool ground_known = false, leaving_known = false, to_end_known = false;
+        std::array<State, STATES> states{};
+    };
+    Site& site(std::uint32_t number) const;
+    State& state(std::uint32_t key) const { return site(key / STATES).states[key % STATES]; }
 
     Steps<std::optional<Route>> plan_one(Cell start, Cell end);
     Steps<std::optional<Route>> search(std::vector<Seed> seeds, std::vector<int> joins);
@@ -109,7 +123,7 @@ private:
     std::optional<int> join(int entry, const std::vector<int>& joins) const;
     bool came_along(std::uint32_t key) const;
     std::optional<int> run_on(int entry) const;
-    bool started(std::uint32_t key) const { return states_[key].came == NOWHERE; }
+    bool started(std::uint32_t key) const { return state(key).came == NOWHERE; }
 
     const Land& land_;
     const Constructions& built_;
@@ -126,9 +140,9 @@ private:
     std::array<std::vector<int>, 2> steps_;
     std::array<std::vector<std::array<int, 2>>, 2> flanks_;
 
-    mutable std::vector<Bed> grounds_;
-    mutable std::vector<std::uint8_t> ground_known_;
-    int land_version_;
+    // Each cell's site in this plan, and the plan it was made in.
+    mutable std::vector<std::uint32_t> spot_, spot_of_;
+    mutable std::deque<Site> sites_;
 
     // One plan's own.
     Cell start_, end_;
@@ -138,16 +152,13 @@ private:
     double reach_ = 0.0;
     Bits ways_out_ = 0, ways_in_ = 0;
     std::uint32_t plan_ = 0, search_ = 0;
-    std::vector<double> to_end_;
-    std::vector<Leaving> leaving_;
-    std::vector<std::uint32_t> to_end_of_, leaving_of_;  // the plan each was worked out for
-    std::vector<State> states_;
 };
 
+// `built` and `land` are the railway's own here too.
 double route_price(const Constructions& built, const Land& land, const Route& route, int anger, const Shares& shares);
 // The buildings laying it moves aside, in the order it moves them.
 Buildings in_the_way(const Constructions& built, const Route& route);
-// Lays it, making room as it goes; the cells that changed.
+// Lays it, making room as it goes; the cells of the railway that changed.
 std::set<Cell> lay_route(Constructions& built, Room& room, const Route& route);
 
 }  // namespace rail

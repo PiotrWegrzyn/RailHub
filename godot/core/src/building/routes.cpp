@@ -123,8 +123,7 @@ std::vector<Route::Piece> Route::changes(const Constructions& built) const {
     return found;
 }
 
-Planner::Planner(const Land& land, const Constructions& built)
-    : land_(land), built_(built), land_version_(land.version) {
+Planner::Planner(const Land& land, const Constructions& built) : land_(land), built_(built) {
     const Grid& grid = land.grid();
     static const double bend = number_of("BEND_COST"), slack = table("constructions", "TURN_SLACK_DEG").real();
     points_ = grid.track_point_count();
@@ -161,21 +160,21 @@ Planner::Planner(const Land& land, const Constructions& built)
         }
     }
     const auto numbered = static_cast<std::size_t>((grid.rows() + 2 * BORDER) * columns_);
-    grounds_.resize(numbered);
-    ground_known_.resize(numbered);
-    to_end_.resize(numbered);
-    leaving_.resize(numbered);
-    to_end_of_.resize(numbered);
-    leaving_of_.resize(numbered);
-    states_.resize(numbered * STATES);
+    spot_.resize(numbered);
+    spot_of_.resize(numbered);
+}
+
+Planner::Site& Planner::site(std::uint32_t number) const {
+    if (spot_of_[number] != plan_) {
+        spot_of_[number] = plan_;
+        spot_[number] = static_cast<std::uint32_t>(sites_.size());
+        sites_.emplace_back();
+    }
+    return sites_[spot_[number]];
 }
 
 Steps<std::optional<Route>> Planner::plan(Cell start, Cell end, TrackWish wish) {
     if (start == end) co_return std::nullopt;
-    if (land_version_ != land_.version) {
-        std::fill(ground_known_.begin(), ground_known_.end(), std::uint8_t{0});
-        land_version_ = land_.version;
-    }
     wish_ = wish;
     wish_.electric = wish.electric && !wish.maglev;
     water_bridge_ = wish_.over_water();
@@ -201,6 +200,7 @@ Steps<std::optional<Route>> Planner::plan_one(Cell start, Cell end) {
     start_ = start;
     end_ = end;
     ++plan_;
+    sites_.clear();
     if (!grid.contains(start) || !grid.contains(end) || !takes(end) || !takes(start)) co_return std::nullopt;
     from_ = grid.centre(start);
     to_ = grid.centre(end);
@@ -251,15 +251,15 @@ Steps<std::optional<Route>> Planner::search(std::vector<Seed> seeds, std::vector
     for (const Seed& seed : seeds) {
         const std::uint32_t key = start * STATES + static_cast<std::uint32_t>(seed.point);
         frontier.push({0.0, order++, key});
-        states_[key] = {0.0, NOWHERE, search_, 0};
+        state(key) = {0.0, NOWHERE, search_, 0};
         if (seed.only_along) along |= Bits{1} << seed.point;
     }
     for (std::uint32_t looked = 1; !frontier.empty(); ++looked) {
         if (looked % AT_ONCE == 0) co_yield 0;
         const std::uint32_t key = frontier.top().key;
         frontier.pop();
-        if (states_[key].done == search_) continue;
-        states_[key].done = search_;
+        if (state(key).done == search_) continue;
+        state(key).done = search_;
         const std::uint32_t index = key / STATES;
         const auto entry = static_cast<std::size_t>(key % STATES);
         if (index == end) {
@@ -276,17 +276,18 @@ Steps<std::optional<Route>> Planner::search(std::vector<Seed> seeds, std::vector
             if (along >> entry & 1) leads &= runs_on;
             if (ways_out_ != 0) leads = exits_[ANYWHERE] & leaving.fits & ways_out_ & ~(Bits{1} << entry);
         }
-        const double so_far = states_[key].best;
+        const double so_far = state(key).best;
         const std::vector<int>& steps = steps_[static_cast<std::size_t>(cell(index).row & 1)];
         each_bit(leads, [&](int point) {
             const auto exit = static_cast<std::size_t>(point);
             const std::uint32_t next = index + static_cast<std::uint32_t>(steps[exit]);
-            const double left = to_end_of_[next] == plan_ ? to_end_[next] : open(next);
-            if (left < 0.0) return;
+            const Site& beyond = site(next);
+            const double left = beyond.to_end_known ? beyond.to_end : open(next);
+            if (left < 0.0 || !(beyond.enters >> entries_[exit] & 1)) return;
             const double piece = runs_on >> exit & 1 ? leaving.along_cost : leaving.cost;
             const double total = so_far + piece * lengths_[exit] + bends_[entry][exit];
             const std::uint32_t next_key = next * STATES + static_cast<std::uint32_t>(entries_[exit]);
-            State& there = states_[next_key];
+            State& there = state(next_key);
             if (there.seen == search_ && total >= there.best) return;
             there.best = total;
             there.came = key;
@@ -309,15 +310,22 @@ double Planner::open(std::uint32_t number) {
         const bool enterable = built_.is_stop(at) ? at == end_ : cell_cost(at).has_value();
         if (enterable && distance(here, from_) + to_end <= 2 * reach_) left = to_end;
     }
-    to_end_of_[number] = plan_;
-    return to_end_[number] = left;
+    Site& here = site(number);
+    here.to_end_known = true;
+    // Under a station's platform track runs along it alone.
+    if (const std::optional<Cell> stop = built_.platform_at(at); stop && *stop != at) {
+        const Ends ends = built_.station_ends(*stop);
+        here.enters = Bits{1} << ends[0] | Bits{1} << ends[1];
+    }
+    return here.to_end = left;
 }
 
 const Planner::Leaving& Planner::leave(std::uint32_t number) {
     static const double along = number_of("REUSE_COST");
-    Leaving& found = leaving_[number];
-    if (leaving_of_[number] == plan_) return found;
-    leaving_of_[number] = plan_;
+    Site& here = site(number);
+    Leaving& found = here.leaving;
+    if (here.leaving_known) return found;
+    here.leaving_known = true;
     const Cell at = cell(number);
     found.laid.fill(0);
     each_track(built_, at, [&](const Track& piece) {
@@ -329,6 +337,10 @@ const Planner::Leaving& Planner::leave(std::uint32_t number) {
     found.cost = station ? 0.0 : cell_cost(at).value();
     found.along_cost = station ? 0.0 : along;
     found.fits = fits(number);
+    if (const std::optional<Cell> stop = built_.platform_at(at); stop && *stop != at) {
+        const Ends ends = built_.station_ends(*stop);
+        found.fits &= Bits{1} << ends[0] | Bits{1} << ends[1];
+    }
     return found;
 }
 
@@ -351,10 +363,10 @@ Planner::Bits Planner::fits(std::uint32_t number) const {
 }
 
 const Planner::Bed& Planner::ground(std::uint32_t number) const {
-    Bed& found = grounds_[number];
-    if (ground_known_[number]) return found;
-    ground_known_[number] = 1;
-    found = {};
+    Site& here = site(number);
+    Bed& found = here.ground;
+    if (here.ground_known) return found;
+    here.ground_known = true;
     const Cell at = cell(number);
     if (!land_.grid().contains(at) || land_.is_locked(at)) return found;
     const Ground tile = land_.ground(at);
@@ -371,12 +383,19 @@ std::optional<double> Planner::cell_cost(Cell cell) const {
     static const double each = number_of("BUILDING_COST"), by_space = number_of("SPACE_COST");
     const Bed& here = ground(number(cell));
     if (!here.factor || (here.bed == TrackBed::BRIDGE && !water_bridge_)) return std::nullopt;
-    const int needed = built_.track_needs(cell, wish_.width);
+    // Where the railway lies on small squares of its own, a square takes the place it is part of from the buildings
+    // of its cell, unless the railway has that already or the square lies under a street.
+    const Constructions& among = built_.ground();
+    const bool apart = &among != &built_;
+    const Cell home = land_.grid().home(cell);
+    const int place = land_.grid().place_of(cell);
+    const int needed = !apart ? built_.track_needs(cell, wish_.width)
+                              : place >= 0 && !(among.under_rails(home) >> place & 1) ? 1 : 0;
     double moves = 0.0;
-    if (needed > built_.space_left(cell)) {
-        const auto leaving = clearing(built_, cell, needed);
+    if (needed > among.space_left(home)) {
+        const auto leaving = clearing(among, home, needed);
         if (!leaving) return std::nullopt;
-        for (const Building& one : *leaving) moves += each + by_space * built_.space_of(one.kind);
+        for (const Building& one : *leaving) moves += each + by_space * among.space_of(one.kind);
     }
     return *here.factor + moves;
 }
@@ -436,7 +455,7 @@ std::optional<int> Planner::join(int entry, const std::vector<int>& joins) const
 // Whether the way came into this state along laid track, or out of a station.
 bool Planner::came_along(std::uint32_t key) const {
     if (started(key)) return false;
-    const std::uint32_t before = states_[key].came;
+    const std::uint32_t before = state(key).came;
     const Cell at = cell(before / STATES);
     if (built_.is_stop(at)) return true;
     const int entry = static_cast<int>(before % STATES), out = entries_[key % STATES];
@@ -459,10 +478,10 @@ Route Planner::route(std::uint32_t key, std::optional<int> join) const {
     };
     const Grid& grid = land_.grid();
     Route found;
-    found.cost = states_[key].best;
+    found.cost = state(key).best;
     std::vector<Step> steps = {{cell(key / STATES), static_cast<int>(key % STATES), std::nullopt}};
-    for (; !started(key); key = states_[key].came) {
-        const std::uint32_t before = states_[key].came;
+    for (; !started(key); key = state(key).came) {
+        const std::uint32_t before = state(key).came;
         steps.push_back({cell(before / STATES), static_cast<int>(before % STATES), entries_[key % STATES]});
     }
     std::reverse(steps.begin(), steps.end());
@@ -530,7 +549,7 @@ Track Planner::over_track(const Track& piece) const {
     Track flyover = piece;
     flyover.bed = TrackBed::BRIDGE;
     flyover.bridge = *bridge;
-    return built_.track_room(piece.cell) > 0 && !built_.why_not(flyover) ? flyover : piece;
+    return !built_.track_at(piece.cell).empty() && !built_.why_not(flyover) ? flyover : piece;
 }
 
 // The ends of the piece at an open end of a way: from the point it joins by out the other side, as
@@ -556,16 +575,35 @@ Ends Planner::loose_end(Cell cell, int joined, TrackBed bed) const {
 }
 
 double route_price(const Constructions& built, const Land& land, const Route& route, int anger, const Shares& shares) {
+    const int fine = land.grid().fine();
     double total = 0.0;
     for (const auto& [piece, old] : route.changes(built)) {
         const Ground tile = land.ground(piece.cell);
-        total += track_price(piece, tile) - (!old || rebuilt(piece, *old) ? 0.0 : track_price(*old, tile));
+        total += track_price(piece, tile, fine) - (!old || rebuilt(piece, *old) ? 0.0 : track_price(*old, tile, fine));
     }
     return total + leaving_price(in_the_way(built, route), anger, shares);
 }
 
 Buildings in_the_way(const Constructions& built, const Route& route) {
     const std::vector<Route::Piece> changes = route.changes(built);
+    if (const Constructions& among = built.ground(); &among != &built) {
+        // The railway lies apart, on small squares: every cell gives up the places the new pieces take of it.
+        std::vector<std::pair<Cell, unsigned>> cells;
+        for (const Route::Piece& change : changes)
+            for (const auto& [home, places] : built.footing(change.track)) {
+                auto found = std::ranges::find(cells, home, &std::pair<Cell, unsigned>::first);
+                if (found == cells.end()) found = cells.insert(found, {home, 0u});
+                found->second |= places;
+            }
+        Buildings leaving;
+        for (const auto& [home, places] : cells) {
+            const unsigned under = among.under_rails(home) | places;
+            const int units = std::popcount(places & ~among.under_rails(home));
+            if (const auto here = clearing(among, home, units, nullptr, &under))
+                leaving.insert(leaving.end(), here->begin(), here->end());
+        }
+        return leaving;
+    }
     struct Wanted {
         Cell cell;
         int units;
@@ -616,12 +654,24 @@ std::set<Cell> lay_route(Constructions& built, Room& room, const Route& route) {
     const std::vector<Route::Piece> changes = route.changes(built);
     std::set<Cell> laid_on;
     for (const Route::Piece& change : changes) laid_on.insert(change.track.cell);
+    const Constructions& among = built.ground();
+    const bool apart = &among != &built;
+    std::set<Cell> homes;
+    if (apart)
+        for (const Cell cell : laid_on) homes.insert(built.land().grid().home(cell));
     for (const auto& [piece, old] : changes) {
         const bool replacing = old && stands(built, *old);
         if (replacing) built.remove(*old);
-        std::set<int> points = built.track_points_at(piece.cell);
-        points.insert(piece.ends.begin(), piece.ends.end());
-        changed.merge(room.move_aside(piece.cell, built.room_needed(piece), laid_on, &points));
+        if (apart) {
+            for (const auto& [home, places] : built.footing(piece)) {
+                const unsigned under = among.under_rails(home) | places;
+                room.move_aside(home, std::popcount(places & ~among.under_rails(home)), homes, nullptr, &under);
+            }
+        } else {
+            std::set<int> points = built.track_points_at(piece.cell);
+            points.insert(piece.ends.begin(), piece.ends.end());
+            changed.merge(room.move_aside(piece.cell, built.room_needed(piece), laid_on, &points));
+        }
         if (!built.why_not(piece)) {
             built.build(piece);
             changed.insert(piece.cell);

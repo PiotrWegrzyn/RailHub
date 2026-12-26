@@ -104,6 +104,7 @@ public:
     Signals& signals(bool guideways) { return guideways ? guideways_ : rails_; }
 
     Game& game() { return game_; }
+    // The stations, their platforms and sheds as the rules know them; the track itself is the network's.
     const Constructions& built() const { return game_.built; }
     Boards& boards() const;
     Money& money() const;

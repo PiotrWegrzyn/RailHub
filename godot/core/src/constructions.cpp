@@ -1,6 +1,7 @@
 #include "constructions.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <numbers>
 
@@ -73,11 +74,12 @@ int annex_space(Facility facility) {
 
 int in_places(const Grid& grid, int sixths) { return sixths == SIXTHS ? grid.places() : sixths; }
 
-// Of what is not track.
+// Of what is not track. Where the railway lies on small squares of its own a station takes the places those are part
+// of, as track does.
 int room_of(const Grid& grid, const Construction& one) {
     if (const auto* annex = std::get_if<Annex>(&one)) return in_places(grid, annex_space(annex->facility));
     if (const auto* building = std::get_if<Building>(&one)) return space_of(grid, building->kind);
-    return grid.places();
+    return grid.finer() == nullptr ? grid.places() : 0;
 }
 
 std::size_t log_length(const char* name) { return static_cast<std::size_t>(table(FROM, name).integer()); }
@@ -118,11 +120,14 @@ Value as_value(const Construction& built) {
                     {"bridge", name_of(one->bridge)},
                     {"rails", one->rails},
                     {"guideway", one->guideway ? Value(name_of(*one->guideway)) : Value()}};
-    if (const auto* one = std::get_if<Station>(&built))
-        return Dict{{"what", "station"},
-                    {"cell", one->cell},
-                    {"ends", as_ends(one->ends)},
-                    {"main", one->main ? Value(*one->main) : Value()}};
+    if (const auto* one = std::get_if<Station>(&built)) {
+        Dict found{{"what", "station"},
+                   {"cell", one->cell},
+                   {"ends", as_ends(one->ends)},
+                   {"main", one->main ? Value(*one->main) : Value()}};
+        if (one->stop) found.set("stop", *one->stop);
+        return found;
+    }
     if (const auto* one = std::get_if<Annex>(&built))
         return Dict{{"what", "annex"},
                     {"cell", one->cell},
@@ -140,8 +145,9 @@ Construction as_construction(Cell cell, const Value& read) {
     const std::string& what = read["what"].text();
     if (what == "building") return Building{cell, named<BuildingKind>(read["kind"].text())};
     if (what == "station") {
-        const Value* main = read.find("main");
-        return Station{cell, read_maybe_ends(read, "ends"), main == nullptr ? std::nullopt : std::optional(main->cell())};
+        const Value *main = read.find("main"), *stop = read.find("stop");
+        return Station{cell, read_maybe_ends(read, "ends"), main == nullptr ? std::nullopt : std::optional(main->cell()),
+                       stop == nullptr ? std::nullopt : std::optional(stop->cell())};
     }
     if (what == "annex")
         return Annex{cell,
@@ -208,16 +214,125 @@ std::vector<Half> clear_halves(const Grid& grid, const std::set<int>& points) {
     return found;
 }
 
+std::vector<Half> clear_rows(const Grid& grid, unsigned under) {
+    std::vector<Half> found;
+    for (const Grid::Run& row : grid.runs_of(SIXTHS / 2))
+        if (std::ranges::none_of(row.places, [&](int place) { return under >> place & 1; })) found.push_back({row.layout, row.places});
+    return found;
+}
+
 const std::string& locked_words() { return table(FROM, "LOCKED").text(); }
 
-Constructions::Constructions(const Land& land, const Value& start)
+Constructions::Apart::Apart(const Apart& other) : held(other.held == nullptr ? nullptr : new Constructions(*other.held)) {}
+
+Constructions::Constructions(const Land& land, const Value& start) : Constructions(land, start, nullptr) {}
+
+Constructions::Constructions(const Land& land, const Value& start, Constructions* ground)
     : land_(land),
       cells_(static_cast<std::size_t>(land.grid().count())),
       began_(static_cast<std::size_t>(land.grid().count())) {
+    ground_.at = ground;
     for (const Value& here : start["cells"].list()) {
         const Cell cell = {static_cast<int>(here[0].integer()), static_cast<int>(here[1].integer())};
         for (const Value& one : here[2].list()) put(as_construction(cell, one));
     }
+    if (ground != nullptr || &land.rails() == &land) return;
+    static const Value none = Dict{{"cells", List{}}};
+    const Value* kept = start.find("rails");
+    under_rails_.assign(cells_.size(), 0);
+    rails_.held.reset(new Constructions(land.rails(), kept == nullptr ? none : *kept, this));
+}
+
+Constructions& Constructions::lying() const {
+    rails_.held->ground_.at = const_cast<Constructions*>(this);
+    return *rails_.held;
+}
+
+std::vector<int> Constructions::places_under(Cell cell) const {
+    std::vector<int> found;
+    for (unsigned under = under_rails(cell); under != 0; under &= under - 1) found.push_back(std::countr_zero(under));
+    return found;
+}
+
+std::map<Cell, unsigned> Constructions::footing(const Construction& one) const {
+    const Grid& grid = land_.grid();
+    std::map<Cell, unsigned> found;
+    if (grid.fine() == 1) return found;
+    const auto take = [&](Cell cell) {
+        if (!grid.contains(cell)) return;
+        if (const int place = grid.place_of(cell); place >= 0) found[grid.home(cell)] |= 1u << place;
+    };
+    if (const auto* track = std::get_if<Track>(&one)) {
+        take(track->cell);
+        for (const int end : track->ends)
+            for (const Cell flank : grid.track_flanks(track->cell, end)) take(flank);
+        // Four tracks abreast are two small squares wide: the one they run through and the one north or west of it.
+        if (track->width == TrackWidth::QUADRUPLE && track->ends[0] % 2 == 0 && grid.opposite(track->ends[0]) == track->ends[1])
+            take(track->ends[0] == 0 ? Cell{track->cell.row - 1, track->cell.col} : Cell{track->cell.row, track->cell.col - 1});
+    } else if (const auto* station = std::get_if<Station>(&one)) {
+        // The small squares under its platform and those beside them, where the platform and the station stand.
+        const Ends ends = station->ends.value_or(Ends{0, grid.track_point_count() / 2});
+        const Cell along = grid.track_exit(station->cell, ends[0]).cell;
+        const int down = along.row - station->cell.row, across = along.col - station->cell.col;
+        for (const Cell cell : platform_squares(station->cell, ends)) {
+            take(cell);
+            for (const int side : {-1, 1}) {
+                take({cell.row - across * side, cell.col + down * side});
+                if (down != 0 && across != 0) {
+                    take({cell.row + down * side, cell.col});
+                    take({cell.row, cell.col + across * side});
+                }
+            }
+        }
+    }
+    return found;
+}
+
+std::vector<Cell> Constructions::platform_squares(Cell stop, Ends ends) const {
+    std::vector<Cell> found = {stop};
+    for (const int end : ends) {
+        Cell at = stop;
+        for (int i = 0; i < PLATFORM_SQUARES; ++i) found.push_back(at = land_.grid().track_exit(at, end).cell);
+    }
+    return found;
+}
+
+std::optional<Cell> Constructions::platform_at(Cell cell) const {
+    const auto found = platforms_over_.find(cell);
+    return found == platforms_over_.end() ? std::nullopt : std::optional(found->second);
+}
+
+void Constructions::relaid(const Constructions& rails, const Construction& one) {
+    const int fine = rails.land_.grid().fine(), reach = PLATFORM_SQUARES + 1;
+    for (const auto& [home, taken] : rails.footing(one)) {
+        if (!land_.grid().contains(home)) continue;
+        unsigned found = 0;
+        for (int row = home.row * fine - reach; row < (home.row + 1) * fine + reach; ++row)
+            for (int col = home.col * fine - reach; col < (home.col + 1) * fine + reach; ++col)
+                for (const Construction& each : rails.at({row, col})) {
+                    const std::map<Cell, unsigned> under = rails.footing(each);
+                    if (const auto here = under.find(home); here != under.end()) found |= here->second;
+                }
+        under_rails_[flat(home)] = static_cast<std::uint16_t>(found);
+    }
+    // Whoever watches the buildings' own versions learns of the railway's changes too.
+    static const std::size_t railway_most = log_length("RAILWAY_LOG");
+    const Cell home = rails.land_.grid().home(cell_of(one));
+    if (!land_.grid().contains(home)) return;
+    touch(home);
+    log(railway_log_, ++railway_version_, home, railway_most);
+}
+
+std::optional<Cell> Constructions::stop_of(Cell station) const {
+    const Station* found = ground().station_at(station);
+    if (found == nullptr) return std::nullopt;
+    return found->stop.value_or(station);
+}
+
+std::optional<Cell> Constructions::station_over(Cell stop) const {
+    const Constructions& railway = ground().rails();
+    if (railway.station_at(stop) == nullptr) return std::nullopt;
+    return railway.land_.grid().home(stop);
 }
 
 Value Constructions::start() const {
@@ -232,7 +347,9 @@ Value Constructions::start() const {
         }
         found.push_back(List{cell.row, cell.col, std::move(here)});
     }
-    return Dict{{"cells", std::move(found)}};
+    Dict kept{{"cells", std::move(found)}};
+    if (rails_.held != nullptr) kept.set("rails", rails_.held->start());
+    return kept;
 }
 
 const std::vector<Cell>& Constructions::cells() const {
@@ -372,6 +489,7 @@ std::vector<Building> Constructions::buildings_at(Cell cell) const {
 }
 
 int Constructions::track_room(Cell cell) const {
+    if (!under_rails_.empty()) return std::popcount(under_rails(cell));
     int widest = 0;
     std::set<int> points;
     for (const Construction& one : at(cell))
@@ -477,6 +595,10 @@ Problem Constructions::track_problem(const Track& track) const {
                 return "Track through a corner needs the cells on both sides to take it";
     }
     if (track_between(track.cell, start, end) != nullptr) return "There is track between those points already";
+    if (const std::optional<Cell> stop = platform_at(track.cell)) {
+        if (*stop == track.cell) return "A station's trains stop here";
+        if (track.ends != station_ends(*stop)) return "Track runs straight along a station's platform and joins it at its ends";
+    }
     return std::nullopt;
 }
 
@@ -552,6 +674,7 @@ void Constructions::go_on_from(const Constructions& before) {
     built_log_.clear();
     railway_log_.clear();
     in_order_at_ = -1;
+    if (rails_.held != nullptr && before.rails_.held != nullptr) rails_.held->go_on_from(*before.rails_.held);
 }
 
 void Constructions::log(Log& kept, int version, Cell cell, std::size_t most, std::optional<BuildingKind> kind, int count) {
@@ -585,6 +708,13 @@ void Constructions::note(const Construction& one, int change) {
     const auto* building = std::get_if<Building>(&one);
     log(built_log_, ++version_, cell, built_most, building == nullptr ? std::nullopt : std::optional(building->kind), change);
     if (const auto* station = std::get_if<Station>(&one)) {
+        if (land_.grid().fine() > 1)
+            for (const Cell under : platform_squares(cell, station->ends.value_or(Ends{0, land_.grid().track_point_count() / 2}))) {
+                if (change > 0)
+                    platforms_over_[under] = cell;
+                else
+                    platforms_over_.erase(under);
+            }
         if (!station->main) {
             if (change > 0)
                 stations_.insert(cell);
@@ -612,6 +742,7 @@ void Constructions::note(const Construction& one, int change) {
         return;
     }
     log(railway_log_, ++railway_version_, cell, railway_most);
+    if (ground_.at != nullptr) ground_.at->relaid(*this, one);
 }
 
 }  // namespace rail

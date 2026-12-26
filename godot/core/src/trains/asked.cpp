@@ -271,7 +271,7 @@ Value Trains::told(Train& train) {
         found.set("ride", Value());
     const int era = boards().wagons();
     found.set("upkeep", Dict{{"stations", sum_of(built().stations(), [&](Cell one) { return stations().upkeep(one, era); })},
-                             {"track", track_upkeep(built().track())},
+                             {"track", track_upkeep(network_.built().track(), network_.grid().fine())},
                              {"crews", crew_wages()}});
     int current = -1;
     if (train.away <= 0 && !train.stops.empty()) current = static_cast<int>(train.path ? train.bound_index() : train.leaving_index());

@@ -57,16 +57,24 @@ public:
     Dict about(Cell station);
     double upkeep() const;  // of every station, a month
 
-    Quote station_quote(Cell cell) const;
+    // On squares the railway lies on small squares of its own: there the cells track runs between and the cell of a
+    // station to build or to move one to are small squares, and `small` is the one the bulldozer points at in its cell.
+    // `moving` is the station that would move there.
+    Quote station_quote(Cell cell, std::optional<Ends> ends = std::nullopt, std::optional<Cell> moving = std::nullopt) const;
     Quote platform_quote(Cell cell) const;
     Quote facility_quote(Cell station, Facility facility, Cell cell) const;
     Quote track_quote(const Route& route) const;
-    Quote clearing_quote(Cell cell, BulldozeFilter only) const;
+    Quote clearing_quote(Cell cell, BulldozeFilter only, std::optional<Cell> small = std::nullopt) const;
+    // The way a station put there lies unless the player turns it.
+    Ends station_lies(Cell cell) const;
     // Everything as it would stand once laid or built, for showing it before the player clicks, and the
     // cells that would change. No building goes up again elsewhere there: where it would is left to chance.
     struct Planned {
         Constructions built;
         std::set<Cell> cells;
+        // Where the railway lies on small squares of its own, `cells` are those and these the cells of the stations
+        // that would change.
+        std::set<Cell> stood;
     };
     std::optional<Planned> planned(const Args& args);
     // With every kind of bridge open now.
@@ -80,7 +88,7 @@ public:
     Dict add_platform(Cell station, Cell cell, std::optional<Ends> ends);
     Dict add_facility(Cell station, Facility facility, Cell cell, std::optional<Ends> ends);
     Dict lay_track(Cell start, Cell end, const TrackWish& wish);
-    Dict bulldoze(Cell cell, BulldozeFilter only);
+    Dict bulldoze(Cell cell, BulldozeFilter only, std::optional<Cell> small = std::nullopt);
     Dict buy_land(Lot lot);
 
     // What people had to say as the month began, a title and its story.
@@ -94,6 +102,11 @@ private:
     void enter_takers(Api& api);
     void enter_land(Api& api);
     void replace(const Annex& shed);
+    bool apart() const { return game_.built.apart(); }
+    // What the bulldozer takes of a railway on small squares: the track of the small square it points at, and the
+    // station whose platform that is part of unless it takes track alone.
+    std::vector<Track> track_cleared(std::optional<Cell> small) const;
+    std::optional<Cell> station_cleared(Cell cell, BulldozeFilter only, std::optional<Cell> small) const;
     // Pays for something at a station, or says why it can't be had.
     std::optional<Dict> unpaid(std::optional<double> price, std::string_view line);
     double facility_costs(Facility facility) const;

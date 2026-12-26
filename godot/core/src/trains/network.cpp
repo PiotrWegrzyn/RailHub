@@ -174,7 +174,8 @@ WayPtr Network::way_of(const Arrived& found) {
     return std::make_shared<const Way>(points_of(found), std::move(speeds));
 }
 
-std::vector<int> Network::arrivals_at(Cell end) const {
+std::vector<int> Network::arrivals_at(Cell station) const {
+    const Cell end = stop(station);
     std::vector<int> found;
     if (built_.shed_at(end) != nullptr) {
         found.push_back(node_of(end));
@@ -189,7 +190,7 @@ WayPtr Network::route(Cell start, Cell end, Runs runs) {
     renew();
     const auto [kept, fresh] = routes_.try_emplace(key(grid().flat(start), grid().flat(end), runs));
     if (fresh) {
-        const auto found = reach(node_of(start), NOWHERE, arrivals_at(end), runs);
+        const auto found = reach(node_of(stop(start)), NOWHERE, arrivals_at(end), runs);
         if (found) kept->second = way_of(*found);
     }
     return kept->second;
@@ -204,7 +205,7 @@ std::optional<double> Network::route_length(Cell start, Cell end, Runs runs) {
         const auto route = routes_.find(asked);
         if (route != routes_.end()) {
             if (route->second) points = route->second->points;
-        } else if (const auto found = reach(node_of(start), NOWHERE, arrivals_at(end), runs)) {
+        } else if (const auto found = reach(node_of(stop(start)), NOWHERE, arrivals_at(end), runs)) {
             points = points_of(*found);
         }
         if (!points.empty()) {
@@ -236,7 +237,7 @@ std::optional<double> Network::fuel_length(Cell start, Cell end, Runs runs) {
 
 WayPtr Network::way_on(Cell cell, int entry, Cell arrival, Runs runs) {
     renew();
-    const int target = node_of(arrival);
+    const int target = node_of(stop(arrival));
     if (target < 0) return nullptr;
     const auto found = reach(node_of(cell), entry, {target}, runs);
     return found ? way_of(*found) : nullptr;
@@ -249,7 +250,7 @@ std::vector<Network::Found> Network::ways_avoiding(Cell cell, int entry, const s
     const int start = node_of(cell);
     if (start < 0) return found;
     std::vector<int> targets;
-    for (const Cell one : arrivals) targets.push_back(node_of(one));
+    for (const Cell one : arrivals) targets.push_back(node_of(stop(one)));
     const auto among = [](const std::vector<int>& nodes, int node) {
         return std::find(nodes.begin(), nodes.end(), node) != nodes.end();
     };
@@ -272,7 +273,8 @@ std::vector<Network::Found> Network::ways_avoiding(Cell cell, int entry, const s
         const bool arrival = among(targets, now.node);
         if (arrival && now.last >= 0 && !among(there, now.node)) {
             there.push_back(now.node);
-            found.push_back({here.cell, now.cost, way_of({trail_of(taken, now.last), now.node})});
+            const auto which = static_cast<std::size_t>(std::find(targets.begin(), targets.end(), now.node) - targets.begin());
+            found.push_back({arrivals[which], now.cost, way_of({trail_of(taken, now.last), now.node})});
         }
         const auto bit = static_cast<std::uint16_t>(1u << (now.entry + 1));
         std::uint16_t& entries = seen[static_cast<std::size_t>(now.node)];
@@ -367,7 +369,7 @@ const std::set<Cell>& Network::connected() {
     if (!connected_) {
         std::set<Cell> joined;
         for (const Cell station : built_.stations())
-            if (leads_elsewhere(station)) joined.insert(station);
+            if (leads_elsewhere(station)) joined.insert(known_as(station));
         connected_ = std::move(joined);
     }
     return *connected_;

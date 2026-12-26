@@ -95,6 +95,9 @@ Dict drawn(const Land& land, Point origin) {
     found.set("track_points", flat(grid.track_points(), {}));
     found.set("track_steps", flat(grid.track_steps(), {}));
     found.set("track_ends", listed(grid.track_ends(), [](int one) { return one; }));
+    // On squares the railway lies on small squares, so many to a cell's side: the middle of small square (row, col)
+    // lies col / fine and row / fine cells from the map's corner.
+    if (const int fine = land.rails().grid().fine(); fine > 1) found.set("fine", fine);
     return found;
 }
 

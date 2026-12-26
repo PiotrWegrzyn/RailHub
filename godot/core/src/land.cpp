@@ -34,6 +34,18 @@ Land::Land(const Value& start) : name(start["name"].text()), bounds(start["bound
     if (const Value* held = start.find("locked")) locked = layer<std::uint8_t>(*held, *grid_);
 }
 
+Land::Land(const Land& over, std::shared_ptr<const Grid> finer) : name(over.name), grid_(std::move(finer)), over_(&over) {}
+
+const Land& Land::rails() const {
+    if (over_ != nullptr) return *this;
+    if (finer_.held == nullptr) {
+        std::shared_ptr<const Grid> finer = grid_->finer();
+        if (finer == nullptr) return *this;
+        finer_.held = std::shared_ptr<const Land>(new Land(*this, std::move(finer)));
+    }
+    return *finer_.held;
+}
+
 Value Land::start() const {
     return Dict{{"name", name},
                 {"grid", grid_->start()},
@@ -50,6 +62,7 @@ Value Land::start() const {
 Land::Degrees Land::lonlat(Cell cell) const {
     static const double km_per_degree = table("geo", "KM_PER_DEGREE_LAT").real();
     const Point at = grid_->centre(cell);
+    const Value& bounds = whole().bounds;
     const Value* held = bounds.find("mid_lat");
     const double middle = held ? held->real() : (bounds["south"].real() + bounds["north"].real()) / 2;
     return {bounds["west"].real() +
@@ -75,6 +88,7 @@ std::optional<std::set<Cell>> Land::planted_since(int since) const {
 }
 
 Ground Land::ground(Cell cell) const {
+    if (over_ != nullptr) return over_->ground(grid_->home(cell));
     const std::size_t i = at(cell);
     return {static_cast<Terrain>(terrain[i]),         static_cast<Vegetation>(vegetation[i]),
             static_cast<Temperature>(temperature[i]), height_m[i],

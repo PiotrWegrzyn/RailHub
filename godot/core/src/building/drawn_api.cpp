@@ -48,7 +48,7 @@ std::string stop_across(const Constructions& built, const Grid& grid, const Stat
     if (main && std::ranges::count(grid.neighbours(piece.cell), beyond) > 0 && built.main_station(beyond) == main) return "";
     if (guideway) return "guideway";
     constexpr int BENT_RAILS_FROM = 3;
-    return main && stations.level(*main) >= BENT_RAILS_FROM ? "rails" : "sleepers";
+    return main && stations.level(built.station_over(*main).value_or(*main)) >= BENT_RAILS_FROM ? "rails" : "sleepers";
 }
 
 Value lines_of(Lines& lines, const Constructions& built, const Land& land, const Stations& stations, Cell cell, bool guideways) {
@@ -94,17 +94,30 @@ Value lines_of(Lines& lines, const Constructions& built, const Land& land, const
                               {"paths", paths}});
     }
     if (pieces.empty()) return {};
-    return Dict{{"cell", cell}, {"shape", shape.text()}, {"pieces", pieces}};
+    Dict found{{"cell", cell}, {"shape", shape.text()}, {"pieces", pieces}};
+    // A small square of a railway on squares says where its middle lies, in cells of the map.
+    if (land.grid().fine() > 1) {
+        const Point middle = land.grid().centre(cell);
+        found.set("x", middle.x);
+        found.set("y", middle.y);
+    }
+    return found;
 }
 
-// A station, a platform or a facility in the cell, if there is one.
-Value stop_of(const Constructions& built, const Land& land, const Stations& stations, Cell cell) {
-    const Station* station = built.station_at(cell);
-    const Annex* annex = built.annex_at(cell);
+// A station, a platform or a facility in the cell, if there is one. A station of a railway on small squares stands
+// where its trains stop, and says which small square that is.
+Value stop_of(const Constructions& among, const Land& whole, const Stations& stations, Cell cell) {
+    const Station* station = among.station_at(cell);
+    const Annex* annex = among.annex_at(cell);
     if (station == nullptr && annex == nullptr) return {};
+    const bool small = station != nullptr && station->stop.has_value();
+    const Constructions& built = small ? among.rails() : among;
+    const Land& land = small ? whole.rails() : whole;
+    const Cell at = small ? *station->stop : cell;
     const Grid& grid = land.grid();
-    const Point middle = grid.centre(cell);
+    const Point middle = grid.centre(at);
     Dict one = {{"what", station != nullptr ? "station" : "annex"}, {"cell", cell}, {"x", middle.x}, {"y", middle.y}};
+    if (small) one.set("stop", at);
     if (station != nullptr) {
         const Cell main = station->main.value_or(cell);
         one.set("station", main);
@@ -115,14 +128,14 @@ Value stop_of(const Constructions& built, const Land& land, const Stations& stat
         one.set("level", annex->level);
         one.set("sand_tower", annex->sand_tower);
     }
-    if (built.is_stop(cell)) {
-        const Ends ends = built.station_ends(cell);
+    if (built.is_stop(at)) {
+        const Ends ends = built.station_ends(at);
         const Point a = grid.track_steps()[static_cast<std::size_t>(ends[0])];
         const Point b = grid.track_steps()[static_cast<std::size_t>(ends[1])];
         one.set("runs", std::atan2(b.y - a.y, b.x - a.x));
         double out = 0.0;
         for (const bool guideways : {false, true})
-            for (const Lanes& lanes : Lines(built, land, guideways).at(cell))
+            for (const Lanes& lanes : Lines(built, land, guideways).at(at))
                 for (const Path3& path : lanes.paths) {
                     const Spot3 spot = path[path.size() / 2];
                     out = std::max(out, std::hypot(spot.x, spot.y));
@@ -198,20 +211,34 @@ void Works::enter_drawn(Api& api) {
         });
         return found;
     });
-    api.question("track_lines", [this, over](const Args& args) -> Value {
+    // On squares the cells of these are the small squares the railway lies on.
+    api.question("track_lines", [this](const Args& args) -> Value {
         const bool guideways = args.truth("guideways");
-        Lines lines(game_.built, game_.land, guideways);
+        const Constructions& rails = game_.built.rails();
+        const Land& land = game_.land.rails();
+        Lines lines(rails, land, guideways);
         List found;
-        over(args, [&](Cell cell) {
-            if (Value one = lines_of(lines, game_.built, game_.land, stations_, cell, guideways)) found.push_back(std::move(one));
-        });
+        const auto add = [&](Cell cell) {
+            if (Value one = lines_of(lines, rails, land, stations_, cell, guideways)) found.push_back(std::move(one));
+        };
+        if (const Value* cells = args.find("cells"))
+            for (const Value& one : cells->list()) add(one.cell());
+        else
+            for (const Cell cell : rails.cells()) add(cell);
         return found;
     });
+    // The small squares the railway changed in since a version of it ("versions" gives it as "rails"), or null when
+    // that is too far back to know.
+    api.question("rails_since", [this](const Args& args) -> Value {
+        const auto changed = game_.built.rails().changed_since(args.integer("version"));
+        if (!changed) return {};
+        return listed(*changed, [](Cell cell) { return cell; });
+    });
     api.question("bridges", [this](const Args&) -> Value {
-        return listed(Lines(game_.built, game_.land).spans(), [](const Span& span) { return as_value(span); });
+        return listed(Lines(game_.built.rails(), game_.land.rails()).spans(), [](const Span& span) { return as_value(span); });
     });
     api.question("wires", [this](const Args&) -> Value {
-        const Wires wires = wires_of(game_.built, game_.land);
+        const Wires wires = wires_of(game_.built.rails(), game_.land.rails());
         const auto spot = [](const Spot3& at) {
             return Floats{static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.up)};
         };
@@ -237,12 +264,14 @@ void Works::enter_planned(Api& api) {
         const std::optional<Planned> plan = planned(args);
         if (!plan) return {};
         const bool guideways = args.truth("maglev");
-        Lines lines(plan->built, game_.land, guideways);
+        const Constructions& rails = plan->built.rails();
+        const Land& land = game_.land.rails();
+        Lines lines(rails, land, guideways);
         List laid, standing;
-        for (const Cell cell : plan->cells) {
-            if (Value one = lines_of(lines, plan->built, game_.land, stations_, cell, guideways)) laid.push_back(std::move(one));
+        for (const Cell cell : plan->cells)
+            if (Value one = lines_of(lines, rails, land, stations_, cell, guideways)) laid.push_back(std::move(one));
+        for (const Cell cell : plan->stood)
             if (Value stop = stop_of(plan->built, game_.land, stations_, cell)) standing.push_back(std::move(stop));
-        }
         List bridges;
         for (const Span& span : lines.spans())
             if (std::any_of(span.cells.begin(), span.cells.end(), [&](Cell one) { return plan->cells.contains(one); }))

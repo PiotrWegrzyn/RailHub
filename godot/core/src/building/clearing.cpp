@@ -71,17 +71,22 @@ Buildings leaving_order(Buildings buildings) {
     return buildings;
 }
 
-Buildings blocked_by_track(const Constructions& built, Cell cell, const std::set<int>* points) {
-    if (points == nullptr || !built.clear_halves(*points).empty()) return {};
+Buildings blocked_by_track(const Constructions& built, Cell cell, const std::set<int>* points, const unsigned* under) {
+    if (under != nullptr) {
+        if (!clear_rows(built.land().grid(), *under).empty()) return {};
+    } else if (points == nullptr || !built.clear_halves(*points).empty()) {
+        return {};
+    }
     Buildings found = leaving_order(built.buildings_at(cell));
     std::erase_if(found, [](const Building& one) { return !of(one.kind).half; });
     return found;
 }
 
-std::optional<Buildings> clearing(const Constructions& built, Cell cell, int units, const std::set<int>* points) {
+std::optional<Buildings> clearing(const Constructions& built, Cell cell, int units, const std::set<int>* points,
+                                  const unsigned* under) {
     int room = built.space_left(cell);
-    if (room >= units && points == nullptr) return Buildings();
-    Buildings leaving = blocked_by_track(built, cell, points);
+    if (room >= units && points == nullptr && under == nullptr) return Buildings();
+    Buildings leaving = blocked_by_track(built, cell, points, under);
     const std::size_t blocked = leaving.size();
     for (const Building& one : leaving) {
         if (is_one_off(one.kind)) return std::nullopt;
@@ -151,7 +156,7 @@ std::optional<double> bulldoze_price(const Constructions& built, const Land& lan
         else if (std::holds_alternative<Annex>(one))
             total += number(FROM, "FACILITY_REMOVAL");
         else if (const auto* track = std::get_if<Track>(&one))
-            total += track_price(*track, land.ground(cell)) * number(FROM, "TRACK_REMOVAL_SHARE");
+            total += track_price(*track, land.ground(cell), land.grid().fine()) * number(FROM, "TRACK_REMOVAL_SHARE");
     }
     return total;
 }
