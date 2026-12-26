@@ -6,7 +6,7 @@ render_mode unshaded, blend_disabled;
 /// Red is how the faces of the blocks are lit, green how dark the fissures are, blue the soft relief of the snow and alpha
 /// how the edges of rock and snow fray.
 
-#include "res://shaders/noise.gdshaderinc"
+#include "res://game/map/tile_noise.gdshaderinc"
 
 /// How wide the square is by the Python game's art pixels, of 2.28 metres each.
 const float WIDE = 64.0;
@@ -18,15 +18,7 @@ const float DEEP[4] = float[4](0.72, 0.74, 0.30, 0.22);
 const float FISSURE[2] = float[2](0.40, 0.26);
 
 float bumps(vec2 a, float size, float seed) {
-	float many = max(round(WIDE / size), 1.0);
-	vec2 on = a / WIDE * many;
-	vec2 i = floor(on);
-	vec2 f = fract(on);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	vec2 own = vec2(seed * 3.71 + 50.0, seed * 1.13 + 50.0);
-	vec2 near = mod(i, many) + own;
-	vec2 past = mod(i + 1.0, many) + own;
-	return mix(mix(hash21(near), hash21(vec2(past.x, near.y)), u.x), mix(hash21(vec2(near.x, past.y)), hash21(past), u.x), u.y);
+	return repeated(a / WIDE, vec2(max(round(WIDE / size), 1.0)), seed);
 }
 
 /// The block a place lies on: how it is lit, and how dark the fissure beside it is.

@@ -35,10 +35,17 @@ public:
     // How finely the ground of each cell is cut: 0 where nothing of it can rise.
     Ints cut() const { return cuts_; }
 
+    // Another plant grows in a cell now, by its number.
+    void plant(int cell, int vegetation) { plants_[static_cast<std::size_t>(cell)].store(static_cast<std::uint8_t>(vegetation), std::memory_order_relaxed); }
+    // What land lies where by nature, whatever is cleared of it, each running softly into the next: "lands", so many "rows"
+    // of so many "cols", and of every one how hot it is, how cold, how barren and how much of a forest, a byte each in one
+    // number; "from" and "size" say which part of the plain that is.
+    Dict climate() const;
+
     // The ground of some cells as one mesh. "cells", and for each of them "own", four numbers of the lands there, "met",
-    // the same at each corner, "shade", two numbers, "warmth", one, and "before", one for each corner and the middle. Gives
-    // "verts", "normals", "colours", "uvs", "heats", "rock", four bytes a corner of the mesh as one number, and "index"
-    // with the coarser "index_1" to "index_3".
+    // the same at each corner, "shade", two numbers, and "before", one for each corner and the middle. Gives "verts",
+    // "normals", "colours", the lands with "before" in place of the second, half for none, "uvs", which are "shade",
+    // "rock", four bytes a corner of the mesh as one number, and "index" with the coarser "index_1" to "index_3".
     Dict lay(const Value& asked) const;
 
 private:
@@ -89,7 +96,9 @@ private:
     std::vector<Point> corners_;  // from the middle of a cell, in metres
     std::vector<Point> normals_;  // the ways to the middles of its sides
     std::vector<int> mates_;      // the cell across each side from a corner to the next, or -1
-    std::vector<bool> mountain_;
+    std::vector<bool> mountain_, wet_;
+    std::vector<std::uint8_t> warmth_;  // 0 cold, 1 mild, 2 hot
+    std::unique_ptr<std::atomic<std::uint8_t>[]> plants_;
     Raster over_valley_, mountains_, peaks_, hills_;
     Ints cuts_;
     std::vector<Hill> tops_;

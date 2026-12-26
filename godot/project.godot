@@ -20,3 +20,18 @@ lights_and_shadows/directional_shadow/size=4096
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
 environment/ssao/quality=2
 environment/ssao/half_size=true
+
+[shader_globals]
+
+land_climate={
+"type": "sampler2D",
+"value": ""
+}
+land_climate_lies={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}
+lands_lie={
+"type": "sampler2D",
+"value": ""
+}

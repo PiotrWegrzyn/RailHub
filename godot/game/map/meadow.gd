@@ -10,6 +10,9 @@ const KEPT_BARE: Shader = preload("res://game/map/kept_bare.gdshader")
 const TUFT: Shader = preload("res://game/map/tuft.gdshader")
 const TILE: Shader = preload("res://game/map/meadow_tile.gdshader")
 const ROCK: Shader = preload("res://game/map/rock_tile.gdshader")
+const LANDS: Shader = preload("res://game/map/lands_tile.gdshader")
+## The pictures the grounds of hot, cold and dry lands are drawn from, by their number there, and how many dots wide.
+const LANDS_TILES := {"lands_lie": [0, 1024], "dunes": [1, 2048], "loose_stones": [2, 2048], "mats": [3, 2048], "ferns": [4, 2048]}
 const PATCH := 64.0
 const TUFTS := Vector2i(8, 6)
 const FLOWERS := Vector2i(8, 4)
@@ -92,9 +95,9 @@ func _init() -> void:
 func prepare() -> void:
 	# held on to while what repeats is drawn from them
 	var sheets: Array[Texture2D] = [load("res://textures/meadow_tufts.png"), load("res://textures/meadow_flowers.png")]
+	var views := {}
 	if _drawn.is_empty():
 		_sown = _sow()
-		var views := {}
 		for which in 3:
 			var sheet := ColorRect.new()
 			sheet.size = Vector2.ONE * TILE_PX
@@ -111,6 +114,17 @@ func prepare() -> void:
 			bed.set_script(FAR)
 			bed.lay(_sown, kinds[name_], GameView.PITCH)
 			views[name_] = _once(FAR_PX, bed)
+	# a land of meadows alone needs none of these
+	if not _drawn.has("lands_lie") and land.has_other_lands():
+		for name_: String in LANDS_TILES:
+			var paint := ShaderMaterial.new()
+			paint.shader = LANDS
+			paint.set_shader_parameter("which", LANDS_TILES[name_][0])
+			var sheet := ColorRect.new()
+			sheet.size = Vector2.ONE * LANDS_TILES[name_][1]
+			sheet.material = paint
+			views[name_] = _once(Vector2i.ONE * int(LANDS_TILES[name_][1]), sheet)
+	if not views.is_empty():
 		for i in 3:
 			await RenderingServer.frame_post_draw
 		for name_: String in views:
@@ -118,6 +132,8 @@ func prepare() -> void:
 			picture.generate_mipmaps()
 			_drawn[name_] = ImageTexture.create_from_image(picture)
 			views[name_].queue_free()
+	if _drawn.has("lands_lie"):
+		RenderingServer.global_shader_parameter_set(&"lands_lie", _drawn.lands_lie)
 	_patch = _planted()
 	for name_: String in _drawn:
 		land.ground.set_shader_parameter(name_, _drawn[name_])

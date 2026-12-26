@@ -48,6 +48,15 @@ float bumps(vec2 p) {
 	return texture(rough, p / BUMPS).g;
 }
 
+/// The same where a shader can't tell by itself how finely to read them.
+float clouds_at(vec2 p) {
+	return textureLod(rough, p / CLOUDS, 0.0).r;
+}
+
+float bumps_at(vec2 p) {
+	return textureLod(rough, p / BUMPS, 0.0).g;
+}
+
 vec4 broadly(vec4 lie, vec2 p) {
 	float broad = textureLod(rough, p / 95.0 / CLOUDS, 0.0).r - 0.47;
 	lie.rg = clamp(lie.rg + vec2(0.9, -0.7) * broad, 0.0, 1.0);
@@ -70,6 +79,22 @@ vec3 meadow_colour(vec4 lie) {
 /// How long the grass is there.
 float lushness(vec4 lie) {
 	return lie.r * (1.0 - 0.6 * lie.g);
+}
+
+#include "res://game/map/lands.gdshaderinc"
+
+/// The colour of whatever land lies there, for light as grass takes it.
+vec3 land_colour(vec4 lie, vec4 a, vec4 b, Lands here) {
+	vec3 colour = here.meadow > 0.0 ? here.meadow * meadow_colour(lie) : vec3(0.0);
+	if (here.meadow < 1.0) {
+		colour += others_colour(a, b, 2.0 * lie.b - 1.0, here) + here.desert * mix(on_open(SAND_COLOUR), on_open(SAND_PALE), smoothstep(0.35, 0.65, b.r));
+	}
+	return colour;
+}
+
+/// How long the grass is that lies there as a mat: hardly any on moss, needles, earth and sand.
+float matted(float lush, Lands here) {
+	return lush * here.meadow + 0.45 * here.savanna + 0.7 * here.jungle + 0.1 * (here.tundra + here.taiga + here.steppe + here.desert);
 }
 
 /// The colour of land that is not the player's.
@@ -96,15 +121,25 @@ float woodiness(float share, float wide, float fine) {
 	return smoothstep(0.42, 0.58, share + 0.5 * wide + 0.10 * fine);
 }
 
-vec3 litter(vec2 p) {
-	return LITTER * (0.8 + 0.8 * bumps(p / 2.3));
+vec3 litter(vec2 p, Lands here) {
+	float cold = here.tundra + here.taiga;
+	float hot = here.desert + here.savanna + here.jungle;
+	vec3 own = cold + hot > 0.0 ? mix(mix(LITTER, on_open(TAIGA_FLOOR), cold), on_open(JUNGLE_FLOOR), hot) : LITTER;
+	return own * (0.8 + 0.8 * bumps(p / 2.3));
+}
+
+/// How much of the ground the floor of a wood covers: moss and grass show through it in cold and hot lands.
+float covers(Lands here) {
+	return 1.0 - 0.32 * (here.tundra + here.taiga + here.desert + here.savanna + here.jungle);
 }
 
 Turf turf(vec2 p) {
 	float wide = clouds(p / 47.0) - 0.47;
 	float fine = bumps(p / 6.0) - 0.5;
 	vec4 lie = meadow_lies(p);
-	float lush = lushness(lie);
+	Lands here = lands_at(p, wide, fine);
+	float lush = matted(lushness(lie), here);
+	vec3 land = here.meadow < 1.0 ? land_colour(lie, textureLod(lands_lie, patches_at(p, 0), 0.0), textureLod(lands_lie, patches_at(p, 1), 0.0), here) : meadow_colour(lie);
 	float wood = beneath > 0.0 ? woodiness(beneath, wide, fine) : 0.0;
-	return grown(p, mix(meadow_colour(lie), litter(p), wood), mix(lush, 0.1, wood));
+	return grown(p, mix(land, litter(p, here), wood * covers(here)), mix(lush, 0.1, wood));
 }

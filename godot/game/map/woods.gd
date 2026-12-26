@@ -9,8 +9,6 @@ const SEEN_FROM := 0.22
 ## How many places for a tree there are in a cell, and how far a tree keeps from its neighbours.
 const PLACES := 120
 const PATCHES := 5
-const BROAD: Array[String] = ["oak", "lime_1", "maple", "birch", "chestnut", "lime_tall", "lime_2", "hazel"]
-const COMMON: Array[int] = [5, 6, 5, 4, 2, 3, 6, 3]
 const FLOATS := 20
 ## Bushes of the meadow by what they are (textures/meadow_bushes.json), and how wide and high their shade is, in metres.
 const BUSH: Shader = preload("res://game/map/bush.gdshader")
@@ -30,6 +28,11 @@ const TOPS_BARE := 0.3
 ## As high as the highest hill stands, in metres, and how much the light on the side of a hill shows in its trees.
 const HILL := 21.5
 const HILL_MOODS := 1.7
+## What throws the shade of a crown in a wood, of one standing in the open and of the fronds of a palm, as the sheets of wild
+## things name them, and of a trunk, which is so wide in metres.
+static var OUTLINES := {"round": _round(6), "lumpy": _round(14, 0.80), "fronds": _round(18, 0.34)}
+static var TRUNK := PackedVector2Array([Vector2(-0.5, 0.0), Vector2(0.5, 0.0), Vector2(0.5, 1.0), Vector2(-0.5, 1.0)])
+const TRUNK_WIDE := 0.45
 ## How dark trees stand on land that is not the player's yet.
 const UNOWNED := Color(0.42, 0.42, 0.42)
 
@@ -56,6 +59,7 @@ var _looks := 0
 var _jobs := MapJobs.new(5)
 var _wild := FastNoiseLite.new()
 var _shade_mesh: ArrayMesh
+var _shade_meshes := {}
 var _dark := StandardMaterial3D.new()
 var _shading := true
 var _bushes := ShaderMaterial.new()
@@ -86,24 +90,30 @@ func prepare(over: MapLand, pictures: Cards) -> void:
 	_bushes.set_shader_parameter("deep", 1.0 / sin(GameView.PITCH))
 	_sheet = Cards.sheet()
 	_shade_mesh = crown_shade([])
+	for outline: PackedVector2Array in OUTLINES.values() + [TRUNK]:
+		_shade_meshes[outline] = _shade_of([[outline, [Transform3D.IDENTITY]]])
 	_spots = _scattered()
-	for spruce: bool in [false, true]:
+	for stand: MapWilds.Stand in MapWilds.Stand.values():
 		for n in PATCHES:
-			var trees := []
-			var shades: Array[Transform3D] = []
+			var by_paint := {}
+			var shades := {}
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 100 + n
 			for k in _spots.size():
 				if rng.randf() < 0.06:
 					continue
-				var tree := _tree(spruce, rng.randf(), rng.randf(), rng.randf())
+				var tree := MapWilds.tree(stand, rng.randf(), rng.randf(), rng.randf())
 				var spot := (_spots[k] * (-1.0 if n % 2 else 1.0)).rotated(0.0 if n < 2 else PI)
 				tree.at = Vector3(spot.x, -0.1, spot.y)
-				trees.append(tree)
-				shades.append(shading_at(tree.at, cards.crown(tree.kind, tree.s)))
-			trees.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.x + a.at.z < b.at.x + b.at.z)
-			_patches[[spruce, n]] = Cards.patch(trees, cards)
-			_shades[[spruce, n]] = crown_shade(shades)
+				by_paint.get_or_add(cards.paint_of(tree.kind), []).append(tree)
+				for shade: Array in _shades_of(tree.at, tree.kind, tree.s):
+					shades.get_or_add(shade[0], []).append(shade[1])
+			var patch := []
+			for paint: ShaderMaterial in by_paint:
+				by_paint[paint].sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.x + a.at.z < b.at.x + b.at.z)
+				patch.append([Cards.patch(by_paint[paint], cards), paint])
+			_patches[[stand, n]] = patch
+			_shades[[stand, n]] = _shade_of(shades.keys().map(func(outline: PackedVector2Array) -> Array: return [outline, shades[outline]]))
 
 
 ## Places for trees all over a cell, none too near another.
@@ -129,46 +139,41 @@ func _scattered() -> PackedVector2Array:
 	return found
 
 
-func _tree(spruce: bool, a: float, b: float, c: float) -> Dictionary:
-	var tone := 0.44 + 0.11 * b
-	if spruce:
-		return {"kind": Cards.SPRUCES[int(a * 1.999)], "s": 0.85 + 0.45 * c, "tint": Color(tone * 0.86, tone * 0.86, tone * 0.52, 0.2)}
-	var sum := 0
-	for one in COMMON:
-		sum += one
-	var pick := a * sum
-	var k := 0
-	while pick >= COMMON[k]:
-		pick -= COMMON[k]
-		k += 1
-	var warm := (c - 0.5) * 0.08
-	return {"kind": BROAD[k], "s": 0.72 + 0.24 * fmod(c * 7.0, 1.0), "tint": Color(tone + warm * 0.5, tone, tone - warm, 0.3)}
-
-
 ## Where the sheet that throws the shade of a crown so wide and high over its foot stands: turned to the sun, as big
 ## as the crown is from there.
-static func shading_at(foot: Vector3, crown: Vector2) -> Transform3D:
+static func shading_at(foot: Vector3, crown: Vector2, from := 0.0) -> Transform3D:
 	var sun := MapLook.sun_way()
 	var across := sun.cross(Vector3.UP).normalized()
 	var along := across.cross(sun)
 	var half := crown.x * 0.49
-	var high := Vector2(crown.y * 0.48 * along.y, half * sun.y).length()
-	return Transform3D(Basis(across * half, along * high, sun), foot + Vector3.UP * crown.y * 0.55)
+	var high := Vector2((crown.y - from) * 0.48 * along.y, half * sun.y).length()
+	return Transform3D(Basis(across * half, along * high, sun), foot + Vector3.UP * lerpf(from, crown.y, 0.55))
 
 
 ## What throws the shade of crowns: a round sheet for each, where `shading_at` puts it; none for one bare sheet.
 static func crown_shade(crowns: Array[Transform3D]) -> ArrayMesh:
-	const ROUND := 6
+	return _shade_of([[_round(6), crowns if not crowns.is_empty() else [Transform3D.IDENTITY]]])
+
+
+## A sheet that throws shade, so many times round as it has points, every other one so far in.
+static func _round(points: int, inner := 1.0) -> PackedVector2Array:
+	var rim := PackedVector2Array()
+	for k in points:
+		rim.append(Vector2.from_angle(TAU * k / points) * (inner if k % 2 else 1.0))
+	return rim
+
+
+## One mesh of many sheets that throw shade: outlines, each with all the places it stands at.
+static func _shade_of(sheets: Array) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var index := PackedInt32Array()
-	for n in maxi(crowns.size(), 1):
-		var where := Transform3D.IDENTITY if crowns.is_empty() else crowns[n]
-		var first := verts.size()
-		for k in ROUND:
-			var way := Vector2.from_angle(TAU * k / ROUND)
-			verts.append(where * Vector3(way.x, way.y, 0.0))
-			if k > 1:
-				index.append_array([first, first + k - 1, first + k])
+	for sheet: Array in sheets:
+		var cut := Geometry2D.triangulate_polygon(sheet[0])
+		for where: Transform3D in sheet[1]:
+			for corner in cut:
+				index.append(verts.size() + corner)
+			for spot: Vector2 in sheet[0]:
+				verts.append(where * Vector3(spot.x, spot.y, 0.0))
 	var up := PackedVector3Array()
 	up.resize(verts.size())
 	up.fill(Vector3.UP)
@@ -395,15 +400,17 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 			var tone := UNOWNED if land.locked[i] else Color.WHITE
 			var from := 0.0 if land.relief[i] != 0 else 0.18
 			var rises := land.rises(i)
-			var spruce := _spruce(here, from)
+			var stand := _stand_at(here, from, 0.5)
 			var alike := true
 			for corner in land.corners:
-				alike = alike and _spruce(here + corner, from) == spruce
+				var climate := land.climate_at(here + corner)
+				alike = alike and _stand_at(here + corner, from, 0.5) == stand and absf(climate.r - 0.5) > 0.48 and absf(climate.g - 0.5) > 0.48
 			if alike and least > 0.99 and free.is_empty() and not rises and land.streams[i] == 0 and not on_rim:
 				var n := int(MapLand._chance(here) * PATCHES * 0.999)
 				var where := Transform3D(Basis.IDENTITY, Vector3(here.x, 0, here.y))
-				_put(groups, [_patches[[spruce, n]], cards.needles if spruce else cards.leaves], where, tone, Color(0, 0, 1, 1))
-				_put(groups, [_shades[[spruce, n]], _dark], where, Color.WHITE, Color(0, 0, 1, 1))
+				for patch: Array in _patches[[stand, n]]:
+					_put(groups, patch, where, tone, Color(0, 0, 1, 1))
+				_put(groups, [_shades[[stand, n]], _dark], where, Color.WHITE, Color(0, 0, 1, 1))
 				grown[Vector2i(x, y)] = null
 				continue
 			var lies := land.lies_at(here, _spots) if rises else PackedFloat32Array()
@@ -435,17 +442,16 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 					if whose == MapLots.Whose.NOBODY:
 						continue
 					tone = UNOWNED if whose == MapLots.Whose.SHOWN else Color.WHITE
-				spruce = _spruce(p, from) or fmod(b * 11.0, 1.0) < climbed / SPRUCES_UP
-				var tree := _tree(spruce, a, b, c)
+				stand = _stand_at(p, from, fmod(c * 17.0, 1.0))
+				if stand == MapWilds.Stand.BROAD and fmod(b * 11.0, 1.0) < climbed / SPRUCES_UP:
+					stand = MapWilds.Stand.SPRUCES
+				var tree := MapWilds.tree(stand, a, b, c)
 				var kind: String = tree.kind
 				var s: float = tree.s
 				var tint: Color = tree.tint
 				s *= 1.0 - 0.3 * climbed
 				tint *= Color(1.0 + sunny, 1.0 + sunny, 1.0 + 0.7 * sunny)
-				var at := Vector3(p.x, up - 0.15, p.y)
-				var place: Array = cards.kinds[kind].place
-				_put(groups, [_sheet, cards.needles if spruce else cards.leaves], cards.stands(kind, s, at), tint * tone, Color(place[0], place[1], place[2], place[3]))
-				_put(groups, [_shade_mesh, _dark], shading_at(at, cards.crown(kind, s)), Color.WHITE, Color(0, 0, 1, 1))
+				_stand_card(groups, kind, s, Vector3(p.x, up - 0.15, p.y), tint * tone)
 				feet.append(p)
 			if not feet.is_empty():
 				grown[Vector2i(x, y)] = feet
@@ -464,8 +470,10 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 ## ground is lush. Each goes into `bushes` with how near the camera it stands, its shade with that of the trees and its place
 ## into `feet`.
 func _plant_bushes(bushes: Array, groups: Dictionary, feet: PackedVector2Array, i: int, met: PackedColorArray, free: PackedVector3Array, rng: RandomNumberGenerator) -> void:
-	if land.lands[i].g > 0.5 or land.relief[i] == MapLand.MOUNTAINS:
+	if land.relief[i] == MapLand.MOUNTAINS:
 		return
+	var here := land.climate_at(land.centres[i])
+	var only_meadow := here.r + here.g + here.b < 0.01
 	var tint := UNOWNED if land.locked[i] else Color.WHITE
 	var on_rim := land.on_rim(i)
 	var hilly := land.rises(i)
@@ -478,7 +486,13 @@ func _plant_bushes(bushes: Array, groups: Dictionary, feet: PackedVector2Array, 
 		var size := rng.randf_range(0.72, 1.12)
 		var p := land.centres[i] + spot
 		var up := lies[4 * k] if hilly else 0.0
-		if up > 0.4 * HILL or luck > lerpf(0.004, 0.5, smoothstep(0.64, 0.80, 0.5 + 0.6 * _thick.get_noise_2dv(p) + (0.06 if hilly else 0.0))):
+		var kind := MapWilds.MEADOW
+		if not only_meadow:
+			var wet := smoothstep(0.06, 0.12, _wet(i, spot, met))
+			kind = MapWilds.about(land.climate_at(p), wet, clampf(0.2 + 1.8 * _thick.get_noise_2dv(p), 0.0, 1.0), luck, which, fmod(one * 17.0, 1.0))
+		if kind == "":
+			continue
+		if kind == MapWilds.MEADOW and (up > 0.4 * HILL or luck > lerpf(0.004, 0.5, smoothstep(0.64, 0.80, 0.5 + 0.6 * _thick.get_noise_2dv(p) + (0.06 if hilly else 0.0)))):
 			continue
 		if _wet(i, spot, met) > 0.36 or _within(p, free) or land.streams[i] != 0 and spot.length() < 20.0:
 			continue
@@ -487,15 +501,44 @@ func _plant_bushes(bushes: Array, groups: Dictionary, feet: PackedVector2Array, 
 			if whose == MapLots.Whose.NOBODY:
 				continue
 			tint = UNOWNED if whose == MapLots.Whose.SHOWN else Color.WHITE
+		if kind != MapWilds.MEADOW:
+			var shown := MapWilds.look(kind, one) if MapWilds.LOOKS.has(kind) else kind
+			var tone := 0.46 + 0.8 * luck
+			_stand_card(groups, shown, size + 0.1, Vector3(p.x, up - 0.05, p.y), MapWilds.tint(shown, tone) * tint)
+			feet.append(p)
+			continue
 		var some: PackedInt32Array
-		for kind: String in BUSHES:
-			if which <= BUSHES[kind]:
-				some = _of_kind[kind]
+		for bush: String in BUSHES:
+			if which <= BUSHES[bush]:
+				some = _of_kind[bush]
 				break
 		var root := Vector3(p.x, up, p.y)
 		bushes.append([p.x + p.y, Transform3D(Basis.IDENTITY, root), tint, Color(some[int(one * some.size() * 0.999)], size, 0.9 + 0.22 * luck, 0.0)])
 		_put(groups, [_shade_mesh, _dark], shading_at(root, BUSH_SHADE * size), Color.WHITE, Color(0, 0, 1, 1))
 		feet.append(p)
+
+
+## Stands a picture of a tree or of something wild, and its shade.
+func _stand_card(groups: Dictionary, kind: String, s: float, at: Vector3, tint: Color) -> void:
+	var place: Array = cards.kinds[kind].place
+	_put(groups, [_sheet, cards.paint_of(kind)], cards.stands(kind, s, at), tint, Color(place[0], place[1], place[2], place[3]))
+	for shade: Array in _shades_of(at, kind, s):
+		_put(groups, [_shade_meshes[shade[0]], _dark], shade[1], Color.WHITE, Color(0, 0, 1, 1))
+
+
+## What throws the shade of a tree or of something wild: outlines and where each stands, for its crown and, where that
+## begins high up, for the trunk under it.
+func _shades_of(at: Vector3, kind: String, s: float) -> Array:
+	var from := cards.crown_from(kind, s)
+	var crown := cards.crown(kind, s)
+	var over := shading_at(at, crown, from)
+	var outline: PackedVector2Array = OUTLINES[cards.kinds[kind].get("shade", "round")]
+	if from < 0.5 * crown.y:
+		return [[outline, over]]
+	var sun := MapLook.sun_way()
+	var foot := at + sun * (over.origin.y - at.y) * sun.y
+	var trunk := Transform3D(Basis(over.basis.x.normalized() * TRUNK_WIDE * s, over.origin - foot, sun), foot)
+	return [[outline, over], [TRUNK, trunk]]
 
 
 ## Whether a place on the plain lies in one of some circles, as `kept_free` has them.
@@ -504,6 +547,16 @@ static func _within(at: Vector2, circles: PackedVector3Array) -> bool:
 		if at.distance_squared_to(Vector2(circle.x, circle.y)) <= circle.z * circle.z:
 			return true
 	return false
+
+
+## What the woods at a place are of; where two lands meet `chance` picks between them.
+func _stand_at(at: Vector2, from: float, chance: float) -> MapWilds.Stand:
+	var climate := land.climate_at(at)
+	if climate.r > chance:
+		return MapWilds.Stand.PALMS if _spruce(at, 0.2) else MapWilds.Stand.JUNGLE
+	if climate.g > chance:
+		return MapWilds.Stand.TAIGA
+	return MapWilds.Stand.SPRUCES if _spruce(at, from) else MapWilds.Stand.BROAD
 
 
 ## Whether spruces grow at a place rather than broadleaved trees: in stands of their own.

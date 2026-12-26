@@ -40,6 +40,10 @@ constexpr int LEVEL_WITHIN = 3, VALLEY_WITHIN = 5;
 // finer than that anywhere.
 constexpr int HILL_CUTS = 6, ROCK_CUTS = 12;
 constexpr std::array<int, 4> CUT_COARSER = {ROCK_CUTS, 6, 3, 1};
+// Heat and cold run into each other over so many steps of the rasters to either side, and what grows there over so many;
+// what grows on mountains counts for so little beside the land round them.
+constexpr int CLIMATE = 5, GROWTH = 2;
+constexpr float ON_MOUNTAINS = 0.02F;
 constexpr float APART = 2.8F;  // of the points a slope is told by
 
 constexpr int TABLE = 1024;
@@ -165,6 +169,7 @@ Uplands::Uplands(const Value& land)
 
     const Value& layers = land["layers"];
     const Ints terrain = layers["terrain"].ints(), relief = layers["relief"].ints(), heights = layers["height_m"].ints();
+    const Ints heat = layers["temperature"].ints(), plants = layers["vegetation"].ints();
     const Ints streams = layers["stream"].ints(), gone = land["gone"].ints(), afar = land["afar"].ints();
     Raster height;
     const Point size = grid_->size();
@@ -216,9 +221,14 @@ Uplands::Uplands(const Value& land)
     strips_near_ = std::make_unique<std::atomic<std::uint16_t>[]>(many);
     strips_ = std::make_unique<std::atomic<const Strips*>[]>(many);
     mountain_.resize(many);
+    wet_.resize(many);
+    warmth_.assign(heat.begin(), heat.end());
+    plants_ = std::make_unique<std::atomic<std::uint8_t>[]>(many);
+    for (std::size_t i = 0; i < many; ++i) plants_[i].store(static_cast<std::uint8_t>(plants[i]));
     cuts_.resize(many);
     for (std::size_t i = 0; i < many; ++i) {
         mountain_[i] = terrain[i] == 0 && relief[i] == 2;
+        wet_[i] = terrain[i] != 0;
         // the ground round water and where nothing shows lies level always, and minor rivers run between the hills
         if (terrain[i] != 0 || gone[i] != 0 || (streams[i] != 0 && relief[i] != 2)) {
             level_[i].store(2);
@@ -468,22 +478,60 @@ std::uint32_t Uplands::rock(const Here& at, float x, float y, Slope lies) const 
     return byte(0.5F + 0.5F * bare) | byte(0.5F + 0.5F * snow) << 8 | byte(at.mountains) << 16 | byte(at.hills) << 24;
 }
 
+Dict Uplands::climate() const {
+    const int rows = mountains_.rows, cols = mountains_.cols;
+    std::array<Raster, 4> lands;
+    Raster counts;
+    for (Raster* one : {&lands[0], &lands[1], &lands[2], &lands[3], &counts}) {
+        one->rows = rows;
+        one->cols = cols;
+        one->at.assign(static_cast<std::size_t>(rows * cols), 0.0F);
+    }
+    for (int row = 0; row < rows; ++row)
+        for (int col = 0; col < cols; ++col) {
+            Cell cell = grid_->cell_at((col + 0.5) / STEPS, (row + 0.5) / STEPS);
+            cell.row = std::clamp(cell.row, 0, grid_->rows() - 1);
+            cell.col = std::clamp(cell.col, 0, grid_->cols() - 1);
+            const auto i = static_cast<std::size_t>(grid_->flat(cell)), at = static_cast<std::size_t>(row * cols + col);
+            if (wet_[i]) continue;
+            const int plants = plants_[i].load(std::memory_order_relaxed);
+            const float counted = mountain_[i] ? ON_MOUNTAINS : 1.0F;
+            counts.at[at] = counted;
+            lands[0].at[at] = warmth_[i] == 2 ? counted : 0.0F;
+            lands[1].at[at] = warmth_[i] == 0 ? counted : 0.0F;
+            // the slopes of mild mountains are meadows
+            lands[2].at[at] = plants == 0 && !(mountain_[i] && warmth_[i] == 1) ? counted : 0.0F;
+            lands[3].at[at] = plants == 2 ? counted : 0.0F;
+        }
+    const Raster near = smooth(counts, GROWTH), far = smooth(std::move(counts), CLIMATE);
+    for (std::size_t k = 0; k < lands.size(); ++k) lands[k] = smooth(std::move(lands[k]), k < 2 ? CLIMATE : GROWTH);
+    Ints told(static_cast<std::size_t>(rows * cols));
+    for (std::size_t at = 0; at < told.size(); ++at) {
+        std::uint32_t all = 0;
+        for (std::size_t k = 0; k < lands.size(); ++k) {
+            const float of = k < 2 ? far.at[at] : near.at[at];
+            all |= byte(of > 1e-5F ? lands[k].at[at] / of : 0.0F) << (8 * k);
+        }
+        told[at] = static_cast<std::int32_t>(all);
+    }
+    const double step = metres_ / static_cast<double>(STEPS);
+    return Dict{{"rows", rows}, {"cols", cols}, {"lands", std::move(told)}, {"from", List{-shift_.x * metres_, -shift_.y * metres_}}, {"size", List{cols * step, rows * step}}};
+}
+
 Dict Uplands::lay(const Value& asked) const {
     const Ints cells = asked["cells"].ints();
-    const Floats own = asked["own"].floats(), met = asked["met"].floats(), shade = asked["shade"].floats(), warmth = asked["warmth"].floats(),
-                 before = asked["before"].floats();
+    const Floats own = asked["own"].floats(), met = asked["met"].floats(), shade = asked["shade"].floats(), before = asked["before"].floats();
     const auto lapped = static_cast<float>(asked["lapped"].real());
     const std::size_t sides = corners_.size();
-    Floats verts, normals, colours, uvs, heats;
+    Floats verts, normals, colours, uvs;
     Ints rocks;
     std::array<Ints, 4> index;
-    const auto put = [&](float x, float up, float y, Slope lies, const float* land, const float* shaded, float heat, float sun, std::uint32_t rocky) {
+    const auto put = [&](float x, float up, float y, Slope lies, const float* land, const float* shaded, float sun, std::uint32_t rocky) {
         const float upright = 1.0F / std::sqrt(1.0F + lies.light * lies.light + lies.steep * lies.steep);
         verts.insert(verts.end(), {x, up, y});
         normals.insert(normals.end(), {-lies.light * upright, upright, -lies.steep * upright});
-        colours.insert(colours.end(), land, land + 4);
+        colours.insert(colours.end(), {land[0], 0.5F + 0.5F * sun, land[2], land[3]});
         uvs.insert(uvs.end(), shaded, shaded + 2);
-        heats.insert(heats.end(), {heat, sun});
         rocks.push_back(static_cast<std::int32_t>(rocky));
     };
     struct Spot {
@@ -498,7 +546,7 @@ Dict Uplands::lay(const Value& asked) const {
         many += sides * (cuts + 1) * (cuts + 2) / 2 + 1;
     }
     for (Floats* one : {&verts, &normals}) one->reserve(3 * many);
-    for (Floats* one : {&uvs, &heats}) one->reserve(2 * many);
+    uvs.reserve(2 * many);
     colours.reserve(4 * many);
     rocks.reserve(many);
     index[0].reserve(6 * many);
@@ -527,10 +575,10 @@ Dict Uplands::lay(const Value& asked) const {
         if (spots.empty() || flat) {
             // among mountains the ground levelled for what is built is bare as well
             const auto floor = [&](float x, float y) { return rock(cuts > 0 ? here(x, y) : Here{}, x, y, {0.0F, 0.0F}); };
-            put(cx, 0.0F, cy, {0.0F, 0.0F}, mine, shaded, warmth[n], sun[sides], floor(cx, cy));
+            put(cx, 0.0F, cy, {0.0F, 0.0F}, mine, shaded, sun[sides], floor(cx, cy));
             for (std::size_t k = 0; k < sides; ++k) {
                 const float x = cx + static_cast<float>(corners_[k].x) * lapped, y = cy + static_cast<float>(corners_[k].y) * lapped;
-                put(x, 0.0F, y, {0.0F, 0.0F}, corners + 4 * k, shaded, warmth[n], sun[k], floor(x, y));
+                put(x, 0.0F, y, {0.0F, 0.0F}, corners + 4 * k, shaded, sun[k], floor(x, y));
                 const auto here_ = static_cast<std::int32_t>(k), next = static_cast<std::int32_t>((k + 1) % sides);
                 for (Ints& one : index) one.insert(one.end(), {from, from + 1 + here_, from + 1 + next});
             }
@@ -558,7 +606,7 @@ Dict Uplands::lay(const Value& asked) const {
                     // the floor of the woods ends with their trees, and what grows on the meadow keeps off bare rock
                     if (spot.at.mountains > 0.0F) land[0] *= 1.0F - smoothstep(0.7F, 1.0F, climbed(spot.at, x, y));
                     land[2] = std::clamp(0.5F + (static_cast<float>(rocky & 255) / 127.5F - 1.0F - 0.12F), 0.0F, 1.0F);
-                    put(cx + spot.x * lapped, spot.at.up, cy + spot.y * lapped, lies, land.data(), shaded, warmth[n],
+                    put(cx + spot.x * lapped, spot.at.up, cy + spot.y * lapped, lies, land.data(), shaded,
                         sun[sides] * w + sun[k] * u + sun[(k + 1) % sides] * v, rocky);
                 }
             const std::int32_t first = from + part * static_cast<std::int32_t>(k);
@@ -583,8 +631,8 @@ Dict Uplands::lay(const Value& asked) const {
         }
     }
     return Dict{{"verts", std::move(verts)},   {"normals", std::move(normals)}, {"colours", std::move(colours)},  {"uvs", std::move(uvs)},
-                {"heats", std::move(heats)},   {"rock", std::move(rocks)},      {"index", std::move(index[0])},   {"index_1", std::move(index[1])},
-                {"index_2", std::move(index[2])}, {"index_3", std::move(index[3])}};
+                {"rock", std::move(rocks)},    {"index", std::move(index[0])},  {"index_1", std::move(index[1])}, {"index_2", std::move(index[2])},
+                {"index_3", std::move(index[3])}};
 }
 
 }  // namespace rail
