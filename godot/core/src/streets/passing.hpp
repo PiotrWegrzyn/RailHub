@@ -18,6 +18,9 @@ struct Road {
     Hexes::Key from, to;
     Surface surface = DIRT;
     double closed = 0.0;
+    // On a map of squares, where no corner lies where such keys would put it: where its two ends lie, in cells. The
+    // keys then only tell one road from another.
+    std::optional<std::array<Point, 2>> lies = std::nullopt;
 };
 
 // Something along a road: where on the map, in cells, the way it faces in degrees, and how far along the road

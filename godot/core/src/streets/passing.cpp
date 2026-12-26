@@ -107,7 +107,8 @@ double added(const std::vector<double>& all) {
 class Traffic::Filled {
 public:
     explicit Filled(const Road& road) : surface(road.surface), closed(road.closed) {
-        const Point a = Hexes::point(road.from), b = Hexes::point(road.to);
+        const Point a = road.lies ? (*road.lies)[0] : Hexes::point(road.from);
+        const Point b = road.lies ? (*road.lies)[1] : Hexes::point(road.to);
         const double length = std::hypot(b.x - a.x, b.y - a.y);
         start_ = a;
         way_ = {(b.x - a.x) / length, (b.y - a.y) / length};

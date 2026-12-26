@@ -93,7 +93,7 @@ void TownMap::follow(Age age) {
 Road TownMap::road(int edge) const {
     const int cell = Hexes::first_of(edge), side = Hexes::side_of(edge);
     const Hexes::Key a = hexes_.key(hexes_.corner(cell, side)), b = hexes_.key(hexes_.corner(cell, side + 1));
-    return {std::min(a, b), std::max(a, b), surface(edge), crossings_->closed(edge)};
+    return {std::min(a, b), std::max(a, b), surface(edge), crossings_->closed(edge), std::nullopt};
 }
 
 std::optional<std::vector<int>> TownMap::changed_since(int version, std::optional<Age> seen) const {

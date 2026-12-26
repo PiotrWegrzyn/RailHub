@@ -32,7 +32,9 @@ func read() -> void:
 	var grid: Dictionary = Core.land().grid
 	var cols := int(grid.cols)
 	var rows := int(grid.rows)
-	var roads: PackedInt32Array = PackedInt32Array(Core.ask("blocks").roads)
+	var told: Dictionary = Core.ask("blocks")
+	var roads: PackedInt32Array = PackedInt32Array(told.roads)
+	var floors: PackedInt32Array = PackedInt32Array(told.floors)
 	var terrain: PackedInt32Array = PackedInt32Array(Core.land().layers.terrain)
 	var locked: Variant = Core.land().get("locked")
 	var dots := PackedByteArray()
@@ -41,7 +43,7 @@ func read() -> void:
 		dots[4 * i] = roads[i] * 51
 		dots[4 * i + 1] = 255 if terrain[i] == 0 else 0
 		dots[4 * i + 2] = 0 if locked != null and not locked.is_empty() and locked[i] != 0 else 255
-		dots[4 * i + 3] = 255
+		dots[4 * i + 3] = floors[i] * 127
 	_paint.set_shader_parameter("cells", ImageTexture.create_from_image(Image.create_from_data(cols, rows, false, Image.FORMAT_RGBA8, dots)))
 	_paint.set_shader_parameter("size", Vector2i(cols, rows))
 	_paint.set_shader_parameter("metres", Core.METRES)
