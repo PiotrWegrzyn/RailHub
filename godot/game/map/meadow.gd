@@ -9,6 +9,7 @@ const KEPT_OFF: Shader = preload("res://game/map/kept_off.gdshader")
 const KEPT_BARE: Shader = preload("res://game/map/kept_bare.gdshader")
 const TUFT: Shader = preload("res://game/map/tuft.gdshader")
 const TILE: Shader = preload("res://game/map/meadow_tile.gdshader")
+const ROCK: Shader = preload("res://game/map/rock_tile.gdshader")
 const PATCH := 64.0
 const TUFTS := Vector2i(8, 6)
 const FLOWERS := Vector2i(8, 4)
@@ -94,14 +95,15 @@ func prepare() -> void:
 	if _drawn.is_empty():
 		_sown = _sow()
 		var views := {}
-		for which in 2:
+		for which in 3:
 			var sheet := ColorRect.new()
 			sheet.size = Vector2.ONE * TILE_PX
 			var paint := ShaderMaterial.new()
-			paint.shader = TILE
-			paint.set_shader_parameter("which", which)
+			paint.shader = TILE if which < 2 else ROCK
+			if which < 2:
+				paint.set_shader_parameter("which", which)
 			sheet.material = paint
-			views[["meadow_lie", "meadow_grows"][which]] = _once(Vector2i.ONE * TILE_PX, sheet)
+			views[["meadow_lie", "meadow_grows", "rock_faces"][which]] = _once(Vector2i.ONE * TILE_PX, sheet)
 		var all := TUFTS.x * TUFTS.y
 		var kinds := {"meadow_tufts": Vector2i(0, SHORT), "meadow_stalks": Vector2i(SHORT, all), "meadow_blooms": Vector2i(all, all + FLOWERS.x)}
 		for name_: String in kinds:
@@ -193,7 +195,7 @@ func _planted() -> MultiMesh:
 	many.use_custom_data = true
 	many.mesh = quad
 	many.instance_count = _sown.size()
-	many.custom_aabb = AABB(Vector3(-1.0, -1.5, -1.0), Vector3(PATCH + 2.0, 20.0, PATCH + 2.0))
+	many.custom_aabb = AABB(Vector3(-1.0, -1.5, -1.0), Vector3(PATCH + 2.0, 50.0, PATCH + 2.0))
 	var data := PackedFloat32Array()
 	for one: Array in _sown:
 		data.append_array([1.0, 0.0, 0.0, one[0].x, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, one[0].y, one[1], one[2], one[3], 0.0])

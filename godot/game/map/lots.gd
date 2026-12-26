@@ -14,6 +14,8 @@ const CHAIN_HIGH := 9.0
 const HALF_LINK := 0.55
 const PAIR := 1.6
 const OUTLINE := 1.6
+## At spots how many metres apart it follows the ground.
+const GROUND_EVERY := 12.0
 ## How many of their own dots the picture of two links has for each of those.
 const FINELY := 6
 const STEEL := Color(0.7, 0.72, 0.74)
@@ -52,6 +54,7 @@ var hovered: Variant = null:
 var _sides: Array[PackedVector2Array] = []
 var _by_number := {}
 var _whose := {}
+var _land: MapLand
 ## The same as a picture for shaders, and which lot its first dot is.
 var _picture: ImageTexture
 var _first := Vector2i.ZERO
@@ -116,6 +119,7 @@ func _step(lot: Vector2i) -> Vector2:
 
 ## Works out whose every lot is that lies over a land around the player's, from the cell in the middle of each.
 func part(land: MapLand) -> void:
+	_land = land
 	_whose.clear()
 	if reach == 0.0:
 		return
@@ -209,13 +213,17 @@ func _draw() -> void:
 	var frame := get_viewport_rect().grow(LINK)
 	_lifted.visible = hovered != null and hovered.offered
 	if _lifted.visible:
-		_lifted.polygon = hovered.outline
-		_lifted.transform = onto
+		var outline := PackedVector2Array()
+		for k in hovered.outline.size():
+			outline.append_array(_over_ground(hovered.outline[k], hovered.outline[(k + 1) % hovered.outline.size()], onto).slice(1))
+		_lifted.polygon = outline
 	for side in _sides:
-		_draw_chain(onto * side[0], onto * side[1], frame)
+		var box := Rect2(onto * side[0], Vector2.ZERO).expand(onto * side[1]).grow_side(SIDE_TOP, MapLand.HIGHEST * view.rise())
+		if box.grow(LINK).intersects(frame):
+			_draw_chain(_over_ground(side[0], side[1], onto), frame)
 	for one in all:
-		var middle := onto * _middle(one)
-		var radius := middle.distance_to(onto * one.outline[0])
+		var middle := onto * _middle(one) - Vector2(0.0, _land.height(_middle(one)) * view.rise())
+		var radius := (onto * _middle(one)).distance_to(onto * one.outline[0])
 		var size := clampf(radius * LOCK_SHARE * 2.0, LOCK_LEAST, LOCK_MOST)
 		if not frame.grow(4.0 * size).has_point(middle):
 			continue
@@ -224,21 +232,42 @@ func _draw() -> void:
 			_draw_price(middle + Vector2(0.0, size * 0.55))
 
 
-## Links about as long as ever, whole ones from corner to corner along one side of a lot, only where it is seen.
-func _draw_chain(from: Vector2, to: Vector2, frame: Rect2) -> void:
-	var long := from.distance_to(to)
-	var way := (to - from) / long
-	var seen := Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([from, to]), PackedVector2Array([frame.position, Vector2(frame.end.x, frame.position.y), frame.end, Vector2(frame.position.x, frame.end.y)]))
-	if seen.is_empty() or long < LINK:
-		return
-	var a: Vector2 = seen[0][0]
-	var b: Vector2 = seen[0][-1]
-	var aside := way.orthogonal() * CHAIN_HIGH / 2.0
+## The way from one place on the plain to another in the window, over the ground as it lies.
+func _over_ground(from_: Vector2, to: Vector2, onto: Transform2D) -> PackedVector2Array:
+	var many := ceili(from_.distance_to(to) / maxf(GROUND_EVERY, 6.0 / maxf(view.rise(), 1e-3)))
+	var spots := PackedVector2Array()
+	for k in many + 1:
+		spots.append(from_.lerp(to, float(k) / many))
+	var ups := _land.heights(spots)
+	var found := PackedVector2Array()
+	for k in many + 1:
+		# where it lies on the plain a straight piece does
+		if k == 0 or k == many or ups[k - 1] + ups[k] + ups[k + 1] > 0.0:
+			found.append(onto * spots[k] - Vector2(0.0, ups[k] * view.rise()))
+	return found
+
+
+## Links about as long as ever, whole ones from corner to corner along one side of a lot.
+func _draw_chain(way: PackedVector2Array, frame: Rect2) -> void:
+	var far := PackedFloat32Array([0.0])
+	for k in range(1, way.size()):
+		far.append(far[-1] + way[k - 1].distance_to(way[k]))
 	var end := LINK * HALF_LINK + OUTLINE
-	var pair := (long - 2.0 * end) / maxf(roundf((long - 2.0 * end) / (LINK * PAIR)), 1.0)
-	var begins := (from.distance_to(a) - end) / pair
-	var ends := (from.distance_to(b) - end) / pair
-	draw_polygon([a + aside, b + aside, b - aside, a - aside], [Color.WHITE], [Vector2(begins, 0), Vector2(ends, 0), Vector2(ends, 1), Vector2(begins, 1)], _chain)
+	if far[-1] < LINK:
+		return
+	var pair := (far[-1] - 2.0 * end) / maxf(roundf((far[-1] - 2.0 * end) / (LINK * PAIR)), 1.0)
+	for k in range(1, way.size()):
+		if way[k] == way[k - 1] or not frame.intersects(Rect2(way[k - 1], Vector2.ZERO).expand(way[k]).grow(1.0)):
+			continue
+		# square to the way on both sides of a bend
+		var here := (way[k] - way[k - 1]).normalized()
+		var before := here if k == 1 else (here + (way[k - 1] - way[k - 2]).normalized()).normalized()
+		var after := here if k == way.size() - 1 else (here + (way[k + 1] - way[k]).normalized()).normalized()
+		var a := before.orthogonal() * CHAIN_HIGH / 2.0
+		var b := after.orthogonal() * CHAIN_HIGH / 2.0
+		var begins := (far[k - 1] - end) / pair
+		var ends := (far[k] - end) / pair
+		draw_primitive([way[k - 1] + a, way[k] + b, way[k] - b, way[k - 1] - a], [Color.WHITE], [Vector2(begins, 0), Vector2(ends, 0), Vector2(ends, 1), Vector2(begins, 1)], _chain)
 
 
 func _draw_padlock(middle: Vector2, size: float) -> void:

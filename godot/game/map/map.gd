@@ -222,16 +222,18 @@ func cell_at(pixel: Vector2) -> Variant:
 	var foot := view.under(pixel)
 	var way := view.project_ray_normal(pixel)
 	var toward := Vector3(way.x, 0.0, way.z) / way.y
-	var up := MapLand.HIGHEST
-	while up > 0.0:
-		var at := foot + toward * up
-		var cell: Variant = Core.cell_under(at)
-		if cell != null and land.height(land.index_of(cell), Vector2(at.x, at.z)) >= up:
-			_pointed = at
-			return cell
-		up -= LOOKED_EVERY
+	var spots := PackedVector2Array()
+	for k in ceili(MapLand.HIGHEST / LOOKED_EVERY):
+		var at := foot + toward * (MapLand.HIGHEST - k * LOOKED_EVERY)
+		spots.append(Vector2(at.x, at.z))
 	_pointed = foot
-	return Core.cell_under(foot)
+	# the first from above that lies in the ground
+	var ups := land.heights(spots)
+	for k in ups.size():
+		if ups[k] >= MapLand.HIGHEST - k * LOOKED_EVERY:
+			_pointed = Vector3(spots[k].x, 0.0, spots[k].y)
+			break
+	return Core.cell_under(_pointed)
 
 
 ## Whether all that is in the picture stands.
@@ -403,12 +405,14 @@ func _draw_built(cells: Variant, beside_streets := []) -> void:
 	var asked_rails := {} if cells == null else {"cells": relaid.keys()}
 	var beams: Array = Core.ask("track_lines", asked_rails.merged({"guideways": true}))
 	var track: Array = Core.ask("track_lines", asked_rails)
+	var level := MapLevelGround.new()
 	for one: Dictionary in track + beams:
+		level.track(one)
 		var home := Core.home(one.cell)
 		changed[home] = true
 		here.get_or_add(home, PackedVector3Array()).append_array(_along(one))
 	var standing: Array = Core.ask("standing", asked)
-	_clear_ground(changed, here, standing, beside_streets)
+	_clear_ground(changed, here, standing, beside_streets, level)
 	for one: Dictionary in track:
 		lines.lay(one)
 	for one: Dictionary in beams:
@@ -424,18 +428,15 @@ func _draw_built(cells: Variant, beside_streets := []) -> void:
 
 
 ## Levels the ground under what is built and keeps trees off it.
-func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, beside_streets: Array) -> void:
+func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, beside_streets: Array, level: MapLevelGround) -> void:
 	var cleared := {}
-	var only_under_rock := {}
 	var beside_water := {}
 	for cell: Vector2i in changed:
 		meadow.yards.erase(cell)
-	for cell: Vector2i in here:
-		only_under_rock[cell] = here[cell].is_empty()
 	for one: Dictionary in standing:
 		changed[one.cell] = true
+		level.stands(one)
 		here.get_or_add(one.cell, PackedVector3Array())
-		only_under_rock.erase(one.cell)
 		var middle := Vector2(one.x, one.y) * Core.METRES
 		if one.what == "building":
 			here[one.cell].append(Vector3(middle.x, middle.y, MapKinds.KEEPS_OFF[int(one.space)]))
@@ -456,9 +457,10 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 	for cell: Vector2i in changed:
 		var moored := land.moor(cell, ports.has(cell))
 		land.bend_round(land.index_of(cell), beside_water.get(cell, PackedVector3Array()))
-		var stands: bool = here.has(cell) and not only_under_rock.get(cell, false)
 		woods.keep_off(cell, here.get(cell, PackedVector3Array()))
-		if land.build_on(cell, stands, cleared.has(cell)) or moored:
+		for near in land.build_on(cell, level.whole.has(cell), level.strips.get(cell, PackedFloat32Array()), cleared.has(cell)):
+			stale[near] = true
+		if moored:
 			_go_stale(stale, cell)
 	for cell: Vector2i in beside_streets:
 		if woods.grow_near(cell):
