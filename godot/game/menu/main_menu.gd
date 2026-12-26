@@ -45,7 +45,7 @@ var difficulty := "Normal"
 var cash := 0.0
 var show_map_growing := false
 ## What the map is divided into: "hex" or "square".
-var grid := "hex"
+var grid := "square"
 var unfolded: Dictionary = {}
 var selected := ""
 var note := ""
@@ -283,9 +283,9 @@ func _build_new(ui: Rows, foot: Rows) -> void:
 	ui.text("Shows the map as its towns grow; loading takes about half a minute longer.", "bronze", {"wrap": true})
 	ui.section("Cells")
 	var shapes := ui.row({"gap": 14})
-	shapes.radio("Hexagons", grid == "hex", func() -> void: grid = "hex")
 	shapes.radio("Squares", grid == "square", func() -> void: grid = "square")
-	ui.text("Squares are a trial: nine places to a cell, streets along its sides.", "muted", {"wrap": true})
+	shapes.radio("Hexagons", grid == "hex", func() -> void: grid = "hex")
+	ui.text("On squares a cell has nine places, and track and stations go by small squares, seven to its side.", "muted", {"wrap": true})
 	ui.section("Difficulty")
 	var choices := ui.row({"gap": 14})
 	for each in told.difficulties:

@@ -85,10 +85,12 @@ the start of history to the year play begins. Land bought comes the same way. `r
 godot/bin/railcore --new '{"map":"poland","seed":7,"start_year":1850}' --months 12 --ask game
 ```
 
-## Squares (a trial, on `claude/godot-squares-game-d1c670` only)
+## Squares
 
 A new game with `"grid":"square"` is played on squares: `railcore --new '{"map":"poland","seed":7,"start_year":1850,"grid":"square"}'`,
-in Godot `-- --new=poland --grid=square`, or Cells: Squares in the new game menu. `grid.*` says what differs: a square has nine
+and so is every new game begun in Godot, from the menu or by `-- --new=poland`, unless hexagons are picked there
+(Cells: Hexagons, `--grid=hex`); the core itself still makes hexagons where no grid is named, as the checks against the
+Python game do. `grid.*` says what differs: a square has nine
 places for buildings, three rows of three (`places`, `runs_of`, `place_points`), the cells around it are the eight by its sides and
 corners (`around`), and steps are counted by the distance between cells' middles, rounded (`within`, `steps_between`). Lots are
 squares (`places/lot_plan.*`), and the land of a start map is made anew from the world's files, as none is baked on squares.

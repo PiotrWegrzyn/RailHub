@@ -9,7 +9,7 @@ extends Node3D
 ## --without=windows,trains leaves parts out and --quality=low draws as finely as that (res://quality.gd).
 ## --tool=track takes a building tool in hand (with --width=double for track), --clicks=X,Y;X,Y clicks with it at those
 ## points of the window one after another and --hover=X,Y rests the pointer there, and what the game says is printed.
-## --new=poland begins a new game on that start map instead of opening a start, on --grid=square or hex, with --seed=N,
+## --new=poland begins a new game on that start map instead of opening a start, on squares unless --grid=hex, with --seed=N,
 ## --year=N and --cash=N if they are given.
 
 const PARTS: Array[String] = ["map", "building", "trains", "windows"]
@@ -75,7 +75,7 @@ func _process(delta: float) -> void:
 
 ## Makes a new game as the flags say and waits for it; returns what went wrong, or "".
 func _begin_new() -> String:
-	var settings := {"map": flags.new, "seed": int(flags.get("seed", "7")), "start_year": int(flags.get("year", "1850")), "grid": flags.get("grid", "hex")}
+	var settings := {"map": flags.new, "seed": int(flags.get("seed", "7")), "start_year": int(flags.get("year", "1850")), "grid": flags.get("grid", "square")}
 	if flags.has("cash"):
 		settings.cash = float(flags.cash)
 	Core.begin(settings)
