@@ -176,10 +176,14 @@ void SquareTown::follow(bool motoring) {
     if (pieces.size() > 1)
         for (const std::vector<int>& piece : pieces) {
             // From a piece of road to the nearest corner of another, at most so many sides away along those with
-            // land on both sides.
+            // land on both sides. It starts from all the road the piece is joined to by now: starting from its own
+            // corners alone, as on hexagons, its way to a third piece would run beside the road that joined it to a
+            // second, along the other side of the cell between them, and a meadow would have a road all round it.
             std::vector<int> came(nearer.size(), -2), by(nearer.size(), -1);
             std::vector<std::pair<int, int>> next;
-            for (const int one : piece) {
+            const int whole = piece_of(piece.front());
+            for (const int one : corners) {
+                if (piece_of(one) != whole) continue;
                 came[static_cast<std::size_t>(one)] = -1;
                 next.emplace_back(one, 0);
             }
@@ -208,6 +212,7 @@ void SquareTown::follow(bool motoring) {
             while (reached >= 0 && came[static_cast<std::size_t>(reached)] >= 0) {
                 const int from = came[static_cast<std::size_t>(reached)];
                 runs[static_cast<std::size_t>(by[static_cast<std::size_t>(reached)])] = 1;
+                if (nearer[static_cast<std::size_t>(from)] < 0) corners.push_back(from);
                 nearer[static_cast<std::size_t>(piece_of(reached))] = piece_of(from);
                 reached = from;
             }
