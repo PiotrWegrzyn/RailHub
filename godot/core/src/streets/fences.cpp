@@ -6,6 +6,7 @@
 #include <map>
 #include <numbers>
 #include <optional>
+#include <tuple>
 
 #include "../building/spots.hpp"
 #include "../money/by.hpp"
@@ -102,9 +103,10 @@ std::vector<Fence> fences_of_square(const Constructions& built, const Land& land
         const Cell beyond = {cell.row + BESIDE[side].row, cell.col + BESIDE[side].col};
         return grid.contains(beyond) && land.terrain_at(beyond) == Terrain::LAND;
     };
+    // How near the viewer it lies, as on hexagons, and of a side that is all of one building the middle.
     const auto nearer = [&](By one) {
         const double turn = (90.0 * one.side - viewer) * std::numbers::pi / 180;
-        return std::pair(std::round(std::cos(turn) * 1e6), std::round(std::sin(turn) * 1e6));
+        return std::tuple(std::round(std::cos(turn) * 1e6), std::round(std::sin(turn) * 1e6), one.third == 1);
     };
     const std::vector<Taken> taken = laid_out(built, land, cell);
     for (std::size_t i = 0; i < standing.size(); ++i) {

@@ -1,7 +1,7 @@
 class_name Cards
 extends RefCounted
-## Pictures of trees that stand on upright sheets: the look trial's own (textures/trees.webp), and those of the woods and
-## wilds of every land (textures/wilds.webp).
+## Pictures of trees that stand on upright sheets: the look trial's own (textures/trees.webp), those of the woods and
+## wilds of every land (textures/wilds.webp) and those of groves (textures/grove_trees.webp).
 
 const CARD: Shader = preload("res://game/map/card.gdshader")
 
@@ -11,22 +11,32 @@ var leaves := ShaderMaterial.new()
 ## Spruces, and what grows and lies about hot, cold and dry lands (blender/build_wilds.py).
 var wilds := ShaderMaterial.new()
 var _wild := {}
-## For a mesh of trees that stands on its own rather than in a multimesh.
-var orchard: ShaderMaterial
+## Oranges, bananas and what else is planted in hot lands (godot/blender/build_groves.py).
+var groves := ShaderMaterial.new()
+var _planted := {}
+var _alone := {}
 
 
 func _init() -> void:
 	kinds = JSON.parse_string(FileAccess.get_file_as_string("res://models/trees.json"))
 	_wild = JSON.parse_string(FileAccess.get_file_as_string("res://models/wilds.json"))
 	kinds.merge(_wild)
+	_planted = JSON.parse_string(FileAccess.get_file_as_string("res://models/grove_trees.json"))
+	for kind: String in _planted.keys():
+		if kinds.has(kind):
+			_planted.erase(kind)
+			continue
+		var seen: Dictionary = _planted[kind]
+		seen.shade = "fronds" if seen.get("rays", 0) > 0 else "lumpy"
+		seen.from = seen.get("bare", 0.0)
+	kinds.merge(_planted)
+	groves.set_shader_parameter("picture", load("res://textures/grove_trees.webp"))
 	wilds.set_shader_parameter("picture", load("res://textures/wilds.webp"))
 	wilds.set_shader_parameter("fresh", 1.25)
-	for one: ShaderMaterial in [leaves, wilds]:
+	for one: ShaderMaterial in [leaves, wilds, groves]:
 		one.shader = CARD
 		one.set_shader_parameter("sun", MapLook.sun_way())
 	leaves.set_shader_parameter("picture", load("res://textures/trees.webp"))
-	orchard = leaves.duplicate()
-	orchard.set_shader_parameter("told", false)
 
 
 ## How a sheet stands with a tree's foot at `at`, `s` times as big as its picture says.
@@ -40,7 +50,16 @@ func stands(kind: String, s: float, at: Vector3) -> Transform3D:
 
 ## The material of the sheet a kind is on.
 func paint_of(kind: String) -> ShaderMaterial:
-	return wilds if _wild.has(kind) else leaves
+	return wilds if _wild.has(kind) else groves if _planted.has(kind) else leaves
+
+
+## The same for a mesh of trees that stands on its own rather than in a multimesh.
+func paint_alone(kind: String) -> ShaderMaterial:
+	var paint := paint_of(kind)
+	if not _alone.has(paint):
+		_alone[paint] = paint.duplicate()
+		_alone[paint].set_shader_parameter("told", false)
+	return _alone[paint]
 
 
 ## How high its crown begins, `s` times as big as its picture says.

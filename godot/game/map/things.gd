@@ -6,9 +6,8 @@ extends Node3D
 const MapGrey := preload("res://game/map/grey.gd")
 ## How long models keep their full shape as they grow small: what the importer makes of them loses its edges soon.
 const WHOLE := 12.0
-## How the grass of the meadow keeps off something: off all of it, only where it is trodden bare, or off what stands up and a
-## little before and behind that.
-enum { LIES, TRODDEN, STANDS }
+## How the grass of the meadow keeps off something: off all of it, or off what stands up and a little before and behind that.
+enum { LIES, STANDS }
 
 ## How far it all shows through, for what is only planned: 0 for what stands.
 var see_through := 0.0

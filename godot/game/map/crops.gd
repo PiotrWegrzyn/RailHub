@@ -1,26 +1,40 @@
 class_name MapCrops
 extends RefCounted
 ## What grows on farms, as in the previous game (godot/blender/build_crops.py): crops and vines on upright strips along their rows,
-## and the trees of groves on upright sheets, all of them pictures, as the map is only ever seen from one side.
+## and the trees of groves on upright sheets, all of them pictures, as the map is only ever seen from one side. Beet, maize, flax
+## and hops are grown leaf by leaf instead (godot/blender/build_rows.py), as are the trees of the woods.
 
 const CROP: Shader = preload("res://game/map/crop.gdshader")
 ## Which way the rows of a field may run: along either pair of the sides of its cell that lie across the view.
-const WAYS: Array[Vector2] = [Vector2(0.8660254, -0.5), Vector2(0.0, -1.0)]
+const ON_SQUARES: Array[Vector2] = [Vector2(1.0, 0.0), Vector2(0.0, -1.0)]
+const ON_HEXAGONS: Array[Vector2] = [Vector2(0.8660254, -0.5), Vector2(0.0, -1.0)]
 const OVER_GROUND := 0.07
 ## Over how much of either end of it a row thins out into the meadow, and how much lighter or darker than the next one it may be.
 const THINNING := 2.6
 const TONED := 0.07
 ## The same for bushy plants, whose rows end in a round one, and how much shorter than its field a row of them may be.
-const ROUNDED := 0.75
+const ROUNDED := 1.05
 const SHORTER := 0.9
+## A colour holds no more than one, so how light a plant is comes to the paint as a share of this.
+const LIGHTEST := 2.0
+## How long the straight lengths are that a winding row is put together of, in metres.
+const BEND := 3.6
+## How much lighter or darker a crop stands here and there over its field, at most, and one bunch of it beside another.
+const PATCHY := 0.5
+const FLECKED := 0.9
 
 static var _told := {}
 static var _paints := {}
 
 
+static func ways() -> Array[Vector2]:
+	return ON_SQUARES if Core.land().grid.kind == "square" else ON_HEXAGONS
+
+
 static func _read() -> Dictionary:
 	if _told.is_empty():
 		_told = JSON.parse_string(FileAccess.get_file_as_string("res://models/crops.json"))
+		_told.rows.merge(JSON.parse_string(FileAccess.get_file_as_string("res://models/rows.json")), true)
 	return _told
 
 
@@ -36,6 +50,11 @@ static func of(kind: String, hot: bool) -> Dictionary:
 	return _told.plants[name]
 
 
+## The same of a row by its own name.
+static func row(name: String) -> Dictionary:
+	return {"row": _read().rows[name], "apart": _told.rows[name].apart}
+
+
 static func _paint(sheet: String) -> ShaderMaterial:
 	if not _paints.has(sheet):
 		var paint := ShaderMaterial.new()
@@ -43,50 +62,94 @@ static func _paint(sheet: String) -> ShaderMaterial:
 		paint.set_shader_parameter("picture", load("res://textures/%s.webp" % sheet))
 		paint.set_shader_parameter("sun", MapLook.sun_way())
 		paint.set_shader_parameter("crown", 5.0 if sheet == "groves" else 0.0)
+		if sheet == "rows":
+			# lit as the trees are, whose light these pictures are drawn in
+			paint.set_shader_parameter("light", 2.0)
+			paint.set_shader_parameter("fresh", 1.45)
+			paint.set_shader_parameter("patchy", PATCHY)
+			paint.set_shader_parameter("flecked", FLECKED)
 		_paints[sheet] = paint
 	return _paints[sheet]
 
 
+## The way across rows, towards the viewer.
+static func across(along: Vector2) -> Vector2:
+	return along.orthogonal() if along.orthogonal().dot(Vector2.ONE) > 0.0 else -along.orthogonal()
+
+
+## The pictures are of rows running down to the right (1); those running the other way are seen in a mirror (-1).
+static func seen_from(along: Vector2) -> float:
+	return 1.0 if absf(along.dot(ways()[0])) > absf(along.dot(ways()[1])) else -1.0
+
+
 ## The rows of a crop over some outlines of the plain, in the middle of every strip `apart` wide counted from the middle of their
-## cell, clear of some circles; the furthest from the viewer first.
-static func rows(lands: Array[PackedVector2Array], grown: Dictionary, way: int, clear: PackedVector3Array) -> ArrayMesh:
-	var along := WAYS[way]
-	var across := along.orthogonal() if along.orthogonal().dot(Vector2.ONE) > 0.0 else -along.orthogonal()
+## cell, clear of some circles; the furthest from the viewer first. `along`: which way they run. `told` may say by how many metres they wind
+## to either side ("winding"), one along the other, by how many they end short of one another ("ends") and which "luck" that goes by.
+## A row's own table may say that every so many of them, more or less, one beside a furrow stays lower ("furrows"), by up to what share
+## of its height ("lower"), which other row grows in drifts among it ("among"), and by how much of itself it is lighter or darker from one
+## length of it to the next ("strokes").
+static func rows(lands: Array[PackedVector2Array], grown: Dictionary, along: Vector2, clear: PackedVector3Array, told := {}) -> ArrayMesh:
+	var over := across(along)
 	var row: Dictionary = grown.row
+	var winding: float = told.get("winding", 0.0)
+	var every := int(row.get("furrows", 0))
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 7 + way
+	rng.seed = hash([7, seen_from(along), told.get("luck", 0)])
 	var lo := INF
 	var hi := -INF
 	for land in lands:
 		for corner in land:
-			lo = minf(lo, corner.dot(across))
-			hi = maxf(hi, corner.dot(across))
+			lo = minf(lo, corner.dot(over))
+			hi = maxf(hi, corner.dot(over))
 	var sheets := Sheets.new()
-	# the picture is of a row running down to the right; the other way it is seen in a mirror
-	var runs := (1.0 if way == 0 else -1.0) / float(row.long)
+	var runs := seen_from(along) / float(row.long)
+	var strokes: float = row.get("strokes", 0.0)
 	var bushy: bool = row.get("bushy", false)
-	var ends_round := 1.0 if bushy else 0.0
+	var shorter: float = told.get("ends", SHORTER if bushy else 0.0)
+	# each sort that grows there: its row, what tells the paint of it and how far it stands before the middle of the row
+	var sorts: Array = [[row, 1.0 if bushy else 0.0, 0.0]]
+	if row.has("among"):
+		sorts = [[row, 0.2, 0.0], [_told.rows[row.among], 0.4, 0.03]]
+	var furrow := floori(lo / grown.apart) + rng.randi_range(1, maxi(every, 1))
 	for n in range(floori(lo / grown.apart), ceili(hi / grown.apart)):
-		var middle: Vector2 = across * (n + 0.5) * grown.apart
+		var low := 1.0
+		if every > 0 and n == furrow:
+			low -= float(row.lower) * rng.randf_range(0.3, 1.0)
+			furrow += rng.randi_range(every - 2, every + 2)
+		var middle: Vector2 = over * (n + 0.5) * grown.apart
 		var shift := rng.randf()
 		var tone := rng.randf_range(1.0 - TONED, 1.0 + TONED)
 		for land in lands:
 			for cut in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([middle - along * 200.0, middle + along * 200.0]), land):
 				var ends := [(cut[0] - middle).dot(along), (cut[-1] - middle).dot(along)]
 				for piece: Vector2 in _clear_of(minf(ends[0], ends[1]), maxf(ends[0], ends[1]), middle, along, clear):
-					if bushy:
-						piece = Vector2(piece.x + rng.randf() * SHORTER, piece.y - rng.randf() * SHORTER)
-						if piece.y - piece.x < 2.0 * ROUNDED:
-							continue
-					var thin := minf(ROUNDED if bushy else THINNING, (piece.y - piece.x) / 2.0)
-					for part: Array in [[piece.x, piece.x + thin, 0.0, 1.0], [piece.x + thin, piece.y - thin, 1.0, 1.0], [piece.y - thin, piece.y, 1.0, 0.0]]:
-						var a: Vector2 = middle + along * float(part[0])
-						var b: Vector2 = middle + along * float(part[1])
-						sheets.add(
-							[Vector3(a.x, OVER_GROUND, a.y), Vector3(b.x, OVER_GROUND, b.y)], float(row.tall),
-							[Vector2(part[0] * runs + shift, row.bottom), Vector2(part[1] * runs + shift, row.top)],
-							[Color(tone, 0.0, ends_round, part[2]), Color(tone, 0.0, ends_round, part[3])])
-	return sheets.mesh(_paint("crops"))
+					piece = Vector2(piece.x + rng.randf() * shorter, piece.y - rng.randf() * shorter)
+					if piece.y - piece.x < (2.0 * ROUNDED if bushy else 0.4):
+						continue
+					var thin := minf(ROUNDED if bushy else float(row.get("thins", THINNING)), (piece.y - piece.x) / 2.0)
+					var bends := maxi(1, ceili((piece.y - piece.x - 2.0 * thin) / BEND)) if winding > 0.0 or strokes > 0.0 else 1
+					# from its one end to the other: where along the row, how much stands there and how light that is
+					var nodes: Array[Vector3] = []
+					for k in bends + 1:
+						nodes.append(Vector3(lerpf(piece.x + thin, piece.y - thin, float(k) / bends), 1.0, tone + strokes * rng.randf_range(-1.0, 1.0)))
+					nodes.push_front(Vector3(piece.x, 0.0, nodes[0].z))
+					nodes.append(Vector3(piece.y, 0.0, nodes[-1].z))
+					for sort: Array in sorts:
+						for k in range(1, nodes.size()):
+							var from := nodes[k - 1]
+							var to := nodes[k]
+							var a: Vector2 = middle + along * from.x + over * (winds(from.x, winding) + float(sort[2]))
+							var b: Vector2 = middle + along * to.x + over * (winds(to.x, winding) + float(sort[2]))
+							sheets.add(
+								[Vector3(a.x, OVER_GROUND, a.y), Vector3(b.x, OVER_GROUND, b.y)], float(sort[0].tall) * low,
+								[Vector2(from.x * runs + shift, sort[0].bottom), Vector2(to.x * runs + shift, sort[0].top)],
+								[Color(from.z / LIGHTEST, 0.0, sort[1], from.y), Color(to.z / LIGHTEST, 0.0, sort[1], to.y)])
+	return sheets.mesh(_paint(row.get("sheet", "crops")))
+
+
+## How far to its side a row that winds lies so far along it.
+static func winds(at: float, by: float) -> float:
+	return by * (0.72 * sin(at * TAU / 31.0 + 0.6) + 0.28 * sin(at * TAU / 13.0 + 2.0))
 
 
 ## What of a row from one place along it to another lies outside some circles.
@@ -113,9 +176,10 @@ static func plants(lands: Array[PackedVector2Array], grown: Dictionary, clear: P
 	rng.seed = grown.looks.size() + int(grown.apart * 100.0)
 	var spots: Array[Vector2] = []
 	var step := Vector2(1.0, 0.0) * float(grown.apart)
+	var first := ways()[0]
 	for i in range(-12, 13):
 		for j in range(-12, 13):
-			var spot := WAYS[0] * step.x * (i + 0.5 * j) + WAYS[0].orthogonal() * step.x * j * 0.8660254
+			var spot := first * step.x * (i + 0.5 * j) + first.orthogonal() * step.x * j * 0.8660254
 			var inside := func(land: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(spot * 1.05, land) and Geometry2D.is_point_in_polygon(spot, land)
 			if lands.any(inside) and not Array(clear).any(func(one: Vector3) -> bool: return spot.distance_to(Vector2(one.x, one.y)) < one.z + 1.5):
 				spots.append(spot)
@@ -132,7 +196,7 @@ static func plants(lands: Array[PackedVector2Array], grown: Dictionary, clear: P
 		var place: Array = look.place
 		sheets.add(
 			[from, from + right * (look.right - look.left) * s], (look.high - look.low) * s,
-			[Vector2(place[0], place[1] + place[3]), Vector2(place[0] + place[2], place[1])], [Color(tone, tone, tone), Color(tone, tone, tone)])
+			[Vector2(place[0], place[1] + place[3]), Vector2(place[0] + place[2], place[1])], [Color(tone / LIGHTEST, 0.0, 1.0), Color(tone / LIGHTEST, 0.0, 1.0)])
 		shades.append(MapWoods.shading_at(foot, Vector2(look.right - look.left, look.high) * s))
 	return {"mesh": sheets.mesh(_paint("groves")), "shades": shades}
 

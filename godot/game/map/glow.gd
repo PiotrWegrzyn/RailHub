@@ -125,7 +125,7 @@ func _light() -> void:
 				if lit.has(which):
 					continue
 				lit[which] = true
-				rings.append([FOREMOST if looked_at else _rarity(one.kind), -rings.size(), one.cell, dots[n][1], paint])
+				rings.append([FOREMOST if looked_at else rarity(one.kind), -rings.size(), one.cell, dots[n][1], paint])
 				if n < here.size():
 					places.get_or_add([here[n][4], here[n][5], _white], []).append([here[n][1], paint])
 	_ring_round(rings)
@@ -159,7 +159,7 @@ static func _place(many: MultiMesh, places: Array) -> void:
 
 
 ## How rare a building of a kind is, 0 for a common one.
-static func _rarity(kind: String) -> int:
+static func rarity(kind: String) -> int:
 	return RARITY.data.TIERS.find(RARITY.data.RARITY[kind])
 
 
