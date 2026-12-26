@@ -203,6 +203,8 @@ void Streets::lay_square(Cell cell, Shown& shown) const {
     // runs out from the middle along the line between two sixths.
     static const double ring = layouts().all[static_cast<std::size_t>(layouts().fences)].puts.front().out;
     constexpr int LENGTHS = 9, SIXTHS_ROUND = 6;
+    // How far from a place something stands on the middle of a pond keeps, in metres: a pond is some sixteen across.
+    constexpr double POND_ROOM = 9.0;
     const double sixth = std::numbers::pi / 3;
     struct Length {
         int model;
@@ -227,6 +229,10 @@ void Streets::lay_square(Cell cell, Shown& shown) const {
                 continue;
             }
             const bool between = std::abs(std::abs(way - faces) - sixth / 2) < 0.01;
+            // A pond lies wide on the ground: its edge keeps off the places something stands on, not its middle alone,
+            // or its water would stand at the foot of a wall.
+            if (things().models[model].starts_with("pond") && !squares_->has_room(cell, SquareTown::onto_square(from), POND_ROOM / CELL_METRES))
+                continue;
             const Point at = moved(from);
             shown.standing.thing(static_cast<int>(model), at.x, at.y, all[i + 2] + (between ? 0.0 : SquareTown::turn_at(from)));
         }
