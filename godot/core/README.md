@@ -89,10 +89,29 @@ godot/bin/railcore --new '{"map":"poland","seed":7,"start_year":1850}' --months 
 
 A new game with `"grid":"square"` is played on squares: `railcore --new '{"map":"poland","seed":7,"start_year":1850,"grid":"square"}'`,
 in Godot `-- --new=poland --grid=square`, or Cells: Squares in the new game menu. `grid.*` says what differs: a square has nine
-places for buildings, three rows of three (`places`, `runs_of`, `place_points`), its track takes the places it runs through
-(`places_under`, `track_places`), the cells around it are the eight by its sides and corners (`around`), and steps are counted by the
-distance between cells' middles, rounded (`within`, `steps_between`). Lots are squares (`places/lot_plan.*`), and the land of a start
-map is made anew from the world's files, as none is baked on squares. `streets/` has only the roads round town cells (`blocks`).
+places for buildings, three rows of three (`places`, `runs_of`, `place_points`), the cells around it are the eight by its sides and
+corners (`around`), and steps are counted by the distance between cells' middles, rounded (`within`, `steps_between`). Lots are
+squares (`places/lot_plan.*`), and the land of a start map is made anew from the world's files, as none is baked on squares.
+`streets/` has only the roads round town cells (`blocks`).
+
+The railway of a map of squares lies on small squares of its own, seven to a cell's side (`Grid::finer`), while everything the rules
+count, growth, reach, trade and towns, goes on counting cells:
+
+- `Land::rails()` is the same land seen on that finer grid, and `Constructions::rails()` what is built on it: track, and the small
+  square trains stop in at each station. On hexagons both are the land and the buildings themselves, so code of the railway is
+  written once: the planner, the lines for drawing, the network, the blocks and the signals take those two.
+- A station is kept twice: on the railway as its stop, and among the buildings as the station of the cell that small square is part
+  of (`Station::stop`), which is what trade, schedules and the windows know it by. `stop_of`, `station_over` and the network's
+  `stop`, `middle` and `known_as` go from one to the other; a cell has one station at most. Its platform is the stop and three small
+  squares of straight track on each side (`platform_squares`), which track joins only at the ends.
+- The railway takes room among the buildings by the places its small squares are part of (`footing`, `under_rails`): a square on a
+  street takes none.
+- The first small square of every cell lies across its western and northern edge, under the street there, and the six after it
+  across its block, two to a place (`home`, `place_of`). Positions on the finer grid are in cells of the map, so lengths, speeds and
+  ranges need no factor; prices by the cell are divided among its seven squares (`track_price`, `track_upkeep`).
+- In the API the cells of `lay_track`, `track_quote`, `way_found`, `track_lines`, `rails_since` and the `cell` of `build_station`,
+  `station_quote` and `move_station` are small squares there, and `bulldoze` takes `small`, the one pointed at, beside its `cell`.
+
 What was chosen, and what is not done, is in the shared notes: `squares-game/open-points.md`.
 
 ## Checking against the Python game
