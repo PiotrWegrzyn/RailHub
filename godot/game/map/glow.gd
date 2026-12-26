@@ -25,6 +25,9 @@ const ACROSS := Vector2(32.0, 384.0)
 const HOLE := Vector2(1.0, 0.25)
 const APART_FROM := 16.0
 const FAR := 1.0e6
+## The colour of the light round the buildings the player looks at, and how far their rings go before every other.
+const CHOSEN := Color(1.0, 0.85, 0.2)
+const FOREMOST := 99
 ## How much of the edge of a picture is not measured, as past it there is nothing to measure from.
 const EDGES := 2
 
@@ -35,6 +38,12 @@ var marked: Array = []:
 	set(to):
 		_stale = _stale or to != marked
 		marked = to
+## The buildings the player looks at, all of a kind in a cell, which glow in a colour of their own whatever else
+## they do: {cell, kind}, or null.
+var chosen: Variant = null:
+	set(to):
+		_stale = _stale or to != chosen
+		chosen = to
 var _stale := false
 ## By model and the way it is turned: what shows its light once it is measured, null till then.
 var _lights := {}
@@ -74,7 +83,7 @@ func look(points: float) -> void:
 
 ## Looks anew where the buildings that glow stand.
 func find() -> void:
-	_stale = _stale or not marked.is_empty()
+	_stale = _stale or not marked.is_empty() or chosen != null
 
 
 func done() -> bool:
@@ -101,18 +110,22 @@ func _light() -> void:
 	var places := {}
 	var lit := {}
 	var rings: Array[Array] = []
-	for month: Array in marked:
+	var months := marked
+	if chosen != null:
+		months = [[[{"cell": chosen.cell, "kind": chosen.kind, "stood": 0, "count": buildings.dots.get(chosen.cell, []).size()}], CHOSEN.srgb_to_linear()]] + marked
+	for month: Array in months:
 		for one: Dictionary in month[0]:
 			var alike := func(each: Array) -> bool: return each[0] == one.kind
 			var here: Array = buildings.roofs.get(one.cell, []).filter(alike)
 			var dots: Array = buildings.dots.get(one.cell, []).filter(alike)
-			var paint := Color(_colour(one.kind), month[1])
+			var looked_at: bool = month[1] is Color
+			var paint: Color = month[1] if looked_at else Color(_colour(one.kind), month[1])
 			for n in range(int(one.stood), mini(int(one.stood) + int(one.count), dots.size())):
 				var which := [one.cell, one.kind, n]
 				if lit.has(which):
 					continue
 				lit[which] = true
-				rings.append([_rarity(one.kind), -rings.size(), one.cell, dots[n][1], paint])
+				rings.append([FOREMOST if looked_at else _rarity(one.kind), -rings.size(), one.cell, dots[n][1], paint])
 				if n < here.size():
 					places.get_or_add([here[n][4], here[n][5], _white], []).append([here[n][1], paint])
 	_ring_round(rings)

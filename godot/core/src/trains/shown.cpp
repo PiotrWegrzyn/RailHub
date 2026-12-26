@@ -51,6 +51,13 @@ void Shown::enter(Api& api) {
     api.question("trains_drawn", [this](const Args& args) { return drawn(args); });
     api.question("train_looks", [this](const Args& args) { return looks_from(args.integer("from", 0)); });
     api.question("train_at", [this](const Args& args) { return under(args); });
+    api.question("train_parts", [this](const Args& args) -> Value {
+        Floats found;
+        for (const Seen& one : seen_)
+            if (one.train->name == args.text("train"))
+                for (const double part : {one.x, one.up, one.y, one.way_x, one.way_y, one.half}) found.push_back(static_cast<float>(part));
+        return found;
+    });
     api.question("train_place", [this](const Args& args) -> Value {
         const Train* train = trains_.named(args.text("train"));
         const auto found = train != nullptr ? trains_.spot(*train) : std::nullopt;
@@ -199,7 +206,7 @@ Value Shown::drawn(const Args& args) {
             const double off = look < ahead_by.size() ? static_cast<double>(ahead_by[look]) : 0.0;
             const double ox = x - ax * off, ou = up - au * off, oy = y - ay * off;
             for (const double part : {ax, ux, sx, ox, au, uu, 0.0, ou, ay, uy, sy, oy}) places[look].push_back(static_cast<float>(part));
-            seen_.push_back({train.get(), x, y, dx / flat, dy / flat, half});
+            seen_.push_back({train.get(), x, y, dx / flat, dy / flat, half, up});
             if (k == 0) {
                 engines.push_back(static_cast<int>(look));
                 for (const double part : {x, up, y, ax, au, ay, train->along * CELL_METRES}) fronts.push_back(static_cast<float>(part));
