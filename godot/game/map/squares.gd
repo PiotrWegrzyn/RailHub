@@ -24,9 +24,15 @@ func _init() -> void:
 	material_override = _paint
 
 
-## Shows the lines of the small squares everywhere, so strongly, and not only in towns.
+## How strongly the lines round every cell show beside those of the small squares, while any do.
+const BIG_LINES := 0.5
+
+
+## Shows the lines of the small squares everywhere, so strongly, and those round every cell with them: none for 0, as
+## the open land lies whole while nothing is being built.
 func show_small(strength: float) -> void:
 	_paint.set_shader_parameter("small_lines", strength)
+	_paint.set_shader_parameter("big_lines", BIG_LINES if strength > 0.0 else 0.0)
 
 
 ## Reads where roads run now and what is land.
