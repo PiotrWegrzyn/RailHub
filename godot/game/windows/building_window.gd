@@ -26,5 +26,3 @@ func build(ui: Rows) -> void:
 	_building(ui, row, false)
 	var made: Array = row.makes if row.work == null else row.makes + [row.work.good]
 	handed(ui, told.handed.filter(func(each: Dictionary) -> bool: return each.good in made))
-	ui.space(4)
-	ui.button("Open the cell", stage.open.bind("cell", {"cell": cell}), {"fill": true, "tip": "Its land, its points, all that stands in it and what may come up there; a right click on the map opens this too"})
