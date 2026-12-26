@@ -16,7 +16,23 @@ const float OUTSIDE = 2.0;
 const float INSIDE = 3.0;
 const float ROW = 0.25;
 
+/// Poppies, cornflowers and daisies, which grow in drifts where a field meets the meadow.
+const vec3 BLOOMS[4] = { vec3(0.62, 0.035, 0.02), vec3(0.09, 0.15, 0.56), vec3(0.62, 0.035, 0.02), vec3(0.86, 0.84, 0.76) };
+const float BED = 0.62;
+
 varying vec3 world;
+
+vec4 blooms(vec2 p, float inside) {
+	vec2 q = p + 0.4 * vec2(vnoise(p * 1.7), vnoise(p * 1.7 + 5.0));
+	vec2 bed = floor(q / BED);
+	vec2 off = fract(q / BED) - 0.3 - 0.4 * vec2(hash21(bed), hash21(bed + 7.0));
+	float drift = smoothstep(0.42, 0.66, vnoise(p / 7.0 + 3.0));
+	float band = smoothstep(-2.6, -1.5, inside) * (1.0 - smoothstep(0.1, 0.9, inside));
+	float wide = fwidth(p.x) / BED;
+	float grows = step(hash21(bed + 3.0), 0.72 * drift * band);
+	vec3 petals = BLOOMS[int(4.0 * fract(0.7 * vnoise(p / 5.0 + 21.0) + 0.45 * hash21(bed + 11.0))) % 4];
+	return vec4(petals, grows * (1.0 - smoothstep(0.17, 0.17 + 1.5 * wide, length(off))) * (1.0 - smoothstep(0.3, 0.8, wide)));
+}
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -38,5 +54,8 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	ALPHA = cover + worn * (1.0 - cover);
 	ALBEDO = mix(dry, seen.rgb * light * ripeness(world.xz), cover / max(ALPHA, 0.001));
+	vec4 bloom = blooms(world.xz, UV2.x);
+	ALBEDO = mix(ALBEDO, bloom.rgb, bloom.a);
+	ALPHA = max(ALPHA, bloom.a);
 	ROUGHNESS = 1.0;
 }

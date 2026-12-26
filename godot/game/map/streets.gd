@@ -284,11 +284,13 @@ func things_in(block: Rect2i) -> Dictionary:
 		StreetWorks.open_to_water(land, told.things)
 	if land.sides == 4:
 		_keep_off_buildings(told.things)
-	var fences := StreetWorks.fences(land, told.fences, told.fences_on_track, buildings.roofs)
+	var fences := StreetWorks.fences(land, told.fences, told.fences_on_track, buildings.roofs, buildings.yards)
 	for name_: String in fences:
 		told.things[name_] = PackedFloat32Array(told.things.get(name_, [])) + fences[name_]
 	for y in range(block.position.y, block.end.y):
 		for x in range(block.position.x, block.end.x):
+			if buildings.yards.has(Vector2i(x, y)):
+				told.get_or_add("laid", {})[land.index_of(Vector2i(x, y))] = true
 			var more: Dictionary = buildings.things.get(Vector2i(x, y), {})
 			for name_: String in more:
 				told.things[name_] = PackedFloat32Array(told.things.get(name_, [])) + more[name_]

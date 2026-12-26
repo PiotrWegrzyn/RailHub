@@ -189,6 +189,10 @@ void Streets::ground_square(Cell cell, Shown& shown) const {
 // then moved to where it lies in the square and turned to stand square to its sides. Nothing stands on a place that
 // is taken or on the road.
 void Streets::lay_square(Cell cell, Shown& shown) const {
+    for (const Fence& fence : fences_of_square(game_.built, game_.land, cell, viewer_)) {
+        shown.fences.insert(shown.fences.end(), {cell.row, cell.col, fence.side, fence.style, fence.gate});
+        shown.fences_on_track.push_back(fence.on_track);
+    }
     const Sixths sixths = squares_->at(cell).sixths();
     if (std::ranges::none_of(sixths, is_plot)) return;
     const Point middle = game_.land.grid().centre(cell);
@@ -269,10 +273,6 @@ void Streets::lay_square(Cell cell, Shown& shown) const {
             }
             shown.standing.thing(model, (middle.x * CELL_METRES) + at.x, (middle.y * CELL_METRES) + at.y, 90.0 * side + like.way);
         }
-    }
-    for (const Fence& fence : fences_of_square(game_.built, game_.land, cell, viewer_)) {
-        shown.fences.insert(shown.fences.end(), {cell.row, cell.col, fence.side, fence.style, fence.gate});
-        shown.fences_on_track.push_back(fence.on_track);
     }
 }
 

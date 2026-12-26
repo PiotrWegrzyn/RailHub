@@ -529,10 +529,15 @@ func _stand_card(groups: Dictionary, kind: String, s: float, at: Vector3, tint: 
 ## What throws the shade of a tree or of something wild: outlines and where each stands, for its crown and, where that
 ## begins high up, for the trunk under it.
 func _shades_of(at: Vector3, kind: String, s: float) -> Array:
+	return shades_of(cards, at, kind, s)
+
+
+## The same for any tree; one that stands `alone` on short grass throws a shade as ragged as its leaves.
+static func shades_of(cards: Cards, at: Vector3, kind: String, s: float, alone := false) -> Array:
 	var from := cards.crown_from(kind, s)
 	var crown := cards.crown(kind, s)
 	var over := shading_at(at, crown, from)
-	var outline: PackedVector2Array = OUTLINES[cards.kinds[kind].get("shade", "round")]
+	var outline: PackedVector2Array = OUTLINES[cards.kinds[kind].get("shade", "lumpy" if alone else "round")]
 	if from < 0.5 * crown.y:
 		return [[outline, over]]
 	var sun := MapLook.sun_way()
