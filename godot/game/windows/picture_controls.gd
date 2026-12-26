@@ -13,14 +13,20 @@ const TIPS := {
 }
 
 
-## Nothing while no map is drawn yet.
+## Greyed out while no map is drawn yet to pick for.
 static func show(ui: Rows, quality: Quality) -> void:
-	if quality == null:
-		return
 	var row := ui.row({"gap": 10})
 	row.text("Picture", "", {"stand": "middle"})
-	var now := Words.capital(quality.picked)
-	if quality.picked == Quality.AUTO:
+	var picked := _kept() if quality == null else quality.picked
+	var now := Words.capital(picked)
+	if quality != null and picked == Quality.AUTO:
 		now += ", %s now" % quality.level
 	row.pick(now, ([Quality.AUTO] + Quality.LEVELS).map(func(level: String) -> Dictionary: return {"text": Words.capital(level), "value": level, "tip": TIPS[level]}),
-		quality.picked, quality.pick, {"fill": true, "tip": TIP})
+		picked, Callable() if quality == null else quality.pick, {"fill": true, "tip": TIP, "off": quality == null})
+
+
+## What was picked the last time.
+static func _kept() -> String:
+	var file := ConfigFile.new()
+	file.load(Quality.FILE)
+	return file.get_value("picture", "level", Quality.AUTO)

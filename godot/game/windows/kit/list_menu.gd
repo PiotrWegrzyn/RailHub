@@ -20,6 +20,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var card := PanelContainer.new()
+	card.set_meta("tips_beside", true)
 	card.add_theme_stylebox_override("panel", Look.plate(Color("FDFAF5"), Color("F6F0E6"), Color("B98D5F"), Color("8F6A45"), 8.0, 1.4, 0.55, Vector2(5, 5)))
 	add_child(card)
 	var scroll := ScrollContainer.new()
