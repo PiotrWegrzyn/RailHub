@@ -61,6 +61,10 @@ Blocks::Blocks(const Grid& grid, const Constructions& built, bool guided)
     : grid_(grid), version_(built.railway_version()), guided_(guided), places_(static_cast<std::size_t>(grid.count()), -1) {
     std::set<Cell> stations;
     for (const Cell cell : built.every_station_cell()) stations.insert(cell);
+    // On small squares all of a station's platform is the station: signals stand at its ends.
+    if (grid.fine() > 1)
+        for (const Cell stop : built.stations())
+            for (const Cell under : built.platform_squares(stop, built.station_ends(stop))) stations.insert(under);
     std::map<Cell, std::vector<Track>> level;
     for (const Track& piece : built.track()) {
         if (stations.count(piece.cell) || !(guided ? piece.maglev : piece.rails)) continue;
