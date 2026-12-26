@@ -12,6 +12,7 @@
 #include "../godot/gdextension_interface.h"
 #include "game.hpp"
 #include "newgame.hpp"
+#include "others.hpp"
 #include "places/world.hpp"
 #include "tables.hpp"
 
@@ -379,6 +380,11 @@ const std::vector<Method>& methods() {
         {"advance", {"seconds"}, false, false,
          [](RailCore& core, const Given& given) -> Value {
              core.open().advance(given[0].real());
+             return {};
+         }},
+        {"answer_others", {}, false, false,
+         [](RailCore&, const Given&) -> Value {
+             rail::answer_others();
              return {};
          }},
         {"play_months", {"months"}, false, false,

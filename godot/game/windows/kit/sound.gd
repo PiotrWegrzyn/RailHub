@@ -29,6 +29,9 @@ static var muted := false
 static var _node: Node
 static var _heard: Dictionary = {}
 static var _last: Dictionary = {}
+## Silence, heard as long as the game is in front: a few seconds after the last sound the loudspeakers are let go of,
+## and taking them again holds the game for up to 50 ms, at the very press that is to click.
+static var _silence: AudioStreamPlayer
 
 
 ## Sets how loud the game is and keeps it for the games to come.
@@ -39,6 +42,7 @@ static func set_loudness(to: float, mute: bool) -> void:
 	kept.set_value("sound", "volume", volume)
 	kept.set_value("sound", "muted", muted)
 	kept.save(KEPT)
+	_keep_awake(true)
 
 
 ## How loud something on the map is with so many metres of it in the picture.
@@ -74,9 +78,39 @@ static func play(sound: String, loudness := 1.0, at: Variant = null) -> void:
 	player.play()
 
 
+static func _keep_awake(in_front: bool) -> void:
+	if not is_instance_valid(_silence) or DisplayServer.get_name() == "headless":
+		return
+	var wanted := in_front and not muted and volume > 0.0
+	if wanted != _silence.playing:
+		_silence.playing = wanted
+
+
+static func _nothing() -> AudioStreamWAV:
+	var nothing := AudioStreamWAV.new()
+	nothing.format = AudioStreamWAV.FORMAT_16_BITS
+	var samples := PackedByteArray()
+	samples.resize(nothing.mix_rate * 2)
+	nothing.data = samples
+	nothing.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	nothing.loop_end = nothing.mix_rate
+	return nothing
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_keep_awake(true)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_keep_awake(false)
+
+
 func _enter_tree() -> void:
 	_node = self
 	var kept := ConfigFile.new()
 	if kept.load(KEPT) == OK:
 		volume = kept.get_value("sound", "volume", volume)
 		muted = kept.get_value("sound", "muted", muted)
+	_silence = AudioStreamPlayer.new()
+	_silence.stream = _nothing()
+	add_child(_silence)
+	_keep_awake(get_window().has_focus())

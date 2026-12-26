@@ -9,11 +9,12 @@ const WORN: Shader = preload("res://game/map/worn.gdshader")
 const UP := 0.03
 ## From how many pixels a metre what stands in streets shows at all.
 const THINGS_FROM := 0.5
-## How many cells across and down models are stood at once, and for how many microseconds of each frame; and for how
-## many what threads have made is put up.
+## How many cells across and down models are stood at once, and for how many microseconds of each frame; for how many
+## what threads have made is put up, and past how many no other chunk is made ready for them.
 const PATCH := 4
 const STOOD_FOR := 4000
 const SHOWN_FOR := 3000
+const BEGUN_FOR := 1500
 ## What there is to do for a chunk: its ground, all that stands on it, of that only the trees, which show from further
 ## off, or only the pictures anew.
 enum { GROUND, THINGS, TREES, PICTURES }
@@ -43,6 +44,8 @@ var _planted := {}
 var _wanted: Array[Array] = []
 ## Chunks put up without some of their pictures, and how many lots of those had been taken by then.
 var _lacking := {}
+## What the core said stands in chunks whose things are the next to be put up.
+var _heard := {}
 ## What is under way, so that nothing older comes in after it.
 var _in_hand := {}
 ## The part of the map last looked at, and how many pixels a metre was then.
@@ -188,6 +191,7 @@ func forget(cells: Array) -> void:
 	for cell: Vector2i in cells:
 		_laid.erase(land.chunk_of(cell))
 		_dressed.erase(land.chunk_of(cell))
+		_heard.erase(land.chunk_of(cell))
 		_planted.erase(land.chunk_of(cell))
 		if _stood.has(_patch_of(cell)):
 			_stood[_patch_of(cell)] = false
@@ -197,6 +201,7 @@ func forget_all() -> void:
 	_crowd.begin_anew()
 	_laid.clear()
 	_dressed.clear()
+	_heard.clear()
 	_planted.clear()
 	for patch: Vector2i in _stood:
 		_stood[patch] = false
@@ -210,7 +215,8 @@ func _process(_delta: float) -> void:
 	if not StreetModels.ready():
 		return
 	var put_off: Array[Array] = []
-	while not _wanted.is_empty() and _jobs.room() > 0:
+	var began := Time.get_ticks_usec()
+	while not _wanted.is_empty() and _jobs.room() > 0 and Time.get_ticks_usec() - began < BEGUN_FOR:
 		var next: Array = _wanted.pop_back()
 		if _in_hand.has([next[0], next[1] == GROUND]):
 			put_off.append(next)
@@ -219,7 +225,7 @@ func _process(_delta: float) -> void:
 	put_off.reverse()
 	_wanted.append_array(put_off)
 	_crowd.more_to_come = not _wanted.is_empty()
-	var began := Time.get_ticks_usec()
+	began = Time.get_ticks_usec()
 	while Time.get_ticks_usec() - began < SHOWN_FOR:
 		var made := _jobs.taken(1)
 		if made.is_empty():
@@ -244,7 +250,13 @@ func _begin(key: Vector2i, what: int) -> void:
 		_planted[key] = true
 		_jobs.start(_plant.bind(key, trees))
 	elif what == THINGS:
-		var told := things_in(block)
+		# a frame for each half, or the map would halt as it is moved
+		if not _heard.has(key):
+			_heard[key] = things_in(block)
+			_wanted.append([key, THINGS])
+			return
+		var told: Dictionary = _heard[key]
+		_heard.erase(key)
 		_planted[key] = true
 		_dressed[key] = _standing(told.things)
 		_ask_for_pictures(key)
