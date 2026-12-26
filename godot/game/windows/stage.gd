@@ -36,6 +36,7 @@ const WINDOWS := {
 	"menu": "game_menu.gd",
 	"leave": "leave_dialog.gd",
 	"saves": "saves_window.gd",
+	"settings": "settings_window.gd",
 	"station": "station_window.gd",
 	"stations": "stations_window.gd",
 	"trains": "trains_window.gd",
