@@ -259,7 +259,7 @@ func roof(cell: Vector2i, kind: Variant, near: Vector3, up := 1.0) -> Vector3:
 
 
 ## The building a point of the window lies on, of those standing one before another the nearest to the viewer:
-## {cell, kind}; empty where it lies on none.
+## {cell, kind}; empty where it lies on none. Its own shape counts, not the box round it.
 func hit(view: Camera3D, pixel: Vector2) -> Dictionary:
 	var from := view.project_ray_origin(pixel)
 	var way := view.project_ray_normal(pixel)
@@ -268,9 +268,13 @@ func hit(view: Camera3D, pixel: Vector2) -> Dictionary:
 	for cell: Vector2i in roofs:
 		for one: Array in roofs[cell]:
 			var foot: Rect2 = one[3]
-			var met: Variant = AABB(Vector3(foot.position.x, 0.0, foot.position.y), Vector3(foot.size.x, one[2], foot.size.y)).intersects_ray(from, way)
-			if met != null and from.distance_squared_to(met) < least:
-				least = from.distance_squared_to(met)
+			if AABB(Vector3(foot.position.x, 0.0, foot.position.y), Vector3(foot.size.x, one[2], foot.size.y)).intersects_ray(from, way) == null:
+				continue
+			var stands := Transform3D(one[5], one[1])
+			var shape: TriangleMesh = one[4].generate_triangle_mesh()
+			var met: Dictionary = {} if shape == null else shape.intersect_ray(stands.affine_inverse() * from, stands.basis.inverse() * way)
+			if not met.is_empty() and from.distance_squared_to(stands * met.position) < least:
+				least = from.distance_squared_to(stands * met.position)
 				found = {"cell": cell, "kind": one[0]}
 	return found
 
