@@ -7,6 +7,8 @@ const Look := preload("look.gd")
 const Palette := preload("palette.gd")
 const WIDEST := 440.0
 const DELAY := 0.06
+## How far from a list the tip of one of its choices stands, beside it so that it covers none of the others.
+const BESIDE := 6.0
 
 var _card: PanelContainer
 var _box: VBoxContainer
@@ -69,6 +71,17 @@ func _process(delta: float) -> void:
 		var gap: float = on.get_meta("tip_below")
 		at = Vector2(rect.position.x, rect.end.y + gap)
 		over = rect.position.y - gap
+	var list := on
+	while list != null and not list.has_meta("tips_beside"):
+		list = list.get_parent() as Control
+	if list != null:
+		var rect := list.get_global_rect()
+		var right := rect.end.x + BESIDE
+		at = Vector2(right if right <= room.x else rect.position.x - BESIDE - _card.size.x, on.get_global_rect().get_center().y - _card.size.y / 2.0)
+		over = size.y - 6.0
+		if at.x < 6.0:
+			at = Vector2(rect.position.x, rect.end.y + BESIDE)
+			over = rect.position.y - BESIDE
 	if at.y > room.y:
 		at.y = over - _card.size.y
 	_card.position = Vector2(clampf(at.x, 6.0, maxf(room.x, 6.0)), clampf(at.y, 6.0, maxf(room.y, 6.0)))
