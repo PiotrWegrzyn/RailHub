@@ -10,13 +10,20 @@ func shows(answer: Dictionary) -> bool:
 
 
 func head() -> Dictionary:
-	return {"title": Words.capital(kind), "icon": Icons.HOME, "subtitle": "at %d, %d" % [cell.y, cell.x],
+	var count: int = _row().count
+	var rarity := Buildings.rarity_told(kind)
+	var what := rarity if count == 1 else "%d %ss" % [count, rarity.to_lower()]
+	return {"title": Words.capital(kind), "icon": Icons.HOME, "subtitle": "%s at %d, %d" % [what, cell.y, cell.x],
 		"buttons": [[Icons.CROSSHAIRS, "Look at it on the map", stage.look_at.bind(cell)]]}
 
 
+func _row() -> Dictionary:
+	return told.buildings.filter(func(each: Dictionary) -> bool: return each.kind == kind)[0]
+
+
 func build(ui: Rows) -> void:
-	var row: Dictionary = told.buildings.filter(func(each: Dictionary) -> bool: return each.kind == kind)[0]
-	_building(ui, row)
+	var row := _row()
+	_building(ui, row, false)
 	var made: Array = row.makes if row.work == null else row.makes + [row.work.good]
 	handed(ui, told.handed.filter(func(each: Dictionary) -> bool: return each.good in made))
 	ui.space(4)

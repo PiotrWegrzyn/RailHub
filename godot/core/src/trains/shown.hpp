@@ -34,7 +34,7 @@ private:
     // A part of a train as it was last shown, for finding what is under the pointer.
     struct Seen {
         const Train* train;
-        double x, y, way_x, way_y, half;
+        double x, y, way_x, way_y, half, up;
     };
     // What a train was doing as it was last listened to.
     struct Heard {

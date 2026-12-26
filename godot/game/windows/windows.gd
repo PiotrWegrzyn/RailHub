@@ -176,8 +176,8 @@ func _buy_land(lot: Variant) -> void:
 	get_tree().root.add_child(buying)
 
 
-## Shows on the map which place the windows tell of: a station's reach, or a cell with where its goods go. What
-## the map says of the cell under the mouse makes way for windows over it.
+## Shows on the map which place the windows tell of: a station's reach, a cell or the buildings of one kind in it with
+## where their goods go, or a train. What the map says of the cell under the mouse makes way for windows over it.
 func _mark_shown() -> void:
 	if _tools == null:
 		return
@@ -191,7 +191,9 @@ func _mark_shown() -> void:
 			cell = there.cell
 	if station != _tools.opened:
 		_tools.opened = station
-	_map.select(cell)
+	_map.select(cell, "" if not is_open("building") else window("building").kind)
+	if _trains != null:
+		_trains.marked = "" if not is_open("train") else window("train").train
 	# The boards and the search step through what they show with the arrow keys.
 	_map.view.arrows_held = is_open("boards") or is_open("search") and not outlined_now.is_empty()
 	_tools.quiet = any_stands([KitWindow.Stands.WHOLE, KitWindow.Stands.DIALOG])

@@ -106,12 +106,14 @@ static func points(ui: Rows, around: Array) -> void:
 			place_.help(POINTS_HELP)
 
 
-## The name of a kind of building, how many of it there are and how satisfied they were last month.
-static func standing(ui: Rows, row: Dictionary) -> void:
+## The name of a kind of building, how many of it there are and how satisfied they were last month; without the name
+## and the number where the window's title has them.
+static func standing(ui: Rows, row: Dictionary, named := true) -> void:
 	var name_ := ui.row({"gap": 6})
-	name_.text(Words.capital(row.kind), "bold", {"colour": Buildings.rarity(row.kind), "tip": Buildings.rarity_told(row.kind)})
-	name_.text("× %d" % row.count, "muted")
-	name_.push()
+	if named:
+		name_.text(Words.capital(row.kind), "bold", {"colour": Buildings.rarity(row.kind), "tip": Buildings.rarity_told(row.kind)})
+		name_.text("× %d" % row.count, "muted")
+		name_.push()
 	if row.miracle:
 		name_.text("MIRACLE: always 100%!", "gain")
 	else:
@@ -125,10 +127,10 @@ static func standing(ui: Rows, row: Dictionary) -> void:
 		meter.help(row.explained)
 
 
-func _building(ui: Rows, row: Dictionary) -> void:
+func _building(ui: Rows, row: Dictionary, named := true) -> void:
 	var top := ui.row({"gap": 10})
 	top.draw(BuildingTile, {"kind": row.kind, "box": Vector2(78, 60)})
-	standing(top.column({"gap": 4, "fill": true, "stand": "middle"}), row)
+	standing(top.column({"gap": 4, "fill": true, "stand": "middle"}), row, named)
 	_trades(ui, row)
 	bonuses(ui, _bonus_of(row), row.work, row.recipes.size() > 1)
 	_told_of_recipes(ui, row)
