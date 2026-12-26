@@ -105,10 +105,10 @@ static func _line(into: Control, size: int, colour: Color) -> Label:
 	return label
 
 
-## The game's version, small in the lower right corner, here and in the main menu.
+## The game's version (project.godot), small in the lower right corner, here and in the main menu.
 static func put_version(on: Control) -> void:
 	var version := _line(on, Look.SMALL, Palette.BONE_DIM)
-	version.text = "v" + Told.words().version
+	version.text = "v" + ProjectSettings.get_setting("application/config/version")
 	version.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
 	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	version.grow_horizontal = Control.GROW_DIRECTION_BEGIN

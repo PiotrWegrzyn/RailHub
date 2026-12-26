@@ -6,7 +6,6 @@ from and what each era brings.
 
 import json
 import sys
-import tomllib
 from itertools import product
 from pathlib import Path
 
@@ -140,7 +139,6 @@ def paper() -> dict[str, object]:
 
 def main() -> None:
     told = {
-        "version": tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"],
         "new_game": new_game(),
         "chapters": [
             {"title": chapter.title, "about": chapter.about, "minutes": chapter.minutes}
