@@ -6,7 +6,6 @@ extends Node3D
 
 const FAR := preload("res://meadow_far.gd")
 const KEPT_OFF: Shader = preload("res://game/map/kept_off.gdshader")
-const KEPT_BARE: Shader = preload("res://game/map/kept_bare.gdshader")
 const TUFT: Shader = preload("res://game/map/tuft.gdshader")
 const TILE: Shader = preload("res://game/map/meadow_tile.gdshader")
 const ROCK: Shader = preload("res://game/map/rock_tile.gdshader")
@@ -52,7 +51,6 @@ var _laid := MapThings.new()
 var _eye := Camera3D.new()
 var _seen_as := ShaderMaterial.new()
 var _black := StandardMaterial3D.new()
-var _bare := ShaderMaterial.new()
 var _standing := StandardMaterial3D.new()
 ## How what stands up leans over onto the ground it hides from the camera.
 var _leaning := Basis(Vector3.RIGHT, Vector3.UP - Basis(Vector3.UP, GameView.YAW) * Vector3.BACK / tan(GameView.PITCH), Vector3.BACK)
@@ -75,8 +73,6 @@ func _init() -> void:
 	_black.blend_mode = BaseMaterial3D.BLEND_MODE_MUL
 	_standing.albedo_color = Color(0.0, 1.0, 0.0)
 	_standing.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_bare.shader = KEPT_BARE
-	_bare.set_shader_parameter("soft", load("res://textures/orchards.png"))
 	_above.size = Vector2i.ONE * int(SQUARE) * FINE
 	_above.own_world_3d = true
 	_above.use_hdr_2d = true
@@ -290,7 +286,7 @@ func _look_down(middle: Vector2) -> void:
 					if one[2] == MapThings.STANDS:
 						_lay_over(one[0], Transform3D(_leaning, Vector3.ZERO) * one[1], _standing)
 					else:
-						_lay_over(one[0], one[1], _bare if one[2] == MapThings.TRODDEN else _black)
+						_lay_over(one[0], one[1], _black)
 	var told := streets.things_in(block)
 	any = _keep_off_streets(st, told) or any
 	_stand_things(told.things)

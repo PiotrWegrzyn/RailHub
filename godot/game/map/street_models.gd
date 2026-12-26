@@ -3,8 +3,8 @@ extends RefCounted
 ## The things that stand in gardens, squares and streets and go along them, each look of a kind a mesh of its own
 ## under a name such as "well_0".
 
-## The models they come in, each with a picture of its own.
-const FROM: Array[String] = ["things", "street_things"]
+## The models they come in, each with a picture of its own or painted by its own colours.
+const FROM: Array[String] = ["things", "street_things", "farm_things", "camp_things", "sheep_things", "pig_things", "mink_things", "crop_things", "grove_things", "hot_things", "tropic_things", "teak_things", "potato_things", "orchard_things"]
 
 static var _meshes := {}
 static var _paints := {}
@@ -44,6 +44,7 @@ static func mesh(name: String) -> Mesh:
 	return _meshes.get(name.get_slice(StreetWorks.PAINTED, 0))
 
 
+## What it is painted with, or null where it has paint of its own.
 static func paint(name: String) -> Material:
 	if not _paints.has(name):
 		var painted: StandardMaterial3D = _paints[name.get_slice(StreetWorks.PAINTED, 0)].duplicate()
@@ -57,12 +58,15 @@ static func _path(one: String) -> String:
 
 
 static func _read(one: String) -> void:
-	var worn := StandardMaterial3D.new()
-	worn.vertex_color_use_as_albedo = true
-	worn.vertex_color_is_srgb = true
-	worn.albedo_texture = load("res://textures/%s.webp" % one)
-	worn.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	worn.roughness = 1.0
+	var picture := "res://textures/%s.webp" % one
+	var worn: StandardMaterial3D = null
+	if ResourceLoader.exists(picture):
+		worn = StandardMaterial3D.new()
+		worn.vertex_color_use_as_albedo = true
+		worn.vertex_color_is_srgb = true
+		worn.albedo_texture = load(picture)
+		worn.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		worn.roughness = 1.0
 	var scene: Node = (ResourceLoader.load_threaded_get(_path(one)) as PackedScene).instantiate()
 	for part in scene.find_children("*", "MeshInstance3D", true, false):
 		_meshes[String(part.name)] = part.mesh

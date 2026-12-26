@@ -50,8 +50,11 @@ const WORN := {
 }
 const TRODDEN := {"trodden_0": Vector2(3.2, 2.6), "trodden_1": Vector2(4.4, 3.4)}
 const WORN_UP := 0.035
-## Kinds of buildings with a fence round them.
+## Things of many small ones about a place, between which the grass goes on.
+const SCATTERED: Array[String] = ["flock", "few_hens", "brood", "windfalls", "ferns", "ewes", "few_ewes"]
+## Kinds of buildings with a fence round them, what each is fenced with and how the core numbers that.
 static var _fenced := {}
+static var _styles := []
 static var _rooms := {}
 static var _wall: ArrayMesh
 static var _stone := StandardMaterial3D.new()
@@ -165,21 +168,35 @@ static func planks(spread: float, half_long: float, made: int, road: int) -> Arr
 
 static func fenced(kind: String) -> bool:
 	if _fenced.is_empty():
-		_fenced = JSON.parse_string(FileAccess.get_file_as_string(Core.TABLES + "/streets.json")).scenery.FENCES
+		var told: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Core.TABLES + "/streets.json"))
+		_fenced = told.scenery.FENCES
+		_styles = told.fences.STYLES
 	return _fenced.has(kind)
+
+
+## The model of a length of the fence round a kind of building that has one, and that of the gate in it, painted as rare as it is.
+static func fence_of(kind: String) -> String:
+	return FENCES[_styles.find(_fenced[kind])]
+
+
+static func gate_of(kind: String) -> String:
+	return "%s_gate_0%s%d" % [fence_of(kind).get_slice("_0", 0), PAINTED, MapGlow.rarity(kind)]
 
 
 ## The lengths of fences the core tells of as things of their own, by name x, y and the way each faces, three each; a
 ## gate has the number of its colour after its name. `on_track` tells which of the lengths of each would lie on the bed
 ## of track, where it stops short, as it does where one of the buildings of its cell stands (`roofs`, as MapBuildings has
-## them).
-static func fences(land: MapLand, told: PackedInt32Array, on_track: PackedInt32Array, roofs: Dictionary) -> Dictionary:
+## them), but in cells laid out to stand `within` theirs (MapBuildings.yards), which only their minor rivers part; on squares those draw
+## fences of their own (MapYard.fence_round).
+static func fences(land: MapLand, told: PackedInt32Array, on_track: PackedInt32Array, roofs: Dictionary, within := {}) -> Dictionary:
 	var found := {}
 	for at in range(0, told.size(), 5):
 		@warning_ignore("integer_division")
 		var short := on_track[at / 5]
 		var cell := Vector2i(told[at + 1], told[at])
 		var here := land.centres[land.index_of(cell)]
+		if land.sides == 4 and within.has(cell):
+			continue
 		# on squares a fence runs along a third of a side, three of the nine lengths that close it: the core tells the
 		# side and four times which third
 		var square := land.sides == 4
@@ -195,12 +212,20 @@ static func fences(land: MapLand, told: PackedInt32Array, on_track: PackedInt32A
 				name_ = "%s_gate_0%s%d" % [name_.get_slice("_0", 0), PAINTED, told[at + 4] - 1]
 			var along := 2.0 * FENCE_OUT / (3 * SQUARE_THIRD) * (third * SQUARE_THIRD + n - 3 * SQUARE_THIRD / 2) if square else LENGTH * (n - LENGTHS / 2)
 			var spot := here + out * FENCE_OUT + out.orthogonal() * -1.0 * along
-			if roofs.get(cell, []).any(func(roof: Array) -> bool: return _runs_into(roof[3], spot, out.orthogonal() * LENGTH / 2.0)):
+			if within.has(cell):
+				if within[cell].any(func(water: PackedVector2Array) -> bool: return _over(water, spot - here, out.orthogonal() * LENGTH / 2.0)):
+					continue
+			elif roofs.get(cell, []).any(func(roof: Array) -> bool: return _runs_into(roof[3], spot, out.orthogonal() * LENGTH / 2.0)):
 				continue
 			var row: PackedFloat32Array = found.get(name_, PackedFloat32Array())
 			row.append_array([spot.x, spot.y, turn])
 			found[name_] = row
 	return found
+
+
+## Whether a length of fence from its middle so far to either side stands over water.
+static func _over(water: PackedVector2Array, middle: Vector2, half: Vector2) -> bool:
+	return [-0.8, -0.3, 0.3, 0.8].any(func(share: float) -> bool: return Geometry2D.is_point_in_polygon(middle + half * share, water))
 
 
 ## The things of a block of cells without the lengths of fence that would stand in the water past its shore.
@@ -222,7 +247,7 @@ static func room_of(name_: String) -> Rect2:
 		return _rooms[name_]
 	var room := Rect2()
 	var body := StreetModels.mesh(name_)
-	if body != null:
+	if body != null and name_.substr(0, name_.rfind("_")) not in SCATTERED:
 		var box := body.get_aabb()
 		room = Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
 	var bare := bare_round(name_)
@@ -248,9 +273,9 @@ static func _runs_into(room: Rect2, middle: Vector2, half: Vector2) -> bool:
 
 
 ## What a multimesh of the bare ground among these things holds: under those that wear the grass away, but on what is
-## paved, and where people tread. `told` as the core's "streets" gives it.
+## paved, and where people tread. `told` as the core's "streets" gives it, with the cells whose ground is "laid" already.
 static func worn(land: MapLand, told: Dictionary) -> PackedFloat32Array:
-	var paved := {}
+	var paved: Dictionary = told.get("laid", {}).duplicate()
 	var cells: PackedInt32Array = told.cells
 	var grounds: PackedInt32Array = told.grounds
 	@warning_ignore("integer_division")
