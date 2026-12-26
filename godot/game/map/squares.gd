@@ -1,7 +1,7 @@
 class_name MapSquares
 extends MeshInstance3D
-## On a map of squares: the roads of towns along the sides of their cells and the lines of the squares, one sheet
-## over the whole map (squares.gdshader). Nothing on a map of hexagons.
+## On a map of squares: the roads of towns along the sides of their cells, one sheet over the whole map
+## (squares.gdshader). Nothing on a map of hexagons.
 
 const PAINT: Shader = preload("res://game/map/squares.gdshader")
 ## How far over the ground it lies, in metres.
@@ -22,17 +22,6 @@ func _init() -> void:
 	sheet.size = Vector2.ONE
 	mesh = sheet
 	material_override = _paint
-
-
-## How strongly the lines round every cell show beside those of the small squares, while any do.
-const BIG_LINES := 0.5
-
-
-## Shows the lines of the small squares everywhere, so strongly, and those round every cell with them: none for 0, as
-## the open land lies whole while nothing is being built.
-func show_small(strength: float) -> void:
-	_paint.set_shader_parameter("small_lines", strength)
-	_paint.set_shader_parameter("big_lines", BIG_LINES if strength > 0.0 else 0.0)
 
 
 ## Reads where roads run now and what is land.

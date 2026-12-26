@@ -7,7 +7,6 @@ extends Node3D
 ## Off screen, for looking at a change: --shot=FILE.png takes a picture after --after=SECONDS and quits,
 ## --at=COL,ROW looks at a cell from --metres=N away, --months=N plays months first,
 ## --without=windows,trains leaves parts out and --quality=low draws as finely as that (res://quality.gd).
-## --small-squares=0.5 shows the small squares of a map of squares everywhere, so strongly.
 ## --tool=track takes a building tool in hand (with --width=double for track), --clicks=X,Y;X,Y clicks with it at those
 ## points of the window one after another and --hover=X,Y rests the pointer there, and what the game says is printed.
 ## --new=poland begins a new game on that start map instead of opening a start, on --grid=square or hex, with --seed=N,

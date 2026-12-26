@@ -139,8 +139,6 @@ func _open() -> void:
 	var places: Array = Core.ask("station_places")
 	if not places.is_empty():
 		at = places[0].cell
-	if flags.has("small-squares"):
-		squares.show_small(float(flags["small-squares"]))
 	if flags.has("at"):
 		var both: PackedStringArray = flags.at.split(",")
 		at = Vector2i(int(both[0]), int(both[1]))

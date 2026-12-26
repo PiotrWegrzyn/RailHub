@@ -98,8 +98,6 @@ func take(wanted: String, with := {}) -> void:
 	tool = wanted
 	args = with
 	_stale = true
-	if _small():
-		_map.squares.show_small(0.8 if tool in ON_RAILS else 0.0)
 
 
 ## Whether the railway lies on small squares of its own.

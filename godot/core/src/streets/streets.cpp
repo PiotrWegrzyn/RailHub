@@ -190,8 +190,9 @@ void Streets::enter(Api& api) {
         return listed(*changed, [&](int cell) { return map_->hexes().cell(cell); });
     });
     // On a map of squares, where the roads of a town run along the sides of its cells, half in each: for every cell, row
-    // by row, one more than what the road round it is surfaced with (Surface), by how many live in it and the cells
-    // around, and nought for a cell with no road round it.
+    // by row, one more than what the road round it is surfaced with (Surface), and nought for a cell with no road round
+    // it. As on hexagons the crowd round a cell is who lives in it and in the cells sharing a side with it: five cells
+    // of nine places against seven of six sixths, nearly as much room.
     api.question("blocks", [this](const Args&) -> Value {
         static const int SETTS_FROM = static_cast<int>(table("streets", "road_surfaces")["SETTS_FROM"].integer());
         static const int STREETS_FROM = static_cast<int>(table("streets", "road_surfaces")["STREETS_FROM"].integer());
@@ -208,7 +209,7 @@ void Streets::enter(Api& api) {
         const bool motoring = age().motoring;
         for (const Cell cell : roaded) {
             int crowd = people[static_cast<std::size_t>(grid.flat(cell))];
-            for (const Cell near : grid.around(cell)) crowd += people[static_cast<std::size_t>(grid.flat(near))];
+            for (const Cell near : grid.neighbours(cell)) crowd += people[static_cast<std::size_t>(grid.flat(near))];
             const Surface surface = crowd >= STREETS_FROM ? (motoring ? ASPHALT : STREET) : crowd >= SETTS_FROM ? SETTS : DIRT;
             roads[static_cast<std::size_t>(grid.flat(cell))] = 1 + surface;
         }
