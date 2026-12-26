@@ -21,6 +21,15 @@ const KEPT := 48
 ## For how many microseconds of each frame chunks are sent to be planted, and those planted are put up.
 const SENT_FOR := 2000
 const SHOWN_FOR := 4000
+## Up a mountain spruces take over, all of the trees from so far up to the line none grow above; from so far they stand
+## thinner, so many of them missing at the line. As many are missing on the tops of the highest hills, from half way up.
+const SPRUCES_UP := 0.5
+const THINS_UP := 0.45
+const THINNED_UP := 0.65
+const TOPS_BARE := 0.3
+## As high as the highest hill stands, in metres, and how much the light on the side of a hill shows in its trees.
+const HILL := 21.5
+const HILL_MOODS := 1.7
 ## How dark trees stand on land that is not the player's yet.
 const UNOWNED := Color(0.42, 0.42, 0.42)
 
@@ -384,19 +393,20 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 				continue
 			var free: PackedVector3Array = circles.get(Vector2i(x, y), PackedVector3Array())
 			var tone := UNOWNED if land.locked[i] else Color.WHITE
-			var high := land.relief[i] == MapLand.MOUNTAINS
-			var from := -INF if high else 0.0 if land.relief[i] != 0 else 0.18
+			var from := 0.0 if land.relief[i] != 0 else 0.18
+			var rises := land.rises(i)
 			var spruce := _spruce(here, from)
 			var alike := true
 			for corner in land.corners:
 				alike = alike and _spruce(here + corner, from) == spruce
-			if alike and least > 0.99 and free.is_empty() and land.relief[i] == 0 and land.streams[i] == 0 and not on_rim:
+			if alike and least > 0.99 and free.is_empty() and not rises and land.streams[i] == 0 and not on_rim:
 				var n := int(MapLand._chance(here) * PATCHES * 0.999)
 				var where := Transform3D(Basis.IDENTITY, Vector3(here.x, 0, here.y))
 				_put(groups, [_patches[[spruce, n]], cards.needles if spruce else cards.leaves], where, tone, Color(0, 0, 1, 1))
 				_put(groups, [_shades[[spruce, n]], _dark], where, Color.WHITE, Color(0, 0, 1, 1))
 				grown[Vector2i(x, y)] = null
 				continue
+			var lies := land.lies_at(here, _spots) if rises else PackedFloat32Array()
 			for k in _spots.size():
 				var a := rng.randf()
 				var b := rng.randf()
@@ -404,11 +414,17 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 				var spot := _spots[k]
 				var p := here + spot
 				var wood := _at(i, spot, met) + 0.55 * _wild.get_noise_2dv(p) + 0.12 * (a - 0.5)
-				if high:
-					wood = 0.62 - land.height(i, p) / 34.0 + 0.8 * _wild.get_noise_2dv(p) if met[0].r + met[2].r > 0.0 else 0.0
-				elif land.relief[i] == MapLand.HILLS and land.level[i] == 0:
-					# hills are bare on top, and trees stand in the hollows between them
-					wood -= 0.5 * smoothstep(5.0, 11.0, land.height(i, p))
+				var up := 0.0
+				var climbed := 0.0
+				var sunny := 0.0
+				if rises:
+					up = lies[4 * k]
+					climbed = lies[4 * k + 3]
+					sunny = clampf(HILL_MOODS * lies[4 * k + 2], -0.45, 0.45) * lies[4 * k + 1]
+					var thin := clampf((climbed - THINS_UP) / (1.0 - THINS_UP), 0.0, 1.0) * THINNED_UP
+					var bare := clampf(2.0 * up / HILL - 1.0, 0.0, 1.0) * TOPS_BARE * lies[4 * k + 1]
+					if climbed >= 1.0 or fmod(c * 13.0, 1.0) < maxf(thin, bare):
+						continue
 				# the shore wanders into the land
 				if wood < 0.5 or _wet(i, spot, met) > 0.40:
 					continue
@@ -419,14 +435,14 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 					if whose == MapLots.Whose.NOBODY:
 						continue
 					tone = UNOWNED if whose == MapLots.Whose.SHOWN else Color.WHITE
-				spruce = _spruce(p, from)
+				spruce = _spruce(p, from) or fmod(b * 11.0, 1.0) < climbed / SPRUCES_UP
 				var tree := _tree(spruce, a, b, c)
 				var kind: String = tree.kind
 				var s: float = tree.s
 				var tint: Color = tree.tint
-				if high:
-					s *= 0.75
-				var at := Vector3(p.x, land.height(i, p) - 0.15, p.y)
+				s *= 1.0 - 0.3 * climbed
+				tint *= Color(1.0 + sunny, 1.0 + sunny, 1.0 + 0.7 * sunny)
+				var at := Vector3(p.x, up - 0.15, p.y)
 				var place: Array = cards.kinds[kind].place
 				_put(groups, [_sheet, cards.needles if spruce else cards.leaves], cards.stands(kind, s, at), tint * tone, Color(place[0], place[1], place[2], place[3]))
 				_put(groups, [_shade_mesh, _dark], shading_at(at, cards.crown(kind, s)), Color.WHITE, Color(0, 0, 1, 1))
@@ -448,19 +464,21 @@ func _plant(key: Vector2i, circles: Dictionary) -> Array:
 ## ground is lush. Each goes into `bushes` with how near the camera it stands, its shade with that of the trees and its place
 ## into `feet`.
 func _plant_bushes(bushes: Array, groups: Dictionary, feet: PackedVector2Array, i: int, met: PackedColorArray, free: PackedVector3Array, rng: RandomNumberGenerator) -> void:
-	if land.lands[i].g > 0.5 or land.lands[i].b > 0.5:
+	if land.lands[i].g > 0.5 or land.relief[i] == MapLand.MOUNTAINS:
 		return
 	var tint := UNOWNED if land.locked[i] else Color.WHITE
 	var on_rim := land.on_rim(i)
-	var hilly := land.relief[i] == MapLand.HILLS and land.level[i] == 0
-	for spot in _spots:
+	var hilly := land.rises(i)
+	var lies := land.lies_at(land.centres[i], _spots) if hilly else PackedFloat32Array()
+	for k in _spots.size():
+		var spot := _spots[k]
 		var luck := rng.randf()
 		var which := rng.randf()
 		var one := rng.randf()
 		var size := rng.randf_range(0.72, 1.12)
 		var p := land.centres[i] + spot
-		var up := land.height(i, p) if hilly else 0.0
-		if up > 1.2 or luck > lerpf(0.004, 0.5, smoothstep(0.64, 0.80, 0.5 + 0.6 * _thick.get_noise_2dv(p) + (0.06 if hilly else 0.0))):
+		var up := lies[4 * k] if hilly else 0.0
+		if up > 0.4 * HILL or luck > lerpf(0.004, 0.5, smoothstep(0.64, 0.80, 0.5 + 0.6 * _thick.get_noise_2dv(p) + (0.06 if hilly else 0.0))):
 			continue
 		if _wet(i, spot, met) > 0.36 or _within(p, free) or land.streams[i] != 0 and spot.length() < 20.0:
 			continue

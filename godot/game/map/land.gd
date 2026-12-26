@@ -1,9 +1,9 @@
 class_name MapLand
 extends Node3D
-## The land of the map in chunks of cells, each one mesh: plains, hills each with a round top of its own,
-## mountains of bare rock, water, and minor rivers as bands over it. Land something is built on lies level.
-## How the lands run into each other is worked out where cells meet at their corners, so nothing here
-## knows how many of them a cell has.
+## The land of the map in chunks of cells, each one mesh: plains, hills one by one over level valleys, mountains with
+## winding ridges, water, and minor rivers as bands over it. Land something is built on lies level. How high the ground
+## stands the core works out (core/src/uplands.hpp), the same as the Python game drew it. How the lands run into each
+## other is worked out where cells meet at their corners, so nothing here knows how many of them a cell has.
 
 ## Some of the ground was laid.
 signal laid
@@ -11,14 +11,13 @@ signal laid
 const CHUNK := 16
 const GROUND: Shader = preload("res://game/map/ground.gdshader")
 const STREAM: Shader = preload("res://game/map/stream.gdshader")
-## How finely the ground of a hill and of a mountain is cut, from the middle of a cell to its edge.
-const HILL_CUTS := 5
 ## As high as any mountain stands, in metres.
-const HIGHEST := 86.0
-const ROCK_CUTS := 7
-## How far from the middle of a street its level ground reaches, and from where on a hill beside it has its whole
-## height, in metres.
-const LEVEL_BESIDE := Vector2(7.6, 21.0)
+const HIGHEST := 150.0
+## The way to the light hills and mountains are drawn in, as the camera stands: low, from the left and from behind.
+const LOW_LIGHT := Vector3(-0.733, 0.539, -0.410)
+## The ground is drawn cut more coarsely, in three steps, from where so many metres are less than two pixels: until then
+## ridges and narrow bands of snow would be seen to change.
+const COARSER: Array[float] = [6.0, 12.0, 30.0]
 ## How much bigger than it is the ground of a cell is laid, so that no gap shows between it and the next.
 const LAPPED := 1.0006
 const STREAM_WIDE := 4.0
@@ -26,6 +25,12 @@ const STREAM_BANK := 7.5
 ## In how many ways a minor river may bend by chance, and in how many directions more, near and far, to keep off buildings.
 const BENDS := 14
 const WAYS_ROUND := 12
+
+## How much water there is on squares at the ends of a side by which a river one cell wide runs on, and at a corner by which
+## two of its cells touch alone; and how far from there track is still laid across.
+const OVER_SIDE := 0.667
+const OVER_CORNER := 0.80
+const CROSSING := 14.0
 
 const DRY_LAND := 0
 const WOODED := 2
@@ -63,12 +68,16 @@ var locked := PackedByteArray()
 var gone := PackedByteArray()
 ## What the land is sold by; its lots cut across the cells at their edge.
 var lots: MapLots
-## Cells that lie level under what is built on them.
+## Cells all of which lies level under what is built on them, and by cell the strips that do, as MapLevelGround tells of them.
 var level := PackedByteArray()
+var strips := {}
+## How finely the ground of each cell is cut, from its middle to its edge; 0 for none that ever rises.
+var cuts := PackedInt32Array()
+## How high the ground stands (core/src/uplands.hpp).
+var shape: RefCounted
 ## Where streets run along a cell: a bit for each of its sides, in the order of the core's, then one for each corner
 ## a street leaves away from it, and one more where the ground of a town lies in it.
 var streets := PackedInt32Array()
-var peaks := PackedFloat32Array()
 var ground := ShaderMaterial.new()
 ## How high the ground of each cell stands at its corners and its middle, side by side in its row, for what is
 ## laid over the picture to lie on it.
@@ -79,7 +88,6 @@ var _ups_stale := false
 var ways := PackedVector2Array()
 var _banks_of_brooks := ShaderMaterial.new()
 var _brook := ShaderMaterial.new()
-var _rough := FastNoiseLite.new()
 var _sunward := Vector2(MapLook.sun_way().x, MapLook.sun_way().z).normalized()
 var _chunks := {}
 ## Chunks to lay anew, those in hand now and the rest in their order, the nearest to `looked_at` last.
@@ -93,10 +101,6 @@ var _jobs := MapJobs.new(5)
 
 
 func _init() -> void:
-	_rough.seed = 7
-	_rough.frequency = 1.0 / 55.0
-	_rough.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	_rough.fractal_octaves = 3
 	var nap: Texture2D = load("res://textures/meadow_nap.png")
 	var rough := MapLook.noise()
 	ground.shader = GROUND
@@ -110,6 +114,9 @@ func _init() -> void:
 	_brook.set_shader_parameter("bank", STREAM_BANK)
 	_banks_of_brooks.set_shader_parameter("bank", STREAM_BANK)
 	ground.set_shader_parameter("nothing", MapLook.NOTHING)
+	ground.set_shader_parameter("low_light", low_light())
+	ground.set_shader_parameter("across", MapLook.view_basis().x)
+	ground.set_shader_parameter("upward", MapLook.view_basis().y)
 	# where several meet the water of all lies over the banks of each
 	_banks_of_brooks.set_shader_parameter("only_banks", true)
 	_banks_of_brooks.render_priority = -5
@@ -156,11 +163,11 @@ func read() -> void:
 	for array: PackedByteArray in [level, wooded]:
 		array.resize(many)
 	level.fill(0)
+	strips.clear()
 	streets.resize(many)
 	streets.fill(0)
 	lands.resize(many)
 	warmth.resize(many)
-	peaks.resize(many)
 	for i in many:
 		var wet := terrain[i] != 0
 		var rock := not wet and relief[i] == MOUNTAINS
@@ -168,15 +175,10 @@ func read() -> void:
 		wooded[i] = int(wood)
 		lands[i] = Color(float(wood), float(not wet and plants[i] == DRY_LAND), float(rock), float(wet))
 		warmth[i] = [-1.0, 0.0, 1.0][heat[i]]
-		var chance := Vector2(centres[i].x * 0.731, centres[i].y * 0.917)
-		peaks[i] = 34.0 + 34.0 * _chance(chance) if rock else 5.0 + 8.5 * _chance(chance)
-	# mountains end where nothing shows any more, rather than being cut there
 	for i in many:
-		if gone[i] == 0:
-			continue
-		for k in range(i * sides, (i + 1) * sides):
-			if beside[k] >= 0:
-				level[beside[k]] = 1
+		if lands[i].b > 0.5:
+			lands[i].r = _wood_round(i)
+	_raise(land)
 	bends.resize(many)
 	for i in many:
 		bends[i] = _bend(i, 0)
@@ -188,6 +190,31 @@ func read() -> void:
 	lots.part(self)
 	for one: ShaderMaterial in [ground, _banks_of_brooks, _brook]:
 		lots.tell(one)
+
+
+func _raise(land: Dictionary) -> void:
+	# mountains end where nothing shows any more, rather than being cut there
+	var ends := PackedInt32Array()
+	ends.resize(many)
+	for i in many:
+		if gone[i] == 0:
+			continue
+		ends[i] = 1
+		for k in range(i * sides, (i + 1) * sides):
+			if beside[k] >= 0:
+				ends[beside[k]] = 1
+	var towards := MapLook.view_basis().z
+	var light := low_light()
+	# threads still laying the land as it was keep the one they have
+	shape = ClassDB.instantiate("RailCore")
+	shape.raise({"grid": land.grid, "layers": land.layers, "edge_mates": land.edge_mates, "gone": ends, "afar": PackedInt32Array(Array(locked)), "metres": Core.METRES,
+		"first_middle": PackedFloat32Array([land.centres[0], land.centres[1]]), "towards": Vector2(towards.x, towards.z).normalized(),
+		"light": [light.x, light.z, light.y]})
+	cuts = shape.cuts()
+
+
+static func low_light() -> Vector3:
+	return Basis(Vector3.UP, GameView.YAW) * LOW_LIGHT
 
 
 static func _chance(p: Vector2) -> float:
@@ -302,18 +329,46 @@ func _chunk_size() -> Vector2:
 	return (centres[many - 1] - centres[0]) / Vector2(cols, rows) * CHUNK
 
 
-## Tells which cells have something built on them, so that they lie level, and which have their wood cleared.
-## Gives whether trees may stand otherwise there now.
-func build_on(cell: Vector2i, stands: bool, cleared: bool) -> bool:
+## Tells what of a cell lies level under what is built there, all of it or strips (MapLevelGround), and whether its wood is
+## cleared. Gives cells whose trees may stand otherwise now, one at least of every chunk with any.
+func build_on(cell: Vector2i, whole: bool, under: PackedFloat32Array, cleared: bool) -> Array[Vector2i]:
 	var i := index_of(cell)
-	var wood := float(wooded[i] != 0 and not cleared)
-	# flat land lies the same whatever stands on it
-	var changed := lands[i].r != wood or level[i] != int(stands) and relief[i] != 0
-	level[i] = int(stands)
-	lands[i].r = wood
-	if changed:
+	var wood := 0.0 if cleared else _wood_round(i) if lands[i].b > 0.5 else float(wooded[i] != 0)
+	var stale: Array[Vector2i] = []
+	if lands[i].r != wood:
+		lands[i].r = wood
 		_lay_round(i)
-	return changed
+		for y in range(-1, 2):
+			for x in range(-1, 2):
+				if has(cell + Vector2i(x, y)):
+					stale.append(cell + Vector2i(x, y))
+	if level[i] == int(whole) and strips.get(cell, PackedFloat32Array()) == under:
+		return stale
+	level[i] = int(whole)
+	if under.is_empty():
+		strips.erase(cell)
+	else:
+		strips[cell] = under
+	shape.settle(i, whole, under)
+	# flat land lies the same whatever stands on it
+	for near in _levelled_by(cell):
+		_dirty[near] = true
+		stale.append(block_of(near).position)
+	return stale
+
+
+## The chunks where the ground rises otherwise once a cell comes to lie level, or no longer does: further for what stands
+## among mountains, before which the view is kept open.
+func _levelled_by(cell: Vector2i) -> Array[Vector2i]:
+	var reach_ := 5 if relief[index_of(cell)] == MOUNTAINS else 3
+	var round_it := Rect2i(cell, Vector2i.ONE).grow(reach_).intersection(Rect2i(first, Vector2i(cols, rows)))
+	var found: Array[Vector2i] = []
+	for y in range(round_it.position.y, round_it.end.y):
+		for x in range(round_it.position.x, round_it.end.x):
+			var chunk := chunk_of(Vector2i(x, y))
+			if cuts[index_of(Vector2i(x, y))] != 0 and chunk not in found:
+				found.append(chunk)
+	return found
 
 
 ## Tells what grows in a cell of land now, by its number, as forests come and go: only where nothing that clears them
@@ -321,12 +376,24 @@ func build_on(cell: Vector2i, stands: bool, cleared: bool) -> bool:
 func plant(cell: Vector2i, vegetation: int) -> bool:
 	var i := index_of(cell)
 	wooded[i] = int(vegetation == WOODED and relief[i] != MOUNTAINS)
-	var own := Color(wooded[i], float(vegetation == DRY_LAND), lands[i].b, 0.0)
+	var own := Color(_wood_round(i) if lands[i].b > 0.5 else float(wooded[i]), float(vegetation == DRY_LAND), lands[i].b, 0.0)
 	if own == lands[i]:
 		return false
 	lands[i] = own
 	_lay_round(i)
+	for k in range(i * sides, (i + 1) * sides):
+		if beside[k] >= 0 and lands[beside[k]].b > 0.5:
+			lands[beside[k]].r = _wood_round(beside[k])
+			_lay_round(beside[k])
 	return true
+
+
+## How much of the land round the cell of a mountain is wood: as much climbs its slopes.
+func _wood_round(i: int) -> float:
+	var sum := 0.0
+	for k in range(i * sides, (i + 1) * sides):
+		sum += float(beside[k] >= 0 and wooded[beside[k]] != 0)
+	return sum / sides
 
 
 ## Lets the water in as far as the quays of a port, or back out once that is gone. Gives whether that changed.
@@ -355,8 +422,11 @@ func run_streets(cell: Vector2i, along: int) -> bool:
 		return false
 	var was := trodden(i)
 	streets[i] = along
-	if _rises(i) or was != trodden(i):
+	shape.run_streets(i, along)
+	if was != trodden(i):
 		_dirty[chunk_of(cell)] = true
+	for near in _levelled_by(cell):
+		_dirty[near] = true
 	return true
 
 
@@ -391,98 +461,30 @@ func beside_streets(i: int, wide: float, shore: float) -> PackedVector2Array:
 	return left
 
 
-## How much of its height the ground of a cell keeps at a spot beside the streets along it.
-func _beside_streets(i: int, off: Vector2) -> float:
-	if streets[i] == 0:
-		return 1.0
-	var room := INF
-	for k in sides:
-		if streets[i] >> k & 1:
-			var way := ways[k].normalized()
-			room = minf(room, ways[k].length() - off.dot(way))
-		if streets[i] >> (sides + k) & 1:
-			var between := (ways[k] + ways[(k + 1) % sides]).normalized() * reach
-			room = minf(room, off.distance_to(between))
-	return smoothstep(LEVEL_BESIDE.x, LEVEL_BESIDE.y, room)
+## Whether any of the ground of a cell may rise.
+func rises(i: int) -> bool:
+	return cuts[i] != 0 and level[i] == 0
 
 
-## Whether the ground rises there; a minor river runs through a level valley between the hills.
-func _rises(i: int) -> bool:
-	return level[i] == 0 and terrain[i] == 0 and (relief[i] == MOUNTAINS or (relief[i] == HILLS and streams[i] == 0))
+## How high the ground stands over the plain at a place, in metres.
+func height(p: Vector2) -> float:
+	return shape.height(p.x, p.y)
 
 
-## How high the ground stands over the plain at a place, in metres, in a cell known to hold it.
-func height(i: int, p: Vector2) -> float:
-	if not _rises(i):
-		return 0.0
-	var off := p - centres[i]
-	if relief[i] == HILLS:
-		return _hill(i, off) * _beside_streets(i, off)
-	for k in sides:
-		var a := corners[k]
-		var b := corners[(k + 1) % sides]
-		var det := a.cross(b)
-		var u := off.cross(b) / det
-		var v := a.cross(off) / det
-		if u >= -1e-4 and v >= -1e-4:
-			var foot_a := _corner_height(i, k)
-			var foot_b := _corner_height(i, (k + 1) % sides)
-			return _craggy(p, peaks[i] * (1.0 - u - v) + foot_a * u + foot_b * v) * _beside_streets(i, off)
-	return 0.0
+## The same of many places at once.
+func heights(places: PackedVector2Array) -> PackedFloat32Array:
+	return shape.heights(places.to_byte_array().to_float32_array())
+
+
+## How the land lies at spots of a cell from its middle, four numbers each: how high it stands, how hilly it is, how much
+## more light its slope catches than the plain, and how far up a mountain it is: 1 at the line above which no tree stands.
+func lies_at(here: Vector2, spots: PackedVector2Array) -> PackedFloat32Array:
+	return shape.lies((Transform2D(0.0, here) * spots).to_byte_array().to_float32_array())
 
 
 ## How high the ground stands at a corner of a cell, or in its middle past the last.
 func up_at(i: int, corner: int) -> float:
-	return height(i, centres[i] + (corners[corner] * 0.999 if corner < sides else Vector2.ZERO))
-
-
-func _hill(i: int, off: Vector2) -> float:
-	return _on_hill(_shape_of_hill(i), off).x
-
-
-## Some hills are long and some round, none reaching past its cell: where one's top is, the way it lies, how far it
-## reaches along that and across, one through the square of each, and how high it is.
-func _shape_of_hill(i: int) -> PackedFloat32Array:
-	var one := _chance(centres[i])
-	var other := _chance(centres[i].orthogonal())
-	var wide := lerpf(20.0, 33.0, other)
-	return PackedFloat32Array([(one - 0.5) * 8.0, (other - 0.5) * 8.0, cos(TAU * one), sin(TAU * one), 1.0 / (33.0 * 33.0), 1.0 / (wide * wide), peaks[i]])
-
-
-## How high a hill is at a spot of its cell, and how steeply it rises there to the east and to the south.
-static func _on_hill(shape: PackedFloat32Array, off: Vector2) -> Vector3:
-	var x := off.x - shape[0]
-	var y := off.y - shape[1]
-	var along := x * shape[2] - y * shape[3]
-	var across := x * shape[3] + y * shape[2]
-	var left := 1.0 - along * along * shape[4] - across * across * shape[5]
-	if left <= 0.0:
-		return Vector3.ZERO
-	var steep := -4.0 * shape[6] * left
-	return Vector3(shape[6] * left * left, steep * (along * shape[4] * shape[2] + across * shape[5] * shape[3]), steep * (across * shape[5] * shape[2] - along * shape[4] * shape[3]))
-
-
-func _craggy(p: Vector2, up: float) -> float:
-	return _crag(_rough.get_noise_2dv(p), up)
-
-
-static func _crag(noise: float, up: float) -> float:
-	return maxf(0.0, up + (noise - 0.1) * minf(up, 24.0) * 0.75)
-
-
-## Mountains stand as high at a corner as those that meet there, and come down to nothing beside other land.
-func _corner_height(i: int, k: int) -> float:
-	var sum := peaks[i]
-	var met := 1
-	for m in range((i * sides + k) * 3, (i * sides + k) * 3 + 3):
-		var other := mates[m]
-		if other < 0:
-			continue
-		if relief[other] != MOUNTAINS or level[other] != 0 or terrain[other] != 0:
-			return 0.0
-		sum += peaks[other]
-		met += 1
-	return 0.72 * sum / met
+	return height(centres[i] + (corners[corner] if corner < sides else Vector2.ZERO)) if cuts[i] != 0 else 0.0
 
 
 ## How much of each land there is at a corner of a cell.
@@ -493,7 +495,39 @@ func corner_lands(i: int, k: int) -> Color:
 		if mates[m] >= 0 and gone[mates[m]] == 0:
 			sum += lands[mates[m]]
 			met += 1.0
-	return sum / met
+	sum /= met
+	if met == 4.0:
+		sum.a = maxf(sum.a, _river_at(cell_of(i) - Vector2i(int(corners[k].x < 0.0), int(corners[k].y < 0.0))))
+	return sum
+
+
+## How much water a river has where four cells meet, the first of them the one up and left, for it to run on there though
+## half of them are land: over a side only one cell wide, or over a corner two cells of water touch by alone, unless
+## something is laid across it. 0 where none does.
+func _river_at(first_of: Vector2i) -> float:
+	var right := first_of + Vector2i(1, 0)
+	var below := first_of + Vector2i(0, 1)
+	var last := first_of + Vector2i.ONE
+	var wet := [_is_wet(first_of), _is_wet(right), _is_wet(below), _is_wet(last)]
+	if wet.count(true) != 2:
+		return 0.0
+	if wet[0] == wet[3]:
+		var corner := centres[index_of(first_of)] + (centres[index_of(last)] - centres[index_of(first_of)]) / 2.0
+		for one: Vector2i in [right, below] if wet[0] else [first_of, last]:
+			var under: PackedFloat32Array = strips.get(one, PackedFloat32Array())
+			for n in range(0, under.size(), 5):
+				var near := Geometry2D.get_closest_point_to_segment(corner, Vector2(under[n], under[n + 1]), Vector2(under[n + 2], under[n + 3]))
+				if near.distance_to(corner) < under[n + 4] + CROSSING:
+					return 0.0
+		return OVER_CORNER
+	# the cells past the other end of the side the two of water share
+	var on := Vector2i(0, -1) if wet[0] and wet[1] else Vector2i(0, 1) if wet[2] and wet[3] else Vector2i(-1, 0) if wet[0] else Vector2i(1, 0)
+	var past: Array = [first_of, right] if on.y < 0 else [below, last] if on.y > 0 else [first_of, below] if on.x < 0 else [right, last]
+	return 0.0 if _is_wet(past[0] + on) or _is_wet(past[1] + on) else OVER_SIDE
+
+
+func _is_wet(cell: Vector2i) -> bool:
+	return has(cell) and terrain[index_of(cell)] != 0
 
 
 ## How squarely the land beside the water at a corner of a cell, or in its middle for less than nothing, stands before the
@@ -524,7 +558,7 @@ func _process(_delta: float) -> void:
 		var key: Vector2i = _next.pop_back()
 		_dirty.erase(key)
 		_laying[key] = true
-		_jobs.start(_lay.bind(key))
+		_jobs.start(_lay.bind(key, shape))
 	for one: Array in _jobs.taken():
 		laid.emit()
 		_laying.erase(one[0])
@@ -572,123 +606,71 @@ func laid_in(part: Rect2) -> Array[Mesh]:
 
 
 ## One chunk's ground, on a thread of its own.
-func _lay(key: Vector2i) -> Array:
-	var verts := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colours := PackedColorArray()
-	var uvs := PackedVector2Array()
-	var heats := PackedVector2Array()
-	var index := PackedInt32Array()
+func _lay(key: Vector2i, by: RefCounted) -> Array:
+	var cells := PackedInt32Array()
+	var own := PackedFloat32Array()
+	var met := PackedFloat32Array()
+	var shade := PackedFloat32Array()
+	var heat := PackedFloat32Array()
+	var before := PackedFloat32Array()
 	var brook := Banks.new()
-	var measured := PackedFloat32Array()
-	var rim := PackedVector2Array()
-	for corner in corners:
-		rim.append(corner * LAPPED)
+	var spots := PackedFloat32Array()
 	for y in range(key.y * CHUNK, mini((key.y + 1) * CHUNK, rows)):
 		for x in range(key.x * CHUNK, mini((key.x + 1) * CHUNK, cols)):
 			var i := y * cols + x
 			for k in sides + 1:
-				measured.append(up_at(i, k))
+				var spot := centres[i] + (corners[k] if k < sides else Vector2.ZERO)
+				spots.append_array([spot.x, spot.y])
 			if gone[i] != 0 and not on_rim(i):
 				continue
-			var own := lands[i]
-			var here := centres[i]
-			var shade := Vector2(trodden(i), float(locked[i]))
-			var cuts := 1
-			if _rises(i):
-				cuts = HILL_CUTS if relief[i] == HILLS else ROCK_CUTS
-			var met := PackedColorArray()
-			var before := PackedFloat32Array()
+			cells.append(i)
+			var mine := lands[i]
+			own.append_array([mine.r, mine.g, mine.b, mine.a])
+			shade.append_array([trodden(i), float(locked[i])])
+			heat.append(warmth[i])
 			for k in sides:
-				met.append(corner_lands(i, k))
+				var at := corner_lands(i, k)
+				met.append_array([at.r, at.g, at.b, at.a])
 				before.append(_before_sun(i, k))
 			before.append(_before_sun(i, -1))
-			if cuts == 1:
-				var from := verts.size()
-				verts.append(Vector3(here.x, 0, here.y))
-				colours.append(own)
-				heats.append(Vector2(warmth[i], before[-1]))
-				for k in sides:
-					verts.append(Vector3(here.x + rim[k].x, 0, here.y + rim[k].y))
-					colours.append(met[k])
-					heats.append(Vector2(warmth[i], before[k]))
-					index.append_array([from, from + 1 + k, from + 1 + (k + 1) % sides])
-				for k in sides + 1:
-					normals.append(Vector3.UP)
-					uvs.append(shade)
-			else:
-				var rocky := relief[i] == MOUNTAINS
-				var hill := PackedFloat32Array() if rocky else _shape_of_hill(i)
-				for k in sides:
-					var a := rim[k]
-					var b := rim[(k + 1) % sides]
-					var from := verts.size()
-					var foot_a := 0.0
-					var foot_b := 0.0
-					if rocky:
-						foot_a = _corner_height(i, k)
-						foot_b = _corner_height(i, (k + 1) % sides)
-					var heights := PackedFloat32Array()
-					for m in cuts + 1:
-						for n in cuts + 1 - m:
-							var u := float(m) / cuts
-							var v := float(n) / cuts
-							var off := a * u + b * v
-							var p := here + off
-							var up := 0.0
-							var rough := 0.0
-							var on_hill := Vector3.ZERO
-							if rocky:
-								rough = _rough.get_noise_2dv(p)
-								up = _crag(rough, peaks[i] * (1.0 - u - v) + foot_a * u + foot_b * v)
-							else:
-								on_hill = _on_hill(hill, off)
-								up = on_hill.x
-							if streets[i] != 0:
-								up *= _beside_streets(i, off)
-							heights.append(up)
-							verts.append(Vector3(p.x, up, p.y))
-							colours.append(own * (1.0 - u - v) + met[k] * u + met[(k + 1) % sides] * v)
-							uvs.append(shade)
-							heats.append(Vector2(warmth[i], before[-1] * (1.0 - u - v) + before[k] * u + before[(k + 1) % sides] * v))
-							var e := 1.5
-							var dx := 0.0
-							var dz := 0.0
-							if streets[i] != 0:
-								dx = (height(i, p + Vector2(e, 0)) - height(i, p - Vector2(e, 0))) / (2.0 * e)
-								dz = (height(i, p + Vector2(0, e)) - height(i, p - Vector2(0, e))) / (2.0 * e)
-							elif rocky:
-								# the slope of the plane between the middle and two corners, and of the crags on it
-								var det := a.cross(b)
-								var rise_a := foot_a - peaks[i]
-								var rise_b := foot_b - peaks[i]
-								var crags := minf(up, 24.0) * 0.75 / e
-								dx = (rise_a * b.y - rise_b * a.y) / det + (_rough.get_noise_2d(p.x + e, p.y) - rough) * crags
-								dz = (rise_b * a.x - rise_a * b.x) / det + (_rough.get_noise_2d(p.x, p.y + e) - rough) * crags
-							else:
-								dx = on_hill.y
-								dz = on_hill.z
-							normals.append(Vector3(-dx, 1.0, -dz).normalized())
-					var row := from
-					for m in cuts:
-						var long := cuts + 1 - m
-						for n in long - 1:
-							index.append_array([row + n, row + long + n, row + n + 1])
-							if n < long - 2:
-								index.append_array([row + n + 1, row + long + n, row + long + n + 1])
-						row += long
 			if streams[i] != 0 and terrain[i] == 0:
 				_run_brook(i, brook)
-	var land: ArrayMesh = null if verts.is_empty() else _mesh(verts, normals, uvs, index, colours, heats)
+	var land: ArrayMesh = null
+	if not cells.is_empty():
+		land = _cut_ground(by.lay({"cells": cells, "own": own, "met": met, "shade": shade, "warmth": heat, "before": before, "lapped": LAPPED}))
 	var brooks: ArrayMesh = null
 	if not brook.verts.is_empty():
 		var up := PackedVector3Array()
 		up.resize(brook.verts.size())
 		up.fill(Vector3.UP)
 		brooks = _mesh(brook.verts, up, brook.uvs, brook.index, brook.colours)
+	var measured: PackedFloat32Array = by.heights(spots)
 	@warning_ignore("integer_division")
 	var tall := measured.size() / (sides + 1) / mini(CHUNK, cols - key.x * CHUNK)
 	return [key, land, brooks, Image.create_from_data(measured.size() / tall, tall, false, Image.FORMAT_RF, measured.to_byte_array())]
+
+
+## The mesh of the ground the core cut, coarser where it is seen from further than its triangles can be told apart.
+static func _cut_ground(cut: Dictionary) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = cut.verts.to_byte_array().to_vector3_array()
+	arrays[Mesh.ARRAY_NORMAL] = cut.normals.to_byte_array().to_vector3_array()
+	arrays[Mesh.ARRAY_COLOR] = cut.colours.to_byte_array().to_color_array()
+	arrays[Mesh.ARRAY_TEX_UV] = cut.uvs.to_byte_array().to_vector2_array()
+	arrays[Mesh.ARRAY_TEX_UV2] = cut.heats.to_byte_array().to_vector2_array()
+	arrays[Mesh.ARRAY_CUSTOM0] = cut.rock.to_byte_array()
+	arrays[Mesh.ARRAY_INDEX] = cut.index
+	var coarser := {}
+	var least: int = cut.index.size()
+	for k in COARSER.size():
+		var index: PackedInt32Array = cut["index_%d" % (k + 1)]
+		if index.size() < least:
+			least = index.size()
+			coarser[COARSER[k]] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], coarser, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
+	return mesh
 
 
 ## The minor rivers of a chunk, a band between the two banks of each.

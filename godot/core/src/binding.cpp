@@ -15,6 +15,7 @@
 #include "others.hpp"
 #include "places/world.hpp"
 #include "tables.hpp"
+#include "uplands.hpp"
 
 namespace {
 
@@ -273,6 +274,7 @@ void write(const Value& value, GDExtensionUninitializedVariantPtr into) {
 struct RailCore {
     std::unique_ptr<rail::Game> game;
     std::unique_ptr<rail::NewGame> beginning;  // a new game while it is made
+    std::unique_ptr<rail::Uplands> ground;     // the ground of the map whoever has this one draws (land.gd), no game's
     bool watched = false;                      // whether questions go to its map while that grows
     // What went wrong before, each said once: a window may ask the same every frame.
     std::set<std::string> told;
@@ -382,6 +384,33 @@ const std::vector<Method>& methods() {
              core.open().advance(given[0].real());
              return {};
          }},
+        // The ground of a map (uplands.hpp), which any thread may ask about once it is raised.
+        {"raise", {"land"}, false, false,
+         [](RailCore& core, const Given& given) -> Value {
+             core.ground = std::make_unique<rail::Uplands>(given[0]);
+             return {};
+         }},
+        {"settle", {"cell", "whole", "strips"}, false, false,
+         [](RailCore& core, const Given& given) -> Value {
+             core.ground->settle(static_cast<int>(given[0].integer()), given[1].truth(), given[2].floats());
+             return {};
+         }},
+        {"run_streets", {"cell", "along"}, false, false,
+         [](RailCore& core, const Given& given) -> Value {
+             core.ground->run_streets(static_cast<int>(given[0].integer()), static_cast<int>(given[1].integer()));
+             return {};
+         }},
+        {"height", {"x", "y"}, false, true,
+         [](RailCore& core, const Given& given) -> Value {
+             return core.ground->height(static_cast<float>(given[0].real()), static_cast<float>(given[1].real()));
+         }},
+        {"heights", {"points"}, false, true,
+         [](RailCore& core, const Given& given) -> Value { return core.ground->heights(given[0].floats()); }},
+        {"lies", {"points"}, false, true,
+         [](RailCore& core, const Given& given) -> Value { return core.ground->lies(given[0].floats()); }},
+        {"cuts", {}, false, true, [](RailCore& core, const Given&) -> Value { return core.ground->cut(); }},
+        {"lay", {"asked"}, false, true,
+         [](RailCore& core, const Given& given) -> Value { return core.ground->lay(given[0]); }},
         {"answer_others", {}, false, false,
          [](RailCore&, const Given&) -> Value {
              rail::answer_others();
