@@ -300,22 +300,41 @@ func things_in(block: Rect2i) -> Dictionary:
 
 ## On squares a building wider than its places stands further in from the street than the core has it, which lays the
 ## plots by the places alone: takes away what of the core's things a building of its cell would stand on, each thing as
-## far round its spot as it is narrow, so that no pond runs under a wall.
+## far round its spot as it is narrow, so that no pond runs under a wall. What lies on a pond's water stays only by a pond
+## that does, whoever took the pond away, and the reeds by one taken away here go with it; reeds grow by brooks too.
 func _keep_off_buildings(things: Dictionary) -> void:
-	for name_: String in things:
+	const POND := "pond"
+	const ON_WATER: Array[String] = ["swans", "ducks", "jetty"]
+	const REEDS := "reeds"
+	const BY_WATER := 12.0
+	var names: Array = things.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return a.begins_with(POND) and not b.begins_with(POND))
+	var dry := PackedVector2Array()
+	var ponds := PackedVector2Array()
+	var near := func(all: PackedVector2Array, spot: Vector2) -> bool:
+		return Array(all).any(func(pond: Vector2) -> bool: return pond.distance_to(spot) < BY_WATER)
+	for name_: String in names:
 		var model: Mesh = StreetModels.mesh(name_)
 		var reach := 0.0
 		if model != null:
 			var box := model.get_aabb()
 			reach = minf(box.size.x, box.size.z) / 2.0
+		var wet: bool = ON_WATER.any(func(kind: String) -> bool: return name_.begins_with(kind))
 		var all: PackedFloat32Array = things[name_]
 		var kept := PackedFloat32Array()
 		for i in range(0, all.size(), 3):
 			var spot := Vector2(all[i], all[i + 1])
 			var cell := Vector2i(floori(spot.x / Core.METRES), floori(spot.y / Core.METRES))
 			var roofs: Array = buildings.roofs.get(cell, [])
-			if not roofs.any(func(roof: Array) -> bool: return (roof[3] as Rect2).grow(reach).has_point(spot)):
-				kept.append_array(all.slice(i, i + 3))
+			if roofs.any(func(roof: Array) -> bool: return (roof[3] as Rect2).grow(reach).has_point(spot)):
+				if name_.begins_with(POND):
+					dry.append(spot)
+				continue
+			if name_.begins_with(POND):
+				ponds.append(spot)
+			if (wet and not near.call(ponds, spot)) or (name_.begins_with(REEDS) and near.call(dry, spot)):
+				continue
+			kept.append_array(all.slice(i, i + 3))
 		things[name_] = kept
 
 
