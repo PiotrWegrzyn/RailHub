@@ -37,6 +37,7 @@ private:
     void line_roads(int cell, Shown& shown) const;
     // On a map of squares: the town as it stands now, and what lies on the plots of one of its cells.
     const streets::SquareTown& blocks();
+    void ground_square(Cell cell, Shown& shown) const;
     void lay_square(Cell cell, Shown& shown) const;
     void line_square(Cell cell, Shown& shown) const;
     bool is_free(Point at, double room) const;
