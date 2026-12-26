@@ -34,6 +34,11 @@ var cell: Variant = null:
 	set(to):
 		cell = to
 		_seen = {}
+## The kind of building there whose lines alone show, or "" for those of all that stands there.
+var kind := "":
+	set(to):
+		kind = to
+		_seen = {}
 var _seen := {}
 var _all := CanvasGroup.new()
 var _lines := MeshInstance2D.new()
@@ -67,7 +72,7 @@ func _process(delta: float) -> void:
 	if seen != _seen:
 		_seen = seen
 		var told: Variant = Core.ask("supply_lines", {"cell": cell})
-		show_lines(told if told != null else [])
+		show_lines([] if told == null else told.filter(func(one: Dictionary) -> bool: return kind == "" or (one.to if one.brings else one.from).kind == kind))
 	if visible:
 		var game: Dictionary = Core.ask("game")
 		if not game.paused and not game.waiting:

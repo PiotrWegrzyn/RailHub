@@ -33,9 +33,12 @@ func _init() -> void:
 	scrolls = false
 
 
-## The window it is a drawer of: the cell's, or the port's.
+## The window it is a drawer of: the cell's, the building's or the port's.
 func _of() -> Control:
-	return stage.window("cell") if stage.window("cell") != null else stage.window("port")
+	for name_: String in ["cell", "building", "port"]:
+		if stage.is_open(name_):
+			return stage.window(name_)
+	return null
 
 
 func place(screen: Vector2, box: Vector2) -> Vector2:
