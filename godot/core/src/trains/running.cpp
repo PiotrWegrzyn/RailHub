@@ -179,7 +179,7 @@ void Trains::run(Train& train, double months, Signals& signals) {
     }
     train.along = allowed;
     if (train.along < train.path->length()) return;
-    train.platform = network_.cell_at(train.path->points.back());
+    train.platform = network_.known_as(network_.cell_at(train.path->points.back()));
     if (train.shed == Shed::GOING) {
         train.came_by.reset();
         train.path = std::make_shared<const Way>(standing_in(network_.grid(), built(), *train.platform, train.stall), train.path->speeds);
@@ -329,7 +329,7 @@ std::optional<int> Trains::free_stall(Cell shed) {
     std::set<int> taken;
     for (const auto& train : trains_)
         if ((train->shed == Shed::GOING || train->shed == Shed::INSIDE) &&
-            (train->platform == shed || (train->path && network_.cell_at(train->path->points.back()) == shed)))
+            (train->platform == shed || (train->path && network_.known_as(network_.cell_at(train->path->points.back())) == shed)))
             taken.insert(train->stall);
     for (const int stall : stalls(stations().shed_level(shed)))
         if (!taken.count(stall)) return stall;
@@ -406,7 +406,7 @@ void Trains::keep_on_track(Train& train, Signals& signals) {
     }
     std::vector<Cell> cells;
     if (train.shed == Shed::GOING)
-        cells = {network_.cell_at(train.path->points.back())};
+        cells = {network_.known_as(network_.cell_at(train.path->points.back()))};
     else
         cells = cells_of(train.stops[train.shed == Shed::LEAVING ? train.leaving_index() : train.bound_index()].cell);
     bool looked = take_quickest(train, signals, cells, true);
@@ -426,7 +426,7 @@ bool Trains::set_off_again(Train& train, Signals& signals, const std::vector<Cel
     for (std::size_t k = 0; k + 1 < path->points.size() && !out; ++k)
         if (outside(*path, k)) out = path->ends()[k];
     if (!out || train.along - train.length() >= *out - SAME_PLACE) return false;
-    const WayPtr way = network_.route(network_.cell_at(path->points.front()), train.stops[train.bound_index()].cell, runs_on(*train.engine));
+    const WayPtr way = network_.route(network_.known_as(network_.cell_at(path->points.front())), train.stops[train.bound_index()].cell, runs_on(*train.engine));
     if (!way) return false;
     train.path.reset();
     signals.leave(train);
@@ -442,7 +442,7 @@ bool Trains::set_off_again(Train& train, Signals& signals, const std::vector<Cel
 // station it is bound for.
 bool Trains::still_laid(const Train& train) {
     const Way& way = *train.path;
-    if (!built().main_station(network_.cell_at(way.points.back()))) return false;
+    if (!built().main_station(network_.known_as(network_.cell_at(way.points.back())))) return false;
     for (std::size_t k = 1; k + 1 < way.points.size(); ++k) {
         if (way.ends()[k + 1] < train.along) continue;
         const Cell cell = network_.cell_at(way.points[k]);
@@ -483,8 +483,8 @@ void Trains::reroute(Train& train, Signals& signals) {
     const std::size_t at = *held;
     const WayPtr path = train.path;
     const std::vector<Cell> cells = cells_of(train.stops[train.bound_index()].cell);
-    const Cell bound = network_.cell_at(path->points.back());
-    const auto among = [&](Cell cell) { return std::find(cells.begin(), cells.end(), cell) != cells.end(); };
+    const Cell bound = network_.known_as(network_.cell_at(path->points.back()));
+    const auto among = [&](Cell cell) { return std::find(cells.begin(), cells.end(), network_.known_as(cell)) != cells.end(); };
     if (!among(bound)) return;
     const Cell after = train.stops[(static_cast<std::size_t>(train.heading) + 1) % train.stops.size()].cell;
     const Grid& grid = network_.grid();
@@ -585,7 +585,7 @@ bool Trains::take_quickest(Train& train, Signals& signals, const std::vector<Cel
         train.stranded = true;
         return true;
     }
-    if (!best || (!lost && best_target == network_.cell_at(points.back()))) return true;
+    if (!best || (!lost && best_target == network_.known_as(network_.cell_at(points.back())))) return true;
     train.stranded = false;
     train.path = spliced(*path, at, network_.speed_in(cell), *best);
     if (lost)
@@ -629,7 +629,7 @@ int Trains::blocked_along(const Train& train, const Signals& signals, const std:
     int count = 0;
     for (std::size_t k = 1; k + 1 < points.size(); ++k) {
         const Cell cell = network_.cell_at(points[k]);
-        if (std::find(skip.begin(), skip.end(), cell) != skip.end() || distance(points[k], grid.centre(cell)) > SAME_PLACE) continue;
+        if (std::find(skip.begin(), skip.end(), network_.known_as(cell)) != skip.end() || distance(points[k], grid.centre(cell)) > SAME_PLACE) continue;
         count += signals.blocked(train, grid.flat(cell), {mark_of(points[k - 1]), mark_of(points[k + 1])});
     }
     return count;
@@ -639,7 +639,7 @@ double Trains::way_months(const Engine& engine, Cell here, Cell there) {
     const WayPtr way = network_.route(here, there, runs_on(engine));
     double cells = 0.0;
     if (!way) {
-        cells = distance(network_.grid().centre(here), network_.grid().centre(there));
+        cells = distance(network_.middle(here), network_.middle(there));
     } else {
         Sum slowed;
         for (std::size_t k = 1; k < way->points.size() && k <= way->speeds.size(); ++k) {

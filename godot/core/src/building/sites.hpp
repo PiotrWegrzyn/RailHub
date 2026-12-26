@@ -45,4 +45,22 @@ std::set<Cell> add_facility(Constructions& built, const Grid& grid, Room& room, 
 std::optional<std::set<Cell>> move_station(Constructions& built, const Land& land, Room& room, Cell from, Cell to,
                                            std::optional<Ends> ends);
 
+// On squares, where the railway lies on small squares of its own (Constructions::rails), a station is put on one of
+// those: the one its trains stop in, with straight track under its platform on both sides of it. It belongs to the
+// cell of the map that small square is part of, one station to a cell, and takes the places of the cells its
+// platform and the small squares beside it are part of. Here `built` and `land` are the buildings' own.
+
+// Why a station whose trains stop in this small square can't lie there this way, with no full stop; `moving` is the
+// station that would move there, which is not in its own way.
+Problem stop_problem(const Constructions& built, const Land& land, Cell stop, Ends ends,
+                     std::optional<Cell> moving = std::nullopt);
+// The buildings that make room for it, or nothing where one of them can't be moved.
+std::optional<Buildings> stop_site(const Constructions& built, Cell stop, Ends ends);
+// Puts it up; the cell it is the station of, or nothing where it can't go.
+std::optional<Cell> build_stop(Constructions& built, const Land& land, Room& room, Cell stop, Ends ends);
+// Takes the station of a cell down, leaving plain track where its trains stopped.
+void remove_stop(Constructions& built, Cell station);
+// Moves the station of a cell to another small square; the cell it is the station of then.
+std::optional<Cell> move_stop(Constructions& built, const Land& land, Room& room, Cell from, Cell stop, Ends ends);
+
 }  // namespace rail

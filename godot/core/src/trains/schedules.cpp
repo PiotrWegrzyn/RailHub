@@ -408,9 +408,9 @@ std::optional<std::vector<Cell>> Schedules::refuel_chain(Cell start, Cell end, d
             return chain;
         }
         if (Cost(hops, length) > best.at(here)) continue;
-        const Point centre = network.grid().centre(here);
+        const Point centre = network.middle(here);
         for (const Cell other : stations) {
-            if (other == here || distance(centre, network.grid().centre(other)) > reach + 1) continue;
+            if (other == here || distance(centre, network.middle(other)) > reach + 1) continue;
             const auto leg = network.route_length(here, other);
             if (!leg || whole(*leg) > reach) continue;
             const Cost cost = {hops + 1, length + *leg};

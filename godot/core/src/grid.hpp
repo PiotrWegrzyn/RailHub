@@ -105,6 +105,17 @@ public:
     virtual std::vector<Point> place_points() const = 0;
     virtual double place_size() const = 0;
 
+    // The grid track is laid on where that is not this one: on squares one of small squares, so many to a cell's
+    // side, of which the first of every cell lies across its western and northern edge, under the street there, and
+    // the six after it across its block, two to a place. Positions on it are in the cells of this grid.
+    virtual std::shared_ptr<const Grid> finer() const { return nullptr; }
+    // How many cells of this grid go into the side of a cell of the map: more than one on such a finer grid.
+    virtual int fine() const { return 1; }
+    // On a finer grid: the cell of the map a small square belongs to, and which of that cell's places it is part of,
+    // or -1 on a street. On any other grid the cell itself, part of no place.
+    virtual Cell home(Cell cell) const { return cell; }
+    virtual int place_of(Cell) const { return -1; }
+
     // One unit vector for each edge, straight across it to the neighbour's centre.
     const std::vector<Point>& edge_normals() const { return ways().normals; }
 
@@ -138,7 +149,9 @@ protected:
     virtual std::span<const Cell> steps_of(int row) const = 0;
     virtual std::span<const Cell> around_steps(int row) const { return steps_of(row); }
     virtual std::vector<Near> find_within(Cell cell, int steps) const;
-    static Ways worked_out(const Grid& grid, std::vector<Point> normals, double corner_share, bool only_upright);
+    // `unit` is how far apart the middles of neighbouring cells lie.
+    static Ways worked_out(const Grid& grid, std::vector<Point> normals, double corner_share, bool only_upright,
+                           double unit = 1.0);
 
     int rows_;
     int cols_;

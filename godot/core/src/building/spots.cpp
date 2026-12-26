@@ -129,13 +129,15 @@ std::vector<Taken> laid_in_places(const Constructions& built, const Land& land, 
     const std::vector<Construction>& standing = built.at(cell);
     std::vector<Taken> found(standing.size());
     const int places = grid.places();
-    const std::vector<int> under = grid.places_under(built.track_points_at(cell));
+    const std::vector<int> under = built.places_under(cell);
     std::vector<int> hard(static_cast<std::size_t>(places), 0);
     for (const int place : under) hard[static_cast<std::size_t>(place)] += places;
+    // A minor river runs from the middle place out through the one by the side it leaves the cell at.
+    static constexpr int MIDDLE = 4, BY_SIDE[] = {5, 1, 3, 7};
     const int links = land.stream[static_cast<std::size_t>(grid.flat(cell))];
     for (int edge = 0; edge < static_cast<int>(grid.edge_normals().size()); ++edge)
         if (links >> edge & 1)
-            for (const int place : grid.places_under({2 * edge})) hard[static_cast<std::size_t>(place)] += RIVER_PAST;
+            for (const int place : {MIDDLE, BY_SIDE[edge]}) hard[static_cast<std::size_t>(place)] += RIVER_PAST;
     std::set<int> taken;
     const auto turn = static_cast<std::size_t>(cell.row * 7 + cell.col * 13);
     const auto take = [&](std::size_t i, int space) {

@@ -101,7 +101,7 @@ void Works::enter_building(Api& api) {
         found.set("way", listed(route->cells, [](Cell one) { return one; }));
         found.set("pieces", listed(route->pieces, [this](const Route::Piece& one) {
                       Value piece = as_value(one.track);
-                      piece.dict().set("laid", stands(game_.built, one.track));
+                      piece.dict().set("laid", stands(game_.built.rails(), one.track));
                       return piece;
                   }));
         List turns;
@@ -112,14 +112,15 @@ void Works::enter_building(Api& api) {
     });
     api.question("station_quote", [this, told](const Args& args) -> Value {
         const Cell cell = args.cell("cell");
-        Dict found = told(station_quote(cell));
-        found.set("ends", as_ends(station_way(game_.built, game_.land.grid(), cell)));
+        const std::optional<Cell> moving = args.has("station") ? std::optional(args.cell("station")) : std::nullopt;
+        Dict found = told(station_quote(cell, ends_of(args), moving));
+        found.set("ends", as_ends(station_lies(cell)));
         return found;
     });
     api.question("platform_quote", [this, told](const Args& args) -> Value {
         const Cell cell = args.cell("cell");
         Dict found = told(platform_quote(cell));
-        found.set("ends", as_ends(station_way(game_.built, game_.land.grid(), cell)));
+        found.set("ends", as_ends(station_lies(cell)));
         return found;
     });
     api.question("facility_quote", [this, told](const Args& args) -> Value {
@@ -130,19 +131,30 @@ void Works::enter_building(Api& api) {
         found.set("facility_price", facility_costs(facility));
         found.set("affordable",
                   quote.price && game_.module<Money>().can_afford(*quote.price + facility_costs(facility)));
-        found.set("ends", as_ends(station_way(game_.built, game_.land.grid(), cell)));
+        found.set("ends", as_ends(apart() ? Ends{0, game_.land.grid().opposite(0)} : station_lies(cell)));
         return found;
     });
     api.question("contents", [this](const Args& args) -> Value {
         const Cell cell = args.cell("cell");
         std::vector<std::pair<std::string, int>> counts;
-        for (const Construction& one : game_.built.at(cell)) {
-            const std::string name = words_for(one, game_.built);
+        const auto count = [&](const std::string& name) {
             const auto found = std::ranges::find(counts, name, &std::pair<std::string, int>::first);
             if (found == counts.end())
                 counts.emplace_back(name, 1);
             else
                 ++found->second;
+        };
+        for (const Construction& one : game_.built.at(cell)) count(words_for(one, game_.built));
+        // The track of a railway on small squares, in the kinds of it that lie in the cell.
+        if (apart()) {
+            const Constructions& rails = game_.built.rails();
+            const Grid& grid = rails.land().grid();
+            std::set<std::string> kinds;
+            for (int down = 0; down < grid.fine(); ++down)
+                for (int across = 0; across < grid.fine(); ++across)
+                    for (const Track& piece : rails.track_at({cell.row * grid.fine() + down, cell.col * grid.fine() + across}))
+                        kinds.insert(words_for(piece, rails));
+            for (const std::string& kind : kinds) count(kind);
         }
         const Kinds& kinds = game_.module<Trade>().kinds();
         Dict bonus;
@@ -158,8 +170,12 @@ void Works::enter_building(Api& api) {
                     {"room", game_.built.space_left(cell)},
                     {"bonus", std::move(bonus)}};
     });
-    api.question("bulldoze_quote",
-                 [this, told](const Args& args) -> Value { return told(clearing_quote(args.cell("cell"), only_of(args))); });
+    const auto small_of = [](const Args& args) {
+        return args.has("small") ? std::optional(args.cell("small")) : std::nullopt;
+    };
+    api.question("bulldoze_quote", [this, told, small_of](const Args& args) -> Value {
+        return told(clearing_quote(args.cell("cell"), only_of(args), small_of(args)));
+    });
 
     api.action("build_station", [this](const Args& args) { return build_station(args.cell("cell"), ends_of(args)); });
     api.action("move_station", [this](const Args& args) {
@@ -175,7 +191,9 @@ void Works::enter_building(Api& api) {
     api.action("lay_track", [this](const Args& args) {
         return lay_track(args.cell("from"), args.cell("to"), wish_of(args));
     });
-    api.action("bulldoze", [this](const Args& args) { return bulldoze(args.cell("cell"), only_of(args)); });
+    api.action("bulldoze", [this, small_of](const Args& args) {
+        return bulldoze(args.cell("cell"), only_of(args), small_of(args));
+    });
 }
 
 }  // namespace rail

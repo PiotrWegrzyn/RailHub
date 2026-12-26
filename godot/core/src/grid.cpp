@@ -121,42 +121,62 @@ class SquareGrid final : public Grid {
 public:
     static constexpr int SIDE = 3, SMALL = 7, MIDDLE = 4;
 
-    SquareGrid(int rows, int cols, double km) : Grid(rows, cols, km) {}
+    // With `fine` above one it is the grid of small squares of a map of squares, so many to a cell's side.
+    SquareGrid(int rows, int cols, double km, int fine = 1) : Grid(rows, cols, km), fine_(fine), unit_(1.0 / fine) {}
 
     static std::shared_ptr<const Grid> covering(double width, double height, double km) {
         return std::make_shared<SquareGrid>(at_least_one(height), at_least_one(width), km);
     }
 
     std::string_view kind() const override { return "square"; }
-    Point size() const override { return {static_cast<double>(cols_), static_cast<double>(rows_)}; }
-    Point centre(Cell cell) const override { return {cell.col + 0.5, cell.row + 0.5}; }
-    double row_step() const override { return 1.0; }
+    Point size() const override { return {cols_ * unit_, rows_ * unit_}; }
+    Point centre(Cell cell) const override {
+        return {(cell.col + shift()) * unit_, (cell.row + shift()) * unit_};
+    }
+    double row_step() const override { return unit_; }
     Cell cell_at(double x, double y) const override {
-        return {static_cast<int>(std::floor(y)), static_cast<int>(std::floor(x))};
+        if (fine_ == 1) return {static_cast<int>(std::floor(y)), static_cast<int>(std::floor(x))};
+        return {static_cast<int>(std::floor(y * fine_ + 0.5)), static_cast<int>(std::floor(x * fine_ + 0.5))};
     }
     int steps_between(Cell one, Cell other) const override { return ring(other.row - one.row, other.col - one.col); }
     std::vector<Point> corners(Cell cell) const override {
-        const double x = cell.col, y = cell.row;
-        return {{x, y}, {x + 1, y}, {x + 1, y + 1}, {x, y + 1}};
+        const Point middle = centre(cell);
+        const double half = unit_ / 2;
+        return {{middle.x - half, middle.y - half}, {middle.x + half, middle.y - half}, {middle.x + half, middle.y + half},
+                {middle.x - half, middle.y + half}};
+    }
+
+    std::shared_ptr<const Grid> finer() const override {
+        if (fine_ > 1) return nullptr;
+        const std::lock_guard lock(made_);
+        if (finer_ == nullptr) finer_ = std::make_shared<SquareGrid>(rows_ * SMALL, cols_ * SMALL, km_per_cell_, SMALL);
+        return finer_;
+    }
+    int fine() const override { return fine_; }
+    Cell home(Cell cell) const override {
+        if (fine_ == 1) return cell;
+        const auto whole = [&](int at) { return at >= 0 ? at / fine_ : -((-at + fine_ - 1) / fine_); };
+        return {whole(cell.row), whole(cell.col)};
+    }
+    int place_of(Cell cell) const override {
+        if (fine_ == 1) return -1;
+        const Cell in = home(cell);
+        const int down = cell.row - in.row * fine_, across = cell.col - in.col * fine_;
+        return down == 0 || across == 0 ? -1 : (down - 1) / 2 * SIDE + (across - 1) / 2;
     }
 
     // A cell is seven small squares across: half of one along each side for the street it shares with its neighbour,
     // and a block of six by six between them, which is three rows of three places of two by two. Track is one small
     // square wide, or two when it is quadruple, and runs through the middle row or column of places, which it takes
     // whatever its width.
-    int places() const override { return SIDE * SIDE; }
-    // Track runs from the place by the side or corner it comes in at through the middle one to the place it leaves by.
-    std::vector<int> places_under(const std::set<int>& points) const override {
-        static constexpr int BY_POINT[] = {5, 2, 1, 0, 3, 6, 7, 8};
-        if (points.empty()) return {};
-        std::vector<int> found = {MIDDLE};
-        for (const int point : points) found.push_back(BY_POINT[point]);
-        return found;
-    }
-    int track_places(int, const std::set<int>& points) const override { return static_cast<int>(places_under(points).size()); }
+    int places() const override { return fine_ > 1 ? 0 : SIDE * SIDE; }
+    // The railway lies on the small squares, and what places it takes is worked out from those (Constructions).
+    std::vector<int> places_under(const std::set<int>&) const override { return {}; }
+    int track_places(int, const std::set<int>&) const override { return 0; }
     // Three in a row lie along the north or the south side, or the middle, or stand along the west or the east one; two
     // lie or stand side by side; one stands by a street before the middle of the block.
     std::vector<Run> runs_of(int places) const override {
+        if (fine_ > 1) return {};
         if (places == SIDE)
             return {{"lying", {0, 1, 2}, 0}, {"lying", {6, 7, 8}, 0}, {"standing", {0, 3, 6}, 1}, {"standing", {2, 5, 8}, 1},
                     {"lying", {3, 4, 5}, 2}, {"standing", {1, 4, 7}, 3}};
@@ -185,8 +205,12 @@ public:
 
 protected:
     const Ways& ways() const override {
-        static const Ways found = worked_out(*this, {{1, 0}, {0, -1}, {-1, 0}, {0, 1}}, 0.5, false);
-        return found;
+        if (fine_ == 1) {
+            static const Ways whole = worked_out(*this, {{1, 0}, {0, -1}, {-1, 0}, {0, 1}}, 0.5, false);
+            return whole;
+        }
+        static const Ways small = worked_out(*this, {{1, 0}, {0, -1}, {-1, 0}, {0, 1}}, 0.5, false, unit_);
+        return small;
     }
 
     std::span<const Cell> steps_of(int) const override {
@@ -217,6 +241,14 @@ protected:
     }
 
 private:
+    // The middle of a cell lies half a cell in from its corner; a small square's lies on the corner its numbers give.
+    double shift() const { return fine_ > 1 ? 0.0 : 0.5; }
+
+    int fine_;
+    double unit_;
+    mutable std::mutex made_;
+    mutable std::shared_ptr<const Grid> finer_;
+
     // How far apart the middles of two cells are, so many rows and columns from each other, to the nearest whole cell.
     static int ring(int down, int across) {
         const int twice = 4 * (down * down + across * across);
@@ -248,11 +280,13 @@ Value Grid::start() const {
     return Dict{{"kind", kind()}, {"rows", rows_}, {"cols", cols_}, {"km_per_cell", km_per_cell_}};
 }
 
-Grid::Ways Grid::worked_out(const Grid& grid, std::vector<Point> normals, double corner_share, bool only_upright) {
+Grid::Ways Grid::worked_out(const Grid& grid, std::vector<Point> normals, double corner_share, bool only_upright,
+                            double unit) {
     Ways found;
     const std::size_t edges = normals.size();
     for (std::size_t i = 0; i < edges; ++i) {
-        const Point here = normals[i], next = normals[(i + 1) % edges];
+        const Point here = {normals[i].x * unit, normals[i].y * unit};
+        const Point next = {normals[(i + 1) % edges].x * unit, normals[(i + 1) % edges].y * unit};
         const Point beyond = {here.x + next.x, here.y + next.y};
         found.steps.push_back(here);
         found.steps.push_back(beyond);

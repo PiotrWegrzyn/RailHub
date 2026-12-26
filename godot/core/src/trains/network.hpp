@@ -26,9 +26,12 @@ struct Runs {
 };
 inline Runs runs_on(const Engine& engine) { return {engine.electric(), engine.maglev()}; }
 
+// It runs on the railway's own land and cells (Land::rails, Constructions::rails), which on squares are small squares:
+// there every cell here is one of those, but for the stations ways run between, which are known by the cell of the
+// map they are the station of, as everywhere else.
 class Network {
 public:
-    Network(const Land& land, const Constructions& built) : land_(land), built_(built) {}
+    Network(const Land& land, const Constructions& built) : land_(land.rails()), built_(built.rails()) {}
     Network(const Network&) = delete;
     Network& operator=(const Network&) = delete;
 
@@ -64,6 +67,11 @@ public:
     // Whether a point on the map lies in a station or an engine shed.
     bool in_stop(Point point);
     Cell cell_at(Point point) const { return grid().cell_at(point.x, point.y); }
+    // The cell of track trains stop in at a station, and where its middle lies; a cell that is no station is its own.
+    Cell stop(Cell station) const { return built_.stop_of(station).value_or(station); }
+    Point middle(Cell station) const { return grid().centre(stop(station)); }
+    // What a cell of track is known by: where trains stop in it, the station, else the cell itself.
+    Cell known_as(Cell cell) const { return built_.station_over(cell).value_or(cell); }
 
 private:
     static constexpr int NOWHERE = -1;   // no entry point: a train that starts in the cell

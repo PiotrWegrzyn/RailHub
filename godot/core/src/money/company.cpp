@@ -195,7 +195,10 @@ CompanyValue Company::value() const {
     static const double SHARE = table("company", "BOOK_SHARE").real();
     const Constructions& built = game_.built;
     if (track_at_ != built.railway_version()) {
-        track_cost_ = sum_of(built.track(), [&](const Track& one) { return track_price(one, game_.land.ground(one.cell)); });
+        const Land& land = game_.land.rails();
+        track_cost_ = sum_of(built.rails().track(), [&](const Track& one) {
+            return track_price(one, land.ground(one.cell), land.grid().fine());
+        });
         track_at_ = built.railway_version();
     }
     CompanyValue found;

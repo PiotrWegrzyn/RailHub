@@ -37,10 +37,11 @@ bool allows(const Line& line, const Constructions& built, const Grid& grid, Cell
 
 }  // namespace
 
-std::set<Cell> Room::move_aside(Cell cell, int units, const std::set<Cell>& keep_clear, const std::set<int>* points) {
+std::set<Cell> Room::move_aside(Cell cell, int units, const std::set<Cell>& keep_clear, const std::set<int>* points,
+                                const unsigned* under) {
     Dice dice(cell);
     std::set<Cell> changed;
-    for (const Building& one : blocked_by_track(built_, cell, points)) changed.merge(move(one, dice, keep_clear));
+    for (const Building& one : blocked_by_track(built_, cell, points, under)) changed.merge(move(one, dice, keep_clear));
     while (built_.space_left(cell) < units) {
         const Buildings here = leaving_order(built_.buildings_at(cell));
         if (here.empty()) break;

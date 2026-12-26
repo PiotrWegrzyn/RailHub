@@ -96,10 +96,12 @@ void Game::enter() {
                     {"waiting", waiting()}};
     });
     api.question("versions", [this](const Args&) -> Value {
-        return Dict{{"land", land.version},
-                    {"built", built.version()},
-                    {"railway", built.railway_version()},
-                    {"months", clock.months - static_cast<int>(due_.size())}};
+        Dict found{{"land", land.version},
+                   {"built", built.version()},
+                   {"railway", built.railway_version()},
+                   {"months", clock.months - static_cast<int>(due_.size())}};
+        if (built.apart()) found.set("rails", built.rails().version());
+        return found;
     });
     api.question("land", [this](const Args&) { return drawn(land); });
     api.question("cell_at", [this](const Args& args) -> Value {

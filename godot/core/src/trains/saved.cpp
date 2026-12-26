@@ -257,6 +257,10 @@ void Trains::moved(Dict& saved, const Move& move) const {
         List& claims = train["claims"].list();
         for (std::size_t c = 0; c < claims.size(); ++c) {
             const Pass& pass = now.claims[c].pass;
+            // Track held lies on the railway's own cells: on squares small ones, which move so many times as far.
+            const Cell held = network_.grid().cell(pass.cell);
+            const int fine = network_.grid().fine();
+            claims[c].list()[0] = Cell{held.row + move.rows * fine, held.col + move.cols * fine};
             claims[c].list()[1] = as_value(move.point(unrounded(pass.entry, now)));
             claims[c].list()[2] = as_value(move.point(unrounded(pass.exit, now)));
         }

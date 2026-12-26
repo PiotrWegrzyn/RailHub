@@ -36,8 +36,8 @@ double coupling() {
 }  // namespace
 
 Shown::Shown(Trains& trains)
-    : trains_(trains), rails_(trains.built(), trains.game().land, false),
-      guideways_(trains.built(), trains.game().land, true) {}
+    : trains_(trains), rails_(trains.built().rails(), trains.game().land.rails(), false),
+      guideways_(trains.built().rails(), trains.game().land.rails(), true) {}
 
 void Shown::forget(const Train& train) {
     rails_.forget(train);

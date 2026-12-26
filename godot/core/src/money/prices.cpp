@@ -37,16 +37,17 @@ double storage_price(int upgrades, int era) {
 
 int guideway_beams(const Track& piece) { return piece.guideway ? static_cast<int>(*piece.guideway) : 0; }
 
-double track_price(const Track& piece, const Ground& ground) {
+double track_price(const Track& piece, const Ground& ground, int fine) {
     const double laid = number("TRACK_PRICE") + (piece.electric ? number("WIRES_PRICE") : 0.0);
     const double factor = track_rules_for(ground, piece.bed, piece.bridge).price_factor;
     const double guideway = number("MAGLEV_TRACK_PRICE") * guideway_beams(piece);
-    return laid * factor * by_width("TRACK_WIDTH_FACTORS", piece.width) + guideway;
+    const double whole = laid * factor * by_width("TRACK_WIDTH_FACTORS", piece.width) + guideway;
+    return fine == 1 ? whole : whole / fine;
 }
 
 double station_upkeep(int level, int era) { return number("STATION_UPKEEP_SHARE") * level_price(level, era) / 12; }
 
-double track_upkeep(const std::vector<Track>& pieces) {
+double track_upkeep(const std::vector<Track>& pieces, int fine) {
     static const double plain = number("TRACK_UPKEEP");
     static const double wires = number("ELECTRIC_TRACK_UPKEEP");
     static const double maglev = number("MAGLEV_TRACK_UPKEEP");
@@ -65,7 +66,7 @@ double track_upkeep(const std::vector<Track>& pieces) {
     }
     double sum = 0.0;
     for (const auto& [cell, upkeep] : dearest) sum += upkeep;
-    return sum;
+    return fine == 1 ? sum : sum / fine;
 }
 
 double crew_wage(int era) {

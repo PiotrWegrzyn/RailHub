@@ -148,7 +148,7 @@ void Trade::month(const Turn& turn) {
     const Stations& places = game_.module<Works>().stations();
     const int era = game_.module<Boards>().wagons();
     money.spend(sum_of(game_.built.stations(), [&](Cell one) { return places.upkeep(one, era); }), "station upkeep");
-    money.spend(track_upkeep(game_.built.track()), "track upkeep");
+    money.spend(track_upkeep(game_.built.rails().track(), game_.land.rails().grid().fine()), "track upkeep");
     money.spend(game_.module<Trains>().crew_wages(), "crew wages");
     for (const auto part : {&StationMonth::owned_brought, &StationMonth::owned_reserved})
         for (const StationMonth& one : stations)

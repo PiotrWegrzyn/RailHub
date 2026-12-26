@@ -24,11 +24,14 @@ int cooling_year(int year);  // the first from this one on that anger cools in
 
 // The smallest first, as buildings leave a cell to make room.
 Buildings leaving_order(Buildings buildings);
-// Those taking half the cell that track leaving it by these points leaves no half to stand on.
-Buildings blocked_by_track(const Constructions& built, Cell cell, const std::set<int>* points);
+// Those taking half the cell that track leaving it by these points leaves no half to stand on; on squares, where the
+// railway lies apart, those taking a row of three places that a railway on the places `under` leaves no row for.
+Buildings blocked_by_track(const Constructions& built, Cell cell, const std::set<int>* points,
+                           const unsigned* under = nullptr);
 // The buildings that must leave for so much room, in the order they go, and for track leaving by
-// `points`; nothing where one of them can't be moved.
-std::optional<Buildings> clearing(const Constructions& built, Cell cell, int units, const std::set<int>* points = nullptr);
+// `points` or lying on the places `under`; nothing where one of them can't be moved.
+std::optional<Buildings> clearing(const Constructions& built, Cell cell, int units, const std::set<int>* points = nullptr,
+                                  const unsigned* under = nullptr);
 // Every building in the cell, for a station: its track gives way for free.
 std::optional<Buildings> station_site(const Constructions& built, Cell cell);
 

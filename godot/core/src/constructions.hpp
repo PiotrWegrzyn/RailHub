@@ -5,6 +5,7 @@
 #include <array>
 #include <deque>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -46,12 +47,20 @@ Track guideway_of(const Track& piece);
 // Fills its whole cell; other track joins it only at the two ends of its own, which runs straight
 // through. A station raised high enough has more platforms in cells beside it, each a Station with
 // `main` the cell of the one it belongs to.
+//
+// On squares, where the railway lies on small squares of its own (Constructions::rails), a station is kept twice: on
+// the railway as the small square trains stop in, and among the buildings as the station of the cell that square
+// belongs to, which is what the rules know it by, with `stop` that small square.
 struct Station {
     Cell cell;
     std::optional<Ends> ends;
     std::optional<Cell> main;
+    std::optional<Cell> stop;
     bool operator==(const Station&) const = default;
 };
+
+// How many small squares of straight track a station has on each side of the one trains stop in, under its platform.
+constexpr int PLATFORM_SQUARES = 3;
 
 // A facility put up in a cell beside its station; an engine shed has track of its own through it.
 struct Annex {
@@ -98,6 +107,8 @@ struct Half {
 };
 // The halves no track leaving the cell by these points runs into.
 std::vector<Half> clear_halves(const Grid& grid, const std::set<int>& points);
+// On squares: the rows of three places none of which lies under the railway, a bit for each place that does.
+std::vector<Half> clear_rows(const Grid& grid, unsigned under);
 // Why nothing can be built on land the player has not bought.
 const std::string& locked_words();
 
@@ -111,6 +122,32 @@ class Constructions {
 public:
     Constructions(const Land& land, const Value& start);
     Value start() const;
+
+    const Land& land() const { return land_; }
+    // The railway: track, the squares trains stop in and what else trains run on. On hexagons that is all kept here
+    // with the buildings; on squares it is kept apart, on the grid of small squares (Land::rails), and takes room
+    // among the buildings by the places its small squares are part of.
+    Constructions& rails() { return rails_.held == nullptr ? *this : lying(); }
+    const Constructions& rails() const { return rails_.held == nullptr ? *this : lying(); }
+    // What the railway lies on, where it is kept apart: the buildings. Else this.
+    Constructions& ground() { return ground_.at == nullptr ? *this : *ground_.at; }
+    const Constructions& ground() const { return ground_.at == nullptr ? *this : *ground_.at; }
+    bool apart() const { return rails_.held != nullptr || ground_.at != nullptr; }
+
+    // Where the railway is kept apart: the places of a cell that lie under it, a bit for each, and the same as a list.
+    unsigned under_rails(Cell cell) const { return under_rails_.empty() ? 0u : under_rails_[flat(cell)]; }
+    std::vector<int> places_under(Cell cell) const;
+    // Asked of the railway: the places something of it lies on, or would, by the cell they are part of.
+    std::map<Cell, unsigned> footing(const Construction& one) const;
+    // The small square trains stop in at a station, which is the station's own cell where the railway is not kept
+    // apart, and the station a small square is the stop of.
+    std::optional<Cell> stop_of(Cell station) const;
+    std::optional<Cell> station_over(Cell stop) const;
+    // Asked of a railway on small squares: the small square trains stop in at the station whose platform this one
+    // lies under, which that one itself does too. Track runs only straight along a platform and joins it at its ends.
+    std::optional<Cell> platform_at(Cell cell) const;
+    // The small squares under the platform of a station whose trains stop in one, that one first.
+    std::vector<Cell> platform_squares(Cell stop, Ends ends) const;
 
     // Each cell with something built in it, in the order the first thing there went up: rules that
     // go through all of the map go this way.
@@ -145,7 +182,9 @@ public:
     bool is_flyover(const Track& track) const;
 
     std::vector<Building> buildings_at(Cell cell) const;
-    std::vector<Half> clear_halves(Cell cell) const { return clear_halves(track_points_at(cell)); }
+    std::vector<Half> clear_halves(Cell cell) const {
+        return under_rails_.empty() ? clear_halves(track_points_at(cell)) : clear_rows(land_.grid(), under_rails(cell));
+    }
     // The halves of a cell that track leaving it by these points would not run into.
     std::vector<Half> clear_halves(const std::set<int>& points) const { return rail::clear_halves(land_.grid(), points); }
 
@@ -192,6 +231,24 @@ public:
 private:
     using Log = std::deque<Change>;
 
+    // The railway kept apart, copied whole with what it lies on.
+    struct Apart {
+        Apart() = default;
+        Apart(const Apart& other);
+        Apart(Apart&&) noexcept = default;
+        std::unique_ptr<Constructions> held;
+    };
+    // What a railway kept apart lies on; a copy is told anew by what holds it.
+    struct Under {
+        Under() = default;
+        Under(const Under&) {}
+        Constructions* at = nullptr;
+    };
+
+    Constructions(const Land& land, const Value& start, Constructions* ground);
+    Constructions& lying() const;
+    // Something of the railway kept apart went up or came down: works out again what places it takes.
+    void relaid(const Constructions& rails, const Construction& one);
     std::size_t flat(Cell cell) const { return static_cast<std::size_t>(land_.grid().flat(cell)); }
     void put(const Construction& one);
     void note(const Construction& one, int change);
@@ -216,6 +273,10 @@ private:
     std::map<Cell, std::set<Cell>> platforms_;
     std::map<Cell, std::map<Facility, Cell>> annexes_;
     std::map<Cell, int> track_;
+    Apart rails_;
+    Under ground_;
+    std::map<Cell, Cell> platforms_over_;  // on a railway of small squares: each one under a platform, with its stop
+    std::vector<std::uint16_t> under_rails_;
     int version_ = 0;
     int railway_version_ = 0;
     Log built_log_, railway_log_;
