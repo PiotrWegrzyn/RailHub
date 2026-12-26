@@ -11,8 +11,9 @@ uniform sampler2D cells : filter_nearest, repeat_disable;
 /// How many metres a cell is across, and how many cells the map is.
 uniform float metres = 73.0;
 uniform ivec2 size = ivec2(1);
-/// How strongly the lines round every cell show, and those of its small squares outside towns.
-uniform float big_lines = 0.5;
+/// How strongly the lines round every cell show, and those of its small squares outside towns: none while nothing is
+/// being built, so that the open land lies whole.
+uniform float big_lines = 0.0;
 uniform float small_lines = 0.0;
 
 const float SMALL = 7.0;
