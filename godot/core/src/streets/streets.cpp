@@ -92,14 +92,16 @@ Value Streets::shown(const Args& args) {
                 raise_fences(cell, shown);
                 line_roads(cell, shown);
             }
-    } else if (!args.truth("ground")) {
-        // On squares the roads are told by "blocks"; here is what lies on the plots of the cells.
+    } else {
         blocks();
         dress(args.real("viewer", 45.0));
+        const bool no_more = args.truth("ground");
         const auto [top, bottom] = stretch(args, "rows", grid.rows());
         const auto [left, right] = stretch(args, "cols", grid.cols());
         for (int row = top; row < bottom; ++row)
             for (int col = left; col < right; ++col) {
+                ground_square({row, col}, shown);
+                if (no_more) continue;
                 lay_square({row, col}, shown);
                 line_square({row, col}, shown);
             }
@@ -145,6 +147,44 @@ const SquareTown& Streets::blocks() {
     if (squares_ == nullptr) squares_ = std::make_unique<SquareTown>(game_.built, game_.land);
     squares_->follow(age().motoring);
     return *squares_;
+}
+
+// The roads round a cell of a map of squares and the ground of its block, a number for each of its four sides as
+// for the six of a hexagon. A road runs along a side with land on both sides of it and a town's cell on either,
+// surfaced as the busier of the two has it; at a corner two more may leave where a hexagon's has one, and the better
+// surfaced of them is told.
+void Streets::ground_square(Cell cell, Shown& shown) const {
+    const Grid& grid = game_.land.grid();
+    if (game_.land.terrain_at(cell) != Terrain::LAND) return;
+    static constexpr int FOUR = 4;
+    static constexpr Cell BESIDE[FOUR] = {{0, 1}, {-1, 0}, {0, -1}, {1, 0}};  // as the grid's sides go
+    const auto road = [&](Cell one, Cell other) {
+        if (!grid.contains(one) || !grid.contains(other)) return 0;
+        if (game_.land.terrain_at(one) != Terrain::LAND || game_.land.terrain_at(other) != Terrain::LAND) return 0;
+        return std::max(squares_->at(one).road, squares_->at(other).road) + 1;
+    };
+    const auto flowing = [&](Cell one, int side) {
+        return grid.contains(one) && (game_.land.stream[static_cast<std::size_t>(grid.flat(one))] >> side & 1) != 0;
+    };
+    const int floor = static_cast<int>(squares_->at(cell).floor());
+    std::array<int, FOUR> along{}, away{}, grounds{};
+    bool laid = floor != 0;
+    for (int side = 0; side < FOUR; ++side) {
+        const auto at = static_cast<std::size_t>(side);
+        const Cell by = BESIDE[at], on = BESIDE[(at + 1) % FOUR];
+        const Cell across = {cell.row + by.row, cell.col + by.col}, next = {cell.row + on.row, cell.col + on.col};
+        const Cell corner = {across.row + on.row, across.col + on.col};
+        along[at] = road(cell, across);
+        away[at] = std::max(road(across, corner), road(next, corner));
+        grounds[at] = floor;
+        laid = laid || along[at] != 0 || away[at] != 0;
+        if (along[at] != 0 && (flowing(cell, side) || flowing(across, (side + FOUR / 2) % FOUR))) along[at] += OVER_WATER;
+    }
+    if (!laid) return;
+    shown.cells.insert(shown.cells.end(), {cell.row, cell.col});
+    shown.edges.insert(shown.edges.end(), along.begin(), along.end());
+    shown.spokes.insert(shown.spokes.end(), away.begin(), away.end());
+    shown.grounds.insert(shown.grounds.end(), grounds.begin(), grounds.end());
 }
 
 // The layouts of plots are drawn up on the sixths of a hexagon: a square cell is laid out as one, and everything
@@ -282,21 +322,6 @@ void Streets::enter(Api& api) {
         const auto changed = now().changed_since(args.integer("version"), seen);
         if (!changed) return {};
         return listed(*changed, [&](int cell) { return map_->hexes().cell(cell); });
-    });
-    // On a map of squares, where the roads of a town run along the sides of its cells, half in each: for every cell, row
-    // by row, `roads`, one more than what the road round it is surfaced with (Surface) and nought for a cell with no
-    // road round it, and `floors`, what its block is laid with between its buildings (Floor).
-    api.question("blocks", [this](const Args&) -> Value {
-        const Grid& grid = game_.land.grid();
-        Ints roads(static_cast<std::size_t>(grid.count()), 0), floors(roads.size(), 0);
-        if (on_hexagons()) return Dict{{"roads", std::move(roads)}, {"floors", std::move(floors)}};
-        const SquareTown& town = blocks();
-        for (std::size_t i = 0; i < roads.size(); ++i) {
-            const Block& block = town.at(grid.cell(static_cast<int>(i)));
-            roads[i] = 1 + block.road;
-            floors[i] = static_cast<int>(block.floor());
-        }
-        return Dict{{"roads", std::move(roads)}, {"floors", std::move(floors)}};
     });
     api.question("streets_age", [this](const Args&) -> Value {
         const Age here = age();

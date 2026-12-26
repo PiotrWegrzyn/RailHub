@@ -46,8 +46,6 @@ var owned := MapOwned.new()
 var visited := MapVisited.new()
 var lots := MapLots.new()
 var glow := MapGlow.new()
-## The roads and lines of a map of squares.
-var squares := MapSquares.new()
 ## The cell under the pointer, or null; none on land that is not the player's yet.
 var hovered: Variant = null
 ## The cell of the railway under the pointer (Core.fine), or null: on squares the small square there.
@@ -106,7 +104,6 @@ func _ready() -> void:
 	add_child(streets)
 	add_child(lenses)
 	add_child(glow)
-	add_child(squares)
 	var over := CanvasLayer.new()
 	add_child(over)
 	over.add_child(_plain)
@@ -261,7 +258,6 @@ func _process(_delta: float) -> void:
 		_land_seen = now.land
 	if now.built != _built_seen:
 		var along: Array = _run_streets()
-		squares.read()
 		var changed: Variant = null if _built_seen < 0 else Core.ask("built_since", {"version": _built_seen})
 		_draw_built(changed, along)
 		if changed != null and now.months != _month_heard:

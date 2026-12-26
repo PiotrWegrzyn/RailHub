@@ -56,6 +56,8 @@ var _jobs := MapJobs.new()
 var _stood := {}
 var _near: Array[Vector2i] = []
 var _first_corner := 0
+## Whether the land's corners go round the way the core's sides do (1), as on hexagons, or the other way (-1).
+var _round := 1
 
 
 func _init() -> void:
@@ -88,6 +90,10 @@ func prepare(over: MapLand, trees: MapWoods, pictures: Cards) -> void:
 		if near > most:
 			most = near
 			_first_corner = k
+	var after := (ways[1] + ways[2]).normalized()
+	var on := land.corners[posmod(_first_corner + 1, land.sides)].normalized().dot(after)
+	var back := land.corners[posmod(_first_corner - 1, land.sides)].normalized().dot(after)
+	_round = 1 if on >= back else -1
 
 
 ## Lays the chunks that lie in a part of the map, in metres, at so many pixels a metre: first all of their ground, then
@@ -474,7 +480,7 @@ func _lay(key: Vector2i, told: Dictionary) -> Dictionary:
 
 ## The corner between a side and the next, sides counted as the core counts them and corners as the land does.
 func _corner(side: int) -> int:
-	return posmod(side + _first_corner, land.sides)
+	return posmod(_first_corner + _round * side, land.sides)
 
 
 ## How far a spot lies from a side that runs from `from` to `to`, to the inside, and how far along it.

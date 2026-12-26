@@ -92,7 +92,8 @@ in Godot `-- --new=poland --grid=square`, or Cells: Squares in the new game menu
 places for buildings, three rows of three (`places`, `runs_of`, `place_points`), the cells around it are the eight by its sides and
 corners (`around`), and steps are counted by the distance between cells' middles, rounded (`within`, `steps_between`). Lots are
 squares (`places/lot_plan.*`), and the land of a start map is made anew from the world's files, as none is baked on squares.
-`streets/` has only the roads round town cells (`blocks`).
+`streets/squares.*` fills the nine places of a town's cell by the rules of hexagons, and the same question `streets`
+tells of its roads, grounds, plots and traffic, a number for each of a cell's four sides where a hexagon has six.
 
 The railway of a map of squares lies on small squares of its own, seven to a cell's side (`Grid::finer`), while everything the rules
 count, growth, reach, trade and towns, goes on counting cells:

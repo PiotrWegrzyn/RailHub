@@ -42,7 +42,6 @@ from the boards, so nothing of it is kept in a save. In C++ `streets/`; its rule
 
 | Name | Takes | Gives |
 |---|---|---|
-| `blocks` | | on a map of squares, where the roads of a town run along the sides of its cells, half in each: `roads`, for every cell row by row one more than what the road round it is surfaced with (1 a dirt track, 2 setts, 3 a street, 4 asphalt) and 0 for none; all 0 on hexagons |
 | `streets` | `rows`, `cols` ([from, to], without `to` itself; all of the map unless given), `viewer` (the way round the map is looked at from, 45 unless given), `ground` (true for no more than the first four) | everything on the cells of that block, as lists of numbers: `cells`, `edges`, `spokes`, `grounds`, `things`, `trees`, `fences`, `fences_on_track`, `planks`, told below. A block of 16 by 16 cells takes under a millisecond |
 | `streets_since` | `version`: one of `versions.built`, `age`: what `streets_age` gave then | the cells of which `streets` may give something else now, or null where that is too long ago or the streets came to another age since: then all of them. They may come to it while nothing is built: at that version it stays null without the `age` until something is |
 | `streets_age` | | `age`, 0 to 6, by which who and what is about changes, and `motoring`, whether the streets of towns are asphalt |
