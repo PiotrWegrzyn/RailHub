@@ -58,10 +58,13 @@
    "fishery_2"
   ],
   "iron mine": [
-   "iron_mine"
+   "iron_mine",
+   "iron_mine_2"
   ],
   "copper mine": [
-   "copper_mine"
+   "copper_mine",
+   "copper_mine_2",
+   "copper_mine_3"
   ],
   "gold mine": [
    "gold_mine"
@@ -76,7 +79,8 @@
    "oil_well"
   ],
   "salt works": [
-   "salt_works"
+   "salt_works",
+   "salt_works_2"
   ],
   "textile mill": [
    "textile_mill",
@@ -197,13 +201,18 @@
    "sawmill"
   ],
   "clay pit": [
-   "clay_pit"
+   "clay_pit",
+   "clay_pit_2",
+   "clay_pit_3"
   ],
   "limestone quarry": [
-   "limestone_quarry"
+   "limestone_quarry",
+   "limestone_quarry_2"
   ],
   "sand pit": [
-   "sand_pit"
+   "sand_pit",
+   "sand_pit_2",
+   "sand_pit_3"
   ],
   "soy sauce brewery": [
    "soy_sauce_brewery"
@@ -218,16 +227,19 @@
    "fish_dryer"
   ],
   "gasworks": [
-   "gasworks"
+   "gasworks",
+   "gasworks_2"
   ],
   "potter": [
    "potter"
   ],
   "tile works": [
-   "tile_works"
+   "tile_works",
+   "tile_works_2"
   ],
   "foundry": [
-   "foundry"
+   "foundry",
+   "foundry_2"
   ],
   "dairy": [
    "dairy"
@@ -266,7 +278,8 @@
    "machine_works"
   ],
   "brickworks": [
-   "brickworks"
+   "brickworks",
+   "brickworks_2"
   ],
   "cement works": [
    "cement_works"
