@@ -251,6 +251,20 @@ bool SquareTown::is_free(Cell cell, Point from_middle) const {
     return (at(cell).taken >> place & 1) == 0;
 }
 
+bool SquareTown::has_room(Cell cell, Point from, double room) const {
+    if (!is_free(cell, from)) return false;
+    const unsigned taken = at(cell).taken;
+    for (int place = 0; place < PLACES; ++place) {
+        if ((taken >> place & 1) == 0) continue;
+        // how far the spot lies from the place, a square two small squares across
+        const double left = (1 + 2 * (place % SIDE)) / 14.0 - 0.5, top = (1 + 2 * (place / SIDE)) / 14.0 - 0.5, wide = 2 / 7.0;
+        const double across = std::max({left - from.x, from.x - left - wide, 0.0});
+        const double down = std::max({top - from.y, from.y - top - wide, 0.0});
+        if (std::hypot(across, down) < room) return false;
+    }
+    return true;
+}
+
 Point SquareTown::onto_square(Point from) {
     if (std::hypot(from.x, from.y) < 1e-9) return from;
     const double way = std::atan2(from.y, from.x);
