@@ -99,6 +99,8 @@ func _use_tool() -> void:
 	if building == null:
 		return
 	building.told.connect(func(message: String, ok: bool) -> void: print("%s %s" % ["ok:" if ok else "refused:", message]))
+	building.station_glanced.connect(func(station: Vector2i) -> void: print("clicked the station of %s" % station))
+	building.cell_picked.connect(func(cell: Vector2i) -> void: print("clicked the cell %s" % cell))
 	await get_tree().create_timer(1.0).timeout
 	var with := {}
 	if flags.has("width"):

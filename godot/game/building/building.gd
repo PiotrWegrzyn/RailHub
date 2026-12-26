@@ -333,6 +333,21 @@ static func _station_of(cell: Vector2i, facilities := true) -> Variant:
 	return null
 
 
+## Whether a small square lies under a station's platform or its house: up to so many small squares from where its
+## trains stop, along its track and to either side of it.
+static func _on_station(station: Vector2i, small: Variant) -> bool:
+	const ALONG := 3.5
+	const BESIDE := 2.0
+	if small == null:
+		return true
+	for one: Dictionary in Core.ask("standing", {"cells": [station]}):
+		if one.what == "station" and one.has("stop"):
+			var stop: Vector2i = one.stop
+			var from := Vector2(small - stop).rotated(-float(one.runs))
+			return absf(from.x) <= ALONG and absf(from.y) <= BESIDE
+	return true
+
+
 func _click(cell: Variant, button: MouseButton) -> void:
 	if button == MOUSE_BUTTON_RIGHT and tool != "":
 		_put_down()
@@ -360,6 +375,9 @@ func _click(cell: Variant, button: MouseButton) -> void:
 	match tool:
 		"":
 			var station: Variant = _station_of(cell)
+			# on squares a station shares its cell with what else stands there: only a click on the station is one
+			if station != null and station == cell and _small() and not _on_station(station, _at):
+				station = null
 			if station == null:
 				cell_picked.emit(cell)
 			elif button == MOUSE_BUTTON_LEFT:
