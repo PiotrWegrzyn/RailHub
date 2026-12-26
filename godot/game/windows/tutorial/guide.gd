@@ -163,7 +163,7 @@ func _show_step(step: Dictionary) -> void:
 				if stage.is_open(name_):
 					stage.window(name_).close()
 		else:
-			stage.close_all(["goal", "menu", "saves", "leave"] + (["boards"] if _was_waiting else []))
+			stage.close_all(["goal", "menu", "saves", "settings", "leave"] + (["boards"] if _was_waiting else []))
 			stage.corner.put_away_lens()
 	var cells: Array = progress.steps.sights(step.title)
 	if cells.is_empty():
