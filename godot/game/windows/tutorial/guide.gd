@@ -135,7 +135,7 @@ func _note_cards() -> void:
 func _seen() -> Dictionary:
 	var trains: Control = stage.window("trains")
 	var buy: Control = stage.window("buy")
-	var cell: Control = stage.window("cell")
+	var cell: Control = stage.window("cell") if stage.is_open("cell") else stage.window("building")
 	var boards: Control = stage.window("boards")
 	var bar: Dictionary = stage.bar.told
 	var cards := "chosen" if _chosen else ""
@@ -213,7 +213,7 @@ func make_room() -> void:
 	# a building's card left open would stand before the windows and hide the step
 	var covered: bool = _over_map() or stage.is_open("boards")
 	if covered and not _covered:
-		for name_: String in ["cell", "shares"]:
+		for name_: String in ["cell", "building", "shares"]:
 			if stage.is_open(name_):
 				stage.window(name_).close()
 	_covered = covered
