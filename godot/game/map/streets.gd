@@ -282,6 +282,8 @@ func things_in(block: Rect2i) -> Dictionary:
 	var told: Dictionary = asks.call([block.position.y, block.end.y], [block.position.x, block.end.x], false)
 	if land.has_shore(block):
 		StreetWorks.open_to_water(land, told.things)
+	if land.sides == 4:
+		_keep_off_buildings(told.things)
 	var fences := StreetWorks.fences(land, told.fences, told.fences_on_track, buildings.roofs)
 	for name_: String in fences:
 		told.things[name_] = PackedFloat32Array(told.things.get(name_, [])) + fences[name_]
@@ -294,6 +296,27 @@ func things_in(block: Rect2i) -> Dictionary:
 		if StreetModels.mesh(name_) == null and not StreetWorks.TRODDEN.has(name_):
 			told.things.erase(name_)
 	return told
+
+
+## On squares a building wider than its places stands further in from the street than the core has it, which lays the
+## plots by the places alone: takes away what of the core's things a building of its cell would stand on, each thing as
+## far round its spot as it is narrow, so that no pond runs under a wall.
+func _keep_off_buildings(things: Dictionary) -> void:
+	for name_: String in things:
+		var model: Mesh = StreetModels.mesh(name_)
+		var reach := 0.0
+		if model != null:
+			var box := model.get_aabb()
+			reach = minf(box.size.x, box.size.z) / 2.0
+		var all: PackedFloat32Array = things[name_]
+		var kept := PackedFloat32Array()
+		for i in range(0, all.size(), 3):
+			var spot := Vector2(all[i], all[i + 1])
+			var cell := Vector2i(floori(spot.x / Core.METRES), floori(spot.y / Core.METRES))
+			var roofs: Array = buildings.roofs.get(cell, [])
+			if not roofs.any(func(roof: Array) -> bool: return (roof[3] as Rect2).grow(reach).has_point(spot)):
+				kept.append_array(all.slice(i, i + 3))
+		things[name_] = kept
 
 
 ## The things there are models of, without where the ground is only trodden.
