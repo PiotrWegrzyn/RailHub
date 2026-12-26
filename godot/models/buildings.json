@@ -79,7 +79,9 @@
    "salt_works"
   ],
   "textile mill": [
-   "textile_mill"
+   "textile_mill",
+   "textile_mill_2",
+   "textile_mill_3"
   ],
   "furniture maker": [
    "furniture_maker"
@@ -112,13 +114,15 @@
    "st_peters"
   ],
   "refinery": [
-   "refinery"
+   "refinery",
+   "refinery_2"
   ],
   "chemical works": [
    "chemical_works"
   ],
   "nitrogen works": [
-   "nitrogen_works"
+   "nitrogen_works",
+   "nitrogen_works_2"
   ],
   "electronics plant": [
    "electronics_plant"
@@ -148,7 +152,8 @@
    "fashion_house"
   ],
   "trapper": [
-   "trapper"
+   "trapper",
+   "trapper_2"
   ],
   "perfumery": [
    "perfumery"
@@ -166,10 +171,12 @@
    "headquarters"
   ],
   "gun factory": [
-   "gun_factory"
+   "gun_factory",
+   "gun_factory_2"
   ],
   "tank factory": [
-   "tank_factory"
+   "tank_factory",
+   "tank_factory_2"
   ],
   "aircraft factory": [
    "plane_factory"
@@ -229,7 +236,8 @@
    "sausage_maker"
   ],
   "carpet weaver": [
-   "carpet_weaver"
+   "carpet_weaver",
+   "carpet_weaver_2"
   ],
   "clock maker": [
    "clock_maker"
@@ -238,7 +246,8 @@
    "mirror_maker"
   ],
   "saddler": [
-   "saddler"
+   "saddler",
+   "saddler_2"
   ],
   "manor": [
    "manor"
@@ -250,7 +259,8 @@
    "hospital"
   ],
   "railway works": [
-   "railway_works"
+   "railway_works",
+   "railway_works_2"
   ],
   "machine works": [
    "machine_works"
@@ -280,13 +290,16 @@
    "shoe_factory"
   ],
   "plastics works": [
-   "plastics_works"
+   "plastics_works",
+   "plastics_works_2"
   ],
   "appliance factory": [
    "appliance_factory"
   ],
   "paper mill": [
-   "paper_mill"
+   "paper_mill",
+   "paper_mill_2",
+   "paper_mill_3"
   ],
   "printing works": [
    "printing_works"
@@ -313,7 +326,8 @@
    "space_center"
   ],
   "Pear Company headquarters": [
-   "pear_hq"
+   "pear_hq",
+   "pear_hq_2"
   ],
   "battery gigafactory": [
    "gigafactory"
@@ -337,7 +351,8 @@
    "amusement_park"
   ],
   "Olympic stadium": [
-   "olympic_stadium"
+   "olympic_stadium",
+   "olympic_stadium_2"
   ],
   "tavern": [
    "tavern"

@@ -17,12 +17,24 @@ const THICK := 0.9
 ## How high over the plain a train is pointed at, in metres, and how many pixels beside it still count.
 const POINTED_UP := 2.0
 const SLACK := 4.0
+## The band of light on the track under the train the player looks at: its colour, how see-through it and the line
+## along its border are, how far it reaches from the middle of the track and past the train's ends and how wide that
+## line is, in metres, and both in points of the window at least, so that it shows from afar.
+const MARK := Color(1.0, 0.85, 0.2)
+const MARK_WASH := 0.45
+const MARK_LINE := 0.95
+const MARK_REACH := Vector2(3.6, 6.0)
+const MARK_PAST := 1.5
+const MARK_RIM := Vector2(0.5, 2.0)
 
 var signals := SignalsOnMap.new()
 ## The train the camera stays with, for looking at one off screen: --follow=ID.
 var followed := ""
 ## Whether nothing of them is heard, as behind the main menu: --quiet.
 var quiet := false
+## The train the player looks at, by its id, which a band of light under it points out; "" for none.
+var marked := ""
+var _mark := MeshInstance3D.new()
 var _looks: Array[TrainLook] = []
 var _middles := PackedFloat32Array()
 var _turned_round := PackedInt32Array()
@@ -54,6 +66,17 @@ func _ready() -> void:
 	_puffs.custom_aabb = TrainLook.EVERYWHERE
 	_puffs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_puffs)
+	var light := StandardMaterial3D.new()
+	light.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	light.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	light.vertex_color_use_as_albedo = true
+	light.vertex_color_is_srgb = true
+	light.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mark.material_override = light
+	_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mark.mesh = ArrayMesh.new()
+	_mark.visible = false
+	add_child(_mark)
 	_make_looks()
 
 
@@ -93,6 +116,7 @@ func _process(_delta: float) -> void:
 			look.visible = false
 	_shown = now.keys()
 	_puff(drawn, camera)
+	_point_out(camera)
 	if not quiet:
 		_sound(camera)
 	signals.look(dots)
@@ -106,6 +130,63 @@ func _make_looks() -> void:
 		_middles.append(look.middle)
 		_turned_round.append(int(look.turned_round))
 		add_child(look)
+
+
+## Lays the band of light under the train marked, as far as that shows.
+func _point_out(camera: Camera3D) -> void:
+	var parts: PackedFloat32Array = PackedFloat32Array() if marked.is_empty() else Core.ask("train_parts", {"train": marked})
+	_mark.visible = not parts.is_empty()
+	if not _mark.visible:
+		return
+	@warning_ignore("integer_division")
+	var many := parts.size() / 6
+	var points := get_viewport().get_visible_rect().size.y / camera.size
+	var reach := maxf(MARK_REACH.x, MARK_REACH.y / points)
+	var rim := maxf(MARK_RIM.x, MARK_RIM.y / points)
+	# down the middle of the track from before its front to behind its back, and the way across it at each place
+	var middle := PackedVector3Array()
+	var across := PackedVector3Array()
+	for k in many:
+		var at := Vector3(parts[6 * k], parts[6 * k + 1] + TOP + 0.05, parts[6 * k + 2])
+		var way := Vector3(parts[6 * k + 3], 0.0, parts[6 * k + 4])
+		var ends: Array[float] = [0.0]
+		if k == 0:
+			ends.push_front(parts[6 * k + 5] + MARK_PAST)
+		if k == many - 1:
+			ends.push_back(-parts[6 * k + 5] - MARK_PAST)
+		for along in ends:
+			middle.append(at + way * along)
+			across.append(Vector3(-way.z, 0.0, way.x))
+	var verts := PackedVector3Array()
+	var colours := PackedColorArray()
+	var index := PackedInt32Array()
+	var bands := [[-reach, reach, MARK_WASH], [-reach, rim - reach, MARK_LINE], [reach - rim, reach, MARK_LINE]]
+	for band: Array in bands:
+		var first := verts.size()
+		for n in middle.size():
+			for side: float in [band[0], band[1]]:
+				verts.append(middle[n] + across[n] * side)
+				colours.append(Color(MARK, band[2]))
+			if n > 0:
+				var here := first + 2 * n
+				index.append_array([here - 2, here - 1, here, here - 1, here + 1, here])
+	for end: Array in [[0, 1.0], [middle.size() - 1, -1.0]]:
+		var first := verts.size()
+		var along: Vector3 = Vector3(across[end[0]].z, 0.0, -across[end[0]].x) * end[1]
+		for side: float in [-reach, reach]:
+			for back: float in [0.0, rim]:
+				verts.append(middle[end[0]] + across[end[0]] * side - along * back)
+				colours.append(Color(MARK, MARK_LINE))
+		index.append_array([first, first + 1, first + 2, first + 1, first + 3, first + 2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh: ArrayMesh = _mark.mesh
+	mesh.clear_surfaces()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_mark.custom_aabb = TrainLook.EVERYWHERE
 
 
 ## Makes the line round trains a pixel wide where a metre is so many.
