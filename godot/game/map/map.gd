@@ -52,8 +52,9 @@ var hovered: Variant = null
 var hovered_rail: Variant = null
 ## The lot for sale clicked last, or null when that was a cell of the player's.
 var clicked_lot: Variant = null
-## The cell the player looks at, or null.
+## The cell the player looks at, or null, and the kind of building there, or "" for all of the cell.
 var selected: Variant = null
+var selected_kind := ""
 ## Over the picture, in metres on the plain.
 var _plain := Node2D.new()
 var _sun := MapLook.sunlight()
@@ -196,20 +197,24 @@ func visit(cell: Variant) -> void:
 
 
 ## Marks the cell the player looks at, or none for null: who around takes what its buildings make and how far
-## that goes by itself, and the lines to the places they traded with last month.
-func select(cell: Variant) -> void:
-	if cell == selected:
+## that goes by itself, and the lines to the places they traded with last month. With a kind, only for the
+## buildings of that kind there, with a light round each in place of the line round the cell.
+func select(cell: Variant, kind := "") -> void:
+	if cell == selected and kind == selected_kind:
 		return
 	selected = cell
+	selected_kind = kind
+	supply.kind = kind
 	supply.cell = cell
+	glow.chosen = null if cell == null or kind == "" else {"cell": cell, "kind": kind}
 	_mark_selected()
 
 
 func _mark_selected() -> void:
-	marks.cells("selected", [] if selected == null else [selected], SELECTED, 0.0, 1.5)
+	marks.cells("selected", [] if selected == null or selected_kind != "" else [selected], SELECTED, 0.0, 1.5)
 	var told := {"cells": [], "ring": []}
 	if selected != null:
-		told = Core.ask("takers", {"cell": selected})
+		told = Core.ask("takers", {"cell": selected} if selected_kind == "" else {"cell": selected, "kind": selected_kind})
 	if told.cells.is_empty():
 		tints.clear("takers")
 	else:
