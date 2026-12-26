@@ -16,6 +16,7 @@ const FIRST_START := STARTS + "/poland-1868.json"
 
 static var _rail: RefCounted
 static var _land: Dictionary
+static var _fine := 1
 
 
 ## Opens a start or a save; returns what is wrong with it, or "".
@@ -90,6 +91,7 @@ static func land() -> Dictionary:
 		var changed: Variant = null if _land.is_empty() else ask("land_since", {"version": _land.version})
 		if changed == null:
 			_land = ask("land")
+			_fine = int(_land.get("fine", 1))
 		else:
 			for one: Dictionary in changed:
 				_land.layers.vegetation[one.cell.y * int(_land.grid.cols) + one.cell.x] = one.vegetation
@@ -108,6 +110,39 @@ static func centre(cell: Vector2i) -> Vector2:
 static func place(cell: Vector2i) -> Vector3:
 	var at := centre(cell) * METRES
 	return Vector3(at.x, 0.0, at.y)
+
+
+## How many cells of the railway go into the side of a cell of the map. On squares track, and the square a station's
+## trains stop in, lie on small squares, seven to a cell's side: there a cell of the railway is one of those, a
+## Vector2i(column, row) among them. Else it is 1, and a cell of the railway is a cell of the map.
+static func fine() -> int:
+	if _land.is_empty():
+		land()
+	return _fine
+
+
+## The middle of a cell of the railway in cell units, and in the world.
+static func rail_centre(cell: Vector2i) -> Vector2:
+	return centre(cell) if fine() == 1 else Vector2(cell) / _fine
+
+
+static func rail_place(cell: Vector2i) -> Vector3:
+	var at := rail_centre(cell) * METRES
+	return Vector3(at.x, 0.0, at.y)
+
+
+## The cell of the railway under a place in the world, or null off the map.
+static func rail_under(at: Vector3) -> Variant:
+	if fine() == 1:
+		return cell_under(at)
+	var cell := Vector2i(floori(at.x / METRES * _fine + 0.5), floori(at.z / METRES * _fine + 0.5))
+	var most := Vector2i(int(_land.grid.cols), int(_land.grid.rows)) * _fine
+	return cell if cell.x >= 0 and cell.y >= 0 and cell.x < most.x and cell.y < most.y else null
+
+
+## The cell of the map a cell of the railway lies in.
+static func home(cell: Vector2i) -> Vector2i:
+	return cell if fine() == 1 else Vector2i(floori(float(cell.x) / _fine), floori(float(cell.y) / _fine))
 
 
 ## The cell under a place in the world, or null off the map.

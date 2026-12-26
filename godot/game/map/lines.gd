@@ -8,8 +8,10 @@ const TrackModel := preload("res://game/map/track_model.gd")
 const GuidewayModel := preload("res://game/map/guideway_model.gd")
 const BAND: Shader = preload("res://game/map/band.gdshader")
 
-## What is laid where: {cell: shape}, the parts of each shape, and the lines of each cell.
+## What is laid where: {cell: shape}, the parts of each shape, and the lines of each cell. The cells are those of the
+## railway (Core.fine): on squares small squares, kept by the cell of the map each lies in too.
 var lines := {}
+var _in_home := {}
 var _shape_of := {}
 var _parts := {}
 var _bands := {}
@@ -53,15 +55,43 @@ func _init(guided := false) -> void:
 	_hollow.roughness = 1.0
 
 
-## The middles of the tracks through a cell and through those beside it, on the plain, a spot at least every few metres.
+## The cells of the railway with track of this in a cell of the map.
+func laid_in(cell: Vector2i) -> Array:
+	return _in_home.get(cell, {}).keys() if Core.fine() > 1 else [cell] if lines.has(cell) else []
+
+
+## The lines of a cell of the map, each piece with where the middle of its own cell lies on the plain: [middle, piece].
+func lines_in(cell: Vector2i) -> Array:
+	var found := []
+	for one: Vector2i in laid_in(cell):
+		var middle := _middle(one)
+		for piece: Dictionary in lines[one]:
+			found.append([middle, piece])
+	return found
+
+
+func grassless_in(cell: Vector2i) -> Array:
+	if Core.fine() == 1:
+		return grassless.get(cell, [])
+	var found := []
+	for one: Vector2i in laid_in(cell):
+		found.append_array(grassless.get(one, []))
+	return found
+
+
+## The middles of the tracks through a cell of the map and through those beside it, on the plain, a spot at least every
+## few metres.
 func near(cell: Vector2i) -> Array[PackedVector2Array]:
 	const EVERY := 3.0
 	var found: Array[PackedVector2Array] = []
 	var i := _land.index_of(cell)
-	var cells: Array[Vector2i] = [cell]
+	var around: Array[Vector2i] = [cell]
 	for k in range(i * _land.sides, (i + 1) * _land.sides):
 		if _land.beside[k] >= 0:
-			cells.append(_land.cell_of(_land.beside[k]))
+			around.append(_land.cell_of(_land.beside[k]))
+	var cells: Array[Vector2i] = []
+	for home in around:
+		cells.append_array(laid_in(home))
 	for one in cells:
 		for piece: Dictionary in lines.get(one, []):
 			if piece.bed == "tunnel":
@@ -97,7 +127,7 @@ func _paint_in(cell: Vector2i, paint: Material) -> Material:
 		return TrackModel.shared.ballast_in_town
 	if _land == null or paint != TrackModel.shared.ballast:
 		return paint
-	var i := _land.index_of(cell)
+	var i := _land.index_of(Core.home(cell))
 	return TrackModel.shared.ballast_in_town if _land.streets[i] != 0 else TrackModel.shared.ballast_in_wood if _land.lands[i].r > 0.5 else paint
 
 
@@ -125,6 +155,11 @@ func lie_on(meadow: Texture2D) -> void:
 
 func forget(cell: Vector2i) -> void:
 	clear(cell)
+	if lines.has(cell) and Core.fine() > 1:
+		var home := Core.home(cell)
+		_in_home[home].erase(cell)
+		if _in_home[home].is_empty():
+			_in_home.erase(home)
 	lines.erase(cell)
 	_shape_of.erase(cell)
 	_bands.erase(cell)
@@ -137,7 +172,9 @@ func lay(one: Dictionary) -> void:
 	var cell: Vector2i = one.cell
 	forget(cell)
 	lines[cell] = one.pieces
-	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
+	if Core.fine() > 1:
+		_in_home.get_or_add(Core.home(cell), {})[cell] = true
+	var where := Transform3D(Basis.IDENTITY, Core.rail_place(cell))
 	var shape: String = one.shape
 	_shape_of[cell] = shape
 	var laid := _parts.has(shape)
@@ -174,6 +211,8 @@ func look_at_part(part: Rect2) -> void:
 
 ## Where the middle of a cell lies on the plain, in metres.
 func _middle(cell: Vector2i) -> Vector2:
+	if Core.fine() > 1:
+		return Core.rail_centre(cell) * Core.METRES
 	return Core.centre(cell) * Core.METRES if _land == null else _land.centres[_land.index_of(cell)]
 
 
@@ -205,7 +244,7 @@ func _lay_shape(shape: String, pieces: Array) -> Array:
 func _stand(cell: Vector2i, shape: String) -> void:
 	for band: RID in _bands[cell]:
 		RenderingServer.instance_set_layer_mask(band, MapLayers.TRACK_BAND)
-	var where := Transform3D(Basis.IDENTITY, Core.place(cell))
+	var where := Transform3D(Basis.IDENTITY, Core.rail_place(cell))
 	for part: Array in _parts[shape]:
 		put(cell, part[0], where, part[2], part[3], _paint_in(cell, part[1]))
 

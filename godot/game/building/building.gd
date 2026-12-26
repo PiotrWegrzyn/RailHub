@@ -6,6 +6,9 @@ extends Node3D
 ##   "platform" {station}, "facility" {station, facility}, "" for none
 ##
 ## With none in hand a click picks what stands in the cell.
+##
+## On squares the railway lies on small squares (Core.fine): there track runs from and to the small square under the
+## pointer, a station is put with its trains stopping in that one, and the bulldozer takes up the track of that one.
 
 const Ghost := preload("ghost.gd")
 const Note := preload("note.gd")
@@ -32,6 +35,9 @@ const LOOKED_FOR := 5.0
 const TRACKS_ONLY := "Tracks only"
 const SHED := "engine shed"
 const PLACING := ["station", "move_station", "platform"]
+## The tools that aim at a cell of the railway, which on squares is a small square.
+const ON_RAILS := ["track", "station", "move_station", "bulldoze"]
+const AIMED := Color(1.0, 1.0, 1.0, 0.95)
 
 const SELECTED := Color(1.0, 0.85, 0.2, 0.95)
 const LEAVING := Color(0.86, 0.28, 0.2, 0.95)
@@ -67,6 +73,8 @@ var _ghost := Ghost.new()
 var _note := Note.new()
 var _pointed := Pointed.new()
 var _over: Variant = null
+## The cell of the railway under the pointer, or null.
+var _at: Variant = null
 var _rested := 0.0
 var _stale := false
 var _built := -1
@@ -90,6 +98,18 @@ func take(wanted: String, with := {}) -> void:
 	tool = wanted
 	args = with
 	_stale = true
+	if _small():
+		_map.squares.show_small(0.8 if tool in ON_RAILS else 0.0)
+
+
+## Whether the railway lies on small squares of its own.
+static func _small() -> bool:
+	return Core.fine() > 1
+
+
+## The cell the tool in hand aims at: for track and stations the cell of the railway under the pointer.
+func _aim() -> Variant:
+	return _at if _small() and tool in ON_RAILS else _over
 
 
 ## Whether what is being placed has a way of its own for track, which Q or the wheel turns.
@@ -102,7 +122,7 @@ func turn(by: int) -> void:
 	if not placing():
 		return
 	var ways := _ways()
-	var now: int = ways.size() - 1 if _over == null else maxi(0, ways.find(_ends(_over)))
+	var now: int = ways.size() - 1 if _aim() == null else maxi(0, ways.find(_ends(_aim())))
 	turned = posmod(now + by, ways.size())
 	_stale = true
 
@@ -134,16 +154,19 @@ func _process(delta: float) -> void:
 	var over: Variant = _map.hovered
 	if over != null and _is_locked(over):
 		over = null
-	if over != _over:
+	var at: Variant = null if over == null else _map.hovered_rail
+	if over != _over or (at != _at and _small() and tool in ON_RAILS):
 		_over = over
+		_at = at
 		_rested = 0.0
 		_stale = true
+	_at = at
 	_rested += delta
 	if built != _built:
 		_built = built
 		_reach_of = null
 		_stale = true
-	if _stale and (tool != "track" or from == null or over in [null, from] or (_rested >= REST and _way_found())):
+	if _stale and (tool != "track" or from == null or _aim() in [null, from] or (_rested >= REST and _way_found())):
 		_stale = false
 		_preview()
 	_note.stand(_map.pointer() if _over != null else Vector2.INF)
@@ -165,7 +188,11 @@ func _is_locked(cell: Vector2i) -> bool:
 
 ## Shows what a click in the cell under the pointer would do.
 func _preview() -> void:
-	_map.marks.cells("from", [] if from == null else [from], SELECTED, 0.0, 2.0)
+	if _small():
+		_map.marks.ways("from", [] if from == null else [_square(from)], SELECTED, 2.0)
+		_map.marks.ways("aimed", [] if _aim() == null or tool not in ON_RAILS else [_square(_aim())], AIMED, 1.5)
+	else:
+		_map.marks.cells("from", [] if from == null else [from], SELECTED, 0.0, 2.0)
 	_show_reach()
 	var quote := _quote()
 	_note.say(_noted(quote), quote.get("price") == null or not quote.get("affordable", true))
@@ -182,9 +209,19 @@ func _preview() -> void:
 	_ghost.show_plan(plan)
 
 
+## The outline of a small square of the railway, on the ground.
+static func _square(cell: Vector2i) -> PackedVector3Array:
+	var middle := Core.rail_place(cell)
+	var half := Core.METRES / Core.fine() / 2.0
+	var found := PackedVector3Array()
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1)]:
+		found.append(middle + Vector3(corner.x, 0.0, corner.y) * half)
+	return found
+
+
 ## What the tool in hand would cost there; nothing without a tool or a cell to use it in.
 func _quote() -> Dictionary:
-	if _over == null or (tool == "track" and (from == null or from == _over)):
+	if _over == null or _aim() == null or (tool == "track" and (from == null or from == _aim())):
 		return {}
 	match tool:
 		"track": return Core.ask("track_quote", _asked())
@@ -198,11 +235,15 @@ func _quote() -> Dictionary:
 ## The tool's own arguments for the core, for the cell under the pointer.
 func _asked() -> Dictionary:
 	match tool:
-		"track": return args.merged({"from": from, "to": _over})
-		"bulldoze": return {"cell": _over, "only_track": args.get("only", "") == TRACKS_ONLY}
-	var asked := args.merged({"cell": _over})
+		"track": return args.merged({"from": from, "to": _aim()})
+		"bulldoze":
+			var cleared := {"cell": _over, "only_track": args.get("only", "") == TRACKS_ONLY}
+			if _small() and _at != null:
+				cleared.small = _at
+			return cleared
+	var asked := args.merged({"cell": _aim()})
 	if placing():
-		asked.ends = _ends(_over)
+		asked.ends = _ends(_aim())
 	return asked
 
 
@@ -258,7 +299,7 @@ static func _ways() -> Array:
 func _ends(cell: Vector2i) -> Array:
 	if turned != null:
 		return _ways()[turned]
-	return Core.ask("platform_quote", {"cell": cell}).ends
+	return Core.ask("station_quote" if _small() and tool in ON_RAILS else "platform_quote", {"cell": cell}).ends
 
 ## Washes how far the station under the pointer or in hand reaches, among all the others while one is
 ## being placed.
@@ -268,7 +309,7 @@ func _show_reach() -> void:
 	if _over != null:
 		focus = _station_of(_over, false)
 		if focus == null and placed:
-			focus = _over
+			focus = _over if _aim() == null else Core.home(_aim())
 	if focus == null and not placed:
 		focus = args.station if tool in ["platform", "facility"] else opened
 	var wanted: Variant = null if focus == null else [focus, placed]
@@ -314,7 +355,10 @@ func _click(cell: Variant, button: MouseButton) -> void:
 		told.emit(refused, true)
 		return
 	_over = cell
+	_at = _map.hovered_rail
 	_stale = true
+	if _aim() == null:
+		return
 	match tool:
 		"":
 			var station: Variant = _station_of(cell)
@@ -325,17 +369,19 @@ func _click(cell: Variant, button: MouseButton) -> void:
 			else:
 				station_picked.emit(station)
 		"track":
-			_lay(cell)
+			_lay(_aim())
 		"station":
 			_do("build_station", "station")
 		"bulldoze":
 			_do("bulldoze", "bulldoze")
 		"move_station":
 			var from_: Vector2i = args.station
-			if _do("move_station", "station").ok:
-				station_moved.emit(from_, cell)
+			var moved := _do("move_station", "station")
+			if moved.ok:
+				var to: Vector2i = moved.get("station", cell)
+				station_moved.emit(from_, to)
 				_put_down()
-				station_picked.emit(cell)
+				station_picked.emit(to)
 		"platform":
 			_add_platform()
 		"facility":

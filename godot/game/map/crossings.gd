@@ -132,7 +132,7 @@ static func _leaving(span: Dictionary, cells: Array, lines: Dictionary) -> Array
 	var own := _line_of(span)
 	var found := []
 	for cell: Vector2i in cells:
-		var middle := Core.centre(cell) * Core.METRES
+		var middle := Core.rail_centre(cell) * Core.METRES
 		for piece: Dictionary in lines.get(cell, []):
 			if piece.bed == "bridge" and not lines[cell].any(func(other: Dictionary) -> bool: return other.ends != piece.ends and (other.ends[0] in piece.ends or other.ends[1] in piece.ends)):
 				continue
