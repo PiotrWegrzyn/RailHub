@@ -6,7 +6,7 @@ render_mode unshaded, blend_disabled;
 /// `which` 0 gives how lush and how dry it is, how light and which flowers bloom there; 1 gives how thick tufts, tall
 /// grass in seed and flowers stand: each has a number of its own, below which it is there.
 
-#include "res://shaders/noise.gdshaderinc"
+#include "res://game/map/tile_noise.gdshaderinc"
 
 uniform int which = 0;
 
@@ -16,15 +16,7 @@ const vec2 SUN = vec2(-0.62, 0.34);
 
 /// Noise with bumps about `wide` cells wide, as many of them as fit the square whole.
 float n2(vec2 p, float wide, float seed) {
-	float many = max(round(TILE / CELL / wide), 1.0);
-	vec2 on = p * CELL / TILE * many;
-	vec2 i = floor(on);
-	vec2 f = fract(on);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	vec2 own = vec2(seed * 3.71 + 50.0, seed * 1.13 + 50.0);
-	vec2 a = mod(i, many) + own;
-	vec2 b = mod(i + 1.0, many) + own;
-	return mix(mix(hash21(a), hash21(vec2(b.x, a.y)), u.x), mix(hash21(vec2(a.x, b.y)), hash21(b), u.x), u.y);
+	return repeated(p * CELL / TILE, vec2(max(round(TILE / CELL / wide), 1.0)), seed);
 }
 
 float patches(vec2 p, float wide, float seed) {

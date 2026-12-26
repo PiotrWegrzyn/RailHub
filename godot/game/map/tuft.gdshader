@@ -37,6 +37,8 @@ const vec2 OVER[8] = vec2[](vec2(0.0, -0.65), vec2(0.0, -1.3), vec2(0.0, 0.5), v
 const float FURTHER = 1.5;
 
 varying flat vec3 ground;
+varying flat vec3 straw;
+varying flat float white;
 varying flat float bloom;
 varying flat float seen;
 varying flat float dim;
@@ -50,6 +52,7 @@ void vertex() {
 	vec3 root = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	float own = INSTANCE_CUSTOM.r;
 	float cell = INSTANCE_CUSTOM.g;
+	float own_cell = cell;
 	float size = INSTANCE_CUSTOM.b;
 	vec2 on = (root.xz - open_square.xy) / open_square.z;
 	vec3 lies = from_above(root.xz);
@@ -59,7 +62,14 @@ void vertex() {
 		open *= 1.0 - step(STANDS, from_above(root.xz + (right.xz * OVER[k].x + back.xz * OVER[k].y) * reach).g);
 	}
 	vec4 lie = meadow_lies(root.xz);
-	vec3 grows = vec3(max(textureLod(meadow_grows, root.xz / LIE, 0.0).rgb, vec3(lies.b, 0.0, 0.0))) * open;
+	vec3 grows = max(textureLod(meadow_grows, root.xz / LIE, 0.0).rgb, vec3(lies.b, 0.0, 0.0));
+	Lands lands = lands_at(root.xz, clouds_at(root.xz / 47.0) - 0.47, bumps_at(root.xz / 6.0) - 0.5);
+	vec3 mat = mix(meadow_colour(lie), BANK * 1.1, 0.85 * lies.b);
+	Growth all = Growth(grows, mat, mat, STRAW, 0.0);
+	if (lands.meadow < 1.0) {
+		all = growth(grows, mat, STRAW, textureLod(lands_lie, patches_at(root.xz, 0), 0.0), textureLod(lands_lie, patches_at(root.xz, 1), 0.0), lands);
+	}
+	grows = all.much * open;
 	float much = cell < SHORT ? grows.r : cell < TALL ? grows.g : grows.b;
 	float there = smoothstep(0.0, 0.14, much - own);
 	bloom = 0.0;
@@ -83,7 +93,9 @@ void vertex() {
 	root.y = lies.g * HIGHEST;
 	VERTEX = root + right * (q.x - side) * CARD * size + back * foot * CARD * size * deep + vec3(0.0, (1.0 - q.y) * CARD * size * stretch, 0.0);
 	NORMAL = vec3(0.0, 1.0, 0.0);
-	ground = mix(meadow_colour(lie), BANK * 1.1, 0.85 * lies.b);
+	ground = own_cell < SHORT ? all.low : all.tall;
+	straw = all.straw;
+	white = all.white;
 	seen = there * shown;
 	dim = whose(root.xz, false) == UNOWNED ? 1.0 : 0.0;
 }
@@ -95,11 +107,15 @@ void fragment() {
 		discard;
 	}
 	vec3 colour = t.rgb;
+	if (white > 0.0) {
+		float light = max(colour.r, max(colour.g, colour.b));
+		colour = mix(colour, vec3(light) * vec3(1.0, 0.99, 0.94), white * step(0.5, bloom));
+	}
 	sunny = BLOOMING.x;
 	AO = BLOOMING.y;
 	if (bloom < 0.5) {
 		vec2 light = t.rg * MOST;
-		colour = mix(ground * DEEP * blade_tint(light / max(t.a, 0.05)), STRAW, clamp(t.b * 1.5 - 0.45, 0.0, 1.0));
+		colour = mix(ground * DEEP * blade_tint(light / max(t.a, 0.05)), straw, clamp(t.b * 1.5 - 0.45, 0.0, 1.0));
 		sunny = light.x;
 		AO = light.y;
 	}

@@ -146,7 +146,6 @@ func _open() -> void:
 	land.looked_at = Vector2(view.target.x, view.target.z)
 	_read_land()
 	streets.prepare(land, woods, cards)
-	await cards.photograph(self)
 	await meadow.prepare()
 	lines.lie_on(MapMeadow.lie())
 	woods.prepare(land, cards)

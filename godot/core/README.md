@@ -37,7 +37,7 @@ godot/bin/railcore godot/data/starts/poland-1868.json --months 12 --time --ask g
 | `src/tables.*` | the numbers of the rules: `table("finance", "TRACK_PRICE").real()` |
 | `src/grid.*` | hexagons or squares; the only file that knows how many sides a cell has |
 | `src/land.*`, `src/constructions.*`, `src/track_rules.*` | the land, everything built on it and the rules for building |
-| `src/uplands.*` | how high the ground of hills and mountains stands and where rock and snow show, for the map to draw; any thread may ask it |
+| `src/uplands.*` | how high the ground of hills and mountains stands, where rock and snow show and how each land runs softly into the next, for the map to draw; any thread may ask it |
 | `src/words.*` | amounts as the player reads them: `dollars(1500)`, `share_of(0.5)` |
 | `src/clock.*`, `src/game.*` | time, and the parts of the rules a game is made of (`Module`) |
 | `src/regrid.*` | a whole game moved onto a bigger map, when the player buys land |

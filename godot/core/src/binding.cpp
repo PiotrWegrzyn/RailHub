@@ -408,6 +408,12 @@ const std::vector<Method>& methods() {
          [](RailCore& core, const Given& given) -> Value { return core.ground->heights(given[0].floats()); }},
         {"lies", {"points"}, false, true,
          [](RailCore& core, const Given& given) -> Value { return core.ground->lies(given[0].floats()); }},
+        {"plant", {"cell", "vegetation"}, false, false,
+         [](RailCore& core, const Given& given) -> Value {
+             core.ground->plant(static_cast<int>(given[0].integer()), static_cast<int>(given[1].integer()));
+             return {};
+         }},
+        {"climate", {}, false, true, [](RailCore& core, const Given&) -> Value { return core.ground->climate(); }},
         {"cuts", {}, false, true, [](RailCore& core, const Given&) -> Value { return core.ground->cut(); }},
         {"lay", {"asked"}, false, true,
          [](RailCore& core, const Given& given) -> Value { return core.ground->lay(given[0]); }},

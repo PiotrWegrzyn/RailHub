@@ -75,6 +75,13 @@ var strips := {}
 var cuts := PackedInt32Array()
 ## How high the ground stands (core/src/uplands.hpp).
 var shape: RefCounted
+## What land lies where, for shaders, and whether forests came or went since it was drawn.
+static var _climate: ImageTexture
+var _climate_dots := PackedByteArray()
+var _climate_wide := Vector2i.ONE
+var _climate_part := Rect2(0.0, 0.0, 1.0, 1.0)
+var _climate_stale := false
+var _climate_jobs := MapJobs.new(1)
 ## Where streets run along a cell: a bit for each of its sides, in the order of the core's, then one for each corner
 ## a street leaves away from it, and one more where the ground of a town lies in it.
 var streets := PackedInt32Array()
@@ -211,6 +218,29 @@ func _raise(land: Dictionary) -> void:
 		"first_middle": PackedFloat32Array([land.centres[0], land.centres[1]]), "towards": Vector2(towards.x, towards.z).normalized(),
 		"light": [light.x, light.z, light.y]})
 	cuts = shape.cuts()
+	_tell_climate(shape.climate())
+
+
+## What land lies at a place: how hot, how cold, how barren and how wooded by nature it is there, each running softly into
+## the next.
+func climate_at(p: Vector2) -> Color:
+	var at := Vector2i(((p - _climate_part.position) / _climate_part.size * Vector2(_climate_wide)).floor()).clamp(Vector2i.ZERO, _climate_wide - Vector2i.ONE)
+	var k := 4 * (at.y * _climate_wide.x + at.x)
+	return Color(_climate_dots[k] / 255.0, _climate_dots[k + 1] / 255.0, _climate_dots[k + 2] / 255.0, _climate_dots[k + 3] / 255.0)
+
+
+## Tells every shader what land lies where (lands.gdshaderinc).
+func _tell_climate(told: Dictionary) -> void:
+	_climate_dots = told.lands.to_byte_array()
+	_climate_wide = Vector2i(told.cols, told.rows)
+	_climate_part = Rect2(told.from[0], told.from[1], told.size[0], told.size[1])
+	var picture := Image.create_from_data(told.cols, told.rows, false, Image.FORMAT_RGBA8, _climate_dots)
+	if _climate == null or Vector2i(_climate.get_size()) != picture.get_size():
+		_climate = ImageTexture.create_from_image(picture)
+	else:
+		_climate.update(picture)
+	RenderingServer.global_shader_parameter_set(&"land_climate", _climate)
+	RenderingServer.global_shader_parameter_set(&"land_climate_lies", Vector4(told.from[0], told.from[1], told.size[0], told.size[1]))
 
 
 static func low_light() -> Vector3:
@@ -233,6 +263,14 @@ func index_of(cell: Vector2i) -> int:
 func cell_of(i: int) -> Vector2i:
 	@warning_ignore("integer_division")
 	return Vector2i(i % cols, i / cols) + first
+
+
+## Whether any land here is hot, cold or dry, and so no meadow.
+func has_other_lands() -> bool:
+	for i in many:
+		if terrain[i] == 0 and gone[i] == 0 and (warmth[i] != 0.0 or lands[i].g > 0.0):
+			return true
+	return false
 
 
 ## The cell whose middle is nearest a place on the plain, by its index.
@@ -376,6 +414,8 @@ func _levelled_by(cell: Vector2i) -> Array[Vector2i]:
 func plant(cell: Vector2i, vegetation: int) -> bool:
 	var i := index_of(cell)
 	wooded[i] = int(vegetation == WOODED and relief[i] != MOUNTAINS)
+	shape.plant(i, vegetation)
+	_climate_stale = _climate_stale or warmth[i] != 0.0
 	var own := Color(_wood_round(i) if lands[i].b > 0.5 else float(wooded[i]), float(vegetation == DRY_LAND), lands[i].b, 0.0)
 	if own == lands[i]:
 		return false
@@ -565,6 +605,11 @@ func _process(_delta: float) -> void:
 		_show(one[0], one[1], one[2])
 		_ups.blit_rect(one[3], Rect2i(Vector2i.ZERO, one[3].get_size()), Vector2i(one[0].x * (sides + 1), one[0].y) * CHUNK)
 		_ups_stale = true
+	if _climate_stale and _climate_jobs.room() > 0:
+		_climate_stale = false
+		_climate_jobs.start(_work_climate.bind(shape))
+	for told: Dictionary in _climate_jobs.taken():
+		_tell_climate(told)
 	if _ups_stale:
 		_ups_stale = false
 		ups.update(_ups)
@@ -581,6 +626,11 @@ func done(part: Rect2) -> bool:
 
 func _exit_tree() -> void:
 	_jobs.finish()
+	_climate_jobs.finish()
+
+
+func _work_climate(by: RefCounted) -> Dictionary:
+	return by.climate()
 
 
 func _show(key: Vector2i, land: ArrayMesh, brooks: ArrayMesh) -> void:
@@ -611,7 +661,6 @@ func _lay(key: Vector2i, by: RefCounted) -> Array:
 	var own := PackedFloat32Array()
 	var met := PackedFloat32Array()
 	var shade := PackedFloat32Array()
-	var heat := PackedFloat32Array()
 	var before := PackedFloat32Array()
 	var brook := Banks.new()
 	var spots := PackedFloat32Array()
@@ -627,7 +676,6 @@ func _lay(key: Vector2i, by: RefCounted) -> Array:
 			var mine := lands[i]
 			own.append_array([mine.r, mine.g, mine.b, mine.a])
 			shade.append_array([trodden(i), float(locked[i])])
-			heat.append(warmth[i])
 			for k in sides:
 				var at := corner_lands(i, k)
 				met.append_array([at.r, at.g, at.b, at.a])
@@ -637,7 +685,7 @@ func _lay(key: Vector2i, by: RefCounted) -> Array:
 				_run_brook(i, brook)
 	var land: ArrayMesh = null
 	if not cells.is_empty():
-		land = _cut_ground(by.lay({"cells": cells, "own": own, "met": met, "shade": shade, "warmth": heat, "before": before, "lapped": LAPPED}))
+		land = _cut_ground(by.lay({"cells": cells, "own": own, "met": met, "shade": shade, "before": before, "lapped": LAPPED}))
 	var brooks: ArrayMesh = null
 	if not brook.verts.is_empty():
 		var up := PackedVector3Array()
@@ -658,7 +706,6 @@ static func _cut_ground(cut: Dictionary) -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = cut.normals.to_byte_array().to_vector3_array()
 	arrays[Mesh.ARRAY_COLOR] = cut.colours.to_byte_array().to_color_array()
 	arrays[Mesh.ARRAY_TEX_UV] = cut.uvs.to_byte_array().to_vector2_array()
-	arrays[Mesh.ARRAY_TEX_UV2] = cut.heats.to_byte_array().to_vector2_array()
 	arrays[Mesh.ARRAY_CUSTOM0] = cut.rock.to_byte_array()
 	arrays[Mesh.ARRAY_INDEX] = cut.index
 	var coarser := {}
