@@ -2,11 +2,11 @@
 ## over it. layout.webp is a picture of it, shown until it is drawn.
 extends Node3D
 
-const START := Core.STARTS + "/poland-1968.json"
+const START := Core.STARTS + "/layout.json"
 
 ## Where the map is looked at, and that its trains are not heard (map/map.gd and trains/trains.gd read them of
 ## their parent).
-var flags := {"at": "57,58", "metres": "520", "quiet": ""}
+var flags := {"at": "27,49", "metres": "520", "quiet": ""}
 var parts := {}
 var quality := Quality.new()
 
