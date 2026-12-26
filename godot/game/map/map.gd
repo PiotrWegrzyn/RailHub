@@ -50,6 +50,8 @@ var glow := MapGlow.new()
 var squares := MapSquares.new()
 ## The cell under the pointer, or null; none on land that is not the player's yet.
 var hovered: Variant = null
+## The cell of the railway under the pointer (Core.fine), or null: on squares the small square there.
+var hovered_rail: Variant = null
 ## The lot for sale clicked last, or null when that was a cell of the player's.
 var clicked_lot: Variant = null
 ## The cell the player looks at, or null.
@@ -62,6 +64,9 @@ var _months_seen := -1
 var _month_heard := -1
 var _land_seen := -1
 var _built_seen := -1
+var _rails_seen := -1
+## The place on the ground the pointer was last found over.
+var _pointed := Vector3.ZERO
 var _age_seen := {}
 ## What part of the window's lines the picture was last drawn in (quality.gd).
 var _lines_drawn := 1.0
@@ -227,8 +232,10 @@ func cell_at(pixel: Vector2) -> Variant:
 		var at := foot + toward * up
 		var cell: Variant = Core.cell_under(at)
 		if cell != null and land.height(land.index_of(cell), Vector2(at.x, at.z)) >= up:
+			_pointed = at
 			return cell
 		up -= LOOKED_EVERY
+	_pointed = foot
 	return Core.cell_under(foot)
 
 
@@ -262,6 +269,7 @@ func _process(_delta: float) -> void:
 		if changed != null and now.months != _month_heard:
 			_hear_growth(changed)
 		_built_seen = now.built
+		_rails_seen = now.get("rails", -1)
 		_look()
 		_months_seen = -1
 	if now.months != _months_seen:
@@ -292,6 +300,7 @@ func _point() -> void:
 		lots.hovered = null
 	if lots.hovered != null or over != null and land.locked[land.index_of(over)]:
 		over = null
+	hovered_rail = null if over == null else Core.rail_under(_pointed)
 	if over == hovered:
 		return
 	hovered = over
@@ -343,38 +352,67 @@ func _run_streets() -> Array:
 func _draw_built(cells: Variant, beside_streets := []) -> void:
 	var asked := {}
 	var changed := {}
+	# The cells of the railway whose track is laid anew: on squares small squares, else the cells that changed.
+	var relaid := {}
+	var small := Core.fine() > 1
+	var rails_changed: Variant = null if not small or cells == null else Core.ask("rails_since", {"version": _rails_seen})
 	var bridges: Array = Core.ask("bridges")
-	if cells != null:
+	if cells != null and (not small or rails_changed != null):
 		for cell: Vector2i in cells:
 			changed[cell] = true
 		# how track runs depends on what it runs into, a cell on
-		for cell: Vector2i in Core.ask("built_since", {"version": _built_seen, "but_buildings": true}):
-			for near: Dictionary in Core.ask("around", {"cell": cell, "steps": 1}):
-				changed[near.cell] = true
+		if small:
+			for cell: Vector2i in rails_changed:
+				for down in range(-1, 2):
+					for across in range(-1, 2):
+						relaid[cell + Vector2i(across, down)] = true
+		else:
+			for cell: Vector2i in Core.ask("built_since", {"version": _built_seen, "but_buildings": true}):
+				for near: Dictionary in Core.ask("around", {"cell": cell, "steps": 1}):
+					changed[near.cell] = true
 		for cell: Vector2i in beside_streets:
-			if lines.lines.has(cell) or buildings.roofs.has(cell):
+			if not lines.laid_in(cell).is_empty() or buildings.roofs.has(cell):
 				changed[cell] = true
 		# and how high a bridge lies on all of it
+		var over: Dictionary = relaid if small else changed
 		for span: Array in crossings.spans.values() + bridges.map(func(one: Dictionary) -> Array: return one.cells):
-			if span.any(func(cell: Vector2i) -> bool: return changed.has(cell)):
+			if span.any(func(cell: Vector2i) -> bool: return over.has(cell)):
 				for cell: Vector2i in span:
-					changed[cell] = true
+					over[cell] = true
+		if small:
+			# the ground of a cell is cleared for all its track at once
+			for cell: Vector2i in relaid:
+				changed[Core.home(cell)] = true
+			for cell: Vector2i in changed:
+				for part: MapLines in [lines, guideways]:
+					for one: Vector2i in part.laid_in(cell):
+						relaid[one] = true
+		else:
+			relaid = changed
 		asked = {"cells": changed.keys()}
 	else:
-		for part: MapThings in [buildings, lines, guideways, stations]:
+		cells = null
+		for part: MapThings in [buildings, stations]:
 			for cell: Vector2i in part.cells():
 				changed[cell] = true
+		for part: MapThings in [lines, guideways]:
+			for cell: Vector2i in part.cells():
+				relaid[cell] = true
+				changed[Core.home(cell)] = true
 	for cell: Vector2i in changed:
 		buildings.forget(cell)
+		stations.forget(cell)
+	for cell: Vector2i in relaid:
 		lines.forget(cell)
 		guideways.forget(cell)
-		stations.forget(cell)
 	var here := {}
-	var beams: Array = Core.ask("track_lines", asked.merged({"guideways": true}))
-	var track: Array = Core.ask("track_lines", asked)
+	var asked_rails := {} if cells == null else {"cells": relaid.keys()}
+	var beams: Array = Core.ask("track_lines", asked_rails.merged({"guideways": true}))
+	var track: Array = Core.ask("track_lines", asked_rails)
 	for one: Dictionary in track + beams:
-		changed[one.cell] = true
-		here.get_or_add(one.cell, PackedVector3Array()).append_array(_along(one))
+		var home := Core.home(one.cell)
+		changed[home] = true
+		here.get_or_add(home, PackedVector3Array()).append_array(_along(one))
 	var standing: Array = Core.ask("standing", asked)
 	_clear_ground(changed, here, standing, beside_streets)
 	for one: Dictionary in track:
@@ -386,7 +424,7 @@ func _draw_built(cells: Variant, beside_streets := []) -> void:
 			buildings.stand(one)
 		else:
 			stations.stand(one)
-	crossings.stand(bridges, lines.lines, {} if cells == null else changed)
+	crossings.stand(bridges, lines.lines, {} if cells == null else relaid)
 	glow.find()
 	names.queue_redraw()
 
@@ -443,7 +481,7 @@ static func _go_stale(stale: Dictionary, cell: Vector2i) -> void:
 
 ## Circles along a cell's track that no tree stands in, as the woods keep them; none for track under a mountain.
 func _along(one: Dictionary) -> PackedVector3Array:
-	var middle := Core.centre(one.cell) * Core.METRES
+	var middle := Core.rail_centre(one.cell) * Core.METRES
 	var found := PackedVector3Array()
 	for piece: Dictionary in one.pieces:
 		if piece.bed == "tunnel":

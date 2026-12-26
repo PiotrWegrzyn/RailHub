@@ -100,6 +100,11 @@ func keep_off(cell: Variant, what: Mesh, where: Transform3D, how := LIES) -> voi
 	grassless.get_or_add(cell, []).append([what, where, how])
 
 
+## What the grass keeps off in a cell of the map.
+func grassless_in(cell: Vector2i) -> Array:
+	return grassless.get(cell, [])
+
+
 ## Has pictures of its models taken for when they are small.
 func take_pictures() -> void:
 	pictures = MapPictures.new()

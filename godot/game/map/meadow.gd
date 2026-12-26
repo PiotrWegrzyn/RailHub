@@ -268,7 +268,7 @@ func _look_down(middle: Vector2) -> void:
 			var cell := Vector2i(x, y)
 			any = _keep_off(st, cell) or any
 			for part in built:
-				for one: Array in part.grassless.get(cell, []):
+				for one: Array in part.grassless_in(cell):
 					if one[2] == MapThings.STANDS:
 						_lay_over(one[0], Transform3D(_leaning, Vector3.ZERO) * one[1], _standing)
 					else:
@@ -296,11 +296,12 @@ func _keep_off(st: SurfaceTool, cell: Vector2i) -> bool:
 		_round(st, Vector2(circle.x, circle.y), circle.z)
 		any = true
 	for of in lines:
-		for piece: Dictionary in of.lines.get(cell, []):
+		for laid: Array in of.lines_in(cell):
+			var piece: Dictionary = laid[1]
 			for path: Array in piece.paths:
 				var way := PackedVector2Array()
 				for k in range(0, path.size(), 3):
-					way.append(here + Vector2(path[k], path[k + 1]))
+					way.append(laid[0] + Vector2(path[k], path[k + 1]))
 				_strip(st, way, OFF_BRIDGE if piece.bed == "bridge" or piece.lifted else OFF_TRACK)
 				any = true
 	if land.streams[i] != 0 and land.terrain[i] == 0:

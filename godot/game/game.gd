@@ -8,6 +8,8 @@ extends Node3D
 ## --at=COL,ROW looks at a cell from --metres=N away, --months=N plays months first,
 ## --without=windows,trains leaves parts out and --quality=low draws as finely as that (res://quality.gd).
 ## --small-squares=0.5 shows the small squares of a map of squares everywhere, so strongly.
+## --tool=track takes a building tool in hand (with --width=double for track), --clicks=X,Y;X,Y clicks with it at those
+## points of the window one after another and --hover=X,Y rests the pointer there, and what the game says is printed.
 ## --new=poland begins a new game on that start map instead of opening a start, on --grid=square or hex, with --seed=N,
 ## --year=N and --cash=N if they are given.
 
@@ -38,6 +40,8 @@ func _ready() -> void:
 	_put_up()
 	quality.picked = flags.get("quality", "high" if flags.has("shot") else "")
 	add_child(quality)
+	if flags.has("tool"):
+		_use_tool()
 	if flags.has("shot"):
 		_shoot()
 
@@ -88,6 +92,48 @@ func _start_path() -> String:
 	if asked.is_empty():
 		return Core.FIRST_START
 	return asked if asked.contains("/") else Core.STARTS.path_join(asked + ".json")
+
+
+## Off screen: uses a building tool as the flags say, the pointer moving and clicking as a player's would.
+func _use_tool() -> void:
+	var building: Node = parts.get("building")
+	if building == null:
+		return
+	building.told.connect(func(message: String, ok: bool) -> void: print("%s %s" % ["ok:" if ok else "refused:", message]))
+	await get_tree().create_timer(1.0).timeout
+	var with := {}
+	if flags.has("width"):
+		with.width = flags.width
+	if flags.tool == "bulldoze" and flags.has("only-track"):
+		with.only = building.TRACKS_ONLY
+	building.take(flags.tool, with)
+	var spots := func(text: String) -> Array:
+		var found := []
+		for one: String in text.split(";", false):
+			var both := one.split(",")
+			found.append(Vector2(float(both[0]), float(both[1])))
+		return found
+	for at: Vector2 in spots.call(flags.get("clicks", "")):
+		_point_at(at)
+		await get_tree().create_timer(0.4).timeout
+		for pressed: bool in [true, false]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = pressed
+			click.position = at
+			click.global_position = at
+			Input.parse_input_event(click)
+			await get_tree().process_frame
+		await get_tree().create_timer(0.3).timeout
+	for at: Vector2 in spots.call(flags.get("hover", "")):
+		_point_at(at)
+
+
+func _point_at(at: Vector2) -> void:
+	var move := InputEventMouseMotion.new()
+	move.position = at
+	move.global_position = at
+	Input.parse_input_event(move)
 
 
 func _shoot() -> void:
