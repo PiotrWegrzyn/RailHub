@@ -4,7 +4,7 @@ extends RefCounted
 ## with a farmstead, or as a plain box in its own colour.
 
 const MODELS := {
-	"house": ["home_house", "home_house_2", "home_house_blue", "home_house_ochre", "home_house_white", "home_house_yellow"],
+	"house": ["home_house", "home_house_arcaded", "home_house_logs", "home_house_zakopane", "home_house_2", "home_house_turret", "home_house_brick", "home_house_giszowiec", "home_house_blue", "home_house_red", "home_house_manor", "home_house_belvedere", "home_house_ochre", "home_house_chalet", "home_house_villa", "home_house_nida", "home_house_white", "home_house_bays", "home_house_painted", "home_house_stepped", "home_house_yellow", "home_house_mansard", "home_house_villa_blue", "home_house_mansard_rose"],
 	"block of flats": ["home_flats", "home_flats_2", "home_flats_3", "home_flats_blue", "home_flats_brown", "home_flats_cream", "home_flats_green", "home_flats_yellow"],
 	"skyscraper": ["home_skyscraper"],
 	"bakery": ["bakery"], "big bakery": ["big_bakery"], "barrel maker": ["barrel_maker"], "church": ["church"], "factory": ["factory"],
@@ -32,9 +32,6 @@ const FIELDS := {
 	"incense grove": {"crop": "b0a066", "soil": "a08a58", "apart": 0.0, "stead": "farmstead_orchard", "trees": ["shrub", "hazel"]},
 	"date palms": {"crop": "b8a468", "soil": "a08a58", "apart": 0.0, "stead": "farmstead_orchard", "trees": ["poplar", "hazel"]},
 	"orange farm": {"crop": "86a04c", "soil": "7a6440", "apart": 0.0, "stead": "farmstead_orchard", "trees": ["apple_2", "apple_3"]},
-	"orchard": {"crop": "7f9c4a", "soil": "7a6440", "apart": 0.0, "stead": "farmstead_orchard", "trees": ["apple_1", "apple_2", "apple_3", "pear", "plum", "cherry"]},
-	"chicken farm": {"crop": "a89a62", "soil": "8a744a", "apart": 0.0, "stead": "farmstead_chicken"},
-	"cattle ranch": {"crop": "7f9e4c", "soil": "6f8a44", "apart": 0.0, "stead": "barn"},
 	"sheep farm": {"crop": "93a35e", "soil": "7f9350", "apart": 0.0, "stead": "barn"},
 	"pig farm": {"crop": "8a6d4c", "soil": "70563c", "apart": 0.0, "stead": "barn"},
 	"mink farm": {"crop": "8f9a5e", "soil": "7a8450", "apart": 5.0, "covers": 0.5, "stead": "barn"},

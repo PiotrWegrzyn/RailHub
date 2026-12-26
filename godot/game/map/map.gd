@@ -443,12 +443,15 @@ func _clear_ground(changed: Dictionary, here: Dictionary, standing: Array, besid
 		here.get_or_add(one.cell, PackedVector3Array())
 		var middle := Vector2(one.x, one.y) * Core.METRES
 		if one.what == "building":
-			here[one.cell].append(Vector3(middle.x, middle.y, MapKinds.KEEPS_OFF[int(one.space)]))
+			var hot := land.warmth[land.index_of(one.cell)] > 0.0
+			var open := MapYards.clearing(MapYards.sort_of(one.kind, hot), MapYards.luck_of(one.cell, one.kind))
+			for circle: Vector3 in open if not open.is_empty() else [Vector3(0, 0, MapKinds.KEEPS_OFF[int(one.space)])]:
+				here[one.cell].append(circle + Vector3(middle.x, middle.y, 0.0))
 			if one.kind not in MapKinds.IN_THE_WOODS and not cleared.has(one.cell):
 				cleared[one.cell] = true
 				var whole := land.centres[land.index_of(one.cell)]
 				here[one.cell].append(Vector3(whole.x, whole.y, land.reach))
-			var feet := buildings.feet(one.kind, middle, int(one.space))
+			var feet := buildings.feet(one.kind, middle, int(one.space), hot)
 			beside_water.get_or_add(one.cell, PackedVector3Array()).append_array(feet)
 			meadow.yards.get_or_add(one.cell, PackedVector3Array()).append_array(feet)
 		else:
