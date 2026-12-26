@@ -37,8 +37,6 @@ public:
     // Whether a spot of a cell, so far from its middle in cells, lies on a place nothing stands on and inside the
     // road round it.
     bool is_free(Cell cell, Point from_middle) const;
-    // The same for something that reaches so far round its spot, in cells: no taken place lies within that.
-    bool has_room(Cell cell, Point from_middle, double room) const;
 
     // Where a spot of a hexagon, so far from its middle in cells, comes to lie in a square: as far towards the
     // side or corner it looks at as it was towards the hexagon's. And by how many degrees what stood square to the
