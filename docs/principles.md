@@ -103,9 +103,9 @@ The ideas every change to the game should follow.
   building of it, a big one counting as the works it merged from, adds of another of its kind.
   Most works are set so that a single one kept 80% satisfied from 1850 grows into a mega one by
   about 2040, heavy industry, kept away by the people beside it, so that it grows as fast at the
-  edge of a town, sawmills twice as fast, and clay and sand pits so that one whose clay or sand all
-  goes brings another about every 20 years. Clay and sand pits breed into the cells beside their
-  own too, so that the works wanting them can be fed where they are fetched.
+  edge of a town, sawmills twice as fast, and pits so that one whose clay all goes brings another
+  about every 40 years and one whose sand all goes about every 20. Clay and sand pits breed into the
+  cells beside their own too, so that the works wanting them can be fed where they are fetched.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
   them. Churches stand too, whatever they go without. Homes starving for ten years die out,
   everything else after thirty.
