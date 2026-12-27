@@ -902,7 +902,7 @@ window (H) lists the same.
 | Tile works | 20 stove tiles | 10 clay, 5 sand, 10 heating | 0.4708 building materials |
 | Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand | 0.2626 building materials |
 | Dairy | 70 dairy products | 46.2 milk | 10 chemicals (from era 3), 0.8603 building materials |
-| Railway works |  | 120 steel (from era 2) | 4 castings (from 1800) |
+| Railway works |  | 15 coal (from 1700), 4 castings (from 1800), 2 tools (from era 3), 5 fuel (from era 2), 5 sand | 6 planks |
 | Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800), 4.829 building materials |
 | Brickworks | 60 bricks | 180 clay | 30 heating |
 | Cement works (era 3) | 20 cement | 100 limestone, 30 heating |  |

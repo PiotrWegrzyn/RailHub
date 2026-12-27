@@ -1457,7 +1457,14 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         BuildingKind.MINE: {Need.PLANKS: 6, Need.MACHINERY: 3},
         BuildingKind.IRON_MINE: {Need.MACHINERY: 1.5},
         BuildingKind.LOGGING_CAMP: {Need.MACHINERY: 3},
-        BuildingKind.RAILWAY_WORKS: {Need.STEEL: 120, Need.CASTINGS: 4},
+        BuildingKind.RAILWAY_WORKS: {
+            Need.COAL: 15,
+            Need.CASTINGS: 4,
+            Need.TOOLS: 2,
+            Need.FUEL: 5,
+            Need.SAND: 5,
+            Need.PLANKS: 6,
+        },
         BuildingKind.SPACE_CENTER: {
             Need.ELECTRONICS: 200,
             Need.FUEL: 50,
@@ -1814,6 +1821,5 @@ KIND_BONUSES: Mapping[BuildingKind, frozenset[Need]] = MappingProxyType(
         BuildingKind.MINT: frozenset({Need.PAPER}),
         BuildingKind.SPACE_CENTER: frozenset({Need.PLANES}),
         BuildingKind.AIRPORT: frozenset({Need.PLANES}),
-        BuildingKind.RAILWAY_WORKS: frozenset({Need.CASTINGS}),
     }
 )
