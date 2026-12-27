@@ -112,9 +112,10 @@ def monthly_cost(facility: Facility, held: float, price: float) -> float:
 
 def supply(goods: StationGoods, facility: Facility, price: Callable[[Good], float]) -> float:
     """Takes a month of what a facility uses from what a station holds, its stockpile first, as
-    much as there is, and returns what the month costs (monthly_cost) at `price`."""
+    much as there is besides what is kept for the player's trains, and returns what the month
+    costs (monthly_cost) at `price`."""
     good, amount = USES[facility]
-    held = goods.held(good)
+    held = goods.free(good)
     cost = monthly_cost(facility, held, price(good))
     taken = min(amount, held)
     stocked = min(taken, goods.stockpile.get(good, 0.0))

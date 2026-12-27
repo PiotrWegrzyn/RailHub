@@ -159,3 +159,13 @@ def test_a_town_spans_a_river_up_to_two_cells_wide(width: int, river: bool, join
     towns.add((6, 5 + width), 1.0)
 
     assert bool(towns.town[6, 4] == towns.town[6, 5 + width]) is joined
+
+
+def test_a_cell_whose_passengers_come_to_nothing_but_rounding_leaves_its_town() -> None:
+    towns = Towns(SquareGrid(rows=12, cols=12, km_per_cell=2.0))
+    for passengers in (0.1, 0.2, 0.6, -0.6, -0.2, -0.1):
+        towns.add((5, 2), passengers)
+
+    left = towns.sending[5, 2], towns.town[5, 2]
+
+    assert left == (0.0, 0)

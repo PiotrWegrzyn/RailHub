@@ -14,6 +14,7 @@ station's town, so two stations in one town can't carry them to each other for p
 import numpy as np
 import numpy.typing as npt
 
+from railroads.sim.amounts import EPSILON
 from railroads.sim.grids import Cell, Grid
 
 TOWN_REACH = 1
@@ -34,20 +35,21 @@ class Towns:
         """Counts buildings put up (or pulled down, below 0) in a cell that send this many
         passengers a month more; one put up paints the cells around it one town."""
         self.sending[cell] = max(0.0, self.sending[cell] + passengers)
-        if self.sending[cell] <= 0:
+        if self.sending[cell] <= EPSILON:
+            self.sending[cell] = 0.0
             self.town[cell] = 0
         elif passengers > 0:
             self._paint_around(cell)
 
     def _paint_around(self, cell: Cell) -> None:
-        around = [near for near in self._reach(cell) if self.sending[near] > 0]
+        around = [near for near in sorted(self._reach(cell)) if self.sending[near] > 0]
         votes: dict[int, float] = {}
         for near in around:
             town = int(self.town[near])
             if town:
                 votes[town] = votes.get(town, 0.0) + float(self.sending[near])
         if votes:
-            town = max(votes, key=lambda town: (votes[town], -town))
+            town = max(votes, key=lambda town: (round(votes[town], 6), -town))
         else:
             town = self._next
             self._next += 1

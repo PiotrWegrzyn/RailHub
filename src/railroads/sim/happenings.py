@@ -24,6 +24,7 @@ from railroads.sim.events import (
 )
 from railroads.sim.grids import BoolGrid, Cell, Grid
 from railroads.sim.ladders import MILITARY
+from railroads.sim.move import Move
 from railroads.sim.points import Points
 from railroads.sim.tilemap import Relief, Terrain
 
@@ -102,6 +103,13 @@ class Happenings:
     pilgrim_pay: float = 1.0
     pilgrim_months: int = 0
     news: list[Headline] = field(default_factory=list)
+
+    def move(self, growth: Growth, move: Move) -> None:
+        """Keeps the gun factories it opened by their cells on the moved map, and the pilgrims in
+        their town, which `growth` numbers anew."""
+        self.gun_factories = [move.cell(cell) for cell in self.gun_factories]
+        if self.pilgrim_months:
+            self.pilgrim_town = st_peters_town(growth)
 
     def take(self) -> list[Headline]:
         news, self.news = self.news, []

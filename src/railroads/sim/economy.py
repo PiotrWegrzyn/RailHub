@@ -356,7 +356,6 @@ class MonthOfTrade:
         self.economy = economy
         self.stations = stations
         self.owned = owned or {}
-        self.first_gathered: set[Good] = set()
         flat = {k: counts[k].ravel() for k in economy.kinds if k in counts}
         if cells is None:
             built = np.zeros(economy.cells, dtype=bool)
@@ -405,7 +404,7 @@ class MonthOfTrade:
         # sellers and buyers near enough to trade.
         self.position = np.full(economy.cells, -1, dtype=np.intp)
         self.position[cells] = np.arange(cells.size)
-        self.pairs: dict[Good, tuple[*_Pairs, tuple[float, ...]]] = {}
+        self.pairs: dict[Good, tuple[npt.NDArray[np.bool_], tuple[*_Pairs, tuple[float, ...]]]] = {}
         # Per good, what went from cell to cell, from cells into stations and from stations to
         # cells, first what their buildings took as trains brought it (HandOuts).
         self.to_cells: dict[Good | Need, list[Sent]] = {}
@@ -604,7 +603,7 @@ class MonthOfTrade:
             if first:
                 before = received.copy()
                 for good in goods:
-                    self._hand_out(need, good, received + mine_target - mine, received)
+                    self._hand_out(need, good, before + mine_target - mine, received)
                 mine += received - before
             before = received.copy()
             for good in goods:
@@ -818,18 +817,21 @@ class MonthOfTrade:
     def _gather_owned(self, good: Good) -> None:
         """Brings the player's share of what the buildings they own made of a good into the
         stations around, while they have room, before any of it is handed out around them: as
-        if a train had brought it, so the stations hand it out and it pays like a delivery."""
-        if good in self.first_gathered or good in WIRED:
+        if a train had brought it, so the stations hand it out and it pays like a delivery. What
+        is made of it later in the month goes in as it is next handed out."""
+        if good in WIRED:
             return
-        self.first_gathered.add(good)
-        if not self.owned_made:
+        made_now = {
+            kind: self.owned_made.pop((kind, made))
+            for kind, made in [*self.owned_made]
+            if made == good
+        }
+        if not made_now:
             return
         for reserved in (True, False):
             left = self.zero.copy()
             parts: dict[BuildingKind, FloatArray] = {}
-            for (kind, made), mine in self.owned_made.items():
-                if made != good:
-                    continue
+            for kind, mine in made_now.items():
                 share = self.owned[kind]
                 where = share.reserved[self.cells] if share.reserved is not None else False
                 part = mine * share.share * (where if reserved else ~np.asarray(where))
@@ -868,12 +870,13 @@ class MonthOfTrade:
 
     def _pairs(self, good: Good) -> tuple[*_Pairs, tuple[float, ...]]:
         """Every cell making a good with every traded cell up to its reach_of cells from it
-        (_ring_pairs), worked out once a month."""
+        (_ring_pairs), worked out again only once more cells have made it."""
+        selling = self.offered[good] > 0
         known = self.pairs.get(good)
-        if known is None:
-            known = self._ring_pairs(self.offered[good] > 0, reach_of(good), shares_of(good))
+        if known is None or not np.array_equal(known[0], selling):
+            known = (selling, self._ring_pairs(selling, reach_of(good), shares_of(good)))
             self.pairs[good] = known
-        return known
+        return known[1]
 
     def _ring_pairs(
         self, selling: npt.NDArray[np.bool_], reach: int, falloff: tuple[float, ...]
@@ -1177,7 +1180,7 @@ class MonthOfTrade:
             if kind not in self.count or Need.FOOD not in NEEDS.get(kind, {}):
                 continue
             food = self.received.get((kind, Need.FOOD), self.zero)
-            hungry = (self.count[kind] > 0) & (food <= 0)
+            hungry = (self.count[kind] > 0) & (food <= EPSILON)
             got[kind] = np.where(hungry, 0.0, got[kind])
             if kind in bonus:
                 bonus[kind] = np.where(hungry, 0.0, bonus[kind])

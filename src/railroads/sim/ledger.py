@@ -18,6 +18,7 @@ import numpy.typing as npt
 from railroads.sim.clock import MONTHS_PER_YEAR, QUARTER
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import freight_of, price_of
+from railroads.sim.move import Move
 from railroads.sim.trade import Trade
 
 # What a month's takings of each cell hold, in this order.
@@ -136,6 +137,12 @@ class Ledger:
                 mood = moods[found]
                 books.moods[-1][at] = np.nan_to_num(mood)
                 books.seen[-1][at] = ~np.isnan(mood)
+
+    def moved(self, move: Move) -> Ledger:
+        """The books, kept by the moved cells; the ones of the map left behind are done with."""
+        for books in self._books.values():
+            books.cells = move.flats(books.cells)
+        return self
 
     def last_year(self, kind: BuildingKind, flat: int) -> Takings | None:
         """What the buildings of a kind in a flat cell took last year; None if trade did not run
