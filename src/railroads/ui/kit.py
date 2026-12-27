@@ -676,6 +676,23 @@ def pressed(clicked: bool) -> bool:
     return clicked
 
 
+# How long, in seconds, a window's buttons that buy and sell stay dead after one of them put
+# something else under the pointer, so a double click does only what its first click did, and
+# where the window keeps until when.
+REST_SECONDS = 0.5
+_REST_KEY = 0x5E57
+
+
+def rest() -> None:
+    """Has the window's buttons that ask `resting` stay dead for a moment."""
+    imgui.get_state_storage().set_float(_REST_KEY, imgui.get_time() + REST_SECONDS)
+
+
+def resting() -> bool:
+    """Whether the window's buttons that buy and sell are dead for a moment (rest)."""
+    return imgui.get_time() < imgui.get_state_storage().get_float(_REST_KEY)
+
+
 def danger_button(label: str, size: tuple[float, float] = (0.0, 0.0)) -> bool:
     """A button doing what can't be undone, such as leaving a game: cherry with bone letters, as
     big as a cream one."""
@@ -921,12 +938,17 @@ def chip(text: str, what: str = "") -> None:
         tip(what)
 
 
+# How much smaller than the text around it a figure's value on a card may be drawn to fit.
+SMALLEST_VALUE = 0.72
+
+
 def stat_tile(
     icon: str, label: str, value: str, width: float, what: str = "", wagons: bool = False
 ) -> None:
     """A figure on a small card `width` wide: a round gunmetal pad with its icon, its label small
-    and greyish over its value in ink, cut short at the card's edge, followed by the wagon if it
-    counts `wagons`, all of it and `what` it means on hover."""
+    and greyish over its value in ink, the value drawn smaller where the card is too narrow for
+    it, down to SMALLEST_VALUE, and followed by the wagon if it counts `wagons`, all of it and
+    `what` it means on hover."""
     line = imgui.get_text_line_height()
     height = 2 * line + 16
     low = imgui.get_cursor_screen_pos()
@@ -943,9 +965,12 @@ def stat_tile(
     left = low.x + 16 + pad
     draw.push_clip_rect((left, low.y), (high[0] - 6, high[1]), True)
     draw.add_text((left, low.y + 7), rgba_u32(MUTED), label)
-    draw.add_text((left, low.y + 9 + line), rgba_u32(INK), value)
+    wide = imgui.calc_text_size(value).x
+    room = high[0] - 6 - left - (WAGON_WIDTH + 5 if wagons else 0.0)
+    size = imgui.get_font_size() * min(1.0, max(SMALLEST_VALUE, room / max(1.0, wide)))
+    sized_text(draw, (left, low.y + 9 + 1.5 * line), value, INK, size)
     if wagons:
-        x = left + imgui.calc_text_size(value).x + 5
+        x = left + sized(value, size) + 5
         top = low.y + 9 + line + (line - wagon_height(WAGON_WIDTH)) / 2 + 1
         draw_wagon(draw, (x, top), WAGON_WIDTH)
     draw.pop_clip_rect()

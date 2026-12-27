@@ -162,6 +162,9 @@ CARD_LABEL = 130.0
 PICKER_WIDTH = 56.0
 # How often, in seconds, what a train's cargo is worth is worked out again.
 WORTH_EVERY = 0.5
+# What is chosen in a list once the train or schedule shown is gone: nothing, so the button that
+# took it away doesn't lie under the pointer again for the next one.
+NOTHING = ""
 TRAINS, SCHEDULES = "Trains", "Schedules"
 # How many rows of trains a schedule's table shows before it scrolls.
 SCHEDULE_ROWS = 6
@@ -173,7 +176,8 @@ WANTED_LEFT = 0.5
 @dataclass
 class TrainsWindow:
     open: bool = False
-    # The name of the train shown on the right, and whether it fills the window.
+    # The name of the train shown on the right, NOTHING once the one shown was sold, and whether
+    # it fills the window.
     chosen: str | None = None
     maximized: bool = False
     table: TrainTable = field(default_factory=TrainTable)
@@ -212,8 +216,8 @@ class TrainsWindow:
     # The tab shown, and the one to show next, picked by a button rather than its tab.
     tab: str = TRAINS
     _pick_tab: str | None = None
-    # The schedule shown on the Schedules tab, how wide the player dragged its list, the table
-    # of its trains and the map of its stops.
+    # The schedule shown on the Schedules tab, NOTHING once the one shown was deleted, how wide
+    # the player dragged its list, the table of its trains and the map of its stops.
     chosen_schedule: str | None = None
     schedules_width: float | None = None
     schedule_table: TrainTable = field(default_factory=TrainTable)
@@ -412,7 +416,7 @@ class TrainsWindow:
         """The list of schedules on the left and the chosen one on the right."""
         schedules = railway.schedules
         schedule = None if self.chosen_schedule is None else schedules.named(self.chosen_schedule)
-        if schedule is None and schedules.all:
+        if schedule is None and schedules.all and self.chosen_schedule != NOTHING:
             schedule = schedules.all[0]
             self.chosen_schedule = schedule.name
         width = list_width(
@@ -427,7 +431,9 @@ class TrainsWindow:
         imgui.begin_child("schedule", (0, 0))
         if schedule is None:
             _centered_hint(
-                "Press New schedule, give it two stations joined by track and cars to carry,\n"
+                "Pick a schedule on the left to see it here."
+                if schedules.all
+                else "Press New schedule, give it two stations joined by track and cars to carry,\n"
                 "then buy a train for it. More trains can run the same schedule."
             )
         else:
@@ -468,6 +474,8 @@ class TrainsWindow:
         imgui.table_headers_row()
         for schedule in schedules.all:
             trains = members.get(schedule.name, [])
+            if not trains:
+                schedules.settle(schedule)
             imgui.table_next_row(0, ROW_HEIGHT)
             imgui.table_next_column()
             top = imgui.get_cursor_pos_y()
@@ -532,7 +540,7 @@ class TrainsWindow:
         imgui.begin_disabled(bool(trains))
         if danger_button(f"{fa.ICON_FA_TRASH}  Delete"):
             schedules.remove(schedule)
-            self.chosen_schedule = None
+            self.chosen_schedule = NOTHING
             imgui.end_disabled()
             return
         imgui.end_disabled()
@@ -807,7 +815,7 @@ class TrainsWindow:
                     railway.sell(train)
                 self.table.picked.clear()
                 if self.chosen not in {train.name for train in railway.trains}:
-                    self.chosen = None
+                    self.chosen = NOTHING
                 imgui.close_current_popup()
             imgui.same_line()
             if imgui.button("Keep them"):
@@ -876,7 +884,7 @@ class TrainsWindow:
         tip(f"Sell it for {dollars(ENGINES[train.engine].price * TRAIN_RESALE)}")
         if sold:
             railway.sell(train)
-            self.chosen = None
+            self.chosen = NOTHING
             return
         upgrade_menu(railway, train)
         imgui.text_disabled(
@@ -1533,7 +1541,7 @@ class TrainsWindow:
             return
         most = "at most " if any(isinstance(cargo, Mix) for cargo in stop.cars) else ""
         note = "; ".join(
-            f"trains behind a {ENGINES[engine].title} take {most}the first {count}"
+            f"trains behind {ENGINES[engine].called} take {most}the first {count}"
             for engine, count in sorted(taken.items(), key=lambda pair: pair[1])
         )
         note = note[0].upper() + note[1:]
