@@ -798,7 +798,7 @@ PLANT_BURNS: Mapping[BuildingKind, tuple[Need, float, float]] = MappingProxyType
 SAWMILL_MOST = 25
 LOGS_A_CHIP = 5
 
-# What a car, tank or aircraft factory burns a month making its twelve.
+# What a tank or aircraft factory burns a month.
 FACTORY_FUEL = 100.0
 
 RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
@@ -957,7 +957,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.CAR_FACTORY: Recipe(
                 Good.CARS,
                 10,
-                {Need.STEEL: 5.0, Need.FUEL: FACTORY_FUEL / 10},
+                {Need.STEEL: 5.0, Need.FUEL: 2.5},
                 {Need.LEATHER: 1.5, Need.CASTINGS: 1.5, Need.TOOLS: 0.6, Need.CHEMICALS: 3.0},
                 boost_most=CAR_BOOST,
             ),
@@ -1116,7 +1116,7 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.MINK_FARM: {Good.FURS: 2},
         BuildingKind.SILK_FARM: {Good.SILK: 13},
         BuildingKind.COCOA_PLANTATION: {Good.COCOA: 5},
-        BuildingKind.OIL_WELL: {Good.OIL: 50, Good.GAS: 15},
+        BuildingKind.OIL_WELL: {Good.OIL: 75, Good.GAS: 15},
         BuildingKind.SALT_WORKS: {Good.SALT: 36},
         BuildingKind.SHEEP_FARM: {Good.WOOL: 2.1, Good.SHEEP: 1},
         BuildingKind.COTTON_FIELD: {Good.COTTON: 25},
