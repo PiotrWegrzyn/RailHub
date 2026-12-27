@@ -141,6 +141,7 @@ from railroads.ui.theme import (
     window_top,
 )
 from railroads.ui.wires_lens import WIRES_HELP, WIRES_LEGEND, WIRES_TITLE, draw_wires, wires_of
+from railroads.words import many
 
 # How many frames pass between asking for the pictures of engines to be drawn ahead.
 PICTURES_EVERY = 10
@@ -148,6 +149,8 @@ BACKGROUND_COLOR = (0.08, 0.09, 0.11, 1.0)
 # How long the mouse rests on a station, in seconds, before its card shows.
 STATION_CARD_DELAY = 1.0
 DETAILS_SIZE = (660.0, 420.0)
+# The windows and drawers opening where the hovered cell's card goes.
+SIDE_WINDOWS = ("details", "shares", "glance", "station", "port")
 SHARES_SIZE = (400.0, 400.0)
 # Stepping to a building found zooms in at least this far, so it can be seen.
 VISIT_ZOOM = ZOOM_CELL_WIDTHS.index(2 * PIXEL_CELL_WIDTH)
@@ -536,6 +539,7 @@ class MapView:
         self._draw_towns_legend()
         self._draw_wires_legend()
         self.land.confirm(self.game.lots, self.game.finances)
+        self.tools.draw_asking()
 
     def _owned_tops(self) -> list[tuple[float, float, float]]:
         """Where the gold dollar hangs over each building the player controls
@@ -731,7 +735,7 @@ class MapView:
         windows = self.growth_window, self.build.trains, self.build.stations, self.search
         return (
             any(window.open for window in windows)
-            or self._side_window_open()
+            or self.side_window_open()
             or self.summaries.open is not None
         )
 
@@ -836,6 +840,7 @@ class MapView:
             flags,
             subtitle=f"{details.title}{DOT}{details.land}",
             buttons=[(fa.ICON_FA_CROSSHAIRS, "Look at it on the map", lambda: self.visit(cell))],
+            foot=self.build.bar[0][1] or math.inf,
         )
         keep_in_front()
         if expanded:
@@ -916,7 +921,7 @@ class MapView:
                     trade = owners.buy if buying else owners.sell
                     said = trade(cell, kind, lot)
                     held = int(owners.shares(kind)[cell])
-                    self._bought = said or f"You own {held:,} shares of the {kind.value}s here"
+                    self._bought = said or f"You own {held:,} shares of the {many(kind.value)} here"
                 if self._bought:
                     imgui.text_disabled(self._bought)
         finally:
@@ -1064,7 +1069,13 @@ class MapView:
         shown, world_shown = self.minimap.shown, self.minimap.world_shown
         minimap = (
             MinimapLayout.of(
-                map_size, bottom_right, shown, world_shown, self.minimap.zoom, self.minimap.focus
+                map_size,
+                bottom_right,
+                shown,
+                world_shown,
+                self.minimap.zoom,
+                self.minimap.focus,
+                self.build.bar,
             )
             if shown or world_shown
             else None
@@ -1575,11 +1586,16 @@ class MapView:
         if end - top_left[0] < LEAST_STRIP:
             top_left, end = (top_left[0], window_top()), math.inf
         below = draw_status(draw_list, top_left, bottom_right, text, end)
-        if self.hovered is None or over_minimap or self._side_window_open():
+        if self.hovered is None or over_minimap:
             return
-        if self.build.tool in (Tool.STATION, Tool.MOVE_STATION):
+        placing = self.build.tool in (Tool.STATION, Tool.MOVE_STATION)
+        if placing and self.constructions.main_station(self.hovered) is None:
             preview, counted = self._station_preview(self.hovered)
+            if open_to := kit.windows_right(*SIDE_WINDOWS):
+                below = open_to + CORNER_GAP, SIDE_WINDOW_POS[1]
             draw_station_preview(preview, below, counted)
+            return
+        if self.side_window_open():
             return
         station = self.rested_station(imgui.get_time())
         if station is not None:
@@ -1587,7 +1603,7 @@ class MapView:
         else:
             draw_hovered_buildings(self.growth, self.hovered, below, self._satisfaction)
 
-    def _side_window_open(self) -> bool:
+    def side_window_open(self) -> bool:
         """Whether a window stands where the hovered cell's card would go: a station's or its
         summary, a port's or a cell's details."""
         return (

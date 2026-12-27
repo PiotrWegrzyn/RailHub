@@ -1,22 +1,43 @@
 """What the buildings around a station want, need by need: how much more of it they take this
 month; hovering one shows how much they want a month and what a unit earns."""
 
+from collections.abc import Callable
+
 from imgui_bundle import imgui
 
 from railroads.sim.demand import DemandRecord, StationDemand
 from railroads.sim.goods import FITS, HANDED_OUT, TRAVELLERS, WIRED, Good, Need, freight_of
-from railroads.ui.theme import ICON_SIZE, good_icon, next_good_slot
+from railroads.sim.grids import Cell
+from railroads.sim.railway import Railway
+from railroads.ui.theme import ICON_SIZE, good_icon
 from railroads.words import dollars
 
-# How wide a need's place is in draw_needs, its icon with its amount.
-WANT_WIDTH = ICON_SIZE + 44.0
 # The room a need takes on draw_demand_line besides its amount, and kept at the line's end for how
 # many more there are than fit.
 LINE_NEED = ICON_SIZE + 10.0
 LINE_MORE = 28.0
 
+# What a unit of a good delivered at a station earns now.
+type Pay = Callable[[Good], float]
 
-def draw_demand_line(demand: StationDemand) -> None:
+
+def freight_now(railway: Railway, good: Good) -> float:
+    """What carrying a unit of a good earns at today's prices, wherever it goes."""
+    return freight_of(good) * railway.price_factor(good)
+
+
+def pay_at(railway: Railway, station: Cell) -> Pay:
+    """What a unit of each good earns at a station today: its freight, with the station's
+    facilities."""
+    return lambda good: freight_now(railway, good) * railway.facility_pay(station, good)
+
+
+def pay_text(pay: float) -> str:
+    """What a unit pays, to the cent while under a hundred dollars."""
+    return dollars(pay, cents=pay < 100)
+
+
+def draw_demand_line(demand: StationDemand, pay: Pay) -> None:
     """What the buildings around a station still take this month, on one line: the need taken
     most of first, each as its icon and the amount left; those that don't fit counted at the end
     and listed on hover."""
@@ -49,7 +70,7 @@ def draw_demand_line(demand: StationDemand) -> None:
         imgui.text(f"{record.left:.0f}")
         imgui.end_group()
         if imgui.is_item_hovered():
-            demand_tooltip(demand, need, record)
+            demand_tooltip(demand, need, record, pay)
         used += width + 6
 
 
@@ -68,59 +89,29 @@ def needs_of(demand: StationDemand, goods: list[Good]) -> list[Need]:
     return list(dict.fromkeys(met))
 
 
-def draw_wants(demand: StationDemand, per_row: int | None = None) -> None:
-    """Everything a station wants, the need taken most of first (draw_needs)."""
-    draw_needs(demand, [need for need, _ in wants_in_order(demand)], per_row)
-
-
-def draw_needs(demand: StationDemand, needs: list[Need], per_row: int | None = None) -> None:
-    """These needs of a station in their order, each as its icon with how much more is taken this
-    month, `per_row` of them to a row or as many as fit. Hovering one tells how much is wanted a
-    month and what it pays."""
-    if not needs:
-        imgui.text_disabled("none")
-        return
-    left = imgui.get_cursor_pos_x()
-    if per_row is None:
-        per_row = max(1, int(imgui.get_content_region_avail().x // WANT_WIDTH))
-    for index, need in enumerate(needs):
-        record = demand.record(need)
-        next_good_slot(index, left, per_row)
-        imgui.begin_group()
-        imgui.align_text_to_frame_padding()
-        good_icon(need)
-        imgui.same_line(0, 3)
-        imgui.text(f"{record.left:.0f}")
-        imgui.end_group()
-        if imgui.is_item_hovered():
-            demand_tooltip(demand, need, record)
-
-
 TRAVELLER_NEEDS = frozenset(Need(good.value) for good in TRAVELLERS)
 
 
-def demand_lines(need: Need) -> list[str]:
-    """What a unit delivered for a need earns, good by good: its freight. Passengers and mail
+def demand_lines(need: Need, pay: Pay) -> list[str]:
+    """What a unit delivered for a need earns, good by good. Passengers and mail
     pay theirs only up to as many as the buildings around send a month, and buildings take the
     most valuable goods first."""
     if need in TRAVELLER_NEEDS:
         good = FITS[need][0]
-        return [f"Each one getting off earns {dollars(freight_of(good))} while more are wanted"]
+        return [f"Each one getting off earns {pay_text(pay(good))} while more are wanted"]
     lines = ["Each unit earns its freight; buildings take the most valuable first:"]
     lines.extend(
-        f"  {good.value} {dollars(freight_of(good))}"
-        for good in HANDED_OUT[need]
-        if good not in WIRED
+        f"  {good.value} {pay_text(pay(good))}" for good in HANDED_OUT[need] if good not in WIRED
     )
     return lines
 
 
-def demand_tooltip(demand: StationDemand, need: Need, record: DemandRecord) -> None:
+def demand_tooltip(demand: StationDemand, need: Need, record: DemandRecord, pay: Pay) -> None:
     """How much of a need the buildings around a station want a month, how much more they take
     this month and what a unit delivered for it earns."""
     imgui.begin_tooltip()
     imgui.text(f"{need.value}: takes {record.left:.0f} more this month, of {record.capacity:.0f}")
-    for line in demand_lines(need):
+    for line in demand_lines(need, pay):
         imgui.text(line)
     last = demand.last_month.get(need)
     if last is not None:

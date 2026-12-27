@@ -15,7 +15,7 @@ from railroads.sim.goods import COMMON_GOODS, FITS, FOODS, TRAVELLERS, Good, Nee
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.trains import amount_of
 from railroads.ui import kit
-from railroads.ui.demand_view import demand_lines
+from railroads.ui.demand_view import TRAVELLER_NEEDS, Pay, demand_lines
 from railroads.ui.glyphs import Glyph, draw_glyph
 from railroads.ui.palette import (
     BEIGE,
@@ -378,8 +378,12 @@ def with_travellers(
     made: Mapping[Good, tuple[float, float]], demand: StationDemand
 ) -> dict[Good, tuple[float, float]]:
     """What the buildings a station gathers from made of each good and could make, with the
-    passengers and mail the buildings around it send a month."""
-    return {**made, **{Good(need.value): (sent, sent) for need, sent in demand.fresh.items()}}
+    passengers and mail the buildings around it send a month: at a station whose first month
+    hasn't ended, as many as it was found to want of them when it was built."""
+    sending = demand.fresh or {
+        need: sent for need, sent in demand.capacity.items() if need in TRAVELLER_NEEDS
+    }
+    return {**made, **{Good(need.value): (sent, sent) for need, sent in sending.items()}}
 
 
 # The category whose small icon the mouse is on, of the card drawn last.
@@ -445,7 +449,12 @@ def _car_line(flow: Flow) -> None:
         imgui.text_disabled(f"A car carries {amount_of(Good(flow.key.value), flow.car)}")
 
 
-def demand_tip(flow: Flow) -> None:
+def demand_tip(pay: Pay) -> Callable[[Flow], None]:
+    """What a need's card says on hover, where a unit of each good earns this much."""
+    return lambda flow: _demand_lines(flow, pay)
+
+
+def _demand_lines(flow: Flow, pay: Pay) -> None:
     """What a need is, how much of it is still wanted and what a unit for it earns."""
     need = Need(flow.key.value)
     imgui.text(flow.key.value.capitalize())
@@ -455,7 +464,7 @@ def demand_tip(flow: Flow) -> None:
         f"{flow.average:,.0f} as a month ended, on average over the last {QUARTER} months"
     )
     imgui.text_disabled(f"They want up to {flow.most:,.0f} a month of the station")
-    for line in demand_lines(need):
+    for line in demand_lines(need, pay):
         imgui.text_disabled(line)
 
 

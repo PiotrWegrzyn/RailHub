@@ -1004,6 +1004,15 @@ def _leads_on(constructions: Constructions, cell: Cell, point: int) -> bool:
     return any(entry in piece.ends for piece in constructions.track_at(beyond))
 
 
+def cuts_track(constructions: Constructions, cell: Cell, ends: tuple[int, int]) -> bool:
+    """Whether a station or an engine shed put up in the cell, its track running straight
+    between `ends`, would cut the track there: some of it runs on by another point."""
+    return any(
+        _leads_on(constructions, cell, point)
+        for point in constructions.track_points_at(cell) - set(ends)
+    )
+
+
 def _can_turn(constructions: Constructions, cell: Cell) -> bool:
     """Whether the station, platform or engine shed in the cell may still turn: one without
     platforms of its own that no track or station joins at either end."""

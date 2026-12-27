@@ -26,6 +26,7 @@ from railroads.sim.goods import Good, Need
 from railroads.sim.grids import HexGrid
 from railroads.sim.happenings import Headline
 from railroads.sim.lots import Lots
+from railroads.sim.railway import Railway
 from railroads.sim.steps import Steps
 from railroads.sim.summaries import MonthSummary, NewBuildings, StationSummary
 from railroads.sim.tilemap import Terrain, TileMap
@@ -129,6 +130,7 @@ def test_the_building_looked_at_shows_whom_it_traded_with_until_its_window_close
     context: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     app = made_app()
+    app.tiles.open = app.view.build.trains.open = False
     app.view.growth.trade_goods()
     drawn: list[list[SupplyLine]] = []
     monkeypatch.setattr(map_view, "draw_supply_lines", lambda *args: drawn.append(args[3]))
@@ -1275,7 +1277,6 @@ def windows_open(app: App) -> list[bool]:
         app.tiles.open,
         app.reports.open,
         view.build.trains.open,
-        view.selected is not None,
         view.station_window.station is not None,
     ]
 
@@ -1390,6 +1391,24 @@ def test_escape_closes_a_window_before_it_opens_the_menu(
 
     assert not opened_at_once
     assert popup_open()
+
+
+@pytest.mark.parametrize("window", ["tiles", "view.build.trains"])
+def test_a_buildings_card_is_away_while_a_window_covers_the_map(context: None, window: str) -> None:
+    app = with_nothing_open()
+    app.view.open_shares((10, 11), BuildingKind.FARM)
+    frame(app)
+    covering = attrgetter(window)(app)
+
+    covering.open = True
+    frame(app)
+    away = app.view.selected, app.view.shares_of
+    covering.open = False
+    frame(app)
+
+    assert away == (None, None)
+    assert app.view.selected == (10, 11)
+    assert app.view.shares_of == ((10, 11), BuildingKind.FARM)
 
 
 def test_shares_looked_at_before_a_station_do_not_keep_escape_from_the_menu(
@@ -1534,6 +1553,23 @@ def test_a_stations_first_month_is_worked_out_once_the_mouse_has_rested_in_its_c
     assert preview == app.view.growth.station_trade.preview((10, 11))
 
 
+@pytest.mark.parametrize(("cell", "previewed"), [((10, 13), True), ((10, 6), False)])
+def test_with_station_in_hand_only_a_cell_without_one_tells_what_a_new_one_would_have(
+    context: None, monkeypatch: pytest.MonkeyPatch, cell: tuple[int, int], previewed: bool
+) -> None:
+    app = with_nothing_open()
+    app.view.build.choose(Tool.STATION)
+    frame(app)
+    shown: list[object] = []
+    monkeypatch.setattr(map_view, "draw_station_preview", lambda *args: shown.append(args))
+    app.view.hovered = cell
+
+    imgui.new_frame()
+    app.view._draw_status(imgui.get_background_draw_list(), (0.0, 0.0), (1280.0, 800.0))
+    imgui.end_frame()
+    assert bool(shown) == previewed
+
+
 def test_the_station_window_shows_what_the_station_reaches_with_its_own_reach_once_a_month(
     context: None,
 ) -> None:
@@ -1625,7 +1661,7 @@ def test_a_disabled_control_is_greyed_out(context: None, monkeypatch: pytest.Mon
     app = made_app()
     alphas: list[float] = []
 
-    def draw_disabled() -> None:
+    def draw_disabled(_: Railway) -> None:
         imgui.begin_disabled(True)
         alphas.append(imgui.get_style().alpha)
         imgui.end_disabled()

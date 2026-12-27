@@ -4,7 +4,7 @@ from railroads.catalogue import building_help, engine_help, good_help
 from railroads.sim.clock import HISTORY_START
 from railroads.sim.company import BOOK_SHARE
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import FREIGHT_SHARE, WORKS_BONUSES, Good, Need, price_of
+from railroads.sim.goods import FREIGHT_SHARE, WORKS_BONUSES, Good, Need
 from railroads.sim.ladders import PASSENGERS_PER_POINT, POINTS
 from railroads.sim.lots import Lots
 from railroads.sim.ports import Tier
@@ -63,14 +63,10 @@ def test_the_help_gives_travellers_space_and_when_it_opens(
     assert (row.space, row.since) == (space, since)
 
 
-def test_the_help_gives_the_market_price_and_freight_of_every_good() -> None:
-    prices = {row.good: (row.price, row.freight) for row in good_help()}
+def test_the_help_lists_every_good() -> None:
+    listed = {row.good for row in good_help()}
 
-    assert set(prices) == set(Good)
-    assert prices[Good.INCENSE] == (
-        pytest.approx(price_of(Good.INCENSE)),
-        pytest.approx(price_of(Good.INCENSE) * FREIGHT_SHARE),
-    )
+    assert listed == set(Good)
 
 
 def test_the_help_says_who_makes_and_wants_a_good() -> None:
@@ -141,13 +137,12 @@ def test_the_goal_help_counts_stations_track_and_trains_at_the_book_share() -> N
     assert f"plus {share} of what your stations" in text
 
 
-def test_the_help_gives_what_a_car_of_each_generation_holds_and_is_worth_full() -> None:
+def test_the_help_gives_what_a_car_of_each_generation_holds() -> None:
     coal = next(row for row in good_help() if row.good == Good.COAL)
 
-    sizes, worths = coal.car_sizes, coal.full_cars
+    sizes = coal.car_sizes
 
     assert sizes == tuple(car_size(Good.COAL, generation) for generation in range(1, 8))
-    assert worths == tuple(pytest.approx(coal.price * size) for size in sizes)
 
 
 def test_the_help_gives_no_car_of_cars_before_they_are_carried() -> None:

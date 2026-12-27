@@ -3,7 +3,7 @@ from imgui_bundle import imgui  # noqa: TID251
 from screens import FakeTexture, gui_context
 
 from railroads.sim.demand import StationDemand
-from railroads.sim.goods import Good, Need
+from railroads.sim.goods import Good, Need, freight_of
 from railroads.sim.station_goods import Moved, StationGoods
 from railroads.ui import glyphs, station_stock
 from railroads.ui.station_traffic import Went, draw_traffic, stacked, traffic_of
@@ -110,7 +110,7 @@ def test_every_way_a_good_can_go_is_drawn(monkeypatch: pytest.MonkeyPatch, width
             imgui.set_next_window_pos((0.0, 0.0))
             imgui.set_next_window_size((width, 800.0))
             imgui.begin("station")
-            draw_traffic(goods, StationDemand(), {Good.WHEAT: (40.0, 80.0)})
+            draw_traffic(goods, StationDemand(), {Good.WHEAT: (40.0, 80.0)}, freight_of)
             imgui.end()
             imgui.render()
 

@@ -26,6 +26,7 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import Good, Need, freight_of
 from railroads.sim.level_perks import Perk, opened_at, perks
+from railroads.sim.railway import TRANSIT_PAY
 from railroads.sim.rarity import RARITY
 from railroads.sim.tiles import (
     ERAS,
@@ -140,13 +141,16 @@ class Card:
     price: str
     after: str
     opens: str
-    # Whether its next level is the one that opens it.
+    # Whether a level it tells of is the one that opens it.
     opens_next: bool
     picked: int
     can_pick: bool
-    # Its level with the picks so far and what its next level adds.
+    # Its level with the picks so far, and the levels the card tells of, those picked or else the
+    # next one, with what they add and whether one of them may bring a new era this year.
     number: int = 0
+    told: tuple[int, ...] = ()
     step: float = 0.0
+    era: bool = False
     # What a unit of its goods earns before it is picked (now if it is, else after the picks
     # so far on both boards), and once picked or after the picks so far.
     now: float = 1.0
@@ -173,17 +177,27 @@ def all_unlocks(tile: Tile) -> list[str]:
     return [next_unlock(tile, at - 1) for at in levels]
 
 
+def brings_era(tiles: Tiles, tile: Tile, level: int) -> bool:
+    """Whether a supply tile going up to a level may bring a new era with this year's picks: the
+    tiles lack no more levels to it than there are picks left."""
+    if tiles.era >= len(ERAS) or ERAS[tiles.era].level != level:
+        return False
+    planned = tiles.planned(Board.SUPPLY).values()
+    return sum(max(0, level - at) for at in planned) <= tiles.picks_left(Board.SUPPLY)
+
+
 def cards(tiles: Tiles, board: Board) -> list[Card]:
     """Every tile on a board in the order of the tiles: its level with the picks so far, what
-    its next level adds, what a unit of its goods earns now and would once picked, what it
-    opens next, how many times it is picked and whether it can be."""
+    the levels picked or else its next one add, what a unit of its goods earns now and would once
+    picked, what it opens, how many times it is picked and whether it can be."""
     levels = tiles.levels(board)
+    step_of = supply_step if board == Board.SUPPLY else demand_step
     now = tiles.of_year(tiles.year)
     shown = []
     for tile in (t for t in Tile if t in levels):
         picked = tiles.picks[board].count(tile)
         level = levels[tile] + picked
-        step = supply_step(tile, level) if board == Board.SUPPLY else demand_step(tile, level)
+        told = tuple(range(levels[tile] + 1, level + 1)) or (level + 1,)
         can = tiles.can_pick(board, tile)
         price = now.price(TILE_GOODS[tile][0])
         then = (
@@ -191,26 +205,30 @@ def cards(tiles: Tiles, board: Board) -> list[Card]:
         )
         start = price if picked else tiles.planned_price(tile)
         demand = board == Board.DEMAND
+        opening = "; ".join(filter(None, (opened_at(tile, at) for at in told))) if demand else ""
         shown.append(
             Card(
                 tile,
                 f"level {levels[tile]}" + (f" +{picked}" if picked else ""),
-                f"next level +{step:.0%} {'made' if board == Board.SUPPLY else 'taken'}",
+                f"next level +{step_of(tile, level):.0%} "
+                f"{'made' if board == Board.SUPPLY else 'taken'}",
                 f"{price:.0%}",
                 f"picked {then:.0%}"
                 if picked and then is not None
                 else f"once picked {then:.0%}"
                 if then is not None
                 else "",
-                (opened_at(tile, level + 1) or next_unlock(tile, level)) if demand else "",
-                demand and bool(opened_at(tile, level + 1)),
+                opening or (next_unlock(tile, told[-1] - 1) if demand else ""),
+                bool(opening),
                 picked,
                 can,
                 level,
-                step,
+                told,
+                sum(step_of(tile, at - 1) for at in told),
+                not demand and any(brings_era(tiles, tile, at) for at in told),
                 start,
                 then,
-                _next_need(tile, level) if demand else None,
+                _next_need(tile, told[0] - 1) if demand else None,
             )
         )
     return shown
@@ -250,20 +268,31 @@ def odds_rows(shares: Mapping[BuildingKind, float]) -> list[tuple[BuildingKind, 
     ]
 
 
-def level_line(board: Board, tile: Tile, level: int) -> str:
+# What the line of a level bringing only its share begins with.
+NOTHING_NEW = "Nothing new"
+
+
+def told_line(board: Board, card: Card) -> str:
+    """What the levels a card tells of bring, one after another (level_line)."""
+    lines = [level_line(board, card.tile, level, card.era) for level in card.told]
+    new = [line for line in lines if not line.startswith(NOTHING_NEW)]
+    return "; ".join(new or lines[:1])
+
+
+def level_line(board: Board, tile: Tile, level: int, era: bool = True) -> str:
     """What a tile's level brings on its card besides its share: on supply the buildings it puts
-    up or closes, and a new engine, bridge or era; on demand a new bridge, the buyers it opens
+    up or closes, a new engine or bridge, and a new `era` if this year may bring it; on demand a new bridge, the buyers it opens
     being on the band at the card's foot; or that it brings nothing new."""
     parts = [orders_line(tile, level)] if board == Board.SUPPLY else []
     for perk in perks(board, tile, level):
         if perk.kind == Perk.ERA:
-            parts.append("May bring a new era")
+            parts.append("May bring a new era" if era else "")
         elif perk.kind == Perk.BUYERS:
             return "; ".join(part for part in parts if part)
         else:
             parts.append(perk.text)
     found = [part for part in parts if part]
-    return "; ".join(found) if found else f"Nothing new: only more {WORDS[board]}"
+    return "; ".join(found) if found else f"{NOTHING_NEW}: only more {WORDS[board]}"
 
 
 def freight_line(card: Card, good: Good | None = None) -> str:
@@ -271,7 +300,7 @@ def freight_line(card: Card, good: Good | None = None) -> str:
     of its main good unless another is given. Every good of a tile earns the same share more or
     less."""
     good = TILE_GOODS[card.tile][0] if good is None else good
-    base = freight_of(good)
+    base = freight_of(good) * TRANSIT_PAY.get(good, 1.0)
     line = f"{good.value.capitalize()} {dollars(base * card.now, cents=True)}"
     if card.then is not None:
         line += f" > {dollars(base * card.then, cents=True)}"
@@ -659,7 +688,7 @@ class TilesWindow:
         y = low.y + 10 * scale
         _titled(draw_list, low.x + 4, high.x - 4, y, card.tile.value.upper(), 0.8 * max(0.8, scale))
         y += font * 1.3
-        orders = level_line(board, card.tile, card.number + 1)
+        orders = told_line(board, card)
         icon = 26.0 * scale
         body = small * 1.6 + small * 1.5 + icon + 10 * scale + (small * 2.6 if orders else 0)
         band = small * 3.4 + 8 if card.opens else 0.0
@@ -700,10 +729,11 @@ class TilesWindow:
         size: float,
         hovered: bool,
     ) -> bool:
-        """The (?) under a supply card's title, listing on hover the odds of every building its
-        next level can put up on this map; returns whether it is hovered."""
+        """The (?) under a supply card's title, listing on hover the odds of every building the
+        level picked last, or its next one, can put up on this map; returns whether it is
+        hovered."""
         orders = SUPPLY_ORDERS[card.tile]
-        many = orders.draws(card.number + 1)
+        many = orders.draws(card.told[-1])
         if self._odds is None or not many or len(orders.pool) < 2:
             return False
         side = size * 1.15
@@ -717,7 +747,7 @@ class TilesWindow:
         shares = self._odds(card.tile)
         self._beside(low, high)
         imgui.begin_tooltip()
-        colored(BRASS, f"Level {card.number + 1} puts up {many}, drawn by these odds")
+        colored(BRASS, f"Level {card.told[-1]} puts up {many}, drawn by these odds")
         if imgui.begin_table("odds", 2, imgui.TableFlags_.sizing_fixed_fit.value):
             for kind, share in odds_rows(shares):
                 imgui.table_next_row()
@@ -881,12 +911,12 @@ class TilesWindow:
 
     @staticmethod
     def _tip(card: Card, board: Board, low: imgui.ImVec2, high: imgui.ImVec2) -> None:
-        """What a card stands for, beside it: on supply what its next level puts up, on demand
-        every buyer it opens."""
+        """What a card stands for, beside it: on supply what the levels it tells of put up, on
+        demand every buyer it opens."""
         TilesWindow._beside(low, high)
         imgui.begin_tooltip()
-        colored(BRASS, f"Level {card.number + 1}: +{card.step:.0%} {WORDS[board]}")
-        orders = level_line(board, card.tile, card.number + 1)
+        colored(BRASS, f"Level {card.told[-1]}: +{card.step:.0%} {WORDS[board]}")
+        orders = told_line(board, card)
         if orders:
             imgui.push_text_wrap_pos(imgui.get_font_size() * 24)
             colored(TEXT_DIM, orders)
