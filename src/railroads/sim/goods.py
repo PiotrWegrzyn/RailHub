@@ -942,7 +942,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.TOOL_WORKS: Recipe(Good.TOOLS, 50, {Need.STEEL: 1.0}),
             BuildingKind.BARREL_MAKER: Recipe(Good.BARRELS, 25, {Need.PLANKS: 0.49}),
             BuildingKind.WINERY: Recipe(Good.WINE, 1.8, {Need.GRAPES: 8.0}, {Need.BARRELS: 2.0}),
-            BuildingKind.REFINERY: Recipe(Good.FUEL, 600, {Need.OIL: 1.0}),
+            BuildingKind.REFINERY: Recipe(Good.FUEL, 60, {Need.OIL: 1.0}),
             BuildingKind.CHEMICAL_WORKS: Recipe(
                 Good.CHEMICALS,
                 60,
