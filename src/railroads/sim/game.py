@@ -320,7 +320,14 @@ class Game:
             planned
             if planned is not None
             else routes.plan_route(
-                self.constructions, start, end, width, electric, maglev, self.bridging(bridge)
+                self.constructions,
+                start,
+                end,
+                width,
+                electric,
+                maglev,
+                self.bridging(bridge),
+                self.anger.value,
             )
         )
         if route is None:
