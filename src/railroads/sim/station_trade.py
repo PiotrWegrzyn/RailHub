@@ -6,7 +6,8 @@ A station sends a piece of mail for every MAIL_PER_PASSENGERS passengers.
 """
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from copy import copy
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -42,6 +43,7 @@ from railroads.sim.trade import (
     DELIVERY_RADIUS,
     STOCKED,
     StationOrder,
+    Stockpiles,
     Trade,
     input_stock,
     stores_together,
@@ -57,6 +59,9 @@ MAIL_PER_PASSENGERS = 2
 # (StationTrade.first_month_steps): further off, hardly anything reaches what the station gathers, even
 # through works that pass it on.
 TRIAL_RADIUS = 14
+# How much less than in its first month a station may go on gathering of a good without its preview
+# telling of it.
+LASTING = 0.25
 # How far from a building the town it stands in is looked for.
 TOWN_NEAR = 2
 # How many stations settling a month's trade counts in a step.
@@ -118,13 +123,20 @@ class StationTrade:
             railway.trains_room(station),
         )
 
-    def first_month_steps(self, cell: Cell) -> Steps[tuple[dict[Good, float], dict[Need, float]]]:
+    def first_month_steps(
+        self, cell: Cell, stocked: bool = True
+    ) -> Steps[tuple[dict[Good, float], dict[Need, float]]]:
         """What a first-level station built in a cell now and joined to another would gather as
         its first month ends, and what the buildings around would then want of it: the month's
         trade run on trial over the cells TRIAL_RADIUS round it, the stations standing there
-        taking their part, with nothing it does kept. In steps, as it takes longer than a frame
-        in the browser."""
+        taking their part, with nothing it does kept. Unless `stocked`, the works hold nothing in
+        stock and make only what comes to them that month allows, as once they used up what they
+        had gathered. In steps, as it takes longer than a frame in the browser."""
         growth, railway = self._growth, self._growth.railway
+        economy = growth.economy
+        if not stocked:
+            economy = copy(economy)
+            economy.stock = Stockpiles(economy.cells)
         around = flat_within_any(growth.grid, (cell,), TRIAL_RADIUS).cells
         built = growth.constructions_in(around)
         goods = StationGoods()
@@ -139,7 +151,7 @@ class StationTrade:
             }
         orders[cell] = StationOrder({}, {good: goods.limit(good) for good in Good})
         month = MonthOfTrade(
-            growth.economy,
+            economy,
             growth.counts,
             orders,
             built,
@@ -628,6 +640,7 @@ class StationTrade:
         reached.sort(key=lambda row: -row[1] * row[3])
         travellers = self._travellers(around)
         trade = self._growth.last_trade
+        later: dict[Good, float] = {}
         if trade is None:
             gathers, short = {}, {}
         elif cell in trade.gathered:
@@ -635,6 +648,12 @@ class StationTrade:
             short = self._short_in(ring)
         elif not rough and self._growth.constructions.station_at(cell) is None:
             gathers, short = yield from self.first_month_steps(cell)
+            after, _ = yield from self.first_month_steps(cell, stocked=False)
+            later = {
+                good: after.get(good, 0.0)
+                for good, amount in gathers.items()
+                if after.get(good, 0.0) < amount * (1.0 - LASTING) and amount >= 1.0
+            }
         else:
             gathers = self._left_in(flat_within_any(grid, (cell, *platforms), gather).cells)
             short = self._short_in(ring)
@@ -642,7 +661,7 @@ class StationTrade:
             if amount > 0:
                 gathers[good] = gathers.get(good, 0.0) + amount
                 short[Need(good.value)] = short.get(Need(good.value), 0.0) + amount
-        return StationPreview(reached, _most_first(gathers), _most_first(short))
+        return StationPreview(reached, _most_first(gathers), _most_first(short), later)
 
     def made_around(self, station: Cell) -> dict[Good, tuple[float, float]]:
         """What the buildings a station gathers from made of each good last month, and the most
@@ -788,6 +807,9 @@ class StationPreview:
     # What the buildings it hands out to are still short of each month, with the passengers and
     # mail they send: the demand there.
     short: dict[Need, float]
+    # What it gathers a month of the goods whose works make them in the first out of what they
+    # had in stock, once that is used up.
+    later: dict[Good, float] = field(default_factory=dict)
 
 
 def _most_first[K](amounts: dict[K, float]) -> dict[K, float]:

@@ -1053,9 +1053,12 @@ def next_good_slot(index: int, left: float, per_row: int, gap: float = 10.0) -> 
         imgui.set_cursor_pos_x(left)
 
 
-def goods_inline(goods: Mapping[Good, float] | Mapping[Need, float], empty: str = "-") -> None:
-    """Each good held, as an icon and an amount, in as many rows as it takes."""
-    shown = [(good, amount) for good, amount in goods.items() if amount >= 0.5]
+def goods_inline(
+    goods: Mapping[Good, float] | Mapping[Need, float], empty: str = "-", least: float = 0.5
+) -> None:
+    """Each good held, as an icon and an amount, in as many rows as it takes; those there is less
+    than `least` of are left out."""
+    shown = [(good, amount) for good, amount in goods.items() if amount >= least]
     if not shown:
         imgui.text_disabled(empty)
         return

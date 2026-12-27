@@ -149,6 +149,8 @@ BACKGROUND_COLOR = (0.08, 0.09, 0.11, 1.0)
 # How long the mouse rests on a station, in seconds, before its card shows.
 STATION_CARD_DELAY = 1.0
 DETAILS_SIZE = (660.0, 420.0)
+# The windows and drawers opening where the hovered cell's card goes.
+SIDE_WINDOWS = ("details", "shares", "glance", "station", "port")
 SHARES_SIZE = (400.0, 400.0)
 # Stepping to a building found zooms in at least this far, so it can be seen.
 VISIT_ZOOM = ZOOM_CELL_WIDTHS.index(2 * PIXEL_CELL_WIDTH)
@@ -838,6 +840,7 @@ class MapView:
             flags,
             subtitle=f"{details.title}{DOT}{details.land}",
             buttons=[(fa.ICON_FA_CROSSHAIRS, "Look at it on the map", lambda: self.visit(cell))],
+            foot=self.build.bar[0][1] or math.inf,
         )
         keep_in_front()
         if expanded:
@@ -1066,7 +1069,13 @@ class MapView:
         shown, world_shown = self.minimap.shown, self.minimap.world_shown
         minimap = (
             MinimapLayout.of(
-                map_size, bottom_right, shown, world_shown, self.minimap.zoom, self.minimap.focus
+                map_size,
+                bottom_right,
+                shown,
+                world_shown,
+                self.minimap.zoom,
+                self.minimap.focus,
+                self.build.bar,
             )
             if shown or world_shown
             else None
@@ -1577,11 +1586,16 @@ class MapView:
         if end - top_left[0] < LEAST_STRIP:
             top_left, end = (top_left[0], window_top()), math.inf
         below = draw_status(draw_list, top_left, bottom_right, text, end)
-        if self.hovered is None or over_minimap or self._side_window_open():
+        if self.hovered is None or over_minimap:
             return
-        if self.build.tool in (Tool.STATION, Tool.MOVE_STATION):
+        placing = self.build.tool in (Tool.STATION, Tool.MOVE_STATION)
+        if placing and self.constructions.main_station(self.hovered) is None:
             preview, counted = self._station_preview(self.hovered)
+            if open_to := kit.windows_right(*SIDE_WINDOWS):
+                below = open_to + CORNER_GAP, SIDE_WINDOW_POS[1]
             draw_station_preview(preview, below, counted)
+            return
+        if self._side_window_open():
             return
         station = self.rested_station(imgui.get_time())
         if station is not None:

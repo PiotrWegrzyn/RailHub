@@ -11,6 +11,7 @@ book (begin_drawer, end_drawer), a question the game waits on, such as buying la
 middle of the screen over the dimmed map (begin_dialog, end_dialog), and what a button opens under
 itself hangs there until a click anywhere else (begin_menu, end_menu)."""
 
+import math
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -127,11 +128,13 @@ def begin_window(
     subtitle: str = "",
     buttons: Sequence[tuple[str, str, Callable[[], None]]] = (),
     closes: bool = True,
+    foot: float = math.inf,
 ) -> tuple[bool, bool]:
     """Begins a kit window titled with the part of `title` before any "###", which keys it,
     `icon` in its tile, under the title `lamps` (how many of how many are lit) and `subtitle`,
     and `buttons` (an icon, what it does and the action) before its close cross, if it `closes`. What it holds
-    goes on its page, scrolling on its own under the title. Returns whether it is expanded and
+    goes on its page, scrolling on its own under the title, a self-sizing window's no further down
+    the screen than `foot`. Returns whether it is expanded and
     whether it stays open; end_window ends it."""
     label, _, key = title.partition("###")
     key = key or label
@@ -142,7 +145,7 @@ def begin_window(
     if expanded:
         still_open = _head(label, icon, lamps, subtitle, buttons, key, closes)
         page = True
-    _shown.append(_begin_page(key, flags) if page else _Shown(False))
+    _shown.append(_begin_page(key, flags, foot=foot) if page else _Shown(False))
     return expanded, still_open
 
 
@@ -236,6 +239,13 @@ def dialog_buttons(main: str, other: str, can: bool = True) -> tuple[bool, bool]
 
 
 end_drawer = end_window
+
+
+def windows_right(*keys: str) -> float:
+    """How far right on the screen those of the kit windows and drawers keyed so that are open
+    reach, 0.0 with none of them open."""
+    found = (imgui.internal.find_window_by_name(f"###{key}") for key in keys)
+    return max((w.pos.x + w.size.x for w in found if w is not None and w.was_active), default=0.0)
 
 
 def window_rect() -> tuple[imgui.ImVec2, imgui.ImVec2]:
@@ -577,13 +587,14 @@ def _page_style() -> tuple[int, int]:
     return len(colours), len(variables)
 
 
-def _begin_page(key: str, flags: int, fill: bool = False) -> _Shown:
+def _begin_page(key: str, flags: int, fill: bool = False, foot: float = math.inf) -> _Shown:
     """Begins the cream page with a bronze edge holding what a window shows, its colours set for
-    ink on cream; a self-sizing window's page grows with what it holds down to the screen's
-    bottom edge and scrolls past that, a drawer's fills the drawer."""
+    ink on cream; a self-sizing window's page grows with what it holds down to `foot` or the
+    screen's bottom edge and scrolls past that, a drawer's fills the drawer."""
     child = imgui.ChildFlags_.borders.value | imgui.ChildFlags_.always_use_window_padding.value
     if not fill and flags & imgui.WindowFlags_.always_auto_resize.value:
-        room = body_room(imgui.get_cursor_screen_pos().y, imgui.get_io().display_size.y)
+        lowest = min(foot, imgui.get_io().display_size.y)
+        room = body_room(imgui.get_cursor_screen_pos().y, lowest)
         imgui.set_next_window_size_constraints((0.0, 0.0), (1e6, room))
         child |= imgui.ChildFlags_.auto_resize_y.value
     colours, variables = _page_style()
