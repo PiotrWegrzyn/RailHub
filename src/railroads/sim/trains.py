@@ -541,6 +541,11 @@ class Engine:
     cell_cost: float = 0.0
 
     @property
+    def called(self) -> str:
+        """Its name inside a sentence: "the Planet", and "the General" of The General."""
+        return f"the {self.title.removeprefix('The ')}"
+
+    @property
     def electric(self) -> bool:
         return self.power == Power.ELECTRIC
 
