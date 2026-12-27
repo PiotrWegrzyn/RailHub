@@ -15,7 +15,7 @@ from railroads.sim.goods import COMMON_GOODS, FITS, FOODS, TRAVELLERS, Good, Nee
 from railroads.sim.station_goods import StationGoods
 from railroads.sim.trains import amount_of
 from railroads.ui import kit
-from railroads.ui.demand_view import Pay, demand_lines
+from railroads.ui.demand_view import TRAVELLER_NEEDS, Pay, demand_lines
 from railroads.ui.glyphs import Glyph, draw_glyph
 from railroads.ui.palette import (
     BEIGE,
@@ -378,8 +378,12 @@ def with_travellers(
     made: Mapping[Good, tuple[float, float]], demand: StationDemand
 ) -> dict[Good, tuple[float, float]]:
     """What the buildings a station gathers from made of each good and could make, with the
-    passengers and mail the buildings around it send a month."""
-    return {**made, **{Good(need.value): (sent, sent) for need, sent in demand.fresh.items()}}
+    passengers and mail the buildings around it send a month: at a station whose first month
+    hasn't ended, as many as it was found to want of them when it was built."""
+    sending = demand.fresh or {
+        need: sent for need, sent in demand.capacity.items() if need in TRAVELLER_NEEDS
+    }
+    return {**made, **{Good(need.value): (sent, sent) for need, sent in sending.items()}}
 
 
 # The category whose small icon the mouse is on, of the card drawn last.
