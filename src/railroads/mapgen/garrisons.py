@@ -18,11 +18,13 @@ SPREAD = 0.6
 
 
 def place_garrisons(tile_map: TileMap, rng: np.random.Generator) -> Mask:
-    """The cells of a new map's military ground."""
+    """The cells of a new map's military ground, on land the player has."""
     grid = tile_map.grid
     ground = np.zeros(grid.shape, dtype=bool)
     land = tile_map.terrain == Terrain.LAND
     allowed = land & (tile_map.relief != Relief.MOUNTAINS)
+    if tile_map.locked is not None:
+        allowed &= ~tile_map.locked
     wanted = int(rng.integers(GARRISONS[0], GARRISONS[1] + 1))
     rows, cols = np.nonzero(allowed)
     if not rows.size:
