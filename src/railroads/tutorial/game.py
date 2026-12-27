@@ -55,6 +55,7 @@ def make_tutorial(chapter: int = 0) -> SavedGame:
     game.finances.cash = START_CASH
     game.lots = start_lots()
     game.lots.offer(place)
+    game.begin_history()
     clock = GameClock(first_year=START_YEAR)
     rng = np.random.default_rng(SEED)
     if chapter:
