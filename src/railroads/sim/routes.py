@@ -125,8 +125,8 @@ def _bed_on(tile: Tile) -> TrackBed | None:
 
 def _ground_of(tile: Tile) -> _Ground:
     """The bed track takes in a cell of this tile, the beds it could take as bits, and what new
-    track costs a unit of length there, None where none can go. It hangs on the tile's terrain
-    and relief alone."""
+    track costs a unit of length there, None where none can go. It hangs on the tile's terrain,
+    relief and minor river alone."""
     bed = _bed_on(tile)
     takes = sum(1 << other for other in TrackBed if track_rules_for(tile, other).can_build)
     buildable = bed is not None and takes >> bed & 1
@@ -134,8 +134,9 @@ def _ground_of(tile: Tile) -> _Ground:
     return bed, takes, factor
 
 
-# _ground_of by the terrain and relief of the tile, as numbered in a TileMap.
-_GROUNDS: dict[tuple[int, int], _Ground] = {}
+# _ground_of by the terrain and relief of the tile, as numbered in a TileMap, and whether a minor
+# river runs through it.
+_GROUNDS: dict[tuple[int, int, bool], _Ground] = {}
 
 
 @dataclass(frozen=True, slots=True)
@@ -600,18 +601,50 @@ class _Planner:
             self._ways_out = _station_ways(constructions, self.start)
         if _is_station(constructions, self.end):
             self._ways_in = _station_ways(constructions, self.end)
-        seeds: list[int | None] = [*self._ways_out] if start_station else [*self._joins(self.start)]
+        seeds, joins = self._ends_joined()
         along = {
             point
             for piece in constructions.track_at(self.start)
             for point in piece.ends
             if point not in seeds
         }
-        joins = [] if _is_station(constructions, self.end) else self._joins(self.end)
         route = yield from self._search([*(seeds or [None]), *sorted(along)], joins, along)
         if route is None and (joins or (seeds and not start_station)):
             route = yield from self._search([*self._ways_out] or [None], [], set())
         return route
+
+    def _ends_joined(self) -> tuple[list[int], list[int]]:
+        """The points the route may start from and those it may lead out by. A station both its ends
+        could join is left to one of them, unless they come to it from opposite sides: one it
+        starts or ends at to that end, and one beside both to its end where its start joins
+        something else too, or else to its start."""
+        constructions, start, end = self.constructions, self.start, self.end
+        grid = constructions.tile_map.grid
+        from_station, to_station = (
+            _is_station(constructions, start),
+            _is_station(constructions, end),
+        )
+        seeds = [*self._ways_out] if from_station else self._joins(start)
+        joins = [] if to_station else self._joins(end)
+        if from_station:
+            return seeds, [point for point in joins if grid.track_exit(end, point)[0] != start]
+        if to_station:
+            return [point for point in seeds if grid.track_exit(start, point)[0] != end], joins
+        half = self._geometry.points // 2
+        for out in [*joins]:
+            beyond, side = grid.track_exit(end, out)
+            beside = next(
+                (point for point in seeds if grid.track_exit(start, point)[0] == beyond), None
+            )
+            if beside is None or not _is_station(constructions, beyond):
+                continue
+            if grid.track_exit(start, beside)[1] == (side + half) % (2 * half):
+                continue
+            if len(seeds) > 1:
+                seeds.remove(beside)
+            else:
+                joins.remove(out)
+        return seeds, joins
 
     def _search(
         self, seeds: list[int | None], joins: list[int], along: set[int]
@@ -770,7 +803,11 @@ class _Planner:
             cell = self._cell(index)
             tile_map = self.constructions.tile_map
             if tile_map.grid.contains(*cell) and not tile_map.is_locked(cell):
-                land = (int(tile_map.terrain[cell]), int(tile_map.relief[cell]))
+                land = (
+                    int(tile_map.terrain[cell]),
+                    int(tile_map.relief[cell]),
+                    bool(tile_map.stream[cell]),
+                )
                 ground = _GROUNDS.get(land)
                 if ground is None:
                     ground = _GROUNDS[land] = _ground_of(tile_map.tile(cell))
@@ -894,12 +931,18 @@ class _Planner:
             pieces.append(piece)
         turns: dict[Cell, tuple[int, int]] = {}
         grid = constructions.tile_map.grid
-        for piece in {pieces[0], pieces[-1]} if pieces else ():
+        for piece in self._tips(pieces):
             for point in piece.ends:
                 way = _turned_way(constructions, piece.cell, point)
                 if way is not None:
-                    turns[grid.track_exit(piece.cell, point)[0]] = way
+                    turns.setdefault(grid.track_exit(piece.cell, point)[0], way)
         return Route([cell for cell, _, _ in steps], pieces, cost, replaces, turns)
+
+    def _tips(self, pieces: list[Track]) -> list[Track]:
+        """The first and the last piece, the one that has its say first where both could turn one
+        station."""
+        first, last = pieces[:1], pieces[-1:]
+        return last + first if _is_station(self.constructions, self.end) else first + last
 
     def _piece(self, cell: Cell, ends: tuple[int, int], bed: TrackBed) -> Track:
         """New track of the route's kind in a cell, on its bridge over water."""
