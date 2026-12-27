@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -575,3 +577,26 @@ def test_no_second_station_goes_up_where_one_stands() -> None:
     again = build_station(growth, (6, 6))
 
     assert again is None
+
+
+def test_track_from_a_lone_station_to_the_cell_beside_it_is_one_piece() -> None:
+    constructions = Constructions(make_map())
+    build_station(Growth(constructions, NO_TRADE), (6, 8))
+
+    pieces = [
+        plan_route(constructions, (6, 8), beside).pieces
+        for beside in constructions.tile_map.grid.neighbours(6, 8)
+    ]
+
+    assert [len(each) for each in pieces] == [1] * len(pieces)
+
+
+def test_a_minor_river_makes_the_planned_way_dearer_whatever_was_planned_before() -> None:
+    dry = make_map()
+    wet = replace(dry, stream=np.ones(dry.grid.shape, dtype=bool))
+    plan_route(Constructions(dry), (6, 2), (6, 9))
+
+    through_streams = plan_route(Constructions(wet), (6, 2), (6, 9))
+    over_dry_land = plan_route(Constructions(dry), (6, 2), (6, 9))
+
+    assert through_streams.cost > over_dry_land.cost
