@@ -15,7 +15,13 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from railroads.sim.constructions import HALF_SPACE, Building, BuildingKind, Constructions
+from railroads.sim.constructions import (
+    HALF_SPACE,
+    PORT_KINDS,
+    Building,
+    BuildingKind,
+    Constructions,
+)
 from railroads.sim.grids import Cell
 from railroads.sim.ladder_types import Ladder
 from railroads.sim.ladders import LADDERS, POINTS, ladder_of
@@ -104,6 +110,7 @@ class Room:
         buildings changed."""
         growth = self._growth
         cell = building.cell
+        port = growth.ports.port(cell) if building.kind in PORT_KINDS else None
         owned = growth.take_down(building)
         changed = {cell}
         ladder = ladder_of(building.kind, (*growth.rule.ladders, *LADDERS))
@@ -111,6 +118,10 @@ class Room:
             return changed
         spilled = self.spill(cell, ladder, rng, building.kind, keep_clear)
         changed |= spilled
+        if port is not None:
+            growth.ports.take(cell)
+            for near in spilled:
+                growth.ports.put(cell, near, port)
         if owned:
             for near in spilled:
                 growth.owners.own(near, building.kind, owned)

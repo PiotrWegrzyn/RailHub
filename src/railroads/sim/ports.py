@@ -334,6 +334,12 @@ class Ports:
     def take(self, cell: Cell) -> Port | None:
         return self.at.pop(cell, None)
 
+    def put(self, old: Cell, new: Cell, port: Port) -> None:
+        """Has a port moved aside go on as it was in its new cell, the ships sailing to it too."""
+        self.at[new] = port
+        for each in self.at.values():
+            each.ships = {good: new if to == old else to for good, to in each.ships.items()}
+
     def _rng(self, cell: Cell, kind: BuildingKind, salt: int = 0) -> np.random.Generator:
         """The draws of a port of a size put up in a cell this year, the same each time."""
         return np.random.default_rng((cell[0], cell[1], self.year, PORT_KINDS.index(kind), salt))
@@ -370,17 +376,19 @@ class Ports:
         good, tier = fitting[int(rng.integers(len(fitting)))]
         port.slots.append(Slot(good, tier, gives))
 
-    def pick(self, cell: Cell, good: Good | None, tier: Tier | None = None) -> None:
+    def pick(self, cell: Cell, good: Good | None, tier: Tier | None = None) -> str | None:
         """The owner of a mega port picks a good of a tier in the game this year for it to give,
-        or none."""
+        or none; why not, if it can't."""
         port = self.port(cell)
         if port is None:
-            return
-        port.slots = [slot for slot in port.slots if not slot.picked]
-        if good is None or tier is None or (good, tier) not in self.pick_choices():
-            return
-        if good not in port.goods:
+            return None
+        drawn = [slot for slot in port.slots if not slot.picked]
+        if any(slot.good == good for slot in drawn):
+            return f"This port trades in {good.value} already"
+        port.slots = drawn
+        if good is not None and tier is not None and (good, tier) in self.pick_choices():
             port.slots.append(Slot(good, tier, gives=True, picked=True))
+        return None
 
     def pick_choices(self) -> list[tuple[Good, Tier]]:
         """Every good of every tier in the game this year, which a mega port's owner may pick."""
@@ -438,8 +446,8 @@ class Ports:
         return ship_load(good, of_year(self.year).wagons)
 
     def cell_goods(self) -> CellGoods:
-        """What every port gives, takes and has room to store for shipping this month, cell by
-        cell, for the month's trade."""
+        """What every port would give, take and have room to store for shipping in a month that
+        began now, cell by cell."""
         cols = self._growth.grid.cols
         cells = sorted(self.at)
         makes: dict[Good, FloatArray] = {}
@@ -460,20 +468,23 @@ class Ports:
                 for good in port.ships
             }
             add(stores, room, at)
-        month = CellGoods(
+        return CellGoods(
             frozenset(PORT_KINDS),
             np.array([row * cols + col for row, col in cells], dtype=np.intp),
             MappingProxyType(makes),
             MappingProxyType(takes),
             MappingProxyType(stores),
         )
-        _MONTHS[self] = month
+
+    def begin_month(self) -> CellGoods:
+        """Settles what the ports trade this month: cell_goods as the month's trade begins."""
+        month = _MONTHS[self] = self.cell_goods()
         return month
 
     def current(self) -> CellGoods:
         """What the ports trade this month: cell_goods as the month's trade began."""
         month = _MONTHS.get(self)
-        return self.cell_goods() if month is None else month
+        return self.begin_month() if month is None else month
 
     def wants(self, need: Need, cells: npt.NDArray[np.intp]) -> FloatArray | None:
         """What the port in each of these flat cells takes and has room to store of a need this
@@ -619,6 +630,8 @@ class Ports:
             )
             for cell, port in self.at.items()
         }
+        if (month := _MONTHS.get(self)) is not None:
+            _MONTHS[ports] = replace(month, cells=move.flats(month.cells))
         return ports
 
 
