@@ -735,7 +735,7 @@ class MapView:
         windows = self.growth_window, self.build.trains, self.build.stations, self.search
         return (
             any(window.open for window in windows)
-            or self._side_window_open()
+            or self.side_window_open()
             or self.summaries.open is not None
         )
 
@@ -1595,7 +1595,7 @@ class MapView:
                 below = open_to + CORNER_GAP, SIDE_WINDOW_POS[1]
             draw_station_preview(preview, below, counted)
             return
-        if self._side_window_open():
+        if self.side_window_open():
             return
         station = self.rested_station(imgui.get_time())
         if station is not None:
@@ -1603,7 +1603,7 @@ class MapView:
         else:
             draw_hovered_buildings(self.growth, self.hovered, below, self._satisfaction)
 
-    def _side_window_open(self) -> bool:
+    def side_window_open(self) -> bool:
         """Whether a window stands where the hovered cell's card would go: a station's or its
         summary, a port's or a cell's details."""
         return (

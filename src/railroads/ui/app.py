@@ -512,7 +512,7 @@ class App:
     def _keep_card_aside(self) -> None:
         """Puts away a building's card left open, which stays in front of every window, as Trains
         or the boards open over the whole map, and brings it back once they are closed, unless
-        another was opened meanwhile or the tutorial goes on elsewhere."""
+        something else was opened there meanwhile or the tutorial goes on elsewhere."""
         view = self.view
         covered = bool(self.tiles.open or self.tiles.choosing or view.build.trains.open)
         if covered and not self._map_covered:
@@ -520,7 +520,7 @@ class App:
             view.selected = view.shares_of = None
         elif self._map_covered and not covered:
             step = None if self.tutorial is None else self.tutorial.current
-            if view.selected is None and step is None:
+            if step is None and not view.side_window_open():
                 view.selected, view.shares_of = self._card_aside
             self._card_aside = None, None
         self._map_covered = covered
