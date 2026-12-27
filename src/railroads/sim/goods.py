@@ -773,7 +773,7 @@ def _with_merged(recipes: dict[BuildingKind, Recipe]) -> dict[BuildingKind, Reci
 # A butcher cuts from every animal its worth in meat, MEAT_WORTH times over: twelve units from a
 # head of cattle, seven and a half from a pig, two from a chicken; up to BUTCHER_MOST a month.
 MEAT_WORTH = 3.0
-BUTCHER_MOST = 300
+BUTCHER_MOST = 60
 
 
 def meat_from(animal: Good) -> float:
@@ -999,7 +999,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.MEAT,
                 BUTCHER_MOST,
                 {Need.CATTLE: 1 / meat_from(Good.CATTLE)},
-                {Need.CHEMICALS: 10 / BUTCHER_MOST},
+                {Need.CHEMICALS: 2 / BUTCHER_MOST},
                 boost_most=0.25,
                 swaps={
                     Need(animal.value): (Need.CATTLE, meat_from(animal) / meat_from(Good.CATTLE))

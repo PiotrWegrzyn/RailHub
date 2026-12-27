@@ -918,7 +918,7 @@ window (H) lists the same.
 | Printing works (1600) | 300 newspapers | 60 paper (from 1150) | 3.746 building materials |
 | Sugar refinery (1800) | 10 refined sugar | 9 sugar | 6.667 heating, 1 paper (from 1150), 1 limestone, 0.08144 building materials |
 | Porcelain works (1710) | 20 porcelain | 42 clay | 5 heating, 0.5189 building materials |
-| Butcher (1600) | 300 meat | 19.58 cattle, 49.47 pigs, 79.66 sheep, 213.6 chickens | 10 chemicals (from era 3), 2.814 building materials |
+| Butcher (1600) | 60 meat | 3.917 cattle, 9.895 pigs, 15.93 sheep, 42.73 chickens | 2 chemicals (from era 3), 0.5629 building materials |
 | Power plant (era 3) | 1,500 electricity | 150 coal (from 1700) | 0.9656 building materials |
 | Diesel power plant (era 5) | 3,000 electricity | 600 fuel (from era 2) | 5.03 building materials |
 | Gas power plant (era 6) | 3,000 electricity | 400 gas (from era 2) | 2.725 building materials |
@@ -981,8 +981,8 @@ window (H) lists the same.
 | Mega soy sauce brewery | 148.8 soy sauce | 44.62 soybeans, 44.62 wheat, 17.85 salt | 1.566 building materials |
 | Big tannery | 131.2 leather | 43.75 cattle, 65.62 sheep | 21.88 limestone, 3.34 building materials |
 | Mega tannery | 328.1 leather | 109.4 cattle, 164.1 sheep | 54.69 limestone, 8.35 building materials |
-| Big butcher (1600) | 1,050 meat | 68.54 cattle, 173.2 pigs, 278.8 sheep, 747.7 chickens | 35 chemicals (from era 3), 9.85 building materials |
-| Mega butcher (1600) | 2,625 meat | 171.4 cattle, 432.9 pigs, 697 sheep, 1,869 chickens | 87.5 chemicals (from era 3), 24.63 building materials |
+| Big butcher (1600) | 210 meat | 13.71 cattle, 34.63 pigs, 55.76 sheep, 149.5 chickens | 7 chemicals (from era 3), 1.97 building materials |
+| Mega butcher (1600) | 525 meat | 34.27 cattle, 86.58 pigs, 139.4 sheep, 373.9 chickens | 17.5 chemicals (from era 3), 4.925 building materials |
 | Big shoe factory (1850) | 42 shoes | 50.4 leather | 21 wax, 1.245 building materials |
 | Mega shoe factory (1850) | 105 shoes | 126 leather | 52.5 wax, 3.112 building materials |
 | Big plastics works (era 6) | 210 plastics | 73.5 oil (from era 2), 73.5 chemicals (from era 3) | 3.222 building materials |
