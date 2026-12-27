@@ -51,9 +51,24 @@ def tonnes_text(tonnes: float) -> str:
     return f"{tonnes:,.1f}".removesuffix(".0")
 
 
+def many(name: str) -> str:
+    """The name of more than one of something: "months", "bakeries", "cattle ranches", "blocks of
+    flats"; "gasworks" and "date palms" stay as they are."""
+    head, of, rest = name.partition(" of ")
+    if of:
+        return f"{many(head)}{of}{rest}"
+    if name.endswith("s"):
+        return name
+    if name.endswith(("ch", "sh")):
+        return f"{name}es"
+    if name.endswith("y") and name[-2] not in "aeiou":
+        return f"{name[:-1]}ies"
+    return f"{name}s"
+
+
 def plural(word: str, n: int) -> str:
     """A word for `n` of something: "month" for one, "months" for any other number."""
-    return word if n == 1 else f"{word}s"
+    return word if n == 1 else many(word)
 
 
 def times_over(name: str, n: int) -> str:

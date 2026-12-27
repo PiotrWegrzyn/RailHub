@@ -1,6 +1,23 @@
 import pytest
 
-from railroads.words import counted, either, share_of, short_dollars, times
+from railroads.words import counted, either, many, share_of, short_dollars, times
+
+
+@pytest.mark.parametrize(
+    ("name", "text"),
+    [
+        ("farm", "farms"),
+        ("cattle ranch", "cattle ranches"),
+        ("big bakery", "big bakeries"),
+        ("block of flats", "blocks of flats"),
+        ("mega gasworks", "mega gasworks"),
+        ("highway", "highways"),
+    ],
+)
+def test_names_of_many_buildings_read_as_english_does(name: str, text: str) -> None:
+    named = many(name)
+
+    assert named == text
 
 
 @pytest.mark.parametrize(("n", "text"), [(7, "seven"), (12, "twelve"), (13, "13"), (1500, "1,500")])

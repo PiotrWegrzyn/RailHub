@@ -44,7 +44,7 @@ from railroads.sim.yearly import (
     weights_of,
 )
 from railroads.ui.biomes import biome_of
-from railroads.words import dollars
+from railroads.words import dollars, many
 
 
 @dataclass(frozen=True)
@@ -332,7 +332,7 @@ def result_lines(row: BuildingRow) -> list[tuple[str, str, str, str]]:
     def line(label: str, pick: Callable[[Takings], float], tip: str) -> tuple[str, str, str, str]:
         return label, money(row.last_year, pick), money(row.forecast, pick), tip
 
-    plural = f"The {row.name}" if row.count == 1 else f"All {row.count} {row.name}s"
+    plural = f"The {row.name}" if row.count == 1 else f"All {row.count} {many(row.name)}"
     return [
         line(
             f"{plural}: sold",
@@ -357,7 +357,7 @@ def result_lines(row: BuildingRow) -> list[tuple[str, str, str, str]]:
 
 def _flag_note(growth: Growth, rows: list[BuildingRow]) -> list[str]:
     owned = [
-        f"{row.owned} shares of the {row.name}s"
+        f"{row.owned} shares of the {many(row.name)}"
         + (", which you control" if row.owned >= CONTROL * row.total else "")
         for row in rows
         if row.owned
