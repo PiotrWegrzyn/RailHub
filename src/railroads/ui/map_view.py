@@ -141,6 +141,7 @@ from railroads.ui.theme import (
     window_top,
 )
 from railroads.ui.wires_lens import WIRES_HELP, WIRES_LEGEND, WIRES_TITLE, draw_wires, wires_of
+from railroads.words import many
 
 # How many frames pass between asking for the pictures of engines to be drawn ahead.
 PICTURES_EVERY = 10
@@ -536,6 +537,7 @@ class MapView:
         self._draw_towns_legend()
         self._draw_wires_legend()
         self.land.confirm(self.game.lots, self.game.finances)
+        self.tools.draw_asking()
 
     def _owned_tops(self) -> list[tuple[float, float, float]]:
         """Where the gold dollar hangs over each building the player controls
@@ -916,7 +918,7 @@ class MapView:
                     trade = owners.buy if buying else owners.sell
                     said = trade(cell, kind, lot)
                     held = int(owners.shares(kind)[cell])
-                    self._bought = said or f"You own {held:,} shares of the {kind.value}s here"
+                    self._bought = said or f"You own {held:,} shares of the {many(kind.value)} here"
                 if self._bought:
                     imgui.text_disabled(self._bought)
         finally:
