@@ -876,7 +876,7 @@ TOWN_CRAFTS = (
         starving_years=250,
         own_pull=20_800,
     ),
-    _town_craft(BuildingKind.DAIRY, 1.2, least_people=TownLevel.VILLAGE, own_pull=20_800),
+    _town_craft(BuildingKind.DAIRY, 6.0, least_people=TownLevel.VILLAGE, own_pull=20_800),
     _town_craft(BuildingKind.TILE_WORKS, 0.2592, 0, TownLevel.TOWN, 250, own_pull=20_800),
     _town_craft(BuildingKind.FOUNDRY, 1.44, 1800, starving_years=50, own_pull=53_767.22),
     _town_craft(BuildingKind.SAUSAGE_MAKER, 4.8, 1850, TownLevel.TOWN, 50, own_pull=20_800),
