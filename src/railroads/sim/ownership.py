@@ -31,6 +31,7 @@ from railroads.sim.move import Move
 from railroads.sim.tiles import of_year
 from railroads.sim.trade import OwnedShare
 from railroads.sim.yearly import makes_of
+from railroads.words import many
 
 if TYPE_CHECKING:
     from railroads.sim.growth import Growth
@@ -173,7 +174,7 @@ class Owners:
         if price is None:
             return f"A {kind.value} cannot be bought"
         if self.shares(kind)[cell] + lot > self.total(cell, kind):
-            return f"There are not {lot} shares of the {kind.value}s here left to buy"
+            return f"There are not {lot} shares of the {many(kind.value)} here left to buy"
         railway = self._growth.railway
         if railway is None or not railway.finances.pay(price * lot / LOT, "shares bought"):
             return "Not enough cash"

@@ -18,6 +18,7 @@ from railroads.sim.tiles import (
 )
 from railroads.sim.track_rules import BRIDGES, Bridge
 from railroads.sim.trains import ENGINES, OPENED_BY
+from railroads.words import many
 
 
 class Perk(Keyed):
@@ -36,7 +37,7 @@ class LevelPerk:
 def _kinds(names: list[str]) -> str:
     """Kinds of building in words, big and mega ones counted with the plain one."""
     plain = sorted({name.removeprefix("big ").removeprefix("mega ") for name in names})
-    named = [f"{name[:-1]}ies" if name.endswith("y") else f"{name}s" for name in plain]
+    named = [many(name) for name in plain]
     if len(named) <= 2:
         return " and ".join(named)
     return f"{named[0]}, {named[1]} and {len(named) - 2} more"
