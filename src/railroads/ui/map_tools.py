@@ -445,6 +445,7 @@ class MapTools:
                     build.electric,
                     build.maglev,
                     self._view.game.bridging(build.bridge),
+                    self._view.game.anger.value,
                 )
                 self._planning = wanted, steps
             route = _work_on(self._planning[1], PREVIEW_STEP_S)

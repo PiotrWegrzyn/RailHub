@@ -1,7 +1,8 @@
 """Planning track between two cells, the way a player lays it: the cheapest route that turns no
 more than MAX_TURN_DEG in any cell, bridging rivers and lakes and tunnelling through mountains,
 and keeping to empty land where it can: each building that would have to move out of its way
-costs BUILDING_COST and more for the room it takes (SPACE_COST), so track goes round farms and
+costs as many cells of track as its price would lay, and at least BUILDING_COST and more for the
+room it takes (SPACE_COST), so track goes round farms and
 works rather than through them.
 
 Track leaves a cell through the middle of an edge, into the cell next to it, or through a corner,
@@ -41,6 +42,7 @@ from railroads.sim.demolition import (
     clearing,
     clearing_price,
     leaving_price,
+    moving_price,
     remove_added,
     station_site,
     station_site_price,
@@ -48,7 +50,7 @@ from railroads.sim.demolition import (
 from railroads.sim.facilities import LEVEL as FACILITY_LEVEL
 from railroads.sim.facilities import PLACED
 from railroads.sim.facilities import REACH as FACILITY_REACH
-from railroads.sim.finance import track_price
+from railroads.sim.finance import TRACK_PRICE, track_price
 from railroads.sim.grids import Cell, Grid
 from railroads.sim.growth import Growth
 from railroads.sim.ownership import Owners
@@ -57,8 +59,9 @@ from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, Terrain, Tile
 from railroads.sim.track_rules import BRIDGES, Bridge, TrackBed, carries, track_rules_for
 
-# How much each building that must move aside adds to a cell's cost, against a cell of new
-# track on open flat land, and how much more for each unit of room it takes.
+# The least each building that must move aside adds to a cell's cost, against a cell of new
+# track on open flat land, and how much more for each unit of room it takes; one dearer to move
+# adds as many cells of track as its price would lay.
 BUILDING_COST = 2.5
 SPACE_COST = 0.5
 # How far beyond the straight line between the ends a route may wander, in cells.
@@ -174,10 +177,13 @@ def plan_route(
     electric: bool = False,
     maglev: bool = False,
     bridging: Bridging = ANY_BRIDGE,
+    anger: int = 0,
 ) -> Route | None:
     """The cheapest track of this width, electric, maglev or neither, from `start` to `end`,
-    bridging as asked, or None if there is no way."""
-    return finish(plan_route_steps(constructions, start, end, width, electric, maglev, bridging))
+    bridging as asked while the company's anger is `anger`, or None if there is no way."""
+    return finish(
+        plan_route_steps(constructions, start, end, width, electric, maglev, bridging, anger)
+    )
 
 
 def plan_route_steps(
@@ -188,13 +194,14 @@ def plan_route_steps(
     electric: bool = False,
     maglev: bool = False,
     bridging: Bridging = ANY_BRIDGE,
+    anger: int = 0,
 ) -> Steps[Route | None]:
     """plan_route in steps of about PLAN_STEP cells searched, which a caller can spread over
     frames; the constructions mustn't change between them."""
     if start == end:
         return None
     electric = electric and not maglev
-    planner = _Planner(constructions, start, end, width, electric, maglev, bridging)
+    planner = _Planner(constructions, start, end, width, electric, maglev, bridging, anger)
     route = yield from planner.plan()
     if route is None or not route.pieces:
         return route
@@ -205,7 +212,9 @@ def plan_route_steps(
     start, end = start_side or start, end_side or end
     if start == end:
         return route
-    into = yield from _Planner(constructions, start, end, width, electric, maglev, bridging).plan()
+    into = yield from _Planner(
+        constructions, start, end, width, electric, maglev, bridging, anger
+    ).plan()
     return route if into is None else into
 
 
@@ -560,6 +569,7 @@ class _Planner:
     electric: bool
     maglev: bool
     bridging: Bridging = field(default_factory=Bridging)
+    anger: int = 0
     _costs: dict[Cell, float | None] = field(default_factory=dict, init=False)
     _reach: float = field(default=0.0, init=False)
     _centers: tuple[tuple[float, float], tuple[float, float]] = field(init=False)
@@ -831,9 +841,15 @@ class _Planner:
                 if leaving is None:
                     self._costs[cell] = None
                 else:
-                    moves = sum(BUILDING_COST + SPACE_COST * b.space for b in leaving)
+                    moves = sum(self._moving_cost(building) for building in leaving)
                     self._costs[cell] = factor + moves
         return self._costs[cell]
+
+    def _moving_cost(self, building: Building) -> float:
+        """What moving a building aside costs the planner: its price in cells of new track, and at
+        least BUILDING_COST and more for the room it takes."""
+        price = moving_price(building.kind, self.anger) or 0.0
+        return max(price / TRACK_PRICE, BUILDING_COST + SPACE_COST * building.space)
 
     def _enterable(self, cell: Cell) -> bool:
         if _is_station(self.constructions, cell):
