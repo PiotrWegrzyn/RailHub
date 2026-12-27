@@ -138,11 +138,11 @@ class StationGoods:
 
     def held(self, good: Good) -> float:
         """How much of a good the station holds, gathered and brought together."""
-        return (
-            self.stockpile.get(good, 0.0)
-            + self.brought.get(good, 0.0)
-            + self.reserved.get(good, 0.0)
-        )
+        return self.free(good) + self.reserved.get(good, 0.0)
+
+    def free(self, good: Good) -> float:
+        """How much of a good the station holds besides what is kept for the player's trains."""
+        return self.stockpile.get(good, 0.0) + self.brought.get(good, 0.0)
 
     def room(self, good: Good) -> float:
         """How much more of a kind of freight the station can take."""

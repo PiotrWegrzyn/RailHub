@@ -19,7 +19,6 @@ from railroads.sim.economy import MonthOfTrade, distribute, wants_of
 from railroads.sim.events import travel_factor
 from railroads.sim.facilities import USES as FACILITY_USES
 from railroads.sim.goods import (
-    BONUS_PART,
     FITS,
     HOMES,
     NEEDS,
@@ -46,7 +45,7 @@ from railroads.sim.trade import (
     input_stock,
     stores_together,
 )
-from railroads.sim.yearly import makes_of, needs_of
+from railroads.sim.yearly import bonus_part, makes_of, needs_of
 
 if TYPE_CHECKING:
     from railroads.sim.growth import Growth
@@ -378,11 +377,12 @@ class StationTrade:
 
     def _spare(self, kind: BuildingKind, need: Need, cells: npt.NDArray[np.intp]) -> FloatArray:
         """The part of a need the buildings of a kind in these cells take only as a bonus
-        (BONUS_PART), handed out after everyone has had what they must."""
-        extra = BONUS_PART.get((kind, need))
+        (bonus_part), handed out after everyone has had what they must."""
+        growth = self._growth
+        extra = bonus_part(kind, need, growth.year, growth.economy.east)
         if extra is None:
             return np.zeros(cells.size)
-        return self._growth.counts[kind].ravel()[cells].astype(np.float64) * extra
+        return growth.counts[kind].ravel()[cells].astype(np.float64) * extra
 
     def _owned_wants(
         self, cells: npt.NDArray[np.intp], wants: dict[BuildingKind, FloatArray]
@@ -535,7 +535,8 @@ class StationTrade:
 
     def measure_demand(self, station: Cell) -> None:
         """Sets a new station's demand capacity from the buildings around it now, so cargo pays
-        before its first month turns over."""
+        before its first month turns over, with what a station raised or moved had left of the
+        passengers and mail of the months before."""
         railway = self._growth.railway
         if railway is not None:
             (counts,) = self._ring_counts([station])
@@ -543,7 +544,11 @@ class StationTrade:
                 station, self._needs(counts, station), self._growth.last_trade
             )
             needs |= as_needs(self._travellers(counts))
-            railway.station_demand(station).capacity = capacity_of(needs)
+            demand = railway.station_demand(station)
+            demand.capacity = capacity_of(needs)
+            for month in demand.backlog:
+                for need, amount in month.items():
+                    add(demand.capacity, need, amount)
 
     def town_of(self, station: Cell) -> int:
         """The town sending the most passengers from the cells a station hands goods out to."""

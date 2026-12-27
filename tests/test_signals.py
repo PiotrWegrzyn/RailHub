@@ -1079,3 +1079,15 @@ def test_trains_run_side_by_side_through_the_corners_of_quadruple_track_into_a_s
 
     assert corners
     assert (held_by is None) == free
+
+
+def test_a_train_under_way_keeps_its_speed_while_the_game_is_paused() -> None:
+    game = game_with((WEST, EAST, TrackWidth.SINGLE))
+    train = shuttle(game, WEST, EAST)
+    run_months(game, 0.05)
+    running = train.pace, train.status
+
+    game.time_passed(0.0)
+
+    assert running[0] > 0
+    assert (train.pace, train.status) == running

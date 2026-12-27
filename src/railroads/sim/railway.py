@@ -401,11 +401,18 @@ class Railway:
         return sum(self.swap_engine(train, engine) for train in self.trains_to_upgrade(engine))
 
     def drop_stops(self, gone: Iterable[Cell]) -> None:
-        """Takes stations pulled down out of every train's stops, sending each train that
-        called at one back to its first stop left."""
+        """Forgets stations pulled down, with their goods, levels and town, and takes them out of
+        every train's stops, sending each train that called at one back to its first stop left."""
         cells = set(gone)
         for cell in cells:
-            (self.tucked or {}).pop(cell, None)
+            for kept_by_cell in (
+                self.tucked or {},
+                self.goods,
+                self.demand,
+                self.levels,
+                self._towns,
+            ):
+                kept_by_cell.pop(cell, None)
         for train in self.trains:
             kept = [stop for stop in train.stops if stop.cell not in cells]
             if len(kept) != len(train.stops):
@@ -592,6 +599,7 @@ class Railway:
         if demand is not None:
             self.demand[new] = demand
         self.levels.pop(old, None)
+        self._towns.pop(old, None)
         (self.tucked or {}).pop(old, None)
         for train in self.trains:
             calling = [stop for stop in train.stops if stop.cell == old]
@@ -841,6 +849,7 @@ class Railway:
     def new_year(self, year: int) -> None:
         """Turns the boards to a new year: the tiles picked go up, and what that changes is news."""
         self.tile_news += self.tiles.turn(year)
+        self.year = year
         forget()
 
     def facility_pay(self, station: Cell, good: Good) -> float:
@@ -985,7 +994,7 @@ class Railway:
     def facility_cost(self, station: Cell, facility: Facility) -> float:
         """What a month of a facility beside a station costs with what the station holds now."""
         good, _ = FACILITY_USES[facility]
-        held = self.station_goods(station).held(good)
+        held = self.station_goods(station).free(good)
         return monthly_cost(facility, held, self.market_price(good))
 
     def _supply_facilities(self) -> None:
@@ -1097,6 +1106,8 @@ class Railway:
         return self.network.route(start, end, electric, maglev)
 
     def _run(self, train: Train, months: float, signals: Signals, rolling: bool = False) -> None:
+        if months <= 0 and train.path:
+            return
         if not train.path and self._new_round(train, months):
             return
         if len(train.stops) < 2:
@@ -1662,6 +1673,7 @@ class Railway:
         for schedule in self.schedules.all:
             for stop in schedule.stops:
                 stop.cell = move.cell(stop.cell)
+            schedule.shape = tuple((move.cell(cell), only) for cell, only in schedule.shape)
         self.network = TrackNetwork(self.constructions)
         growth.station_trade.update_reach()
 

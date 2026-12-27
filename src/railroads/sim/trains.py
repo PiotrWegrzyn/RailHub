@@ -2005,7 +2005,7 @@ class Train:
     path_ends: tuple[list[Point], list[float]] | None = None
     # The cells outside stations the path crosses, with the path they were worked out for
     # (railroads.sim.signals.passes).
-    path_passes: tuple[list[Point], list[Pass]] | None = None
+    path_passes: tuple[list[Point], int, list[Pass]] | None = None
     # How long it is (length), with the engine and the cars it was worked out for.
     length_kept: tuple[str, list[Car], float] | None = field(
         default=None, repr=False, compare=False
@@ -2194,3 +2194,5 @@ class Train:
         if self.path_ends is not None:
             points, lengths = self.path_ends
             self.path_ends = ([move.point(point) for point in points], lengths)
+        points, length = self.came_by
+        self.came_by = ([move.point(point) for point in points], length)

@@ -61,13 +61,13 @@ def test_a_works_whose_glass_plastic_can_stand_in_for_is_met_by_either_maker() -
     after = inputs_of(BuildingKind.JUICE_WORKS, 1960)
 
     assert BuildingKind.PLASTICS_WORKS not in before[1]
-    assert {BuildingKind.GLASSWORKS, BuildingKind.PLASTICS_WORKS} <= after[1]
+    assert {BuildingKind.GLASSWORKS, BuildingKind.PLASTICS_WORKS} <= {*after[1]}
 
 
 def test_a_boost_is_no_main_input() -> None:
     inputs = inputs_of(BuildingKind.BREWERY, 1850)
 
-    assert inputs == (frozenset({BuildingKind.HOP_GARDEN}),)
+    assert inputs == ((BuildingKind.HOP_GARDEN,),)
 
 
 def test_buildings_that_take_nothing_in_need_nothing_on_the_map() -> None:
