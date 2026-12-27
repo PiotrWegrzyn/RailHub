@@ -54,6 +54,7 @@ from railroads.tutorial.steps import (
     Seen,
     Step,
     Tutorial,
+    here,
 )
 from railroads.ui import spotlight
 from railroads.ui.app import App, Shell
@@ -1177,6 +1178,22 @@ def test_the_land_step_marks_the_middle_of_every_lot_for_sale() -> None:
     assert all(
         not game.tile_map.grid.contains(*cell) or game.tile_map.is_locked(cell) for cell in cells
     )
+
+
+@pytest.mark.parametrize("lot", [(-2, 0), (0, -2), (2, 0)])
+def test_the_tutorial_marks_the_same_places_once_land_was_bought(lot: tuple[int, int]) -> None:
+    saved = make_tutorial(1)
+    saved.game.finances.cash = 1e9
+
+    game = finish(buy_lot_steps(saved, lot, report=lambda text: None)).game
+
+    assert BuildingKind.BREWERY in kinds_at(game, here(game, BREWERY))
+    assert BuildingKind.ORCHARD in kinds_at(game, here(game, SHOWN_ORCHARD))
+    assert game.railway.stations() == [here(game, ASHFORD_STATION), here(game, BROOKBY_STATION)]
+
+
+def kinds_at(game: Game, cell: tuple[int, int]) -> set[BuildingKind]:
+    return {building.kind for building in game.constructions.buildings_at(cell)}
 
 
 def test_a_step_that_only_explains_is_done_at_once() -> None:

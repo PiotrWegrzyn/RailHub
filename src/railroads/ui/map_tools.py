@@ -5,17 +5,19 @@ note for the cell under the pointer, and the planned track shown once the pointe
 import time
 from typing import TYPE_CHECKING
 
+from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
 
 from railroads.sim.constructions import Facility, Track
 from railroads.sim.demolition import BulldozeFilter
 from railroads.sim.grids import Cell
-from railroads.sim.routes import Route, plan_route_steps, station_way
+from railroads.sim.routes import Route, cuts_track, plan_route_steps, station_way
 from railroads.sim.steps import Steps, finish
+from railroads.ui import kit
 from railroads.ui.build_menu import PRICED_TOOLS, Tool, moving_note, taking_down_note
 from railroads.ui.sound import play
 from railroads.ui.theme import DOT
-from railroads.words import dollars
+from railroads.words import counted, dollars, plural
 
 if TYPE_CHECKING:
     from railroads.sim.game import Outcome
@@ -31,6 +33,12 @@ _UNFINISHED = object()
 LOCKED_CELL = "Locked: this step of the tutorial opens only what it marks."
 MARKED_ONLY = "Not here: this step wants the track between the marked cells."
 ONLY_THERE = "Not here: this step wants the station in the marked cell."
+CUTS_TRACK = (
+    "It cuts the track here: a station's track runs straight, so only its ends stay joined."
+)
+# The window asking before a station trains call at is taken down.
+TAKE_DOWN_POPUP = "Take the station down?###take down"
+TAKE_DOWN_WIDTH = 380.0
 
 
 def _work_on[T](steps: Steps[T], seconds: float) -> T | object:
@@ -56,6 +64,9 @@ class MapTools:
         # The track being planned to the cell the pointer rests on, a few steps a frame, and
         # what it is planned for (_track_wanted).
         self._planning: tuple[tuple[object, ...], Steps[Route | None]] | None = None
+        # The station trains call at that the player clicked with the bulldozer, until they say
+        # whether it goes.
+        self.asked: Cell | None = None
 
     def click(self, cell: Cell) -> None:
         view = self._view
@@ -80,7 +91,10 @@ class MapTools:
                 if self._said(done, "station"):
                     view.buildings_changed(done.changed)
             case Tool.BULLDOZE:
-                self._bulldoze(cell)
+                if self._calling(cell) and game.clearing_quote(cell).price is not None:
+                    self.asked = cell
+                else:
+                    self._bulldoze(cell)
             case Tool.MOVE_STATION:
                 self._move_station(cell)
             case Tool.ADD_PLATFORM:
@@ -119,6 +133,85 @@ class MapTools:
         if done.ok:
             play(sound)
         return done.ok
+
+    def _calling(self, cell: Cell) -> int:
+        """How many trains call at the station the bulldozer would take down in the cell."""
+        view = self._view
+        station = view.constructions.station_at(cell)
+        if view.build.bulldoze_only == BulldozeFilter.TRACKS or station is None or station.main:
+            return 0
+        railway = view.railway
+        schedules = {
+            schedule.name
+            for schedule in railway.schedules.all
+            if any(stop.cell == cell for stop in schedule.stops)
+        }
+        return sum(
+            train.schedule in schedules or any(stop.cell == cell for stop in train.stops)
+            for train in railway.trains
+        )
+
+    def _spent_on(self, station: Cell, one: str, many: str) -> str:
+        """What was spent on a station and is gone with it, in words, and what becomes of it by
+        how many things it is: "level 3, two storage upgrades and one platform go"; "" for a
+        station as it was built."""
+        view = self._view
+        level = view.railway.level(station)
+        counts = {
+            "storage upgrade": view.railway.station_goods(station).storage,
+            "platform": len(view.constructions.platforms(station)),
+            "facility": len(view.railway.facilities_at(station)),
+        }
+        parts = [f"level {level}"] if level > 1 else []
+        parts += [f"{counted(n)} {plural(what, n)}" for what, n in counts.items() if n]
+        if not parts:
+            return ""
+        single = len(parts) == 1 and (level > 1 or 1 in counts.values())
+        listed = parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
+        return f"{listed} {one if single else many}"
+
+    def _lost(self, cell: Cell) -> str:
+        """What taking down the station in the cell loses: its trains' stop there and all that was
+        spent on raising it; "" where the bulldozer takes no station."""
+        view = self._view
+        station = view.constructions.station_at(cell)
+        if view.build.bulldoze_only == BulldozeFilter.TRACKS or station is None:
+            return ""
+        if station.main:
+            return f"Takes down a platform of {view.railway.name_of(station.main)}."
+        calling, spent = self._calling(cell), self._spent_on(cell, "goes", "go")
+        stop = (
+            f": {counted(calling)} {plural('train', calling)} "
+            f"{'calls' if calling == 1 else 'call'} there"
+            if calling
+            else ""
+        )
+        gone = f" Its {spent} too." if spent else ""
+        return f"Takes down {view.railway.name_of(cell)}{stop}.{gone}"
+
+    def draw_asking(self) -> None:
+        """The window asking before a station trains call at is taken down."""
+        if self.asked is None:
+            return
+        if not imgui.is_popup_open(TAKE_DOWN_POPUP):
+            imgui.open_popup(TAKE_DOWN_POPUP)
+        shown, still_open = kit.begin_dialog(TAKE_DOWN_POPUP, fa.ICON_FA_TRASH, TAKE_DOWN_WIDTH)
+        if not shown:
+            return
+        price = self._view.game.clearing_quote(self.asked).price or 0.0
+        imgui.text_wrapped(
+            f"{self._lost(self.asked)} The stop there and the cars set at it go from every schedule."
+        )
+        imgui.spacing()
+        if kit.danger_button(f"Take it down for {dollars(price)}"):
+            self._bulldoze(self.asked)
+            self.asked = None
+            imgui.close_current_popup()
+        imgui.same_line()
+        if kit.button("Keep it") or imgui.is_key_pressed(imgui.Key.escape) or not still_open:
+            self.asked = None
+            imgui.close_current_popup()
+        kit.end_dialog()
 
     def _bulldoze(self, cell: Cell) -> None:
         view = self._view
@@ -214,8 +307,33 @@ class MapTools:
         current = self.station_ends(cell) if cell is not None else ways[-1]
         self._view.build.station_turn = (ways.index(current) + by) % len(ways)
 
+    def _hover_warning(self, cell: Cell) -> str:
+        """What a click with the chosen tool there would lose the player: a station and what was
+        spent on it, or track cut in two."""
+        build = self._view.build
+        if build.tool == Tool.BULLDOZE:
+            return self._lost(cell)
+        lines = []
+        if build.tool == Tool.MOVE_STATION and build.moving is not None:
+            spent = self._spent_on(build.moving, "doesn't", "don't")
+            if spent:
+                name = self._view.railway.name_of(build.moving)
+                lines.append(f"{name}'s trains and goods go with it; its {spent}.")
+        if build.placing_track and cuts_track(
+            self._view.constructions, cell, self.station_ends(cell)
+        ):
+            lines.append(CUTS_TRACK)
+        return "\n".join(lines)
+
     def update_hover_note(self, cell: Cell | None) -> None:
-        """What the chosen tool would cost in the cell under the mouse."""
+        """What the chosen tool would cost in the cell under the mouse, and lose the player."""
+        self._note_price(cell)
+        build = self._view.build
+        priced = cell is not None and build.tool in PRICED_TOOLS and build.hover_note
+        refused = build.hover_note.startswith("Not here")
+        build.hover_warning = self._hover_warning(cell) if priced and not refused else ""
+
+    def _note_price(self, cell: Cell | None) -> None:
         build, game = self._view.build, self._view.game
         if cell is None or build.tool not in PRICED_TOOLS:
             build.hover_note = ""

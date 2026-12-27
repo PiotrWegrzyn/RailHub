@@ -21,6 +21,7 @@ from railroads.sim.goods import BONUS_PART, TRAVELLERS, WIRED, Good, Need, freig
 from railroads.sim.ladder_types import Ladder
 from railroads.sim.ladders import LADDERS, POINTS
 from railroads.sim.ports import TIER_GOODS, TIER_VALUES, monthly
+from railroads.sim.railway import TRANSIT_PAY
 from railroads.sim.surroundings import Land
 from railroads.sim.tilemap import Temperature, Terrain
 from railroads.sim.trains import Kind
@@ -85,17 +86,21 @@ def buildings_table() -> list[str]:
 def freight_table() -> list[str]:
     """Every good trains carry but passengers and mail by its freight, cheapest first, in
     FREIGHT_BANDS."""
+
+    def freight(good: Good) -> float:
+        return freight_of(good) * TRANSIT_PAY.get(good, 1.0)
+
     goods = sorted(
         (good for good in Good if good not in TRAVELLERS and good not in WIRED),
-        key=lambda g: (freight_of(g), g.value),
+        key=lambda g: (freight(g), g.value),
     )
     lines = ["| Freight a unit | Goods |", "|---|---|"]
     low = 0.0
     for name, high in FREIGHT_BANDS:
-        band = [good for good in goods if low < freight_of(good) <= high]
+        band = [good for good in goods if low < freight(good) <= high]
         low = high
         if band:
-            named = ", ".join(f"{good.value} {freight_of(good):,.4g}" for good in band)
+            named = ", ".join(f"{good.value} {freight(good):,.4g}" for good in band)
             lines.append(f"| {name} | {named} |")
     return lines
 

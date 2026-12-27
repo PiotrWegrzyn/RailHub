@@ -57,7 +57,8 @@ The ideas every change to the game should follow.
   a station is an investment.
 - Value comes from scarcity, not distance: buildings take from a station only what they are short
   of. Everything a station hands out earns its freight, a fifth of the good's market price, one
-  price for every unit, what trains brought and what the station gathered alike. Passengers and
+  price for every unit, what trains brought and what the station gathered alike; cattle, hard to
+  haul, earn twice that. Passengers and
   mail pay their freight up to as many as the buildings around a station want, as many as they
   send a month and what was left of that over the two months before, and nothing past that.
 - Buildings hand out what they make to the buildings around them on their own, everywhere on the

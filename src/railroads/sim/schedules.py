@@ -9,7 +9,7 @@ player set them by hand (Schedule.manual), the game puts in a schedule's refuell
 each two of the player's stops, the fewest stations, then the shortest way, with no leg longer
 than the tank of the weakest train that can make the whole round. Trains with smaller tanks wait
 where their fuel would not last. They are planned again whenever the player's stops, the tanks of
-its trains or the track change.
+its trains, the track or, while it has no trains, the engines on sale change.
 
 A train moved to another schedule, or whose schedule now starts somewhere else, finishes its round,
 then leaves the map and comes in at the new first stop after as long as the way there takes at its
@@ -61,7 +61,8 @@ class Schedule:
     # there; and each one's cars and which of them it waits to fill.
     shape: tuple = ()
     loading: tuple = ()
-    # The railway version and the player's stops its refuelling stops were planned for.
+    # The railway version, the player's stops and, for one without trains, the engines on sale its
+    # refuelling stops were planned for.
     planned_for: tuple = ()
     # What the last ride from each of its stops to the next earned (Train.leg), by the stop's
     # place among its stops, for the version of its stops they were ridden on.
@@ -155,7 +156,7 @@ class Schedules:
 
     def settle(self, schedule: Schedule, replan: bool = False) -> None:
         """Brings a schedule in step after any change: plans its refuelling stops again if the
-        player's stops or the track changed, or if `replan` (its trains or their engines did),
+        player's stops, the track or the engines a schedule without trains could get changed, or if `replan` (its trains or their engines did),
         then hands changed cars to its trains at once and changed stops to those not out on a
         round."""
         if replan or schedule.planned_for != self._planned_key(schedule):
@@ -327,7 +328,7 @@ class Schedules:
                 if chain is None:
                     return None, (
                         f"From {railway.name_of(stop.cell)} to {railway.name_of(there)} no "
-                        f"station is within the {tank:.0f} cells the {ENGINES[engine].title} "
+                        f"station is within the {tank:.0f} cells {ENGINES[engine].called} "
                         "carries fuel for"
                     )
                 planned += [Stop(cell, refuel_only=True, auto=True) for cell in chain]
@@ -394,8 +395,8 @@ class Schedules:
                 return f"No track from {names[0]} to {names[1]}"
             if round(leg) > tank:
                 return (
-                    f"From {names[0]} to {names[1]} is {leg:.0f} cells; the "
-                    f"{ENGINES[engine].title} carries fuel for {tank:.0f}"
+                    f"From {names[0]} to {names[1]} is {leg:.0f} cells; "
+                    f"{ENGINES[engine].called} carries fuel for {tank:.0f}"
                 )
         return ""
 
@@ -416,7 +417,7 @@ class Schedules:
                 kind = next(
                     (
                         TRACK_KINDS[power]
-                        for power, ok in zip(powers, joined, strict=True)
+                        for power, ok in zip(powers, joined, strict=False)
                         if not ok
                     ),
                     "",
@@ -427,8 +428,9 @@ class Schedules:
         return ""
 
     def _planned_key(self, schedule: Schedule) -> tuple:
-        version = self._railway.constructions.railway_version
-        return version, shape_of(schedule.own_stops())
+        railway = self._railway
+        on_sale = () if self.trains(schedule) else tuple(railway.engines())
+        return railway.constructions.railway_version, shape_of(schedule.own_stops()), on_sale
 
     def _fill(self, train: Train, stop: Stop, template: Stop) -> None:
         railway = self._railway

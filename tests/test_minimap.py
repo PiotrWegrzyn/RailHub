@@ -96,6 +96,21 @@ def test_both_maps_sit_side_by_side_in_the_corner() -> None:
     assert overview.width / overview.height == pytest.approx(30.0 / 20.0)
 
 
+@pytest.mark.parametrize(
+    ("bar_right", "lifted"),
+    [(100.0, (False, False)), (700.0, (True, False)), (1100.0, (True, True))],
+)
+def test_a_map_with_no_room_beside_the_build_bar_stands_over_it(
+    bar_right: float, lifted: tuple[bool, bool]
+) -> None:
+    bar = (0.0, SCREEN[1] - 80.0), (bar_right, SCREEN[1] - 16.0)
+
+    layout = MinimapLayout.of((30.0, 20.0), SCREEN, bar=bar)
+
+    panels = layout.world, layout.overview
+    assert tuple(panel.bottom < SCREEN[1] - 80.0 for panel in panels) == lifted
+
+
 def test_overview_turns_map_points_into_spots_and_back() -> None:
     layout = MinimapLayout.of((30.0, 20.0), SCREEN)
 

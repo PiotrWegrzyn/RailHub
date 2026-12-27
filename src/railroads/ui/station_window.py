@@ -38,7 +38,7 @@ from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP, 
 from railroads.sim.station_trade import StationPreview
 from railroads.sim.trains import amount_of
 from railroads.ui import kit
-from railroads.ui.demand_view import draw_demand_line
+from railroads.ui.demand_view import Pay, draw_demand_line, pay_at
 from railroads.ui.glyphs import Glyph
 from railroads.ui.ornate import hover_card, keep_in_front
 from railroads.ui.palette import BRONZE, CHERRY, HAIRLINE, MADE_FILL, MET_FILL
@@ -214,24 +214,28 @@ class StationWindow:
     def _draw_goods(self, railway: Railway, station: Cell) -> None:
         """The station's goods on two tabs: at a glance, and each good's way through it."""
         goods, demand = railway.station_goods(station), railway.station_demand(station)
+        pay = pay_at(railway, station)
         made = with_travellers(self._made_around(railway, station), demand)
         if not imgui.begin_tab_bar("goods tabs"):
             return
         if imgui.begin_tab_item("Overview")[0]:
             imgui.begin_child("##overview")
             imgui.spacing()
-            self._draw_overview(goods, demand, made)
+            self._draw_overview(goods, demand, made, pay)
             imgui.end_child()
             imgui.end_tab_item()
         if imgui.begin_tab_item("Advanced")[0]:
             imgui.spacing()
-            draw_traffic(goods, demand, made)
+            draw_traffic(goods, demand, made, pay)
             imgui.end_tab_item()
         imgui.end_tab_bar()
 
     @staticmethod
     def _draw_overview(
-        goods: StationGoods, demand: StationDemand, made: dict[Good, tuple[float, float]]
+        goods: StationGoods,
+        demand: StationDemand,
+        made: dict[Good, tuple[float, float]],
+        pay: Pay,
     ) -> None:
         """Side by side what the station holds and what comes to it, and what the buildings it
         hands out to still take, this month and on average over the last QUARTER months."""
@@ -246,7 +250,7 @@ class StationWindow:
         draw_flows(supply_flows(goods, made), MADE_FILL, supply_tip, "nothing held or made around")
         imgui.table_set_column_index(1)
         kit.section("Demand", DEMAND_HELP)
-        draw_flows(demand_flows(goods, demand), MET_FILL, demand_tip, "nothing wanted")
+        draw_flows(demand_flows(goods, demand), MET_FILL, demand_tip(pay), "nothing wanted")
         imgui.end_table()
         low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         middle = (low.x + high.x) / 2
@@ -417,6 +421,7 @@ def _draw_footer(
         pressed = _priced_button(label, affordable, detail, -1, main=True)
         spot("upgrade_station")
         if pressed and railway.upgrade(station):
+            kit.rest()
             upgraded(station)
     half = (imgui.get_content_region_avail().x - imgui.get_style().item_spacing.x) / 2
     goods = railway.station_goods(station)
@@ -431,14 +436,13 @@ def _draw_footer(
     imgui.same_line()
     price = railway.station_price()
     label = f"{fa.ICON_FA_ARROWS_ALT}  Move  {dollars(price)}+"
-    if _priced_button(
-        label, railway.finances.can_afford(price), "Move it, keeping its trains", half
-    ):
+    detail = "Move it, keeping its trains and goods; its level, storage and facilities start again"
+    if _priced_button(label, railway.finances.can_afford(price), detail, half):
         move(station)
     left = railway.platforms_left(station)
     if left:
         label = f"{fa.ICON_FA_PLUS}  Add a platform beside it ({left} to add)"
-        if kit.button(label, (-1, 0)):
+        if kit.button(label, (-1, 0)) and not kit.resting():
             add_platform(station)
         tip(
             "Its own way through lets lines come in from another side;\n"
@@ -458,7 +462,7 @@ def draw_station_summary(railway: Railway, station: Cell) -> None:
     )
     goods_inline(goods.waiting(), "nobody")
     _label(fa.ICON_FA_SHOPPING_BASKET, "What the buildings around are still short of")
-    draw_demand_line(railway.station_demand(station))
+    draw_demand_line(railway.station_demand(station), pay_at(railway, station))
 
 
 def draw_station_card(railway: Railway, station: Cell, top_left: tuple[float, float]) -> None:
@@ -545,7 +549,8 @@ def _facility_button(
     uses = f"Uses {amount_of(good, amount)} a month; {FACILITY_EFFECTS[facility]}"
     if facility in built:
         if facility not in PLACED:
-            if kit.button("Close", (BUTTON_WIDTH, 0)):
+            if kit.button("Close", (BUTTON_WIDTH, 0)) and not kit.resting():
+                kit.rest()
                 railway.close_facility(station, facility)
                 if facility in BY_SHED:
                     rebuilt({railway.constructions.shed_of(station) or station})
@@ -580,7 +585,8 @@ def _facility_button(
         if no_shed:
             lines.append("Put up an engine shed first: it stands by its lead track")
         imgui.set_tooltip("\n".join(lines))
-    if clicked:
+    if clicked and not kit.resting():
+        kit.rest()
         if facility in PLACED:
             add(station, facility)
         elif railway.put_up(station, facility) and facility in BY_SHED:
@@ -603,6 +609,7 @@ def _draw_shed_level(railway: Railway, station: Cell, rebuilt: Callable[[set[Cel
     if _priced_button(label, railway.finances.can_afford(price), detail) and railway.upgrade_shed(
         shed
     ):
+        kit.rest()
         rebuilt({shed})
 
 
@@ -610,7 +617,8 @@ def _priced_button(
     label: str, affordable: bool, detail: str = "", width: float = 0, main: bool = False
 ) -> bool:
     """A kit button `width` wide, or as wide as its label, naming what it buys and its price, with
-    what it does in its tooltip; with a thicker rim if it is the window's `main` one."""
+    what it does in its tooltip; with a thicker rim if it is the window's `main` one. It is dead
+    while the window's buttons rest (kit.rest)."""
     imgui.begin_disabled(not affordable)
     clicked = kit.button(label, (width, 0), main=main)
     imgui.end_disabled()
@@ -620,7 +628,7 @@ def _priced_button(
             lines.append("Not enough money")
         if lines:
             imgui.set_tooltip("\n".join(lines))
-    return clicked
+    return clicked and not kit.resting()
 
 
 def _label(icon: str, what: str) -> None:

@@ -26,7 +26,9 @@ from railroads.sim.clock import (
     MONTHS_PER_YEAR,
     GameClock,
 )
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.game import Game
+from railroads.sim.grids import Cell
 from railroads.sim.lots import Lot
 from railroads.sim.steps import Steps, budgeted
 from railroads.tutorial.game import make_tutorial
@@ -166,8 +168,12 @@ class App:
         self.tutorial = tutorial
         # The tutorial step whose cells the view was last taken to.
         self._shown_step = -1
-        # Whether a window over the whole map was open when the tutorial last looked.
+        # Whether a station's window was open when the tutorial last looked, and whether one over
+        # the whole map was on the last frame, with the building's card and its shares put away
+        # meanwhile.
         self._map_hidden = False
+        self._map_covered = False
+        self._card_aside: tuple[Cell | None, tuple[Cell, BuildingKind] | None] = (None, None)
         self._styled = False
         self.help = HelpWindow()
         self.tiles = TilesWindow()
@@ -395,12 +401,13 @@ class App:
     def _draw(self) -> None:
         if self._escape_pressed():
             self.escape()
+        self._keep_card_aside()
         self._point_the_way()
         hung = draw_top_bar(self)
         self.view.board_left = hung.left
         self.view.covered = bool(self.tiles.open or self.tiles.choosing)
         self.view.gui()
-        self.help.draw()
+        self.help.draw(self.view.railway)
         step = None if self.tutorial is None else self.tutorial.current
         self.tiles.draw(
             self.view.railway.tiles,
@@ -499,7 +506,24 @@ class App:
 
     def close_windows(self) -> None:
         self.help.open = self.tiles.open = self.reports.open = self.saves_window.open = False
+        self._card_aside = None, None
         self.view.close_windows()
+
+    def _keep_card_aside(self) -> None:
+        """Puts away a building's card left open, which stays in front of every window, as Trains
+        or the boards open over the whole map, and brings it back once they are closed, unless
+        something else was opened there meanwhile or the tutorial goes on elsewhere."""
+        view = self.view
+        covered = bool(self.tiles.open or self.tiles.choosing or view.build.trains.open)
+        if covered and not self._map_covered:
+            self._card_aside = view.selected, view.shares_of
+            view.selected = view.shares_of = None
+        elif self._map_covered and not covered:
+            step = None if self.tutorial is None else self.tutorial.current
+            if step is None and not view.side_window_open():
+                view.selected, view.shares_of = self._card_aside
+            self._card_aside = None, None
+        self._map_covered = covered
 
     def _point_the_way(self) -> None:
         """Frames what the tutorial's step wants clicked and marks its cells on the map, until
@@ -534,11 +558,10 @@ class App:
                 if self._tutorial_place() == Place.BESIDE:
                     aside = -BESIDE_TUTORIAL
                 self.view.show(cells, aside, fly=begun)
-        hidden = self.tiles.open or self._window_over_map()
-        if hidden and not self._map_hidden:
-            # A building's card left open stays in front of every window and would hide the step.
+        if self.view.station_window_shown and not self._map_hidden:
+            # A building's card left open would hide the step.
             self.view.selected = self.view.shares_of = None
-        self._map_hidden = hidden
+        self._map_hidden = self.view.station_window_shown
         self._lock_the_rest(tutorial)
         self.view.covered_right = 0.0
         if step is not None and self._tutorial_place() == Place.RIGHT:
@@ -550,7 +573,10 @@ class App:
             spotlight.want(())
             self.view.spotlit = {}
             return
-        spotlight.want(tutorial.spots(self.game, self.seen()), asked.drags)
+        # The tool in hand isn't framed: a click on its button would put it away.
+        in_hand = f"tool:{self.view.build.tool.value}"
+        framed = [name for name in tutorial.spots(self.game, self.seen()) if name != in_hand]
+        spotlight.want(framed, asked.drags)
         stations = self.view.constructions
         self.view.spotlit = {
             cell: asked.place
@@ -565,7 +591,7 @@ class App:
         view, asked = self.view, tutorial.asked
         works = tutorial.works(self.game, self.seen())
         spotlight.lock_but(works)
-        view.build.station_only = tutorial.station
+        view.build.station_only = tutorial.station(self.game)
         cells = None if works is None or asked is None else frozenset(asked.cells(self.game))
         building = works is not None and any(name.startswith("tool:") for name in works)
         building = building or view.build.tool != Tool.NONE

@@ -27,6 +27,7 @@ from railroads.ui.tiles_window import (
     next_unlock,
     odds_rows,
     orders_line,
+    told_line,
 )
 
 
@@ -227,6 +228,30 @@ def test_a_supply_level_putting_up_buildings_says_so_on_its_card() -> None:
     line = level_line(Board.SUPPLY, Tile.WOOD, 12)
 
     assert line.startswith("Puts up")
+
+
+def test_a_picked_card_tells_of_the_level_picked_not_the_one_after() -> None:
+    tiles = Tiles()
+
+    tiles.pick(Board.DEMAND, Tile.WOOD)
+    wood = next(card for card in cards(tiles, Board.DEMAND) if card.tile == Tile.WOOD)
+
+    assert (wood.number, wood.told) == (2, (2,))
+    assert (wood.opens, wood.opens_next) == ("Mines take planks", True)
+
+
+@pytest.mark.parametrize(("lacking", "brings"), [(1, True), (2, True), (3, False)])
+def test_a_card_tells_of_a_new_era_only_where_this_years_picks_can_bring_it(
+    lacking: int, brings: bool
+) -> None:
+    tiles = Tiles()
+    level = ERAS[1].level
+    behind = list(tiles.supply)[:lacking]
+    tiles.supply = {tile: level - (tile in behind) for tile in tiles.supply}
+
+    card = next(card for card in cards(tiles, Board.SUPPLY) if card.tile == behind[0])
+
+    assert ("new era" in told_line(Board.SUPPLY, card)) == brings
 
 
 def test_a_level_bringing_only_its_share_says_it_brings_nothing_new() -> None:

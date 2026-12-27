@@ -12,6 +12,7 @@ moved onto a bigger map by land bought goes on where it was."""
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from railroads.sim.clock import END_YEAR, MONTHS_PER_YEAR, SECONDS_PER_MONTH
 from railroads.sim.company import BANKRUPT_MONTHS, BOOK_SHARE, TARGETS, Difficulty
@@ -42,7 +43,7 @@ from railroads.sim.goods import (
 from railroads.sim.grids import Cell
 from railroads.sim.growth import MERGE_STEPS
 from railroads.sim.level_perks import Perk, perks
-from railroads.sim.lots import FIRST_FIBONACCI, PRICE_UNIT, Lots, fibonacci
+from railroads.sim.lots import FIRST_FIBONACCI, PRICE_UNIT, Lot, Lots, fibonacci
 from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOT, LOTS, PAYBACK_YEARS, SHARES
 from railroads.sim.points import Points
 from railroads.sim.railway import REACH_LEVEL
@@ -61,10 +62,13 @@ from railroads.tutorial.place import (
     COALBROOK_STATION,
     ELMWOOD_STATION,
     FURNITURE_WORKS,
+    MAP_LEFT,
+    MAP_TOP,
     MINES,
     SAWMILLS,
     SHOWN_FARM,
     SHOWN_ORCHARD,
+    start_lots,
 )
 from railroads.words import counted, dollars, times
 
@@ -126,9 +130,26 @@ class Seen:
     cards: str | None = None
 
 
-def near(game: Game, cell: Cell) -> list[Cell]:
-    """The player's stations within NEAR cells of a cell, nearest first."""
-    around = game.tile_map.grid.within(cell, NEAR)
+@lru_cache(8)
+def _moved_by(lots: frozenset[Lot]) -> Cell:
+    """How many rows and columns on the map's cells lie with these lots owned than on the map the
+    tutorial begins on."""
+    top, left, _, _ = start_lots().window_of(lots)
+    return MAP_TOP - top, MAP_LEFT - left
+
+
+def here(game: Game, cell: Cell) -> Cell:
+    """Where a cell of the place (railroads.tutorial.place) lies on the map now: land bought to
+    the north or the west moves every cell on."""
+    if game.lots is None:
+        return cell
+    rows, cols = _moved_by(frozenset(game.lots.owned))
+    return cell[0] + rows, cell[1] + cols
+
+
+def near(game: Game, place: Cell) -> list[Cell]:
+    """The player's stations within NEAR cells of a cell of the place, nearest first."""
+    around = game.tile_map.grid.within(here(game, place), NEAR)
     return sorted(
         (station for station in game.railway.stations() if station in around),
         key=lambda station: around[station],
@@ -351,7 +372,7 @@ def price_of_a_lot(game: Game) -> float:
 def price_of_control(game: Game) -> float:
     """What shares enough to control the marked orchard cost, if the player owns none yet."""
     owners = game.growth.owners
-    price = owners.lot_price(SHOWN_ORCHARD, BuildingKind.ORCHARD)
+    price = owners.lot_price(here(game, SHOWN_ORCHARD), BuildingKind.ORCHARD)
     return 0.0 if price is None or owners.count() else price * CONTROL_LOT / LOT
 
 
@@ -421,9 +442,9 @@ def beer_brewed(game: Game) -> float:
     if trade is None:
         return 0.0
     gave = trade.goods_gave.get((BuildingKind.BREWERY, Good.BEER))
-    row, col = BREWERY
-    here = trade.cells == row * game.tile_map.grid.shape[1] + col
-    return 0.0 if gave is None else float(gave[0][here].sum())
+    row, col = here(game, BREWERY)
+    brewery = trade.cells == row * game.tile_map.grid.shape[1] + col
+    return 0.0 if gave is None else float(gave[0][brewery].sum())
 
 
 def beer_told(game: Game) -> str:
@@ -453,7 +474,9 @@ def branch_cells(place: Cell) -> Callable[[Game], list[Cell]]:
 
     def cells(game: Game) -> list[Cell]:
         station = station_by(game, place)
-        return [place] if station is None else [station, *near(game, BROOKBY_STATION)[:1]]
+        return (
+            [here(game, place)] if station is None else [station, *near(game, BROOKBY_STATION)[:1]]
+        )
 
     return cells
 
@@ -466,9 +489,10 @@ def price_of_a_branch(place: Cell) -> Callable[[Game], float]:
         towns = near(game, BROOKBY_STATION)
         if not towns or station_by(game, place) is not None:
             return 0.0
-        route = plan_route(game.constructions, place, towns[0], bridging=game.bridging())
+        site = here(game, place)
+        route = plan_route(game.constructions, site, towns[0], bridging=game.bridging())
         track = None if route is None else game.track_quote(route).price
-        station = game.station_quote(place).price
+        station = game.station_quote(site).price
         return (station or 0.0) + (track or 0.0) + ENGINES[FIRST_ENGINE].price
 
     return price
@@ -986,7 +1010,8 @@ class Step:
     # If the task is to open something and look at it, what the player does when they have seen
     # enough: only then does the step go on by itself.
     looks: str = ""
-    # The one cell a station may be built in while the step is shown, and what the place is called.
+    # The one cell of the place a station may be built in while the step is shown, and what it is
+    # called there.
     station: Cell | None = None
     place: str = ""
     # The titles of the steps before whose work this one stands on. If any of it is gone, the
@@ -1037,7 +1062,7 @@ BASICS: tuple[Step, ...] = (
         ),
         "Pick Station in the bar at the bottom (1) and click the cell marked Ashford.",
         lambda game, seen: bool(near(game, ASHFORD_STATION)),
-        lambda game: [ASHFORD_STATION],
+        lambda game: [here(game, ASHFORD_STATION)],
         spots("tool:Station"),
         station=ASHFORD_STATION,
         place="Ashford",
@@ -1051,9 +1076,9 @@ BASICS: tuple[Step, ...] = (
                 "your trains bring."
             ),
         ),
-        "Pick Station again and click the cell marked Brookby.",
+        "With Station still in hand, click the cell marked Brookby.",
         lambda game, seen: bool(near(game, BROOKBY_STATION)),
-        lambda game: [BROOKBY_STATION],
+        lambda game: [here(game, BROOKBY_STATION)],
         spots("tool:Station"),
         station=BROOKBY_STATION,
         place="Brookby",
@@ -1236,8 +1261,8 @@ GOODS: tuple[Step, ...] = (
             ),
         ),
         "Right-click the marked farm to see who got its wheat last month.",
-        lambda game, seen: seen.selected == SHOWN_FARM,
-        lambda game: [SHOWN_FARM],
+        lambda game, seen: seen.selected == here(game, SHOWN_FARM),
+        lambda game: [here(game, SHOWN_FARM)],
         opens_card=True,
         looks="close its card",
     ),
@@ -1267,8 +1292,8 @@ GOODS: tuple[Step, ...] = (
             ),
         ),
         "Right-click the marked brewery to see what it needs.",
-        lambda game, seen: seen.selected == BREWERY,
-        lambda game: [BREWERY],
+        lambda game, seen: seen.selected == here(game, BREWERY),
+        lambda game: [here(game, BREWERY)],
         opens_card=True,
         looks="close its card",
     ),
@@ -1332,8 +1357,8 @@ GOODS: tuple[Step, ...] = (
             ),
         ),
         "Right-click the brewery again.",
-        lambda game, seen: seen.selected == BREWERY,
-        lambda game: [BREWERY],
+        lambda game, seen: seen.selected == here(game, BREWERY),
+        lambda game: [here(game, BREWERY)],
         opens_card=True,
         looks="close its card",
     ),
@@ -1355,7 +1380,7 @@ TRAINS: tuple[Step, ...] = (
         branch_joined(COALBROOK_STATION),
         branch_cells(COALBROOK_STATION),
         _branch_spots(COALBROOK_STATION),
-        sights=lambda game: [COALBROOK_STATION, *both_towns(game)],
+        sights=lambda game: [here(game, COALBROOK_STATION), *both_towns(game)],
         gift=price_of_a_branch(COALBROOK_STATION),
         station=COALBROOK_STATION,
         place="Coalbrook",
@@ -1475,8 +1500,8 @@ WORKS: tuple[Step, ...] = (
             ),
         ),
         "Right-click the marked furniture maker to see what it needs.",
-        lambda game, seen: seen.selected == FURNITURE_WORKS,
-        lambda game: [FURNITURE_WORKS],
+        lambda game, seen: seen.selected == here(game, FURNITURE_WORKS),
+        lambda game: [here(game, FURNITURE_WORKS)],
         opens_card=True,
         looks="close its card",
     ),
@@ -1490,8 +1515,8 @@ WORKS: tuple[Step, ...] = (
             ),
         ),
         "Right-click the marked sawmills.",
-        lambda game, seen: seen.selected == SAWMILLS,
-        lambda game: [SAWMILLS],
+        lambda game, seen: seen.selected == here(game, SAWMILLS),
+        lambda game: [here(game, SAWMILLS)],
         opens_card=True,
         told=stages_told,
         looks="close their card",
@@ -1509,7 +1534,7 @@ WORKS: tuple[Step, ...] = (
         branch_joined(ELMWOOD_STATION),
         branch_cells(ELMWOOD_STATION),
         _branch_spots(ELMWOOD_STATION),
-        sights=lambda game: [ELMWOOD_STATION, *near(game, BROOKBY_STATION)[:1]],
+        sights=lambda game: [here(game, ELMWOOD_STATION), *near(game, BROOKBY_STATION)[:1]],
         gift=price_of_a_branch(ELMWOOD_STATION),
         station=ELMWOOD_STATION,
         place="Elmwood",
@@ -1594,8 +1619,8 @@ WORKS: tuple[Step, ...] = (
             ),
         ),
         "Right-click the furniture maker again.",
-        lambda game, seen: seen.selected == FURNITURE_WORKS,
-        lambda game: [FURNITURE_WORKS],
+        lambda game, seen: seen.selected == here(game, FURNITURE_WORKS),
+        lambda game: [here(game, FURNITURE_WORKS)],
         opens_card=True,
         looks="close its card",
     ),
@@ -1724,7 +1749,7 @@ COMPANY: tuple[Step, ...] = (
         ),
         f"Right-click the marked orchard, press Shares, then Buy {CONTROL_LOT}.",
         lambda game, seen: game.growth.owners.count() > 0,
-        lambda game: [SHOWN_ORCHARD],
+        lambda game: [here(game, SHOWN_ORCHARD)],
         spots("shares", f"buy_shares:{CONTROL_LOT}"),
         opens_card=True,
         gift=price_of_control,
@@ -1905,11 +1930,10 @@ class Tutorial:
         step = self.current
         return None if step is None or step.free else self.spots(game, seen)
 
-    @property
-    def station(self) -> Cell | None:
+    def station(self, game: Game) -> Cell | None:
         """The only cell a station may be built in now, None for any."""
         step = self.asked
-        return None if step is None else step.station
+        return None if step is None or step.station is None else here(game, step.station)
 
     @property
     def done(self) -> bool:

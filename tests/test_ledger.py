@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from builders import flat_map
+from builders import boards_with, flat_map
 from railroads.sim.constructions import Building, BuildingKind, Constructions
 from railroads.sim.goods import MAKES, Good, freight_of, price_of
 from railroads.sim.growth import Growth
@@ -9,6 +9,7 @@ from railroads.sim.ladders import GrowthRule
 from railroads.sim.ownership import HOLD_MONTHS, LOT, SHARES
 from railroads.sim.railway import Railway
 from railroads.sim.routes import build_station, lay_route, plan_route
+from railroads.sim.tiles import Tile, activate, of_year
 
 FARM = (6, 22)
 WHEAT_A_MONTH = MAKES[BuildingKind.FARM][Good.WHEAT]
@@ -60,6 +61,20 @@ def test_the_players_part_of_a_farm_they_own_a_tenth_of_is_a_tenth_of_its_output
     assert taken is not None
     assert taken.sold == pytest.approx(12 * WHEAT_A_MONTH * LOT / SHARES * price_of(Good.WHEAT))
     assert taken.output == pytest.approx(12 * WHEAT_A_MONTH * price_of(Good.WHEAT))
+
+
+def test_what_was_sold_counts_at_the_prices_of_its_day() -> None:
+    growth = joined_with_owned_farm(SHARES)
+    assert growth.railway is not None
+    activate(boards_with(made={Tile.FARMING: 4.0}))
+    trade_for(growth, 1)
+
+    taken = growth.ledger.this_year(BuildingKind.FARM, flat(growth, FARM))
+
+    price = price_of(Good.WHEAT) * of_year(growth.year).price(Good.WHEAT)
+    sent = float(growth.last_trade.owned_sent[BuildingKind.FARM, Good.WHEAT].sum())
+    assert price < price_of(Good.WHEAT) / 2
+    assert taken.output == pytest.approx(taken.sold) == pytest.approx(sent * price)
 
 
 def test_there_is_no_last_year_before_a_whole_year_of_trade() -> None:
