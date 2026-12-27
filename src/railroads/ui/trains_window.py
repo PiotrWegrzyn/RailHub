@@ -21,7 +21,7 @@ from railroads.sim.amounts import EPSILON
 from railroads.sim.calls import NEARLY_FULL
 from railroads.sim.demand import StationDemand
 from railroads.sim.finance import TRAIN_RESALE
-from railroads.sim.goods import Good, Mix, without_good
+from railroads.sim.goods import TRAVELLERS, Good, Mix, without_good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway, Ride
 from railroads.sim.schedules import MOST_CARS, Schedule, loading_of, shape_of
@@ -1125,10 +1125,14 @@ class TrainsWindow:
             engine = self._fuel_engine(train)
             leg = dict(railway.long_legs(train, engine)).get(index)
             if leg is not None and not removed:
-                warning = leg_warning(railway, train, index, leg, engine)
-                imgui.push_text_wrap_pos(0.0)
-                colored(GONE, f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  {warning}")
-                imgui.pop_text_wrap_pos()
+                _warn(leg_warning(railway, train, index, leg, engine))
+            onward = train.stops[train.onward(index)].cell
+            if (
+                not stop.refuel_only
+                and any(cargo in TRAVELLERS for cargo in stop.cars)
+                and railway.same_town(stop.cell, onward)
+            ):
+                _warn(no_one_boards(railway, railway.name_of(stop.cell), onward))
             if toggled:
                 opened = not opened
                 self._folded[key] = opened
@@ -1148,7 +1152,12 @@ class TrainsWindow:
                 _town_label(railway.name_of(following.cell), "demands", CARD_LABEL)
                 imgui.same_line(CARD_LABEL)
                 offers = self._offers(railway, train, index, stop, supplies)
-                goods = [offer.good for offer in sort_offers(offers, demand, self.by_wanted)]
+                one_town = railway.same_town(stop.cell, following.cell)
+                goods = [
+                    offer.good
+                    for offer in sort_offers(offers, demand, self.by_wanted)
+                    if not (one_town and offer.good in TRAVELLERS)
+                ]
                 needs = needs_of(demand, goods)
                 if self.by_wanted:
                     needs.sort(key=lambda need: -demand.record(need).left)
@@ -1575,6 +1584,8 @@ class TrainsWindow:
         imgui.set_cursor_pos((CARD_LABEL, top.y))
         offers = self._offers(railway, train, index, stop, supplies)
         waiting_here = railway.station_goods(stop.cell)
+        here, onward = railway.name_of(stop.cell), train.stops[train.onward(index)].cell
+        one_town = railway.same_town(stop.cell, onward)
         if not offers:
             imgui.text_disabled("nothing made or waiting here yet")
             imgui.set_cursor_pos_y(under)
@@ -1634,10 +1645,12 @@ class TrainsWindow:
                 aside = 0.0
             place(number)
             returned = offer.good in back
-            wanted = not returned and wanted_next(demand, offer.good)
+            stays = one_town and offer.good in TRAVELLERS
+            wanted = not (returned or stays) and wanted_next(demand, offer.good)
             tonnes = railway.car_tonnes(offer.good, train.engine, asked)
             blocked = full or heavy(tonnes)
-            pay = 0.0 if returned else unit_pay(railway, train, following, offer.good)
+            unpaid = returned or stays
+            pay = 0.0 if unpaid else unit_pay(railway, train, following, offer.good)
             mixing = railway.can_carry(train, Mix((offer.good,)))
             if blocked:
                 style = imgui.get_style()
@@ -1657,8 +1670,15 @@ class TrainsWindow:
             if imgui.is_item_hovered():
                 self._shown_map.good = offer.good
                 before = railway.name_of(train.stops[train.before(index)].cell)
-                home = railway.name_of(following) if returned else ""
-                _offer_tip(goods, pay, tonnes, before, home)
+                nothing = (
+                    no_one_boards(railway, here, following)
+                    if stays
+                    else f"All of it came from {railway.name_of(following)}, which pays nothing to "
+                    "have it back"
+                    if returned
+                    else ""
+                )
+                _offer_tip(goods, pay, tonnes, before, nothing)
             caption_under(f"{pay_text(pay)} · {car_weight(tonnes)}")
         caption_room()
 
@@ -1719,10 +1739,23 @@ def _offer_card(card: Flow, wanted: bool) -> bool:
     )
 
 
-def _offer_tip(card: Flow, pay: float, tonnes: float, before: str, home: str) -> None:
+def _warn(text: str) -> None:
+    """A warning on a stop's card, wrapped at its edge."""
+    imgui.push_text_wrap_pos(0.0)
+    colored(GONE, f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  {text}")
+    imgui.pop_text_wrap_pos()
+
+
+def no_one_boards(railway: Railway, here: str, onward: Cell) -> str:
+    """Why passengers and mail don't travel from a stop, called `here`, on to one of the same
+    town."""
+    return f"{here} and {railway.name_of(onward)} are one town: no passengers or mail travel between them"
+
+
+def _offer_tip(card: Flow, pay: float, tonnes: float, before: str, nothing: str) -> None:
     """The good's supply card's tooltip, how much of it the train itself brings from the stop
-    `before`, if any, and what a unit pays at the next stop and what a full car weighs; `home` is
-    the next stop's name if all of it came from there."""
+    `before`, if any, and what a unit pays at the next stop, or why `nothing`, and what a full car
+    weighs."""
     place_tip(gap=24.0)
     imgui.begin_tooltip()
     if category_tip():
@@ -1737,8 +1770,8 @@ def _offer_tip(card: Flow, pay: float, tonnes: float, before: str, home: str) ->
         imgui.text(f"This train brings up to {card.by_train:,.0f} from {before}")
         imgui.text_disabled("Add a car for it to carry on what this station has no use for")
     imgui.text_disabled(f"A full car weighs {car_weight(tonnes)}")
-    if home:
-        imgui.text_disabled(f"All of it came from {home}, which pays nothing to have it back")
+    if nothing:
+        imgui.text_disabled(nothing)
     else:
         imgui.text_disabled(f"A unit pays {pay_text(pay)} at the next stop")
     imgui.end_tooltip()

@@ -24,6 +24,7 @@ from railroads.ui.station_stock import (
     full_cars,
     short_amount,
     supply_flows,
+    with_travellers,
 )
 
 
@@ -238,3 +239,15 @@ def test_a_cards_tooltip_tells_of_the_category_whose_icon_the_mouse_is_on(
         imgui.end_frame()
 
     assert texts == said
+
+
+def test_a_station_just_built_already_says_how_many_passengers_and_mail_are_sent_there() -> None:
+    demand = StationDemand(capacity={Need.PASSENGERS: 77.0, Need.MAIL: 30.0, Need.FOOD: 40.0})
+
+    around = with_travellers({Good.WHEAT: (5.0, 9.0)}, demand)
+
+    assert around == {
+        Good.WHEAT: (5.0, 9.0),
+        Good.PASSENGERS: (77.0, 77.0),
+        Good.MAIL: (30.0, 30.0),
+    }

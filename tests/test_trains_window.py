@@ -675,6 +675,30 @@ def test_goods_to_load_come_by_what_the_next_stop_wants_most_or_by_what_waits_mo
     assert waiting == [Good.COAL, Good.WHEAT, Good.PASSENGERS]
 
 
+@pytest.mark.parametrize("one_town", [True, False])
+def test_passengers_show_as_wanted_only_at_a_station_of_another_town(
+    gui: None, monkeypatch: pytest.MonkeyPatch, one_town: bool
+) -> None:
+    _, railway = joined_stations()
+    monkeypatch.setattr(railway, "same_town", lambda *_: one_town)
+    railway.station_goods((6, 3)).stockpile[Good.PASSENGERS] = 40.0
+    railway.station_demand((6, 20)).capacity = {Need.PASSENGERS: 60.0}
+    schedule = railway.schedules.new()
+    schedule.stops = [Stop((6, 3), [Good.PASSENGERS]), Stop((6, 20))]
+    window = TrainsWindow(open=True, chosen_schedule=schedule.name)
+    window._pick_tab = SCHEDULES
+    offered: list[tuple[object, bool]] = []
+    monkeypatch.setattr(
+        trains_window,
+        "_offer_card",
+        lambda goods, wanted: offered.append((goods.key, wanted)) or imgui.button("card"),
+    )
+
+    draw_frames(window, railway)
+
+    assert set(offered) == {(Good.PASSENGERS, not one_town)}
+
+
 def test_the_schedules_tab_shows_the_first_schedule_with_its_trains_and_stops(gui: None) -> None:
     _, railway = joined_stations()
     train = railway.buy()
