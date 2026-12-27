@@ -7,7 +7,7 @@ The year under way shows as it stands so far, with today's stations and populati
 
 import bisect
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -24,7 +24,7 @@ from railroads.sim.stats import History
 from railroads.sim.tiles import TILE_GOODS, Tile, Tiles
 from railroads.ui import kit
 from railroads.ui.ornate import begin_ornate, end_ornate
-from railroads.ui.palette import INK
+from railroads.ui.palette import INK, from_hex
 from railroads.ui.theme import (
     BRASS,
     DOT,
@@ -326,6 +326,28 @@ def price_rows(tiles: Tiles, year: int) -> list[tuple[str, str, str, str]]:
     ]
 
 
+# The line of each tile on the chart of prices, each its own colour.
+TILE_COLORS: Mapping[Tile, Rgba] = {
+    Tile.COAL: from_hex("#2B2B33"),
+    Tile.ORE: from_hex("#A9A08C"),
+    Tile.WOOD: from_hex("#8A5A2B"),
+    Tile.FARMING: from_hex("#D9A520"),
+    Tile.ANIMALS: from_hex("#E58FA0"),
+    Tile.FOOD: from_hex("#D1432F"),
+    Tile.HOUSEHOLD: from_hex("#3B6FC4"),
+    Tile.PASSENGERS: from_hex("#1F9E6D"),
+    Tile.MAIL: from_hex("#7D4FB3"),
+    Tile.LUXURIES: from_hex("#C81E8A"),
+    Tile.OIL: from_hex("#6B6B1E"),
+    Tile.STEEL: from_hex("#7B93A8"),
+    Tile.MACHINES: from_hex("#F07C1D"),
+    Tile.CHEMICALS: from_hex("#8CC63F"),
+    Tile.COPPER: from_hex("#5A2418"),
+    Tile.VEHICLES: from_hex("#17B3C9"),
+    Tile.MODERN: from_hex("#13386B"),
+}
+
+
 def _draw_prices(tiles: Tiles, year: int) -> None:
     """What every tile's goods earned over the years against their base prices, and the boards
     now."""
@@ -343,6 +365,7 @@ def _draw_prices(tiles: Tiles, year: int) -> None:
                 tile.value.capitalize(),
                 np.array(xs, dtype=np.float64),
                 np.array(ys, dtype=np.float64),
+                implot.Spec(line_color=imgui.ImVec4(*TILE_COLORS[tile])),
             )
         named = [(tile.value, xs, ys) for tile, (xs, ys) in lines.items()]
         _hover_values(named, lambda value: f"{value:.0f}%", monthly=False)
