@@ -5,10 +5,17 @@ from screens import gui_context
 
 from builders import flat_map
 from railroads.sim import routes
-from railroads.sim.constructions import Building, BuildingKind, Constructions, Facility
+from railroads.sim.constructions import (
+    Building,
+    BuildingKind,
+    Constructions,
+    Facility,
+    Track,
+)
 from railroads.sim.demolition import BulldozeFilter
 from railroads.sim.game import Game
 from railroads.sim.summaries import MonthSummary, StationSummary
+from railroads.sim.trains import Stop
 from railroads.ui import map_tools
 from railroads.ui.build_menu import Tool
 from railroads.ui.map_view import MapView
@@ -210,3 +217,68 @@ def test_moving_a_station_takes_the_notices_of_what_was_built_there_along(contex
 
     assert view.constructions.main_station((8, 7)) == (8, 7)
     assert view.summaries.notes[0].summary.stations[0].station == (8, 7)
+
+
+def with_trains_calling() -> MapView:
+    view = laying_track()
+    view.game.build_station((8, 20))
+    view.tools.click((8, 20))
+    schedule = view.railway.schedules.new()
+    schedule.stops = [Stop((8, 4)), Stop((8, 20))]
+    view.railway.schedules.settle(schedule)
+    view.railway.buy(schedule=schedule)
+    view.railway.levels[(8, 4)] = 2
+    return view
+
+
+def test_the_bulldozer_says_what_goes_with_a_station_and_asks_before_taking_one_trains_call_at(
+    context: None,
+) -> None:
+    view = with_trains_calling()
+    name = view.railway.name_of((8, 4))
+    view.build.choose(Tool.BULLDOZE)
+
+    view.tools.update_hover_note((8, 4))
+    warning = view.build.hover_warning
+    view.tools.click((8, 4))
+
+    assert warning == f"Takes down {name}: one train calls there. Its level 2 goes too."
+    assert view.tools.asked == (8, 4)
+    assert view.constructions.station_at((8, 4)) is not None
+
+
+def test_a_station_no_train_calls_at_goes_at_a_click(context: None) -> None:
+    view = laying_track()
+    view.build.choose(Tool.BULLDOZE)
+
+    view.tools.click((8, 4))
+
+    assert view.tools.asked is None
+    assert view.constructions.station_at((8, 4)) is None
+
+
+def test_moving_a_station_says_what_was_spent_on_it_stays_behind(context: None) -> None:
+    view = with_trains_calling()
+    view.railway.station_goods((8, 4)).storage = 2
+    view.tools.start_moving((8, 4))
+
+    view.tools.update_hover_note((12, 10))
+
+    assert view.build.hover_warning.endswith("its level 2 and two storage upgrades don't.")
+
+
+@pytest.mark.parametrize(("ends", "cuts"), [((0, 6), False), ((0, 4), True)])
+def test_a_station_put_on_a_bend_says_it_cuts_the_track(
+    context: None, ends: tuple[int, int], cuts: bool
+) -> None:
+    view = laying_track()
+    view.build.choose(Tool.STATION)
+    grid = view.tile_map.grid
+    view.constructions.build(Track((12, 10), ends))
+    for point in ends:
+        beyond, entry = grid.track_exit((12, 10), point)
+        view.constructions.build(Track(beyond, (entry, (entry + 6) % 12)))
+
+    view.tools.update_hover_note((12, 10))
+
+    assert (view.build.hover_warning == map_tools.CUTS_TRACK) == cuts

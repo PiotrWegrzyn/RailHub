@@ -432,9 +432,8 @@ def _draw_footer(
     imgui.same_line()
     price = railway.station_price()
     label = f"{fa.ICON_FA_ARROWS_ALT}  Move  {dollars(price)}+"
-    if _priced_button(
-        label, railway.finances.can_afford(price), "Move it, keeping its trains", half
-    ):
+    detail = "Move it, keeping its trains and goods; its level, storage and facilities start again"
+    if _priced_button(label, railway.finances.can_afford(price), detail, half):
         move(station)
     left = railway.platforms_left(station)
     if left:
