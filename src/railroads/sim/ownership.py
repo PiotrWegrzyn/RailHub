@@ -251,6 +251,7 @@ class Owners:
         sold = min(lot, free)
         railway.finances.earn(price * sold / LOT, "shares sold")
         self._shares[kind][cell] -= sold
+        self._let_go(cell, kind, sold)
         self.version += 1
         return None
 
@@ -266,6 +267,16 @@ class Owners:
         self.version += 1
         self._hold_at_most(cell, kind, int(grid[cell]))
         return lost
+
+    def _let_go(self, cell: Cell, kind: BuildingKind, sold: int) -> None:
+        """Takes shares sold out of the lots bought in a cell, the oldest first."""
+        kept: list[tuple[int, int]] = []
+        for until, held in sorted(self._held.get((kind, cell), ())):
+            gone = min(held, sold) if until <= self._growth.months else 0
+            sold -= gone
+            if held > gone:
+                kept.append((until, held - gone))
+        self._held[(kind, cell)] = kept
 
     def _hold_at_most(self, cell: Cell, kind: BuildingKind, shares: int) -> None:
         """Lets the shares held back in a cell be no more than the player owns there, the newest
@@ -331,5 +342,6 @@ class Owners:
         """Takes the shares and company of the owners of the game before it moved."""
         self._shares = {kind: move.grid(shares) for kind, shares in old._shares.items()}
         self._reserved = {(kind, move.cell(cell)) for kind, cell in old._reserved}
+        self._held = {(kind, move.cell(cell)): lots for (kind, cell), lots in old._held.items()}
         self.company = old.company
         self.version += 1
