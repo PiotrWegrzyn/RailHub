@@ -74,6 +74,14 @@ def test_sorting_by_name_ignores_case_and_can_run_from_the_bottom_up() -> None:
     assert [r.title for r in down] == ["c", "b", "A"]
 
 
+def test_names_sort_by_the_numbers_in_them() -> None:
+    rows = [row(title) for title in ("Planet 10", "Planet 2", "2-8-0 1", "Lion 11")]
+
+    shown = sort_rows(rows, TRAIN, False)
+
+    assert [r.title for r in shown] == ["2-8-0 1", "Lion 11", "Planet 2", "Planet 10"]
+
+
 def test_sorting_by_schedule_puts_the_same_schedule_together() -> None:
     rows = [row("a", "Warka"), row("b", "Grójec"), row("c", "Warka")]
 

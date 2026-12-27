@@ -199,12 +199,21 @@ def train_rows(railway: Railway, titles: dict[str, str]) -> list[Row]:
     return rows
 
 
+def _by_numbers(name: str) -> list[tuple[bool, int, str]]:
+    """What a name sorts by: its numbers as numbers, before its words, in small letters."""
+    return [
+        (False, int(part), "") if part.isdecimal() else (True, 0, part)
+        for part in re.split(r"(\d+)", name.casefold())
+        if part
+    ]
+
+
 def sort_rows(rows: list[Row], column: int, descending: bool) -> list[Row]:
-    """Rows sorted by a column, names without regard to case, cars by the whole load; ties keep
-    the order trains were bought in."""
+    """Rows sorted by a column, names without regard to case and by the numbers in them, so 2 comes
+    before 10, cars by the whole load; ties keep the order trains were bought in."""
     keys: dict[int, Callable[[Row], object]] = {
-        TRAIN: lambda r: r.title.casefold(),
-        SCHEDULE: lambda r: r.schedule.casefold(),
+        TRAIN: lambda r: _by_numbers(r.title),
+        SCHEDULE: lambda r: _by_numbers(r.schedule),
         LOAD: lambda r: r.tonnes,
         LAST_ROUND: lambda r: -math.inf if r.last_round is None else r.last_round,
         CARRYING: lambda r: sum(load for _, load in r.carrying),
