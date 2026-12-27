@@ -868,7 +868,7 @@ window (H) lists the same.
 | Clay pit | 45 clay |  | 35 fuel (from oil and fuel demand 11) |
 | Limestone quarry | 20 limestone |  | 35 fuel (from oil and fuel demand 11) |
 | Sand pit | 15 sand |  | 35 fuel (from oil and fuel demand 11) |
-| Oil well (era 2) | 50 oil, 15 gas |  |  |
+| Oil well (era 2) | 75 oil, 15 gas |  |  |
 | Logging camp | 24 logs |  | 3 machinery (from era 3), 17.5 fuel (from oil and fuel demand 11) |
 | Port |  |  | 60 fuel (from era 2) |
 | Big port |  |  | 120 fuel (from era 2) |
@@ -886,7 +886,7 @@ window (H) lists the same.
 | Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone, 0.9826 building materials |
 | Nitrogen works (era 3) | 60 fertiliser | 60 gas (from era 2) | 0.4132 building materials |
 | Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver, 1.749 building materials |
-| Car factory (era 4) | 10 cars | 50 steel (from era 2), 100 fuel (from era 2) | 15 leather (from vehicles demand 12), 15 castings (from 1800), 6 tools (from era 3), 30 chemicals (from era 3), 15.88 building materials |
+| Car factory (era 4) | 10 cars | 50 steel (from era 2), 25 fuel (from era 2) | 15 leather (from vehicles demand 12), 15 castings (from 1800), 6 tools (from era 3), 30 chemicals (from era 3), 15.42 building materials |
 | Crystal glassworks (1700) | 2 luxury goods | 5 glass, 2.5 sand | 0.4353 building materials |
 | Piano factory (1820) | 5 luxury goods | 30 planks, 10 castings (from 1800), 10 fibre, 3 chemicals (from era 3) | 1.634 building materials |
 | Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk | 0.2006 building materials |
@@ -961,8 +961,8 @@ window (H) lists the same.
 | Mega chemical works (era 3) | 525 chemicals, 262.5 fertiliser | 231 salt, 231 boiler fuel | 131.2 limestone, 8.598 building materials |
 | Big electronics plant (era 6) | 105 electronics | 50.4 copper (from era 4), 50.4 chemicals (from era 3) | 5.25 silver, 6.121 building materials |
 | Mega electronics plant (era 6) | 262.5 electronics | 126 copper (from era 4), 126 chemicals (from era 3) | 13.12 silver, 15.3 building materials |
-| Big car factory (era 4) | 35 cars | 175 steel (from era 2), 350 fuel (from era 2) | 52.5 leather (from vehicles demand 12), 52.5 castings (from 1800), 21 tools (from era 3), 105 chemicals (from era 3), 55.59 building materials |
-| Mega car factory (era 4) | 87.5 cars | 437.5 steel (from era 2), 875 fuel (from era 2) | 131.2 leather (from vehicles demand 12), 131.2 castings (from 1800), 52.5 tools (from era 3), 262.5 chemicals (from era 3), 139 building materials |
+| Big car factory (era 4) | 35 cars | 175 steel (from era 2), 87.5 fuel (from era 2) | 52.5 leather (from vehicles demand 12), 52.5 castings (from 1800), 21 tools (from era 3), 105 chemicals (from era 3), 53.98 building materials |
+| Mega car factory (era 4) | 87.5 cars | 437.5 steel (from era 2), 218.8 fuel (from era 2) | 131.2 leather (from vehicles demand 12), 131.2 castings (from 1800), 52.5 tools (from era 3), 262.5 chemicals (from era 3), 135 building materials |
 | Big machine works (era 3) | 87.5 machinery | 65.62 steel (from era 2), 32.81 copper (from era 4) | 4.375 castings (from 1800), 16.9 building materials |
 | Mega machine works (era 3) | 218.8 machinery | 164.1 steel (from era 2), 82.03 copper (from era 4) | 10.94 castings (from 1800), 42.25 building materials |
 | Big brickworks | 210 bricks | 630 clay | 105 heating |
