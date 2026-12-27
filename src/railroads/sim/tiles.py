@@ -799,6 +799,11 @@ _WORLD = Tiles.until(FIRST_YEAR)
 _active: Tiles | None = None
 
 
+def active() -> Tiles | None:
+    """The boards of the game in play, if there is one."""
+    return _active
+
+
 def world() -> Tiles:
     return _active if _active is not None else _WORLD
 
