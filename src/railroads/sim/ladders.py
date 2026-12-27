@@ -829,7 +829,7 @@ _BAKERY = Ladder(
     land=TOWN_LAND,
     base=12.8,
     needs={Points.POPULATION: TownLevel.VILLAGE},
-    own_pull=20_800,
+    own_pull=10_400,
 )
 
 BAKERIES = _merges(_BAKERY)
