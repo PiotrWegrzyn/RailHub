@@ -24,6 +24,7 @@ from railroads.ui.trains_window import (
     TRAINS,
     TrainsWindow,
     all_engines,
+    engines_by_kind,
     sort_offers,
     wanted_next,
 )
@@ -206,6 +207,39 @@ def test_a_train_bought_for_a_schedule_without_stops_shows_that_schedule_to_give
     assert [train.schedule for train in railway.trains] == [schedule.name]
     assert window.chosen_schedule == schedule.name
     assert window.tab == SCHEDULES
+
+
+def test_the_buy_screen_opens_on_the_first_engine_that_can_run_the_schedule(gui: None) -> None:
+    _, railway = joined_stations()
+    railway.year = 1852
+    schedule = railway.schedules.new()
+    schedule.stops = [Stop((6, 3)), Stop((6, 20))]
+    railway.schedules.settle(schedule)
+    window = TrainsWindow(open=True)
+    window.buy.open_for(schedule)
+
+    draw_frames(window, railway)
+
+    first = next(name for _, group in engines_by_kind(railway.newest_engines()) for name in group)
+    assert railway.schedules.cannot_run(schedule, first)
+    assert window.buy.engine is not None
+    assert not railway.schedules.cannot_run(schedule, window.buy.engine)
+
+
+def test_selling_a_train_shows_no_other_so_a_second_click_sells_nothing(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    railway.finances.cash = 1e9
+    for _ in range(3):
+        railway.buy()
+    window = TrainsWindow(open=True)
+    pressing(monkeypatch, trains_window.SELL_LABEL)
+
+    draw_frames(window, railway, 3)
+
+    assert len(railway.trains) == 2
+    assert window.chosen == ""
 
 
 def test_without_a_schedule_open_no_train_can_be_bought(

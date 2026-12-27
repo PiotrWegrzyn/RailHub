@@ -417,6 +417,7 @@ def _draw_footer(
         pressed = _priced_button(label, affordable, detail, -1, main=True)
         spot("upgrade_station")
         if pressed and railway.upgrade(station):
+            kit.rest()
             upgraded(station)
     half = (imgui.get_content_region_avail().x - imgui.get_style().item_spacing.x) / 2
     goods = railway.station_goods(station)
@@ -438,7 +439,7 @@ def _draw_footer(
     left = railway.platforms_left(station)
     if left:
         label = f"{fa.ICON_FA_PLUS}  Add a platform beside it ({left} to add)"
-        if kit.button(label, (-1, 0)):
+        if kit.button(label, (-1, 0)) and not kit.resting():
             add_platform(station)
         tip(
             "Its own way through lets lines come in from another side;\n"
@@ -545,7 +546,8 @@ def _facility_button(
     uses = f"Uses {amount_of(good, amount)} a month; {FACILITY_EFFECTS[facility]}"
     if facility in built:
         if facility not in PLACED:
-            if kit.button("Close", (BUTTON_WIDTH, 0)):
+            if kit.button("Close", (BUTTON_WIDTH, 0)) and not kit.resting():
+                kit.rest()
                 railway.close_facility(station, facility)
                 if facility in BY_SHED:
                     rebuilt({railway.constructions.shed_of(station) or station})
@@ -580,7 +582,8 @@ def _facility_button(
         if no_shed:
             lines.append("Put up an engine shed first: it stands by its lead track")
         imgui.set_tooltip("\n".join(lines))
-    if clicked:
+    if clicked and not kit.resting():
+        kit.rest()
         if facility in PLACED:
             add(station, facility)
         elif railway.put_up(station, facility) and facility in BY_SHED:
@@ -603,6 +606,7 @@ def _draw_shed_level(railway: Railway, station: Cell, rebuilt: Callable[[set[Cel
     if _priced_button(label, railway.finances.can_afford(price), detail) and railway.upgrade_shed(
         shed
     ):
+        kit.rest()
         rebuilt({shed})
 
 
@@ -610,7 +614,8 @@ def _priced_button(
     label: str, affordable: bool, detail: str = "", width: float = 0, main: bool = False
 ) -> bool:
     """A kit button `width` wide, or as wide as its label, naming what it buys and its price, with
-    what it does in its tooltip; with a thicker rim if it is the window's `main` one."""
+    what it does in its tooltip; with a thicker rim if it is the window's `main` one. It is dead
+    while the window's buttons rest (kit.rest)."""
     imgui.begin_disabled(not affordable)
     clicked = kit.button(label, (width, 0), main=main)
     imgui.end_disabled()
@@ -620,7 +625,7 @@ def _priced_button(
             lines.append("Not enough money")
         if lines:
             imgui.set_tooltip("\n".join(lines))
-    return clicked
+    return clicked and not kit.resting()
 
 
 def _label(icon: str, what: str) -> None:

@@ -41,8 +41,8 @@ from railroads.ui.theme import (
 )
 from railroads.words import dollars
 
-SCREEN_SIZE = (940.0, 680.0)
-ENGINES_WIDTH = 300.0
+SCREEN_SIZE = (1010.0, 680.0)
+ENGINES_WIDTH = 348.0
 # How tall the engine's picture may be drawn, and how many times its art pixels it is blown up
 # at the most.
 PICTURE_HEIGHT = 150.0
@@ -104,6 +104,8 @@ class BuyScreen:
     tab: str = NEWEST
     # The schedule a train bought here runs: the one open when the screen was.
     schedule: str | None = None
+    # Whether the screen was just opened and has yet to show an engine that can run the schedule.
+    _opening: bool = False
     # Why an engine can't run a schedule, by schedule, its version, what its refuelling was
     # planned for and engine, so it is worked out once rather than every frame.
     _cannot: dict[tuple, str] = field(default_factory=dict)
@@ -115,7 +117,7 @@ class BuyScreen:
 
     def open_for(self, schedule: Schedule) -> None:
         """Opens the screen to pick an engine for a train running `schedule`."""
-        self.open = True
+        self.open = self._opening = True
         self.schedule = schedule.name
 
     def draw(
@@ -138,8 +140,9 @@ class BuyScreen:
         imgui.set_next_window_pos(
             (display.x / 2, display.y / 2), imgui.Cond_.appearing.value, (0.5, 0.5)
         )
-        imgui.set_next_window_size(SCREEN_SIZE, imgui.Cond_.first_use_ever.value)
-        title = f"{fa.ICON_FA_PLUS}  Buy a train###buy train"
+        size = min(SCREEN_SIZE[0], display.x), min(SCREEN_SIZE[1], display.y)
+        imgui.set_next_window_size(size, imgui.Cond_.first_use_ever.value)
+        title = f"{fa.ICON_FA_PLUS}  Buy a train###buying a train"
         imgui.set_next_window_bg_alpha(1.0)
         expanded, self.open = begin_ornate(title, imgui.WindowFlags_.no_collapse.value)
         bought = None
@@ -186,6 +189,9 @@ class BuyScreen:
         names = [name for _, group in shown for name in group]
         if self.engine not in names:
             self.engine = names[0] if names else None
+        if self._opening:
+            self._opening = False
+            self._show_one_that_runs(railway, schedule, [name for name in names if name in on_sale])
         if not names:
             imgui.text_disabled("No engine is on sale yet.")
         for kind, group in shown:
@@ -202,6 +208,13 @@ class BuyScreen:
         bought = self._draw_engine(railway, schedule, self.engine, self.engine in on_sale, picture)
         imgui.end_child()
         return bought
+
+    def _show_one_that_runs(self, railway: Railway, schedule: Schedule, names: list[str]) -> None:
+        """Shows the first of these engines that could run the schedule, unless the one shown
+        before could or none can."""
+        order = [self.engine, *names] if self.engine in names else names
+        runs = (name for name in order if not self.cannot_run(railway, schedule, name))
+        self.engine = next(runs, self.engine)
 
     def _engine_row(
         self,
@@ -240,7 +253,8 @@ class BuyScreen:
         draw_list.pop_clip_rect()
         if on_sale:
             range_text = f"{engine.tank:.0f} cells" if engine.tank else "no fuel stops"
-            stats = DOT.join((f"{engine.kmh:.0f} km/h", cars_pulled(engine), range_text))
+            cars = cars_pulled(engine, dining=False)
+            stats = DOT.join((f"{engine.kmh:.0f} km/h", cars, range_text))
         else:
             stats = off_sale(name, short=True)
         draw_list.push_clip_rect((left, low.y), (high.x - 4, high.y), True)

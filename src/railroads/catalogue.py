@@ -25,7 +25,6 @@ from railroads.sim.trains import (
     GENERATIONS,
     OPENED_BY,
     Engine,
-    Kind,
     car_size,
 )
 from railroads.ui.engine_guide import story
@@ -52,12 +51,12 @@ def refuelling(engine: Engine) -> str | None:
     return f"{start:g} s and {each:g} s a car" if start else None
 
 
-def cars_pulled(engine: Engine) -> str:
+def cars_pulled(engine: Engine, dining: bool = True) -> str:
     """The cars an engine pulls at most: "5 cars", a regional unit's coaches or an express's
-    coaches and dining car."""
-    if engine.express:
+    coaches and, if `dining`, its dining car."""
+    if engine.express and dining:
         return f"{engine.cars} coaches and a dining car"
-    if engine.kind == Kind.REGIONAL:
+    if engine.travellers_only:
         return "1 coach" if engine.cars == 1 else f"{engine.cars} coaches"
     return f"{engine.cars} {plural('car', engine.cars)}"
 
