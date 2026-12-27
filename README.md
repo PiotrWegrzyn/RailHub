@@ -1799,11 +1799,12 @@ demand screen, the Reports window and what buildings' shares cost show the marke
 | $11-20 | clay 13, coal 13, limestone 13, sand 13, logs 19 |
 | $21-40 | chickens 22, coffee 22, iron ore 22, planks 22, potatoes 22, refined sugar 22, salt 22, soybeans 22, fertiliser 23, gas 23, wood chips 27, apples 35, bananas 35, cans 35, cocoa 35, eggs 35, milk 35, miso 35, oranges 35, tofu 35, oil 36, sugar 36, tea 36 |
 | $41-200 | fuel 41, fish 47, meat 47, rubber 50, cotton 57, plastics 57, barrels 59, beer 59, clothes 59, dairy products 59, dates 59, grapes 59, juice 59, newspapers 59, sake 59, sheep 59, soy sauce 59, vodka 59, wool 59, flax 76, hops 76, cola 90, dried fish 90, incense 90, leather 90, sausages 90, shoes 90, chemicals 94, guns 94, glass 95, honey 95, pigs 95, pots 95, goods 110, paper 122, wine 129, copper 134, tools 138, furs 146, porcelain 146, silk 146, stove tiles 146, wax 146, bricks 153, cement 156 |
-| over $200 | cattle 240, electronics 280, castings 340, silver 340, furniture 380, steel 400, appliances 440, machinery 940, gold 1,200, luxury goods 1,200, diamonds 2,500, cars 8,200, tanks 1.67e+05, planes 3.043e+06 |
+| over $200 | electronics 280, castings 340, silver 340, furniture 380, steel 400, appliances 440, cattle 480, machinery 940, gold 1,200, luxury goods 1,200, diamonds 2,500, cars 8,200, tanks 1.67e+05, planes 3.043e+06 |
 <!-- end table -->
 
-Passengers pay $20 and mail $53, as they get off the train. A good is worth nothing where no
-building wants it.
+Cattle's freight counts that they pay twice the usual, as live animals are hard to haul
+(`TRANSIT_PAY`). Passengers pay $20 and mail $53, as they get off the train. A good is worth
+nothing where no building wants it.
 
 Stations also send and want passengers and mail. Every month each building in a station's inner
 ring sends passengers by its points, the same number it wants to receive: 0.6 per population or worship point,

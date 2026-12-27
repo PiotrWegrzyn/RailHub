@@ -9,7 +9,9 @@ tab of the help. Change all three together.
 
 - A car of **one good** carries that good alone.
 - A car of **several goods**, from era 2, takes up to three goods of any kinds dropped on it. It
-  carries one of them at a time, never two together.
+  carries one of them at a time, never two together. Passengers and mail ride only in cars of their
+  own, and processed food (`MIXED_CAR_MOST` in `sim/trains.py`) fills such a car with less than one
+  of its own: 13 bread instead of 89 in a car of generation 2.
 
 ## Lock open
 

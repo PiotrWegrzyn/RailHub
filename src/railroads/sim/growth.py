@@ -622,7 +622,7 @@ class Growth:
         yield
         self.ports.settle(self.last_trade)
         yield
-        self.ledger.record(self.last_trade, max(0, self._months - 1))
+        self.ledger.record(self.last_trade, max(0, self._months - 1), self.year)
         yield
         yield from self.station_trade.settle_steps(self.last_trade)
         self.station_trade.update_reach()

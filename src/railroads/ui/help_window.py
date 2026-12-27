@@ -49,13 +49,14 @@ from railroads.sim.ports import (
     Tier,
     monthly,
 )
-from railroads.sim.railway import MIXED_CARS_ERA
+from railroads.sim.railway import MIXED_CARS_ERA, TRANSIT_PAY, Railway
 from railroads.sim.rarity import WEIGHT_TARGETS
 from railroads.sim.tilemap import START_SHARE
 from railroads.sim.trains import GENERATIONS
 from railroads.ui import kit
+from railroads.ui.demand_view import freight_now, pay_text
 from railroads.ui.engine_guide import ENGINES_HELP, FUELS_HELP, KINDS_HELP
-from railroads.ui.loading_guide import LOADING_GUIDE
+from railroads.ui.loading_guide import LOADING_GUIDE, MIXED_LIMITS
 from railroads.ui.ornate import begin_ornate, end_ornate, section
 from railroads.ui.port_window import tier_dot
 from railroads.ui.search import goods_of
@@ -73,7 +74,7 @@ from railroads.ui.theme import (
     window_size,
     window_top,
 )
-from railroads.words import counted, dollars, share_of, tonnes_text
+from railroads.words import counted, dollars, share_of, times, tonnes_text
 
 WINDOW_SIZE = (860.0, 600.0)
 
@@ -192,7 +193,7 @@ CARS_NOTE = (
     f" not, but not a stop only for fuel, times {', '.join(f'{step:g}' for step in CAR_GENERATION_STEPS)} for generations 1"
     f" to {len(CAR_GENERATION_STEPS)}, and {dollars(CAR_PLACE_PRICE)} more for every"
     f" {CAR_PLACES} units it holds. From era {MIXED_CARS_ERA} a car can take whichever of up to"
-    f" {MIX_MOST} goods of any kinds pays best."
+    f" {MIX_MOST} goods of any kinds pays best. {MIXED_LIMITS}"
 )
 RARITY_HELP = (
     (
@@ -253,7 +254,9 @@ GOODS_NOTE = (
     " price, paid for everything your stations hand out, what trains brought and what they"
     " gathered; buildings take only what they are short of. Passengers and mail pay their freight"
     " up to as many as the buildings around a stop want: what they send a month and what was"
-    " left of that over the two months before. What your own buildings put into your stations is"
+    " left of that over the two months before. Cattle pay"
+    f" {times(TRANSIT_PAY[Good.CATTLE])} the usual freight, as the table counts, for live animals"
+    " are hard to haul. Prices are today's and change as the supply and demand boards do. What your own buildings put into your stations is"
     " sold to them at the market price, and goes first to a train of yours waiting there to load"
     " it. A building you control can reserve its goods for your trains in its Shares drawer."
 )
@@ -264,7 +267,8 @@ class HelpWindow:
     open: bool = False
     query: str = ""
 
-    def draw(self) -> None:
+    def draw(self, railway: Railway) -> None:
+        """Draws the window, the goods at the prices of `railway`'s day."""
         if not self.open:
             return
         display = imgui.get_io().display_size
@@ -286,10 +290,10 @@ class HelpWindow:
                     self._draw_rarity()
                     imgui.end_tab_item()
                 if imgui.begin_tab_item("Goods")[0]:
-                    self._draw_goods()
+                    self._draw_goods(railway)
                     imgui.end_tab_item()
                 if imgui.begin_tab_item("Cars")[0]:
-                    self._draw_cars()
+                    self._draw_cars(railway)
                     imgui.end_tab_item()
                 if imgui.begin_tab_item("Loading cars")[0]:
                     _draw_guide(LOADING_GUIDE)
@@ -355,7 +359,7 @@ class HelpWindow:
             imgui.text(row.since or "always")
         imgui.end_table()
 
-    def _draw_goods(self) -> None:
+    def _draw_goods(self, railway: Railway) -> None:
         imgui.text_wrapped(GOODS_NOTE)
         if not imgui.begin_table("all goods", 6, LIST_TABLE_FLAGS):
             return
@@ -376,9 +380,9 @@ class HelpWindow:
             imgui.same_line(0, 6)
             imgui.text(row.good.value)
             imgui.table_next_column()
-            imgui.text(dollars(row.price))
+            imgui.text(pay_text(railway.market_price(row.good)))
             imgui.table_next_column()
-            imgui.text(dollars(row.freight))
+            imgui.text(pay_text(freight_now(railway, row.good)))
             imgui.table_next_column()
             imgui.text(row.since or "always")
             imgui.table_next_column()
@@ -416,7 +420,7 @@ class HelpWindow:
             imgui.text(row.group.value)
         imgui.end_table()
 
-    def _draw_cars(self) -> None:
+    def _draw_cars(self, railway: Railway) -> None:
         imgui.text_wrapped(CARS_NOTE)
         if not imgui.begin_table("goods by car", 2 + GENERATIONS, LIST_TABLE_FLAGS):
             return
@@ -435,15 +439,16 @@ class HelpWindow:
             imgui.same_line(0, 6)
             imgui.text(row.good.value)
             imgui.table_next_column()
-            imgui.text(dollars(row.price))
-            imgui.text_disabled(f"{dollars(row.freight)} freight")
-            for size, worth in zip(row.car_sizes, row.full_cars, strict=True):
+            price = railway.market_price(row.good)
+            imgui.text(pay_text(price))
+            imgui.text_disabled(f"{pay_text(freight_now(railway, row.good))} freight")
+            for size in row.car_sizes:
                 imgui.table_next_column()
                 if not size:
                     imgui.text_disabled("-")
                     continue
                 imgui.text(f"{size:,g} units")
-                imgui.text_disabled(dollars(worth))
+                imgui.text_disabled(dollars(price * size))
         imgui.end_table()
 
     def _draw_ports(self) -> None:

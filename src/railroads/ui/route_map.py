@@ -26,6 +26,7 @@ from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway
 from railroads.sim.trains import ENGINES, Stop, Train
 from railroads.ui import kit, palette
+from railroads.ui.demand_view import pay_at
 from railroads.ui.iso_camera import Vec2
 from railroads.ui.minimap import MapFrame, Panel
 from railroads.ui.name_spots import Box, Name, Spot, name_spots, note_spot
@@ -666,7 +667,8 @@ class RouteMap:
         draw_flows(flows, palette.MADE_FILL, supply_tip, "nothing held or made around", gap=6.0)
         kit.section("Demand")
         flows = demand_flows(goods, demand)
-        draw_flows(flows, palette.MET_FILL, demand_tip, "nothing wanted", gap=6.0)
+        told = demand_tip(pay_at(railway, station))
+        draw_flows(flows, palette.MET_FILL, told, "nothing wanted", gap=6.0)
         if adding:
             number = len(train.stops) + 1
             can_add = can_stop_at(train, station)

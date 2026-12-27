@@ -400,7 +400,7 @@ class App:
         self.view.board_left = hung.left
         self.view.covered = bool(self.tiles.open or self.tiles.choosing)
         self.view.gui()
-        self.help.draw()
+        self.help.draw(self.view.railway)
         step = None if self.tutorial is None else self.tutorial.current
         self.tiles.draw(
             self.view.railway.tiles,

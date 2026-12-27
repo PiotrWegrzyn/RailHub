@@ -26,6 +26,7 @@ from imgui_bundle import icons_fontawesome_4 as fa
 from railroads.sim.constructions import BuildingKind
 from railroads.sim.goods import Good, Need, freight_of
 from railroads.sim.level_perks import Perk, opened_at, perks
+from railroads.sim.railway import TRANSIT_PAY
 from railroads.sim.rarity import RARITY
 from railroads.sim.tiles import (
     ERAS,
@@ -271,7 +272,7 @@ def freight_line(card: Card, good: Good | None = None) -> str:
     of its main good unless another is given. Every good of a tile earns the same share more or
     less."""
     good = TILE_GOODS[card.tile][0] if good is None else good
-    base = freight_of(good)
+    base = freight_of(good) * TRANSIT_PAY.get(good, 1.0)
     line = f"{good.value.capitalize()} {dollars(base * card.now, cents=True)}"
     if card.then is not None:
         line += f" > {dollars(base * card.then, cents=True)}"

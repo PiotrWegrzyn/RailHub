@@ -16,6 +16,7 @@ from railroads.sim.demand import StationDemand
 from railroads.sim.goods import TRAVELLERS, Good, Need
 from railroads.sim.station_goods import StationGoods
 from railroads.ui import kit
+from railroads.ui.demand_view import Pay
 from railroads.ui.glyphs import Glyph, draw_glyph
 from railroads.ui.ornate import spaced, spaced_text
 from railroads.ui.palette import (
@@ -210,10 +211,14 @@ def stacked(heights: list[float], columns: int) -> list[tuple[int, float]]:
 
 
 def draw_traffic(
-    goods: StationGoods, demand: StationDemand, made: Mapping[Good, tuple[float, float]]
+    goods: StationGoods,
+    demand: StationDemand,
+    made: Mapping[Good, tuple[float, float]],
+    pay: Pay,
 ) -> None:
     """Every good's way through a station as a panel of tiles joined by arrows, in as many columns
-    as fit, under heads naming the tiles that stay put as the panels scroll."""
+    as fit, under heads naming the tiles that stay put as the panels scroll. A unit of each good
+    earns `pay` there."""
     traffic = traffic_of(goods, demand, made)
     if not traffic:
         imgui.text_disabled(f"Nothing came here or left over the last {QUARTER} months")
@@ -232,7 +237,7 @@ def draw_traffic(
     places = stacked(heights, columns)
     for each, height, (column, down) in zip(traffic, heights, places, strict=True):
         left = corner.x + column * (width + COLUMN_GAP)
-        _draw_panel(each, (left, corner.y + down), width, height, most)
+        _draw_panel(each, (left, corner.y + down), width, height, most, pay)
     imgui.dummy((room, max(down + tall for (_, down), tall in zip(places, heights, strict=True))))
     imgui.end_child()
 
@@ -258,7 +263,12 @@ def _draw_heads(at: imgui.ImVec2, shift: float, width: float, column: int) -> No
 
 
 def _draw_panel(
-    traffic: Traffic, corner: tuple[float, float], width: float, height: float, most: float
+    traffic: Traffic,
+    corner: tuple[float, float],
+    width: float,
+    height: float,
+    most: float,
+    pay: Pay,
 ) -> None:
     """A good's panel: what is made of it around, what the station holds and the needs it met on
     a line, the train under the middle one, and the arrows joining them, as thick as many full cars
@@ -300,7 +310,7 @@ def _draw_panel(
         _tip_over(
             (left, top),
             (left + TILE_WIDTH, bottom),
-            lambda need=need, took=took: _need_tip(need, took, traffic.good),
+            lambda need=need, took=took: _need_tip(need, took, traffic.good, pay),
         )
     _draw_along(
         traffic.handed,
@@ -464,12 +474,12 @@ def _towards(corner: tuple[float, float], other: tuple[float, float]) -> tuple[f
     return corner[0] + gone[0] * share, corner[1] + gone[1] * share
 
 
-def _need_tip(need: Flow, took: Went, good: Good) -> None:
+def _need_tip(need: Flow, took: Went, good: Good, pay: Pay) -> None:
     """How much of a good went to a need it met, then what is still wanted of that need."""
     imgui.text(f"Took {took.last:,.0f} {good.value} last month")
     imgui.text_disabled(f"{took.usual:,.0f} a month on average over the last {QUARTER} months")
     imgui.separator()
-    demand_tip(need)
+    demand_tip(pay)(need)
 
 
 def _way_tip(way: Went, words: str, more: str = "") -> None:
