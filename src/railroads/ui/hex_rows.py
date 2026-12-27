@@ -28,6 +28,7 @@ from railroads.sim.events import rise_of
 from railroads.sim.goods import HOME_MUSTS, MAKES, MIRACLES, RECIPES, WORK_MADE, Good, Need, Recipe
 from railroads.sim.grids import Cell, FloatArray
 from railroads.sim.growth import Growth
+from railroads.sim.ladders import gives
 from railroads.sim.ledger import Takings
 from railroads.sim.ownership import CONTROL, HOLD_MONTHS, LOT, LOTS, SHARES
 from railroads.sim.points import Points
@@ -162,7 +163,7 @@ def describe(
         explained = ""
         year, east = growth.year, growth.economy.east
         weights = weights_of(kind, year, east)
-        if trade is not None and position is not None and kind in trade.got:
+        if trade is not None and position is not None and traded_there(trade, position, kind):
             unsold = {
                 good: float(left[position])
                 for (of, good), left in trade.goods_left.items()
@@ -172,7 +173,7 @@ def describe(
             flows = _per_good(trade.goods_got, kind, position)
             got = [flow for flow in flows if flow.good not in extra]
             bonus_got = [flow for flow in flows if flow.good in extra]
-            got, bonus_got = _split_bonus_part(kind, count, year, east, got, bonus_got)
+            got, bonus_got = _split_bonus_part(kind, demands, year, east, got, bonus_got)
             got.sort(key=lambda flow: -weights.get(flow.good, 0.0))  # type: ignore[call-overload]
             if kind in RECIPES:
                 stock = _stock(growth, kind, flat)
@@ -182,8 +183,14 @@ def describe(
             percent = float(alone.share((kind,))[0])
             boosts = set(boosts_of(kind, year))
             bonus_flows = [flow for flow in bonus_got if flow.good not in boosts]
+            sold = Sold(
+                *(
+                    float(each[kind][0])
+                    for each in (alone.got, alone.needed, alone.gave, alone.could_make)
+                )
+            )
             explained = explain(
-                kind, got, bonus_flows, gave, weights, percent, trade.bonus_per_good
+                kind, got, bonus_flows, sold, weights, percent, trade.bonus_per_good
             )
         rows.append(
             BuildingRow(
@@ -248,14 +255,26 @@ def describe(
 
 
 def points_here(growth: Growth, cell: Cell) -> Counter[Points]:
-    """Each kind of points one cell's buildings give, summed as Growth.points sums them for
+    """Every kind of points one cell's buildings give, summed as Growth.points sums them for
     every cell, without going over the whole map."""
     here: Counter[Points] = Counter()
-    for kind, (given, value) in growth.rule.points.items():
+    for kind in growth.rule.points:
         count = int(growth.count(kind)[cell])
         if count:
-            here[given] += value * count
+            for given, value in gives(kind, growth.rule.points):
+                here[given] += value * count
     return here
+
+
+def traded_there(trade: Trade, position: int, kind: BuildingKind) -> bool:
+    """Whether buildings of a kind stood in the cell at `position` among the traded cells as the
+    month was traded, wanting or making something there: not those moved in since."""
+    return kind in trade.got and any(
+        wanted[position] > EPSILON
+        for goods in (trade.goods_got, trade.goods_gave)
+        for (of, _), (_, wanted) in goods.items()
+        if of == kind
+    )
 
 
 def one_cell(trade: Trade, position: int, kind: BuildingKind) -> Trade:
@@ -390,11 +409,23 @@ def _shares_of(weights: Mapping[Need, float]) -> dict[Need, float]:
     return {need: weight / total for need, weight in weights.items()} if total else {}
 
 
+@dataclass(frozen=True)
+class Sold:
+    """What satisfies buildings making goods, as the month's trade counts it (Trade.share): how
+    much of what they must have they got, how much of their goods went, what another recipe made
+    counted as so much of the first's month, and the most of each."""
+
+    got: float
+    needed: float
+    gave: float
+    could_make: float
+
+
 def explain(
     kind: BuildingKind,
     got: list[Flow],
     bonus: list[Flow],
-    gave: list[Flow],
+    sold: Sold,
     weights: Mapping[Need, float],
     percent: float,
     per_good: float,
@@ -409,13 +440,19 @@ def explain(
     lifted = ", ".join(f"{good.value} +{per_good * part:.0%}" for good, part in parts if part > 0)
     bonuses = f" Times {times:.2f} for its bonus goods ({lifted})." if lifted else ""
     if kind in RECIPES or kind in MAKES or kind in PORT_KINDS:
-        made = sum(flow.wanted for flow in gave)
-        went = sum(flow.done for flow in gave) / made if made > EPSILON else 0.0
-        return f"Of all it could make, {went:.0%} went to buyers.{bonuses} Satisfied {percent:.0%}."
+        went = sold.gave / sold.could_make if sold.could_make > EPSILON else 0.0
+        made = f"Of all it could make, {went:.0%} went to buyers"
+        if sold.needed > EPSILON:
+            came = sold.got / sold.needed
+            both = (sold.got + sold.gave) / (sold.needed + sold.could_make)
+            made += f", and of what it must have it got {came:.0%}: together {both:.0%}"
+        return f"{made}.{bonuses} Satisfied {percent:.0%}."
     met = {flow.good: min(flow.done / flow.wanted, 1.0) for flow in got if flow.wanted > EPSILON}
     shares = _shares_of({need: weights[need] for need in weights if need in met})
     if kind in HOME_MUSTS and met.get(Need.FOOD, 1.0) <= 0:
         return "It got no food at all, so it is unsatisfied whatever else it got."
+    if not shares:
+        return f"It must have nothing.{bonuses} Satisfied {percent:.0%}."
     base = sum(met[need] * share for need, share in shares.items())
     terms = " + ".join(
         f"{need.value} {met[need]:.0%} \u00d7 {share:.0%}" for need, share in shares.items()
@@ -427,25 +464,34 @@ def explain(
 
 
 def _stock(growth: Growth, kind: BuildingKind, flat: int) -> list[tuple[Need, float]]:
-    """What a kind of processor holds of each input, waiting to be used."""
+    """What a kind of processor holds of each input, waiting to be used, and of what can stand in
+    for one and of its bonus goods where it holds any."""
     stockpiles = growth.economy.stock
     recipe = RECIPES[kind]
-    other = {} if recipe.other is None else recipe.other.per_unit
-    return [
-        (need, float(stockpiles[(kind, need)][flat]) if (kind, need) in stockpiles else 0.0)
-        for need in {**recipe.per_unit, **other}
-    ]
+    inputs = {**recipe.per_unit, **({} if recipe.other is None else recipe.other.per_unit)}
+    held = {
+        need: float(stockpiles[(kind, need)][flat]) if (kind, need) in stockpiles else 0.0
+        for need in [*inputs, *sorted(recipe.every_need - set(inputs), key=lambda n: n.value)]
+    }
+    return [(need, amount) for need, amount in held.items() if need in inputs or amount > EPSILON]
 
 
 def _split_bonus_part(
-    kind: BuildingKind, count: int, year: int, east: bool, got: list[Flow], bonus_got: list[Flow]
+    kind: BuildingKind,
+    demands: Mapping[Need, float],
+    year: int,
+    east: bool,
+    got: list[Flow],
+    bonus_got: list[Flow],
 ) -> tuple[list[Flow], list[Flow]]:
     """Moves the part of a need a kind takes only as a bonus (BONUS_PART), such as a home's second
-    half of its food, out of what it must get and into its bonus goods."""
+    half of its food, out of what it must get and into its bonus goods: the same part of what they
+    wanted last month as of what one of them wants (`demands`), however many stood there then."""
     must, extras = [], []
     for flow in got:
         part = bonus_part(kind, flow.good, year, east) if isinstance(flow.good, Need) else None
-        spare = (part or 0.0) * count
+        whole = demands.get(flow.good, 0.0) if isinstance(flow.good, Need) else 0.0
+        spare = flow.wanted * (part or 0.0) / whole if whole > EPSILON else 0.0
         if not spare:
             must.append(flow)
             continue
@@ -637,15 +683,17 @@ def recipe_rows(
         swaps = swaps_of(kind, recipe, year)
         inputs = []
         for need, per_unit in recipe.inputs(year).items():
-            inputs.append(taken(need, most * per_unit))
+            full = most * per_unit * rise_of(kind, need, year)
+            inputs.append(taken(need, full))
             for swap, (replaced, times) in swaps.items():
                 if replaced == need:
-                    inputs.append(taken(swap, most * per_unit / times, instead=True))
-        outputs = [given(recipe.makes, most)]
-        outputs += [given(good, most * share) for good, share in recipe.also.items()]
+                    inputs.append(taken(swap, full / times, instead=True))
+        made = most * tiles.of_year(year).make_factor(recipe.makes)
+        outputs = [given(recipe.makes, made)]
+        outputs += [given(good, made * share) for good, share in recipe.also.items()]
         open_now = boosts_of(kind, year)
         boosts = [
-            taken(need, most * per_unit)
+            taken(need, most * per_unit * rise_of(kind, need, year))
             for need, per_unit in recipe.boosts.items()
             if need in open_now
         ]
