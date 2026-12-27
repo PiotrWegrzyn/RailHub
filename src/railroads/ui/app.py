@@ -573,7 +573,10 @@ class App:
             spotlight.want(())
             self.view.spotlit = {}
             return
-        spotlight.want(tutorial.spots(self.game, self.seen()), asked.drags)
+        # The tool in hand isn't framed: a click on its button would put it away.
+        in_hand = f"tool:{self.view.build.tool.value}"
+        framed = [name for name in tutorial.spots(self.game, self.seen()) if name != in_hand]
+        spotlight.want(framed, asked.drags)
         stations = self.view.constructions
         self.view.spotlit = {
             cell: asked.place
@@ -588,7 +591,7 @@ class App:
         view, asked = self.view, tutorial.asked
         works = tutorial.works(self.game, self.seen())
         spotlight.lock_but(works)
-        view.build.station_only = tutorial.station
+        view.build.station_only = tutorial.station(self.game)
         cells = None if works is None or asked is None else frozenset(asked.cells(self.game))
         building = works is not None and any(name.startswith("tool:") for name in works)
         building = building or view.build.tool != Tool.NONE
