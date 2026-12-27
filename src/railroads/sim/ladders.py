@@ -1090,7 +1090,7 @@ CLAY_PITS = Ladder(
     ),
     base=0.54,
     most_per_cell=1,
-    own_pull=50_000,
+    own_pull=25_000,
 )
 
 LIMESTONE_QUARRIES = Ladder(
