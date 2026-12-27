@@ -1932,19 +1932,27 @@ def _draw_calls(railway: Railway, train: Train) -> Good | None:
         imgui.table_set_column_index(1)
         imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() + middle)
         name = railway.name_of(stop.cell)
+        locked, cars = sum(stop.car_waits()), len(stop.cars)
+        locks = f"{fa.ICON_FA_LOCK} " + (
+            "all cars" if locked == cars else f"{locked} of {cars} cars"
+        )
+        # The words after the name are left out where the column is too narrow for them.
+        gap, edge = 8.0, imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
+        locking = gap + imgui.calc_text_size(locks).x if stop.wait_for_load else 0.0
         if index == current:
+            here = "heading here" if train.path else "standing here"
             colored(BRASS, f"{fa.ICON_FA_TRAIN}  {name}")
-            imgui.same_line(0, 8)
-            imgui.text_disabled("heading here" if train.path else "standing here")
+            tip(f"The train is {here}")
+            room = edge - imgui.get_item_rect_max().x - locking
+            if gap + imgui.calc_text_size(here).x <= room:
+                imgui.same_line(0, gap)
+                imgui.text_disabled(here)
         else:
             imgui.text(name)
         if stop.wait_for_load:
-            imgui.same_line(0, 8)
-            locked, cars = sum(stop.car_waits()), len(stop.cars)
-            imgui.text_disabled(
-                f"{fa.ICON_FA_LOCK} "
-                + ("all cars" if locked == cars else f"{locked} of {cars} cars")
-            )
+            fits = locking <= edge - imgui.get_item_rect_max().x
+            imgui.same_line(0, gap)
+            imgui.text_disabled(locks if fits else fa.ICON_FA_LOCK)
             tip(
                 "Waits here until every car is full"
                 if locked == cars

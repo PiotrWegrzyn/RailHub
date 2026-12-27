@@ -229,16 +229,18 @@ class SummariesPanel:
         top = top_left[1] + CARDS_TOP
         shown = self._shown(foot - top, name_of)
         imgui.set_next_window_pos((bottom_right[0] - 12, top), imgui.Cond_.always.value, (1.0, 0.0))
-        imgui.push_style_var(imgui.StyleVar_.window_padding.value, imgui.ImVec2(0, 0))
         imgui.push_style_var(imgui.StyleVar_.item_spacing.value, imgui.ImVec2(0, CARD_GAP))
+        imgui.push_style_var(imgui.StyleVar_.window_padding.value, imgui.ImVec2(0, 0))
         imgui.begin("##summaries", flags=CARDS_FLAGS)
+        # The cards' tooltips keep a margin of their own.
+        imgui.pop_style_var()
         older = len(self.notes) - len(shown)
         for index, note in enumerate(shown):
             self._draw_card(index, note)
         if older:
             _draw_older(older)
         imgui.end()
-        imgui.pop_style_var(2)
+        imgui.pop_style_var()
 
     def _draw_card(self, index: int, note: Note) -> None:
         summary = note.summary
