@@ -882,7 +882,7 @@ window (H) lists the same.
 | Tool works (era 3) | 50 tools | 50 steel (from era 2) | 4.027 building materials |
 | Winery | 1.8 wine | 14.4 grapes | 3.6 barrels, 0.1619 building materials |
 | Barrel maker | 25 barrels | 12.25 planks | 0.2612 building materials |
-| Refinery (era 2) | 600 fuel | 600 oil (from era 2) | 6.916 building materials |
+| Refinery (era 2) | 60 fuel | 60 oil (from era 2) | 0.6916 building materials |
 | Chemical works (era 3) | 60 chemicals, 30 fertiliser | 26.4 salt, 26.4 boiler fuel | 15 limestone, 0.9826 building materials |
 | Nitrogen works (era 3) | 60 fertiliser | 60 gas (from era 2) | 0.4132 building materials |
 | Electronics plant (era 6) | 30 electronics | 14.4 copper (from era 4), 14.4 chemicals (from era 3) | 1.5 silver, 1.749 building materials |
@@ -955,8 +955,8 @@ window (H) lists the same.
 | Mega barrel maker | 218.8 barrels | 107.2 planks | 2.285 building materials |
 | Big winery | 6.3 wine | 50.4 grapes | 12.6 barrels, 0.5668 building materials |
 | Mega winery | 15.75 wine | 126 grapes | 31.5 barrels, 1.417 building materials |
-| Big refinery (era 2) | 2,100 fuel | 2,100 oil (from era 2) | 24.21 building materials |
-| Mega refinery (era 2) | 5,250 fuel | 5,250 oil (from era 2) | 60.52 building materials |
+| Big refinery (era 2) | 210 fuel | 210 oil (from era 2) | 2.421 building materials |
+| Mega refinery (era 2) | 525 fuel | 525 oil (from era 2) | 6.052 building materials |
 | Big chemical works (era 3) | 210 chemicals, 105 fertiliser | 92.4 salt, 92.4 boiler fuel | 52.5 limestone, 3.439 building materials |
 | Mega chemical works (era 3) | 525 chemicals, 262.5 fertiliser | 231 salt, 231 boiler fuel | 131.2 limestone, 8.598 building materials |
 | Big electronics plant (era 6) | 105 electronics | 50.4 copper (from era 4), 50.4 chemicals (from era 3) | 5.25 silver, 6.121 building materials |
