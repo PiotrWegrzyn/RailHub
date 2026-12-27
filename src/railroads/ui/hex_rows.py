@@ -348,8 +348,8 @@ def result_lines(row: BuildingRow) -> list[tuple[str, str, str, str]]:
         line(
             "Yours: freight, about",
             lambda t: t.freight,
-            "About what carrying your part on earns: its freight before what the buyer's "
-            "satisfaction adds",
+            "About what carrying your part on earns: its freight before what your stations' "
+            "facilities add",
         ),
         line("Yours in all", lambda t: t.yours, ""),
     ]

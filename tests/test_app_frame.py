@@ -26,6 +26,7 @@ from railroads.sim.goods import Good, Need
 from railroads.sim.grids import HexGrid
 from railroads.sim.happenings import Headline
 from railroads.sim.lots import Lots
+from railroads.sim.railway import Railway
 from railroads.sim.steps import Steps
 from railroads.sim.summaries import MonthSummary, NewBuildings, StationSummary
 from railroads.sim.tilemap import Terrain, TileMap
@@ -1625,7 +1626,7 @@ def test_a_disabled_control_is_greyed_out(context: None, monkeypatch: pytest.Mon
     app = made_app()
     alphas: list[float] = []
 
-    def draw_disabled() -> None:
+    def draw_disabled(_: Railway) -> None:
         imgui.begin_disabled(True)
         alphas.append(imgui.get_style().alpha)
         imgui.end_disabled()

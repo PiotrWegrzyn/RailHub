@@ -3,9 +3,17 @@ what the (?) over a schedule's stops and the Loading cars tab of the help both s
 head a name and what to know of it. docs/loading-cars.md tells the same at more length."""
 
 from railroads.sim.calls import NEARLY_FULL
-from railroads.sim.goods import MIX_MOST
+from railroads.sim.goods import MIX_MOST, Good
 from railroads.sim.railway import MIXED_CARS_ERA
+from railroads.sim.trains import BASE_GENERATION, car_size, mixed_car_size
 
+# What a car of several goods can't do.
+MIXED_LIMITS = (
+    "Passengers and mail ride only in cars of their own. Processed food, such as bread, meat or"
+    " cans, packs loosely beside other goods, so a car of several holds less of it:"
+    f" {mixed_car_size(Good.BREAD):g} bread instead of {car_size(Good.BREAD):g} in a car of"
+    f" generation {BASE_GENERATION}."
+)
 LOADING_GUIDE: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     (
         "Kinds of cars",
@@ -18,6 +26,7 @@ LOADING_GUIDE: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
                     " of them at a time, never two together."
                 ),
             ),
+            ("Its limits", MIXED_LIMITS),
         ),
     ),
     (

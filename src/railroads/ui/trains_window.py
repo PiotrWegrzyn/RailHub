@@ -11,6 +11,7 @@ import math
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from functools import partial
 
 from imgui_bundle import icons_fontawesome_4 as fa
 from imgui_bundle import imgui
@@ -20,7 +21,7 @@ from railroads.sim.amounts import EPSILON
 from railroads.sim.calls import NEARLY_FULL
 from railroads.sim.demand import StationDemand
 from railroads.sim.finance import TRAIN_RESALE
-from railroads.sim.goods import Good, Mix, freight_of, without_good
+from railroads.sim.goods import Good, Mix, without_good
 from railroads.sim.grids import Cell
 from railroads.sim.railway import Railway, Ride
 from railroads.sim.schedules import MOST_CARS, Schedule, loading_of, shape_of
@@ -36,7 +37,7 @@ from railroads.sim.trains import (
 )
 from railroads.ui import kit
 from railroads.ui.buy_train import BuyScreen, EnginePicture
-from railroads.ui.demand_view import needs_of
+from railroads.ui.demand_view import needs_of, pay_at, pay_text
 from railroads.ui.loading_guide import LOADING_GUIDE
 from railroads.ui.ornate import card, ornate_window, section, tile
 from railroads.ui.palette import (
@@ -1153,7 +1154,8 @@ class TrainsWindow:
                     needs.sort(key=lambda need: -demand.record(need).left)
                 wants = demand_flows(railway.station_goods(following.cell), demand)
                 flows = [flow for need in needs for flow in wants if flow.key == need]
-                draw_flows(flows, MET_FILL, demand_tip, "none", gap=OFFER_GAP)
+                pay = partial(unit_pay, railway, train, following.cell)
+                draw_flows(flows, MET_FILL, demand_tip(pay), "none", gap=OFFER_GAP)
         return removed
 
     def _draw_first_supply(self, railway: Railway, train: Train, stop: Stop) -> None:
@@ -1752,17 +1754,7 @@ def unit_pay(railway: Railway, train: Train, station: Cell, good: Good) -> float
     """What a unit of a good pays unloaded at a station while its buildings want it: its
     freight, on its price list and with the station's facilities, an express's fare for
     passengers."""
-    return (
-        freight_of(good)
-        * railway.price_factor(good)
-        * railway.facility_pay(station, good)
-        * railway.fare_factor(train, good)
-    )
-
-
-def pay_text(pay: float) -> str:
-    """What a unit pays, to the cent while under a hundred dollars."""
-    return dollars(pay, cents=pay < 100)
+    return pay_at(railway, station)(good) * railway.fare_factor(train, good)
 
 
 def sort_offers(offers: list[Offer], demand: StationDemand, by_wanted: bool) -> list[Offer]:

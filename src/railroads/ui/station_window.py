@@ -38,7 +38,7 @@ from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, STORAGE_STEP, 
 from railroads.sim.station_trade import StationPreview
 from railroads.sim.trains import amount_of
 from railroads.ui import kit
-from railroads.ui.demand_view import draw_demand_line
+from railroads.ui.demand_view import Pay, draw_demand_line, pay_at
 from railroads.ui.glyphs import Glyph
 from railroads.ui.ornate import hover_card, keep_in_front
 from railroads.ui.palette import BRONZE, CHERRY, HAIRLINE, MADE_FILL, MET_FILL
@@ -214,24 +214,28 @@ class StationWindow:
     def _draw_goods(self, railway: Railway, station: Cell) -> None:
         """The station's goods on two tabs: at a glance, and each good's way through it."""
         goods, demand = railway.station_goods(station), railway.station_demand(station)
+        pay = pay_at(railway, station)
         made = with_travellers(self._made_around(railway, station), demand)
         if not imgui.begin_tab_bar("goods tabs"):
             return
         if imgui.begin_tab_item("Overview")[0]:
             imgui.begin_child("##overview")
             imgui.spacing()
-            self._draw_overview(goods, demand, made)
+            self._draw_overview(goods, demand, made, pay)
             imgui.end_child()
             imgui.end_tab_item()
         if imgui.begin_tab_item("Advanced")[0]:
             imgui.spacing()
-            draw_traffic(goods, demand, made)
+            draw_traffic(goods, demand, made, pay)
             imgui.end_tab_item()
         imgui.end_tab_bar()
 
     @staticmethod
     def _draw_overview(
-        goods: StationGoods, demand: StationDemand, made: dict[Good, tuple[float, float]]
+        goods: StationGoods,
+        demand: StationDemand,
+        made: dict[Good, tuple[float, float]],
+        pay: Pay,
     ) -> None:
         """Side by side what the station holds and what comes to it, and what the buildings it
         hands out to still take, this month and on average over the last QUARTER months."""
@@ -246,7 +250,7 @@ class StationWindow:
         draw_flows(supply_flows(goods, made), MADE_FILL, supply_tip, "nothing held or made around")
         imgui.table_set_column_index(1)
         kit.section("Demand", DEMAND_HELP)
-        draw_flows(demand_flows(goods, demand), MET_FILL, demand_tip, "nothing wanted")
+        draw_flows(demand_flows(goods, demand), MET_FILL, demand_tip(pay), "nothing wanted")
         imgui.end_table()
         low, high = imgui.get_item_rect_min(), imgui.get_item_rect_max()
         middle = (low.x + high.x) / 2
@@ -458,7 +462,7 @@ def draw_station_summary(railway: Railway, station: Cell) -> None:
     )
     goods_inline(goods.waiting(), "nobody")
     _label(fa.ICON_FA_SHOPPING_BASKET, "What the buildings around are still short of")
-    draw_demand_line(railway.station_demand(station))
+    draw_demand_line(railway.station_demand(station), pay_at(railway, station))
 
 
 def draw_station_card(railway: Railway, station: Cell, top_left: tuple[float, float]) -> None:

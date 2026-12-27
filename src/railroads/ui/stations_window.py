@@ -18,6 +18,7 @@ from railroads.sim.grids import Cell
 from railroads.sim.railway import MAX_LEVEL, Railway
 from railroads.sim.station_goods import LEVEL_CARS, STORAGE_CARS, StationGoods
 from railroads.ui import kit
+from railroads.ui.demand_view import pay_at
 from railroads.ui.ornate import keep_in_front
 from railroads.ui.palette import MADE_FILL, MET_FILL, MUTED, Rgba
 from railroads.ui.station_stock import (
@@ -313,7 +314,7 @@ class StationsWindow:
                 )
                 imgui.spacing()
                 if rows:
-                    self._draw_table(rows, looked.append, open_station)
+                    self._draw_table(railway, rows, looked.append, open_station)
                 else:
                     imgui.text_disabled("No station matches the filters.")
         kit.end_window()
@@ -395,6 +396,7 @@ class StationsWindow:
 
     def _draw_table(
         self,
+        railway: Railway,
         rows: list[StationRow],
         look_at: Callable[[Cell], None],
         open_station: Callable[[Cell], None],
@@ -433,13 +435,16 @@ class StationsWindow:
         while clipper.step():
             for row in shown[clipper.display_start : clipper.display_end]:
                 imgui.table_next_row(0, ROW_HEIGHT)
-                StationsWindow._draw_row(row, look_at, open_station)
+                StationsWindow._draw_row(railway, row, look_at, open_station)
         clipper.end()
         imgui.end_table()
 
     @staticmethod
     def _draw_row(
-        row: StationRow, look_at: Callable[[Cell], None], open_station: Callable[[Cell], None]
+        railway: Railway,
+        row: StationRow,
+        look_at: Callable[[Cell], None],
+        open_station: Callable[[Cell], None],
     ) -> None:
         imgui.push_id(str(row.station))
         imgui.table_set_column_index(STATION)
@@ -465,7 +470,7 @@ class StationsWindow:
         imgui.table_set_column_index(SUPPLY)
         _draw_flow_line(row.supply, MADE_FILL, supply_tip)
         imgui.table_set_column_index(DEMAND)
-        _draw_flow_line(row.demand, MET_FILL, demand_tip)
+        _draw_flow_line(row.demand, MET_FILL, demand_tip(pay_at(railway, row.station)))
         imgui.table_set_column_index(LOOK)
         _centred_line()
         look_at_button(row.station, look_at)

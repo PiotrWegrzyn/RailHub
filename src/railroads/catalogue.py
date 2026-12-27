@@ -12,8 +12,6 @@ from railroads.sim.goods import (
     WORK_MADE,
     Good,
     Need,
-    freight_of,
-    price_of,
 )
 from railroads.sim.ladders import PASSENGERS_PER_POINT, POINTS, ladder_of
 from railroads.sim.points import Points
@@ -150,19 +148,12 @@ class BuildingHelp:
 @dataclass(frozen=True)
 class GoodHelp:
     good: Good
-    price: float
-    freight: float
     # From when it is made: its era, or "" for always.
     since: str
     made_by: tuple[str, ...]
     wanted_by: tuple[str, ...]
     # How many units of it a car of each generation of wagons holds, the first first.
     car_sizes: tuple[float, ...]
-
-    @property
-    def full_cars(self) -> tuple[float, ...]:
-        """What a full car of each generation of it is worth at the market price."""
-        return tuple(self.price * size for size in self.car_sizes)
 
 
 @dataclass(frozen=True)
@@ -213,15 +204,13 @@ def building_help() -> tuple[BuildingHelp, ...]:
 
 @cache
 def good_help() -> tuple[GoodHelp, ...]:
-    """Every good, with its market price and what carrying it earns; worked out once."""
+    """Every good, who makes and wants it and how much of it a car holds; worked out once."""
     rows = []
     for good in Good:
         needs = {need for need, goods in FITS.items() if good in goods}
         rows.append(
             GoodHelp(
                 good,
-                price_of(good),
-                freight_of(good),
                 f"era {good_era(good)}" if good_era(good) > 1 else "",
                 (
                     *(kind.value for kind, made in MAKES.items() if good in made),
