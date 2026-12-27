@@ -1884,7 +1884,9 @@ line round the cells it gathers from (3 cells at the first level), washed blue. 
 the first month a station placed there would have, joined to another: its supply, what it would
 gather, and its demand, what the buildings it hands out to would still want of it. The month's trade is
 run on trial round the cell (`StationTrade.first_month_steps`), the stations there taking their part, so
-the player sees how much it hands out on the spot and how much is left for trains. A right click cancels whatever is being built;
+the player sees how much it hands out on the spot and how much is left for trains. Where works make
+some of it out of what they had in stock, the card also tells what is left of that later, by a month
+run on trial with their stocks empty. A right click cancels whatever is being built;
 with nothing being built it opens the details of a cell: its land, points, and every building
 with what it makes and needs and what it got and gave last month. While they are open, the map
 draws a gold border round how far the cell's goods go on their own (6 cells) and washes lightly

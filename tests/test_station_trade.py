@@ -195,6 +195,23 @@ def test_a_station_about_to_be_built_shows_the_first_month_it_then_has() -> None
     assert {need: n for need, n in preview.short.items() if n} == pytest.approx(capacity)
 
 
+def test_a_station_about_to_be_built_tells_what_is_left_once_the_works_used_up_their_stock() -> (
+    None
+):
+    growth = Growth(Constructions(flat_map()), GrowthRule(trades=False))
+    growth.build(Building((6, 12), BuildingKind.SAWMILL))
+    growth.build(Building((6, 13), BuildingKind.FARM))
+    held = input_stock(BuildingKind.SAWMILL, Need.LOGS, growth.year)
+    growth.economy.stock[(BuildingKind.SAWMILL, Need.LOGS)][6 * growth.grid.cols + 12] = held
+    growth.trade_goods()
+
+    preview = growth.station_trade.preview((6, 10))
+
+    assert preview.gathers[Good.PLANKS] > 0
+    assert preview.later[Good.PLANKS] == 0.0
+    assert Good.WHEAT not in preview.later
+
+
 def test_a_station_about_to_be_built_changes_nothing_by_being_looked_at() -> None:
     looked, left = joined_stations()[0], joined_stations()[0]
     for growth in (looked, left):
