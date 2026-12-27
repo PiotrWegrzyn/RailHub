@@ -49,7 +49,7 @@ def main(map_title: str, seed: int, frugal: bool = False) -> None:
     saved = make_game(Settings(seed=seed, map=MapChoice(map_title)), report=lambda text: None)
     game = saved.game
     kind = FrugalStandIn if frugal else StandInPlayer
-    player = kind(game.growth, game.railway, np.random.default_rng(seed + 2))
+    player = kind(game.growth, game.railway)
     game.stand_in = player
     print(f"{map_title} seed {seed}: set up in {time.monotonic() - began:.0f} s", flush=True)
     while game.growth.year < END_YEAR:
