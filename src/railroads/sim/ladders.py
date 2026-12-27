@@ -1090,7 +1090,7 @@ CLAY_PITS = Ladder(
     ),
     base=0.54,
     most_per_cell=1,
-    own_pull=25_000,
+    own_pull=16_700,
 )
 
 LIMESTONE_QUARRIES = Ladder(
@@ -1188,7 +1188,7 @@ SOY_SAUCE_BREWERIES = _works(
 # Works whose inputs seldom come together before the railway last starving_years long enough
 # that the land holds about as many in 1850 as it gains by 2040 when well served.
 WORKS = (
-    _works(BuildingKind.SAWMILL, {}, base=2.4, own_pull=41_600),
+    _works(BuildingKind.SAWMILL, {}, base=2.4, own_pull=13_900),
     # Textile mills open three times as often as they once did.
     _works(BuildingKind.TEXTILE_MILL, {}, 1780, base=1.296, starving_years=250, own_pull=20_800),
     _works(BuildingKind.FURNITURE_MAKER, {}, base=0.792, own_pull=20_800),
