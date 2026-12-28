@@ -1897,7 +1897,7 @@ the goods went and the goods' icons on them. A works may live for months off wha
 so red lines also come from wherever what it still had in stock came from, the oldest used up first
 (`railroads.sim.stock_sources`). Left clicking a station opens
 its summary instead, the one that shows once the mouse rests on it, with a button opening the
-station; right clicking it opens the station at once: its level and reach, its stockpile, waiting passengers and mail, demand and
+station; right clicking it, anywhere on its picture or on its name, opens the station at once: its level and reach, its stockpile, waiting passengers and mail, demand and
 the trains that call there, with its reach shaded on the map. There it can be raised a level,
 up to level 5 (see the money above), each level up to level 3 handing goods out and gathering them one
 cell further (from 1 and 3 cells up to 3 and 5) and each one above it adding a platform, and given more storage, 2 more cars of every good each time for the first three, then 3 for the next three, 4 for the three after and so on,

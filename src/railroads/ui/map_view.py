@@ -81,6 +81,7 @@ from railroads.ui.map_overlays import (
     draw_supply_lines,
     hand_out_reach,
     mood_tint,
+    station_named_at,
     status_text,
     tint_colours,
     town_cells,
@@ -1566,6 +1567,18 @@ class MapView:
         if self._under is None or self._under[0] != pixel:
             self._under = (pixel, world.through_mist(*pixel) or world.elevation.ground_at(*pixel))
         return self._under[1]
+
+    def station_shown_at(self, screen_x: float, screen_y: float, center: Vec2) -> Cell | None:
+        """The cell of the station whose name tag or picture shows at a spot on screen, though its
+        roof and its tag hang over the cells behind it."""
+        marks = self._marks_camera()
+        spot = screen_x, screen_y
+        named = station_named_at(marks, self.tile_map.grid, self.railway, center, spot)
+        if named is not None or not self.camera.pixel_scale:
+            return named
+        world = self.pixel_layer().world
+        px, py = world.projection.to_pixels(*self.camera.to_plane(screen_x, screen_y, center))
+        return world.station_at(float(px), float(py))
 
     def _draw_status(self, draw_list: imgui.ImDrawList, top_left: Vec2, bottom_right: Vec2) -> None:
         """What is under the mouse, in a strip along the top of the map as far as the board
