@@ -97,7 +97,12 @@ class MapInput:
             x, y = view.ground_under(io.mouse_pos.x, io.mouse_pos.y, center)
             row, col = grid.cell_at(x, y)
             cell = int(row), int(col)
-            if grid.contains(*cell) and not view.tile_map.is_locked(cell):
+            station = None
+            if view.build.tool == Tool.NONE and not view.shows_growth():
+                station = view.station_shown_at(io.mouse_pos.x, io.mouse_pos.y, center)
+            if station is not None:
+                view.hovered = station
+            elif grid.contains(*cell) and not view.tile_map.is_locked(cell):
                 view.hovered = cell
             elif not grid.contains(*cell) or view.tile_map.is_locked(cell):
                 on_map = camera.to_plane(io.mouse_pos.x, io.mouse_pos.y, center)

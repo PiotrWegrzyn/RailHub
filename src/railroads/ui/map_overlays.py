@@ -242,19 +242,37 @@ def draw_station_names(
         _draw_tag(draw_list, railway.name_of(station), x, y - width * NAME_LIFT)
 
 
+def station_named_at(
+    camera: IsoCamera, grid: Grid, railway: Railway, center: Vec2, spot: Vec2
+) -> Cell | None:
+    """The station whose name tag (draw_station_names) lies at a spot on the screen, the one drawn
+    last where several do."""
+    if camera.zoom_level < NAMES_FROM_ZOOM:
+        return None
+    for station in reversed(list(railway.stations())):
+        x, y = camera.to_screen(*grid.center(*station), center)
+        (left, top), (right, bottom) = _tag_box(
+            railway.name_of(station), x, y - camera.cell_width * NAME_LIFT
+        )
+        if left <= spot[0] <= right and top <= spot[1] <= bottom:
+            return station
+    return None
+
+
+def _tag_box(name: str, x: float, bottom: float) -> tuple[Vec2, Vec2]:
+    """The corners of a name's tag standing on a point of the screen."""
+    size = imgui.calc_text_size(name)
+    aside = size.x / 2 + NAME_PADDING
+    return (x - aside, bottom - size.y - NAME_PADDING), (x + aside, bottom)
+
+
 def _draw_tag(
     draw_list: imgui.ImDrawList, name: str, x: float, bottom: float, rgba: Rgba = TEXT
 ) -> None:
     """A name on a dark tag standing on a point of the screen."""
-    size = imgui.calc_text_size(name)
-    top = bottom - size.y - NAME_PADDING
-    draw_list.add_rect_filled(
-        (x - size.x / 2 - NAME_PADDING, top),
-        (x + size.x / 2 + NAME_PADDING, bottom),
-        color_u32(OVERLAY),
-        5.0,
-    )
-    draw_list.add_text((x - size.x / 2, top + NAME_PADDING / 2), color_u32(rgba), name)
+    (left, top), foot = _tag_box(name, x, bottom)
+    draw_list.add_rect_filled((left, top), foot, color_u32(OVERLAY), 5.0)
+    draw_list.add_text((left + NAME_PADDING, top + NAME_PADDING / 2), color_u32(rgba), name)
 
 
 def draw_pointed_at(
