@@ -1120,11 +1120,13 @@ class TrainsWindow:
             key = (train.name, index)
             opened = self._folded.setdefault(key, not stop.refuel_only)
             removed, toggled, moved = self._draw_stop_head(railway, train, index, stop, opened)
-            if moved:
+            if removed:
+                self._folded = {k: v for k, v in self._folded.items() if k[0] != train.name}
+            if removed or moved:
                 return True
             engine = self._fuel_engine(train)
             leg = dict(railway.long_legs(train, engine)).get(index)
-            if leg is not None and not removed:
+            if leg is not None:
                 _warn(leg_warning(railway, train, index, leg, engine))
             onward = train.stops[train.onward(index)].cell
             if (
@@ -1136,14 +1138,12 @@ class TrainsWindow:
             if toggled:
                 opened = not opened
                 self._folded[key] = opened
-            if removed:
-                self._folded = {k: v for k, v in self._folded.items() if k[0] != train.name}
-            elif opened and len(train.stops) == 1:
+            if opened and len(train.stops) == 1:
                 self._draw_first_supply(railway, train, stop)
             elif opened:
                 following = train.stops[train.onward(index)]
                 if self._draw_refuel(railway, stop, following):
-                    return removed
+                    return False
                 demand = railway.station_demand(following.cell)
                 self._draw_cars(railway, train, index, stop, railway.name_of(following.cell))
                 self._draw_last_ride(index, railway.name_of(following.cell))
@@ -1165,7 +1165,7 @@ class TrainsWindow:
                 flows = [flow for need in needs for flow in wants if flow.key == need]
                 pay = partial(unit_pay, railway, train, following.cell)
                 draw_flows(flows, MET_FILL, demand_tip(pay), "none", gap=OFFER_GAP)
-        return removed
+        return False
 
     def _draw_first_supply(self, railway: Railway, train: Train, stop: Stop) -> None:
         """What the only stop so far has to send on, on the cards its station's window shows it on:

@@ -10,7 +10,7 @@ from railroads.sim.demand import StationDemand
 from railroads.sim.goods import Good, Mix, Need
 from railroads.sim.railway import Railway, Ride
 from railroads.sim.trains import ENGINES, OPENED_BY, Car, Stop, Train
-from railroads.ui import buy_train, help_window, trains_window
+from railroads.ui import buy_train, help_window, kit, trains_window
 from railroads.ui.station_offers import Offer
 from railroads.ui.train_table import Row, TrainTable, row_pitch
 from railroads.ui.train_texts import (
@@ -431,6 +431,36 @@ def test_stop_cards_scrolled_out_of_sight_are_not_drawn(
     draw_frames(window, railway, 1)
 
     assert 0 < len(drawn) < len(train.stops)
+
+
+@pytest.mark.parametrize("ridden", [False, True])
+def test_every_stop_of_a_schedule_can_be_removed(
+    gui: None, monkeypatch: pytest.MonkeyPatch, ridden: bool
+) -> None:
+    _, railway = joined_stations()
+    stops = [Stop((6, 3), [Good.PASSENGERS]), Stop((6, 20), [Good.COAL])]
+    schedule = railway.schedules.new()
+    schedule.stops = stops
+    if ridden:
+        train = railway.buy()
+        assert train is not None
+        routed(railway, train, stops)
+        schedule = railway.schedules.of(train)
+    window = TrainsWindow(open=True, chosen_schedule=schedule.name)
+    window._pick_tab = SCHEDULES
+    draw_frames(window, railway)
+    button = kit.round_button
+
+    def pressed(icon: str, key: str, *args: object, **named: object) -> bool:
+        return button(icon, key, *args, **named) or key == "##remove stop"
+
+    monkeypatch.setattr(kit, "round_button", pressed)
+
+    draw_frames(window, railway, 4)
+    window._pick_tab = TRAINS
+    draw_frames(window, railway)
+
+    assert schedule.stops == []
 
 
 def test_the_cargo_line_says_goods_earn_freight_for_what_buildings_take() -> None:
