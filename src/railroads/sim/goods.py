@@ -624,7 +624,8 @@ FURNITURE_BOOST = 0.375
 # Car works upholster their seats with leather, which makes them make up to this much more.
 SEATS_BOOST = 0.25
 # Machine and car works build on cast frames and engine blocks, which make them make up to this
-# much more; car works share it with the leather for their seats.
+# much more; car works share it with the leather for their seats, and machine works, once there is
+# copper, with the copper of their bearings and pipes.
 CASTINGS_BOOST = 0.25
 # Car factories take tools and chemicals for their paint too, each worth as much to them as the seats
 # or the castings.
@@ -964,8 +965,8 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.MACHINE_WORKS: Recipe(
                 Good.MACHINERY,
                 25,
-                {Need.STEEL: 0.75, Need.COPPER: 0.375},
-                {Need.CASTINGS: 0.05},
+                {Need.STEEL: 0.75},
+                {Need.CASTINGS: 0.05, Need.COPPER: 0.375},
                 boost_most=CASTINGS_BOOST,
             ),
             BuildingKind.BRICKWORKS: Recipe(Good.BRICKS, 60, {Need.CLAY: 3.0}, {Need.HEATING: 0.5}),
