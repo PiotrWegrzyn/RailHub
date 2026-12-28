@@ -903,7 +903,7 @@ window (H) lists the same.
 | Foundry (1800) | 5 castings | 1.9 iron ore (from era 2), 0.95 sand | 0.2626 building materials |
 | Dairy | 70 dairy products | 46.2 milk | 10 chemicals (from era 3), 0.8603 building materials |
 | Railway works |  | 15 coal (from 1700), 4 castings (from 1800), 2 tools (from era 3), 5 fuel (from era 2), 5 sand | 6 planks |
-| Machine works (era 3) | 25 machinery | 18.75 steel (from era 2), 9.375 copper (from era 4) | 1.25 castings (from 1800), 4.829 building materials |
+| Machine works (era 3) | 25 machinery | 18.75 steel (from era 2) | 1.25 castings (from 1800), 9.375 copper (from era 4), 4.641 building materials |
 | Brickworks | 60 bricks | 180 clay | 30 heating |
 | Cement works (era 3) | 20 cement | 100 limestone, 30 heating |  |
 | Glassworks | 20 glass | 30 sand, 20 heating | 10 limestone |
@@ -963,8 +963,8 @@ window (H) lists the same.
 | Mega electronics plant (era 6) | 262.5 electronics | 126 copper (from era 4), 126 chemicals (from era 3) | 13.12 silver, 15.3 building materials |
 | Big car factory (era 4) | 35 cars | 175 steel (from era 2), 87.5 fuel (from era 2) | 52.5 leather (from vehicles demand 12), 52.5 castings (from 1800), 21 tools (from era 3), 105 chemicals (from era 3), 53.98 building materials |
 | Mega car factory (era 4) | 87.5 cars | 437.5 steel (from era 2), 218.8 fuel (from era 2) | 131.2 leather (from vehicles demand 12), 131.2 castings (from 1800), 52.5 tools (from era 3), 262.5 chemicals (from era 3), 135 building materials |
-| Big machine works (era 3) | 87.5 machinery | 65.62 steel (from era 2), 32.81 copper (from era 4) | 4.375 castings (from 1800), 16.9 building materials |
-| Mega machine works (era 3) | 218.8 machinery | 164.1 steel (from era 2), 82.03 copper (from era 4) | 10.94 castings (from 1800), 42.25 building materials |
+| Big machine works (era 3) | 87.5 machinery | 65.62 steel (from era 2) | 4.375 castings (from 1800), 32.81 copper (from era 4), 16.24 building materials |
+| Mega machine works (era 3) | 218.8 machinery | 164.1 steel (from era 2) | 10.94 castings (from 1800), 82.03 copper (from era 4), 40.61 building materials |
 | Big brickworks | 210 bricks | 630 clay | 105 heating |
 | Mega brickworks | 525 bricks | 1,575 clay | 262.5 heating |
 | Big cement works (era 3) | 70 cement | 350 limestone, 105 heating |  |
