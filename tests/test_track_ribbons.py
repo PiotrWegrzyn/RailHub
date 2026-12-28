@@ -142,6 +142,21 @@ def test_what_lies_between_the_rails_reaches_as_far_back_from_the_end_of_the_tra
     assert made_of(between) == made
 
 
+def test_a_road_lies_between_two_tracks_that_bend_at_other_places() -> None:
+    lanes, plans = [], []
+    for across, metres in ((0.0, [0.0, 1.0, 10.0, 30.0]), (-5.0, [0.0, 3.0, 5.0, 10.0, 30.0])):
+        flat = np.zeros(len(metres))
+        points = np.stack([np.array(metres), flat + across], axis=-1) * PIXELS_A_METRE
+        along = np.array(metres) / APART
+        lanes.append(lane(points, flat, flat, PIXELS_A_METRE, along, 0.5))
+        plans.append(Sleepered(along, along, along, ((0.0, float(along[-1])),)))
+
+    roads, _ = crossing(lanes, plans, False, (0.0, 6.15), PLANKS)
+
+    middle = roads[-1][:, 0] / PIXELS_A_METRE
+    assert (middle.min(), middle.max()) == pytest.approx((0.0, 6.15))
+
+
 def test_a_road_crossing_track_lies_over_its_sleepers_and_under_its_rails() -> None:
     piece = Track(CELL, (0, 6))
     track = track_of(piece)
