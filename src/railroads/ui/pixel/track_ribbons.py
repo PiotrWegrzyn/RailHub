@@ -316,11 +316,22 @@ def crossing(
         across = (side * PAVED_REACH, side * foot)
         ramp = strip(one, other, across, each.sleepers, ROADWAY, each.seed)
         roads.append(_marked(ramp, from_end, back[1]))
-    for (a, from_end, tops), (b, _, others) in itertools.pairwise(laid):
+    for (a, from_end, tops), (b, others_end, others) in itertools.pairwise(laid):
         one, other = a.at(PAVED_REACH - 0.02, tops), b.at(0.02 - PAVED_REACH, others)
-        level = strip(one, other, (0.0, 0.0), a.sleepers, ROADWAY, a.seed)
-        roads.append(_marked(level, from_end, back[1]))
+        ways = np.union1d(from_end, others_end)
+        along = np.interp(ways, from_end, a.sleepers)
+        level = strip(
+            *(_points_at(ways, from_end, one), _points_at(ways, others_end, other)),
+            *((0.0, 0.0), along, ROADWAY, a.seed),
+        )
+        roads.append(_marked(level, ways, back[1]))
     return roads, paved
+
+
+def _points_at(ways: Floats, along: Floats, line: Floats) -> Floats:
+    """The points of a line, a row each, lying `along` it, found anew at other `ways` along it, so
+    that two lines bending at other places can be joined into one strip."""
+    return np.stack([np.interp(ways, along, line[:, n]) for n in range(line.shape[1])], axis=-1)
 
 
 def made_of(between: Floats) -> int:
