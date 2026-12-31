@@ -484,6 +484,19 @@ def draw_cargo_counts(cars: list[tuple[Cargo, int]], hint: str) -> Cargo | None:
     return hovered
 
 
+def counts_width(rows: list[list[tuple[Cargo, int]]]) -> float:
+    """How wide the column draw_cargo_counts draws in is: as wide as the widest row, or its head
+    or the words for none if wider, leaving the rest of the table to the names."""
+    widths = [imgui.calc_text_size(words).x for words in ("Carries", "no cars")]
+    for cars in rows:
+        each = [
+            icon_width(cargo, CAR_ICON) + 1 + imgui.calc_text_size(f"{count}").x
+            for cargo, count in cars
+        ]
+        widths.append(sum(each) + 6 * (len(each) - 1))
+    return max(widths)
+
+
 def _cell(column: int, text: str, colour: tuple[float, float, float, float] | None = None) -> None:
     imgui.table_set_column_index(column)
     imgui.set_cursor_pos_y(
