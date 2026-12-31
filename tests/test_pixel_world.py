@@ -670,8 +670,12 @@ def test_a_building_with_no_room_clear_of_the_track_is_drawn_under_it(sheet: Spr
 
 @pytest.mark.parametrize(
     ("kind", "cell"),
-    [(BuildingKind.SKYSCRAPER, (11, 9)), (BuildingKind.MEGA_CLOCK_MAKER, (11, 4))],
-    ids=["the tallest skyscraper", "a mega works"],
+    [
+        (BuildingKind.SKYSCRAPER, (11, 9)),
+        (BuildingKind.MEGA_CLOCK_MAKER, (11, 4)),
+        (BuildingKind.MEGA_STEEL_MILL, (11, 4)),
+    ],
+    ids=["the tallest skyscraper", "a mega works", "a mega works that could slide off the track"],
 )
 def test_a_building_too_tall_to_clear_the_track_behind_it_keeps_its_place_and_hides_it(
     sheet: SpriteSheet, kind: BuildingKind, cell: Cell
