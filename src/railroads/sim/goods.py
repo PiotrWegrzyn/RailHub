@@ -574,7 +574,7 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.COCOA: 175,
         Good.CARS: 41_000,
         Good.GUNS: 470,
-        Good.TANKS: 835_000,
+        Good.TANKS: 100_000,
         Good.PLANES: 15_217_040,
     }
 )
