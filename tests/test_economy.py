@@ -589,9 +589,9 @@ def test_a_butcher_turns_any_animal_into_meat(animal: str) -> None:
     economy = Economy(tile_map)
     placed = counts(tile_map, ((8, 8), BuildingKind.MEAT_FACTORY, 1))
 
-    trade = economy.trade(placed, holding(100.0, **{animal: 4.0}))
+    trade = economy.trade(placed, holding(100.0, **{animal: 3.0}))
 
-    assert trade.gathered[STATION][Good.MEAT] == pytest.approx(4.0 * meat_from(Good[animal]))
+    assert trade.gathered[STATION][Good.MEAT] == pytest.approx(3.0 * meat_from(Good[animal]))
 
 
 def test_a_butcher_cuts_more_meat_from_an_animal_worth_more() -> None:
@@ -609,11 +609,11 @@ def test_a_butcher_cuts_more_meat_from_an_animal_worth_more() -> None:
         (BuildingKind.BAKERY, {"WHEAT": 48.0}, Good.BREAD, 70.0, Need.WHEAT, 48.0 - 70 / 3),
         (
             BuildingKind.MEAT_FACTORY,
-            {"CATTLE": 50.0},
+            {"CATTLE": 10.0},
             Good.MEAT,
             BUTCHER_MOST,
             Need.CATTLE,
-            50.0 - BUTCHER_MOST / meat_from(Good.CATTLE),
+            10.0 - BUTCHER_MOST / meat_from(Good.CATTLE),
         ),
         (BuildingKind.DAIRY, {"MILK": 60.0}, Good.DAIRY, 70.0, Need.MILK, 13.8),
         (

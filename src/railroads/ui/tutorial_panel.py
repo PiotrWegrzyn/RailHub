@@ -24,6 +24,10 @@ from railroads.ui.theme import (
 
 WIDTH = CARDS_WIDTH
 MARGIN = 16.0
+# How far it keeps from the buttons over the minimap where it stands beside them, and how much
+# of the column over them has to be free for it to stand there while a station is to be built.
+GAP = 8.0
+STATION_HEIGHT = 390.0
 # How wide the column along the right edge is that it stands in.
 COLUMN = WIDTH + 2 * MARGIN
 NEXT = f"Next  {fa.ICON_FA_ARROW_RIGHT}"
@@ -48,19 +52,25 @@ class Place(Enum):
     RIGHT = "right"
     # Along the left edge, clear of the lenses over the minimap and what they say.
     LEFT = "left"
+    # Beside the buttons over the minimap, clear of those zooming the map: with a station in hand
+    # the wheel turns it, and a low screen has no room for both in one column.
+    BESIDE = "beside"
     # Over the foot of the list on the left of the trains window, clear of the stops and the map.
     BOTTOM_LEFT = "bottom left"
 
 
-def draw_tutorial(tutorial: Tutorial, place: Place = Place.RIGHT, in_front: bool = True) -> None:
+def draw_tutorial(
+    tutorial: Tutorial, place: Place = Place.RIGHT, in_front: bool = True, beside: float = 0.0
+) -> None:
     """Draws the step shown, if the tutorial is open, in front of the other windows if
-    `in_front`. The mouse on it keeps a step done from going on by itself."""
+    `in_front`; `beside` is where the buttons over the minimap begin. The mouse on it keeps a
+    step done from going on by itself."""
     step = tutorial.current
     if step is not None:
-        _draw_window(tutorial, step, place, in_front)
+        _draw_window(tutorial, step, place, in_front, beside)
 
 
-def _stand(place: Place) -> None:
+def _stand(place: Place, beside: float) -> None:
     """Puts the next window in its place: for good if it is over another window, and otherwise
     until the player drags it."""
     display = imgui.get_io().display_size
@@ -70,13 +80,17 @@ def _stand(place: Place) -> None:
         imgui.set_next_window_pos((MARGIN + 4, display.y - MARGIN - 4), always, (0.0, 1.0))
     elif place == Place.LEFT:
         imgui.set_next_window_pos((MARGIN, SIDE_WINDOW_TOP), once)
+    elif place == Place.BESIDE:
+        imgui.set_next_window_pos((beside - GAP, SIDE_WINDOW_TOP), once, (1.0, 0.0))
     else:
         imgui.set_next_window_pos((display.x - MARGIN, SIDE_WINDOW_TOP), once, (1.0, 0.0))
 
 
-def _draw_window(tutorial: Tutorial, step: Step, place: Place, in_front: bool) -> None:
+def _draw_window(
+    tutorial: Tutorial, step: Step, place: Place, in_front: bool, beside: float
+) -> None:
     display = imgui.get_io().display_size
-    _stand(place)
+    _stand(place, beside)
     imgui.set_next_window_size_constraints((WIDTH, 0), (WIDTH, 1e6))
     flags = (
         imgui.WindowFlags_.no_collapse.value

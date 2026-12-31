@@ -1,13 +1,15 @@
 """The reports window: the company's worth each month against its target (railroads.sim.company),
 the cars delivered each year, stacked by what they carried, the stations
-the player had each year and the population of the whole map (railroads.sim.stats) and what a unit of every tile's goods earns (railroads.sim.tiles).
+the player had each year and the population of the whole map (railroads.sim.stats), what each good
+earned each year (railroads.sim.finance) and what a unit of every tile's goods earns
+(railroads.sim.tiles).
 
 The year under way shows as it stands so far, with today's stations and population.
 """
 
 import bisect
 import math
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -24,7 +26,7 @@ from railroads.sim.stats import History
 from railroads.sim.tiles import TILE_GOODS, Tile, Tiles
 from railroads.ui import kit
 from railroads.ui.ornate import begin_ornate, end_ornate
-from railroads.ui.palette import INK
+from railroads.ui.palette import INK, from_hex
 from railroads.ui.theme import (
     BRASS,
     DOT,
@@ -36,8 +38,10 @@ from railroads.ui.theme import (
     Rgba,
     colored,
     colour_key,
+    good_icon,
     rgba_u32,
     tip,
+    window_size,
     window_top,
 )
 from railroads.words import dollars, plural
@@ -325,6 +329,28 @@ def price_rows(tiles: Tiles, year: int) -> list[tuple[str, str, str, str]]:
     ]
 
 
+# The line of each tile on the chart of prices, each its own colour.
+TILE_COLORS: Mapping[Tile, Rgba] = {
+    Tile.COAL: from_hex("#2B2B33"),
+    Tile.ORE: from_hex("#A9A08C"),
+    Tile.WOOD: from_hex("#8A5A2B"),
+    Tile.FARMING: from_hex("#D9A520"),
+    Tile.ANIMALS: from_hex("#E58FA0"),
+    Tile.FOOD: from_hex("#D1432F"),
+    Tile.HOUSEHOLD: from_hex("#3B6FC4"),
+    Tile.PASSENGERS: from_hex("#1F9E6D"),
+    Tile.MAIL: from_hex("#7D4FB3"),
+    Tile.LUXURIES: from_hex("#C81E8A"),
+    Tile.OIL: from_hex("#6B6B1E"),
+    Tile.STEEL: from_hex("#7B93A8"),
+    Tile.MACHINES: from_hex("#F07C1D"),
+    Tile.CHEMICALS: from_hex("#8CC63F"),
+    Tile.COPPER: from_hex("#5A2418"),
+    Tile.VEHICLES: from_hex("#17B3C9"),
+    Tile.MODERN: from_hex("#13386B"),
+}
+
+
 def _draw_prices(tiles: Tiles, year: int) -> None:
     """What every tile's goods earned over the years against their base prices, and the boards
     now."""
@@ -342,6 +368,7 @@ def _draw_prices(tiles: Tiles, year: int) -> None:
                 tile.value.capitalize(),
                 np.array(xs, dtype=np.float64),
                 np.array(ys, dtype=np.float64),
+                implot.Spec(line_color=imgui.ImVec4(*TILE_COLORS[tile])),
             )
         named = [(tile.value, xs, ys) for tile, (xs, ys) in lines.items()]
         _hover_values(named, lambda value: f"{value:.0f}%", monthly=False)
@@ -396,6 +423,57 @@ def _draw_worth(goal: Goal) -> None:
     )
     _hover_values([("", xs, ys)], dollars, monthly=True)
     implot.end_plot()
+
+
+def goods_rows(finances: Finances, years: Sequence[int]) -> list[tuple[Good, list[float], float]]:
+    """What each good earned in each of these years and its share of all they brought in, the
+    most first."""
+    books = [finances.by_good(year) for year in years]
+    rows = [(good, [year.get(good, 0.0) for year in books]) for good in set().union(*books)]
+    total = sum(sum(amounts) for _, amounts in rows)
+    return [
+        (good, amounts, sum(amounts) / total)
+        for good, amounts in sorted(rows, key=lambda row: (-sum(row[1]), row[0].value))
+        if sum(amounts) > 0
+    ]
+
+
+def _draw_goods(finances: Finances, year: int) -> None:
+    """A table of what each good earned in the last BOOKS_SHOWN years, this one so far."""
+    imgui.text("What each good earned")
+    imgui.same_line()
+    kit.help_mark(
+        "The freight of all your stations handed out, the fares of passengers and mail, and what "
+        "your own buildings sold to your stations. The share is of all these years together."
+    )
+    years = range(year - BOOKS_SHOWN + 1, year + 1)
+    rows = goods_rows(finances, years)
+    if not rows:
+        imgui.text_disabled("Nothing yet")
+        return
+    if not imgui.begin_table("goods", len(years) + 2, imgui.TableFlags_.row_bg.value):
+        return
+    imgui.table_setup_column("", imgui.TableColumnFlags_.width_stretch.value, 1.6)
+    for _ in range(len(years) + 1):
+        imgui.table_setup_column("", imgui.TableColumnFlags_.width_stretch.value, 1.0)
+    imgui.table_next_row(imgui.TableRowFlags_.headers.value)
+    imgui.table_next_column()
+    for name in (*(str(y) for y in years[:-1]), f"{year} so far", "Share"):
+        imgui.table_next_column()
+        _right_aligned(name, TEXT_DIM)
+    for good, amounts, share in rows:
+        imgui.table_next_row()
+        imgui.table_next_column()
+        good_icon(good, column=True)
+        imgui.same_line(0, 6)
+        imgui.text(good.value.capitalize())
+        for amount in amounts:
+            imgui.table_next_column()
+            if amount:
+                _right_aligned(dollars(amount), TEXT)
+        imgui.table_next_column()
+        _right_aligned(f"{share:.0%}" if share >= 0.01 else "<1%", BRASS)
+    imgui.end_table()
 
 
 def _right_aligned(text: str, colour: Rgba) -> None:
@@ -530,7 +608,7 @@ class ReportsWindow:
         if not self.open:
             return
         imgui.set_next_window_pos((60.0, window_top()), imgui.Cond_.first_use_ever.value)
-        imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.first_use_ever.value)
+        imgui.set_next_window_size(window_size(WINDOW_SIZE), imgui.Cond_.first_use_ever.value)
         expanded, self.open = begin_ornate(f"{fa.ICON_FA_CHART_BAR}  Reports###Reports")
         if expanded and imgui.begin_tab_bar("reports"):
             if imgui.begin_tab_item("Overview")[0]:
@@ -546,6 +624,9 @@ class ReportsWindow:
                     "Stations owned", "stations", shown.station_years, shown.stations, "stations"
                 )
                 self._draw_line("Population", "population", shown.years, shown.population, "people")
+                imgui.end_tab_item()
+            if finances is not None and imgui.begin_tab_item("Goods")[0]:
+                _draw_goods(finances, year)
                 imgui.end_tab_item()
             if tiles is not None and imgui.begin_tab_item("Prices")[0]:
                 _draw_prices(tiles, year)

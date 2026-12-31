@@ -430,7 +430,7 @@ def test_cargo_earns_money_only_when_the_buildings_around_take_it() -> None:
     train.stops = [Stop((6, 3), [Good.WHEAT]), Stop((6, 20))]
     railway.run(0.01)
     railway.run(80 / CELLS_PER_MONTH)
-    on_arrival = railway.finances.month["cargo"]
+    on_arrival = railway.finances.so_far()["cargo"]
 
     growth.trade_goods()
 
@@ -439,7 +439,7 @@ def test_cargo_earns_money_only_when_the_buildings_around_take_it() -> None:
     assert on_arrival == 0.0
     assert goods.brought[Good.WHEAT] == pytest.approx(BULK_CAR - eaten)
     pay = freight_of(Good.WHEAT) * railway.price_factor(Good.WHEAT)
-    assert 0.0 < railway.finances.month["cargo"] <= eaten * pay
+    assert 0.0 < railway.finances.so_far()["cargo"] <= eaten * pay
 
 
 def test_each_month_stations_and_track_cost_their_upkeep() -> None:
@@ -702,7 +702,7 @@ def test_a_train_unloads_only_what_fits_and_keeps_the_rest_aboard() -> None:
 
     assert railway.station_goods((6, 20)).held(Good.WHEAT) <= limit
     assert [car.load for car in train.cars] == [pytest.approx(6.0)]
-    assert railway.finances.month["cargo"] == 0.0
+    assert railway.finances.so_far()["cargo"] == 0.0
 
 
 def test_goods_the_area_has_no_use_for_can_be_carried_on_by_another_train() -> None:
@@ -750,7 +750,7 @@ def test_cargo_back_at_the_station_it_came_from_returns_to_its_stockpile_unpaid(
     goods = railway.station_goods((6, 20))
     assert goods.stockpile[Good.COAL] == pytest.approx(10.0)
     assert goods.brought == {}
-    assert railway.finances.month["cargo"] == 0.0
+    assert railway.finances.so_far()["cargo"] == 0.0
 
 
 def test_gold_reaches_a_jeweller_through_a_hub_and_pays_the_moment_he_takes_it() -> None:
@@ -777,7 +777,7 @@ def test_gold_reaches_a_jeweller_through_a_hub_and_pays_the_moment_he_takes_it()
 
     assert railway.station_goods((6, 27)).brought[Good.GOLD] == pytest.approx(0.0)
     pay = freight_of(Good.GOLD) * railway.price_factor(Good.GOLD)
-    assert 4 * pay < railway.finances.month["cargo"] <= SMALL_CAR * pay
+    assert 4 * pay < railway.finances.so_far()["cargo"] <= SMALL_CAR * pay
 
 
 def settle_houses(growth: Growth, cell: tuple[int, int], houses: int) -> None:
@@ -803,7 +803,7 @@ def test_a_station_hands_what_it_gathered_to_the_houses_around_and_earns_its_fre
     growth.trade_goods()
 
     assert railway.station_goods((6, 20)).stockpile[Good.WHEAT] < 10.0
-    assert railway.finances.month["cargo"] > 0.0
+    assert railway.finances.so_far()["cargo"] > 0.0
 
 
 def test_a_train_can_turn_round_at_a_station_it_passes_through() -> None:
@@ -864,7 +864,7 @@ def test_a_unit_handed_out_earns_its_freight_however_short_the_building_was() ->
 
     taken = 60.0 - railway.station_goods((6, 20)).brought[Good.WHEAT]
     assert taken > 0
-    assert railway.finances.month["cargo"] == pytest.approx(
+    assert railway.finances.so_far()["cargo"] == pytest.approx(
         taken * freight_of(Good.WHEAT) * railway.price_factor(Good.WHEAT)
     )
 
@@ -882,7 +882,7 @@ def test_a_trains_cargo_is_worth_what_the_buildings_at_its_destination_would_pay
     railway.hand_out_now((6, 20), Good.WHEAT)
 
     assert railway.destination(train) == (6, 20)
-    assert worth == [pytest.approx(railway.finances.month["cargo"])]
+    assert worth == [pytest.approx(railway.finances.so_far()["cargo"])]
     assert worth[0] > 0
 
 

@@ -211,3 +211,17 @@ def test_orange_farms_want_hot_land_but_not_desert_or_forest(
     weights = ORANGE_FARMS.land.weights(tile_map)
 
     assert bool(weights[5, 5] > 0) is grows
+
+
+def test_no_military_ground_is_laid_on_land_the_player_has_not_bought() -> None:
+    tile_map = square_map(40)
+    locked = np.zeros(tile_map.grid.shape, dtype=bool)
+    locked[:, 10:] = True
+
+    grounds = [
+        place_garrisons(replace(tile_map, locked=locked), np.random.default_rng(seed))
+        for seed in range(10)
+    ]
+
+    assert all(ground.any() for ground in grounds)
+    assert not any((ground & locked).any() for ground in grounds)

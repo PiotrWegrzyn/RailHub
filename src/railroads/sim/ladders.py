@@ -27,7 +27,7 @@ from types import MappingProxyType
 
 from railroads.sim.constructions import MERGED, PORT_KINDS, BuildingKind
 from railroads.sim.forests import FORESTS, ForestRule
-from railroads.sim.goods import POTATO_YEAR, merged_works, merging
+from railroads.sim.goods import POTATO_YEAR, RECIPES, merged_works, merging
 from railroads.sim.ladder_types import Ladder, Merge, Rise, TownLevel
 from railroads.sim.points import Points
 from railroads.sim.surroundings import Land
@@ -252,6 +252,15 @@ ALSO_GIVES: Mapping[BuildingKind, Mapping[Points, int]] = MappingProxyType(
             if kind in POINTS
         },
     }
+)
+
+
+# What grows on the land or is dug from it, making its goods from nothing: fields, groves, herds,
+# woods, fisheries, mines, pits, quarries and wells. It makes no town (railroads.sim.towns).
+OF_THE_LAND = frozenset(
+    kind
+    for kind, (points, _) in POINTS.items()
+    if points in (Points.FOOD, Points.TIMBER, Points.ORE, Points.OIL) and kind not in RECIPES
 )
 
 
@@ -520,7 +529,7 @@ LOGGING_CAMPS = Ladder(
         least_forest_nearby=4,
         forest_share=True,
     ),
-    base=38.9,
+    base=77.8,
     own_pull=2_020,
     most_per_cell=1,
     most_nearby=3,
@@ -829,7 +838,7 @@ _BAKERY = Ladder(
     land=TOWN_LAND,
     base=12.8,
     needs={Points.POPULATION: TownLevel.VILLAGE},
-    own_pull=20_800,
+    own_pull=10_400,
 )
 
 BAKERIES = _merges(_BAKERY)
@@ -876,7 +885,7 @@ TOWN_CRAFTS = (
         starving_years=250,
         own_pull=20_800,
     ),
-    _town_craft(BuildingKind.DAIRY, 1.2, least_people=TownLevel.VILLAGE, own_pull=20_800),
+    _town_craft(BuildingKind.DAIRY, 6.0, least_people=TownLevel.VILLAGE, own_pull=20_800),
     _town_craft(BuildingKind.TILE_WORKS, 0.2592, 0, TownLevel.TOWN, 250, own_pull=20_800),
     _town_craft(BuildingKind.FOUNDRY, 1.44, 1800, starving_years=50, own_pull=53_767.22),
     _town_craft(BuildingKind.SAUSAGE_MAKER, 4.8, 1850, TownLevel.TOWN, 50, own_pull=20_800),
@@ -1090,7 +1099,7 @@ CLAY_PITS = Ladder(
     ),
     base=0.54,
     most_per_cell=1,
-    own_pull=50_000,
+    own_pull=16_700,
 )
 
 LIMESTONE_QUARRIES = Ladder(
@@ -1188,7 +1197,7 @@ SOY_SAUCE_BREWERIES = _works(
 # Works whose inputs seldom come together before the railway last starving_years long enough
 # that the land holds about as many in 1850 as it gains by 2040 when well served.
 WORKS = (
-    _works(BuildingKind.SAWMILL, {}, base=2.4, own_pull=41_600),
+    _works(BuildingKind.SAWMILL, {}, base=2.4, own_pull=13_900),
     # Textile mills open three times as often as they once did.
     _works(BuildingKind.TEXTILE_MILL, {}, 1780, base=1.296, starving_years=250, own_pull=20_800),
     _works(BuildingKind.FURNITURE_MAKER, {}, base=0.792, own_pull=20_800),

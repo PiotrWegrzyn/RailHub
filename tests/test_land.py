@@ -26,8 +26,13 @@ def started() -> SavedGame:
 
 
 @pytest.fixture(scope="module")
-def bought(started: SavedGame) -> tuple[SavedGame, dict]:
-    game = started.game
+def bought() -> tuple[SavedGame, dict]:
+    return with_a_lot_bought()
+
+
+def with_a_lot_bought() -> tuple[SavedGame, dict]:
+    buying = make_game(SETTINGS, report=lambda text: None)
+    game = buying.game
     station = next(
         (row, col)
         for row, col in zip(*np.nonzero(game.tile_map.terrain == 0), strict=True)
@@ -38,9 +43,9 @@ def bought(started: SavedGame) -> tuple[SavedGame, dict]:
         "shape": game.tile_map.grid.shape,
         "cash": game.finances.cash,
         "price": game.lots.price(),
-        "offered": offered_lots(started),
+        "offered": offered_lots(buying),
     }
-    saved = finish(buy_lot_steps(started, LEFT, report=lambda text: None))
+    saved = finish(buy_lot_steps(buying, LEFT, report=lambda text: None))
     return saved, before
 
 
@@ -103,14 +108,14 @@ def test_the_lot_bought_arrives_grown_and_the_lots_not_bought_stay_locked(
     assert lots.lot_at(*lot_middle(lots, LEFT)) == LEFT
 
 
-def test_the_bought_game_plays_on(bought: tuple[SavedGame, dict]) -> None:
-    saved, _ = bought
+def test_the_bought_game_plays_on() -> None:
+    game = with_a_lot_bought()[0].game
     rng = np.random.default_rng(2)
 
     for _ in range(2):
-        saved.game.month(rng)
+        game.month(rng)
 
-    assert saved.game.growth.population() > 0
+    assert game.growth.population() > 0
 
 
 def test_land_bought_keeps_a_quarter_of_the_buildings_the_map_keeps_at_least_one_of() -> None:

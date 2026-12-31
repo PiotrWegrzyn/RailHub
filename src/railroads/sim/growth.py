@@ -77,6 +77,7 @@ import numpy as np
 import numpy.ma  # np.unique loads it on first use, which would stall the first month.
 import numpy.typing as npt
 
+from railroads.sim.amounts import EPSILON
 from railroads.sim.breeding import (
     FAR_SHARE,
     PITS,
@@ -106,6 +107,7 @@ from railroads.sim.ladders import (
     GROWTH,
     LADDERS,
     MILITARY,
+    OF_THE_LAND,
     PASSENGERS_PER_POINT,
     TOWNS,
     GrowthRule,
@@ -205,9 +207,9 @@ def makers_of(good: Good, year: int) -> frozenset[BuildingKind]:
 
 
 @year_cached
-def inputs_of(kind: BuildingKind, year: int) -> tuple[frozenset[BuildingKind], ...]:
+def inputs_of(kind: BuildingKind, year: int) -> tuple[tuple[BuildingKind, ...], ...]:
     """For each main input a processor, church or venue must have in a given year, the kinds of
-    building that make it, any one of which will do; nothing for other kinds. Its boosts are no
+    building that make it, always in the same order, any one of which will do; nothing for other kinds. Its boosts are no
     main input, and an input another can stand in for is met by either."""
     recipe = RECIPES.get(kind)
     if recipe is not None:
@@ -218,10 +220,11 @@ def inputs_of(kind: BuildingKind, year: int) -> tuple[frozenset[BuildingKind], .
         ]
     else:
         return ()
-    return tuple(
-        frozenset(maker for need in fits for good in FITS[need] for maker in makers_of(good, year))
+    makers = [
+        {maker for need in fits for good in FITS[need] for maker in makers_of(good, year)}
         for fits in needs
-    )
+    ]
+    return tuple(tuple(one for one in BuildingKind if one in making) for making in makers)
 
 
 # Kinds every map keeps at least KEY_LEAST of on REFERENCE_LAND land cells, in proportion to its
@@ -380,7 +383,7 @@ class Growth:
         # How many buildings of any kind stand in each cell.
         self._occupied = sum(self._counts.values(), start=np.zeros(grid.shape, dtype=np.int64))
         self.towns = Towns(grid, tile_map.terrain == Terrain.RIVER)
-        self.towns.settle(self.sending())
+        self.towns.settle(self.sending(), self.sending(of_the_land=False))
         # The cells last month's trade was worked out on.
         self._traded = np.zeros(0, dtype=np.intp)
         # Every cell's neighbourhood: the cells up to NEIGHBOURHOOD_STEPS away.
@@ -473,6 +476,7 @@ class Growth:
         self.__dict__.update(state)
         self._rings = around(self._grid, NEIGHBOURHOOD_STEPS)
         self._built = {kind: int(count.sum()) for kind, count in self._counts.items()}
+        self.towns.founding = self.sending(of_the_land=False)
         self._follow_channels()
         self._stack()
         self._reckon_everywhere()
@@ -617,12 +621,12 @@ class Growth:
             self.station_trade.orders(),
             np.flatnonzero(self._occupied),
             self.owners.first_for_stations(),
-            self.ports.cell_goods(),
+            self.ports.begin_month(),
         )
         yield
         self.ports.settle(self.last_trade)
         yield
-        self.ledger.record(self.last_trade, max(0, self._months - 1))
+        self.ledger.record(self.last_trade, max(0, self._months - 1), self.year)
         yield
         yield from self.station_trade.settle_steps(self.last_trade)
         self.station_trade.update_reach()
@@ -661,7 +665,7 @@ class Growth:
         mains = takes_of(kind, recipe, self.year)
         for (stocked, need), stock in self.economy.stock.items():
             if stocked == kind and need in mains:
-                held |= stock[cells] > 0
+                held |= stock[cells] > EPSILON
         return held
 
     def _die_out(self, trade: Trade) -> set[Cell]:
@@ -932,10 +936,13 @@ class Growth:
                     total += value * count
         return total
 
-    def sending(self) -> FloatArray:
-        """The passengers each cell's buildings send a month."""
+    def sending(self, of_the_land: bool = True) -> FloatArray:
+        """The passengers each cell's buildings send a month, with or without those of the land's
+        own (railroads.sim.ladders OF_THE_LAND)."""
         total = np.zeros(self._grid.shape, dtype=np.float64)
         for kind, count in self._counts.items():
+            if kind in OF_THE_LAND and not of_the_land:
+                continue
             per = sum(
                 PASSENGERS_PER_POINT.get(given, 0) * value
                 for given, value in gives(kind, self.rule.points)
@@ -1040,7 +1047,7 @@ class Growth:
         )
         war = military_growth(self.year)
         for place in growing:
-            if war > 1 and place.ladder is MILITARY:
+            if war > 1 and place.ladder.kinds == MILITARY.kinds:
                 hits = self._hits(place, rng, None, months * war)
                 turns += [(index, place.ladder) for index in hits.tolist()]
                 continue
@@ -1681,7 +1688,7 @@ class Growth:
         sends = sum(PASSENGERS_PER_POINT.get(kind_of, 0) * each for kind_of, each in given)
         sends *= how_many
         if sends:
-            self.towns.add(cell, float(sends))
+            self.towns.add(cell, float(sends), kind in OF_THE_LAND)
         here = cell[0] * self._grid.cols + cell[1]
         size = self._grid.rows * self._grid.cols
         reached = self._rings.index[:, here]
@@ -1761,6 +1768,14 @@ class Growth:
                 kind: move.flat_cells(starving) for kind, starving in self._starving.items()
             }
         growth._traded = move.flats(self._traded)
+        growth.ledger = self.ledger.moved(move)
+        growth.died_out = self.died_out
+        growth._ordered_year = self._ordered_year
+        growth._known = self._known
+        growth._ordering_tiles = self._ordering_tiles
+        growth.happenings = self.happenings
+        if growth.happenings is not None:
+            growth.happenings.move(growth, move)
         if self.assumed_shares is not None:
             growth.assumed_shares = move.flat_cells(self.assumed_shares, np.nan)
         growth.forests_changed = move.cells(self.forests_changed)

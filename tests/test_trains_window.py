@@ -10,7 +10,7 @@ from railroads.sim.demand import StationDemand
 from railroads.sim.goods import Good, Mix, Need
 from railroads.sim.railway import Railway, Ride
 from railroads.sim.trains import ENGINES, OPENED_BY, Car, Stop, Train
-from railroads.ui import buy_train, help_window, trains_window
+from railroads.ui import buy_train, help_window, kit, trains_window
 from railroads.ui.station_offers import Offer
 from railroads.ui.train_table import Row, TrainTable, row_pitch
 from railroads.ui.train_texts import (
@@ -24,6 +24,7 @@ from railroads.ui.trains_window import (
     TRAINS,
     TrainsWindow,
     all_engines,
+    engines_by_kind,
     sort_offers,
     wanted_next,
 )
@@ -206,6 +207,39 @@ def test_a_train_bought_for_a_schedule_without_stops_shows_that_schedule_to_give
     assert [train.schedule for train in railway.trains] == [schedule.name]
     assert window.chosen_schedule == schedule.name
     assert window.tab == SCHEDULES
+
+
+def test_the_buy_screen_opens_on_the_first_engine_that_can_run_the_schedule(gui: None) -> None:
+    _, railway = joined_stations()
+    railway.year = 1852
+    schedule = railway.schedules.new()
+    schedule.stops = [Stop((6, 3)), Stop((6, 20))]
+    railway.schedules.settle(schedule)
+    window = TrainsWindow(open=True)
+    window.buy.open_for(schedule)
+
+    draw_frames(window, railway)
+
+    first = next(name for _, group in engines_by_kind(railway.newest_engines()) for name in group)
+    assert railway.schedules.cannot_run(schedule, first)
+    assert window.buy.engine is not None
+    assert not railway.schedules.cannot_run(schedule, window.buy.engine)
+
+
+def test_selling_a_train_shows_no_other_so_a_second_click_sells_nothing(
+    gui: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, railway = joined_stations()
+    railway.finances.cash = 1e9
+    for _ in range(3):
+        railway.buy()
+    window = TrainsWindow(open=True)
+    pressing(monkeypatch, trains_window.SELL_LABEL)
+
+    draw_frames(window, railway, 3)
+
+    assert len(railway.trains) == 2
+    assert window.chosen == ""
 
 
 def test_without_a_schedule_open_no_train_can_be_bought(
@@ -397,6 +431,36 @@ def test_stop_cards_scrolled_out_of_sight_are_not_drawn(
     draw_frames(window, railway, 1)
 
     assert 0 < len(drawn) < len(train.stops)
+
+
+@pytest.mark.parametrize("ridden", [False, True])
+def test_every_stop_of_a_schedule_can_be_removed(
+    gui: None, monkeypatch: pytest.MonkeyPatch, ridden: bool
+) -> None:
+    _, railway = joined_stations()
+    stops = [Stop((6, 3), [Good.PASSENGERS]), Stop((6, 20), [Good.COAL])]
+    schedule = railway.schedules.new()
+    schedule.stops = stops
+    if ridden:
+        train = railway.buy()
+        assert train is not None
+        routed(railway, train, stops)
+        schedule = railway.schedules.of(train)
+    window = TrainsWindow(open=True, chosen_schedule=schedule.name)
+    window._pick_tab = SCHEDULES
+    draw_frames(window, railway)
+    button = kit.round_button
+
+    def pressed(icon: str, key: str, *args: object, **named: object) -> bool:
+        return button(icon, key, *args, **named) or key == "##remove stop"
+
+    monkeypatch.setattr(kit, "round_button", pressed)
+
+    draw_frames(window, railway, 4)
+    window._pick_tab = TRAINS
+    draw_frames(window, railway)
+
+    assert schedule.stops == []
 
 
 def test_the_cargo_line_says_goods_earn_freight_for_what_buildings_take() -> None:
@@ -639,6 +703,30 @@ def test_goods_to_load_come_by_what_the_next_stop_wants_most_or_by_what_waits_mo
 
     assert wanted == [Good.PASSENGERS, Good.WHEAT, Good.COAL]
     assert waiting == [Good.COAL, Good.WHEAT, Good.PASSENGERS]
+
+
+@pytest.mark.parametrize("one_town", [True, False])
+def test_passengers_show_as_wanted_only_at_a_station_of_another_town(
+    gui: None, monkeypatch: pytest.MonkeyPatch, one_town: bool
+) -> None:
+    _, railway = joined_stations()
+    monkeypatch.setattr(railway, "same_town", lambda *_: one_town)
+    railway.station_goods((6, 3)).stockpile[Good.PASSENGERS] = 40.0
+    railway.station_demand((6, 20)).capacity = {Need.PASSENGERS: 60.0}
+    schedule = railway.schedules.new()
+    schedule.stops = [Stop((6, 3), [Good.PASSENGERS]), Stop((6, 20))]
+    window = TrainsWindow(open=True, chosen_schedule=schedule.name)
+    window._pick_tab = SCHEDULES
+    offered: list[tuple[object, bool]] = []
+    monkeypatch.setattr(
+        trains_window,
+        "_offer_card",
+        lambda goods, wanted: offered.append((goods.key, wanted)) or imgui.button("card"),
+    )
+
+    draw_frames(window, railway)
+
+    assert set(offered) == {(Good.PASSENGERS, not one_town)}
 
 
 def test_the_schedules_tab_shows_the_first_schedule_with_its_trains_and_stops(gui: None) -> None:

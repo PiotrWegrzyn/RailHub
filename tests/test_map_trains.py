@@ -16,6 +16,7 @@ from railroads.sim.grids import HexGrid
 from railroads.sim.trains import ENGINES, Car, Stop, Train
 from railroads.ui import map_view
 from railroads.ui.iso_camera import ZOOM_CELL_WIDTHS
+from railroads.ui.map_overlays import NAME_LIFT
 from railroads.ui.map_view import MapView
 from railroads.ui.pixel import train_layer
 from railroads.ui.pixel.lanes import BOGIES
@@ -701,3 +702,54 @@ def test_a_flyover_hides_trains_on_the_ground_under_any_of_its_deck_but_not_thos
 
     imgui.end_frame()
     assert drawn == order
+
+
+def right_click(view: MapView, x: float, y: float) -> None:
+    io = imgui.get_io()
+    for pressed in (None, True, False):
+        io.add_mouse_pos_event(x, y)
+        if pressed is not None:
+            io.add_mouse_button_event(imgui.MouseButton_.right.value, pressed)
+        frame(view)
+
+
+def on_screen(view: MapView, cell: tuple[int, int]) -> tuple[float, float]:
+    (left, top), (right, bottom) = view._map_rect
+    middle = (left + right) / 2, (top + bottom) / 2
+    x, y = view._marks_camera().to_screen(*view.tile_map.grid.center(*cell), middle)
+    return float(x), float(y)
+
+
+def test_a_right_click_on_a_stations_name_or_the_top_of_its_roof_opens_it(context: None) -> None:
+    view = railway_seen_in_pixel_art()
+    station = (10, 6)
+    view.railway.levels[station] = 5
+    for _ in range(3):
+        frame(view)
+    x, y = on_screen(view, station)
+    world = view.pixel_layer().world
+    px, py = world.projection.to_pixels(*view.tile_map.grid.center(*station))
+    roof = next(up for up in range(60, 0, -1) if world.station_at(float(px), float(py) - up))
+    scale = view.camera.pixel_scale
+    tag = view.camera.cell_width * NAME_LIFT + 8
+    opened = []
+
+    for up in (tag, roof * scale - 1):
+        right_click(view, x, y - up)
+        opened.append(view.station_window.station)
+        view.close_windows()
+        frame(view)
+
+    assert opened == [station, station]
+
+
+def test_a_click_beside_a_station_takes_the_cell_beside_it(context: None) -> None:
+    view = railway_seen_in_pixel_art()
+    beside = (14, 6)
+    for _ in range(2):
+        frame(view)
+
+    right_click(view, *on_screen(view, beside))
+
+    assert view.selected == beside
+    assert view.station_window.station is None

@@ -2,7 +2,8 @@
 keeps one Ledger): what all of them sold of what they made, at its market price, and of the
 player's share of them, what went into the player's stations, which the player is paid its
 market price for (railroads.sim.station_trade), and about what carrying it on earns, its freight
-(railroads.sim.goods.freight_of) before what the buyer's satisfaction adds.
+(railroads.sim.railway.Railway.price_factor) before what the station's facilities add, all at the
+prices of the month it was sold in.
 
 The ledger keeps this year so far, the last year and the last QUARTER months, so a building's
 results show last year's money and a forecast for the next: its last quarter, for a whole year.
@@ -17,7 +18,11 @@ import numpy.typing as npt
 
 from railroads.sim.clock import MONTHS_PER_YEAR, QUARTER
 from railroads.sim.constructions import BuildingKind
-from railroads.sim.goods import freight_of, price_of
+from railroads.sim.events import price_factor as history_price
+from railroads.sim.goods import Good, freight_of, price_of
+from railroads.sim.move import Move
+from railroads.sim.railway import TRANSIT_PAY
+from railroads.sim.tiles import of_year
 from railroads.sim.trade import Trade
 
 # What a month's takings of each cell hold, in this order.
@@ -101,8 +106,9 @@ class Ledger:
         self._last_months = 0
         self._recent_months = 0
 
-    def record(self, trade: Trade, month: int) -> None:
-        """Counts a month of trade, `month` months from the start, into the books."""
+    def record(self, trade: Trade, month: int, priced_in: int) -> None:
+        """Counts a month of trade, `month` months from the start, into the books, at the prices
+        of the year `priced_in`."""
         year = month // MONTHS_PER_YEAR
         if self._year is not None and year != self._year:
             self._last_months = self._months if year == self._year + 1 else 0
@@ -116,7 +122,7 @@ class Ledger:
             for months in (books.recent, books.moods, books.seen):
                 months[:-1] = months[1:]
                 months[-1] = 0.0
-        takings = _takings(trade)
+        takings = _takings(trade, priced_in)
         for kind in takings.keys() | trade.got.keys():
             taken = takings.get(kind)
             moods = trade.share((kind,), np.nan) if kind in trade.got else None
@@ -136,6 +142,12 @@ class Ledger:
                 mood = moods[found]
                 books.moods[-1][at] = np.nan_to_num(mood)
                 books.seen[-1][at] = ~np.isnan(mood)
+
+    def moved(self, move: Move) -> Ledger:
+        """The books, kept by the moved cells; the ones of the map left behind are done with."""
+        for books in self._books.values():
+            books.cells = move.flats(books.cells)
+        return self
 
     def last_year(self, kind: BuildingKind, flat: int) -> Takings | None:
         """What the buildings of a kind in a flat cell took last year; None if trade did not run
@@ -185,10 +197,18 @@ class Ledger:
         return Takings(float(values[OUTPUT]), float(values[SOLD]), float(values[FREIGHT]))
 
 
-def _takings(trade: Trade) -> dict[BuildingKind, npt.NDArray[np.float64]]:
-    """Per kind of building, a month's takings of each traded cell: rows OUTPUT, SOLD and
-    FREIGHT."""
+def _takings(trade: Trade, year: int) -> dict[BuildingKind, npt.NDArray[np.float64]]:
+    """Per kind of building, a month's takings of each traded cell at a year's prices: rows
+    OUTPUT, SOLD and FREIGHT."""
     takings: dict[BuildingKind, npt.NDArray[np.float64]] = {}
+    boards = of_year(year)
+
+    def market_price(good: Good) -> float:
+        return price_of(good) * boards.price(good)
+
+    def freight(good: Good) -> float:
+        carried = TRANSIT_PAY.get(good, 1.0) * history_price(good, year)
+        return freight_of(good) * carried * boards.price(good)
 
     def row(kind: BuildingKind) -> npt.NDArray[np.float64]:
         if kind not in takings:
@@ -197,9 +217,9 @@ def _takings(trade: Trade) -> dict[BuildingKind, npt.NDArray[np.float64]]:
 
     for (kind, good), (given, _) in trade.goods_gave.items():
         if given.any():
-            row(kind)[OUTPUT] += given * price_of(good)
+            row(kind)[OUTPUT] += given * market_price(good)
     for (kind, good), sent in trade.owned_sent.items():
         if sent.any():
-            row(kind)[SOLD] += sent * price_of(good)
-            row(kind)[FREIGHT] += sent * freight_of(good)
+            row(kind)[SOLD] += sent * market_price(good)
+            row(kind)[FREIGHT] += sent * freight(good)
     return takings

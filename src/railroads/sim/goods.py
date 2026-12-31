@@ -574,7 +574,7 @@ PRICES: Mapping[Good, float] = MappingProxyType(
         Good.COCOA: 175,
         Good.CARS: 41_000,
         Good.GUNS: 470,
-        Good.TANKS: 835_000,
+        Good.TANKS: 100_000,
         Good.PLANES: 15_217_040,
     }
 )
@@ -624,7 +624,8 @@ FURNITURE_BOOST = 0.375
 # Car works upholster their seats with leather, which makes them make up to this much more.
 SEATS_BOOST = 0.25
 # Machine and car works build on cast frames and engine blocks, which make them make up to this
-# much more; car works share it with the leather for their seats.
+# much more; car works share it with the leather for their seats, and machine works, once there is
+# copper, with the copper of their bearings and pipes.
 CASTINGS_BOOST = 0.25
 # Car factories take tools and chemicals for their paint too, each worth as much to them as the seats
 # or the castings.
@@ -773,7 +774,7 @@ def _with_merged(recipes: dict[BuildingKind, Recipe]) -> dict[BuildingKind, Reci
 # A butcher cuts from every animal its worth in meat, MEAT_WORTH times over: twelve units from a
 # head of cattle, seven and a half from a pig, two from a chicken; up to BUTCHER_MOST a month.
 MEAT_WORTH = 3.0
-BUTCHER_MOST = 300
+BUTCHER_MOST = 60
 
 
 def meat_from(animal: Good) -> float:
@@ -798,7 +799,7 @@ PLANT_BURNS: Mapping[BuildingKind, tuple[Need, float, float]] = MappingProxyType
 SAWMILL_MOST = 25
 LOGS_A_CHIP = 5
 
-# What a car, tank or aircraft factory burns a month making its twelve.
+# What a tank or aircraft factory burns a month.
 FACTORY_FUEL = 100.0
 
 RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
@@ -942,7 +943,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.TOOL_WORKS: Recipe(Good.TOOLS, 50, {Need.STEEL: 1.0}),
             BuildingKind.BARREL_MAKER: Recipe(Good.BARRELS, 25, {Need.PLANKS: 0.49}),
             BuildingKind.WINERY: Recipe(Good.WINE, 1.8, {Need.GRAPES: 8.0}, {Need.BARRELS: 2.0}),
-            BuildingKind.REFINERY: Recipe(Good.FUEL, 600, {Need.OIL: 1.0}),
+            BuildingKind.REFINERY: Recipe(Good.FUEL, 60, {Need.OIL: 1.0}),
             BuildingKind.CHEMICAL_WORKS: Recipe(
                 Good.CHEMICALS,
                 60,
@@ -957,15 +958,15 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
             BuildingKind.CAR_FACTORY: Recipe(
                 Good.CARS,
                 10,
-                {Need.STEEL: 5.0, Need.FUEL: FACTORY_FUEL / 10},
+                {Need.STEEL: 5.0, Need.FUEL: 2.5},
                 {Need.LEATHER: 1.5, Need.CASTINGS: 1.5, Need.TOOLS: 0.6, Need.CHEMICALS: 3.0},
                 boost_most=CAR_BOOST,
             ),
             BuildingKind.MACHINE_WORKS: Recipe(
                 Good.MACHINERY,
                 25,
-                {Need.STEEL: 0.75, Need.COPPER: 0.375},
-                {Need.CASTINGS: 0.05},
+                {Need.STEEL: 0.75},
+                {Need.CASTINGS: 0.05, Need.COPPER: 0.375},
                 boost_most=CASTINGS_BOOST,
             ),
             BuildingKind.BRICKWORKS: Recipe(Good.BRICKS, 60, {Need.CLAY: 3.0}, {Need.HEATING: 0.5}),
@@ -999,7 +1000,7 @@ RECIPES: Mapping[BuildingKind, Recipe] = MappingProxyType(
                 Good.MEAT,
                 BUTCHER_MOST,
                 {Need.CATTLE: 1 / meat_from(Good.CATTLE)},
-                {Need.CHEMICALS: 10 / BUTCHER_MOST},
+                {Need.CHEMICALS: 2 / BUTCHER_MOST},
                 boost_most=0.25,
                 swaps={
                     Need(animal.value): (Need.CATTLE, meat_from(animal) / meat_from(Good.CATTLE))
@@ -1116,7 +1117,7 @@ MAKES: Mapping[BuildingKind, Mapping[Good, float]] = MappingProxyType(
         BuildingKind.MINK_FARM: {Good.FURS: 2},
         BuildingKind.SILK_FARM: {Good.SILK: 13},
         BuildingKind.COCOA_PLANTATION: {Good.COCOA: 5},
-        BuildingKind.OIL_WELL: {Good.OIL: 50, Good.GAS: 15},
+        BuildingKind.OIL_WELL: {Good.OIL: 75, Good.GAS: 15},
         BuildingKind.SALT_WORKS: {Good.SALT: 36},
         BuildingKind.SHEEP_FARM: {Good.WOOL: 2.1, Good.SHEEP: 1},
         BuildingKind.COTTON_FIELD: {Good.COTTON: 25},
@@ -1457,7 +1458,14 @@ _NEEDS: Mapping[BuildingKind, Mapping[Need, float]] = MappingProxyType(
         BuildingKind.MINE: {Need.PLANKS: 6, Need.MACHINERY: 3},
         BuildingKind.IRON_MINE: {Need.MACHINERY: 1.5},
         BuildingKind.LOGGING_CAMP: {Need.MACHINERY: 3},
-        BuildingKind.RAILWAY_WORKS: {Need.STEEL: 120, Need.CASTINGS: 4},
+        BuildingKind.RAILWAY_WORKS: {
+            Need.COAL: 15,
+            Need.CASTINGS: 4,
+            Need.TOOLS: 2,
+            Need.FUEL: 5,
+            Need.SAND: 5,
+            Need.PLANKS: 6,
+        },
         BuildingKind.SPACE_CENTER: {
             Need.ELECTRONICS: 200,
             Need.FUEL: 50,
@@ -1638,7 +1646,6 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     Need.CLOTHES,
     Need.FURS,
     BuildingKind.FASHION_HOUSE,
-    Need.LUXURIES,
     BuildingKind.PORCELAIN_WORKS,
     Need.PORCELAIN,
     BuildingKind.PAPER_MILL,
@@ -1691,6 +1698,7 @@ _PIPELINE: tuple[Need | BuildingKind, ...] = (
     BuildingKind.SAUSAGE_MAKER,
     Need.MILK,
     BuildingKind.CHOCOLATE_FACTORY,
+    Need.LUXURIES,
     BuildingKind.DAIRY,
     BuildingKind.FOOD_PLANT,
     BuildingKind.JUICE_WORKS,
@@ -1814,6 +1822,5 @@ KIND_BONUSES: Mapping[BuildingKind, frozenset[Need]] = MappingProxyType(
         BuildingKind.MINT: frozenset({Need.PAPER}),
         BuildingKind.SPACE_CENTER: frozenset({Need.PLANES}),
         BuildingKind.AIRPORT: frozenset({Need.PLANES}),
-        BuildingKind.RAILWAY_WORKS: frozenset({Need.CASTINGS}),
     }
 )

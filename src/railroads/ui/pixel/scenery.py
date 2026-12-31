@@ -2078,6 +2078,29 @@ def _stations(
     return x, y, sprite.astype(np.int64), depth, (level_x, level_y)
 
 
+def station_pieces(
+    constructions: Constructions,
+    projection: PixelProjection,
+    sheet: SpriteSheet,
+    levels: Mapping[Cell, int],
+) -> list[tuple[Cell, FloatArray, IntArray]]:
+    """Every station and added platform: its cell, where its pictures are drawn from in art pixels
+    (_stations) and which they are, but the shadow of what reaches over its track."""
+    pieces = []
+    for cell in constructions.every_station_cell():
+        look = station_look(cell, _shown_level(constructions, levels, cell))
+        line = station_line(constructions, projection, cell)
+        names = [station_ground(look, line), station_sprite(look, line)]
+        if look.over is not None:
+            tracks = int(station_width(constructions, cell))
+            names.append(station_over(look, line, tracks))
+        middle = np.array(constructions.tile_map.grid.center(*cell), dtype=np.float64)
+        spot = projection.to_pixels(*(middle + station_spot(constructions, projection, cell)))
+        sprites = np.array([sheet.index(name) for name in names], dtype=np.int64)
+        pieces.append((cell, np.array(spot, dtype=np.float64), sprites))
+    return pieces
+
+
 def _jitter(
     grid: Grid, rows: IntArray, cols: IntArray, k: int, spread: float = TREE_SPREAD
 ) -> tuple[FloatArray, FloatArray]:

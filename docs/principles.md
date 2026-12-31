@@ -57,7 +57,8 @@ The ideas every change to the game should follow.
   a station is an investment.
 - Value comes from scarcity, not distance: buildings take from a station only what they are short
   of. Everything a station hands out earns its freight, a fifth of the good's market price, one
-  price for every unit, what trains brought and what the station gathered alike. Passengers and
+  price for every unit, what trains brought and what the station gathered alike; cattle, hard to
+  haul, earn twice that. Passengers and
   mail pay their freight up to as many as the buildings around a station want, as many as they
   send a month and what was left of that over the two months before, and nothing past that.
 - Buildings hand out what they make to the buildings around them on their own, everywhere on the
@@ -102,9 +103,9 @@ The ideas every change to the game should follow.
   building of it, a big one counting as the works it merged from, adds of another of its kind.
   Most works are set so that a single one kept 80% satisfied from 1850 grows into a mega one by
   about 2040, heavy industry, kept away by the people beside it, so that it grows as fast at the
-  edge of a town, sawmills twice as fast, and clay and sand pits so that one whose clay or sand all
-  goes brings another about every 20 years. Clay and sand pits breed into the cells beside their
-  own too, so that the works wanting them can be fed where they are fetched.
+  edge of a town, sawmills two thirds as fast, and pits so that one whose clay all goes brings
+  another about every 60 years and one whose sand all goes about every 20. Clay and sand pits breed into the
+  cells beside their own too, so that the works wanting them can be fed where they are fetched.
 - Producers of what the land gives never starve to death; fields go only when a town grows over
   them. Churches stand too, whatever they go without. Homes starving for ten years die out,
   everything else after thirty.
@@ -259,11 +260,12 @@ The ideas every change to the game should follow.
   around them, as bonus goods.
 - St. Peter's Basilica is the one miracle: always satisfied, it hands out faith, bread, fish and
   wine whatever it gets.
-- Every place that sends passengers belongs to a town. Whenever one is built, it and every such place
-  next to it take the colour sending the most passengers there, and any other town with a place
-  there joins that colour whole, so towns that grow into each other merge and never touch. A river
-  up to two cells wide doesn't split a town: the places on its two banks count as next to each
-  other. Stations belong to the town around them, checked every year, and passengers and mail only
+- Homes, shops, works and all else that sends passengers and does not grow from the land make towns.
+  Whenever one is built, it and every such place next to it take the colour sending the most
+  passengers there, and any other town with a place there joins that colour whole, so towns that
+  grow into each other merge. Fields, herds, woods and mines never join two towns: right beside a
+  town they belong to it, further off to none. A river up to two cells wide doesn't split a town:
+  the places on its two banks count as next to each other. Stations belong to the town around them, checked every year, and passengers and mail only
   travel between stations of different towns.
 - Infrastructure the player owns, such as power plants, has to pay off by making a lot.
 - The world moves through history: dated events (wars, crises, inventions) change what is
@@ -654,6 +656,10 @@ The ideas every change to the game should follow.
 - Choosing a cargo shows only what the station has, without scrolling, and what the next stop
   needs.
 - A window shows no numbers that tell the player nothing at that moment.
+- The bar along the top holds what is looked at all the time: the date and the speeds at its left,
+  the company's money, larger than anything else, on a board in its middle, and at its right the
+  buttons opening windows, with their names where there is room. What works the map stands at the
+  minimap, and what is wanted only now and then in one menu in the corner.
 - A pause always shows, readably, at the top in the middle of the screen.
 - The game says why something stands still: a train waiting for a way says so.
 - Windows are furniture of the layout's control room, in one palette: fluted walnut (#4E3324)

@@ -49,13 +49,14 @@ from railroads.sim.ports import (
     Tier,
     monthly,
 )
-from railroads.sim.railway import MIXED_CARS_ERA
+from railroads.sim.railway import MIXED_CARS_ERA, TRANSIT_PAY, Railway
 from railroads.sim.rarity import WEIGHT_TARGETS
 from railroads.sim.tilemap import START_SHARE
 from railroads.sim.trains import GENERATIONS
 from railroads.ui import kit
+from railroads.ui.demand_view import freight_now, pay_text
 from railroads.ui.engine_guide import ENGINES_HELP, FUELS_HELP, KINDS_HELP
-from railroads.ui.loading_guide import LOADING_GUIDE
+from railroads.ui.loading_guide import LOADING_GUIDE, MIXED_LIMITS
 from railroads.ui.ornate import begin_ornate, end_ornate, section
 from railroads.ui.port_window import tier_dot
 from railroads.ui.search import goods_of
@@ -70,20 +71,26 @@ from railroads.ui.theme import (
     good_icon,
     rarity_rgba,
     tip,
+    window_size,
     window_top,
 )
-from railroads.words import counted, dollars, share_of, tonnes_text
+from railroads.words import counted, dollars, share_of, times, tonnes_text
 
 WINDOW_SIZE = (860.0, 600.0)
 
 
 TOWNS_HELP = (
     (
-        "Every place sending passengers belongs to a town, shown in its own colour on the Towns lens"
-        " above the minimap. When a building goes up, it and every building next to it take the"
-        " colour sending the most passengers among them; a building with no coloured neighbour"
-        " starts a new town. Any other town with a building there joins that colour whole, so towns"
-        " that grow into each other merge and two towns never touch."
+        "Homes, shops, works, churches and the like make towns, each shown in its own colour on the"
+        " Towns lens above the minimap. When one goes up, it and every one next to it take the"
+        " colour sending the most passengers among them; one with no coloured neighbour starts a"
+        " new town. Any other town with a building there joins that colour whole, so towns that"
+        " grow into each other merge."
+    ),
+    (
+        "Fields, orchards, herds, woods, mines, wells and fisheries never join two towns. Right"
+        " beside a town they belong to it, further off to none, and a station among them alone has"
+        " no town: its passengers and mail travel to any other station."
     ),
     (
         "A station takes the colour of the town around it when it is built and again every year;"
@@ -191,7 +198,7 @@ CARS_NOTE = (
     f" not, but not a stop only for fuel, times {', '.join(f'{step:g}' for step in CAR_GENERATION_STEPS)} for generations 1"
     f" to {len(CAR_GENERATION_STEPS)}, and {dollars(CAR_PLACE_PRICE)} more for every"
     f" {CAR_PLACES} units it holds. From era {MIXED_CARS_ERA} a car can take whichever of up to"
-    f" {MIX_MOST} goods of any kinds pays best."
+    f" {MIX_MOST} goods of any kinds pays best. {MIXED_LIMITS}"
 )
 RARITY_HELP = (
     (
@@ -252,7 +259,9 @@ GOODS_NOTE = (
     " price, paid for everything your stations hand out, what trains brought and what they"
     " gathered; buildings take only what they are short of. Passengers and mail pay their freight"
     " up to as many as the buildings around a stop want: what they send a month and what was"
-    " left of that over the two months before. What your own buildings put into your stations is"
+    " left of that over the two months before. Cattle pay"
+    f" {times(TRANSIT_PAY[Good.CATTLE])} the usual freight, as the table counts, for live animals"
+    " are hard to haul. Prices are today's and change as the supply and demand boards do. What your own buildings put into your stations is"
     " sold to them at the market price, and goes first to a train of yours waiting there to load"
     " it. A building you control can reserve its goods for your trains in its Shares drawer."
 )
@@ -263,14 +272,15 @@ class HelpWindow:
     open: bool = False
     query: str = ""
 
-    def draw(self) -> None:
+    def draw(self, railway: Railway) -> None:
+        """Draws the window, the goods at the prices of `railway`'s day."""
         if not self.open:
             return
         display = imgui.get_io().display_size
         imgui.set_next_window_pos(
             (display.x / 2, window_top()), imgui.Cond_.first_use_ever.value, (0.5, 0.0)
         )
-        imgui.set_next_window_size(WINDOW_SIZE, imgui.Cond_.first_use_ever.value)
+        imgui.set_next_window_size(window_size(WINDOW_SIZE), imgui.Cond_.first_use_ever.value)
         title = f"{fa.ICON_FA_QUESTION_CIRCLE}  Buildings, goods and engines###help"
         expanded, self.open = begin_ornate(title)
         if expanded:
@@ -285,10 +295,10 @@ class HelpWindow:
                     self._draw_rarity()
                     imgui.end_tab_item()
                 if imgui.begin_tab_item("Goods")[0]:
-                    self._draw_goods()
+                    self._draw_goods(railway)
                     imgui.end_tab_item()
                 if imgui.begin_tab_item("Cars")[0]:
-                    self._draw_cars()
+                    self._draw_cars(railway)
                     imgui.end_tab_item()
                 if imgui.begin_tab_item("Loading cars")[0]:
                     _draw_guide(LOADING_GUIDE)
@@ -354,7 +364,7 @@ class HelpWindow:
             imgui.text(row.since or "always")
         imgui.end_table()
 
-    def _draw_goods(self) -> None:
+    def _draw_goods(self, railway: Railway) -> None:
         imgui.text_wrapped(GOODS_NOTE)
         if not imgui.begin_table("all goods", 6, LIST_TABLE_FLAGS):
             return
@@ -375,9 +385,9 @@ class HelpWindow:
             imgui.same_line(0, 6)
             imgui.text(row.good.value)
             imgui.table_next_column()
-            imgui.text(dollars(row.price))
+            imgui.text(pay_text(railway.market_price(row.good)))
             imgui.table_next_column()
-            imgui.text(dollars(row.freight))
+            imgui.text(pay_text(freight_now(railway, row.good)))
             imgui.table_next_column()
             imgui.text(row.since or "always")
             imgui.table_next_column()
@@ -415,7 +425,7 @@ class HelpWindow:
             imgui.text(row.group.value)
         imgui.end_table()
 
-    def _draw_cars(self) -> None:
+    def _draw_cars(self, railway: Railway) -> None:
         imgui.text_wrapped(CARS_NOTE)
         if not imgui.begin_table("goods by car", 2 + GENERATIONS, LIST_TABLE_FLAGS):
             return
@@ -434,15 +444,16 @@ class HelpWindow:
             imgui.same_line(0, 6)
             imgui.text(row.good.value)
             imgui.table_next_column()
-            imgui.text(dollars(row.price))
-            imgui.text_disabled(f"{dollars(row.freight)} freight")
-            for size, worth in zip(row.car_sizes, row.full_cars, strict=True):
+            price = railway.market_price(row.good)
+            imgui.text(pay_text(price))
+            imgui.text_disabled(f"{pay_text(freight_now(railway, row.good))} freight")
+            for size in row.car_sizes:
                 imgui.table_next_column()
                 if not size:
                     imgui.text_disabled("-")
                     continue
                 imgui.text(f"{size:,g} units")
-                imgui.text_disabled(dollars(worth))
+                imgui.text_disabled(dollars(price * size))
         imgui.end_table()
 
     def _draw_ports(self) -> None:
@@ -475,12 +486,11 @@ class HelpWindow:
 
     def _draw_engines(self) -> None:
         imgui.text_wrapped(ENGINES_NOTE)
-        if not imgui.begin_table("all engines", 9, LIST_TABLE_FLAGS):
+        if not imgui.begin_table("all engines", len(ENGINE_CELLS), LIST_TABLE_FLAGS):
             return
         imgui.table_setup_scroll_freeze(0, 1)
         imgui.table_setup_column("Engine")
-        imgui.table_setup_column("First built")
-        imgui.table_setup_column("For sale from", imgui.TableColumnFlags_.width_stretch.value, 1.2)
+        imgui.table_setup_column("Built")
         imgui.table_setup_column("Speed")
         imgui.table_setup_column("Cars")
         imgui.table_setup_column("Pulls at most")
@@ -502,7 +512,8 @@ class HelpWindow:
                 foot = max(foot, imgui.get_cursor_screen_pos().y)
             right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
             imgui.table_set_column_index(0)
-            _draw_across(row.story, (left, foot), right - left)
+            story = f"For sale from {row.opened_by}. {row.story}"
+            _draw_across(story, (left, foot), right - left)
         imgui.end_table()
 
     def _draw_kinds(self) -> None:
@@ -570,10 +581,6 @@ def _draw_built(row: EngineHelp) -> None:
     imgui.text(str(row.engine.year))
 
 
-def _draw_opened_by(row: EngineHelp) -> None:
-    imgui.text_wrapped(row.opened_by.capitalize())
-
-
 def _draw_origins(row: EngineHelp) -> None:
     for name, url in row.origins:
         imgui.text_link_open_url(f"Wikipedia##{row.name} {name}", url)
@@ -613,7 +620,6 @@ def _draw_fuel(row: EngineHelp) -> None:
 ENGINE_CELLS = (
     _draw_engine,
     _draw_built,
-    _draw_opened_by,
     _draw_speed,
     _draw_pulls,
     _draw_tonnes,

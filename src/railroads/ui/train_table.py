@@ -199,12 +199,21 @@ def train_rows(railway: Railway, titles: dict[str, str]) -> list[Row]:
     return rows
 
 
+def _by_numbers(name: str) -> list[tuple[bool, int, str]]:
+    """What a name sorts by: its numbers as numbers, before its words, in small letters."""
+    return [
+        (False, int(part), "") if part.isdecimal() else (True, 0, part)
+        for part in re.split(r"(\d+)", name.casefold())
+        if part
+    ]
+
+
 def sort_rows(rows: list[Row], column: int, descending: bool) -> list[Row]:
-    """Rows sorted by a column, names without regard to case, cars by the whole load; ties keep
-    the order trains were bought in."""
+    """Rows sorted by a column, names without regard to case and by the numbers in them, so 2 comes
+    before 10, cars by the whole load; ties keep the order trains were bought in."""
     keys: dict[int, Callable[[Row], object]] = {
-        TRAIN: lambda r: r.title.casefold(),
-        SCHEDULE: lambda r: r.schedule.casefold(),
+        TRAIN: lambda r: _by_numbers(r.title),
+        SCHEDULE: lambda r: _by_numbers(r.schedule),
         LOAD: lambda r: r.tonnes,
         LAST_ROUND: lambda r: -math.inf if r.last_round is None else r.last_round,
         CARRYING: lambda r: sum(load for _, load in r.carrying),
@@ -473,6 +482,19 @@ def draw_cargo_counts(cars: list[tuple[Cargo, int]], hint: str) -> Cargo | None:
         imgui.set_cursor_pos_y(top + (CAR_ICON - imgui.get_text_line_height()) / 2)
         imgui.text_disabled(f"{count}")
     return hovered
+
+
+def counts_width(rows: list[list[tuple[Cargo, int]]]) -> float:
+    """How wide the column draw_cargo_counts draws in is: as wide as the widest row, or its head
+    or the words for none if wider, leaving the rest of the table to the names."""
+    widths = [imgui.calc_text_size(words).x for words in ("Carries", "no cars")]
+    for cars in rows:
+        each = [
+            icon_width(cargo, CAR_ICON) + 1 + imgui.calc_text_size(f"{count}").x
+            for cargo, count in cars
+        ]
+        widths.append(sum(each) + 6 * (len(each) - 1))
+    return max(widths)
 
 
 def _cell(column: int, text: str, colour: tuple[float, float, float, float] | None = None) -> None:

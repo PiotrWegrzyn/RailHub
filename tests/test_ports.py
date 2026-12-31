@@ -3,7 +3,7 @@ import pytest
 from growing import build, make_map, only
 
 from builders import flat_map, layer
-from railroads.sim.constructions import BuildingKind, Constructions
+from railroads.sim.constructions import CELL_SPACE, BuildingKind, Constructions
 from railroads.sim.goods import PRICES, Good, Need
 from railroads.sim.growth import Growth
 from railroads.sim.growth_odds import _cap_reasons, _capped
@@ -321,3 +321,41 @@ def test_a_port_with_no_one_near_to_take_its_goods_saw_none_of_them_taken() -> N
     growth.last_trade = growth.economy.trade(growth.counts, cell_goods=growth.ports.cell_goods())
 
     assert growth.ports.last_month(COAST, slot) == pytest.approx(0.0)
+
+
+def test_a_port_moved_aside_goes_on_as_it_was_and_the_ships_to_it_follow() -> None:
+    growth = port_town((COAST, K.PORT), (FAR, K.PORT))
+    growth.ports.sync()
+    port = growth.ports.at[COAST]
+    growth.ports.at[FAR].ships = {Good.TEA: COAST}
+
+    growth.room.move_aside(COAST, CELL_SPACE)
+    growth.ports.sync()
+
+    (cell,) = set(growth.ports.cells()) - {FAR}
+    assert cell != COAST
+    assert growth.ports.at[cell] is port
+    assert growth.ports.at[FAR].ships == {Good.TEA: cell}
+
+
+def test_looking_at_what_ports_would_trade_keeps_what_they_trade_this_month() -> None:
+    growth = port_town((COAST, K.PORT), (FAR, K.PORT))
+    growth.ports.sync()
+    month = growth.ports.begin_month()
+    owned(growth, COAST, FAR)
+    growth.ports.ship(COAST, Good.COAL, FAR)
+
+    growth.ports.cell_goods()
+
+    assert growth.ports.current() is month
+
+
+def test_picking_a_good_a_mega_port_trades_in_already_leaves_its_pick() -> None:
+    growth = port_town((COAST, K.MEGA_PORT))
+    growth.ports.at[COAST] = Port([Slot(Good.COAL, Tier.COMMON, True)])
+    growth.ports.pick(COAST, Good.GOLD, Tier.LEGENDARY)
+
+    problem = growth.ports.pick(COAST, Good.COAL, Tier.COMMON)
+
+    assert problem is not None
+    assert growth.ports.at[COAST].pick is not None

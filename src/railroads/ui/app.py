@@ -26,13 +26,16 @@ from railroads.sim.clock import (
     MONTHS_PER_YEAR,
     GameClock,
 )
+from railroads.sim.constructions import BuildingKind
 from railroads.sim.game import Game
+from railroads.sim.grids import Cell
 from railroads.sim.lots import Lot
 from railroads.sim.steps import Steps, budgeted
 from railroads.tutorial.game import make_tutorial
 from railroads.tutorial.steps import Seen, Tutorial
 from railroads.ui import kit, spotlight
 from railroads.ui.build_menu import Tool
+from railroads.ui.game_menu import open_menu
 from railroads.ui.goal_view import WORTH, draw_goal_news
 from railroads.ui.help_window import HelpWindow
 from railroads.ui.history_pictures import HistoryPictures, opening_center
@@ -55,10 +58,10 @@ from railroads.ui.reports_window import ReportsWindow
 from railroads.ui.save_files import IN_BROWSER
 from railroads.ui.saves_window import SavesWindow
 from railroads.ui.sound import SOUND
-from railroads.ui.theme import apply_theme, color_u32
+from railroads.ui.theme import SIDE_WINDOW_TOP, apply_theme, color_u32
 from railroads.ui.tiles_window import TilesWindow
-from railroads.ui.top_bar import draw_pause_banner, draw_top_bar
-from railroads.ui.tutorial_panel import COLUMN, Place, draw_tutorial
+from railroads.ui.top_bar import draw_notice, draw_pause_banner, draw_top_bar
+from railroads.ui.tutorial_panel import COLUMN, STATION_HEIGHT, Place, draw_tutorial
 from railroads.ui.waiting_screen import (
     TIPS,
     WORK,
@@ -71,7 +74,7 @@ from railroads.ui.waiting_screen import (
 from railroads.ui.web_setup import go_back_to_landing, page_setup
 from railroads.ui.workers import FRAME_SECONDS, FrameWorker, submit_steps, worker
 
-# How long a notice such as "Autosaved" stays in the top bar.
+# How long a notice such as "Autosaved" hangs under the top bar's board.
 NOTICE_SECONDS = 4.0
 WAITING_WIDTH = 360.0
 # The waiting screen, in the kit of the game's windows (railroads.ui.kit): walnut behind a cream
@@ -135,8 +138,10 @@ AHEAD_AFTER_S = 1.0
 GROWN = 0.85
 TAKEN_UP = 0.9
 PREPARE_STEP = 0.1
-# How far right of the middle the tutorial shows a building whose card opens on the left.
+# How far right of the middle the tutorial shows a building whose card opens on the left, and how
+# far left of it a cell to build a station in while it stands beside the buttons over the minimap.
 BESIDE_CARD = 200.0
+BESIDE_TUTORIAL = 120.0
 LIVELY = Lively()
 
 
@@ -163,14 +168,20 @@ class App:
         self.tutorial = tutorial
         # The tutorial step whose cells the view was last taken to.
         self._shown_step = -1
-        # Whether a window over the whole map was open when the tutorial last looked.
+        # Whether a station's window was open when the tutorial last looked, and whether one over
+        # the whole map was on the last frame, with the building's card and its shares put away
+        # meanwhile.
         self._map_hidden = False
+        self._map_covered = False
+        self._card_aside: tuple[Cell | None, tuple[Cell, BuildingKind] | None] = (None, None)
         self._styled = False
         self.help = HelpWindow()
         self.tiles = TilesWindow()
         self.reports = ReportsWindow()
         self.saves_window = SavesWindow()
         self.notice = ""
+        # Whether the notice tells of something that failed.
+        self.notice_failed = False
         self._notice_until = 0.0
         self._autosaving: Future[object] | None = None
         self._autosave_due = False
@@ -254,8 +265,8 @@ class App:
             tuple(self._waiting),
         )
 
-    def tell(self, notice: str) -> None:
-        self.notice = notice
+    def tell(self, notice: str, failed: bool = False) -> None:
+        self.notice, self.notice_failed = notice, failed
         self._notice_until = time.monotonic() + NOTICE_SECONDS
 
     def gui(self) -> None:
@@ -390,11 +401,13 @@ class App:
     def _draw(self) -> None:
         if self._escape_pressed():
             self.escape()
+        self._keep_card_aside()
         self._point_the_way()
-        draw_top_bar(self)
+        hung = draw_top_bar(self)
+        self.view.board_left = hung.left
         self.view.covered = bool(self.tiles.open or self.tiles.choosing)
         self.view.gui()
-        self.help.draw()
+        self.help.draw(self.view.railway)
         step = None if self.tutorial is None else self.tutorial.current
         self.tiles.draw(
             self.view.railway.tiles,
@@ -417,13 +430,21 @@ class App:
             )
         self._draw_saves()
         draw_goal_news(self)
-        if self.clock.paused and not self.tiles.choosing:
-            draw_pause_banner(*self.view.map_rect)
+        paused = self.clock.paused and not self.tiles.choosing
+        if paused:
+            draw_pause_banner(hung)
+        if self.notice:
+            draw_notice(hung, self.notice, self.notice_failed, paused)
         if self.tutorial is not None:
             goal = self.game.goal
             choosing = self.tiles.choosing and (step is None or not step.cards)
             held_up = bool(choosing or goal.news or goal.bankrupt)
-            draw_tutorial(self.tutorial, self._tutorial_place(), in_front=not held_up)
+            draw_tutorial(
+                self.tutorial,
+                self._tutorial_place(),
+                in_front=not held_up,
+                beside=self.view.corner[0],
+            )
             if self._turning is None:
                 passed = 0.0 if held_up else imgui.get_io().delta_time
                 self.tutorial.update(self.game, self.seen(), passed)
@@ -448,7 +469,10 @@ class App:
         if self._window_over_map():
             return Place.BOTTOM_LEFT
         step = None if self.tutorial is None else self.tutorial.current
-        return Place.LEFT if step is not None and step.on_left else Place.RIGHT
+        if step is not None and step.on_left:
+            return Place.LEFT
+        low = self.view.corner[1] < SIDE_WINDOW_TOP + STATION_HEIGHT
+        return Place.BESIDE if step is not None and step.station and low else Place.RIGHT
 
     @staticmethod
     def _escape_pressed() -> bool:
@@ -463,18 +487,43 @@ class App:
 
     def escape(self) -> None:
         """Cancels what is half built, else puts away the tool in hand or, with none in hand,
-        closes every open window at once; the tutorial stays."""
+        closes every open window at once, and opens the menu once there is nothing to close; the
+        tutorial stays."""
         build = self.view.build
         if build.busy:
             build.stop()
         elif build.tool != Tool.NONE:
             build.choose(Tool.NONE)
-        else:
+        elif self._window_open():
             self.close_windows()
+        else:
+            open_menu()
+
+    def _window_open(self) -> bool:
+        """Whether any of the windows close_windows closes is open."""
+        windows = self.help, self.tiles, self.reports, self.saves_window
+        return any(window.open for window in windows) or self.view.window_open
 
     def close_windows(self) -> None:
         self.help.open = self.tiles.open = self.reports.open = self.saves_window.open = False
+        self._card_aside = None, None
         self.view.close_windows()
+
+    def _keep_card_aside(self) -> None:
+        """Puts away a building's card left open, which stays in front of every window, as Trains
+        or the boards open over the whole map, and brings it back once they are closed, unless
+        something else was opened there meanwhile or the tutorial goes on elsewhere."""
+        view = self.view
+        covered = bool(self.tiles.open or self.tiles.choosing or view.build.trains.open)
+        if covered and not self._map_covered:
+            self._card_aside = view.selected, view.shares_of
+            view.selected = view.shares_of = None
+        elif self._map_covered and not covered:
+            step = None if self.tutorial is None else self.tutorial.current
+            if step is None and not view.side_window_open():
+                view.selected, view.shares_of = self._card_aside
+            self._card_aside = None, None
+        self._map_covered = covered
 
     def _point_the_way(self) -> None:
         """Frames what the tutorial's step wants clicked and marks its cells on the map, until
@@ -505,22 +554,29 @@ class App:
                     self.close_windows()
                     self.view.lens = None
             if cells := step.sights(self.game) or step.cells(self.game):
-                self.view.show(cells, BESIDE_CARD if step.opens_card else 0.0, fly=begun)
-        hidden = self.tiles.open or self._window_over_map()
-        if hidden and not self._map_hidden:
-            # A building's card left open stays in front of every window and would hide the step.
+                aside = BESIDE_CARD if step.opens_card else 0.0
+                if self._tutorial_place() == Place.BESIDE:
+                    aside = -BESIDE_TUTORIAL
+                self.view.show(cells, aside, fly=begun)
+        if self.view.station_window_shown and not self._map_hidden:
+            # A building's card left open would hide the step.
             self.view.selected = self.view.shares_of = None
-        self._map_hidden = hidden
+        self._map_hidden = self.view.station_window_shown
         self._lock_the_rest(tutorial)
-        self.view.covered_right = (
-            COLUMN if step is not None and self._tutorial_place() == Place.RIGHT else 0.0
-        )
+        self.view.covered_right = 0.0
+        if step is not None and self._tutorial_place() == Place.RIGHT:
+            self.view.covered_right = COLUMN
+        elif step is not None and self._tutorial_place() == Place.BESIDE:
+            self.view.covered_right = right - self.view.corner[0] + COLUMN
         asked = tutorial.asked
         if asked is None or (asked.task and tutorial.done):
             spotlight.want(())
             self.view.spotlit = {}
             return
-        spotlight.want(tutorial.spots(self.game, self.seen()), asked.drags)
+        # The tool in hand isn't framed: a click on its button would put it away.
+        in_hand = f"tool:{self.view.build.tool.value}"
+        framed = [name for name in tutorial.spots(self.game, self.seen()) if name != in_hand]
+        spotlight.want(framed, asked.drags)
         stations = self.view.constructions
         self.view.spotlit = {
             cell: asked.place
@@ -535,7 +591,7 @@ class App:
         view, asked = self.view, tutorial.asked
         works = tutorial.works(self.game, self.seen())
         spotlight.lock_but(works)
-        view.build.station_only = tutorial.station
+        view.build.station_only = tutorial.station(self.game)
         cells = None if works is None or asked is None else frozenset(asked.cells(self.game))
         building = works is not None and any(name.startswith("tool:") for name in works)
         building = building or view.build.tool != Tool.NONE
@@ -600,7 +656,7 @@ class App:
     def _autosave_failed(self, error: Exception) -> None:
         """Says an autosave couldn't be taken, and plays on."""
         print(f"Autosave failed: {error}", file=sys.stderr)
-        self.tell(f"Autosave failed: {error}")
+        self.tell(f"Autosave failed: {error}", failed=True)
 
     def _can_autosave(self) -> bool:
         return self.saves is not None and self._autosaving is None

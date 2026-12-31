@@ -1,3 +1,4 @@
+import math
 from collections.abc import Iterator
 
 import pytest
@@ -12,6 +13,7 @@ from railroads.sim.summaries import MonthSummary, NewBuildings, StationSummary
 from railroads.ui import building_pictures
 from railroads.ui.building_pictures import building_thumb
 from railroads.ui.summaries_panel import (
+    CARD_GAP,
     CARD_SIZE,
     CARDS_TOP,
     CLEAR_HEIGHT,
@@ -114,18 +116,18 @@ def panel_of_news(count: int) -> SummariesPanel:
     return panel
 
 
-def draw(panel: SummariesPanel) -> None:
+def draw(panel: SummariesPanel, foot: float = math.inf) -> None:
     imgui.new_frame()
-    panel.draw((0.0, 0.0), SCREEN, lambda _: None, NAMES.__getitem__)
+    panel.draw((0.0, 0.0), SCREEN, lambda _: None, NAMES.__getitem__, foot)
     imgui.render()
 
 
-def click(panel: SummariesPanel, x: float, y: float) -> None:
+def click(panel: SummariesPanel, x: float, y: float, foot: float = math.inf) -> None:
     io = imgui.get_io()
     for down in (False, False, True, True, False, False):
         io.add_mouse_pos_event(x, y)
         io.add_mouse_button_event(0, down)
-        draw(panel)
+        draw(panel, foot)
 
 
 def test_the_cross_takes_only_its_card_away_and_opens_nothing(context: None) -> None:
@@ -143,6 +145,27 @@ def test_a_card_clicked_beside_its_cross_still_opens(context: None) -> None:
     click(panel, RIGHT - 150, CARDS_TOP + CARD_SIZE[1] / 2)
 
     assert len(panel.notes) == 2
+    assert panel.open is panel.notes[0].summary
+
+
+@pytest.mark.parametrize(("room", "opens"), [(4, True), (3, False)])
+def test_the_cards_end_above_the_buttons_in_the_corner(
+    context: None, room: int, opens: bool
+) -> None:
+    panel = panel_of_news(4)
+    step = CARD_SIZE[1] + CARD_GAP
+    middle_of_the_third = CARDS_TOP + 2 * step + CARD_SIZE[1] / 2
+
+    click(panel, RIGHT - 150, middle_of_the_third, CARDS_TOP + room * step)
+
+    assert (panel.open is panel.notes[2].summary) == opens
+
+
+def test_the_newest_card_shows_even_where_the_corner_leaves_no_room(context: None) -> None:
+    panel = panel_of_news(2)
+
+    click(panel, RIGHT - 150, CARDS_TOP + CARD_SIZE[1] / 2, foot=CARDS_TOP)
+
     assert panel.open is panel.notes[0].summary
 
 

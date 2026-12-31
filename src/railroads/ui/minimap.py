@@ -5,7 +5,7 @@ second one moves the view there, and the wheel over it zooms it in, through OVER
 part of the map around the view."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from math import sqrt
 from typing import Protocol
 
@@ -19,6 +19,9 @@ from railroads.ui import kit, palette
 from railroads.ui.iso_camera import IsoCamera, Vec2
 from railroads.ui.pixel.paper_shader import PAPER, SHORE, WATER, Way
 from railroads.ui.theme import bold_font, rgba_u32
+
+# The top left and bottom right corners of something on the screen.
+type Box = tuple[Vec2, Vec2]
 
 # How far the frame round each map stands out past the map itself.
 FRAME_PAD = 4.0
@@ -71,6 +74,14 @@ class Panel:
 
     def contains(self, x: float, y: float) -> bool:
         return self.left <= x < self.right and self.top <= y < self.bottom
+
+    def clear_of(self, bar: Box) -> Panel:
+        """The panel where it is, or, where its frame would run under the bar, just over it."""
+        (_, bar_top), (bar_right, _) = bar
+        if self.left - FRAME_PAD - GAP >= bar_right:
+            return self
+        lowest = bar_top - GAP - FRAME_PAD - self.height
+        return replace(self, top=min(self.top, lowest))
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,9 +152,11 @@ class MinimapLayout:
         world: bool = True,
         zoom: int = 1,
         focus: Vec2 | None = None,
+        bar: Box = ((0.0, 0.0), (0.0, 0.0)),
     ) -> MinimapLayout:
         """`zoom` times as close, the overview shows the part of the map around `focus`, kept
-        on the map."""
+        on the map. A map with too little room beside the build `bar`, whose corners are given,
+        stands over it."""
         width, height = map_size
         scale = min(OVERVIEW_SIDE / sqrt(width * height), OVERVIEW_LONGEST / max(width, height))
         right = bottom_right[0] - MARGIN
@@ -154,7 +167,7 @@ class MinimapLayout:
                 bottom_right[1] - MARGIN - height * scale,
                 width * scale,
                 height * scale,
-            )
+            ).clear_of(bar)
             right = overview_panel.left - GAP
         world_panel = None
         if world:
@@ -164,7 +177,7 @@ class MinimapLayout:
                 bottom_right[1] - MARGIN - world_height,
                 WORLD_WIDTH,
                 world_height,
-            )
+            ).clear_of(bar)
         return cls(world_panel, overview_panel, map_size, _window(map_size, zoom, focus))
 
     def contains(self, x: float, y: float) -> bool:

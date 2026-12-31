@@ -61,6 +61,7 @@ from railroads.ui.stations_window import StationsWindow
 from railroads.ui.theme import (
     BRASS,
     DOT,
+    GONE,
     OVERLAY_FLAGS,
     Rgba,
     colored,
@@ -302,6 +303,8 @@ class BuildMenu:
     preview_angering: int = 0
     # What the tool would cost in the cell under the mouse, and what it would do there.
     hover_note: str = ""
+    # What a click there would lose the player.
+    hover_warning: str = ""
     # The station being moved, with the move tool, or added to.
     moving: Cell | None = None
     # The only cell the station tool builds in, while a step of the tutorial wants it there.
@@ -332,6 +335,8 @@ class BuildMenu:
     bulldoze_only: BulldozeFilter = BulldozeFilter.EVERYTHING
     trains: TrainsWindow = field(default_factory=TrainsWindow)
     stations: StationsWindow = field(default_factory=StationsWindow)
+    # The corners of the bar on the screen, as it was last drawn.
+    bar: tuple[Vec2, Vec2] = ((0.0, 0.0), (0.0, 0.0))
 
     def draw(self, top_left: Vec2, bottom_right: Vec2) -> None:
         x = (top_left[0] + bottom_right[0]) / 2
@@ -345,6 +350,8 @@ class BuildMenu:
         imgui.push_style_color(imgui.Col_.border, imgui.ImVec4(0, 0, 0, 0))
         imgui.begin("##build bar", flags=flags)
         imgui.pop_style_color(2)
+        low, size = imgui.get_window_pos(), imgui.get_window_size()
+        self.bar = (low.x, low.y), (low.x + size.x, low.y + size.y)
         kit.draw_wood()
         with kit.wood_buttons():
             self._draw_bar()
@@ -476,6 +483,8 @@ class BuildMenu:
         said = recent and self.message == self.hover_note
         if self.hover_note and not said and self.tool in PRICED_TOOLS:
             colored(BRASS, self.hover_note)
+        if self.hover_warning and self.tool in PRICED_TOOLS:
+            colored(GONE, self.hover_warning)
         imgui.pop_text_wrap_pos()
         imgui.spacing()
 
@@ -520,7 +529,7 @@ class BuildMenu:
         self.moving = None
         self.facility = None
         self.station_turn = None
-        self.hover_note = ""
+        self.hover_note = self.hover_warning = ""
         self.track_from = None
         self.preview = None
         self.preview_to = None

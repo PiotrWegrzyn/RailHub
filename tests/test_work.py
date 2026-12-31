@@ -17,7 +17,7 @@ def work_got(economy: Economy, trade: object, cell: tuple[int, int]) -> float:
 def test_houses_beside_a_works_get_work_and_are_more_satisfied_than_houses_with_none() -> None:
     house = (8, 9)
     tile_map = make_map()
-    fed = holding(FISH=1000, COAL=1000, BRICKS=1000, POTS=1000, STEEL=1000, CASTINGS=1000)
+    fed = holding(FISH=1000, COAL=1000, BRICKS=1000, POTS=1000, CASTINGS=1000)
     with_works = Economy(tile_map)
     without_works = Economy(tile_map)
     near = counts(tile_map, (house, BuildingKind.HOUSE, 3), ((8, 7), WORKS, 1))
@@ -78,7 +78,7 @@ def test_a_works_makes_work_by_how_satisfied_it_is() -> None:
     economy = Economy(tile_map)
     placed = counts(tile_map, (house, BuildingKind.FLATS, 1), (works, WORKS, 1))
 
-    trade = economy.trade(placed, holding(STEEL=60))
+    trade = economy.trade(placed, holding(CASTINGS=60))
 
     [satisfied] = trade.share((WORKS,))[[position(trade, economy, works)]]
     got, _ = trade.goods_got[(BuildingKind.FLATS, Need.WORK)]
@@ -92,7 +92,7 @@ def test_the_work_a_home_got_is_known_by_the_works_it_came_from() -> None:
     economy = Economy(tile_map)
     placed = counts(tile_map, (house, BuildingKind.HOUSE, 1), (works, WORKS, 1))
 
-    trade = economy.trade(placed, holding(STEEL=1000, CASTINGS=1000))
+    trade = economy.trade(placed, holding(COAL=1000, CASTINGS=1000))
 
     cols = tile_map.grid.cols
     assert trade.hand_outs is not None

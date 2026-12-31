@@ -37,7 +37,7 @@ from railroads.sim.yearly import makes_of, needs_of
 from railroads.ui import kit
 from railroads.ui.biomes import biome_of
 from railroads.ui.build_menu import reach_border
-from railroads.ui.hex_rows import mood_text, recently_described
+from railroads.ui.hex_rows import recently_described, satisfied_text
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, IsoCamera, Vec2
 from railroads.ui.minimap import MinimapLayout
 from railroads.ui.ornate import hover_card
@@ -242,19 +242,37 @@ def draw_station_names(
         _draw_tag(draw_list, railway.name_of(station), x, y - width * NAME_LIFT)
 
 
+def station_named_at(
+    camera: IsoCamera, grid: Grid, railway: Railway, center: Vec2, spot: Vec2
+) -> Cell | None:
+    """The station whose name tag (draw_station_names) lies at a spot on the screen, the one drawn
+    last where several do."""
+    if camera.zoom_level < NAMES_FROM_ZOOM:
+        return None
+    for station in reversed(list(railway.stations())):
+        x, y = camera.to_screen(*grid.center(*station), center)
+        (left, top), (right, bottom) = _tag_box(
+            railway.name_of(station), x, y - camera.cell_width * NAME_LIFT
+        )
+        if left <= spot[0] <= right and top <= spot[1] <= bottom:
+            return station
+    return None
+
+
+def _tag_box(name: str, x: float, bottom: float) -> tuple[Vec2, Vec2]:
+    """The corners of a name's tag standing on a point of the screen."""
+    size = imgui.calc_text_size(name)
+    aside = size.x / 2 + NAME_PADDING
+    return (x - aside, bottom - size.y - NAME_PADDING), (x + aside, bottom)
+
+
 def _draw_tag(
     draw_list: imgui.ImDrawList, name: str, x: float, bottom: float, rgba: Rgba = TEXT
 ) -> None:
     """A name on a dark tag standing on a point of the screen."""
-    size = imgui.calc_text_size(name)
-    top = bottom - size.y - NAME_PADDING
-    draw_list.add_rect_filled(
-        (x - size.x / 2 - NAME_PADDING, top),
-        (x + size.x / 2 + NAME_PADDING, bottom),
-        color_u32(OVERLAY),
-        5.0,
-    )
-    draw_list.add_text((x - size.x / 2, top + NAME_PADDING / 2), color_u32(rgba), name)
+    (left, top), foot = _tag_box(name, x, bottom)
+    draw_list.add_rect_filled((left, top), foot, color_u32(OVERLAY), 5.0)
+    draw_list.add_text((left + NAME_PADDING, top + NAME_PADDING / 2), color_u32(rgba), name)
 
 
 def draw_pointed_at(
@@ -564,12 +582,18 @@ def _construction_name(construction: Construction, constructions: Constructions)
             return f"{construction.width.name.lower()}{kind} track{bed}"
 
 
-def draw_status(draw_list: imgui.ImDrawList, top_left: Vec2, bottom_right: Vec2, text: str) -> Vec2:
+def draw_status(
+    draw_list: imgui.ImDrawList,
+    top_left: Vec2,
+    bottom_right: Vec2,
+    text: str,
+    end: float = math.inf,
+) -> Vec2:
     """The status text on a strip of walnut along the top of the map, running on to more lines where it
-    is wider than the map leaves room for beside the compass; returns where the space below it
-    starts."""
+    is wider than there is room for before `end` and beside the compass; returns where the space
+    below it starts."""
     x, y = top_left[0] + STATUS_MARGIN, top_left[1] + STATUS_MARGIN
-    room = max(40.0, bottom_right[0] - STATUS_COMPASS_ROOM - x - 2 * STATUS_PADDING)
+    room = max(40.0, min(bottom_right[0] - STATUS_COMPASS_ROOM, end) - x - 2 * STATUS_PADDING)
     size = imgui.calc_text_size(text, wrap_width=room)
     right = x + size.x + 2 * STATUS_PADDING
     kit.wood_rect(draw_list, (x, y), (right, y + size.y + 2 * STATUS_PADDING * 0.6), 6.0, fill=True)
@@ -599,7 +623,7 @@ def draw_hovered_buildings(
                 building_name(BuildingKind(row.name), times_over(row.name, row.count))
                 if row.satisfaction in MOODS:
                     imgui.same_line(0, 8)
-                    colored(MOODS[row.satisfaction], mood_text(row))
+                    colored(MOODS[row.satisfaction], satisfied_text(row))
                 for goods, label in (
                     ([*row.makes, *([(Need.WORK, 0.0)] if row.work else [])], "makes"),
                     (row.needs, "needs"),

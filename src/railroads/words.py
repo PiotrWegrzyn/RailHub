@@ -32,14 +32,43 @@ def dollars(amount: float, cents: bool = False) -> str:
     return f"{sign}${abs(amount):,.0f}"
 
 
+# From how much on short_dollars counts in billions, millions and thousands.
+_UNITS = ((999.5e6, 1e9, "B"), (999.5e3, 1e6, "M"), (9_999.5, 1e3, "K"))
+
+
+def short_dollars(amount: float) -> str:
+    """An amount of money in three figures, where all of it would say more than anyone reads:
+    $165K, $3.41M or -$12.4K, whole below ten thousand."""
+    sign, size = "-" if amount < -0.5 else "", abs(amount)
+    for least, unit, letter in _UNITS:
+        if size >= least:
+            return f"{sign}${size / unit:.3g}{letter}"
+    return dollars(amount)
+
+
 def tonnes_text(tonnes: float) -> str:
     """Tonnes to a tenth, so cars that look as if they fit an engine's pull do."""
     return f"{tonnes:,.1f}".removesuffix(".0")
 
 
+def many(name: str) -> str:
+    """The name of more than one of something: "months", "bakeries", "cattle ranches", "blocks of
+    flats"; "gasworks" and "date palms" stay as they are."""
+    head, of, rest = name.partition(" of ")
+    if of:
+        return f"{many(head)}{of}{rest}"
+    if name.endswith("s"):
+        return name
+    if name.endswith(("ch", "sh")):
+        return f"{name}es"
+    if name.endswith("y") and name[-2] not in "aeiou":
+        return f"{name[:-1]}ies"
+    return f"{name}s"
+
+
 def plural(word: str, n: int) -> str:
     """A word for `n` of something: "month" for one, "months" for any other number."""
-    return word if n == 1 else f"{word}s"
+    return word if n == 1 else many(word)
 
 
 def times_over(name: str, n: int) -> str:

@@ -36,6 +36,7 @@ from railroads.sim.novelties import Novelties
 from railroads.sim.stats import History
 from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import TileMap
+from railroads.sim.tiles import activate, active
 from railroads.tutorial import place as tutorial_place
 
 # The source data the tools build the world's files from (railroads.mapgen.world_files); the game
@@ -150,7 +151,23 @@ def make_game_steps(
     progress: Callable[[float], None] = lambda done: None,
     look: Callable[[Constructions, int], None] = lambda constructions, year: None,
 ) -> Steps[SavedGame]:
-    """make_game in steps, telling `progress` the share of the towns' history grown so far."""
+    """make_game in steps, telling `progress` the share of the towns' history grown so far. The
+    world grows on boards of its own, not on those of a game played before."""
+    before = active()
+    activate(None)
+    try:
+        return (yield from _make_game_steps(settings, report, progress, look))
+    except BaseException:
+        activate(before)
+        raise
+
+
+def _make_game_steps(
+    settings: Settings,
+    report: Callable[[str], None],
+    progress: Callable[[float], None],
+    look: Callable[[Constructions, int], None],
+) -> Steps[SavedGame]:
     settings = replace(settings, start_year=allowed_start_year(settings.start_year))
     seed = settings.seed
     baked = settings.map.start_map

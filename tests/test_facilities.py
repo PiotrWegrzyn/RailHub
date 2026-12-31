@@ -191,3 +191,25 @@ def test_no_station_or_platform_goes_up_on_an_engine_shed() -> None:
     assert platform.price is None
     assert not station.ok
     assert not added.ok
+
+
+def test_a_facility_pays_in_full_for_what_is_kept_for_the_players_trains() -> None:
+    _, railway = _with_shed()
+    railway.station_goods(STATION).reserve(Good.COAL, COAL)
+
+    railway.turn_month({})
+
+    spent = -railway.finances.month["station facilities"]
+    assert spent == pytest.approx(COAL * railway.market_price(Good.COAL))
+    assert railway.station_goods(STATION).held(Good.COAL) == pytest.approx(COAL)
+
+
+def test_a_station_built_where_one_was_bulldozed_starts_from_level_1() -> None:
+    game = _raised_game()
+    game.railway.add_storage(STATION)
+    game.bulldoze(STATION)
+
+    game.build_station(STATION)
+
+    assert game.railway.level(STATION) == 1
+    assert game.railway.station_goods(STATION).storage == 0

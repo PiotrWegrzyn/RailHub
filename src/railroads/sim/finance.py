@@ -7,10 +7,12 @@ Building needs the cash for it; upkeep is charged whatever the cash, so it can r
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from functools import cache
 from types import MappingProxyType
 
 from railroads.sim.amounts import EPSILON
 from railroads.sim.constructions import Track, TrackWidth
+from railroads.sim.goods import TRAVELLERS, Good
 from railroads.sim.tilemap import Tile
 from railroads.sim.track_rules import track_rules_for
 from railroads.words import dollars
@@ -129,13 +131,38 @@ def track_upkeep(pieces: Iterable[Track]) -> float:
     return sum(dearest.values())
 
 
+# What parts a line of the books from the good it was earned on: "cargo: coal".
+OF_GOOD = ": "
+
+
+@cache
+def line_of(what: str, good: Good) -> str:
+    """The line of the books for what one good earned under a heading, such as cargo."""
+    return f"{what}{OF_GOOD}{good.value}"
+
+
+def in_all(books: Mapping[str, float]) -> dict[str, float]:
+    """Books with the lines of every good under one heading added up."""
+    added: dict[str, float] = defaultdict(float)
+    for line, amount in books.items():
+        added[line.partition(OF_GOOD)[0]] += amount
+    return added
+
+
+# The goods by the names the books have them under, and those whose fares have a heading of
+# their own.
+_GOODS = {good.value: good for good in Good}
+_FARES = {good.value: good for good in TRAVELLERS}
+
+
 @dataclass
 class Finances:
     cash: float = START_CASH
-    # Money in (above 0) and out (below 0) this month and last month, by what it was for.
+    # Money in (above 0) and out (below 0) this month, a line for each good it was earned on
+    # (line_of), and last month, by what it was for.
     month: dict[str, float] = field(default_factory=lambda: defaultdict(float))
     last_month: dict[str, float] = field(default_factory=dict)
-    # Each year's money in and out, by what it was for, as months close; and the year of the
+    # Each year's money in and out, in the same lines as the month, as months close; and the year of the
     # month on the books now, None until the first month closes.
     years: dict[int, dict[str, float]] = field(default_factory=dict)
     books_year: int | None = None
@@ -164,9 +191,13 @@ class Finances:
         self.cash -= amount
         self.month[what] -= amount
 
-    def earn(self, amount: float, what: str) -> None:
+    def earn(self, amount: float, what: str, good: Good | None = None) -> None:
         self.cash += amount
-        self.month[what] += amount
+        self.month[what if good is None else line_of(what, good)] += amount
+
+    def so_far(self) -> dict[str, float]:
+        """This month's money in and out by what it was for."""
+        return in_all(self.month)
 
     def close_month(self, year: int | None = None) -> None:
         """Starts a new month in the ledger, in `year` if given, adding the month just ended to
@@ -176,10 +207,10 @@ class Finances:
             books = self.years.setdefault(filed, {})
             for what, amount in self.month.items():
                 books[what] = books.get(what, 0.0) + amount
-            self.months.append((filed, self._month_number(filed), dict(self.month)))
+            self.months.append((filed, self._month_number(filed), dict(self.so_far())))
         if year is not None:
             self.books_year = year
-        self.last_month = dict(self.month)
+        self.last_month = dict(self.so_far())
         self.month = defaultdict(float)
 
     def _month_number(self, year: int) -> int:
@@ -195,7 +226,7 @@ class Finances:
         found: dict[tuple[int, int], dict[str, float]] = {}
         filed = [*self.months]
         now = self.books_year if self.books_year is not None else year
-        filed.append((now, self._month_number(now), self.month))
+        filed.append((now, self._month_number(now), self.so_far()))
         for at, month, books in filed:
             period = found.setdefault((at, month // length), {})
             for what, amount in books.items():
@@ -203,10 +234,21 @@ class Finances:
         return [(at, index, books) for (at, index), books in sorted(found.items())]
 
     def year_books(self, year: int) -> dict[str, float]:
-        """A year's money in and out by what it was for, with this month's if it is on the
-        books now."""
+        """A year's money in and out in the lines of the books, with this month's if it is on
+        the books now."""
         books = dict(self.years.get(year, {}))
         if year == self.books_year or (self.books_year is None and year not in self.years):
             for what, amount in self.month.items():
                 books[what] = books.get(what, 0.0) + amount
         return books
+
+    def by_good(self, year: int) -> dict[Good, float]:
+        """What each good earned in a year: its freight or fares, and what the player's own
+        buildings sold of it."""
+        earned: dict[Good, float] = {}
+        for line, amount in self.year_books(year).items():
+            heading, _, name = line.partition(OF_GOOD)
+            good = _GOODS.get(name) or _FARES.get(heading)
+            if good is not None:
+                earned[good] = earned.get(good, 0.0) + amount
+        return earned

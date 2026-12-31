@@ -3,7 +3,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from builders import flat_map
+from builders import boards_with, flat_map
 from railroads.sim.constructions import Building, BuildingKind, Constructions, Station
 from railroads.sim.game import Game
 from railroads.sim.goods import HOME_MUSTS, RECIPES, WORK_MADE, Good, Need
@@ -15,7 +15,7 @@ from railroads.sim.ownership import HOLD_MONTHS
 from railroads.sim.points import Points
 from railroads.sim.ports import Port, Slot, Tier
 from railroads.sim.tilemap import Terrain, TileMap
-from railroads.sim.tiles import activate
+from railroads.sim.tiles import Tile, activate
 from railroads.sim.trade import Satisfaction
 from railroads.sim.yearly import bonus_of
 from railroads.ui import hex_rows
@@ -34,6 +34,7 @@ from railroads.ui.hex_rows import (
     recipe_formulas,
     recipe_rows,
     result_lines,
+    satisfied_text,
     sell_lots,
     share_lines,
 )
@@ -135,14 +136,23 @@ def test_a_factory_without_planks_makes_none_of_the_most_it_could() -> None:
     assert details.buildings[0].gave == [Flow(Good.GOODS, 0.0, 10.0)]
 
 
-def test_a_building_shows_its_mood_with_its_satisfaction_as_a_percentage() -> None:
+def test_a_building_shows_how_satisfied_it_is_as_a_percentage() -> None:
     row = BuildingRow("house", 1, [], [], [], [], [], [], "thriving", percent=1.22)
     quiet = BuildingRow("house", 1, [], [], [], [], [], [], "-")
 
     text, none = mood_text(row), mood_text(quiet)
 
-    assert text == "thriving 122%"
+    assert text == "122%"
     assert none == "-"
+
+
+def test_a_building_told_of_without_a_bar_says_what_its_share_is_of() -> None:
+    row = BuildingRow("hotel", 1, [], [], [], [], [], [], "short", percent=0.05)
+    quiet = BuildingRow("hotel", 1, [], [], [], [], [], [], "-")
+
+    texts = [satisfied_text(row), satisfied_text(quiet)]
+
+    assert texts == ["5% satisfied", "-"]
 
 
 def traded_growth() -> Growth:
@@ -475,3 +485,55 @@ def test_st_peters_card_says_it_is_always_satisfied_by_a_miracle() -> None:
     )
 
     assert mood_text(row) == hex_rows.MIRACLE_MOOD
+
+
+def test_a_cells_points_count_every_kind_its_buildings_give() -> None:
+    constructions = Constructions(make_map())
+    constructions.build(Building((5, 5), BuildingKind.REFINERY))
+    growth = Growth(constructions, GrowthRule(trades=False, ladders=()))
+
+    points = {name: (here, nearby) for name, here, nearby in describe(growth, (5, 5)).points}
+
+    assert points[Points.HEAVY.value][0] == points[Points.HEAVY.value][1] > 0
+
+
+def test_a_building_just_moved_beside_another_says_nothing_of_a_month_it_was_not_there() -> None:
+    constructions = Constructions(make_map())
+    constructions.build(Building((5, 5), BuildingKind.HOUSE))
+    constructions.build(Building((2, 2), BuildingKind.BAKERY))
+    growth = Growth(constructions, GrowthRule(trades=False, ladders=()))
+    growth.trade_goods()
+
+    growth.build(Building((5, 5), BuildingKind.BAKERY))
+    bakery = next(row for row in describe(growth, (5, 5)).buildings if row.name == "bakery")
+
+    assert (bakery.percent, bakery.explained) == (None, "")
+
+
+def test_homes_moved_in_beside_another_leave_what_it_got_and_wanted_as_it_was() -> None:
+    constructions = Constructions(make_map())
+    constructions.build(Building((5, 5), BuildingKind.HOUSE))
+    constructions.build(Building((5, 4), BuildingKind.FARM))
+    growth = Growth(constructions, GrowthRule(trades=False, ladders=()))
+    growth.trade_goods()
+    (alone,) = describe(growth, (5, 5)).buildings
+
+    growth.build(Building((5, 5), BuildingKind.HOUSE))
+    (joined,) = describe(growth, (5, 5)).buildings
+
+    assert joined.got == alone.got
+    assert joined.explained == alone.explained
+
+
+def test_a_recipes_amounts_before_any_trade_are_what_the_works_then_wants_and_makes() -> None:
+    growth = Growth(Constructions(make_map()), GrowthRule(trades=False, ladders=()), 1950)
+    activate(boards_with(made={Tile.OIL: 3.0}, wanted={Tile.OIL: 2.0}))
+    growth.build(Building((5, 5), BuildingKind.REFINERY))
+    (before,) = describe(growth, (5, 5)).buildings
+
+    growth.trade_goods()
+    (after,) = describe(growth, (5, 5)).buildings
+
+    told = [part.amount for part in [*before.recipes[0].inputs, *before.recipes[0].outputs]]
+    traded = [part.flow for part in [*after.recipes[0].inputs, *after.recipes[0].outputs]]
+    assert told == pytest.approx([flow.wanted for flow in traded if flow is not None])

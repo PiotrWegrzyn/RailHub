@@ -33,6 +33,7 @@ from railroads.ui.theme import (
     GONE,
     GROWN,
     ICON_SIZE,
+    MOODS,
     TEXT_DIM,
     Rgba,
     badges_of,
@@ -618,10 +619,9 @@ def _draw_bonus_strip(flows: list[Flow]) -> None:
 
 
 def mood_colour(row: BuildingRow) -> tuple[float, float, float, float]:
-    """Green for a satisfied building, red for one that is not, dim where it does not trade."""
-    if row.percent is None:
-        return TEXT_DIM
-    return GONE if row.satisfaction == Satisfaction.UNSATISFIED.name.lower() else GROWN
+    """From red for a building that got nothing over orange and yellow to green for one that got
+    all it wants, dim where it does not trade."""
+    return TEXT_DIM if row.percent is None else MOODS.get(row.satisfaction, GROWN)
 
 
 RESERVED_TIP = (

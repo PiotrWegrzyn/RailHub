@@ -51,7 +51,7 @@ def monthly_chances(growth: Growth, ladder: Ladder) -> FloatArray:
     if _map_reasons(growth, ladder):
         return np.zeros(size)
     chances = growth.chances(ladder).ravel().copy()
-    if ladder is MILITARY:
+    if ladder.kinds == MILITARY.kinds:
         chances *= military_growth(growth.year)
     chances[_capped(growth, ladder)] = 0.0
     return np.minimum(chances, 1.0)

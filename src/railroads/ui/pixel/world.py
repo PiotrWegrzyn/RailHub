@@ -56,7 +56,13 @@ from railroads.ui.pixel.relief import (
     raycast,
 )
 from railroads.ui.pixel.road_surfaces import NO_STREETS, Streets
-from railroads.ui.pixel.scenery import Scenery, farmstead_feet, laid_plots, pictures_of
+from railroads.ui.pixel.scenery import (
+    Scenery,
+    farmstead_feet,
+    laid_plots,
+    pictures_of,
+    station_pieces,
+)
 from railroads.ui.pixel.sheet import FINE, FINEST, ByteSheet, SpriteSheet
 from railroads.ui.pixel.track_art import Layer, TrackArt, no_track
 from railroads.ui.pixel.tunnels import Tunnels
@@ -226,6 +232,8 @@ class PixelWorld:
         # The chunks whose trees and the like are being worked out a step at a time
         # (scenery_ready), with the scenery they stand among.
         self._standing: dict[tuple[int, int], tuple[Scenery, Steps[Scenery]]] = {}
+        # Which of the scenery is a station's picture, kept with that scenery (station_at).
+        self._station_items: tuple[Scenery, dict[int, Cell]] | None = None
         # Every piece of track, kept until track or stations change.
         self._pieces: list[Track] = []
         self._pieces_version = -1
@@ -1086,6 +1094,36 @@ class PixelWorld:
             foot_x, foot_y = self.projection.to_plane(float(scenery.x[i]), float(scenery.y[i]))
             return float(foot_x), float(foot_y)
         return None
+
+    def station_at(self, px: float, py: float) -> Cell | None:
+        """The station or added platform whose picture shows at an art pixel, however far past its
+        cell it reaches; None where none does or another thing stands before it there."""
+        scenery, sheet = self.scenery, self.sheet
+        if self._station_items is None or self._station_items[0] is not scenery:
+            self._station_items = (scenery, self._find_station_items())
+        x, y = int(np.floor(px)), int(np.floor(py))
+        left = np.rint(scenery.x - sheet.anchors[scenery.sprite, 0]).astype(np.int64)
+        top = np.rint(scenery.y - scenery.lift - sheet.anchors[scenery.sprite, 1]).astype(np.int64)
+        sizes = self.sheet_sizes[scenery.sprite]
+        over = (left <= x) & (x < left + sizes[:, 0]) & (top <= y) & (y < top + sizes[:, 1])
+        stations = self._station_items[1]
+        for i in np.flatnonzero(over)[::-1].tolist():
+            pixels = sheet.pixels[int(scenery.sprite[i])]
+            if pixels[y - int(top[i]), x - int(left[i]), 3] >= 0.5:
+                return stations.get(i)
+        return None
+
+    def _find_station_items(self) -> dict[int, Cell]:
+        """Which of the scenery is a picture of a station or added platform, and which one's."""
+        scenery = self.scenery
+        found = {}
+        for cell, (x, y), sprites in station_pieces(
+            self.constructions, self.projection, self.sheet, self.station_levels
+        ):
+            here = (abs(scenery.x - x) < 1) & (abs(scenery.y - y) < 1)
+            here &= np.isin(scenery.sprite, sprites)
+            found.update(dict.fromkeys(np.flatnonzero(here).tolist(), cell))
+        return found
 
     @property
     def sheet_sizes(self) -> npt.NDArray[np.int64]:

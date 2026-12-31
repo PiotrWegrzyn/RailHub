@@ -185,6 +185,33 @@ def test_an_engine_that_cannot_reach_a_schedules_next_stop_is_said_to_stand_on_i
     assert bool(why) == stands
 
 
+def test_a_schedule_without_trains_is_planned_again_once_an_engine_that_can_run_it_is_on_sale() -> (
+    None
+):
+    railway = line_of_three()
+    schedule = schedule_of(railway, Stop((6, 3)), Stop((6, 26)))
+    railway.constructions.railway_version += 1
+    railway.engines = lambda: ["penydarren"]  # type: ignore[method-assign]
+    railway.newest_engines = railway.engines  # type: ignore[method-assign]
+    railway.schedules.settle(schedule)
+    before = schedule.problem
+
+    railway.engines = lambda: ["penydarren", "general"]  # type: ignore[method-assign]
+    railway.schedules.settle(schedule)
+
+    assert before.endswith("within the 4 cells the Penydarren steam wagon carries fuel for")
+    assert schedule.problem == ""
+
+
+def test_a_schedule_no_track_joins_says_so_when_the_biggest_engine_carries_no_fuel() -> None:
+    railway = line_of_three()
+    railway.engines = lambda: ["iore"]  # type: ignore[method-assign]
+
+    schedule = schedule_of(railway, Stop(FIRST), Stop(ALONE))
+
+    assert schedule.problem.startswith("No track from")
+
+
 def test_an_engine_runs_a_line_where_refuelling_can_be_planned_for_it() -> None:
     railway = line_of_three()
     schedule = schedule_of(railway, Stop(FIRST), Stop(LAST))

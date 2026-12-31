@@ -41,6 +41,7 @@ def gui_context(
     plotting = implot.create_context() if plots else None
     io = imgui.get_io()
     io.display_size = imgui.ImVec2(*size)
+    io.set_ini_filename("")
     if textures:
         io.backend_flags |= imgui.BackendFlags_.renderer_has_textures.value
     try:

@@ -82,11 +82,95 @@ def test_the_buildings_standing_at_the_start_are_settled_into_towns_the_busiest_
     sending = np.zeros((12, 12))
     sending[5, 3], sending[5, 4], sending[5, 8] = 1.0, 6.0, 1.0
 
-    towns.settle(sending)
+    towns.settle(sending, sending)
 
     assert towns.town[5, 4] == 1
     assert towns.town[5, 3] == 1
     assert towns.town[5, 8] == 2
+
+
+def test_a_field_between_two_towns_belongs_to_one_and_joins_none() -> None:
+    towns = Towns(SquareGrid(rows=12, cols=12, km_per_cell=2.0))
+    towns.add((5, 2), 1.0)
+    towns.add((5, 4), 6.0)
+
+    towns.add((5, 3), 0.3, of_the_land=True)
+
+    assert towns.town[5, 3] == towns.town[5, 4] != towns.town[5, 2]
+
+
+def test_a_house_beside_a_field_of_another_town_starts_its_own() -> None:
+    towns = Towns(SquareGrid(rows=12, cols=12, km_per_cell=2.0))
+    towns.add((5, 2), 1.0)
+    towns.add((5, 3), 0.3, of_the_land=True)
+
+    towns.add((5, 4), 1.0)
+
+    assert towns.town[5, 3] == towns.town[5, 2] != towns.town[5, 4]
+
+
+def test_a_field_belongs_only_to_a_town_right_beside_it() -> None:
+    towns = Towns(SquareGrid(rows=12, cols=12, km_per_cell=2.0))
+    for col in (2, 3, 4):
+        towns.add((5, col), 0.3, of_the_land=True)
+
+    towns.add((5, 1), 1.0)
+
+    assert towns.town[5, 2] == towns.town[5, 1] != 0
+    assert towns.town[5, 3] == towns.town[5, 4] == 0
+
+
+def test_a_field_leaves_the_town_whose_last_building_beside_it_goes() -> None:
+    towns = Towns(SquareGrid(rows=12, cols=12, km_per_cell=2.0))
+    towns.add((5, 2), 1.0)
+    towns.add((5, 3), 0.3, of_the_land=True)
+
+    towns.add((5, 2), -1.0)
+
+    assert towns.town[5, 3] == 0
+
+
+def test_a_house_going_up_in_a_field_of_one_town_beside_another_joins_them() -> None:
+    towns = Towns(SquareGrid(rows=12, cols=12, km_per_cell=2.0))
+    towns.add((5, 2), 1.0)
+    towns.add((5, 4), 6.0)
+    towns.add((5, 3), 0.3, of_the_land=True)
+
+    towns.add((5, 3), 1.0)
+
+    assert towns.town[5, 2] == towns.town[5, 3] == towns.town[5, 4]
+
+
+def test_fields_standing_at_the_start_join_no_towns() -> None:
+    towns = Towns(SquareGrid(rows=12, cols=12, km_per_cell=2.0))
+    sending, founding = np.zeros((12, 12)), np.zeros((12, 12))
+    sending[5, 2:7] = 0.3
+    founding[5, 2] = founding[5, 6] = 1.0
+    sending += founding
+
+    towns.settle(sending, founding)
+
+    assert towns.town[5, 2] == towns.town[5, 3] == 1
+    assert towns.town[5, 5] == towns.town[5, 6] == 2
+    assert towns.town[5, 4] == 0
+
+
+@pytest.mark.parametrize(
+    ("kind", "founds"),
+    [
+        (BuildingKind.FARM, False),
+        (BuildingKind.MINE, False),
+        (BuildingKind.BAKERY, True),
+        (BuildingKind.HOUSE, True),
+    ],
+)
+def test_only_what_is_not_of_the_land_starts_a_town(kind: BuildingKind, founds: bool) -> None:
+    growth = Growth(Constructions(flat_map()), GrowthRule(trades=False))
+
+    growth.build(Building((5, 5), kind))
+
+    assert growth.towns.sending[5, 5] > 0
+    assert bool(growth.towns.town[5, 5]) is founds
 
 
 def test_a_station_belongs_to_the_town_sending_the_most_from_the_cells_around_it() -> None:
@@ -159,3 +243,13 @@ def test_a_town_spans_a_river_up_to_two_cells_wide(width: int, river: bool, join
     towns.add((6, 5 + width), 1.0)
 
     assert bool(towns.town[6, 4] == towns.town[6, 5 + width]) is joined
+
+
+def test_a_cell_whose_passengers_come_to_nothing_but_rounding_leaves_its_town() -> None:
+    towns = Towns(SquareGrid(rows=12, cols=12, km_per_cell=2.0))
+    for passengers in (0.1, 0.2, 0.6, -0.6, -0.2, -0.1):
+        towns.add((5, 2), passengers)
+
+    left = towns.sending[5, 2], towns.town[5, 2]
+
+    assert left == (0.0, 0)

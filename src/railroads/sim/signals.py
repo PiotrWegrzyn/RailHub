@@ -264,6 +264,7 @@ class Blocks:
             }
             if kind(cell) == "junction" and ways:
                 self.laned_ways[cell] = ways
+        self._grid = grid
         self.middles = {cell: rounded(grid.center(*cell)) for cell in cells}
         # The cells where trains going the same way keep to the two tracks of quadruple track.
         self.lane_cells = self.four_lanes | set(self.laned_ways)
@@ -409,6 +410,10 @@ class Blocks:
         if over is not None and frozenset((entry, exit_)) == over[0]:
             return over[2]
         return self.double.get(cell, False)
+
+    def middle(self, cell: Cell) -> Point:
+        """The middle of a cell, whether track still runs through it or not."""
+        return self.middles.get(cell) or rounded(self._grid.center(*cell))
 
     def apart(
         self,
@@ -565,10 +570,11 @@ def blocks_of(constructions: Constructions, guided: bool = False) -> Blocks:
 
 def passes(network: TrackNetwork, train: Train) -> list[Pass]:
     """The cells outside stations the train's path crosses, in order, worked out once for each
-    path."""
+    path and again once track changes, as a station may have been built on it."""
     kept = train.path_passes
-    if kept is not None and kept[0] is train.path:
-        return kept[1]
+    version = network.constructions.railway_version
+    if kept is not None and kept[0] is train.path and kept[1] == version:
+        return kept[2]
     path = train.path
     places = network.ends(train)
     grid = network.constructions.tile_map.grid
@@ -597,7 +603,7 @@ def passes(network: TrackNetwork, train: Train) -> list[Pass]:
         found.append(
             Pass(cell, places[first], places[last], rounded(path[first]), rounded(path[last]))
         )
-    train.path_passes = (path, found)
+    train.path_passes = (path, version, found)
     return found
 
 
@@ -861,7 +867,7 @@ class Signals:
         )
         if end is None:
             return None
-        middle = self.blocks.middles[crossing.cell]
+        middle = self.blocks.middle(crossing.cell)
         theirs = start + self._to_middle(entry, exit_, middle) * (end - start)
         # Measured at the cell's edge the two ways share, as on the cells they share beyond it,
         # so that of two trains level there each judges the same one ahead.

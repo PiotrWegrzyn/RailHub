@@ -50,6 +50,9 @@ def draw_preview_body(preview: StationPreview, counted: bool = True) -> None:
         _heading(mark, name)
         imgui.push_style_var(imgui.StyleVar_.alpha.value, faded)
         goods_inline(goods, none)
+        if mark == SUPPLY_MARK and preview.later:
+            imgui.text_disabled("Later, once the works have used up their stocks")
+            goods_inline(preview.later, least=0.0)
         imgui.pop_style_var()
         imgui.spacing()
     colored(BRASS, "Hands goods out to")

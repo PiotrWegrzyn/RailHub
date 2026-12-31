@@ -1,7 +1,8 @@
 """Planning track between two cells, the way a player lays it: the cheapest route that turns no
 more than MAX_TURN_DEG in any cell, bridging rivers and lakes and tunnelling through mountains,
 and keeping to empty land where it can: each building that would have to move out of its way
-costs BUILDING_COST and more for the room it takes (SPACE_COST), so track goes round farms and
+costs as many cells of track as its price would lay, and at least BUILDING_COST and more for the
+room it takes (SPACE_COST), so track goes round farms and
 works rather than through them.
 
 Track leaves a cell through the middle of an edge, into the cell next to it, or through a corner,
@@ -41,6 +42,7 @@ from railroads.sim.demolition import (
     clearing,
     clearing_price,
     leaving_price,
+    moving_price,
     remove_added,
     station_site,
     station_site_price,
@@ -48,7 +50,7 @@ from railroads.sim.demolition import (
 from railroads.sim.facilities import LEVEL as FACILITY_LEVEL
 from railroads.sim.facilities import PLACED
 from railroads.sim.facilities import REACH as FACILITY_REACH
-from railroads.sim.finance import track_price
+from railroads.sim.finance import TRACK_PRICE, track_price
 from railroads.sim.grids import Cell, Grid
 from railroads.sim.growth import Growth
 from railroads.sim.ownership import Owners
@@ -57,8 +59,9 @@ from railroads.sim.steps import Steps, finish
 from railroads.sim.tilemap import Relief, Terrain, Tile
 from railroads.sim.track_rules import BRIDGES, Bridge, TrackBed, carries, track_rules_for
 
-# How much each building that must move aside adds to a cell's cost, against a cell of new
-# track on open flat land, and how much more for each unit of room it takes.
+# The least each building that must move aside adds to a cell's cost, against a cell of new
+# track on open flat land, and how much more for each unit of room it takes; one dearer to move
+# adds as many cells of track as its price would lay.
 BUILDING_COST = 2.5
 SPACE_COST = 0.5
 # How far beyond the straight line between the ends a route may wander, in cells.
@@ -125,8 +128,8 @@ def _bed_on(tile: Tile) -> TrackBed | None:
 
 def _ground_of(tile: Tile) -> _Ground:
     """The bed track takes in a cell of this tile, the beds it could take as bits, and what new
-    track costs a unit of length there, None where none can go. It hangs on the tile's terrain
-    and relief alone."""
+    track costs a unit of length there, None where none can go. It hangs on the tile's terrain,
+    relief and minor river alone."""
     bed = _bed_on(tile)
     takes = sum(1 << other for other in TrackBed if track_rules_for(tile, other).can_build)
     buildable = bed is not None and takes >> bed & 1
@@ -134,8 +137,9 @@ def _ground_of(tile: Tile) -> _Ground:
     return bed, takes, factor
 
 
-# _ground_of by the terrain and relief of the tile, as numbered in a TileMap.
-_GROUNDS: dict[tuple[int, int], _Ground] = {}
+# _ground_of by the terrain and relief of the tile, as numbered in a TileMap, and whether a minor
+# river runs through it.
+_GROUNDS: dict[tuple[int, int, bool], _Ground] = {}
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,10 +177,13 @@ def plan_route(
     electric: bool = False,
     maglev: bool = False,
     bridging: Bridging = ANY_BRIDGE,
+    anger: int = 0,
 ) -> Route | None:
     """The cheapest track of this width, electric, maglev or neither, from `start` to `end`,
-    bridging as asked, or None if there is no way."""
-    return finish(plan_route_steps(constructions, start, end, width, electric, maglev, bridging))
+    bridging as asked while the company's anger is `anger`, or None if there is no way."""
+    return finish(
+        plan_route_steps(constructions, start, end, width, electric, maglev, bridging, anger)
+    )
 
 
 def plan_route_steps(
@@ -187,13 +194,14 @@ def plan_route_steps(
     electric: bool = False,
     maglev: bool = False,
     bridging: Bridging = ANY_BRIDGE,
+    anger: int = 0,
 ) -> Steps[Route | None]:
     """plan_route in steps of about PLAN_STEP cells searched, which a caller can spread over
     frames; the constructions mustn't change between them."""
     if start == end:
         return None
     electric = electric and not maglev
-    planner = _Planner(constructions, start, end, width, electric, maglev, bridging)
+    planner = _Planner(constructions, start, end, width, electric, maglev, bridging, anger)
     route = yield from planner.plan()
     if route is None or not route.pieces:
         return route
@@ -204,7 +212,9 @@ def plan_route_steps(
     start, end = start_side or start, end_side or end
     if start == end:
         return route
-    into = yield from _Planner(constructions, start, end, width, electric, maglev, bridging).plan()
+    into = yield from _Planner(
+        constructions, start, end, width, electric, maglev, bridging, anger
+    ).plan()
     return route if into is None else into
 
 
@@ -559,6 +569,7 @@ class _Planner:
     electric: bool
     maglev: bool
     bridging: Bridging = field(default_factory=Bridging)
+    anger: int = 0
     _costs: dict[Cell, float | None] = field(default_factory=dict, init=False)
     _reach: float = field(default=0.0, init=False)
     _centers: tuple[tuple[float, float], tuple[float, float]] = field(init=False)
@@ -600,18 +611,50 @@ class _Planner:
             self._ways_out = _station_ways(constructions, self.start)
         if _is_station(constructions, self.end):
             self._ways_in = _station_ways(constructions, self.end)
-        seeds: list[int | None] = [*self._ways_out] if start_station else [*self._joins(self.start)]
+        seeds, joins = self._ends_joined()
         along = {
             point
             for piece in constructions.track_at(self.start)
             for point in piece.ends
             if point not in seeds
         }
-        joins = [] if _is_station(constructions, self.end) else self._joins(self.end)
         route = yield from self._search([*(seeds or [None]), *sorted(along)], joins, along)
         if route is None and (joins or (seeds and not start_station)):
             route = yield from self._search([*self._ways_out] or [None], [], set())
         return route
+
+    def _ends_joined(self) -> tuple[list[int], list[int]]:
+        """The points the route may start from and those it may lead out by. A station both its ends
+        could join is left to one of them, unless they come to it from opposite sides: one it
+        starts or ends at to that end, and one beside both to its end where its start joins
+        something else too, or else to its start."""
+        constructions, start, end = self.constructions, self.start, self.end
+        grid = constructions.tile_map.grid
+        from_station, to_station = (
+            _is_station(constructions, start),
+            _is_station(constructions, end),
+        )
+        seeds = [*self._ways_out] if from_station else self._joins(start)
+        joins = [] if to_station else self._joins(end)
+        if from_station:
+            return seeds, [point for point in joins if grid.track_exit(end, point)[0] != start]
+        if to_station:
+            return [point for point in seeds if grid.track_exit(start, point)[0] != end], joins
+        half = self._geometry.points // 2
+        for out in [*joins]:
+            beyond, side = grid.track_exit(end, out)
+            beside = next(
+                (point for point in seeds if grid.track_exit(start, point)[0] == beyond), None
+            )
+            if beside is None or not _is_station(constructions, beyond):
+                continue
+            if grid.track_exit(start, beside)[1] == (side + half) % (2 * half):
+                continue
+            if len(seeds) > 1:
+                seeds.remove(beside)
+            else:
+                joins.remove(out)
+        return seeds, joins
 
     def _search(
         self, seeds: list[int | None], joins: list[int], along: set[int]
@@ -770,7 +813,11 @@ class _Planner:
             cell = self._cell(index)
             tile_map = self.constructions.tile_map
             if tile_map.grid.contains(*cell) and not tile_map.is_locked(cell):
-                land = (int(tile_map.terrain[cell]), int(tile_map.relief[cell]))
+                land = (
+                    int(tile_map.terrain[cell]),
+                    int(tile_map.relief[cell]),
+                    bool(tile_map.stream[cell]),
+                )
                 ground = _GROUNDS.get(land)
                 if ground is None:
                     ground = _GROUNDS[land] = _ground_of(tile_map.tile(cell))
@@ -794,9 +841,15 @@ class _Planner:
                 if leaving is None:
                     self._costs[cell] = None
                 else:
-                    moves = sum(BUILDING_COST + SPACE_COST * b.space for b in leaving)
+                    moves = sum(self._moving_cost(building) for building in leaving)
                     self._costs[cell] = factor + moves
         return self._costs[cell]
+
+    def _moving_cost(self, building: Building) -> float:
+        """What moving a building aside costs the planner: its price in cells of new track, and at
+        least BUILDING_COST and more for the room it takes."""
+        price = moving_price(building.kind, self.anger) or 0.0
+        return max(price / TRACK_PRICE, BUILDING_COST + SPACE_COST * building.space)
 
     def _enterable(self, cell: Cell) -> bool:
         if _is_station(self.constructions, cell):
@@ -894,12 +947,18 @@ class _Planner:
             pieces.append(piece)
         turns: dict[Cell, tuple[int, int]] = {}
         grid = constructions.tile_map.grid
-        for piece in {pieces[0], pieces[-1]} if pieces else ():
+        for piece in self._tips(pieces):
             for point in piece.ends:
                 way = _turned_way(constructions, piece.cell, point)
                 if way is not None:
-                    turns[grid.track_exit(piece.cell, point)[0]] = way
+                    turns.setdefault(grid.track_exit(piece.cell, point)[0], way)
         return Route([cell for cell, _, _ in steps], pieces, cost, replaces, turns)
+
+    def _tips(self, pieces: list[Track]) -> list[Track]:
+        """The first and the last piece, the one that has its say first where both could turn one
+        station."""
+        first, last = pieces[:1], pieces[-1:]
+        return last + first if _is_station(self.constructions, self.end) else first + last
 
     def _piece(self, cell: Cell, ends: tuple[int, int], bed: TrackBed) -> Track:
         """New track of the route's kind in a cell, on its bridge over water."""
@@ -959,6 +1018,15 @@ def _leads_on(constructions: Constructions, cell: Cell, point: int) -> bool:
     if _is_station(constructions, beyond):
         return entry in constructions.station_ends(beyond)
     return any(entry in piece.ends for piece in constructions.track_at(beyond))
+
+
+def cuts_track(constructions: Constructions, cell: Cell, ends: tuple[int, int]) -> bool:
+    """Whether a station or an engine shed put up in the cell, its track running straight
+    between `ends`, would cut the track there: some of it runs on by another point."""
+    return any(
+        _leads_on(constructions, cell, point)
+        for point in constructions.track_points_at(cell) - set(ends)
+    )
 
 
 def _can_turn(constructions: Constructions, cell: Cell) -> bool:

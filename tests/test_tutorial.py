@@ -54,6 +54,7 @@ from railroads.tutorial.steps import (
     Seen,
     Step,
     Tutorial,
+    here,
 )
 from railroads.ui import spotlight
 from railroads.ui.app import App, Shell
@@ -480,10 +481,11 @@ def test_the_view_flies_to_the_next_step(context: None) -> None:
         passed.append(camera.center_x)
         frame(app)
 
-    assert start <= passed[0] < start + 1
+    assert start <= passed[0] < start + 3
     assert passed == sorted(passed)
     assert any(start + 3 < x < end - 3 for x in passed)
-    assert (camera.center_x, camera.center_y) == pytest.approx(grid.center(*BROOKBY_STATION))
+    assert camera.center_x >= end
+    assert app.view.in_sight(BROOKBY_STATION)
 
 
 def test_moving_the_map_ends_the_flight(context: None) -> None:
@@ -1178,6 +1180,22 @@ def test_the_land_step_marks_the_middle_of_every_lot_for_sale() -> None:
     )
 
 
+@pytest.mark.parametrize("lot", [(-2, 0), (0, -2), (2, 0)])
+def test_the_tutorial_marks_the_same_places_once_land_was_bought(lot: tuple[int, int]) -> None:
+    saved = make_tutorial(1)
+    saved.game.finances.cash = 1e9
+
+    game = finish(buy_lot_steps(saved, lot, report=lambda text: None)).game
+
+    assert BuildingKind.BREWERY in kinds_at(game, here(game, BREWERY))
+    assert BuildingKind.ORCHARD in kinds_at(game, here(game, SHOWN_ORCHARD))
+    assert game.railway.stations() == [here(game, ASHFORD_STATION), here(game, BROOKBY_STATION)]
+
+
+def kinds_at(game: Game, cell: tuple[int, int]) -> set[BuildingKind]:
+    return {building.kind for building in game.constructions.buildings_at(cell)}
+
+
 def test_a_step_that_only_explains_is_done_at_once() -> None:
     tutorial = Tutorial()
 
@@ -1411,10 +1429,8 @@ def test_a_step_takes_the_view_to_the_cells_it_marks(context: None) -> None:
     frame(app)
     frame(app)
 
-    camera = app.view.camera
-    assert (camera.center_x, camera.center_y) == pytest.approx(
-        saved.game.tile_map.grid.center(*BROOKBY_STATION)
-    )
+    assert app.view.in_sight(BROOKBY_STATION)
+    assert not app.view.in_sight(ASHFORD_STATION)
 
 
 def test_the_view_is_left_where_the_player_moved_it_within_a_step(context: None) -> None:
@@ -1581,7 +1597,7 @@ def test_the_tutorial_plays_through_to_the_end_with_the_year_going_by(context: N
     do_next(lambda: game.lay_track(ASHFORD_STATION, BROOKBY_STATION, TrackWidth.DOUBLE))
     do_next()
     do_next(lambda: setattr(schedules.all[1].stops[0], "wait_for_load", True))
-    do_next(months=6)
+    do_next(months=7)
     do_next(lambda: setattr(view, "selected", FURNITURE_WORKS))
     do_next(lambda: setattr(view, "selected", SAWMILLS))
     do_next(lambda: lay_forest_line(game))

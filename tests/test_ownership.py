@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -7,6 +9,7 @@ from railroads.sim.goods import MAKES, Good, Need
 from railroads.sim.growth import Growth
 from railroads.sim.ladders import FACTORIES, FARMS_CROWDED_OUT, GrowthRule
 from railroads.sim.ledger import _Books
+from railroads.sim.move import Move
 from railroads.sim.ownership import (
     HOLD_MONTHS,
     LOT,
@@ -135,8 +138,8 @@ def test_a_station_hands_out_the_players_part_of_their_farm_and_earns_its_freigh
     assert growth.last_trade.handed[(6, 20)][Good.WHEAT] == pytest.approx(
         WHEAT_A_MONTH * shares / SHARES
     )
-    assert growth.railway.finances.month["owned buildings"] > 0
-    assert growth.railway.finances.month["cargo"] > 0
+    assert growth.railway.finances.so_far()["owned buildings"] > 0
+    assert growth.railway.finances.so_far()["cargo"] > 0
 
 
 def test_a_controlled_farm_reserving_its_goods_keeps_the_players_part_at_the_station() -> None:
@@ -149,7 +152,7 @@ def test_a_controlled_farm_reserving_its_goods_keeps_the_players_part_at_the_sta
     assert problem is None
     assert growth.last_trade.handed[(6, 20)].get(Good.WHEAT, 0.0) == 0.0
     assert goods.reserved[Good.WHEAT] == pytest.approx(WHEAT_A_MONTH)
-    assert growth.railway.finances.month["owned buildings"] > 0
+    assert growth.railway.finances.so_far()["owned buildings"] > 0
 
 
 def test_only_a_controlled_building_can_reserve_its_goods() -> None:
@@ -243,9 +246,9 @@ def test_the_players_farm_sells_its_goods_at_the_market_price_as_they_enter_the_
 
     growth.trade_goods()
 
-    sold = growth.railway.finances.month["owned buildings"]
+    sold = growth.railway.finances.so_far()["owned buildings"]
     assert sold == pytest.approx(WHEAT_A_MONTH * growth.railway.market_price(Good.WHEAT))
-    assert growth.railway.finances.month.get("cargo", 0.0) == 0.0
+    assert growth.railway.finances.so_far().get("cargo", 0.0) == 0.0
 
 
 @pytest.mark.parametrize("reserved", [False, True])
@@ -358,3 +361,32 @@ def test_no_farm_takes_limestone_before_the_ore_and_stone_demand_tile_opens_it()
     needs = needs_of(BuildingKind.FARM, 1812)
 
     assert Need.LIMESTONE not in needs
+
+
+def test_selling_old_shares_keeps_those_bought_lately_held_back_when_a_building_goes() -> None:
+    growth = grown(((5, 5), BuildingKind.BAKERY), ((5, 5), BuildingKind.BAKERY))
+    growth.railway.finances.cash = 1e9
+    owners = growth.owners
+    owners.buy((5, 5), BuildingKind.BAKERY, 600)
+    growth._months += HOLD_MONTHS
+    owners.sell((5, 5), BuildingKind.BAKERY, 600)
+    owners.buy((5, 5), BuildingKind.BAKERY, 600)
+
+    owners.lose((5, 5), BuildingKind.BAKERY, 1)
+
+    assert int(owners.shares(BuildingKind.BAKERY)[5, 5]) == 600
+    assert owners.sellable((5, 5), BuildingKind.BAKERY) == 0
+
+
+def test_shares_bought_lately_stay_held_back_once_land_is_bought() -> None:
+    growth = satisfied(grown(((5, 5), BuildingKind.FARM)))
+    growth.owners.buy((5, 5), BuildingKind.FARM)
+    grid = growth.grid
+    move = Move(grid, replace(grid, rows=grid.rows + 2, cols=grid.cols + 3), 2, 3)
+    wider = Growth(Constructions(flat_map(grid=move.new)), QUIET)
+    wider.build(Building((7, 8), BuildingKind.FARM))
+
+    wider.owners.take_moved(growth.owners, move)
+
+    assert int(wider.owners.shares(BuildingKind.FARM)[7, 8]) == LOT
+    assert wider.owners.sellable((7, 8), BuildingKind.FARM) == 0
