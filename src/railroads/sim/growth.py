@@ -107,6 +107,7 @@ from railroads.sim.ladders import (
     GROWTH,
     LADDERS,
     MILITARY,
+    OF_THE_LAND,
     PASSENGERS_PER_POINT,
     TOWNS,
     GrowthRule,
@@ -382,7 +383,7 @@ class Growth:
         # How many buildings of any kind stand in each cell.
         self._occupied = sum(self._counts.values(), start=np.zeros(grid.shape, dtype=np.int64))
         self.towns = Towns(grid, tile_map.terrain == Terrain.RIVER)
-        self.towns.settle(self.sending())
+        self.towns.settle(self.sending(), self.sending(of_the_land=False))
         # The cells last month's trade was worked out on.
         self._traded = np.zeros(0, dtype=np.intp)
         # Every cell's neighbourhood: the cells up to NEIGHBOURHOOD_STEPS away.
@@ -475,6 +476,7 @@ class Growth:
         self.__dict__.update(state)
         self._rings = around(self._grid, NEIGHBOURHOOD_STEPS)
         self._built = {kind: int(count.sum()) for kind, count in self._counts.items()}
+        self.towns.founding = self.sending(of_the_land=False)
         self._follow_channels()
         self._stack()
         self._reckon_everywhere()
@@ -934,10 +936,13 @@ class Growth:
                     total += value * count
         return total
 
-    def sending(self) -> FloatArray:
-        """The passengers each cell's buildings send a month."""
+    def sending(self, of_the_land: bool = True) -> FloatArray:
+        """The passengers each cell's buildings send a month, with or without those of the land's
+        own (railroads.sim.ladders OF_THE_LAND)."""
         total = np.zeros(self._grid.shape, dtype=np.float64)
         for kind, count in self._counts.items():
+            if kind in OF_THE_LAND and not of_the_land:
+                continue
             per = sum(
                 PASSENGERS_PER_POINT.get(given, 0) * value
                 for given, value in gives(kind, self.rule.points)
@@ -1683,7 +1688,7 @@ class Growth:
         sends = sum(PASSENGERS_PER_POINT.get(kind_of, 0) * each for kind_of, each in given)
         sends *= how_many
         if sends:
-            self.towns.add(cell, float(sends))
+            self.towns.add(cell, float(sends), kind in OF_THE_LAND)
         here = cell[0] * self._grid.cols + cell[1]
         size = self._grid.rows * self._grid.cols
         reached = self._rings.index[:, here]

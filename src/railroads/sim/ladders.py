@@ -27,7 +27,7 @@ from types import MappingProxyType
 
 from railroads.sim.constructions import MERGED, PORT_KINDS, BuildingKind
 from railroads.sim.forests import FORESTS, ForestRule
-from railroads.sim.goods import POTATO_YEAR, merged_works, merging
+from railroads.sim.goods import POTATO_YEAR, RECIPES, merged_works, merging
 from railroads.sim.ladder_types import Ladder, Merge, Rise, TownLevel
 from railroads.sim.points import Points
 from railroads.sim.surroundings import Land
@@ -252,6 +252,15 @@ ALSO_GIVES: Mapping[BuildingKind, Mapping[Points, int]] = MappingProxyType(
             if kind in POINTS
         },
     }
+)
+
+
+# What grows on the land or is dug from it, making its goods from nothing: fields, groves, herds,
+# woods, fisheries, mines, pits, quarries and wells. It makes no town (railroads.sim.towns).
+OF_THE_LAND = frozenset(
+    kind
+    for kind, (points, _) in POINTS.items()
+    if points in (Points.FOOD, Points.TIMBER, Points.ORE, Points.OIL) and kind not in RECIPES
 )
 
 

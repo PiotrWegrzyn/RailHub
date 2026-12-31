@@ -81,11 +81,16 @@ WINDOW_SIZE = (860.0, 600.0)
 
 TOWNS_HELP = (
     (
-        "Every place sending passengers belongs to a town, shown in its own colour on the Towns lens"
-        " above the minimap. When a building goes up, it and every building next to it take the"
-        " colour sending the most passengers among them; a building with no coloured neighbour"
-        " starts a new town. Any other town with a building there joins that colour whole, so towns"
-        " that grow into each other merge and two towns never touch."
+        "Homes, shops, works, churches and the like make towns, each shown in its own colour on the"
+        " Towns lens above the minimap. When one goes up, it and every one next to it take the"
+        " colour sending the most passengers among them; one with no coloured neighbour starts a"
+        " new town. Any other town with a building there joins that colour whole, so towns that"
+        " grow into each other merge."
+    ),
+    (
+        "Fields, orchards, herds, woods, mines, wells and fisheries never join two towns. Right"
+        " beside a town they belong to it, further off to none, and a station among them alone has"
+        " no town: its passengers and mail travel to any other station."
     ),
     (
         "A station takes the colour of the town around it when it is built and again every year;"
