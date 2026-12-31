@@ -891,7 +891,7 @@ window (H) lists the same.
 | Piano factory (1820) | 5 luxury goods | 30 planks, 10 castings (from 1800), 10 fibre, 3 chemicals (from era 3) | 1.634 building materials |
 | Chocolate factory (1830) | 1 luxury goods | 2.2 cocoa, 1.1 refined sugar (from 1800), 1.1 milk | 0.2006 building materials |
 | Gun factory (era 2) | 60 guns | 32.4 steel (from era 2), 16.2 planks | 2.838 building materials |
-| Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 100 fuel (from era 2) | 304.9 building materials |
+| Tank factory (era 5) | 12 tanks | 72 steel (from era 2), 100 fuel (from era 2) | 40.85 building materials |
 | Aircraft factory (era 7) | 1 planes | 2,000 steel (from era 2), 150 copper (from era 4), 100 fuel (from era 2), 150 chemicals (from era 3), 200 plastics (from era 6), 1,000 castings (from 1800), 250 machinery (from era 3), 50 appliances (from era 6), 200 electronics (from era 6) | 680.6 building materials |
 | Steel mill (era 2) | 30 steel | 37.5 iron ore (from era 2), 75 coal (from 1700), 75 gas (from oil and fuel demand 13) | 2.066 building materials |
 | Shipyard | 20 goods | 10.8 steel (from era 2), 5.4 planks | 0.9938 building materials |
@@ -939,8 +939,8 @@ window (H) lists the same.
 | Mega dairy | 612.5 dairy products | 404.2 milk | 87.5 chemicals (from era 3), 7.528 building materials |
 | Big gun factory (era 2) | 210 guns | 113.4 steel (from era 2), 56.7 planks | 9.932 building materials |
 | Mega gun factory (era 2) | 525 guns | 283.5 steel (from era 2), 141.8 planks | 24.83 building materials |
-| Big tank factory (era 5) | 42 tanks | 252 steel (from era 2), 350 fuel (from era 2) | 1,067 building materials |
-| Mega tank factory (era 5) | 105 tanks | 630 steel (from era 2), 875 fuel (from era 2) | 2,668 building materials |
+| Big tank factory (era 5) | 42 tanks | 252 steel (from era 2), 350 fuel (from era 2) | 143 building materials |
+| Mega tank factory (era 5) | 105 tanks | 630 steel (from era 2), 875 fuel (from era 2) | 357.5 building materials |
 | Big aircraft factory (era 7) | 3.5 planes | 7,000 steel (from era 2), 525 copper (from era 4), 350 fuel (from era 2), 525 chemicals (from era 3), 700 plastics (from era 6), 3,500 castings (from 1800), 875 machinery (from era 3), 175 appliances (from era 6), 700 electronics (from era 6) | 2,382 building materials |
 | Mega aircraft factory (era 7) | 8.75 planes | 1.75e+04 steel (from era 2), 1,312 copper (from era 4), 875 fuel (from era 2), 1,312 chemicals (from era 3), 1,750 plastics (from era 6), 8,750 castings (from 1800), 2,188 machinery (from era 3), 437.5 appliances (from era 6), 1,750 electronics (from era 6) | 5,955 building materials |
 | Big cannery (1810) | 700 cans | 210 fruit, 70 steel (from era 2) | 8.96 building materials |
@@ -1066,7 +1066,7 @@ newspapers are never drawn.
 | Common | $5,010 | wheat 143.1, logs 52.74, potatoes 45.55, rice 100.2, chickens 45.55, milk 28.63, apples 28.63, bananas 28.63, dates 16.98, oranges 28.63, sugar 27.83, fish 21.32, sand 77.08, soybeans 45.55, maize 100.2, tofu 28.63, bricks 6.549, meat 21.32, dairy products 16.98, planks 45.55, wood chips 37.11, coal 77.08, gas 43.57, clay 77.08, limestone 77.08, miso 28.63, cement 6.423, steel 2.505 |
 | Rare | $20,040 | refined sugar 182.2, sausages 44.53, fertiliser 174.3, barrels 67.93, salt 182.2, iron ore 182.2, cans 114.5, wool 67.93, grapes 67.93, fuel 97.76, soy sauce 67.93, hops 52.74, glass 42.19, paper 32.85, juice 67.93, oil 111.3, cotton 70.32, flax 52.74, chemicals 42.64, leather 44.53, stove tiles 27.45, copper 29.91, wax 27.45, castings 11.79, incense 44.53, steel 10.02 |
 | Epic | $40,080 | rubber 160.3, tea 222.7, plastics 140.6, coffee 364.4, furniture 21.09, beer 135.9, porcelain 54.9, clothes 135.9, sake 135.9, shoes 89.07, electronics 28.63, goods 72.87, vodka 135.9, tools 58.09, wine 62.14, guns 85.28, machinery 8.528, appliances 18.22, luxury goods 6.68, steel 20.04 |
-| Legendary | $83,500 | gold 13.92, diamonds 6.68, cars 2.037, tanks 0.1, planes 0.005487 |
+| Legendary | $83,500 | gold 13.92, diamonds 6.68, cars 2.037, tanks 0.835, planes 0.005487 |
 <!-- end table -->
 
 A port the player controls can ship goods to another port they control: an ordinary port one
@@ -1799,7 +1799,7 @@ demand screen, the Reports window and what buildings' shares cost show the marke
 | $11-20 | clay 13, coal 13, limestone 13, sand 13, logs 19 |
 | $21-40 | chickens 22, coffee 22, iron ore 22, planks 22, potatoes 22, refined sugar 22, salt 22, soybeans 22, fertiliser 23, gas 23, wood chips 27, apples 35, bananas 35, cans 35, cocoa 35, eggs 35, milk 35, miso 35, oranges 35, tofu 35, oil 36, sugar 36, tea 36 |
 | $41-200 | fuel 41, fish 47, meat 47, rubber 50, cotton 57, plastics 57, barrels 59, beer 59, clothes 59, dairy products 59, dates 59, grapes 59, juice 59, newspapers 59, sake 59, sheep 59, soy sauce 59, vodka 59, wool 59, flax 76, hops 76, cola 90, dried fish 90, incense 90, leather 90, sausages 90, shoes 90, chemicals 94, guns 94, glass 95, honey 95, pigs 95, pots 95, goods 110, paper 122, wine 129, copper 134, tools 138, furs 146, porcelain 146, silk 146, stove tiles 146, wax 146, bricks 153, cement 156 |
-| over $200 | electronics 280, castings 340, silver 340, furniture 380, steel 400, appliances 440, cattle 480, machinery 940, gold 1,200, luxury goods 1,200, diamonds 2,500, cars 8,200, tanks 1.67e+05, planes 3.043e+06 |
+| over $200 | electronics 280, castings 340, silver 340, furniture 380, steel 400, appliances 440, cattle 480, machinery 940, gold 1,200, luxury goods 1,200, diamonds 2,500, cars 8,200, tanks 2e+04, planes 3.043e+06 |
 <!-- end table -->
 
 Cattle's freight counts that they pay twice the usual, as live animals are hard to haul
