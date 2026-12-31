@@ -37,7 +37,7 @@ from railroads.sim.yearly import makes_of, needs_of
 from railroads.ui import kit
 from railroads.ui.biomes import biome_of
 from railroads.ui.build_menu import reach_border
-from railroads.ui.hex_rows import mood_text, recently_described
+from railroads.ui.hex_rows import recently_described, satisfied_text
 from railroads.ui.iso_camera import PIXEL_CELL_WIDTH, ZOOM_CELL_WIDTHS, IsoCamera, Vec2
 from railroads.ui.minimap import MinimapLayout
 from railroads.ui.ornate import hover_card
@@ -623,7 +623,7 @@ def draw_hovered_buildings(
                 building_name(BuildingKind(row.name), times_over(row.name, row.count))
                 if row.satisfaction in MOODS:
                     imgui.same_line(0, 8)
-                    colored(MOODS[row.satisfaction], mood_text(row))
+                    colored(MOODS[row.satisfaction], satisfied_text(row))
                 for goods, label in (
                     ([*row.makes, *([(Need.WORK, 0.0)] if row.work else [])], "makes"),
                     (row.needs, "needs"),

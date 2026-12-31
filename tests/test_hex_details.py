@@ -34,6 +34,7 @@ from railroads.ui.hex_rows import (
     recipe_formulas,
     recipe_rows,
     result_lines,
+    satisfied_text,
     sell_lots,
     share_lines,
 )
@@ -135,14 +136,23 @@ def test_a_factory_without_planks_makes_none_of_the_most_it_could() -> None:
     assert details.buildings[0].gave == [Flow(Good.GOODS, 0.0, 10.0)]
 
 
-def test_a_building_shows_its_mood_with_its_satisfaction_as_a_percentage() -> None:
+def test_a_building_shows_how_satisfied_it_is_as_a_percentage() -> None:
     row = BuildingRow("house", 1, [], [], [], [], [], [], "thriving", percent=1.22)
     quiet = BuildingRow("house", 1, [], [], [], [], [], [], "-")
 
     text, none = mood_text(row), mood_text(quiet)
 
-    assert text == "thriving 122%"
+    assert text == "122%"
     assert none == "-"
+
+
+def test_a_building_told_of_without_a_bar_says_what_its_share_is_of() -> None:
+    row = BuildingRow("hotel", 1, [], [], [], [], [], [], "short", percent=0.05)
+    quiet = BuildingRow("hotel", 1, [], [], [], [], [], [], "-")
+
+    texts = [satisfied_text(row), satisfied_text(quiet)]
+
+    assert texts == ["5% satisfied", "-"]
 
 
 def traded_growth() -> Growth:
