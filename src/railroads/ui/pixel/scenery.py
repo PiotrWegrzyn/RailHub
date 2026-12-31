@@ -1779,7 +1779,8 @@ def _placed_off_track(
     the road round it (OUT_MOST) or than where it was wanted, and not crowded (CROWD_MOST). One
     that still hides track it does not stand before there is drawn under it, unless it stands
     before all the track it hides where it was wanted, as a skyscraper rising high before the
-    track behind it: then it stays there, and hides it."""
+    track behind it: then it stays there, and hides it. One filling its cell that stands before all
+    the track it hides never moves, as it would only slide over its own fence."""
     grid = tile_map.grid
     cx, cy = projection.to_pixels(*grid.center(*cell))
     middle = np.array([cx - np.rint(cx), cy - np.rint(cy)])
@@ -1820,6 +1821,10 @@ def _placed_off_track(
     for n, foot in zip(order, feet, strict=True):
         index, dx, dy, sixths = wanted[n]
         mask, anchor = masks[index], sheet.anchors[index]
+        if sixths == CELL_SPACE and not drawn_under(mask, anchor, dx, dy):
+            placed[n] = (dx, dy, False)
+            _stamp(crowded, mask, anchor, half, dx, dy)
+            continue
         hidden = _covering(track, mask, anchor, half, (sx, sy))
         crowding = _covering(crowded, mask, anchor, half, (sx, sy))
         # What stands on the ground at its ends and at its front stands on as much of it at its
