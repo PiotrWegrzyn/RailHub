@@ -98,6 +98,7 @@ from railroads.ui.train_table import (
     ICON_BOX,
     ROW_HEIGHT,
     TrainTable,
+    counts_width,
     draw_cargo_counts,
     engine_icon,
     gathering_tip,
@@ -126,7 +127,7 @@ from railroads.words import dollars, plural, share_of, tonnes_text
 # the least it leaves the chosen train beside it.
 LIST_SHARE = 0.55
 # The share of the window the list of schedules takes, leaving the stop cards more room.
-SCHEDULES_SHARE = 0.38
+SCHEDULES_SHARE = 0.39
 LEAST_LIST = 420.0
 LEAST_TRAIN = 700.0
 # How wide the bar between the table and the chosen train is, which drags the split.
@@ -467,13 +468,14 @@ class TrainsWindow:
             imgui.TableColumnFlags_.width_stretch.value,
             imgui.TableColumnFlags_.width_fixed.value,
         )
-        imgui.table_setup_column("Schedule", stretch, 1.2)
-        imgui.table_setup_column("Carries", stretch, 1.0)
-        imgui.table_setup_column("Trains", fixed, 52.0)
-        imgui.table_setup_column("Stops", fixed, 44.0)
-        imgui.table_setup_column("Last rounds", fixed, 90.0)
+        carried = [carries(schedule, most=3) for schedule in schedules.all]
+        imgui.table_setup_column("Schedule", stretch)
+        imgui.table_setup_column("Carries", fixed, counts_width(carried))
+        imgui.table_setup_column("Trains", fixed, 40.0)
+        imgui.table_setup_column("Stops", fixed, 36.0)
+        imgui.table_setup_column("Last rounds", fixed, 78.0)
         imgui.table_headers_row()
-        for schedule in schedules.all:
+        for schedule, cars in zip(schedules.all, carried, strict=True):
             trains = members.get(schedule.name, [])
             if not trains:
                 schedules.settle(schedule)
@@ -489,15 +491,20 @@ class TrainsWindow:
             spot(f"schedule:{schedule.name}")
             imgui.same_line(0, 0)
             imgui.set_cursor_pos_y(top + (ROW_HEIGHT - imgui.get_text_line_height()) / 2)
+            warning = f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  " if schedule.problem else ""
+            shown = kit.shortened(f"{warning}{title}", imgui.get_content_region_avail().x)
             if schedule.problem:
-                colored(GONE, f"{fa.ICON_FA_EXCLAMATION_TRIANGLE}  {title}")
-                tip(schedule.problem)
+                colored(GONE, shown)
             elif schedule is chosen:
-                colored(BRASS, title)
+                colored(BRASS, shown)
             else:
-                imgui.text(title)
+                imgui.text(shown)
+            whole = shown == f"{warning}{title}"
+            told = [*([] if whole else [title]), *([schedule.problem] if schedule.problem else [])]
+            if told:
+                tip("\n".join(told))
             imgui.table_next_column()
-            draw_cargo_counts(carries(schedule, most=3), "taken on over its round")
+            draw_cargo_counts(cars, "taken on over its round")
             for number, text in ((2, f"{len(trains)}"), (3, f"{len(schedule.own_stops())}")):
                 imgui.table_set_column_index(number)
                 imgui.set_cursor_pos_y(top + (ROW_HEIGHT - imgui.get_text_line_height()) / 2)
