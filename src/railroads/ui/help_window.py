@@ -481,12 +481,11 @@ class HelpWindow:
 
     def _draw_engines(self) -> None:
         imgui.text_wrapped(ENGINES_NOTE)
-        if not imgui.begin_table("all engines", 9, LIST_TABLE_FLAGS):
+        if not imgui.begin_table("all engines", len(ENGINE_CELLS), LIST_TABLE_FLAGS):
             return
         imgui.table_setup_scroll_freeze(0, 1)
         imgui.table_setup_column("Engine")
-        imgui.table_setup_column("First built")
-        imgui.table_setup_column("For sale from", imgui.TableColumnFlags_.width_stretch.value, 1.2)
+        imgui.table_setup_column("Built")
         imgui.table_setup_column("Speed")
         imgui.table_setup_column("Cars")
         imgui.table_setup_column("Pulls at most")
@@ -508,7 +507,8 @@ class HelpWindow:
                 foot = max(foot, imgui.get_cursor_screen_pos().y)
             right = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x
             imgui.table_set_column_index(0)
-            _draw_across(row.story, (left, foot), right - left)
+            story = f"For sale from {row.opened_by}. {row.story}"
+            _draw_across(story, (left, foot), right - left)
         imgui.end_table()
 
     def _draw_kinds(self) -> None:
@@ -576,10 +576,6 @@ def _draw_built(row: EngineHelp) -> None:
     imgui.text(str(row.engine.year))
 
 
-def _draw_opened_by(row: EngineHelp) -> None:
-    imgui.text_wrapped(row.opened_by.capitalize())
-
-
 def _draw_origins(row: EngineHelp) -> None:
     for name, url in row.origins:
         imgui.text_link_open_url(f"Wikipedia##{row.name} {name}", url)
@@ -619,7 +615,6 @@ def _draw_fuel(row: EngineHelp) -> None:
 ENGINE_CELLS = (
     _draw_engine,
     _draw_built,
-    _draw_opened_by,
     _draw_speed,
     _draw_pulls,
     _draw_tonnes,
