@@ -16,6 +16,7 @@ from railroads.ui.reports_window import (
     books_rows,
     by_total,
     from_nothing,
+    goods_rows,
     period_name,
     price_rows,
     profits,
@@ -187,6 +188,18 @@ def test_the_window_draws_the_books_and_profit_for_each_period(frame: None, leng
     window.draw(made_history(), 1851, 4, 150, finances=months_of_books())
 
     assert window.period == length
+
+
+def test_the_goods_are_listed_by_what_they_earned_with_their_share() -> None:
+    finances = Finances()
+    finances.close_month(1901)
+    finances.earn(100.0, "cargo", Good.WOOL)
+    finances.close_month(1902)
+    finances.earn(300.0, "cargo", Good.COAL)
+
+    rows = goods_rows(finances, [1901, 1902])
+
+    assert rows == [(Good.COAL, [0.0, 300.0], 0.75), (Good.WOOL, [100.0, 0.0], 0.25)]
 
 
 def test_the_worth_chart_has_a_point_at_the_start_of_every_month() -> None:

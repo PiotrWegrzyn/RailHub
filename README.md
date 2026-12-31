@@ -1705,6 +1705,10 @@ the year history starts, 850. The year under way shows as it stands so far. The 
 zoomed and dragged, and double-clicking one fits it again (railroads.sim.stats,
 railroads.ui.reports_window).
 
+The Goods tab lists what each good earned in each of the last five years, the most first, and its
+share of all of it: the freight of what the stations handed out, the fares of passengers and mail,
+and what the player's own buildings sold to the stations (`Finances.by_good`).
+
 ### Building and trains
 
 Each station takes the name of the real town it stands in (`railroads.places`): of the places

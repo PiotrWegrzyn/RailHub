@@ -210,7 +210,7 @@ def _cash_tip(game: Game) -> None:
         )
         imgui.pop_text_wrap_pos()
         imgui.separator()
-    for title, books in (("This month", finances.month), ("Last month", finances.last_month)):
+    for title, books in (("This month", finances.so_far()), ("Last month", finances.last_month)):
         imgui.text(f"{title}: {dollars(sum(books.values()))}")
         for what, amount in sorted(books.items(), key=lambda item: -item[1]):
             colored(GROWN if amount >= 0 else GONE, f"   {dollars(amount)}")

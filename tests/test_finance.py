@@ -17,6 +17,7 @@ from railroads.sim.finance import (
     track_price,
     track_upkeep,
 )
+from railroads.sim.goods import Good
 from railroads.sim.tilemap import Relief, Temperature, Terrain, Tile, Vegetation
 from railroads.sim.track_rules import BRIDGES, Bridge, TrackBed
 from railroads.words import dollars
@@ -38,6 +39,34 @@ def test_the_books_keep_this_month_and_last_by_what_money_was_for() -> None:
     assert finances.cash == pytest.approx(START_CASH - 15_000 + 200 - 100)
     assert finances.last_month == {"stations": -15_000, "cargo": 200}
     assert finances.month == {"station upkeep": -100}
+
+
+def test_the_books_add_up_the_goods_under_what_the_money_was_for() -> None:
+    finances = Finances()
+    finances.earn(200, "cargo", Good.COAL)
+    finances.earn(50, "cargo", Good.WOOL)
+    finances.spend(30, "coal")
+
+    so_far = finances.so_far()
+    finances.close_month(1901)
+
+    assert so_far == {"cargo": 250, "coal": -30}
+    assert finances.last_month == so_far
+
+
+def test_a_good_earns_its_freight_fares_and_sales_in_the_year_they_came() -> None:
+    finances = Finances()
+    finances.close_month(1901)
+    finances.earn(200, "cargo", Good.COAL)
+    finances.earn(70, "owned buildings", Good.COAL)
+    finances.earn(40, "passengers")
+    finances.spend(30, "coal")
+    finances.close_month(1902)
+    finances.earn(5, "cargo", Good.COAL)
+
+    earned = [finances.by_good(year) for year in (1901, 1902)]
+
+    assert earned == [{Good.COAL: 270, Good.PASSENGERS: 40}, {Good.COAL: 5}]
 
 
 def test_spending_past_the_cash_runs_into_debt_but_cannot_be_afforded() -> None:

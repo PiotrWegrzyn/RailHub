@@ -26,7 +26,7 @@ def test_houses_by_a_station_eat_food_the_moment_it_arrives_up_to_a_months_need(
 
     food = needs_of(BuildingKind.HOUSE, growth.year)[Need.FOOD]
     assert railway.station_goods(STATION).brought[Good.BREAD] == pytest.approx(50.0 - 2 * food)
-    assert railway.finances.month["cargo"] > 0
+    assert railway.finances.so_far()["cargo"] > 0
 
 
 def test_food_taken_at_once_is_not_handed_out_again_and_counts_for_the_month() -> None:
@@ -70,7 +70,7 @@ def test_freight_a_station_gathered_is_never_handed_out_at_once() -> None:
     growth.station_trade.hand_out_now(STATION, Good.WHEAT)
 
     assert goods.stockpile[Good.WHEAT] == 30.0
-    assert railway.finances.month["cargo"] == 0.0
+    assert railway.finances.so_far()["cargo"] == 0.0
 
 
 @pytest.mark.parametrize(

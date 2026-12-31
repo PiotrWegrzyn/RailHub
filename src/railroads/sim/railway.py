@@ -839,12 +839,12 @@ class Railway:
         station's facilities."""
         earned = freight_of(good) * amount * self.price_factor(good)
         earned *= self.facility_pay(station, good)
-        self.finances.earn(earned, "cargo")
+        self.finances.earn(earned, "cargo", good)
 
     def sell_own(self, good: Good, amount: float) -> None:
         """Pays the player the market price of what their own buildings brought into a station, as
         the boards price it now: their company sold it, and the railway now carries it."""
-        self.finances.earn(self.market_price(good) * amount, "owned buildings")
+        self.finances.earn(self.market_price(good) * amount, "owned buildings", good)
 
     def new_year(self, year: int) -> None:
         """Turns the boards to a new year: the tiles picked go up, and what that changes is news."""

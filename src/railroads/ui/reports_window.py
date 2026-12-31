@@ -1,6 +1,8 @@
 """The reports window: the company's worth each month against its target (railroads.sim.company),
 the cars delivered each year, stacked by what they carried, the stations
-the player had each year and the population of the whole map (railroads.sim.stats) and what a unit of every tile's goods earns (railroads.sim.tiles).
+the player had each year and the population of the whole map (railroads.sim.stats), what each good
+earned each year (railroads.sim.finance) and what a unit of every tile's goods earns
+(railroads.sim.tiles).
 
 The year under way shows as it stands so far, with today's stations and population.
 """
@@ -36,6 +38,7 @@ from railroads.ui.theme import (
     Rgba,
     colored,
     colour_key,
+    good_icon,
     rgba_u32,
     tip,
     window_size,
@@ -422,6 +425,57 @@ def _draw_worth(goal: Goal) -> None:
     implot.end_plot()
 
 
+def goods_rows(finances: Finances, years: Sequence[int]) -> list[tuple[Good, list[float], float]]:
+    """What each good earned in each of these years and its share of all they brought in, the
+    most first."""
+    books = [finances.by_good(year) for year in years]
+    rows = [(good, [year.get(good, 0.0) for year in books]) for good in set().union(*books)]
+    total = sum(sum(amounts) for _, amounts in rows)
+    return [
+        (good, amounts, sum(amounts) / total)
+        for good, amounts in sorted(rows, key=lambda row: (-sum(row[1]), row[0].value))
+        if sum(amounts) > 0
+    ]
+
+
+def _draw_goods(finances: Finances, year: int) -> None:
+    """A table of what each good earned in the last BOOKS_SHOWN years, this one so far."""
+    imgui.text("What each good earned")
+    imgui.same_line()
+    kit.help_mark(
+        "The freight of all your stations handed out, the fares of passengers and mail, and what "
+        "your own buildings sold to your stations. The share is of all these years together."
+    )
+    years = range(year - BOOKS_SHOWN + 1, year + 1)
+    rows = goods_rows(finances, years)
+    if not rows:
+        imgui.text_disabled("Nothing yet")
+        return
+    if not imgui.begin_table("goods", len(years) + 2, imgui.TableFlags_.row_bg.value):
+        return
+    imgui.table_setup_column("", imgui.TableColumnFlags_.width_stretch.value, 1.6)
+    for _ in range(len(years) + 1):
+        imgui.table_setup_column("", imgui.TableColumnFlags_.width_stretch.value, 1.0)
+    imgui.table_next_row(imgui.TableRowFlags_.headers.value)
+    imgui.table_next_column()
+    for name in (*(str(y) for y in years[:-1]), f"{year} so far", "Share"):
+        imgui.table_next_column()
+        _right_aligned(name, TEXT_DIM)
+    for good, amounts, share in rows:
+        imgui.table_next_row()
+        imgui.table_next_column()
+        good_icon(good, column=True)
+        imgui.same_line(0, 6)
+        imgui.text(good.value.capitalize())
+        for amount in amounts:
+            imgui.table_next_column()
+            if amount:
+                _right_aligned(dollars(amount), TEXT)
+        imgui.table_next_column()
+        _right_aligned(f"{share:.0%}" if share >= 0.01 else "<1%", BRASS)
+    imgui.end_table()
+
+
 def _right_aligned(text: str, colour: Rgba) -> None:
     """Text in a colour against the right edge of its table cell, so amounts line up, clear of
     the table's edge by CELL_MARGIN."""
@@ -570,6 +624,9 @@ class ReportsWindow:
                     "Stations owned", "stations", shown.station_years, shown.stations, "stations"
                 )
                 self._draw_line("Population", "population", shown.years, shown.population, "people")
+                imgui.end_tab_item()
+            if finances is not None and imgui.begin_tab_item("Goods")[0]:
+                _draw_goods(finances, year)
                 imgui.end_tab_item()
             if tiles is not None and imgui.begin_tab_item("Prices")[0]:
                 _draw_prices(tiles, year)

@@ -138,8 +138,8 @@ def test_a_station_hands_out_the_players_part_of_their_farm_and_earns_its_freigh
     assert growth.last_trade.handed[(6, 20)][Good.WHEAT] == pytest.approx(
         WHEAT_A_MONTH * shares / SHARES
     )
-    assert growth.railway.finances.month["owned buildings"] > 0
-    assert growth.railway.finances.month["cargo"] > 0
+    assert growth.railway.finances.so_far()["owned buildings"] > 0
+    assert growth.railway.finances.so_far()["cargo"] > 0
 
 
 def test_a_controlled_farm_reserving_its_goods_keeps_the_players_part_at_the_station() -> None:
@@ -152,7 +152,7 @@ def test_a_controlled_farm_reserving_its_goods_keeps_the_players_part_at_the_sta
     assert problem is None
     assert growth.last_trade.handed[(6, 20)].get(Good.WHEAT, 0.0) == 0.0
     assert goods.reserved[Good.WHEAT] == pytest.approx(WHEAT_A_MONTH)
-    assert growth.railway.finances.month["owned buildings"] > 0
+    assert growth.railway.finances.so_far()["owned buildings"] > 0
 
 
 def test_only_a_controlled_building_can_reserve_its_goods() -> None:
@@ -246,9 +246,9 @@ def test_the_players_farm_sells_its_goods_at_the_market_price_as_they_enter_the_
 
     growth.trade_goods()
 
-    sold = growth.railway.finances.month["owned buildings"]
+    sold = growth.railway.finances.so_far()["owned buildings"]
     assert sold == pytest.approx(WHEAT_A_MONTH * growth.railway.market_price(Good.WHEAT))
-    assert growth.railway.finances.month.get("cargo", 0.0) == 0.0
+    assert growth.railway.finances.so_far().get("cargo", 0.0) == 0.0
 
 
 @pytest.mark.parametrize("reserved", [False, True])
