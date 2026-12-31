@@ -395,12 +395,18 @@ MIRACLE_MOOD = "MIRACLE: always 100%!"
 
 
 def mood_text(row: BuildingRow) -> str:
-    """How satisfied a building is, with its satisfaction as a percentage where it trades."""
+    """How satisfied a building is, as a percentage where it trades."""
     if row.kind in MIRACLES:
         return MIRACLE_MOOD
     if row.percent is None:
         return row.satisfaction
-    return f"{row.satisfaction} {row.percent:.0%}"
+    return f"{row.percent:.0%}"
+
+
+def satisfied_text(row: BuildingRow) -> str:
+    """How satisfied a building is, in words where no bar beside it says what the share is of."""
+    text = mood_text(row)
+    return f"{text} satisfied" if text.endswith("%") else text
 
 
 def _shares_of(weights: Mapping[Need, float]) -> dict[Need, float]:
