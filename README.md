@@ -1823,12 +1823,14 @@ be handed out. That demand lasts three months (`railroads.sim.demand`): what was
 the two months before is added to the month's own, those getting off use up the oldest first, and
 what is three months old is gone.
 
-Every cell whose buildings send passengers belongs to a town (railroads.sim.towns). Whenever a
-building sending passengers goes up, its cell and every cell next to it whose buildings send
-passengers take the town sending the most passengers among them, or a new town if none of them has
-one, so a lone farm or house starts its own. Any other town with a cell there joins the winner
-whole, so towns that grow into each other always merge and two towns never touch. A cell that
-empties leaves its town. A station belongs to the town sending the most passengers from its inner
+Buildings that send passengers make towns (railroads.sim.towns), all but what grows on the land or is
+dug from it: fields, orchards, herds, woods, fisheries, mines and wells. Whenever one goes up, its
+cell and every cell next to it with such a building take the town sending the most passengers among
+them, or a new town if none of them has one, so a lone house starts its own. Any other town with a
+cell there joins the winner whole, so towns that grow into each other always merge. A cell with only
+fields, mines and the like belongs to a town right beside it, further off to none, and never joins
+two towns; a station among them alone has no town, and its passengers and mail travel anywhere. A
+cell that empties leaves its town. A station belongs to the town sending the most passengers from its inner
 ring, worked out when it is built and again every year, and its window shows the town's colour and
 any other station of yours in it. Passengers and mail never board for a stop in the station's own
 town, so two stations in one town can't carry them to each other for pay; a train waiting for a

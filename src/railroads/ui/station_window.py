@@ -300,7 +300,7 @@ def _draw_lines(railway: Railway, station: Cell) -> None:
         imgui.pop_text_wrap_pos()
         kit.help_mark(TOWN_HELP)
     else:
-        imgui.text("No town: nobody here sends passengers")
+        imgui.text("No town: passengers and mail travel to any station")
     imgui.spacing()
 
 

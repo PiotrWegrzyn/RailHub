@@ -260,11 +260,12 @@ The ideas every change to the game should follow.
   around them, as bonus goods.
 - St. Peter's Basilica is the one miracle: always satisfied, it hands out faith, bread, fish and
   wine whatever it gets.
-- Every place that sends passengers belongs to a town. Whenever one is built, it and every such place
-  next to it take the colour sending the most passengers there, and any other town with a place
-  there joins that colour whole, so towns that grow into each other merge and never touch. A river
-  up to two cells wide doesn't split a town: the places on its two banks count as next to each
-  other. Stations belong to the town around them, checked every year, and passengers and mail only
+- Homes, shops, works and all else that sends passengers and does not grow from the land make towns.
+  Whenever one is built, it and every such place next to it take the colour sending the most
+  passengers there, and any other town with a place there joins that colour whole, so towns that
+  grow into each other merge. Fields, herds, woods and mines never join two towns: right beside a
+  town they belong to it, further off to none. A river up to two cells wide doesn't split a town:
+  the places on its two banks count as next to each other. Stations belong to the town around them, checked every year, and passengers and mail only
   travel between stations of different towns.
 - Infrastructure the player owns, such as power plants, has to pay off by making a lot.
 - The world moves through history: dated events (wars, crises, inventions) change what is
